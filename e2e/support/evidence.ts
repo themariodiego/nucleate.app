@@ -21,7 +21,7 @@ export async function openEvidencePage(page: Page, title: string): Promise<void>
 
 /** In the recording, keeps what was just shown on screen long enough to read. */
 export async function hold(page: Page): Promise<void> {
-  if (test.info().project.name === 'evidence') await page.waitForTimeout(2500);
+  if (test.info().project.name === 'evidence') await page.waitForTimeout(3000);
 }
 
 async function addBlock(page: Page, heading: string) {

@@ -93,11 +93,10 @@ test('AC3: the demo data has Alpha and Beta, each with a lead, a coordinator and
       const chapters = rosterSchema.parse(
         await (await request.get('/api/demo/roster', { headers })).json(),
       );
-      const lines = chapters.flatMap((chapter) => [
-        chapter.name,
-        ...chapter.members.map((member) => `  ${member.role.padEnd(12)} ${member.name}`),
-      ]);
-      await show(page, 'GET /api/demo/roster', lines.join('\n'));
+      for (const chapter of chapters) {
+        const people = chapter.members.map((member) => `${member.role.padEnd(12)} ${member.name}`);
+        await show(page, `GET /api/demo/roster: ${chapter.name}`, people.join('\n'));
+      }
       return chapters;
     });
 
