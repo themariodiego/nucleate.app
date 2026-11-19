@@ -99,7 +99,9 @@ it('refuses a session past its thirty days, and forgets it', async () => {
   const { headers } = await signIn('alpha.lead');
   await env.DIRECTORY.prepare('UPDATE sessions SET expires_at = ?').bind(Date.now()).run();
 
-  expect((await ask('/api/c/alpha/me', { headers })).status).toBe(401);
+  const refused = await ask('/api/c/alpha/me', { headers });
+  expect(refused.status).toBe(401);
+  expect(refused.headers.get('Set-Cookie')).toMatch(/^__Host-session=; Max-Age=0; /);
   expect(await sessionRows()).toEqual([]);
 });
 

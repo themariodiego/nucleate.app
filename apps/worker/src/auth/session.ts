@@ -62,7 +62,9 @@ export const signedIn = createMiddleware<{ Bindings: Env; Variables: { userId: s
     const session = await directory.select().from(sessions).where(mine).get();
     const left = (session?.expiresAt.getTime() ?? 0) - Date.now();
     if (!session || left <= 0) {
+      // Run out, signed out elsewhere or made up: nothing is kept of it, here or in the browser.
       await directory.delete(sessions).where(mine);
+      deleteCookie(c, name, kept);
       return c.body(null, 401);
     }
     // Used, so it lives thirty days from now. Written at most once a day: most requests write nothing.

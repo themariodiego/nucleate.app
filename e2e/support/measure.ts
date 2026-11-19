@@ -57,47 +57,51 @@ export function coloursUsed(page: Page): Promise<Record<string, string>> {
 
 /** What stands closer to an element than `clearance` pixels, on any side: the edges of the page included. */
 export function intrudersWithin(element: Locator, clearance: number): Promise<string[]> {
-  return element.evaluate((target, space) => {
-    const own = target.getBoundingClientRect();
-    const zone = {
-      left: own.left - space,
-      right: own.right + space,
-      top: own.top - space,
-      bottom: own.bottom + space,
-    };
-    const found: string[] = [];
-    if (zone.left < 0) found.push('the left edge of the page');
-    if (zone.top + window.scrollY < 0) found.push('the top edge of the page');
-    if (zone.right > document.documentElement.clientWidth) found.push('the right edge of the page');
+  return element.evaluate(
+    (target, { space }) => {
+      const own = target.getBoundingClientRect();
+      const zone = {
+        left: own.left - space,
+        right: own.right + space,
+        top: own.top - space,
+        bottom: own.bottom + space,
+      };
+      const found: string[] = [];
+      if (zone.left < 0) found.push('the left edge of the page');
+      if (zone.top + window.scrollY < 0) found.push('the top edge of the page');
+      if (zone.right > document.documentElement.clientWidth)
+        found.push('the right edge of the page');
 
-    const inZone = (box: DOMRect) =>
-      box.width > 0 &&
-      box.height > 0 &&
-      box.left < zone.right &&
-      box.right > zone.left &&
-      box.top < zone.bottom &&
-      box.bottom > zone.top;
-    const range = document.createRange();
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ALL);
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      if (node instanceof Text && node.data.trim()) {
-        range.selectNodeContents(node);
-        if (Array.from(range.getClientRects()).some(inZone)) found.push(`"${node.data.trim()}"`);
+      const inZone = (box: DOMRect) =>
+        box.width > 0 &&
+        box.height > 0 &&
+        box.left < zone.right &&
+        box.right > zone.left &&
+        box.top < zone.bottom &&
+        box.bottom > zone.top;
+      const range = document.createRange();
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ALL);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (node instanceof Text && node.data.trim()) {
+          range.selectNodeContents(node);
+          if (Array.from(range.getClientRects()).some(inZone)) found.push(`"${node.data.trim()}"`);
+        }
+        if (!(node instanceof Element) || node.contains(target)) continue;
+        const style = getComputedStyle(node);
+        const drawn =
+          style.backgroundColor !== 'rgba(0, 0, 0, 0)' ||
+          style.backgroundImage !== 'none' ||
+          style.boxShadow !== 'none' ||
+          style.borderTopWidth !== '0px' ||
+          node.matches('img, svg, input, button');
+        if (drawn && style.visibility !== 'hidden' && inZone(node.getBoundingClientRect())) {
+          found.push(`<${node.tagName.toLowerCase()}> ${node.textContent.trim().slice(0, 40)}`);
+        }
       }
-      if (!(node instanceof Element) || node.contains(target)) continue;
-      const style = getComputedStyle(node);
-      const drawn =
-        style.backgroundColor !== 'rgba(0, 0, 0, 0)' ||
-        style.backgroundImage !== 'none' ||
-        style.boxShadow !== 'none' ||
-        style.borderTopWidth !== '0px' ||
-        node.matches('img, svg, input, button');
-      if (drawn && style.visibility !== 'hidden' && inZone(node.getBoundingClientRect())) {
-        found.push(`<${node.tagName.toLowerCase()}> ${node.textContent.trim().slice(0, 40)}`);
-      }
-    }
-    return found;
-  }, clearance);
+      return found;
+    },
+    { space: clearance },
+  );
 }
 
 /** The colour behind an element: the fill of the nearest thing under it that has one. */

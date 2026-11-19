@@ -144,7 +144,6 @@ test('AC1: the components page shows buttons, cards, chips, inputs, big numbers,
       });
       await shows(region);
       await caption(page, `${name}: ${seen}.`, 'top');
-      await hold(page);
     });
 
   await block(
@@ -360,7 +359,6 @@ test('AC1: the components page shows buttons, cards, chips, inputs, big numbers,
         'Every one is in the palette of the design guide.',
       'top',
     );
-    await hold(page);
   });
 
   await test.step('With reduced motion on, the orb is still', async () => {
@@ -384,7 +382,6 @@ test('AC1: the components page shows buttons, cards, chips, inputs, big numbers,
       'The accessibility check (axe, WCAG 2.2 A and AA) found nothing, and left nothing undecided.',
       'top',
     );
-    await hold(page);
   });
 });
 
@@ -452,7 +449,6 @@ test('AC2: the logo is black on a light background, with clear space of at least
           'The dashed line is its own height away on every side, and nothing else is inside it.',
         'bottom',
       );
-      await hold(page);
     });
 
   await check(components, 1280, 720);
@@ -540,7 +536,6 @@ test('AC3: text is set in Roobert when the font files are present, and in Arial 
       `No font files in ${fontFolder}. All text is drawn in ${arial?.family}, the machine’s font for Arial.${standsIn}`,
       'bottom',
     );
-    await hold(page);
   });
 
   await test.step('Put a font file where Roobert belongs, and start the app again', async () => {
@@ -574,7 +569,6 @@ test('AC3: text is set in Roobert when the font files are present, and in Arial 
         `(here ${standIn.family}, standing in for Roobert, which is not in the repository).`,
       'bottom',
     );
-    await hold(page);
   });
 });
 
@@ -626,7 +620,6 @@ test('AC4: every control is reached with the keyboard, and the focus ring always
     // Kept in one pixel, so not seen, and not `display: none`, so read out with the message.
     await expect(liveToast(page).getByText('Press F8 for')).toHaveCSS('display', 'block');
     await caption(page, 'A toast with Undo. It names the key that goes to it: F8.', 'top');
-    await hold(page);
 
     await page.keyboard.press('F8');
     await expectRingOn(undo);
@@ -650,7 +643,6 @@ test('AC4: every control is reached with the keyboard, and the focus ring always
       expect(pillEdge[side] - ringEdge[side], `Black outside the ring, ${side}`).toBeGreaterThan(0);
     }
     await caption(page, 'F8 went from the button to Undo in the toast.', 'top');
-    await hold(page);
 
     // The toast waits for as long as the keyboard is on it.
     await page.clock.fastForward(10_000);
@@ -663,7 +655,6 @@ test('AC4: every control is reached with the keyboard, and the focus ring always
       'Enter pressed Undo, and the keyboard is back on the button it came from.',
       'top',
     );
-    await hold(page);
   });
 });
 
@@ -749,7 +740,6 @@ test('AC5: the page looks right at 360, 768 and 1440 pixels wide', async ({ page
 
       // For the viewer: the whole page at this width, one window at a time.
       await caption(page, `The window is ${width} pixels wide.`, 'bottom');
-      await hold(page);
       const length = await page.evaluate(() => document.documentElement.scrollHeight);
       for (let top = height; top < length; top += height - 80) {
         await page.evaluate((y) => {
@@ -867,7 +857,6 @@ test('The sign-in screen is built from the same components and answers a press w
         `${width} by ${height}: the answer to a press is a toast, inside the window.`,
         'top',
       );
-      await hold(page);
 
       // It leaves after four seconds, and a second press is answered afresh. In a short window the
       // toast comes up under the pointer, which would rightly keep it there: move the pointer off.

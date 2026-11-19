@@ -34,24 +34,24 @@ interface FreshClone {
  * newcomer would get it, and shows the clone on the evidence page. The folder and anything started
  * in it are gone when the test ends.
  */
-export const test = withCaptions(
-  base.extend<{ freshClone: () => Promise<FreshClone> }>({
-    freshClone: async ({ page }, use) => {
-      const cleanUp: (() => Promise<void>)[] = [];
-      await use(async () => {
-        const cwd = await mkdtemp(join(tmpdir(), 'nucleate-fresh-clone-'));
-        cleanUp.push(() => rm(cwd, { recursive: true, force: true }));
-        expect((await run(page, ['git', 'clone', repository, cwd])).exitCode).toBe(0);
-        const origin = `http://localhost:${await freePort()}`;
-        let stopApp = () => Promise.resolve();
-        cleanUp.push(() => stopApp());
-        const startApp = async () => {
-          stopApp = (await startDevServer({ cwd, origin })).stop;
-          return origin;
-        };
-        return { cwd, env: { APP_ORIGIN: origin }, startApp, stopApp: () => stopApp() };
-      });
-      for (const step of cleanUp.reverse()) await step();
-    },
-  }),
-);
+export const test = base.extend<{ freshClone: () => Promise<FreshClone> }>({
+  freshClone: async ({ page }, use) => {
+    const cleanUp: (() => Promise<void>)[] = [];
+    await use(async () => {
+      const cwd = await mkdtemp(join(tmpdir(), 'nucleate-fresh-clone-'));
+      cleanUp.push(() => rm(cwd, { recursive: true, force: true }));
+      expect((await run(page, ['git', 'clone', repository, cwd])).exitCode).toBe(0);
+      const origin = `http://localhost:${await freePort()}`;
+      let stopApp = () => Promise.resolve();
+      cleanUp.push(() => stopApp());
+      const startApp = async () => {
+        stopApp = (await startDevServer({ cwd, origin })).stop;
+        return origin;
+      };
+      return { cwd, env: { APP_ORIGIN: origin }, startApp, stopApp: () => stopApp() };
+    });
+    for (const step of cleanUp.reverse()) await step();
+  },
+});
+// A `test` made by `extend` has steps of its own: these get their captions too.
+withCaptions(test);
