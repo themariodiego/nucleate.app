@@ -60,23 +60,25 @@ Complementary colours, made for graphs and tables. We also use the light ones as
 
 Define these once as CSS variables and Tailwind theme values. Components use tokens only. A raw hex value in a component is a review finding.
 
+The names below are the real ones, as `apps/web/src/styles.css` defines them: a colour `--color-ink` is the utilities `bg-ink`, `text-ink` and `border-ink`.
+
 ```css
-:root {
+@theme {
   /* colour */
-  --canvas: #F9FAFC;
-  --surface: #FFFFFF;
-  --line: #E5E7EA;
-  --line-strong: #878D9A;     /* the edge of a control: 3.3:1 on white, 3.2:1 on the canvas */
-  --ink: #000000;
-  --ink-hover: #2A2D33;       /* a black control under the pointer: white on it is 13.8:1 */
-  --ink-soft: #5B616E;        /* secondary text: 6.2:1 on white, 5.0:1 on --line */
-  --accent: #13D6B0;
-  --accent-ink: #045456;      /* green as text or icon: 8.7:1 on white */
-  --accent-tint: #A6FBE3;
-  --blue: #38C7E8;   --blue-tint: #AFF2FB;   --blue-ink: #043E66;
-  --purple: #918AE1; --purple-tint: #E3DEFF; --purple-ink: #463473;
-  --yellow: #FFC162; --yellow-tint: #FFEFC2; --yellow-ink: #EC8200;  /* not for text on light: see section 8 */
-  --red: #FC827F;    --red-tint: #FFE4E2;    --red-ink: #B20237;
+  --color-canvas: #F9FAFC;
+  --color-surface: #FFFFFF;
+  --color-line: #E5E7EA;
+  --color-line-strong: #878D9A;     /* the edge of a control: 3.3:1 on white, 3.2:1 on the canvas */
+  --color-ink: #000000;
+  --color-ink-hover: #2A2D33;       /* a black control under the pointer: white on it is 13.8:1 */
+  --color-ink-soft: #5B616E;        /* secondary text: 6.2:1 on white, 5.0:1 on --color-line */
+  --color-accent: #13D6B0;
+  --color-accent-ink: #045456;      /* green as text or icon: 8.7:1 on white */
+  --color-accent-tint: #A6FBE3;
+  --color-blue: #38C7E8;   --color-blue-tint: #AFF2FB;   --color-blue-ink: #043E66;
+  --color-purple: #918AE1; --color-purple-tint: #E3DEFF; --color-purple-ink: #463473;
+  --color-yellow: #FFC162; --color-yellow-tint: #FFEFC2; --color-yellow-ink: #EC8200;  /* not for text on light: see section 8 */
+  --color-red: #FC827F;    --color-red-tint: #FFE4E2;    --color-red-ink: #B20237;
 
   /* shape */
   --radius-card: 32px;        /* 24px below 480px wide */
@@ -84,32 +86,35 @@ Define these once as CSS variables and Tailwind theme values. Components use tok
   --radius-field: 16px;
   --shadow-card: 0 1px 2px rgba(0,0,0,.03), 0 24px 60px rgba(16,24,40,.06);
 
-  /* space: 4, 8, 12, 16, 24, 32, 48, 64, 96 */
-  /* type: 13, 15, 17, 20, 24, 32, 44, 64 */
-  /* sizes with a name: a control is 52 high, 44 in a dense row; a card has 32 inside, 20 on a phone */
-  /* columns: a form 440, reading 720, the board 1120 */
-  /* widths: a phone is below 480; a page may use two columns from 1024 */
+  /* space, --spacing-4 to --spacing-96: 4, 8, 12, 16, 24, 32, 48, 64, 96 */
+  /* type, --text-caption to --text-display-lg: 13, 15, 17, 20, 24, 32, 44, 64 */
+  /* sizes with a name: --spacing-control is 52, --spacing-control-dense 44; --spacing-card is 32, 20 on a phone */
+  /* columns: --container-form 440, --container-reading 720, --container-board 1120 */
+  /* widths: --breakpoint-sm 480, below which is a phone; --breakpoint-lg 1024, from which a page may use two columns */
 
   /* motion */
-  --ease: cubic-bezier(.2,.8,.2,1);
-  --fast: 150ms; --base: 250ms; --slow: 400ms;
+  --ease-brand: cubic-bezier(.2,.8,.2,1);
+  --transition-duration-fast: 150ms; --transition-duration-base: 250ms; --transition-duration-slow: 400ms;
 }
 ```
+
+In this guide the short names stand for these: `--ink` is `--color-ink`, `--line-strong` is `--color-line-strong`, `--fast` is `--transition-duration-fast`, `--ease` is `--ease-brand`.
 
 **Type scale.** Display 64 and 44 (line height 1.0, tracking -0.02em), title 32, 24 and 20 (1.1), body 17 and 15, caption 13. One weight, Regular, as the brand uses. Emphasis comes from size and colour, not from bold.
 
 **Spacing.** Cards have 32 pixels of padding on desktop and 20 on a phone. Gaps between cards are 16 or 24. A page column is at most 720 pixels wide for reading and 1120 for the board.
 
-**In the code.** The tokens live in `apps/web/src/styles.css` and nowhere else. Tailwind's own theme is switched off there, so the only utilities that exist are the tokens': `bg-canvas`, `text-ink-soft`, `text-display`, `rounded-card`, `shadow-card`. A step of space is named by its pixels (`p-16`, `gap-24`), and there is no step in between: `p-5` is not a class. The named sizes are `h-control`, `h-control-dense`, `p-card`, `max-w-form`, `max-w-reading` and `max-w-board`. The card's corner and the space inside it change together, at 480 pixels. The components page shows every token and every component: `/components` in the local app and the preview.
+**In the code.** The tokens live in `apps/web/src/styles.css` and nowhere else. Tailwind's own theme is switched off there, so the only named utilities that exist are the tokens': `bg-canvas`, `text-ink-soft`, `text-display`, `rounded-card`, `shadow-card`. That closes one door and not the other: a value written in brackets (`p-[13px]`, `bg-[#123456]`) still compiles. No component uses one, a reviewer refuses one, and story 1.4 adds the lint rule that refuses them. A step of space is named by its pixels (`p-16`, `gap-24`), and there is no step in between: `p-5` is not a class. The named sizes are `h-control`, `h-control-dense`, `p-card`, `max-w-form`, `max-w-reading` and `max-w-board`. The card's corner and the space inside it change together, at 480 pixels. The components page shows every token and every component: `/components` in the local app and the preview.
 
 ## 4. Components
 
-- **Button.** A pill, 52 pixels high (44 in dense rows). Primary: black with white text. Secondary: white with a `--line-strong` border and black text. Quiet: text only. One primary button per screen. Pressed state scales to 0.98. While its action is under way a button shows a spinner and ignores a further press.
+- **Button.** A pill, 52 pixels high (44 in dense rows). Primary: black with white text. Secondary: white with a `--line-strong` border and black text. Quiet: text only. One primary button per screen. Pressed state scales to 0.98. While its action is under way a button shows a spinner in place of its label, keeps its width, and keeps still: it answers neither the pointer nor a further press.
 - **Card.** White, `--radius-card`, `--shadow-card`, no border. Cards never nest more than once.
 - **Chip.** A white pill with a `--line-strong` border, a line icon and a label, 44 pixels high, that switches a filter on or off. Selected: black with white text.
+- **Tag.** A label that cannot be pressed, such as the team on a board card. Not built yet: it arrives with the first story that needs it. A chip is a control and is never used as a label, because it would be read out as a button that is not pressed.
 - **Stat.** A large figure with a small label under it, as in the reference ("7 days", "15 min/day"). The figure is black, or the dark partner of a brand colour for one highlighted number (section 8 says why not the brand colour itself). The label is `--ink-soft`.
 - **Logo.** One component, `Logo`, the only place the logotype's file is imported. It is 32 pixels high and carries its own clear space, 32 pixels on every side, so nothing can be set closer to it than the brand allows. It is centred above what it introduces, because a logotype aligned with a column of text would need that column to stand its own height away from the edge.
-- **Orb.** The app's one flourish. A soft sphere built from two or three blurred radial gradients in brand colours, with fine grain, breathing slowly (6 second cycle, scale 1 to 1.04). Drawn in CSS or SVG so it stays sharp and small. Variants: green and blue for focus, purple for rank, yellow for events. Still when reduced motion is on.
+- **Orb.** The app's one flourish. A soft sphere that glows: two or three radial gradients in brand colours with a light at its heart, fine grain over it, and no hard rim. It fades into a faint glow of its own colour that reaches past it and drifts to one side. It breathes slowly (6 second cycle, scale 1 to 1.04, the glow coming and going with it). Drawn in CSS so it stays sharp and small. On the session screen it is half as wide as its card. Variants: green and blue for focus, purple for rank, yellow for events. Still when reduced motion is on.
 - **Backdrop.** One or two very faint, large blurred spheres behind the canvas at the top of main screens. Never behind text.
 - **Field.** 52 pixels high, `--radius-field`, a `--line-strong` border, black text, label always visible above, one line of help in `--ink-soft` under it. Errors in `--red-ink`, on the border and in a sentence that says what to do, which takes the help's place.
 - **Navigation.** Desktop: a slim rail on the left with icon and label, the symbol at the top, the person's avatar and place on the board at the bottom. Phone: a bottom bar with Home, Board, a centred Start button, Rank and More.
@@ -119,7 +124,7 @@ Define these once as CSS variables and Tailwind theme values. Components use tok
   - **Room.** A toast does not cover the control that raised it. The page keeps whatever the keyboard is on 96 pixels clear of the window's bottom edge, and moves a control clear if a toast would come up over it. A screen leaves 96 pixels free under its last content, so that there is room to move.
   - **Keyboard.** Tab is the browser's and a toast never takes it. One key, F8, moves the keyboard to Undo from anywhere on the screen, because nobody can tab across a page in four seconds. A toast names the key beside Undo while the keyboard is in use, and a screen reader hears it with the message ("Task given back. Press F8 for Undo"). On Undo, Enter undoes and Escape dismisses the toast; Tab and Shift+Tab move on as from any control, and the toast leaves four seconds later. However a toast leaves while the keyboard is on it, the keyboard goes back to where it came from. If that place is gone, it goes to the screen's main content, never to nothing. A key press that something else on the screen has handled is left alone.
 - **Empty state.** A small still cluster of spheres, one line on what will appear here, and one button for the first step.
-- **Board card.** Title, team chip, size, due date and the holder's avatar. Nothing else.
+- **Board card.** Title, team tag, size, due date and the holder's avatar. Nothing else.
 - **Feed item.** Avatar, name, what they did in one line, when, then cheer and comment. Session items show length and XP as two small stats.
 
 Every component has default, hover, focus, pressed, disabled and loading states. Loading uses skeletons shaped like the content. Spinners are only for buttons.
@@ -129,13 +134,14 @@ How the states look, the same on every control:
 | State | Black controls (primary button, selected chip) | White controls (secondary and quiet button, chip) | Field |
 | --- | --- | --- | --- |
 | Hover | Fill `--ink-hover` | Fill `--line` | Border `--ink-soft` |
-| Focus | The ring of section 8 | The ring | The ring, and the border turns `--ink`. A field with an error keeps its `--red-ink` border in every state |
-| Pressed | Fill `--ink-soft`, and the scale to 0.98 where motion is welcome | Border `--ink`, and the scale | |
+| Focus | The ring of section 8 | The ring | The ring, and the border turns `--ink`, under the pointer too. A field with an error keeps its `--red-ink` border in every state |
+| Pressed | Fill `--ink-soft`, and the scale to 0.98 where motion is welcome | Fill `--line` and border `--ink`, and the scale | |
 | Disabled | Fill `--line`, text `--ink-soft` (5.0 to 1) | Border `--line`, text `--ink-soft` (6.2 to 1) | Fill `--canvas`, border `--line`, text `--ink-soft` (5.9 to 1) |
+| Under way | The look at rest with a spinner. No hover, no press | The same | |
 
-A press always changes a colour as well as the scale, so that it answers when reduced motion has switched the scale off. A control that is switched off keeps text that can be read.
+A press always changes the fill as well as the scale, so that it answers when reduced motion has switched the scale off, and from the keyboard, where no hover comes first. A control that is switched off keeps text that can be read, and a chip that is switched off still shows whether it was selected.
 
-Built so far (story 1.2): button, card, chip, stat, orb, field, toast and logo, in `apps/web/src/ui/`. The backdrop, the empty state, skeletons and the rest arrive with the first story that needs them.
+Built so far (story 1.2): button, card, chip, stat, orb, field, toast and logo, in `apps/web/src/ui/`. The backdrop, the empty state, the tag, skeletons and the rest arrive with the first story that needs them.
 
 ## 5. Screens
 
@@ -159,7 +165,7 @@ Things fade and rise 8 pixels as they appear (`--base`). Cards moving between co
 - Encourage, never shame. A missed week resets a streak without comment.
 - No exclamation marks, no emoji in the interface, no jargon ("leverage", "synergy", "crush it").
 - Dates as "Thu 19 Nov", times in the person's own time zone, relative times up to a week ("3 h ago").
-- All text lives in one catalogue file so it can be reviewed in one place and translated later.
+- All text of the product lives in one catalogue file, `apps/web/src/text.ts`, so it can be reviewed in one place and translated later. The components page is not part of the product: its sample words live beside it and are left out of production with it.
 
 ## 8. Accessibility
 

@@ -53,7 +53,7 @@ These exist. `pnpm look` comes in story 1.3 and `pnpm deploy:preview` in 1.5: sa
 6. **Nothing leaves the repository on its own.** No messages, posts, invitations, purchases or production deploys.
 7. **Small changes.** One story, one branch, readable in one sitting.
 8. **Look things up.** Use Context7 or the vendor's documentation for library and platform APIs. Do not write them from memory.
-9. **One way to do each thing.** One permissions function, one API client, one text catalogue, one date helper.
+9. **One way to do each thing.** One permissions function, one API client, one text catalogue (`apps/web/src/text.ts`), one date helper. The components page keeps its own sample words beside it, because it is not part of the product and is left out of production with them.
 10. **Design tokens only.** No raw colours or sizes in components. Nucleate brand rules are rules.
 11. **Keep the documents true.** If you change how something works, where it lives or how it is run, update this file or the document that says otherwise, in the same change.
 
