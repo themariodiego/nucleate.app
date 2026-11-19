@@ -25,12 +25,12 @@
       "story": "1.1",
       "title": "Run the app with one command",
       "parent": "NA-1",
-      "status": "In QA",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-1-stories.md#story-11-run-the-app-with-one-command",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T16:58",
-      "updates": 11,
+      "updated": "2026-11-19T17:00",
+      "updates": 17,
       "comments": [
         {
           "at": "2026-11-19T15:24",
@@ -97,6 +97,82 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In QA. Review 2: approve, no must-fix. Both reviewers were new and saw neither the build nor the fix pass. The three must-fix items of review 1 are confirmed done. Full review: docs/reviews/na-13-review.md. Should-fix carried forward (docs/STATE.md, Carried from reviews): to story 1.2, sizes as tokens, hover states, the accessibility check including the sign-in screen, and where the answer to a press sits; to story 1.3, no spec resets the shared demo data once other specs sign in, and the setup rule as a tested function; to story 1.5, Q26 with the two added points. Note for QA: commit fea0468 lengthened the hold on the evidence page so that the AC3 video passes 200 KB. Judge each video by what it shows, not by its size."
+        },
+        {
+          "at": "2026-11-19T17:00",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Sign-in screen with the Nucleate logo on a fresh clone: fail",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "fail",
+              "label": "Sign-in screen with the Nucleate logo on a fresh clone",
+              "path": "evidence/NA-13/ac1.webm",
+              "bytes": 1953261
+            }
+          ]
+        },
+        {
+          "at": "2026-11-19T17:00",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — app:doctor says what is missing and how to fix it: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "app:doctor says what is missing and how to fix it",
+              "path": "evidence/NA-13/ac2.webm",
+              "bytes": 599830
+            }
+          ]
+        },
+        {
+          "at": "2026-11-19T17:00",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Demo data: Alpha and Beta, lead, coordinator, three members: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Demo data: Alpha and Beta, lead, coordinator, three members",
+              "path": "evidence/NA-13/ac3.webm",
+              "bytes": 649754
+            }
+          ]
+        },
+        {
+          "at": "2026-11-19T17:00",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — test, lint and typecheck pass on a fresh clone: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "test, lint and typecheck pass on a fresh clone",
+              "path": "evidence/NA-13/ac4.webm",
+              "bytes": 3366368
+            }
+          ]
+        },
+        {
+          "at": "2026-11-19T17:00",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA run of `pnpm e2e:evidence e2e/na-13.spec.ts` on head 385fa7b, after `pnpm seed`. Once, no re-record. All four tests passed, but the AC1 video does not show its criterion. Videos are in `evidence/NA-13/` (no gallery yet).\n\n- AC1 FAIL (video does not show the criterion): the test passed, but in the video the sign-in screen (heading, email field, button, notice) is visible and the Nucleate logo is NOT. Frames at 26 s, 27 s, 28 s and the last second show the card alone, with an empty band where the logo should sit above it; a contrast-boosted crop of the top 230 px is blank. The frames of the clone, setup and migration output earlier in the video are real. The test asserts the logo is visible and naturalWidth > 0, yet it is not on screen in the recording: find out why (timing, rendering, or the asserted element not being painted). The criterion is \"see the sign-in screen with the Nucleate logo\".\n- AC2 PASS: real `pnpm app:doctor` run three times. Healthy (all ok, exit 0), Chromium missing (names `pnpm exec playwright install chromium`, exit 1), pnpm missing (names `npm install --global pnpm@10.28.0`, exit 1). Plain words, with a fix per item.\n- AC3 PASS: real `pnpm seed` output, then the chapters Alpha and Beta, and each roster with one lead, one coordinator and three members. Names are Example (Alpha) and Sample (Beta). No real people.\n- AC4 PASS: fresh clone, then `pnpm test` (3 files, 28 tests passed, exit 0), `pnpm lint` and `pnpm typecheck` (exit 0 shown at the end). The lint result line is below the frames I sampled; the test itself asserts it.\n\nTo record again: `pnpm seed && pnpm e2e:evidence e2e/na-13.spec.ts`. Frames: `test-results/qa-frames/na-13/`."
+        },
+        {
+          "at": "2026-11-19T17:00",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Progress. AC1 failed: the video does not show the Nucleate logo on the sign-in screen (card, form and notice are visible; the area above the card is blank), although the test passed. Make the logo appear on screen in the recording, or fix why it is not painted, then re-run /qa-evidence NA-13."
         }
       ]
     },
