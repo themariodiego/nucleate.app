@@ -16,6 +16,8 @@ function Start() {
   }
   // Nothing stands in for the moment the answer takes, or the way to the chapter: the canvas alone.
   if (session.state === 'loading' || chapter) return null;
+  // Signed out. A signed-in person who is in no chapter would land here too: nobody can be that
+  // before invitations exist (Epic 2), and the story that makes it possible gives it a screen.
   return <SignInScreen />;
 }
 
