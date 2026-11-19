@@ -8,7 +8,12 @@ import { appOrigin, exampleFile, readSettings, settingsFile } from './lib/local-
 function step(title, command = '') {
   process.stdout.write(`\n${title}\n`);
   const [file, ...args] = command.split(' ');
-  if (file) execFileSync(file, args, { cwd: new URL('..', import.meta.url), stdio: 'inherit' });
+  if (!file) return;
+  execFileSync(file, args, {
+    cwd: new URL('..', import.meta.url),
+    // No input: a step that would stop to ask (Wrangler, before a migration) goes ahead.
+    stdio: ['ignore', 'inherit', 'inherit'],
+  });
 }
 
 try {

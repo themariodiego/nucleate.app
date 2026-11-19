@@ -1,6 +1,17 @@
 # nucleate.app build kit
 
-Everything a Claude Code session needs to build and test nucleate.app: the prompt to start from, the product documents, the backlog, and the harness from the Claude Code workshop (skills, subagents, hooks, a board). There is no app code yet. The session writes it.
+Everything a Claude Code session needs to build and test nucleate.app: the prompt to start from, the product documents, the backlog, and the harness from the Claude Code workshop (skills, subagents, hooks, a board). The session writes the app, story by story.
+
+## Run the app
+
+With Node 22.13 or newer and pnpm 10:
+
+```sh
+pnpm app:setup   # installs, writes local settings, loads the demo chapters Alpha and Beta
+pnpm dev         # the app and its API on http://localhost:5173
+```
+
+If something is missing, `pnpm app:doctor` says what and how to fix it. The other commands are in `docs/ENGINEERING.md`, section 6.
 
 Prepared 19 November 2026 for Mario Alzamora Fernández, Nucleate Denmark.
 
