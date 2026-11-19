@@ -12,7 +12,6 @@ The orchestrator keeps this page true. It is the first thing a new session reads
 
 Things only a person can do. Newest first. Remove a line when it is done.
 
-- [ ] Before story 1.5, asked as options: should the preview live under the production domain? The security review of NA-15 found that a page on `dk.nucleate.app` or `link-dk.nucleate.app` is on the same site as `nucleate.app` for the browser.
 - [ ] During story 1.6: add the preview connector in Claude and say what `who_am_i` answers. Steps: `docs/PLAN.md`, section 8, step 8.
 - [ ] When you have it: `Nucleate-brand-kit.zip` from the HQ shared drive into `brand/nucleate/`, through GitHub's "Upload files". Until then the app icon is the black rounded square from the design guide.
 - [ ] Ask HQ whether the Roobert licence covers a web app. Until then the app uses Arial, the brand's fallback.

@@ -44,7 +44,7 @@ These wait for the product owner. Each is asked in the conversation, as options 
 **Question:** `dk.nucleate.app` is the preview for now, with demo data. Which address do real members use in the pilot?
 **Why it matters:** If it is `dk.nucleate.app`, the preview moves and the connector is added again. A Cloudflare token cannot be limited to one Worker, so preview and production under one domain share an account.
 **Options:** A `dk.nucleate.app` for the pilot, and the preview moves to another address / B `nucleate.app` for real members, and `dk` stays the preview.
-**Meanwhile:** Nothing depends on it before Epic 12.
+**Meanwhile:** Nothing depends on it before Epic 12. The security review of story 1.3 adds a reason to settle it then: for a browser, `dk.nucleate.app` and `link-dk.nucleate.app` are the same site as `nucleate.app`, so a page on either could make a signed-in member's browser send requests to the app. The app closes that itself from story 2.1 on, by refusing any write whose origin is not its own. Keeping the preview and real members on different domains would be a second lock. Until real members exist there is no risk, so the preview stays at `dk.nucleate.app` as the product owner asked.
 
 ## Answered
 
