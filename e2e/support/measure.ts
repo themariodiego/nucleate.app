@@ -187,6 +187,8 @@ export function misfits(page: Page): Promise<string[]> {
       const box = element.getBoundingClientRect();
       const name = `<${element.tagName.toLowerCase()}> ${element.textContent.trim().slice(0, 40)}`;
       if (box.width === 0 || box.height === 0) continue;
+      // Words for a screen reader only are kept in a single pixel: cut on purpose, and not seen.
+      if (box.width <= 1 && box.height <= 1) continue;
       if (box.left < 0 || box.right > page_.clientWidth + 0.5) found.push(`${name} sticks out`);
       // An input scrolls its own text, which is not a fault of the layout.
       const cut = element.scrollWidth > element.clientWidth + 1 && !element.matches('input');

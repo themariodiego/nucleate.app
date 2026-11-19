@@ -135,6 +135,79 @@ test('AC1: the components page shows buttons, cards, chips, inputs, big numbers,
     });
 
   await block(
+    'Orb',
+    'a soft sphere that glows, for focus, for rank and for events, breathing slowly',
+    async (orbs) => {
+      // One orb is as large as on the session screen: half as wide as its card.
+      const large = orbs.getByRole('figure', { name: 'At the size of a session' });
+      const [largeBox, cardBox] = [
+        await large.locator('[aria-hidden="true"]').boundingBox(),
+        await orbs.boundingBox(),
+      ];
+      expect(largeBox?.width, 'The session orb, in pixels').toBeGreaterThanOrEqual(200);
+      expect((largeBox?.width ?? 0) / (cardBox?.width ?? 1)).toBeGreaterThan(0.4);
+
+      for (const [name, lights] of Object.entries(orbLights)) {
+        const orb = orbs.getByRole('figure', { name, exact: true }).locator('[aria-hidden="true"]');
+        await expect(orb).toBeVisible();
+
+        // Drawn: a picture of the orb is in its own colours where the sphere is, and is the card
+        // where the sphere is not. An orb that draws nothing is white all over and fails here.
+        // Three places on the sphere, away from the white light at its heart, and one corner of its box.
+        const [below, lowerRight, left, corner] = await pixelsOf(orb, [
+          [0.5, 0.8],
+          [0.72, 0.72],
+          [0.2, 0.5],
+          [0.02, 0.02],
+        ]);
+        for (const pixel of [below, lowerRight, left]) {
+          expect(lights, `The ${name} orb is drawn in its own colours`).toContain(
+            nearestBrandColour(pixel ?? []),
+          );
+        }
+        expect([brand.white, brand.lightGrey], `The ${name} orb is round`).toContain(
+          nearestBrandColour(corner ?? []),
+        );
+
+        // Moving: one animation is running on the orb, six seconds a cycle, without end, and half
+        // way through a cycle the orb is 1.04 times as wide as at its start.
+        const breathing = await orb.evaluate((element) =>
+          element.getAnimations().map((animation) => {
+            const timing = animation.effect?.getComputedTiming();
+            return {
+              name: animation instanceof CSSAnimation ? animation.animationName : null,
+              state: animation.playState,
+              cycle: timing?.duration,
+              cycles: timing?.iterations,
+            };
+          }),
+        );
+        expect(breathing, `The ${name} orb breathes`).toEqual([
+          { name: 'breathe', state: 'running', cycle: 6000, cycles: Infinity },
+        ]);
+        const elapsed = () =>
+          orb.evaluate((element) => Number(element.getAnimations()[0]?.currentTime));
+        const before = await elapsed();
+        await expect.poll(elapsed, `The ${name} orb's cycle moves on`).toBeGreaterThan(before);
+        const widthAt = (time: number) =>
+          orb.evaluate((element, at) => {
+            const [animation] = element.getAnimations();
+            if (!animation) throw new Error('The orb has no animation.');
+            animation.pause();
+            animation.currentTime = at;
+            const { width } = element.getBoundingClientRect();
+            animation.play();
+            return width;
+          }, time);
+        expect((await widthAt(3000)) / (await widthAt(0)), `The ${name} orb swells`).toBeCloseTo(
+          1.04,
+          2,
+        );
+      }
+    },
+  );
+
+  await block(
     'Buttons',
     'primary, secondary and quiet, in a dense row, switched off, under way',
     async (buttons) => {
@@ -148,30 +221,29 @@ test('AC1: the components page shows buttons, cards, chips, inputs, big numbers,
       await expect(secondary).toHaveCSS('color', asRgb(brand.black));
       await expect(buttons.getByRole('button', { name: 'Skip for now' })).toBeVisible();
       await expect(buttons.getByRole('button', { name: 'Claim task' })).toHaveCSS('height', '44px');
-      await expect(buttons.getByRole('button', { name: 'Send for review' })).toBeDisabled();
-      await expect(buttons.getByRole('button', { name: 'Sending' })).toHaveAttribute(
-        'aria-busy',
-        'true',
+      await expect(buttons.getByRole('button', { name: 'Publish task' })).toBeDisabled();
+
+      // Under way: the button keeps its name, its width and its colour under the pointer.
+      const send = buttons.getByRole('button', { name: 'Send for review' });
+      const widthAtRest = (await send.boundingBox())?.width;
+      await send.click();
+      await expect(send).toHaveAttribute('aria-busy', 'true');
+      expect((await send.boundingBox())?.width, 'A busy button keeps its width').toBe(widthAtRest);
+      await expect(send, 'A busy button keeps still under the pointer').toHaveCSS(
+        'background-color',
+        asRgb(brand.black),
       );
+      await page.mouse.down();
+      await expect(send, 'And under a press').toHaveCSS('background-color', asRgb(brand.black));
+      await page.mouse.up();
     },
   );
 
-  await block('Cards', 'white, a large corner, a wide faint shadow, no border', async (cards) => {
-    const title = cards.getByRole('heading', { name: 'Write the welcome playbook' });
-    await expect(title).toBeVisible();
-    // The card is the thing with a shadow that the title sits on.
-    const card = await title.evaluate((heading) => {
-      let around = heading.parentElement;
-      while (around && getComputedStyle(around).boxShadow === 'none') around = around.parentElement;
-      if (!around) return null;
-      const { backgroundColor, borderRadius, borderTopWidth } = getComputedStyle(around);
-      return { backgroundColor, borderRadius, borderTopWidth };
-    });
-    expect(card).toEqual({
-      backgroundColor: asRgb(brand.white),
-      borderRadius: '32px',
-      borderTopWidth: '0px',
-    });
+  await test.step('Two seconds later the button is itself again', async () => {
+    const send = page.getByRole('button', { name: 'Send for review' });
+    await expect(send).toHaveAttribute('aria-busy', 'true');
+    await page.clock.fastForward(2000);
+    await expect(send).not.toHaveAttribute('aria-busy');
   });
 
   await block('Chips', 'a pill with a line icon and a label, black when chosen', async (chips) => {
@@ -183,6 +255,10 @@ test('AC1: the components page shows buttons, cards, chips, inputs, big numbers,
     await expect(other).toHaveCSS('background-color', asRgb(brand.white));
     await expect(other.locator('svg')).toBeVisible(); // a line icon beside the label
     await expect(chips.getByRole('button', { name: 'Archive' })).toBeDisabled();
+    // Switched off, a chip that was chosen still shows it, and is not drawn as one that was not.
+    const pinned = chips.getByRole('button', { name: 'Pinned', pressed: true });
+    await expect(pinned).toBeDisabled();
+    await expect(pinned).toHaveCSS('background-color', asRgb(brand.grey));
   });
 
   await block('Inputs', 'at rest with a hint, with an error, switched off', async (inputs) => {
@@ -213,6 +289,24 @@ test('AC1: the components page shows buttons, cards, chips, inputs, big numbers,
     );
   });
 
+  await block('Cards', 'white, a large corner, a wide faint shadow, no border', async (cards) => {
+    const title = cards.getByRole('heading', { name: 'Write the welcome playbook' });
+    await expect(title).toBeVisible();
+    // The card is the thing with a shadow that the title sits on.
+    const card = await title.evaluate((heading) => {
+      let around = heading.parentElement;
+      while (around && getComputedStyle(around).boxShadow === 'none') around = around.parentElement;
+      if (!around) return null;
+      const { backgroundColor, borderRadius, borderTopWidth } = getComputedStyle(around);
+      return { backgroundColor, borderRadius, borderTopWidth };
+    });
+    expect(card).toEqual({
+      backgroundColor: asRgb(brand.white),
+      borderRadius: '32px',
+      borderTopWidth: '0px',
+    });
+  });
+
   await block('Toast', 'a black pill at the bottom of the window', async (toast) => {
     await toast.getByRole('button', { name: 'Show a toast', exact: true }).click();
     const shown = page.getByRole('status').getByText('Session saved.');
@@ -229,68 +323,16 @@ test('AC1: the components page shows buttons, cards, chips, inputs, big numbers,
     await expect(shown).toHaveCSS('color', asRgb(brand.white));
   });
 
-  await block('Orb', 'for focus, for rank and for events, breathing slowly', async (orbs) => {
-    for (const [name, lights] of Object.entries(orbLights)) {
-      const orb = orbs.getByRole('figure', { name }).locator('[aria-hidden="true"]').first();
-      await expect(orb).toBeVisible();
-
-      // Drawn: a picture of the orb is in its own colours where the sphere is, and is the card
-      // where the sphere is not. An orb that draws nothing is white all over and fails here.
-      const [middle, lowerRight, upperLeft, corner] = await pixelsOf(orb, [
-        [0.5, 0.5],
-        [0.66, 0.7],
-        [0.36, 0.34],
-        [0.02, 0.02],
-      ]);
-      for (const pixel of [middle, lowerRight, upperLeft]) {
-        expect(lights, `The ${name} orb is drawn in its own colours`).toContain(
-          nearestBrandColour(pixel ?? []),
-        );
-      }
-      expect([brand.white, brand.lightGrey], `The ${name} orb is round`).toContain(
-        nearestBrandColour(corner ?? []),
-      );
-
-      // Moving: one animation is running on the orb, six seconds a cycle, without end, and half
-      // way through a cycle the orb is 1.04 times as wide as at its start.
-      const breathing = await orb.evaluate((element) =>
-        element.getAnimations().map((animation) => {
-          const timing = animation.effect?.getComputedTiming();
-          return {
-            name: animation instanceof CSSAnimation ? animation.animationName : null,
-            state: animation.playState,
-            cycle: timing?.duration,
-            cycles: timing?.iterations,
-          };
-        }),
-      );
-      expect(breathing, `The ${name} orb breathes`).toEqual([
-        { name: 'breathe', state: 'running', cycle: 6000, cycles: Infinity },
-      ]);
-      const elapsed = () =>
-        orb.evaluate((element) => Number(element.getAnimations()[0]?.currentTime));
-      const before = await elapsed();
-      await expect.poll(elapsed, `The ${name} orb's cycle moves on`).toBeGreaterThan(before);
-      const widthAt = (time: number) =>
-        orb.evaluate((element, at) => {
-          const [animation] = element.getAnimations();
-          if (!animation) throw new Error('The orb has no animation.');
-          animation.pause();
-          animation.currentTime = at;
-          const { width } = element.getBoundingClientRect();
-          animation.play();
-          return width;
-        }, time);
-      expect((await widthAt(3000)) / (await widthAt(0)), `The ${name} orb swells`).toBeCloseTo(
-        1.04,
-        2,
-      );
-    }
-  });
-
   await test.step('Every colour on the page, at rest and under the pointer, is from the Nucleate palette', async () => {
-    // With reduced motion a control changes colour at once, so no colour is caught half-way.
+    // With reduced motion a control changes colour at once, so no colour is caught half-way. A
+    // fade that began before motion was switched off is waited for: the last press was just now.
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    const stillFading = () =>
+      page.evaluate(
+        () =>
+          document.getAnimations().filter((animation) => animation.playState === 'running').length,
+      );
+    await expect.poll(stillFading, 'Nothing is still fading').toBe(0);
     const used = await coloursUsed(page);
     for (const control of await controls(page).all()) {
       await control.hover();
@@ -309,7 +351,9 @@ test('AC1: the components page shows buttons, cards, chips, inputs, big numbers,
   });
 
   await test.step('With reduced motion on, the orb is still', async () => {
-    const orb = page.getByRole('figure', { name: 'Focus' }).locator('[aria-hidden="true"]').first();
+    const orb = page
+      .getByRole('figure', { name: 'Focus', exact: true })
+      .locator('[aria-hidden="true"]');
     expect(await orb.evaluate((element) => element.getAnimations().length)).toBe(0);
     await page.emulateMedia({ reducedMotion: null });
   });
@@ -317,6 +361,12 @@ test('AC1: the components page shows buttons, cards, chips, inputs, big numbers,
   await test.step('The page passes the accessibility check', async () => {
     await page.clock.resume(); // axe waits on the page's clock
     await expectNoAccessibilityViolations(page);
+    await say(
+      page,
+      'The accessibility check (axe, WCAG 2.2 A and AA) found nothing, and left nothing undecided.',
+      'top',
+    );
+    await hold(page);
   });
 });
 
@@ -516,6 +566,10 @@ test('AC4: every control is reached with the keyboard, and the focus ring always
   await test.step('Tab through the page: each control takes focus in turn, with a ring', async () => {
     const all = await controls(page).all();
     expect(all.length).toBeGreaterThan(12);
+    // The controls that are switched off stand between these in the page. Each Tab lands on the
+    // next control that can be used, so a switched-off one that took the keyboard would fail here.
+    const off = page.getByRole('main').locator('button:disabled, input:disabled');
+    expect(await off.count(), 'Switched-off controls for Tab to pass over').toBeGreaterThan(3);
     await say(page, `Pressing Tab ${all.length} times, once for each control on the page.`, 'top');
     for (const control of all) {
       await page.keyboard.press('Tab');
@@ -523,12 +577,6 @@ test('AC4: every control is reached with the keyboard, and the focus ring always
       await beat(page);
     }
     await hold(page);
-  });
-
-  await test.step('The controls that are switched off are passed over, and say so', async () => {
-    const off = page.locator('#root').locator('button, input').and(page.locator(':disabled'));
-    expect(await off.count()).toBeGreaterThan(0);
-    for (const control of await off.all()) await expect(control).toBeDisabled();
   });
 
   await test.step('Space and Enter work a control: a chip is chosen from the keyboard', async () => {
@@ -592,6 +640,31 @@ test('AC4: every control is reached with the keyboard, and the focus ring always
   });
 });
 
+/**
+ * What the design guide's columns ask of the components page: a single column is no wider than a
+ * page for reading, a field no wider than a form, and where there are two columns the three kinds of
+ * button stand in one row.
+ */
+async function expectColumnsToHold(page: Page, columns: number) {
+  const widthOf = async (part: Locator) => (await part.boundingBox())?.width ?? 0;
+  for (const field of await page.getByRole('textbox').all()) {
+    expect(await widthOf(field), 'A field is at most 440 pixels wide').toBeLessThanOrEqual(440);
+  }
+  if (columns === 1) {
+    for (const block of await page.getByRole('region').all()) {
+      expect(await widthOf(block), 'One column is at most 720 pixels wide').toBeLessThanOrEqual(
+        720,
+      );
+    }
+    return;
+  }
+  const tops = [];
+  for (const name of ['Start session', 'Give task back', 'Skip for now']) {
+    tops.push((await page.getByRole('button', { name }).boundingBox())?.y);
+  }
+  expect(new Set(tops).size, 'Primary, secondary and quiet stand in one row').toBe(1);
+}
+
 test('AC5: the page looks right at 360, 768 and 1440 pixels wide', async ({ page }) => {
   const widths = [
     { width: 360, height: 720, columns: 1, radius: '24px', padding: '20px', title: '44px' },
@@ -635,6 +708,7 @@ test('AC5: the page looks right at 360, 768 and 1440 pixels wide', async ({ page
       const widest =
         Math.max(...cards.map((card) => card.right)) - Math.min(...cards.map((card) => card.left));
       expect(widest, 'The page column is at most 1120 pixels').toBeLessThanOrEqual(1120);
+      await expectColumnsToHold(page, columns);
 
       // Every control is big enough to tap, and no label has had to wrap.
       for (const control of await controls(page).all()) {
@@ -647,6 +721,7 @@ test('AC5: the page looks right at 360, 768 and 1440 pixels wide', async ({ page
       await expectNoAccessibilityViolations(page);
 
       // For the viewer: the whole page at this width, one window at a time.
+      await say(page, `The window is ${width} pixels wide.`);
       await hold(page);
       const length = await page.evaluate(() => document.documentElement.scrollHeight);
       for (let top = height; top < length; top += height - 80) {
@@ -655,6 +730,58 @@ test('AC5: the page looks right at 360, 768 and 1440 pixels wide', async ({ page
         }, top);
         await hold(page);
       }
+    });
+  }
+});
+
+test('A white control changes its fill on a press, and a field with the keyboard on it stays black-edged under the pointer', async ({
+  page,
+}) => {
+  // With motion off the scale does not answer, and from the keyboard nothing hovers first: the
+  // fill has to.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(componentsPage);
+  for (const name of ['Give task back', 'Skip for now', 'Ask for changes', 'Events']) {
+    const control = page.getByRole('button', { name });
+    const fill = () => control.evaluate((button) => getComputedStyle(button).backgroundColor);
+    await control.focus();
+    const atRest = await fill();
+    await page.keyboard.down('Space');
+    expect(await fill(), `The fill of "${name}" under a press`).toBe(asRgb(brand.grey));
+    expect(atRest, `The fill of "${name}" at rest`).not.toBe(asRgb(brand.grey));
+    await expect(control).toHaveCSS('border-top-color', asRgb(brand.black));
+    await page.keyboard.up('Space');
+  }
+  await page.keyboard.press('Space'); // the chip is as it was
+
+  const field = page.getByLabel('Task title');
+  await field.focus();
+  await expect(field).toHaveCSS('border-top-color', asRgb(brand.black));
+  await field.hover();
+  await expect(field, 'Black under the pointer too').toHaveCSS(
+    'border-top-color',
+    asRgb(brand.black),
+  );
+});
+
+test('The page holds at the widths where its layout changes', async ({ page }) => {
+  // A phone ends below 480, and two columns start at 1024: one pixel to either side of each.
+  for (const [width, columns] of [
+    [479, 1],
+    [480, 1],
+    [1023, 1],
+    [1024, 2],
+  ] as const) {
+    await test.step(`${width} pixels wide`, async () => {
+      await page.setViewportSize({ width, height: 720 });
+      await page.goto(componentsPage);
+      await expect(page.getByRole('heading', { level: 1, name: 'Components' })).toBeVisible();
+      expect(await misfits(page), 'Nothing sticks out sideways or is cut off').toEqual([]);
+      const lefts = await page
+        .getByRole('region')
+        .evaluateAll((blocks) => blocks.map((block) => block.getBoundingClientRect().left));
+      expect(new Set(lefts).size, 'Columns').toBe(columns);
+      await expectColumnsToHold(page, columns);
     });
   }
 });
@@ -725,9 +852,12 @@ test('The sign-in screen is built from the same components and answers a press w
       await button.click();
       await expect(answer).toBeVisible();
 
-      // The accessibility check, with the toast on screen and without. Axe waits on the page's clock.
+      // The accessibility check, with the toast on screen and without. Axe waits on the page's
+      // clock, so the clock runs again, and the pointer rests on the toast, which keeps it there.
+      await answer.hover();
       await page.clock.resume();
       await expectNoAccessibilityViolations(page);
+      await expect(answer, 'The toast was on screen for the whole check').toBeVisible();
       await page.goto('/');
       await expect(button).toBeVisible();
       await expectNoAccessibilityViolations(page);

@@ -10,8 +10,9 @@ export const words = {
   whereItLives: 'This page is in the local app and the preview only.',
   colour: {
     title: 'Colour',
-    carries: 'Black, white, grey and green carry the screen',
-    details: 'Details, with a light and a dark partner each',
+    carries: 'Black, white and grey carry the screen',
+    partners:
+      'Green carries it with them. Blue, purple, yellow and red are details. Each stands beside its light and its dark partner',
   },
   type: {
     title: 'Type',
@@ -38,10 +39,11 @@ export const words = {
     claim: 'Claim task',
     askForChanges: 'Ask for changes',
     off: 'Switched off',
-    sendForReview: 'Send for review',
+    publish: 'Publish task',
     approve: 'Approve task',
-    underWay: 'Under way',
-    sending: 'Sending',
+    remove: 'Remove',
+    underWay: 'Under way for two seconds after a press',
+    sendForReview: 'Send for review',
   },
   cards: {
     title: 'Cards',
@@ -58,7 +60,9 @@ export const words = {
     events: 'Events',
     partners: 'Partners',
     growth: 'Growth',
+    off: 'Switched off, not selected and selected',
     archive: 'Archive',
+    pinned: 'Pinned',
   },
   inputs: {
     title: 'Inputs',
@@ -84,11 +88,13 @@ export const words = {
     givenBack: 'Task given back.',
     undone: 'Undone. The task is yours again.',
     saved: 'Session saved.',
+    keys: 'With the keyboard: F8 goes to Undo, and Escape dismisses the toast',
     show: 'Show a toast',
     showWithUndo: 'Show a toast with Undo',
   },
   orb: {
     title: 'Orb',
+    session: 'At the size of a session',
     focus: 'Focus',
     rank: 'Rank',
     events: 'Events',
