@@ -1,0 +1,52 @@
+@import 'tailwindcss';
+
+/*
+ * The tokens of docs/DESIGN.md, section 3, as far as the sign-in screen needs them. Each is defined
+ * once and is both a CSS variable and a Tailwind utility. The default palette, type scale, radii
+ * and shadows are switched off, so a component cannot reach past the tokens.
+ */
+@theme {
+  --color-*: initial;
+  --color-canvas: #f9fafc;
+  --color-surface: #ffffff;
+  --color-line: #e5e7ea;
+  --color-ink: #000000;
+  --color-ink-soft: #5b616e;
+
+  --font-*: initial;
+  --font-sans: 'Roobert', Arial, Helvetica, sans-serif;
+
+  --text-*: initial;
+  --text-body-sm: 15px;
+  --text-body-sm--line-height: 1.2;
+  --text-body: 17px;
+  --text-body--line-height: 1.2;
+  --text-title: 24px;
+  --text-title--line-height: 1.1;
+  --text-title-lg: 32px;
+  --text-title-lg--line-height: 1.1;
+
+  --radius-*: initial;
+  --radius-card: 32px;
+  --radius-control: 999px;
+  --radius-field: 16px;
+
+  --shadow-*: initial;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.03), 0 24px 60px rgba(16, 24, 40, 0.06);
+
+  --ease-*: initial;
+  --ease-brand: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@layer base {
+  @media (width < 480px) {
+    :root {
+      --radius-card: 24px;
+    }
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+}
