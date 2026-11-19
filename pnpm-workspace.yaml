@@ -1,0 +1,8 @@
+packages:
+  - apps/*
+  - packages/*
+
+# These ship ready-made binaries; their install scripts are not needed.
+ignoredBuiltDependencies:
+  - esbuild
+  - workerd

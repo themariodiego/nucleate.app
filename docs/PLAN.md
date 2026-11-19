@@ -24,7 +24,7 @@ Read sections 1 and 8 first. Section 8 is what I need from you.
 | Context7, Playwright and Chrome DevTools are connected | None is connected here, for the same reason. In a fresh session Context7 should connect. The two browser servers will probably not find a browser on this machine as configured | Section 6, point 3 |
 | The GitHub CLI is signed in | It is installed but has no sign-in here. This session reaches GitHub through its own GitHub tools | Nothing to fix. Where a skill says `gh pr create`, I use the GitHub tool |
 | Preview at `staging.nucleate.app` (decision B8) | You asked for `dk.nucleate.app`. That address is live today and shows your link hub, served by Vercel. The domain was bought through Vercel and its DNS is there | Section 3, item 6, and section 8 |
-| Node 20 or newer | Wrangler now needs Node 22.12 or newer. This machine has 22.23 | Use Node 22 everywhere |
+| Node 20 or newer | Wrangler now needs Node 22.12 or newer, and ESLint 10.15 needs 22.13. This machine has 22.23 | Use Node 22.13 or newer everywhere |
 | Stay in plan mode | I could not, because you asked me to install the kit and I had to write this file | I changed only the kit commit and this file |
 
 **The machine**
@@ -37,7 +37,7 @@ Different from a Mac, and worth knowing:
 - Arial is not installed. Screenshots and videos here show Liberation Sans, which has the same letter widths. On your devices you will see real Arial, and Roobert once the licence is confirmed.
 - Files that git ignores do not survive a session: evidence videos, the three reference images, licensed fonts. Section 2 says how each is handled.
 
-Nothing is missing that a command could fix. If you also want to run the app on your Mac later: Node 22, pnpm 10, `gh auth login`, then `pnpm setup`.
+Nothing is missing that a command could fix. If you also want to run the app on your Mac later: Node 22, pnpm 10, `gh auth login`, then `pnpm app:setup`.
 
 **Three things you decided today, which I will record in `DECISIONS.md` when Phase 1 starts**
 
@@ -112,7 +112,7 @@ Demo data is reset by the deploy command: a reset call, allowed only in the prev
 
 Branch `epic/1-foundations` from `main`. One story branch each, merged back when the story reaches In Acceptance. Stories run in order.
 
-**1.1 Run the app with one command (NA-13).** The workspace: `apps/web`, `apps/worker`, `packages/shared`, `e2e`. One Worker with a sign-in directory in D1 and one chapter store per chapter, with its first tables. `pnpm setup`, `doctor`, `dev`, `seed`, `test`, `lint`, `typecheck`. A sign-in screen with the logo. Demo chapters Alpha and Beta with five people each. Playwright with the fast project and a basic recording project. The five spikes are written as tests that stay in the suite: migrations on wake, a full-text search, a hibernating socket that broadcasts, storage that does not leak between tests, one dev command. Notes go in `docs/spikes/`. If item 1, 3 or 4 fails in practice, I stop and propose the fallback.
+**1.1 Run the app with one command (NA-13).** The workspace: `apps/web`, `apps/worker`, `packages/shared`, `e2e`. One Worker with a sign-in directory in D1 and one chapter store per chapter, with its first tables. `pnpm app:setup`, `app:doctor`, `dev`, `seed`, `test`, `lint`, `typecheck`. A sign-in screen with the logo. Demo chapters Alpha and Beta with five people each. Playwright with the fast project and a basic recording project. Four of the five spikes are written as tests that stay in the suite: migrations on wake, a full-text search, a hibernating socket that broadcasts, storage that does not leak between tests. The fifth, one dev command, is proven by the browser suite, which runs against `pnpm dev` on its one address; its hot reload was proven once by hand and is not a permanent test (question Q24). Notes go in `docs/spikes/`. If item 1, 3 or 4 fails in practice, I stop and propose the fallback.
 
 **1.2 See the Nucleate look on one page (NA-14).** The tokens from the design guide as CSS variables and Tailwind theme values. Button, card, chip, field, stat, toast, orb, backdrop and empty state, each with all its states. One components page, in local and preview only. Roobert when the font files are present, Arial when not. Keyboard and focus on every control. Checked at 360, 768 and 1440 pixels. The builder looks at it at phone and desktop size before handing over, and the design reviewer looks again.
 
@@ -130,7 +130,7 @@ Current stable versions on 19 November 2026, each checked against its documentat
 
 | What | Version | Documentation | Note |
 | --- | --- | --- | --- |
-| Node | 22 (LTS) | https://nodejs.org/docs/latest-v22.x/api/ | Wrangler needs 22.12 or newer |
+| Node | 22 (LTS), 22.13 or newer | https://nodejs.org/docs/latest-v22.x/api/ | ESLint 10.15 needs 22.13. Wrangler needs 22.12 |
 | pnpm | 10.28 | https://pnpm.io/ | The version on this machine. CI pins the same |
 | TypeScript | 6.0.3 | https://www.typescriptlang.org/docs/ | Not 7.0. The type-aware lint rules we rely on do not support 7 yet |
 | React | 19.3 | https://react.dev/reference/react | |
@@ -141,7 +141,7 @@ Current stable versions on 19 November 2026, each checked against its documentat
 | Hono | 4.13 | https://hono.dev/docs/ | The API and its typed client |
 | zod | 4.6 | https://zod.dev/ | The same schemas for forms, API and tools |
 | Drizzle ORM and Kit | 0.45 and 0.31 | https://orm.drizzle.team/docs/sqlite/connect-cloudflare-do | Stable line. Version 1.0 is a release candidate. I move to it when it is stable and before any real data exists |
-| Wrangler | 4.165 | https://developers.cloudflare.com/workers/wrangler/ | |
+| Wrangler | 4.164.0 | https://developers.cloudflare.com/workers/wrangler/ | Not 4.165: the Cloudflare Vite plugin 1.70.1 depends on exactly 4.164.0, and a second version would bring a second runtime. Move it together with the two plugins |
 | Cloudflare Vite plugin | 1.70 | https://developers.cloudflare.com/workers/vite-plugin/ | Version 1 only. Version 2 cannot be deployed with Wrangler yet |
 | Cloudflare Vitest plugin | 1.8 | https://developers.cloudflare.com/workers/testing/vitest-integration/ | The renamed Workers test pool |
 | Vitest | 5.1 | https://vitest.dev/guide/ | |

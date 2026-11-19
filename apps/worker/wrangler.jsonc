@@ -1,0 +1,26 @@
+// Local development only. The preview and production environments arrive with stories 1.5 and 12,
+// so a deploy without an environment has nothing real to hit.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "nucleate-app",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-19",
+  // Wrangler commands run on a builder's machine must not report usage to Cloudflare.
+  "send_metrics": false,
+  "assets": {
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"],
+  },
+  "vars": { "ENVIRONMENT": "local" },
+  "secrets": { "required": ["SEED_TOKEN"] },
+  "d1_databases": [
+    {
+      "binding": "DIRECTORY",
+      "database_name": "nucleate-directory",
+      "database_id": "local",
+      "migrations_dir": "migrations/directory",
+    },
+  ],
+  "durable_objects": { "bindings": [{ "name": "CHAPTER", "class_name": "ChapterStore" }] },
+  "exports": { "ChapterStore": { "type": "durable-object", "storage": "sqlite" } },
+}

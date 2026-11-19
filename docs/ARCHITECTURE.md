@@ -65,8 +65,16 @@ One package manager (pnpm workspaces), one TypeScript configuration family, one 
 Rules that follow:
 
 - Every route under `/api/c/:chapter` goes through the chapter middleware. `pnpm check:isolation` fails the build if one does not.
-- A handler never talks to two chapters. There is no code path that takes two chapter ids.
+- A handler never talks to two chapters. There is no code path that takes two chapter ids. The demo reset, below, is the one exception.
 - The connector's tools go through the same middleware and the same object methods as the web app. There is no second way in.
+
+**The one exception: the demo routes.** Demo data has to be loaded and read back before anyone can sign in, so three routes in `apps/worker/src/demo/demo.ts` touch chapter data without a membership check:
+
+- `POST /api/demo/reset` wipes the directory and loads Alpha and Beta again. It is the only code that walks over chapters: it writes to each demo chapter's store, one after the other.
+- `GET /api/demo/chapters` lists the chapters from the directory alone. It reaches no chapter's store.
+- `GET /api/demo/chapters/:slug/roster` reads the people of the one chapter it names, and reaches only that chapter's store.
+
+The conditions: they answer only when `ENVIRONMENT` is `local`, and only to a caller that sends the seed token. Anywhere else they answer 404, as if they did not exist, and without the token 401. Worker tests prove both, and that a roster request reaches one store. Whether these routes belong in a production build at all, and how the preview joins in story 1.5, is question Q26 in `docs/handoff/questions.md`. Nothing else may follow this pattern: a new route that needs it is a question first.
 
 ## 5. Data
 

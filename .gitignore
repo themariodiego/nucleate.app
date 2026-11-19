@@ -20,3 +20,4 @@ playwright-report/
 docs/design-refs/*.jpg
 docs/design-refs/*.png
 brand/nucleate/fonts/
+apps/worker/worker-configuration.d.ts

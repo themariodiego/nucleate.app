@@ -1,0 +1,36 @@
+{
+  "name": "nucleate-app",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "app:setup": "node scripts/setup.mjs",
+    "app:doctor": "node scripts/doctor.mjs",
+    "dev": "pnpm --filter @nucleate/web dev",
+    "build": "pnpm --filter @nucleate/web build",
+    "seed": "node scripts/seed.mjs",
+    "postinstall": "pnpm types",
+    "types": "pnpm --filter @nucleate/worker types",
+    "typecheck": "pnpm types && tsc -p . && tsc -p apps/worker",
+    "lint": "eslint . && prettier --check .",
+    "test": "vitest run",
+    "test:related": "vitest related --run",
+    "e2e": "playwright test --project=verify",
+    "e2e:evidence": "playwright test --project=evidence",
+    "check": "node scripts/board.mjs check && pnpm build && node scripts/check-bundle.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@nucleate/shared": "workspace:*",
+    "@playwright/test": "1.63.0",
+    "@types/node": "22.20.5",
+    "eslint": "10.15.0",
+    "prettier": "3.10.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.73.0",
+    "vitest": "5.1.1"
+  }
+}

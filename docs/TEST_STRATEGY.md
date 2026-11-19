@@ -26,10 +26,11 @@ The rule from the workshop: a story is proven in a real browser, criterion by cr
 - Each test sets up what it needs through the API or a seed helper, and does not depend on another test.
 - Time-based behaviour (nudges, digests, the weekly reset, link expiry) is tested with a controlled clock, never by waiting. The server reads the time from one function. Lower tests pass the time in. Browser tests set it through a helper that exists only in local runs.
 - A test that passes and fails by turns is a bug. Read the trace and fix the cause. Never add a retry or a sleep to hide it.
+- Take `test` from `e2e/support/`, and keep anything a viewer must read on screen with `hold(page)`, never with a bare wait. A video shows the frames the recorder was handed, which is not always what the page shows: under load a frame can arrive late or not at all. `hold` makes the video catch up with the page before it waits, and every test that passes ends on a picture that was held.
 
 ### Criteria that are not about the app
 
-Some criteria are about a terminal or GitHub: `pnpm doctor`, the checks on a pull request, a merge that marks stories Done. A browser cannot film a terminal. For those, the test runs the real command or reads the real state, and shows the real output on a plain evidence page, which is what gets recorded. The assertion is on the real result, never on the page. Where even that is impossible, because only the product owner can do the thing, the evidence is a link to the real thing on GitHub, recorded on the ticket with `--url`.
+Some criteria are about a terminal or GitHub: `pnpm app:doctor`, the checks on a pull request, a merge that marks stories Done. A browser cannot film a terminal. For those, the test runs the real command or reads the real state, and shows the real output on a plain evidence page, which is what gets recorded. The assertion is on the real result, never on the page. Where even that is impossible, because only the product owner can do the thing, the evidence is a link to the real thing on GitHub, recorded on the ticket with `--url`.
 
 ## 3. Demo data
 

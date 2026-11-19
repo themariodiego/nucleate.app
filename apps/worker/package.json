@@ -1,0 +1,20 @@
+{
+  "name": "@nucleate/worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "types": "wrangler types --strict-vars false",
+    "db:generate": "drizzle-kit generate --config drizzle.directory.config.ts && drizzle-kit generate --config drizzle.chapter.config.ts",
+    "db:migrate": "wrangler d1 migrations apply DIRECTORY --local"
+  },
+  "dependencies": {
+    "@nucleate/shared": "workspace:*",
+    "drizzle-orm": "0.45.4",
+    "hono": "4.13.19"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.8.4",
+    "drizzle-kit": "0.31.11",
+    "wrangler": "4.164.0"
+  }
+}
