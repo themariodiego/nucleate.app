@@ -1,0 +1,625 @@
+import { fileURLToPath } from 'node:url';
+import { expect, type Locator, type Page } from '@playwright/test';
+import { expectNoAccessibilityViolations } from './support/accessibility';
+import { beat, hold, openEvidencePage, run, say } from './support/evidence';
+import { test } from './support/fresh-clone';
+import {
+  asRgb,
+  backdropOf,
+  coloursUsed,
+  contrast,
+  focusRingOf,
+  fontsDrawn,
+  intrudersWithin,
+  misfits,
+} from './support/measure';
+
+// Each test opens its own page and none leans on another, so they run side by side.
+test.describe.configure({ mode: 'parallel' });
+
+const componentsPage = '/components';
+
+// The Nucleate palette, copied from docs/DESIGN.md, sections 2 and 3, and not read from the app:
+// a token with the wrong value must fail here.
+const brand = {
+  white: '#FFFFFF',
+  lightGrey: '#F9FAFC',
+  grey: '#E5E7EA',
+  black: '#000000',
+  green: '#13D6B0',
+  blue: '#38C7E8',
+  purple: '#918AE1',
+  yellow: '#FFC162',
+  red: '#FC827F',
+  greenLight: '#A6FBE3',
+  greenDark: '#045456',
+  blueLight: '#AFF2FB',
+  blueDark: '#043E66',
+  purpleLight: '#E3DEFF',
+  purpleDark: '#463473',
+  yellowLight: '#FFEFC2',
+  yellowDark: '#EC8200',
+  redLight: '#FFE4E2',
+  redDark: '#B20237',
+};
+// The greys the design guide adds between the brand's grey and black, for contrast and for states.
+const added = { lineStrong: '#878D9A', inkSoft: '#5B616E', inkHover: '#2A2D33' };
+const cardShadow = ['rgba(0, 0, 0, 0.03)', 'rgba(16, 24, 40, 0.06)'];
+const palette = [...Object.values({ ...brand, ...added }).map(asRgb), ...cardShadow];
+
+const channels = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+
+/** Brings a block of the page to the top of the window, as a person scrolling to it would. */
+async function bringToTop(block: Locator) {
+  await block.evaluate((element) => {
+    element.scrollIntoView({ block: 'start' });
+  });
+}
+
+/**
+ * Opens a screen with the page's clock stopped, so that a toast's four seconds pass only when the
+ * test says so, and a recording can rest on a toast for as long as a viewer needs.
+ */
+async function openWithClockStopped(page: Page, path: string) {
+  await page.clock.install({ time: new Date('2026-11-19T09:00:00') });
+  await page.goto(path);
+  await page.clock.pauseAt(new Date('2026-11-19T10:00:00'));
+}
+
+/** Every control on the page that can be used now, in the order of the page. */
+const controls = (page: Page) =>
+  page.locator('#root').locator('button:not([disabled]), input:not([disabled]), a[href]');
+
+test('AC1: the components page shows buttons, cards, chips, inputs, big numbers, a toast and the orb in the Nucleate palette', async ({
+  page,
+}) => {
+  await test.step('Open the components page', async () => {
+    await openWithClockStopped(page, componentsPage);
+    await expect(page.getByRole('heading', { level: 1, name: 'Components' })).toBeVisible();
+    await hold(page);
+  });
+
+  const block = (name: string, shows: (block: Locator) => Promise<void>) =>
+    test.step(name, async () => {
+      const region = page.getByRole('region', { name, exact: true });
+      await bringToTop(region);
+      await shows(region);
+      await hold(page);
+    });
+
+  await block('Buttons', async (buttons) => {
+    const primary = buttons.getByRole('button', { name: 'Start session' });
+    await expect(primary).toBeVisible();
+    await expect(primary).toHaveCSS('background-color', asRgb(brand.black));
+    await expect(primary).toHaveCSS('color', asRgb(brand.white));
+    await expect(primary).toHaveCSS('height', '52px');
+    const secondary = buttons.getByRole('button', { name: 'Give task back' });
+    await expect(secondary).toHaveCSS('background-color', asRgb(brand.white));
+    await expect(secondary).toHaveCSS('color', asRgb(brand.black));
+    await expect(buttons.getByRole('button', { name: 'Skip for now' })).toBeVisible();
+    await expect(buttons.getByRole('button', { name: 'Claim task' })).toHaveCSS('height', '44px');
+    await expect(buttons.getByRole('button', { name: 'Send for review' })).toBeDisabled();
+    await expect(buttons.getByRole('button', { name: 'Sending' })).toHaveAttribute(
+      'aria-busy',
+      'true',
+    );
+  });
+
+  await block('Cards', async (cards) => {
+    const title = cards.getByRole('heading', { name: 'Write the welcome playbook' });
+    await expect(title).toBeVisible();
+    // The card is the thing with a shadow that the title sits on.
+    const card = await title.evaluate((heading) => {
+      let around = heading.parentElement;
+      while (around && getComputedStyle(around).boxShadow === 'none') around = around.parentElement;
+      if (!around) return null;
+      const { backgroundColor, borderRadius, borderTopWidth } = getComputedStyle(around);
+      return { backgroundColor, borderRadius, borderTopWidth };
+    });
+    expect(card).toEqual({
+      backgroundColor: asRgb(brand.white),
+      borderRadius: '32px',
+      borderTopWidth: '0px',
+    });
+  });
+
+  await block('Chips', async (chips) => {
+    const selected = chips.getByRole('button', { name: 'Design', pressed: true });
+    await expect(selected).toHaveCSS('background-color', asRgb(brand.black));
+    await expect(selected).toHaveCSS('color', asRgb(brand.white));
+    const other = chips.getByRole('button', { name: 'Events' });
+    await expect(other).toHaveAttribute('aria-pressed', 'false');
+    await expect(other).toHaveCSS('background-color', asRgb(brand.white));
+    await expect(other.locator('svg')).toBeVisible(); // a line icon beside the label
+    await expect(chips.getByRole('button', { name: 'Archive' })).toBeDisabled();
+  });
+
+  await block('Inputs', async (inputs) => {
+    const title = inputs.getByLabel('Task title');
+    await expect(title).toBeEditable();
+    await expect(title).toHaveCSS('height', '52px');
+    await expect(title).toHaveCSS('border-top-color', asRgb(added.lineStrong));
+    const email = inputs.getByLabel('Email');
+    await expect(email).toHaveAttribute('aria-invalid', 'true');
+    await expect(email).toHaveAccessibleDescription(
+      'Enter the whole address, like sam@example.org.',
+    );
+    await expect(inputs.getByText('Enter the whole address')).toHaveCSS(
+      'color',
+      asRgb(brand.redDark),
+    );
+    await expect(inputs.getByLabel('Chapter')).toBeDisabled();
+  });
+
+  await block('Big numbers', async (numbers) => {
+    const figure = numbers.getByText('1,240');
+    await expect(figure).toHaveCSS('font-size', '44px');
+    const label = numbers.getByText('XP this week');
+    await expect(label).toHaveCSS('color', asRgb(added.inkSoft));
+    const [figureBox, labelBox] = [await figure.boundingBox(), await label.boundingBox()];
+    expect(labelBox?.y, 'The label sits under its figure').toBeGreaterThanOrEqual(
+      (figureBox?.y ?? 0) + (figureBox?.height ?? 0),
+    );
+  });
+
+  await block('Toast', async (toast) => {
+    await toast.getByRole('button', { name: 'Show a toast', exact: true }).click();
+    const shown = page.getByRole('status').getByText('Session saved.');
+    await expect(shown).toBeVisible();
+    await expect(shown).toBeInViewport({ ratio: 1 });
+    const pill = await shown.evaluate((message) => {
+      let around: Element | null = message;
+      while (around && getComputedStyle(around).backgroundColor === 'rgba(0, 0, 0, 0)') {
+        around = around.parentElement;
+      }
+      return around ? getComputedStyle(around).backgroundColor : null;
+    });
+    expect(pill, 'A toast is a black pill').toBe(asRgb(brand.black));
+    await expect(shown).toHaveCSS('color', asRgb(brand.white));
+  });
+
+  await block('Orb', async (orbs) => {
+    for (const name of ['Focus', 'Rank', 'Events']) {
+      const orb = orbs.getByRole('figure', { name }).locator('[aria-hidden="true"]').first();
+      await expect(orb).toBeVisible();
+      await expect(orb).toHaveCSS('border-radius', '50%');
+      await expect(orb).toHaveCSS('animation-duration', '6s'); // it breathes
+    }
+  });
+
+  await test.step('Every colour on the page, at rest and under the pointer, is from the Nucleate palette', async () => {
+    // With reduced motion a control changes colour at once, so no colour is caught half-way.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const used = await coloursUsed(page);
+    for (const control of await controls(page).all()) {
+      await control.hover();
+      Object.assign(used, await coloursUsed(page));
+    }
+    const strays = Object.entries(used).filter(([colour]) => !palette.includes(colour));
+    expect(strays, 'Colours that are not in docs/DESIGN.md').toEqual([]);
+  });
+
+  await test.step('With reduced motion on, the orb is still', async () => {
+    const orb = page.getByRole('figure', { name: 'Focus' }).locator('[aria-hidden="true"]').first();
+    await expect(orb).toHaveCSS('animation-name', 'none');
+    await page.emulateMedia({ reducedMotion: null });
+  });
+
+  await test.step('The page passes the accessibility check', async () => {
+    await page.clock.resume(); // axe waits on the page's clock
+    await expectNoAccessibilityViolations(page);
+    await bringToTop(page.getByRole('heading', { level: 1 }));
+  });
+});
+
+/** Draws the clear space a logotype must have, so that a viewer sees what was measured. */
+async function outlineClearSpace(logo: Locator) {
+  await logo.evaluate((image) => {
+    const box = image.getBoundingClientRect();
+    const frame = document.createElement('div');
+    frame.setAttribute('aria-hidden', 'true');
+    frame.style.cssText =
+      `position:absolute;left:${box.left - box.height + scrollX}px;top:${box.top - box.height + scrollY}px;` +
+      `width:${box.width + 2 * box.height}px;height:${3 * box.height}px;` +
+      'box-sizing:border-box;border:1px dashed #b20237;pointer-events:none;';
+    document.documentElement.append(frame);
+  });
+}
+
+test('AC2: the logo is black on a light background, with clear space of at least its own height', async ({
+  page,
+}) => {
+  const components = { name: 'The components page', path: componentsPage, title: 'Components' };
+  const signIn = { name: 'The sign-in screen', path: '/', title: 'Sign in to your chapter' };
+  const check = ({ name: screen, path, title }: typeof signIn, width: number, height: number) =>
+    test.step(`${screen}, ${width} by ${height}`, async () => {
+      await page.setViewportSize({ width, height });
+      await page.goto(path);
+      await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
+      const logo = page.getByRole('img', { name: 'Nucleate' });
+      await expect(logo, 'One logotype on the screen').toHaveCount(1);
+      await expect(logo).toBeVisible();
+
+      // Black: every pixel of the picture that is not see-through is black.
+      const lightest = await logo.evaluate((image: HTMLImageElement) => {
+        const canvas = document.createElement('canvas');
+        [canvas.width, canvas.height] = [image.naturalWidth, image.naturalHeight];
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('This browser has no 2D canvas.');
+        context.drawImage(image, 0, 0);
+        const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+        let lightest = 0;
+        let solid = 0;
+        for (let at = 0; at < data.length; at += 4) {
+          if ((data[at + 3] ?? 0) < 128) continue;
+          solid += 1;
+          lightest = Math.max(lightest, data[at] ?? 0, data[at + 1] ?? 0, data[at + 2] ?? 0);
+        }
+        if (solid === 0) throw new Error('The logotype has no pixels.');
+        return lightest;
+      });
+      expect(lightest, 'The lightest solid pixel of the logotype, from 0 to 255').toBeLessThan(16);
+
+      // On a light background: the brand's light grey canvas or a white card.
+      const backdrop = await backdropOf(logo);
+      expect([channels(brand.lightGrey), channels(brand.white)]).toContainEqual(backdrop);
+
+      // Clear space: nothing else within the logotype's own height, on any side.
+      const box = await logo.boundingBox();
+      if (!box) throw new Error('The logotype has no box.');
+      expect(await intrudersWithin(logo, box.height), 'Inside the clear space').toEqual([]);
+
+      await outlineClearSpace(logo);
+      await say(
+        page,
+        `${screen}, ${width} by ${height}. The logotype is ${Math.round(box.height)} pixels high. ` +
+          'The dashed line is its own height away on every side, and nothing else is inside it.',
+      );
+      await hold(page);
+    });
+
+  await check(components, 1280, 720);
+  await check(components, 360, 720);
+  await check(signIn, 1280, 720);
+  await check(signIn, 390, 844);
+  await check({ ...signIn, name: 'The sign-in screen, a phone on its side' }, 844, 390);
+});
+
+test('AC3: text is set in Roobert when the font files are present, and in Arial when they are not', async ({
+  page,
+  freshClone,
+}) => {
+  test.setTimeout(240_000);
+  // Roobert is a paid typeface and is not in the repository. An openly licensed font, as unlike
+  // Arial as can be, stands in for it under Roobert's file name, in a clone that is thrown away.
+  const standIn = { family: 'Courier Prime', package: '@fontsource/courier-prime' };
+  const standInFile = fileURLToPath(
+    new URL(
+      `../node_modules/${standIn.package}/files/courier-prime-latin-400-normal.woff2`,
+      import.meta.url,
+    ),
+  );
+  const fontFolder = 'brand/nucleate/fonts';
+
+  await openEvidencePage(page, 'A fresh clone, which has no font files');
+  const clone = await test.step('Clone the repository into an empty folder', freshClone);
+  await test.step('Set it up, and list the font files it has: none', async () => {
+    expect((await run(page, ['pnpm', 'app:setup'], clone)).exitCode).toBe(0);
+    const listed = await run(page, ['git', 'ls-files', 'brand'], clone);
+    expect(listed.output).not.toMatch(/woff|ttf|otf/i);
+  });
+
+  /** The fonts loaded under Roobert's name, and the font stack the page asks for. */
+  const asked = () =>
+    page.evaluate(async () => {
+      await document.fonts.ready;
+      const faces = Array.from(document.fonts).filter((face) => face.family.includes('Roobert'));
+      return {
+        stack: getComputedStyle(document.body).fontFamily,
+        roobert: faces.map((face) => face.status),
+      };
+    });
+  /** What this machine draws when a page asks for Arial alone. */
+  const arialHere = async () => {
+    await page.evaluate(() => {
+      const probe = document.createElement('p');
+      probe.id = 'arial-probe';
+      probe.style.fontFamily = 'Arial';
+      probe.textContent = 'Arial';
+      document.body.append(probe);
+    });
+    const [arial] = await fontsDrawn(page, '#arial-probe');
+    await page.locator('#arial-probe').evaluate((probe) => {
+      probe.remove();
+    });
+    return arial;
+  };
+
+  await test.step('Without the font files, every text on the page is drawn in Arial', async () => {
+    const origin = await clone.startApp();
+    await page.goto(origin + componentsPage);
+    await expect(page.getByRole('heading', { level: 1, name: 'Components' })).toBeVisible();
+
+    expect(await asked()).toEqual({ stack: 'Roobert, Arial, Helvetica, sans-serif', roobert: [] });
+    const arial = await arialHere();
+    expect(arial?.fromThePage, 'Arial comes from the machine').toBe(false);
+    expect(await fontsDrawn(page), 'One font draws all the text: the machine’s Arial').toEqual([
+      arial,
+    ]);
+    const typeface = page.getByRole('region', { name: 'Type' });
+    await expect(typeface.getByText('Arial, the fallback')).toBeVisible();
+
+    await bringToTop(typeface);
+    const standsIn =
+      arial?.family === 'Arial' ? '' : ` This machine has no Arial: ${arial?.family} stands in.`;
+    await say(
+      page,
+      `No font files in ${fontFolder}. All text is drawn in ${arial?.family}, the machine’s font for Arial.${standsIn}`,
+    );
+    await hold(page);
+  });
+
+  await test.step('Put a font file where Roobert belongs, and start the app again', async () => {
+    await clone.stopApp();
+    await openEvidencePage(page, `A font file in ${fontFolder}`);
+    const env = { cwd: clone.cwd };
+    expect((await run(page, ['mkdir', '-p', fontFolder], env)).exitCode).toBe(0);
+    const target = `${fontFolder}/Roobert-Regular.woff2`;
+    expect((await run(page, ['cp', standInFile, target], env)).exitCode).toBe(0);
+  });
+
+  await test.step('With the font file, every text on the page is drawn in that font', async () => {
+    const origin = await clone.startApp();
+    await page.goto(origin + componentsPage);
+    await expect(page.getByRole('heading', { level: 1, name: 'Components' })).toBeVisible();
+
+    expect(await asked()).toEqual({
+      stack: 'Roobert, Arial, Helvetica, sans-serif',
+      roobert: ['loaded'],
+    });
+    expect(await fontsDrawn(page), 'One font draws all the text: the one in the file').toEqual([
+      { family: standIn.family, fromThePage: true },
+    ]);
+    const typeface = page.getByRole('region', { name: 'Type' });
+    await expect(typeface.getByText('Roobert', { exact: true })).toBeVisible();
+
+    await bringToTop(typeface);
+    await say(
+      page,
+      `Roobert-Regular.woff2 is in ${fontFolder}. All text is drawn with the font in that file ` +
+        `(here ${standIn.family}, standing in for Roobert, which is not in the repository).`,
+    );
+    await hold(page);
+  });
+});
+
+test('AC4: every control is reached with the keyboard, and the focus ring always shows where I am', async ({
+  page,
+}) => {
+  await openWithClockStopped(page, componentsPage);
+  await expect(page.getByRole('heading', { level: 1, name: 'Components' })).toBeVisible();
+
+  /** The ring of the design guide: 2 pixels, 2 pixels away, whole, and easy to tell from what is behind it. */
+  const expectRingOn = async (control: Locator) => {
+    await expect(control).toBeFocused();
+    await expect(control).toBeInViewport({ ratio: 1 });
+    const ring = await focusRingOf(control);
+    const name = (await control.getAttribute('aria-label')) ?? (await control.innerText());
+    expect(ring, `The focus ring on "${name}"`).toMatchObject({
+      line: '2px solid',
+      offset: '2px',
+      uncut: true,
+    });
+    const against = contrast(ring.colour, await backdropOf(control));
+    expect(against, `Contrast of the focus ring on "${name}"`).toBeGreaterThanOrEqual(3);
+  };
+
+  await test.step('Tab through the page: each control takes focus in turn, with a ring', async () => {
+    const all = await controls(page).all();
+    expect(all.length).toBeGreaterThan(12);
+    await say(page, `Pressing Tab ${all.length} times, once for each control on the page.`, 'top');
+    for (const control of all) {
+      await page.keyboard.press('Tab');
+      await expectRingOn(control);
+      await beat(page);
+    }
+    await hold(page);
+  });
+
+  await test.step('The controls that are switched off are passed over, and say so', async () => {
+    const off = page.locator('#root').locator('button, input').and(page.locator(':disabled'));
+    expect(await off.count()).toBeGreaterThan(0);
+    for (const control of await off.all()) await expect(control).toBeDisabled();
+  });
+
+  await test.step('Space and Enter work a control: a chip is chosen from the keyboard', async () => {
+    const chip = page.getByRole('button', { name: 'Events' });
+    await chip.focus();
+    await page.keyboard.press('Space');
+    await expect(chip).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('Enter');
+    await expect(chip).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  await test.step('A toast with Undo: one press of Tab reaches Undo, with a ring that shows on black', async () => {
+    const opener = page.getByRole('button', { name: 'Show a toast with Undo' });
+    await opener.focus();
+    await page.keyboard.press('Enter');
+    const undo = page.getByRole('status').getByRole('button', { name: 'Undo' });
+    await expect(undo).toBeVisible();
+    await page.keyboard.press('Tab');
+    await expectRingOn(undo);
+    await say(page, 'Tab went from the button to Undo in the toast.', 'top');
+    await hold(page);
+
+    // The toast waits for as long as the keyboard is on it.
+    await page.clock.fastForward(10_000);
+    await expect(undo).toBeVisible();
+    await page.keyboard.press('Enter');
+    await expect(
+      page.getByRole('status').getByText('Undone. The task is yours again.'),
+    ).toBeVisible();
+    await expect(opener, 'Focus is back where it was').toBeFocused();
+    await hold(page);
+  });
+});
+
+test('AC5: the page looks right at 360, 768 and 1440 pixels wide', async ({ page }) => {
+  const widths = [
+    { width: 360, height: 720, columns: 1, radius: '24px', padding: '20px', title: '44px' },
+    { width: 768, height: 720, columns: 1, radius: '32px', padding: '32px', title: '64px' },
+    { width: 1440, height: 810, columns: 2, radius: '32px', padding: '32px', title: '64px' },
+  ];
+  for (const { width, height, columns, radius, padding, title } of widths) {
+    await test.step(`${width} pixels wide`, async () => {
+      await page.setViewportSize({ width, height });
+      await page.goto(componentsPage);
+      const heading = page.getByRole('heading', { level: 1, name: 'Components' });
+      await expect(heading).toBeVisible();
+      await say(page, `The window is ${width} pixels wide.`);
+
+      expect(await misfits(page), 'Nothing sticks out sideways or is cut off').toEqual([]);
+
+      // The type and the cards follow the width: a phone gets the smaller title and the tighter card.
+      await expect(heading).toHaveCSS('font-size', title);
+      // Each block of the page is a heading with a card under it: the card is the thing with a shadow.
+      const cards = await page.getByRole('region').evaluateAll((blocks) =>
+        blocks.flatMap((block) => {
+          const parts = Array.from(block.querySelectorAll('*'));
+          const card = parts.find((part) => getComputedStyle(part).boxShadow !== 'none');
+          if (!card) return [];
+          const { borderRadius, paddingLeft, paddingTop } = getComputedStyle(card);
+          const { left, right } = card.getBoundingClientRect();
+          return [{ borderRadius, paddingLeft, paddingTop, left, right }];
+        }),
+      );
+      expect(cards.length, 'A card in each of the nine blocks').toBe(9);
+      for (const card of cards) {
+        expect(card).toMatchObject({
+          borderRadius: radius,
+          paddingLeft: padding,
+          paddingTop: padding,
+        });
+        expect(card.left, 'A gutter of at least 16 pixels').toBeGreaterThanOrEqual(16);
+        expect(width - card.right, 'A gutter of at least 16 pixels').toBeGreaterThanOrEqual(16);
+      }
+      expect(new Set(cards.map((card) => card.left)).size, 'Columns of cards').toBe(columns);
+      const widest =
+        Math.max(...cards.map((card) => card.right)) - Math.min(...cards.map((card) => card.left));
+      expect(widest, 'The page column is at most 1120 pixels').toBeLessThanOrEqual(1120);
+
+      // Every control is big enough to tap, and no label has had to wrap.
+      for (const control of await controls(page).all()) {
+        const box = await control.boundingBox();
+        const name = (await control.getAttribute('aria-label')) ?? (await control.innerText());
+        expect(box?.width, `Width of "${name}"`).toBeGreaterThanOrEqual(44);
+        expect([44, 52], `Height of "${name}"`).toContain(box?.height);
+      }
+
+      await expectNoAccessibilityViolations(page);
+
+      // For the viewer: the whole page at this width, one window at a time.
+      await hold(page);
+      const length = await page.evaluate(() => document.documentElement.scrollHeight);
+      for (let top = height; top < length; top += height - 80) {
+        await page.evaluate((y) => {
+          scrollTo(0, y);
+        }, top);
+        await hold(page);
+      }
+    });
+  }
+});
+
+test('The sign-in screen is built from the same components and answers a press with a toast', async ({
+  page,
+}) => {
+  const sizes = [
+    { name: 'a phone', width: 390, height: 844 },
+    { name: 'a phone on its side', width: 844, height: 390 },
+    { name: 'a desktop', width: 1440, height: 900 },
+  ];
+  for (const { name, width, height } of sizes) {
+    await test.step(`On ${name}, ${width} by ${height}`, async () => {
+      await page.setViewportSize({ width, height });
+      await openWithClockStopped(page, '/');
+      const button = page.getByRole('button', { name: 'Email me a sign-in link' });
+      const field = page.getByLabel('Email');
+      await expect(button).toBeVisible();
+      expect(await misfits(page)).toEqual([]);
+
+      // The card has the same space inside it on all four sides: no band is kept for an answer.
+      const inside = await button.evaluate((send) => {
+        let card = send.parentElement;
+        while (card && getComputedStyle(card).boxShadow === 'none') card = card.parentElement;
+        const first = card?.querySelector('h1');
+        if (!card || !first) throw new Error('The sign-in screen has no card or no heading.');
+        const [edge, top, bottom] = [card, first, send].map((part) => part.getBoundingClientRect());
+        if (!edge || !top || !bottom) throw new Error('Unreachable: three boxes were asked for.');
+        return {
+          above: top.top - edge.top,
+          below: edge.bottom - bottom.bottom,
+          left: bottom.left - edge.left,
+          right: edge.right - bottom.right,
+        };
+      });
+      const padding = width < 480 ? 20 : 32;
+      expect(inside).toEqual({ above: padding, below: padding, left: padding, right: padding });
+
+      // The shared button and field answer the pointer.
+      const fill = () => button.evaluate((send) => getComputedStyle(send).backgroundColor);
+      const edge = () => field.evaluate((input) => getComputedStyle(input).borderTopColor);
+      const [fillAtRest, edgeAtRest] = [await fill(), await edge()];
+      await button.hover();
+      await expect.poll(fill, 'The button changes under the pointer').not.toBe(fillAtRest);
+      await field.hover();
+      await expect.poll(edge, 'The field changes under the pointer').not.toBe(edgeAtRest);
+
+      // The answer to a press is a toast, whole and inside the window however short the window is.
+      await button.click();
+      const answer = page.getByRole('status').getByText('Nothing was sent.');
+      await expect(answer).toBeVisible();
+      await expect(answer).toBeInViewport({ ratio: 1 });
+      await say(
+        page,
+        `${width} by ${height}: the answer to a press is a toast, inside the window.`,
+        'top',
+      );
+      await hold(page);
+
+      // It leaves after four seconds, and a second press is answered afresh. In a short window the
+      // toast comes up under the pointer, which would rightly keep it there: move the pointer off.
+      await page.mouse.move(0, 0);
+      await page.clock.fastForward(3900);
+      await expect(answer).toBeVisible();
+      await page.clock.fastForward(200);
+      await expect(answer).toBeHidden();
+      await button.click();
+      await expect(answer).toBeVisible();
+
+      // The accessibility check, with the toast on screen and without. Axe waits on the page's clock.
+      await page.clock.resume();
+      await expectNoAccessibilityViolations(page);
+      await page.goto('/');
+      await expect(button).toBeVisible();
+      await expectNoAccessibilityViolations(page);
+    });
+  }
+});
+
+test('A toast stays while the pointer is on it and leaves four seconds after', async ({ page }) => {
+  await openWithClockStopped(page, componentsPage);
+  await page.getByRole('button', { name: 'Show a toast with Undo' }).click();
+  const toast = page.getByRole('status').getByText('Task given back.');
+  await expect(toast).toBeVisible();
+
+  await toast.hover();
+  await page.clock.fastForward(10_000);
+  await expect(toast, 'Still there under the pointer').toBeVisible();
+
+  await page.getByRole('heading', { level: 1 }).hover();
+  await page.clock.fastForward(3900);
+  await expect(toast).toBeVisible();
+  await page.clock.fastForward(200);
+  await expect(toast).toBeHidden();
+});

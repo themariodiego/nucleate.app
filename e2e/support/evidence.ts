@@ -79,6 +79,38 @@ export async function hold(page: Page): Promise<void> {
   recording.rested = recording.showing;
 }
 
+/** In the recording, one short pause between the steps of a sequence a viewer follows, such as Tab presses. */
+export async function beat(page: Page): Promise<void> {
+  if (test.info().project.name !== 'evidence') return;
+  await page.screenshot({ caret: 'initial' }); // hands the video the picture as it is now
+  await page.waitForTimeout(700);
+}
+
+/** The id of the strip that `say` draws. Measurements of a screen leave it out. */
+export const captionId = 'evidence-caption';
+
+/**
+ * Says something in the test's own words on a screen of the app, in a strip along one edge of the
+ * window. The strip takes no part in the page: it is outside the page's content, and hidden from
+ * assistive technology and from clicks. Until story 1.3 gives the recording captions, this is how a
+ * video names what it shows. Saying something new replaces what was said before.
+ */
+export async function say(page: Page, words: string, edge: 'top' | 'bottom' = 'bottom') {
+  await page.evaluate(
+    ({ id, text, inset }) => {
+      const strip = document.getElementById(id) ?? document.createElement('div');
+      strip.id = id;
+      strip.setAttribute('aria-hidden', 'true');
+      strip.style.cssText =
+        `position:fixed;inset:${inset};z-index:2147483647;padding:8px 16px;pointer-events:none;` +
+        'font:15px/1.3 Arial,Helvetica,sans-serif;color:#fff;background:#043e66;';
+      strip.textContent = text;
+      document.documentElement.append(strip);
+    },
+    { id: captionId, text: words, inset: edge === 'top' ? '0 0 auto 0' : 'auto 0 0 0' },
+  );
+}
+
 /**
  * The `test` every spec starts from. In the recording, a test that passes ends on a picture that
  * was held, whatever its last step was.

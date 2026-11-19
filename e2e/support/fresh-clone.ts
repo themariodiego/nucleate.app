@@ -25,6 +25,8 @@ interface FreshClone {
   env: { APP_ORIGIN: string };
   /** Runs `pnpm dev` in the clone until the test ends, and answers with its address. */
   startApp: () => Promise<string>;
+  /** Ends the clone's `pnpm dev`, so that it can be started again on what the clone holds now. */
+  stopApp: () => Promise<void>;
 }
 
 /**
@@ -40,12 +42,13 @@ export const test = base.extend<{ freshClone: () => Promise<FreshClone> }>({
       cleanUp.push(() => rm(cwd, { recursive: true, force: true }));
       expect((await run(page, ['git', 'clone', repository, cwd])).exitCode).toBe(0);
       const origin = `http://localhost:${await freePort()}`;
+      let stopApp = () => Promise.resolve();
+      cleanUp.push(() => stopApp());
       const startApp = async () => {
-        const app = await startDevServer({ cwd, origin });
-        cleanUp.push(app.stop);
+        stopApp = (await startDevServer({ cwd, origin })).stop;
         return origin;
       };
-      return { cwd, env: { APP_ORIGIN: origin }, startApp };
+      return { cwd, env: { APP_ORIGIN: origin }, startApp, stopApp: () => stopApp() };
     });
     for (const step of cleanUp.reverse()) await step();
   },
