@@ -15,17 +15,22 @@ import {
 } from './support/evidence';
 import { misfits } from './support/measure';
 import { smoke } from './support/smoke';
-import { frameOf, probe, scenesOf } from './support/video';
+import { captionLettersOf, frameOf, probe, scenesOf } from './support/video';
 
 // No test here leans on another, and two of them run the smoke test with the project's own commands.
 test.describe.configure({ mode: 'parallel', timeout: 120_000 });
 
 /**
- * Runs the smoke test with one of the project's commands, as a builder would, and reads what the
- * run wrote down about it: one entry for each size of screen it ran on.
+ * Runs tests with one of the project's commands, as a builder would, and reads what the run wrote
+ * down about them: one entry for each test on each size of screen it ran on.
  */
-async function runSmoke(page: Page, script: 'e2e' | 'e2e:evidence', output: string) {
-  const command = ['pnpm', script, 'e2e/smoke.spec.ts'] as const;
+async function runTests(
+  page: Page,
+  script: 'e2e' | 'e2e:evidence',
+  output: string,
+  ...which: string[]
+) {
+  const command = ['pnpm', script, ...which] as const;
   // The run gets a folder of its own, or it would clear the results of the run this test is part of.
   const { exitCode } = await run(page, command, { env: { E2E_OUTPUT: output } });
   expect(exitCode, command.join(' ')).toBe(0);
@@ -37,6 +42,8 @@ async function runSmoke(page: Page, script: 'e2e' | 'e2e:evidence', output: stri
       results.slice(0, 1).map((result) => ({ project: projectName, ...result })),
     );
 }
+const runSmoke = (page: Page, script: 'e2e' | 'e2e:evidence', output: string) =>
+  runTests(page, script, output, 'e2e/smoke.spec.ts');
 
 test('AC1: pnpm e2e runs the smoke test quickly, and pnpm e2e:evidence plays it at human pace into a 1280 by 720 video with a title card and a caption for each step', async ({
   page,
@@ -240,4 +247,63 @@ test('pnpm look saves a picture of a screen at phone and at desktop size, signed
     expect(picture.readUInt32BE(16), `Pixels across, ${size}`).toBe(width);
     await showPicture(page, file, picture);
   }
+});
+
+// Filmed by the test under it, which reads the size of these two captions from the video.
+const twoWindows = 'The sign-in screen in a narrow window and in a wide one';
+test(twoWindows, async ({ page }) => {
+  for (const width of [360, 1280]) {
+    await test.step(`Signed out, in a window ${width} pixels wide`, async () => {
+      await page.setViewportSize({ width, height: 720 });
+      await page.goto('/');
+      await expect(page.getByRole('heading', { name: 'Sign in to your chapter' })).toBeVisible();
+    });
+  }
+});
+
+test('A caption is as tall in the video of a narrow window as of a wide one, and tall enough to read on a phone', async ({
+  page,
+}, testInfo) => {
+  await openEvidencePage(page, 'The size of a caption in a video');
+
+  const video =
+    await test.step('pnpm e2e:evidence films a window 360 pixels wide, then one 1280 wide', async () => {
+      const which = ['e2e/na-15.spec.ts', '--grep', twoWindows];
+      const [filmed] = await runTests(
+        page,
+        'e2e:evidence',
+        testInfo.outputPath('windows'),
+        ...which,
+      );
+      expect(filmed).toMatchObject({ project: 'evidence', status: 'passed' });
+      const path = filmed?.attachments.find(({ name }) => name === 'video')?.path;
+      if (!path) throw new Error('The run saved no video.');
+      return path;
+    });
+
+  await test.step('Read from the frames of the video, the letters of both captions are the same height: 40 pixels or more', async () => {
+    const scenes = await scenesOf(video);
+    const captions = scenes.filter(({ shows, seconds }) => shows === 'caption' && seconds >= 2);
+    expect(captions.length, 'Captions that stay two seconds or more: one for each window').toBe(2);
+    const measured = [];
+    for (const [at, { from }] of captions.entries()) {
+      const letters = await captionLettersOf(video, from + 1);
+      const window = at === 0 ? 'the window 360 pixels wide' : 'the window 1280 pixels wide';
+      await showPicture(
+        page,
+        `The caption over ${window}: ${letters.lines} line, its letters ${letters.height} pixels high`,
+        await frameOf(video, from + 1),
+      );
+      measured.push(letters);
+    }
+    const [narrow, wide] = measured;
+    expect(
+      narrow,
+      'The caption over the narrow window, against the one over the wide window',
+    ).toEqual(wide);
+    // The video is shown 390 pixels wide on a phone held upright: 40 pixels of it are 12 there.
+    expect(wide?.height, 'Pixels from the top of an h to the foot of a p').toBeGreaterThanOrEqual(
+      40,
+    );
+  });
 });

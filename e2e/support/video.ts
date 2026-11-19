@@ -95,3 +95,35 @@ export async function frameOf(file: string, at: number): Promise<Buffer> {
   );
   return stdout;
 }
+
+/**
+ * The letters of the caption along the top of a frame, `at` seconds in, measured as a viewer sees
+ * them: how many lines there are, and how tall a line is from the top of an `h` to the foot of a
+ * `p`, in pixels of the frame. It looks at the left end of the strip, where a caption starts.
+ */
+export async function captionLettersOf(
+  file: string,
+  at: number,
+): Promise<{ lines: number; height: number }> {
+  const [width, height] = [320, 240];
+  const { stdout } = await exec(
+    'ffmpeg',
+    [
+      ...['-v', 'error', '-ss', String(at), '-i', file, '-frames:v', '1'],
+      ...['-vf', `crop=${width}:${height}:0:0,format=gray`, '-f', 'rawvideo', '-'],
+    ],
+    { encoding: 'buffer', maxBuffer: 16 * 1024 * 1024 },
+  );
+  const lines: number[] = [];
+  let inLetters = false;
+  for (let row = 0; row < height; row += 1) {
+    const pixels = stdout.subarray(row * width, (row + 1) * width);
+    // The strip is dark with light letters. The first row that is neither is the screen under it.
+    if (pixels.filter((grey) => grey < 96).length < 0.4 * width) break;
+    const letters = pixels.some((grey) => grey > 128);
+    if (letters && inLetters) lines[lines.length - 1] = (lines.at(-1) ?? 0) + 1;
+    else if (letters) lines.push(1);
+    inLetters = letters;
+  }
+  return { lines: lines.length, height: Math.max(0, ...lines) };
+}
