@@ -148,6 +148,12 @@ All of these come from reading the whole backlog in Phase 0. None blocks Epic 1 
 **Options:** A `dk.nucleate.app` for the pilot, and the preview moves to another address / B `nucleate.app` for real members, and `dk` stays the preview.
 **Meanwhile:** Nothing depends on it before Epic 12.
 
+### Q23 · NA-13 · 2026-11-19
+**Question:** Story 1.1 names `pnpm setup` and `pnpm doctor`. Both are pnpm's own built-in commands, so a project script with either name never runs: `pnpm setup` changes the person's shell settings instead, and `pnpm doctor` checks pnpm itself. What should the two commands be called?
+**Why it matters:** "One command to run the app" must not do something else when typed as written.
+**Options:** A `pnpm app:setup` and `pnpm app:doctor`, which cannot collide / B keep the names and type `pnpm run setup` and `pnpm run doctor`, with the risk that someone leaves out `run`.
+**Meanwhile:** A. The tests for criteria 1 and 2 of story 1.1 use those names, and every document that names the commands is updated. Renaming later is a one-line change and a search.
+
 ## Answered
 
 ### A1 · Phase 0 · 2026-11-19
