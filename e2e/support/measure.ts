@@ -145,6 +145,35 @@ export function focusRingOf(element: Locator) {
   });
 }
 
+/**
+ * The colours an element is drawn with, read from a picture of it and not from its styles. Each
+ * point is a share of the element's box, from 0 to 1 across and down. What loops is drawn as it
+ * starts, so that the same point is the same colour on every run.
+ */
+export async function pixelsOf(
+  element: Locator,
+  points: readonly (readonly [across: number, down: number])[],
+): Promise<number[][]> {
+  const picture = await element.screenshot({ animations: 'disabled', scale: 'css' });
+  return element.page().evaluate(
+    async ({ png, at }) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${png}`;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      [canvas.width, canvas.height] = [image.width, image.height];
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('This browser has no 2D canvas.');
+      context.drawImage(image, 0, 0);
+      return at.map(([across, down]) => {
+        const [x, y] = [across * (image.width - 1), down * (image.height - 1)].map(Math.round);
+        return Array.from(context.getImageData(x ?? 0, y ?? 0, 1, 1).data.slice(0, 3));
+      });
+    },
+    { png: picture.toString('base64'), at: points },
+  );
+}
+
 /** What sticks out of the window sideways, or is cut off by its own box. Empty when the screen fits. */
 export function misfits(page: Page): Promise<string[]> {
   return page.evaluate((caption) => {

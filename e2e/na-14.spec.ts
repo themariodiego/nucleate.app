@@ -12,6 +12,7 @@ import {
   fontsDrawn,
   intrudersWithin,
   misfits,
+  pixelsOf,
 } from './support/measure';
 
 // Each test opens its own page and none leans on another, so they run side by side. The recording
@@ -67,9 +68,48 @@ async function openWithClockStopped(page: Page, path: string) {
   await page.clock.pauseAt(new Date('2026-11-19T10:00:00'));
 }
 
-/** Every control on the page that can be used now, in the order of the page. */
+/**
+ * The ring of the design guide on the control that has the keyboard: 2 pixels, whole, and easy to
+ * tell from what is behind it. It stands 2 pixels off a control, and inside the edge of one that
+ * sits on black. A ring fades in, so this looks until the ring is there.
+ */
+async function expectRingOn(control: Locator, { offset = '2px' } = {}) {
+  await expect(control).toBeFocused();
+  await expect(control).toBeInViewport({ ratio: 1 });
+  const name = (await control.getAttribute('aria-label')) ?? (await control.innerText());
+  await expect(async () => {
+    const ring = await focusRingOf(control);
+    expect(ring, `The focus ring on "${name}"`).toMatchObject({
+      line: '2px solid',
+      offset,
+      uncut: true,
+    });
+    const against = contrast(ring.colour, await backdropOf(control));
+    expect(against, `Contrast of the focus ring on "${name}"`).toBeGreaterThanOrEqual(3);
+  }).toPass({ timeout: 5000 });
+}
+
+/** Every control of the screen that can be used now, in the order of the page. A toast is not part of the screen. */
 const controls = (page: Page) =>
-  page.locator('#root').locator('button:not([disabled]), input:not([disabled]), a[href]');
+  page.locator('main').locator('button:not([disabled]), input:not([disabled]), a[href]');
+
+/** The toast on screen, if there is one. */
+const liveToast = (page: Page) => page.getByRole('status');
+
+// What each orb is lit with: docs/DESIGN.md, section 4, and the brand's light partners.
+const orbLights = {
+  Focus: [brand.green, brand.blue, brand.greenLight],
+  Rank: [brand.purple, brand.blueLight, brand.purpleLight],
+  Events: [brand.yellow, brand.redLight, brand.yellowLight],
+};
+
+/** The colour of the brand palette that a drawn pixel is closest to. */
+function nearestBrandColour(pixel: readonly number[]): string {
+  const distance = (hex: string) =>
+    Math.hypot(...channels(hex).map((channel, at) => channel - (pixel[at] ?? 0)));
+  const [nearest = ''] = Object.values(brand).sort((one, other) => distance(one) - distance(other));
+  return nearest;
+}
 
 test('AC1: the components page shows buttons, cards, chips, inputs, big numbers, a toast and the orb in the Nucleate palette', async ({
   page,
@@ -187,11 +227,61 @@ test('AC1: the components page shows buttons, cards, chips, inputs, big numbers,
   });
 
   await block('Orb', 'for focus, for rank and for events, breathing slowly', async (orbs) => {
-    for (const name of ['Focus', 'Rank', 'Events']) {
+    for (const [name, lights] of Object.entries(orbLights)) {
       const orb = orbs.getByRole('figure', { name }).locator('[aria-hidden="true"]').first();
       await expect(orb).toBeVisible();
-      await expect(orb).toHaveCSS('border-radius', '50%');
-      await expect(orb).toHaveCSS('animation-duration', '6s'); // it breathes
+
+      // Drawn: a picture of the orb is in its own colours where the sphere is, and is the card
+      // where the sphere is not. An orb that draws nothing is white all over and fails here.
+      const [middle, lowerRight, upperLeft, corner] = await pixelsOf(orb, [
+        [0.5, 0.5],
+        [0.66, 0.7],
+        [0.36, 0.34],
+        [0.02, 0.02],
+      ]);
+      for (const pixel of [middle, lowerRight, upperLeft]) {
+        expect(lights, `The ${name} orb is drawn in its own colours`).toContain(
+          nearestBrandColour(pixel ?? []),
+        );
+      }
+      expect([brand.white, brand.lightGrey], `The ${name} orb is round`).toContain(
+        nearestBrandColour(corner ?? []),
+      );
+
+      // Moving: one animation is running on the orb, six seconds a cycle, without end, and half
+      // way through a cycle the orb is 1.04 times as wide as at its start.
+      const breathing = await orb.evaluate((element) =>
+        element.getAnimations().map((animation) => {
+          const timing = animation.effect?.getComputedTiming();
+          return {
+            name: animation instanceof CSSAnimation ? animation.animationName : null,
+            state: animation.playState,
+            cycle: timing?.duration,
+            cycles: timing?.iterations,
+          };
+        }),
+      );
+      expect(breathing, `The ${name} orb breathes`).toEqual([
+        { name: 'breathe', state: 'running', cycle: 6000, cycles: Infinity },
+      ]);
+      const elapsed = () =>
+        orb.evaluate((element) => Number(element.getAnimations()[0]?.currentTime));
+      const before = await elapsed();
+      await expect.poll(elapsed, `The ${name} orb's cycle moves on`).toBeGreaterThan(before);
+      const widthAt = (time: number) =>
+        orb.evaluate((element, at) => {
+          const [animation] = element.getAnimations();
+          if (!animation) throw new Error('The orb has no animation.');
+          animation.pause();
+          animation.currentTime = at;
+          const { width } = element.getBoundingClientRect();
+          animation.play();
+          return width;
+        }, time);
+      expect((await widthAt(3000)) / (await widthAt(0)), `The ${name} orb swells`).toBeCloseTo(
+        1.04,
+        2,
+      );
     }
   });
 
@@ -217,7 +307,7 @@ test('AC1: the components page shows buttons, cards, chips, inputs, big numbers,
 
   await test.step('With reduced motion on, the orb is still', async () => {
     const orb = page.getByRole('figure', { name: 'Focus' }).locator('[aria-hidden="true"]').first();
-    await expect(orb).toHaveCSS('animation-name', 'none');
+    expect(await orb.evaluate((element) => element.getAnimations().length)).toBe(0);
     await page.emulateMedia({ reducedMotion: null });
   });
 
@@ -420,21 +510,6 @@ test('AC4: every control is reached with the keyboard, and the focus ring always
   await openWithClockStopped(page, componentsPage);
   await expect(page.getByRole('heading', { level: 1, name: 'Components' })).toBeVisible();
 
-  /** The ring of the design guide: 2 pixels, 2 pixels away, whole, and easy to tell from what is behind it. */
-  const expectRingOn = async (control: Locator) => {
-    await expect(control).toBeFocused();
-    await expect(control).toBeInViewport({ ratio: 1 });
-    const ring = await focusRingOf(control);
-    const name = (await control.getAttribute('aria-label')) ?? (await control.innerText());
-    expect(ring, `The focus ring on "${name}"`).toMatchObject({
-      line: '2px solid',
-      offset: '2px',
-      uncut: true,
-    });
-    const against = contrast(ring.colour, await backdropOf(control));
-    expect(against, `Contrast of the focus ring on "${name}"`).toBeGreaterThanOrEqual(3);
-  };
-
   await test.step('Tab through the page: each control takes focus in turn, with a ring', async () => {
     const all = await controls(page).all();
     expect(all.length).toBeGreaterThan(12);
@@ -462,25 +537,54 @@ test('AC4: every control is reached with the keyboard, and the focus ring always
     await expect(chip).toHaveAttribute('aria-pressed', 'false');
   });
 
-  await test.step('A toast with Undo: one press of Tab reaches Undo, with a ring that shows on black', async () => {
+  await test.step('A toast with Undo: F8 reaches Undo from anywhere, with a ring that is whole and on black', async () => {
     const opener = page.getByRole('button', { name: 'Show a toast with Undo' });
     await opener.focus();
     await page.keyboard.press('Enter');
-    const undo = page.getByRole('status').getByRole('button', { name: 'Undo' });
+    const undo = liveToast(page).getByRole('button', { name: 'Undo' });
     await expect(undo).toBeVisible();
-    await page.keyboard.press('Tab');
-    await expectRingOn(undo);
-    await say(page, 'Tab went from the button to Undo in the toast.', 'top');
+    await expect(
+      liveToast(page).getByText('F8', { exact: true }),
+      'The toast names the key',
+    ).toBeVisible();
+    await say(page, 'A toast with Undo. It names the key that goes to it: F8.', 'top');
+    await hold(page);
+
+    await page.keyboard.press('F8');
+    await expectRingOn(undo, { offset: '-2px' });
+    // The ring is inside the pill, with black on both sides of it: no part of it on what is behind.
+    const [ringEdge, pillEdge] = await undo.evaluate((button) => {
+      let pill = button.parentElement;
+      while (pill && getComputedStyle(pill).backgroundColor === 'rgba(0, 0, 0, 0)') {
+        pill = pill.parentElement;
+      }
+      if (!pill) throw new Error('Undo is not on a pill.');
+      return [button, pill].map((part) => {
+        const { left, top, right, bottom } = part.getBoundingClientRect();
+        return { left, top, right, bottom };
+      });
+    });
+    if (!ringEdge || !pillEdge) throw new Error('Unreachable: two boxes were asked for.');
+    for (const side of ['left', 'top'] as const) {
+      expect(ringEdge[side] - pillEdge[side], `Black outside the ring, ${side}`).toBeGreaterThan(0);
+    }
+    for (const side of ['right', 'bottom'] as const) {
+      expect(pillEdge[side] - ringEdge[side], `Black outside the ring, ${side}`).toBeGreaterThan(0);
+    }
+    await say(page, 'F8 went from the button to Undo in the toast.', 'top');
     await hold(page);
 
     // The toast waits for as long as the keyboard is on it.
     await page.clock.fastForward(10_000);
     await expect(undo).toBeVisible();
     await page.keyboard.press('Enter');
-    await expect(
-      page.getByRole('status').getByText('Undone. The task is yours again.'),
-    ).toBeVisible();
-    await expect(opener, 'Focus is back where it was').toBeFocused();
+    await expect(liveToast(page).getByText('Undone. The task is yours again.')).toBeVisible();
+    await expectRingOn(opener);
+    await say(
+      page,
+      'Enter pressed Undo, and the keyboard is back on the button it came from.',
+      'top',
+    );
     await hold(page);
   });
 });
@@ -628,19 +732,270 @@ test('The sign-in screen is built from the same components and answers a press w
   }
 });
 
-test('A toast stays while the pointer is on it and leaves four seconds after', async ({ page }) => {
-  await openWithClockStopped(page, componentsPage);
-  await page.getByRole('button', { name: 'Show a toast with Undo' }).click();
-  const toast = page.getByRole('status').getByText('Task given back.');
-  await expect(toast).toBeVisible();
+test.describe('The toast and the keyboard', () => {
+  /** Shows the toast with Undo by pressing its button on the components page, with the keyboard on that button. */
+  async function raiseToastWithUndo(page: Page) {
+    const opener = page.getByRole('button', { name: 'Show a toast with Undo' });
+    await opener.focus();
+    await page.keyboard.press('Enter');
+    const undo = liveToast(page).getByRole('button', { name: 'Undo' });
+    await expect(undo).toBeVisible();
+    return { opener, undo };
+  }
 
-  await toast.hover();
-  await page.clock.fastForward(10_000);
-  await expect(toast, 'Still there under the pointer').toBeVisible();
+  test('Tab, Shift+Tab and Escape always do something, whatever had the keyboard when the toast came', async ({
+    page,
+  }) => {
+    await openWithClockStopped(page, componentsPage);
+    const { undo } = await raiseToastWithUndo(page);
+    // Nothing has the keyboard: the control that raised the toast has left the page, or the press
+    // was a click in a browser that does not move the keyboard to a button.
+    await page.evaluate(() => {
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    });
+    await expect(page.locator('body')).toBeFocused();
 
-  await page.getByRole('heading', { level: 1 }).hover();
-  await page.clock.fastForward(3900);
-  await expect(toast).toBeVisible();
-  await page.clock.fastForward(200);
-  await expect(toast).toBeHidden();
+    // Tab is the browser's own: it walks the page from its top, and is never sent to the toast.
+    const [first, second] = await controls(page).all();
+    if (!first || !second) throw new Error('The components page has fewer than two controls.');
+    await page.keyboard.press('Tab');
+    await expect(first).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(second).toBeFocused();
+
+    // From Undo, Shift+Tab and Tab move on as they do from any control: the toast is the last
+    // thing on the page.
+    await page.keyboard.press('F8');
+    await expect(undo).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(controls(page).last()).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(undo).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(undo).not.toBeFocused();
+
+    // Four seconds after the keyboard has left it, the toast leaves.
+    await page.clock.fastForward(3900);
+    await expect(undo).toBeVisible();
+    await page.clock.fastForward(200);
+    await expect(undo).toBeHidden();
+
+    // Escape dismisses the toast. The keyboard came from nowhere, so it goes to a place with a
+    // name: the screen's main content, with a ring, and Tab goes on from there.
+    await page.evaluate(() => {
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    });
+    await page.getByRole('button', { name: 'Show a toast with Undo' }).dispatchEvent('click');
+    await expect(undo).toBeVisible();
+    await page.keyboard.press('F8');
+    await expect(undo).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(undo).toBeHidden();
+    const main = page.getByRole('main');
+    await expect(main).toBeFocused();
+    expect(await focusRingOf(main)).toMatchObject({ line: '2px solid', uncut: true });
+    await page.keyboard.press('Tab');
+    await expect(first).toBeFocused();
+  });
+
+  test('A toast with Undo stays while the keyboard is on it, and gives the keyboard back when it leaves', async ({
+    page,
+  }) => {
+    await openWithClockStopped(page, componentsPage);
+
+    await test.step('It stays for as long as the keyboard is on Undo', async () => {
+      const { undo } = await raiseToastWithUndo(page);
+      await page.keyboard.press('F8');
+      await expect(undo).toBeFocused();
+      await page.clock.fastForward(60_000);
+      await expect(undo).toBeVisible();
+      await expect(undo).toBeFocused();
+    });
+
+    await test.step('Escape dismisses it: the keyboard is back where it came from', async () => {
+      const opener = page.getByRole('button', { name: 'Show a toast with Undo' });
+      await page.keyboard.press('Escape');
+      await expect(liveToast(page).getByRole('button', { name: 'Undo' })).toBeHidden();
+      await expect(opener).toBeFocused();
+    });
+
+    await test.step('Undo: the keyboard is back where it came from', async () => {
+      const { opener } = await raiseToastWithUndo(page);
+      await page.keyboard.press('F8');
+      await page.keyboard.press('Enter');
+      await expect(liveToast(page).getByText('Undone. The task is yours again.')).toBeVisible();
+      await expect(opener).toBeFocused();
+    });
+
+    await test.step('Replaced by another toast: the keyboard is back where it came from', async () => {
+      const { opener, undo } = await raiseToastWithUndo(page);
+      await page.keyboard.press('F8');
+      await expect(undo).toBeFocused();
+      // Something else raises a toast: a press that does not move the keyboard stands in for it.
+      await page.getByRole('button', { name: 'Show a toast', exact: true }).dispatchEvent('click');
+      await expect(liveToast(page).getByText('Session saved.')).toBeVisible();
+      await expect(undo).toBeHidden();
+      await expect(opener).toBeFocused();
+    });
+
+    await test.step('The place it came from is gone: the keyboard goes to the main content', async () => {
+      const { opener, undo } = await raiseToastWithUndo(page);
+      await page.keyboard.press('F8');
+      await expect(undo).toBeFocused();
+      await opener.evaluate((button) => {
+        button.remove();
+      });
+      await page.keyboard.press('Escape');
+      await expect(undo).toBeHidden();
+      await expect(page.getByRole('main')).toBeFocused();
+    });
+  });
+
+  test('A key press that something else has handled is left alone', async ({ page }) => {
+    await openWithClockStopped(page, componentsPage);
+    const field = page.getByLabel('Task title');
+    // A widget of its own: this field keeps Tab and F8 for itself, as an editor or a grid would.
+    await field.evaluate((input: HTMLElement) => {
+      input.addEventListener('keydown', (event) => {
+        if (event.key === 'Tab' || event.key === 'F8') event.preventDefault();
+      });
+    });
+    const { undo } = await raiseToastWithUndo(page);
+    await field.focus();
+    await page.keyboard.press('Tab');
+    await expect(field, 'Tab stays with the widget that handled it').toBeFocused();
+    await page.keyboard.press('F8');
+    await expect(field, 'F8 stays with the widget that handled it').toBeFocused();
+
+    // From a control that leaves the keys alone, Tab goes to the next control and F8 to Undo.
+    const chip = page.getByRole('button', { name: 'Design' });
+    await chip.focus();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: 'Events' })).toBeFocused();
+    await page.keyboard.press('F8');
+    await expect(undo).toBeFocused();
+  });
+
+  test('A window that loses focus is not the keyboard leaving the toast', async ({
+    playwright,
+    baseURL,
+  }) => {
+    // The browser the suite runs in is a headless shell: it has no window, so its pages can never
+    // lose focus. This test starts Chromium whole, without a screen ("new headless"), where a page
+    // that is not in front does lose focus as it does on a desktop, once Playwright's pretence that
+    // every page is focused is switched off for it.
+    //
+    // What this proves: when another page of the same browser comes to the front, Chromium takes
+    // the focus from this one (the test waits until the page itself says so), and the toast does
+    // not read that as the keyboard leaving. What it does not prove: a switch to another program,
+    // which no test can make. A headed Chromium sends the same events for both.
+    const browser = await playwright.chromium.launch({ channel: 'chromium', headless: true });
+    try {
+      const context = await browser.newContext(baseURL ? { baseURL } : {});
+      const page = await context.newPage();
+      await openWithClockStopped(page, componentsPage);
+      const tools = await context.newCDPSession(page);
+      await tools.send('Emulation.setFocusEmulationEnabled', { enabled: false });
+      const windowHasFocus = () => page.evaluate(() => document.hasFocus());
+      const switchAway = async () => {
+        const other = await context.newPage();
+        await other.bringToFront();
+        await expect.poll(windowHasFocus, 'The window has lost focus').toBe(false);
+        return async () => {
+          await page.bringToFront();
+          await other.close();
+          await expect.poll(windowHasFocus, 'The window has focus again').toBe(true);
+        };
+      };
+
+      const { opener, undo } = await raiseToastWithUndo(page);
+      await page.keyboard.press('F8');
+      await expect(undo).toBeFocused();
+      let comeBack = await switchAway();
+      await page.clock.fastForward(60_000);
+      await comeBack();
+      await expect(undo, 'The toast waited').toBeVisible();
+      await expect(undo, 'The keyboard is where it was').toBeFocused();
+      await page.clock.fastForward(60_000);
+      await expect(undo, 'It still stays while the keyboard is on it').toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(undo).toBeHidden();
+      await expect(opener, 'It still knows where the keyboard came from').toBeFocused();
+
+      // A toast that nobody can be looking at waits: its four seconds start when the window is back.
+      await page.getByRole('button', { name: 'Show a toast', exact: true }).click();
+      const saved = liveToast(page).getByText('Session saved.');
+      await expect(saved).toBeVisible();
+      await page.mouse.move(0, 0);
+      comeBack = await switchAway();
+      await page.clock.fastForward(60_000);
+      await comeBack();
+      await expect(saved).toBeVisible();
+      await page.clock.fastForward(3900);
+      await expect(saved).toBeVisible();
+      await page.clock.fastForward(200);
+      await expect(saved).toBeHidden();
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test('In a short window, a toast clears the control that raised it', async ({ page }) => {
+    const sizes = [
+      { width: 844, height: 390 },
+      { width: 667, height: 375 },
+      { width: 360, height: 420 },
+    ];
+    const boxOf = async (part: Locator) => {
+      const box = await part.boundingBox();
+      if (!box) throw new Error('Nothing is drawn where a box was asked for.');
+      return box;
+    };
+    for (const { width, height } of sizes) {
+      for (const press of ['a click', 'Enter on the button', 'Enter in the field'] as const) {
+        await test.step(`${width} by ${height}, ${press}`, async () => {
+          await page.setViewportSize({ width, height });
+          await openWithClockStopped(page, '/');
+          const button = page.getByRole('button', { name: 'Email me a sign-in link' });
+          const field = page.getByLabel('Email');
+          if (press === 'a click') await button.click();
+          else {
+            await (press === 'Enter on the button' ? button : field).focus();
+            await page.keyboard.press('Enter');
+          }
+          const raisedBy = press === 'Enter in the field' ? field : button;
+          const answer = liveToast(page).getByText('Nothing was sent.');
+          await expect(answer).toBeVisible();
+          await expect(answer).toBeInViewport({ ratio: 1 });
+          await expect(raisedBy).toBeInViewport({ ratio: 1 });
+          // The pill is the message with the space around it: 52 pixels high, centred on the words.
+          const [words, control] = [await boxOf(answer), await boxOf(raisedBy)];
+          const pillTop = words.y + words.height / 2 - 26;
+          expect(
+            pillTop - (control.y + control.height),
+            'Space between the two',
+          ).toBeGreaterThanOrEqual(8);
+        });
+      }
+    }
+  });
+
+  test('A toast stays while the pointer is on it and leaves four seconds after', async ({
+    page,
+  }) => {
+    await openWithClockStopped(page, componentsPage);
+    await page.getByRole('button', { name: 'Show a toast with Undo' }).click();
+    const toast = page.getByRole('status').getByText('Task given back.');
+    await expect(toast).toBeVisible();
+
+    await toast.hover();
+    await page.clock.fastForward(10_000);
+    await expect(toast, 'Still there under the pointer').toBeVisible();
+
+    await page.getByRole('heading', { level: 1 }).hover();
+    await page.clock.fastForward(3900);
+    await expect(toast).toBeVisible();
+    await page.clock.fastForward(200);
+    await expect(toast).toBeHidden();
+  });
 });
