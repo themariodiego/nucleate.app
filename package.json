@@ -20,7 +20,7 @@
     "test:related": "vitest related --run",
     "e2e": "playwright test --project=verify",
     "e2e:evidence": "playwright test --project=evidence",
-    "check": "node scripts/board.mjs check && pnpm build && node scripts/check-bundle.mjs"
+    "check": "node scripts/board.mjs check && pnpm build && node scripts/check-bundle.mjs && node scripts/check-components-page.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",
