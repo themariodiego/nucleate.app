@@ -162,10 +162,9 @@ test('AC3: the smoke test also passes on a phone-sized screen', async ({ page },
     });
 
   await test.step('The phone-sized run is Chromium in a window of 390 by 844 with touch', async () => {
-    expect(onPhone?.annotations).toContainEqual({
-      type: 'window',
-      description: '390 by 844, with touch',
-    });
+    const window = onPhone?.annotations.find(({ type }) => type === 'window')?.description;
+    expect(window).toBe('390 by 844, with touch');
+    await show(page, 'The window the phone-sized run measured itself', window ?? '');
     for (const [name, what] of [
       ['home', 'the home screen, signed in as a demo member'],
       ['screenshot', 'the sign-in screen it ended on, signed out again'],

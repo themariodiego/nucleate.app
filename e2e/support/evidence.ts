@@ -6,7 +6,8 @@ import { signInAs } from '../../scripts/lib/demo-sign-in.mjs';
 import { captionStrip, readingTime, titleCard } from './captions';
 
 const style = `
-  body { margin: 40px; font: 15px/1.4 Arial, Helvetica, sans-serif; }
+  /* The room at the top is for the caption strip of a recording, two lines of it. */
+  body { margin: 112px 40px 40px; font: 15px/1.4 Arial, Helvetica, sans-serif; }
   h1 { font-size: 24px; font-weight: 400; }
   h2 { margin: 24px 0 8px; font: 15px/1.4 monospace; }
   p { margin: 24px 0 0; font-style: italic; }
