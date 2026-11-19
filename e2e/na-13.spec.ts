@@ -1,6 +1,6 @@
 import { mkdir, symlink } from 'node:fs/promises';
 import { join } from 'node:path';
-import { rosterSchema } from '@nucleate/shared';
+import { chapterListSchema, rosterSchema } from '@nucleate/shared';
 import { expect } from '@playwright/test';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { hold, openEvidencePage, run, show } from './support/evidence';
@@ -87,22 +87,29 @@ test('AC3: the demo data has Alpha and Beta, each with a lead, a coordinator and
   await test.step('Reset the demo data with pnpm seed', async () => {
     expect((await run(page, 'pnpm seed')).exitCode).toBe(0);
   });
-  const roster =
-    await test.step('Read every chapter and its people from the running app', async () => {
-      const headers = { Authorization: `Bearer ${readSettings().SEED_TOKEN ?? ''}` };
-      const chapters = rosterSchema.parse(
-        await (await request.get('/api/demo/roster', { headers })).json(),
-      );
-      for (const chapter of chapters) {
-        const people = chapter.members.map((member) => `${member.role.padEnd(12)} ${member.name}`);
-        await show(page, `GET /api/demo/roster: ${chapter.name}`, people.join('\n'));
-      }
-      return chapters;
-    });
+  const headers = { Authorization: `Bearer ${readSettings().SEED_TOKEN ?? ''}` };
+  const chapters = await test.step('Read the chapters from the running app', async () => {
+    const path = '/api/demo/chapters';
+    const list = chapterListSchema.parse(await (await request.get(path, { headers })).json());
+    await show(page, `GET ${path}`, list.map((chapter) => chapter.name).join('\n'));
+    return list;
+  });
+  const rosters = await test.step('Read each chapter’s people, one chapter at a time', async () => {
+    const read = [];
+    for (const { slug } of chapters) {
+      const path = `/api/demo/chapters/${slug}/roster`;
+      const roster = rosterSchema.parse(await (await request.get(path, { headers })).json());
+      const people = roster.members.map((member) => `${member.role.padEnd(12)} ${member.name}`);
+      await show(page, `GET ${path}`, people.join('\n'));
+      read.push(roster);
+    }
+    return read;
+  });
 
   await test.step('Two chapters, each with a lead, a coordinator and three members', () => {
-    expect(roster.map((chapter) => chapter.name)).toEqual(['Alpha', 'Beta']);
-    for (const chapter of roster) {
+    expect(chapters.map((chapter) => chapter.name)).toEqual(['Alpha', 'Beta']);
+    expect(rosters.map((chapter) => chapter.name)).toEqual(['Alpha', 'Beta']);
+    for (const chapter of rosters) {
       const roles = chapter.members.map((member) => member.role).sort();
       expect(roles, chapter.name).toEqual(['coordinator', 'lead', 'member', 'member', 'member']);
     }
