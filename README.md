@@ -11,6 +11,8 @@ pnpm app:setup   # installs, writes local settings, loads the demo chapters Alph
 pnpm dev         # the app and its API on http://localhost:5173
 ```
 
+The building blocks of the interface, in the Nucleate look, are on one page: http://localhost:5173/components.
+
 If something is missing, `pnpm app:doctor` says what and how to fix it. The other commands are in `docs/ENGINEERING.md`, section 6.
 
 Prepared 19 November 2026 for Mario Alzamora Fernández, Nucleate Denmark.

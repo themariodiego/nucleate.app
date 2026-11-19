@@ -2,6 +2,7 @@ import { cloudflare } from '@cloudflare/vite-plugin';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
+import { carriesComponentsPage } from '../../scripts/lib/build-switches.mjs';
 import { appOrigin } from '../../scripts/lib/local-settings.mjs';
 
 // Local runs never call Cloudflare: no lookup of request metadata, no remote bindings.
@@ -15,7 +16,14 @@ const worker = cloudflare({
   remoteBindings: false,
 });
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   plugins: [react(), tailwindcss(), worker],
+  // Decided here, when the app is built, and not by the running app: what is false here is not in the build.
+  define: {
+    __COMPONENTS_PAGE__: carriesComponentsPage({
+      command,
+      cloudflareEnv: process.env.CLOUDFLARE_ENV,
+    }),
+  },
   server: { port: Number(new URL(appOrigin()).port), strictPort: true },
-});
+}));

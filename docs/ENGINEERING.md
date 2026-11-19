@@ -6,7 +6,7 @@ The product owner's bar: the app must feel and work like a beautiful piece of en
 
 - **Cut scope, never quality.** If a story cannot be finished to this standard, say so and propose a smaller story. Do not ship half a feature behind a nice screen.
 - **Simple first.** The smallest design that meets the criteria. No abstraction until the second real use. No option nobody asked for.
-- **One way to do each thing.** One permissions function, one API client, one date helper, one way to fetch, one way to mutate, one text catalogue. A second way is a review finding.
+- **One way to do each thing.** One permissions function, one API client, one date helper, one way to fetch, one way to mutate, one text catalogue. A second way is a review finding. The one exception that exists is named: the components page's sample words live beside the page (`apps/web/src/components-page/words.ts`), so that they stay out of production with it.
 - **Leave it better.** If you touch a file with a problem, fix the problem or write it down in `docs/handoff/questions.md`.
 
 ## 2. Code
@@ -64,7 +64,7 @@ The builder of story 1.1 creates these and keeps them working. Everyone else rel
 | `pnpm seed` | Resets the demo chapters Alpha and Beta, through the running app or one it starts for the moment |
 | `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm test:related <files>` | The checks of the factory loop |
 | `pnpm e2e [spec]`, `pnpm e2e:evidence <spec>` | Browser tests, fast or at human pace with video |
-| `pnpm check` | Backlog check and bundle budget. The isolation check joins in story 2.9 |
+| `pnpm check` | Backlog check, bundle budget, and that a build for no named environment carries no components page, with a second build that does carry it as the control. The isolation check joins in story 2.9 |
 | `pnpm deploy:preview` | Puts the current branch on the preview environment with demo data |
 | `pnpm evidence:publish` | Publishes the evidence gallery and prints its link |
 | `pnpm chapter:create` | Creates a chapter workspace and invites its first lead |

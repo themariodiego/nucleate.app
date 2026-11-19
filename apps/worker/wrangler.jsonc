@@ -1,5 +1,6 @@
 // Local development only. The preview and production environments arrive with stories 1.5 and 12,
-// so a deploy without an environment has nothing real to hit.
+// so a deploy without an environment has nothing real to hit. The web app is built differently for
+// an environment named `preview`: see docs/ARCHITECTURE.md, section 11.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "nucleate-app",

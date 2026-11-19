@@ -282,13 +282,160 @@
       "story": "1.2",
       "title": "See the Nucleate look on one page",
       "parent": "NA-1",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-1-stories.md#story-12-see-the-nucleate-look-on-one-page",
       "criteria": 5,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-11-19T21:41",
+      "updates": 16,
+      "comments": [
+        {
+          "at": "2026-11-19T18:43",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-11-19T18:43",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from b220c68."
+        },
+        {
+          "at": "2026-11-19T19:26",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-19T19:26",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Hand-over for review. Base b220c68, head 5bc2c7b plus this board commit, branch story/na-14, pushed.\n\n**Checks (factory loop, 2 rounds, both fully green; round 2 on the final code)**\n- pnpm typecheck: pass\n- pnpm lint: pass\n- pnpm test:related (changed files) and pnpm test: 36 of 36 pass, including 8 new cases for the build switch\n- pnpm e2e e2e/na-14.spec.ts: 7 of 7 pass (AC1 to AC5, plus two tests for the carried work)\n- pnpm e2e (whole suite): 11 of 11 pass. Story 1.1's four tests are unchanged and green\n- pnpm check: pass. Shell 76.9 KB of 180 KB. New: the plain build carries no components page\n- pnpm e2e:evidence e2e/na-14.spec.ts: 7 of 7 pass, one video per test (2.3 minutes in all)\n\n**Size.** 2,010 lines added and 83 removed, without the lockfile and the board: about 1,030 in the app and scripts, 910 in tests and test support, 70 in documents. Far over the guide, as expected. Eleven commits, in reading order: dependencies, tests first, tokens, components, font, components page and its build switch, sign-in screen, documents, fixes from looking, README.\n\n**What was built**\n- Tokens: all of docs/DESIGN.md section 3 in apps/web/src/styles.css. Tailwind's own theme is switched off as a whole, so only token utilities exist. Space is named by pixels (p-16, gap-24); p-5 is not a class.\n- Components in apps/web/src/ui/: Button (primary, secondary, quiet; dense; loading), Card, Chip, Field (hint, error), Stat, Toast (with Undo), Orb (focus, rank, events), Logo, and a small Icon wrapper. States: rest, hover, focus, pressed, disabled, plus loading or error where it has one.\n- The components page at /components (apps/web/src/components-page/).\n- The sign-in screen, rebuilt from those components.\n- Not built, as agreed: Backdrop and Empty state. Also not built: skeletons, a white logo for dark backgrounds, a static (non-button) chip for tags. Each waits for the first story that needs it.\n\n**Carried from the reviews of story 1.1**\n1. Sizes as tokens and the spacing scale limited to the guide's steps: done (see Tokens).\n2. Hover on the shared button and field: done, and tested on the sign-in screen.\n3. Axe: e2e/support/accessibility.ts, WCAG 2.2 A and AA. Runs on the components page at 360, 768, 1280 and 1440, and on the sign-in screen at 390 by 844, 844 by 390 and 1440 by 900, at rest and with the toast up.\n4. The answer to a press is now a toast: inside the window at 844 by 390, no line reserved, the card has equal space on all four sides (tested: 20 on a phone, 32 from 480 up), and each press is answered afresh.\n5. One Logo component with the single ?inline import. AC1 of e2e/na-13.spec.ts is untouched and green.\n6. Fields use --line-strong and the page shows three of them (rest with hint, error, switched off).\nAlso taken from the nits: card corner and padding now change at one width (480), the page's base text is on the type scale, a long value in a field ends in an ellipsis, a press changes colour as well as scale so it answers with reduced motion on, and the card's width no longer counts the scrollbar.\n\n**Decisions made without asking**\n1. Not reachable in production: decided at build time, fail closed. scripts/lib/build-switches.mjs says yes only for pnpm dev and for a build with CLOUDFLARE_ENV=preview; anything else, named or not, gets no page, and then its code is not in the build at all. Proven three ways: unit tests of the switch, a new step in pnpm check (scripts/check-components-page.mjs, which I saw fail on a build made with CLOUDFLARE_ENV=preview and pass on the plain build), and AC1 in the local app. Written down for story 1.5 in docs/ARCHITECTURE.md section 11, a comment in apps/worker/wrangler.jsonc, and question Q29. Until a router exists the page is picked by the address in apps/web/src/main.tsx.\n2. Roobert: the app looks for exactly brand/nucleate/fonts/Roobert-Regular.woff2 when it is built or started (Vite glob import). No file, no trace and no request. Text shows in Arial first and changes when the font arrives (display swap). Question Q30.\n3. The AC3 test uses a fresh clone and copies an openly licensed font (Courier Prime, from the new dev dependency @fontsource/courier-prime) under Roobert's file name inside the clone only. Nothing of Roobert and no look-alike enters the repository. It proves: with a file there, every text is drawn with the font in that file; without, every text is drawn with the machine's font for Arial, and nothing is loaded under Roobert's name. \"Drawn with\" is read from Chromium's developer tools, not from the stylesheet. It cannot prove how Roobert itself looks, or how real Arial looks on this machine (Liberation Sans stands in, and the video says so).\n4. Edges of controls: secondary buttons and chips get the --line-strong border, like fields, to reach 3 to 1. One new grey, --ink-hover (#2A2D33), for black controls under the pointer. Question Q28.\n5. Yellow: --yellow-ink is 2.7 to 1 on white and 2.4 to 1 on its tint, so it cannot be text. The guide now says so and Stat has no yellow tone. Question Q27.\n6. Stat tones are black, green and purple, each as the dark partner, because the brand colours themselves are 1.9 to 3.0 to 1 on white.\n7. Logo carries its own clear space (32 on every side) and is centred above what it introduces.\n8. Toast: one at a time; stays while pointed at or focused; while it offers Undo the next Tab goes to Undo and Tab from there returns. A white ring on black for focus, and a thin white line round the pill so it keeps its shape over a black button. In a short window (844 by 390) the toast comes up over the button just pressed: readable, but worth a design reviewer's eye.\n9. Disabled controls keep readable text (5.0 to 6.2 to 1) though WCAG exempts them. A loading button is aria-disabled, not disabled, so the keyboard keeps its place.\n10. The page's words are in components-page/words.ts, not in the app's text catalogue, so that they stay out of production with the page.\n11. Section headings on the page use the product owner's words from the criterion (Inputs, Big numbers); the components keep the guide's names (Field, Stat).\n12. Three dependencies, each pinned and explained in commit 7483adb: @axe-core/playwright, lucide-react, @fontsource/courier-prime.\n13. Axe runs in legacy mode: otherwise it opens a blank page that becomes a second, one-second video beside each recording, which QA could pick up by mistake.\n14. Two test helpers until story 1.3 brings captions: say() draws a caption strip on the app's own screens, beat() paces Tab presses. The fresh-clone fixture gained stopApp.\n15. e2e/na-14.spec.ts has two tests beyond the five criteria (sign-in screen, toast timing), named without an AC prefix.\n\n**What my own frames show (recorded once more on the final code, frames cut with ffmpeg and looked at)**\n- AC1 (38 s): each block in turn with a caption naming it, the live toast at the bottom, and a last held picture saying the page draws with 24 colours, all in the palette.\n- AC2 (21 s): the logo with a dashed line its own height away on every side, on the components page at 1280 and 360 and on the sign-in screen at 1280, 390 by 844 and 844 by 390; the caption gives the size and the logo's height.\n- AC3 (51 s): the clone and its setup, the page in Liberation Sans with a caption saying this machine has no Arial, then the copy command, then the same page in Courier Prime with the page itself saying \"Roobert\".\n- AC4 (29 s): fifteen Tab presses at about 0.7 s each with the ring moving, then the toast with Undo, the white ring on Undo, and focus back on the button.\n- AC5 (72 s): 360, 768 and 1440 one after another, each named in a caption, each scrolled top to bottom. Narrow windows sit at the left of the 1280 frame on grey.\nI also looked at screenshots at 360, 390, 768, 1440 and 844 by 390, at a sheet of every control in rest, hover, focus and pressed, and ran a sweep of every width from 320 to 1440 in steps of 8 on both screens: nothing sticks out, no control wraps, no word breaks at a hyphen.\n\n**For the product owner to look at**\n- Questions Q27 to Q30 in docs/handoff/questions.md, and Q25, which this page was meant to let you judge.\n- The orb: it is drawn from tokens only, with no brand artwork to copy. It is the most subjective thing on the page.\n\n**For the reviewer**\n- The story is about three times the size guide. The commits are ordered to be read one by one.\n- docs/STATE.md is untouched, as asked."
+        },
+        {
+          "at": "2026-11-19T20:00",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Review 1: sent back by both reviewers. Must-fix: (1) apps/web/src/ui/toast.tsx:75-82 the toast traps the keyboard when nothing had focus at the first Tab: Tab, Shift+Tab and Escape leave focus on Undo and the toast never leaves; reproduced in a browser. (2) apps/web/src/ui/toast.tsx:104 a window switch while the keyboard is on Undo lets the toast leave and focus is lost; a toast that leaves while it holds the keyboard must give focus back. (3) e2e/na-14.spec.ts:189-196 the orb assertions pass for an orb that draws nothing; assert what is drawn and that it is moving. Items 1 and 2 share a root: the document-wide Tab listener with its own record of where the keyboard was. Full review: docs/reviews/na-14-review.md"
+        },
+        {
+          "at": "2026-11-19T20:00",
+          "author": "Claude",
+          "role": "QA",
+          "body": "Review 1: what the fix pass takes, beyond the three must-fix items. Numbers are those of docs/reviews/na-14-review.md.\n\nTake now, what a person sees:\n1. The focus ring of Undo is wholly on black.\n2. The toast clears the control that raised it, in short windows too.\n3. A white control changes its fill on a press.\n4. A busy button keeps still under the pointer and keeps its width; one live example on the page.\n5. The three kinds of button stand in one row at 1440.\n6. One column is no wider than 720, and a field no wider than 440.\n7. The page shows the components first, the orb near the top, the tokens after, each detail colour beside its partners.\n8. The orb is softer at the rim, and one orb is shown at session size.\n\nTake now, code and tests:\n9. The accessibility check reports what axe could not work out, runs without the caption strip, and asserts the toast is still up afterwards.\n10. The check that the page is not in a build has a control that it must refuse.\n11. The ring colour is polled or read under reduced motion.\n12. beat catches up with the video, as hold does.\n13. The assertion at lines 450 to 454 that is true by construction is replaced or removed.\n14. The guide says that a tag is another component, to come, so that nobody uses the toggle chip as a label.\n18. The documents are made true: one catalogue and the page's own words; the names of the real variables; the toast's keyboard rule as rebuilt.\nAlso from the toast's root: defaultPrevented is respected, and a toast replaced while it holds the keyboard does not drop focus.\n\nCarried, not for this pass:\n15. A lint rule against bracketed values: story 1.4. Meanwhile the sentence in the guide and in styles.css says what is true.\n16. Reading the environment's name the way the Cloudflare plugin does: story 1.5.\n17. The font proven in a build: story 1.5.\n\nNits are the builder's choice where the file is open anyway. Worth doing: a fade out for the toast, black border on a focused field under the pointer, a selected chip that is switched off drawn as selected, one coloured figure per group of big numbers."
+        },
+        {
+          "at": "2026-11-19T21:01",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-19T21:01",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Hand-over after the first review returned the story. Base b220c68. This pass is nine commits on top of 34b26c8, the last of them c65a789, and then the commit that carries this comment. Branch story/na-14, pushed.\n\n**Checks (factory loop, 2 rounds)**\n- Round 1: typecheck pass, lint pass, test:related pass, e2e na-14 pass, test pass, check pass. The whole-suite run was cut short when the background app reached this machine's time limit for background tasks; run again with the app up, 18 of 18.\n- Round 2, on the final code, all in one round: typecheck pass, lint pass, test:related 15 of 15, pnpm e2e e2e/na-14.spec.ts 15 of 15, pnpm test 36 of 36, pnpm e2e 19 of 19 (story 1.1's four untouched and green), pnpm check pass (shell 77.7 KB of 180).\n- The story's spec four times over: 60 of 60. pnpm e2e:evidence e2e/na-14.spec.ts: 15 of 15, recorded twice, frames cut and looked at.\n\n**Size of this pass.** 1,302 lines added and 392 removed in 21 files: app and scripts 558 and 256, tests 693 and 96, documents 51 and 40. Nine commits, one topic each, tests first. No new dependency, no new component, no new token.\n\n**The toast: what I decided and why**\nThe document-wide Tab listener with its own record of where the keyboard was is gone. It should not exist: a toast has no business deciding where Tab goes. Looked up: Radix UI's toast (source read from GitHub) takes no Tab from the page, has one key (F8) that jumps to the toasts, stops its timers while the window is not focused, and puts focus somewhere on close. WCAG's pages could not be reached from this machine; 2.1.2, 2.2.1 and 2.4.3 are applied from their text as I know it. The rule now, also in docs/DESIGN.md section 4 and DECISIONS.md S15:\n- Tab, Shift+Tab: the browser's, never touched. F8 moves the keyboard to Undo from anywhere on the screen. On Undo, Enter undoes and Escape dismisses.\n- A toast's four seconds run only while the window is the one in use, the pointer is off it and the keyboard is not on it.\n- Where the keyboard came from is what the browser's focus event says at the step in. However a toast leaves while it has the keyboard (Escape, Undo, replaced, gone with its screen), the keyboard goes back there. If that place is gone or was nowhere, it goes to the screen's main content (the `main` element, with a ring inside its edge, the page not scrolled).\n- A press another control has handled (defaultPrevented) is left alone.\n- How a keyboard-only person reaches Undo in time: one press of F8. While the keyboard is in use the toast shows \"F8\" beside Undo, and a screen reader hears \"Task given back. Press F8 for Undo\". With a pointer or on a phone the key is not named.\n\n**What members will experience across the app (for the product owner)**\n1. Every toast with Undo shows a small \"F8\" beside Undo for people using the keyboard.\n2. A toast no longer disappears while you are in another window or tab: its four seconds start when you come back.\n3. In a short window (a phone on its side), the page moves up a little when a toast would cover the button just pressed.\n4. Pressing Escape on Undo, or Undo itself, puts the keyboard back on the control you came from.\n5. Four seconds is still a time limit. Read strictly, WCAG 2.2.1 wants a way to switch off or extend one. F8 stops the clock, but nothing warns twenty seconds ahead. The strict alternative is that toasts with Undo stay until answered, which needs a way to dismiss them by touch and changes every screen. Not asked as a question, because the time is one constant and the key one constant and one line of text; say so if you want the strict version.\n\n**Must-fix**\n1. The trap. Fixed at the root: no Tab listener. Test \"Tab, Shift+Tab and Escape always do something, whatever had the keyboard when the toast came\". Seen to fail on the old code: the first Tab went to Undo, and the orchestrator's trap.js showed case B stuck. On the new code trap.js case B walks on and Escape dismisses.\n2. The window switch. A window that loses focus is told from the keyboard leaving (the page has no focus at that blur), and the origin is not overwritten when the window returns. Test \"A window that loses focus is not the keyboard leaving the toast\". Seen to fail on the old code in a real window: after five seconds away the toast was gone and the next Tab went to \"Start session\".\n3. The orb's test. It now reads a picture of each orb at three places on the sphere and one corner, each pixel nearest to one of that variant's colours, and reads the running animation: one, named breathe, six seconds, endless, its time moving, the orb 1.04 times as wide at mid-cycle. Seen to fail twice on purpose: with the three variant rules broken (white where colour should be) and with the animation taken off (no animation).\n\n**How the window case is tested, and its limits**\nThe suite's browser is a headless shell with no window, so its pages cannot lose focus. The test starts Chromium whole without a screen (channel chromium, \"new headless\") and switches off Playwright's pretence of focus for the page. I logged the events in this mode and in a headed Chromium on a virtual display: they are the same (the control gets a blur while the page reports no focus, then the window blurs; on return the window focuses, then the control). It proves: another page of the same browser comes to the front, the page really loses focus (the test waits until document.hasFocus() is false), the toast stays for a minute of its clock, the keyboard is still on Undo on return, and Escape still gives it back to the opener. It does not prove a switch to another program, which no test here can make, nor Safari or Firefox, which are not installed.\n\n**Should-fix, as taken**\n1. Undo's ring: inside the button's edge, white, with black on all sides. AC4 measures the button inside the pill and the ring's offset.\n2. The toast clears the control that raised it: the page's scroll padding at the bottom is the toast's room (96), the sign-in screen leaves that room under its card, and a toast moves a covered control clear. Test at 844 by 390, 667 by 375 and 360 by 420, by click, Enter on the button and Enter in the field.\n3. White controls change fill on a press (fill --line and border --ink). Test \"A white control changes its fill on a press...\".\n4. A busy button keeps the look it has at rest and its width: the spinner takes the label's place, the label keeps the name. One live example (\"Send for review\", two seconds). AC1 measures width, colour under the pointer and under a press.\n5. The three kinds of button in one row wherever there are two columns. AC5 at 1440 and a new test at 1024.\n6. One column at most 720, a field at most 440. AC5 at 768 and the new test at 479, 480, 1023.\n7. The page: orb, buttons, chips, inputs, big numbers, cards, toast, then colour and type; each colour beside its light and dark partner. AC1 asserts the order.\n8. The orb: light at its heart, no hard rim, a glow of its own colour past the rim that drifts to one side and comes and goes with the breath; one at the size of a session (half its card). AC1 measures the size.\n9. The accessibility check fails on what axe could not work out as well (there was nothing), takes the caption strip off first, and the sign-in test keeps the toast up through the check and asserts it.\n10. The components-page check builds once more with the switch on and must find each mark there. Seen to refuse a build that carries the page and a stale mark.\n11. The ring is looked for until it is there (it fades in).\n12. beat and hold are one function with the catch-up.\n13. The step that was true by construction is gone; the walk says why a switched-off control that took the keyboard would fail it.\n14. The guide has a Tag, to come, and the board card has a team tag. chip.tsx says a chip is a control.\n18. Documents: one catalogue and the page's own words (CLAUDE.md, ENGINEERING, ARCHITECTURE, DESIGN); the tokens under their real names; the toast's rule; bracketed values still compile (guide and stylesheet, as item 15 asked meanwhile). docs/PLAN.md and docs/STATE.md are not touched.\nAlso: defaultPrevented is respected (test \"A key press that something else has handled is left alone\"); a replaced toast gives the keyboard back (step \"Replaced by another toast\").\nNits taken: a fade out for the toast (gone at once with motion off, tested); the focused field stays black under the pointer; a selected chip that is switched off is drawn as selected; one coloured figure per group of big numbers; a quiet button switched off is on the page; the check no longer matches on the checkout's own path. Not taken: the rest.\n\n**Tests changed, and why**\n- AC4's toast step tested \"the next Tab goes to Undo\", the rule that caused the trap. It now tests F8, the ring on black, the wait, Undo and the keyboard's return.\n- AC1 follows the page's new order and its new sample buttons; its orb and busy-button assertions are stronger, none weaker.\n- AC1's colour step failed one run in eight once the toast step came just before it: a fade that had begun before motion was switched off was read half-way. It now waits until nothing is fading. 24 of 24 after.\n- The measure of what is cut off leaves out words kept in one pixel for screen readers.\n- The pointer test is unchanged, moved into the toast's group. Story 1.1's spec is untouched.\n\n**Decisions made without asking**\n1. F8, as Radix UI. On a Mac laptop it is fn+F8 unless function keys are set as standard. One constant and one line of text change it.\n2. When there is nowhere to give the keyboard back to, it goes to the main content, not scrolled, with a ring along the main content's edge. It looks plain: two lines down the sides of a long page. The other choice, the screen's title, would jump the page to its top.\n3. Escape dismisses a toast only when the keyboard is on it. Escape elsewhere belongs to what the keyboard is on: a sheet closed with Escape must not take an Undo with it.\n4. A toast without an action cannot take the keyboard, so F8 is left alone while only such a toast is up.\n5. The clock also stops while the keyboard is in the browser's own toolbar, which a page cannot tell from another window.\n6. A busy button hides its label behind the spinner (it stays for assistive technology) so that its width does not change.\n7. The pressed fill of white controls is --line, the same as their hover fill, with the border turning black. No new grey.\n8. Two columns are 7 and 5 of twelve from 1024, so that the buttons fit at every two-column width.\n9. The small orbs are 96 wide; the session orb is half its card.\n10. The control build is written beside the real one (apps/web/dist/control, ignored by git), and the note of which build a deploy would send is put back.\n11. DECISIONS.md S15 records the toast's rule.\n\n**What my own pictures and frames show**\nPictures of the final code, twice the size, in the session's scratch folder na-14-fix: pages/components-360x740-full.png, pages/components-768x1024-full.png, pages/components-1440x900-full.png, pages/components-844x390-full.png, the same four of the sign-in screen, sheet-states.png and sheet-rm-states.png (16 controls in up to six states each), toast/ (the key named, Undo's ring, the main content with the keyboard, the sign-in screen at four sizes after a click and after Enter), orb-1440.png beside the reviewer's.\n- The orb beside docs/design-refs/NOTES.md: it now reads as a glow, not a ball. The light is at the heart, the rim is soft, the glow reaches past it and off to one side. It has no four-point glint, which the reference has and the guide does not ask for. It is still the most subjective thing on the page.\n- Frames every two seconds from all five criterion videos: AC1 (40 s) each block with its caption, the busy spinner, the toast, the colour count and the accessibility line; AC2 (21 s) and AC3 (50 s) as before, with the type block now at the page's end; AC4 (30 s) the ring on each control, then the toast naming F8, the ring on Undo, and the keyboard back on the button; AC5 (73 s) each width named and scrolled.\n\n**A person should know**\n- A scratch run of mine left a folder, /tmp/nucleate-control-99JlNE, outside the scratch folder. It holds a build of the app with a copy of the generated local settings file. A hook refused the recursive delete and I did not go round it. The machine is temporary; delete it by hand if that matters.\n- Holding Enter down on Undo past the keyboard's repeat delay presses the opener again, because the keyboard is back on it. Any control that gives focus back on Enter does this; not changed.\n- In a short window a toast can come up under a resting mouse pointer, and then stays until the pointer moves. That is the pointer rule doing what it says."
+        },
+        {
+          "at": "2026-11-19T21:37",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Second review: approve. No must-fix from the code reviewer or the design reviewer. The three must-fix items of the first review are fixed at the root, each with a test that fails on the old fault: the toast takes no Tab and has no trap; a window that loses focus is not the keyboard leaving, and every way out gives focus back; the orb test reads what is drawn and that it moves. The design reviewer walked the toast with the keyboard only at four sizes and across real window switches. Checks on head 243da2f: typecheck, lint, 36 unit tests, 19 browser tests, bundle 77.7 KB of 180 KB, all green; AC1 and the window-focus test repeated 20 of 20 each. Eight should-fix items are carried to stories 1.3, 1.4, 1.5, 2.1 and the first story that raises an Undo toast. Full review: docs/reviews/na-14-review.md"
+        },
+        {
+          "at": "2026-11-19T21:41",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Components page shows all seven building blocks in the palette: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Components page shows all seven building blocks in the palette",
+              "path": "evidence/NA-14/ac1.webm",
+              "bytes": 2398666
+            }
+          ]
+        },
+        {
+          "at": "2026-11-19T21:41",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Logo black on light with clear space of its own height: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Logo black on light with clear space of its own height",
+              "path": "evidence/NA-14/ac2.webm",
+              "bytes": 947044
+            }
+          ]
+        },
+        {
+          "at": "2026-11-19T21:41",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Roobert when font files present, Arial when absent: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Roobert when font files present, Arial when absent",
+              "path": "evidence/NA-14/ac3.webm",
+              "bytes": 3115956
+            }
+          ]
+        },
+        {
+          "at": "2026-11-19T21:41",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — Every control reached by keyboard with visible focus ring: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "Every control reached by keyboard with visible focus ring",
+              "path": "evidence/NA-14/ac4.webm",
+              "bytes": 1340804
+            }
+          ]
+        },
+        {
+          "at": "2026-11-19T21:41",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC5 — Page looks right at 360, 768 and 1440 wide: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 5,
+              "result": "pass",
+              "label": "Page looks right at 360, 768 and 1440 wide",
+              "path": "evidence/NA-14/ac5.webm",
+              "bytes": 2649143
+            }
+          ]
+        },
+        {
+          "at": "2026-11-19T21:41",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AI QA result for NA-14: all five criteria pass. Videos are in evidence/NA-14/ (ac1 to ac5.webm); frames in evidence/NA-14/frames/. The publish command does not exist yet, so there is no gallery link.\n\n- AC1 pass (41.6 s). Frames show, in order: orb (large plus Focus, Rank, Events), inputs (rest, error, off), big numbers, buttons (primary, secondary, quiet, dense, off, loading), chips, cards, toast with Undo and a live toast (\"Session saved.\"), the 24-colour palette. Each held about 3 s under a caption. Palette is Nucleate: black, white, green, blue, purple, yellow, red.\n- AC2 pass (21.8 s). Black logotype on the light canvas with a dashed box one logo height (32 px) away on every side, drawn and captioned, on the components page at 1280 and 360 and on the sign-in screen at 1280, 390 and 844 by 390.\n- AC3 pass (49.9 s). First half: a fresh clone with no font files, page in Arial; caption says Liberation Sans stands in for Arial. Second half: a stand-in font (Courier Prime) copied in as Roobert-Regular.woff2; the page changes to monospace, the Type card says \"Roobert\", caption says Courier Prime stands in for Roobert. Both halves hold 4 s or more on the proof. About 20 s of the first half is terminal output (clone, setup, seed).\n- AC4 pass (30.2 s). Caption \"Pressing Tab 15 times\". The black focus ring moves one control per second: Start session, Give task back, Skip for now, Claim task, Ask for changes, Send for review, four chips, Task title, Email, Undo on the toast, Show a toast, Show a toast with Undo. Switched-off controls are skipped. Then F8 and Enter on Undo, with focus returning to its button. Pace is brisk (1 s per control) but followable.\n- AC5 pass (74.7 s). Page shown at 360, 768 and 1440 wide, each captioned \"The window is N pixels wide\" and scrolled top to bottom, about 20 s each. Layout is one column at 360, two at 768 and 1440 with no overflow. Narrow windows sit on grey beside the 1280 by 720 frame.\n\nOther tests in the run (10 without an AC prefix): all passed. 15 of 15 in total.\nRecord again: pnpm seed, then pnpm e2e:evidence e2e/na-14.spec.ts"
+        },
+        {
+          "at": "2026-11-19T21:41",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
+        }
+      ]
     },
     {
       "key": "NA-15",
