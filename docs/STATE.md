@@ -5,7 +5,7 @@ The orchestrator keeps this page true. It is the first thing a new session reads
 **Updated:** 2026-11-19 by the orchestrator
 **Phase:** 1, Epic 1. Phase 0 is done: the plan is `docs/PLAN.md` and the product owner said go.
 **Current epic:** 1 Foundations, on `epic/1-foundations`
-**Current story:** none yet. Next: NA-13 (story 1.1)
+**Current story:** NA-13 (story 1.1), In QA. Approved on the second review. Next: NA-14 (story 1.2)
 **Waiting for acceptance:** none
 
 ## Needs a human
@@ -34,12 +34,25 @@ One line per story or event, newest first: date, key, what happened, rounds, sen
 
 | Date | Key | What happened | Rounds | Send-backs |
 | --- | --- | --- | --- | --- |
+| 2026-11-19 | NA-13 | Second review: approved by both reviewers, no must-fix. In QA | | |
+| 2026-11-19 | NA-13 | Fix pass by a fresh builder: three must-fix and eight should-fix items. In Review | 1 | 1 |
+| 2026-11-19 | NA-13 | First review: sent back, three must-fix (demo routes cross chapters unrecorded, a word breaks on a phone, the logo's clear space in a short window) | | 1 |
+| 2026-11-19 | NA-13 | Built in two passes: stopped at the size rule after four of six parts (Q24), then finished. All five spikes hold; no fallback. In Review | 1 | |
 | 2026-11-19 | Phase 0 | Kit installed, harness and machine checked, plan written, four questions answered, `main` created | | |
+
+## Carried from reviews
+
+Should-fix items that a review left for a later story. Remove a line when its story has taken it. The detail is in the review file named.
+
+- Story 1.2 (NA-14), from `docs/reviews/na-13-review.md`: sizes as tokens and the spacing scale limited to the design guide's steps; hover states on the shared button and field; the accessibility check, which must cover the sign-in screen too; the answer to a press on the sign-in screen (it lands below the edge on a phone held sideways, and its reserved line leaves an uneven card), which the toast can settle.
+- Story 1.3 (NA-15): no spec may reset the shared app's demo data once other specs sign in, or member ids must be stable across a reset; the rule that `app:setup` never overwrites a value, as a pure function with tests.
+- Story 1.5 (NA-17): Q26, including that `ENVIRONMENT` must not be `local` in anything a deploy can ship, and that traces record the seed token; the `exports` form of declaring the chapter store, which is not yet proven on a deploy.
 
 ## Decisions made without asking
 
 Short list, newest first, each with the story key. The detail is in the ticket's hand-over comment.
 
+- NA-13: the story stayed one ticket of about 1,500 lines after the builder stopped at the size rule (Q24). Field borders use a darker token so that they meet contrast (Q25). The commands are `pnpm app:setup` and `pnpm app:doctor`, because pnpm reserves the plain names (Q23). The two builders' own decisions are in the ticket's comments.
 - Phase 0: the stack choices S4 to S13 in `DECISIONS.md`. The product owner read them in the plan before saying go.
 
 ## Things learned
