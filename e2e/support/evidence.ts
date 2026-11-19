@@ -47,7 +47,7 @@ async function recordingOf(page: Page): Promise<Recording> {
 }
 
 /**
- * In the recording, keeps what was just shown on screen long enough to read.
+ * In the recording, rests on what was just shown for `pause` milliseconds.
  *
  * Waiting alone does not do that. The browser hands the recorder a frame for each change it draws,
  * and under load an older frame can arrive after a newer one, or the newest not at all. A page that
@@ -57,7 +57,7 @@ async function recordingOf(page: Page): Promise<Recording> {
  * video shows was taken after the page was drawn, waits, and starts again if an older frame arrived
  * during the wait. It fails if the recording never catches up.
  */
-export async function hold(page: Page): Promise<void> {
+async function rest(page: Page, pause: number): Promise<void> {
   if (test.info().project.name !== 'evidence') return;
   const recording = await recordingOf(page);
   const redraw = () => page.screenshot({ caret: 'initial' }); // changes nothing on the page
@@ -72,18 +72,24 @@ export async function hold(page: Page): Promise<void> {
   let waitedFrom: number;
   do {
     await expect.poll(videoIsCurrent, 'The video shows the page as it is now').toBe(true);
-    if (recording.showing && recording.rested?.equals(recording.showing)) return; // held already
+    if (recording.showing && recording.rested?.equals(recording.showing)) return; // rested on already
     waitedFrom = recording.taken.length;
-    await page.waitForTimeout(3000);
+    await page.waitForTimeout(pause);
   } while (!recording.taken.slice(waitedFrom).every(current));
   recording.rested = recording.showing;
 }
 
-/** In the recording, one short pause between the steps of a sequence a viewer follows, such as Tab presses. */
+/** In the recording, keeps what was just shown on screen long enough to read. */
+export async function hold(page: Page): Promise<void> {
+  await rest(page, 3000);
+}
+
+/**
+ * In the recording, one short pause between the steps of a sequence a viewer follows, such as Tab
+ * presses. Like `hold`, it first makes sure the video shows the step.
+ */
 export async function beat(page: Page): Promise<void> {
-  if (test.info().project.name !== 'evidence') return;
-  await page.screenshot({ caret: 'initial' }); // hands the video the picture as it is now
-  await page.waitForTimeout(700);
+  await rest(page, 700);
 }
 
 /** The id of the strip that `say` draws. Measurements of a screen leave it out. */
