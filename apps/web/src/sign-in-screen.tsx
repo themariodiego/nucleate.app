@@ -1,6 +1,6 @@
 import { useState } from 'react';
-// Inlined: the logotype arrives with the script, so it is in the screen's first paint and never a
-// request behind it. 8 KB of the shell's budget, until the brand kit's vector file replaces the PNG.
+// Inlined: the logotype arrives with the script, so it is drawn with the card and never a request
+// behind it. It costs the shell 9 KB compressed, until the brand kit's vector file replaces the PNG.
 import logo from '../../../brand/nucleate/nucleate-logo-black.png?inline';
 import { text } from './text';
 

@@ -6,11 +6,8 @@ export interface FirstContent {
   arrived: number;
 }
 
-declare global {
-  interface Window {
-    firstContent?: FirstContent;
-  }
-}
+// The page's window with a place for what was seen. Typed here, so the app's types never see it.
+type Watched = Window & { firstContent?: FirstContent };
 
 /**
  * Call before the page is opened; the function it returns answers once the page is up.
@@ -25,9 +22,10 @@ export async function watchFirstContent(page: Page) {
       if (!document.documentElement.innerText.trim()) return void requestAnimationFrame(look);
       const pictures = Array.from(document.images);
       const arrived = pictures.filter((picture) => picture.complete && picture.naturalWidth > 0);
-      window.firstContent = { pictures: pictures.length, arrived: arrived.length };
+      (window as Watched).firstContent = { pictures: pictures.length, arrived: arrived.length };
     };
     requestAnimationFrame(look);
   });
-  return async () => (await page.waitForFunction(() => window.firstContent)).jsonValue();
+  const seen = () => page.waitForFunction(() => (window as Watched).firstContent);
+  return async () => (await seen()).jsonValue();
 }
