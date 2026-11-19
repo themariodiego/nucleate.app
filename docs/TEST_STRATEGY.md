@@ -28,6 +28,10 @@ The rule from the workshop: a story is proven in a real browser, criterion by cr
 - A test that passes and fails by turns is a bug. Read the trace and fix the cause. Never add a retry or a sleep to hide it.
 - Take `test` from `e2e/support/`, and keep anything a viewer must read on screen with `hold(page)`, never with a bare wait. A video shows the frames the recorder was handed, which is not always what the page shows: under load a frame can arrive late or not at all. `hold` makes the video catch up with the page before it waits, and every test that passes ends on a picture that was held.
 
+- Accessibility: `expectNoAccessibilityViolations(page)` from `e2e/support/accessibility.ts` runs axe with the WCAG 2.2 A and AA rules on the screen as it is at that moment. Call it for every screen a story touches, in each state worth checking. Axe waits on the page's clock, so resume a stopped clock first.
+- What a design reviewer would measure, a test can assert: `e2e/support/measure.ts` has the colours a screen draws with, contrast, the focus ring, what sticks out of the window, what stands too close to something, and the fonts text was really drawn with.
+- In a recording of a screen of the app, `say(page, words)` names what is shown in a strip along the edge of the window, and `beat(page)` is the short pause between steps a viewer follows one by one, such as presses of Tab. Story 1.3 replaces the strip with captions.
+
 ### Criteria that are not about the app
 
 Some criteria are about a terminal or GitHub: `pnpm app:doctor`, the checks on a pull request, a merge that marks stories Done. A browser cannot film a terminal. For those, the test runs the real command or reads the real state, and shows the real output on a plain evidence page, which is what gets recorded. The assertion is on the real result, never on the page. Where even that is impossible, because only the product owner can do the thing, the evidence is a link to the real thing on GitHub, recorded on the ticket with `--url`.

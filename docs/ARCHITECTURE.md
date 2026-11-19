@@ -42,7 +42,8 @@ The alternative that was considered, one shared database with a chapter column o
 ## 3. Repository layout
 
 ```
-apps/web/            the React app (routes, components, tokens, text catalogue, service worker)
+apps/web/            the React app (routes, components, tokens, text catalogue, service worker).
+                     Shared components are in src/ui/, the tokens in src/styles.css, the words in src/text.ts
 apps/worker/         the Worker: api/, auth/, chapter/ (the Durable Object), directory/, mcp/, adapters/
 packages/shared/     types, zod schemas, the permissions module, XP rules, date helpers. No platform code
 e2e/                 Playwright specs, one per story, plus helpers and the smoke test
@@ -206,3 +207,5 @@ If 1, 3 or 4 fails, stop and propose the single-database fallback.
 | Production | `nucleate.app` | Real chapters | A person, from a tagged release, never the session |
 
 Production credentials are never present in a build session. A hook refuses production commands in any case.
+
+**What is built for which environment.** The components page (`/components`, story 1.2) is for the local app and the preview only. It is decided when the web app is built, not by the running app: `apps/web/vite.config.ts` sets a build switch from `scripts/lib/build-switches.mjs`, and where the switch is off the page's code is not in the build at all. The switch is on for `pnpm dev` and for a build whose Cloudflare environment is named `preview` (`CLOUDFLARE_ENV=preview`, which is also how Cloudflare's Vite plugin picks the environment). It is off for everything else, named or not, so production cannot get the page because a build forgot to say what it was for. Three things hold it: unit tests of the switch, a check in `pnpm check` that the plain build carries no trace of the page (`scripts/check-components-page.mjs`), and the browser test that opens the page in the local app. Story 1.5 has to name its environment `preview` and build with `CLOUDFLARE_ENV=preview`, or change the one line of the switch, and should prove on the preview that the page opens. Question Q29 asks whether the demo routes and the demo sign-in helper of Q26 should follow the same switch.

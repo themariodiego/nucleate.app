@@ -22,6 +22,8 @@ Three things feed it:
 
 **Typeface.** Roobert Regular, from Displaay. It is a paid typeface: the font files go in `brand/nucleate/fonts/` only once the organisation confirms a web licence, and they are never committed to a public repository. Fallback: Arial Regular. Font stack: `"Roobert", Arial, Helvetica, sans-serif`. Build and test with the fallback so the app looks right either way.
 
+The app looks for exactly one file, `brand/nucleate/fonts/Roobert-Regular.woff2`, when it is built or started (`apps/web/src/brand-font.ts`). With the file, the build carries the font and text is set in Roobert. Without it, the build knows nothing of Roobert, asks the network for nothing and text is set in Arial. The components page says which of the two a build is.
+
 **Line height.** The guidelines set headlines at 1.0 and body copy at 1.2.
 
 **Colours.**
@@ -64,15 +66,16 @@ Define these once as CSS variables and Tailwind theme values. Components use tok
   --canvas: #F9FAFC;
   --surface: #FFFFFF;
   --line: #E5E7EA;
-  --line-strong: #878D9A;     /* the edge of fields only: 3.3:1 on white, 3.2:1 on the canvas */
+  --line-strong: #878D9A;     /* the edge of a control: 3.3:1 on white, 3.2:1 on the canvas */
   --ink: #000000;
-  --ink-soft: #5B616E;        /* secondary text: 6.2:1 on white */
+  --ink-hover: #2A2D33;       /* a black control under the pointer: white on it is 13.8:1 */
+  --ink-soft: #5B616E;        /* secondary text: 6.2:1 on white, 5.0:1 on --line */
   --accent: #13D6B0;
   --accent-ink: #045456;      /* green as text or icon: 8.7:1 on white */
   --accent-tint: #A6FBE3;
   --blue: #38C7E8;   --blue-tint: #AFF2FB;   --blue-ink: #043E66;
   --purple: #918AE1; --purple-tint: #E3DEFF; --purple-ink: #463473;
-  --yellow: #FFC162; --yellow-tint: #FFEFC2; --yellow-ink: #EC8200;
+  --yellow: #FFC162; --yellow-tint: #FFEFC2; --yellow-ink: #EC8200;  /* not for text on light: see section 8 */
   --red: #FC827F;    --red-tint: #FFE4E2;    --red-ink: #B20237;
 
   /* shape */
@@ -83,6 +86,9 @@ Define these once as CSS variables and Tailwind theme values. Components use tok
 
   /* space: 4, 8, 12, 16, 24, 32, 48, 64, 96 */
   /* type: 13, 15, 17, 20, 24, 32, 44, 64 */
+  /* sizes with a name: a control is 52 high, 44 in a dense row; a card has 32 inside, 20 on a phone */
+  /* columns: a form 440, reading 720, the board 1120 */
+  /* widths: a phone is below 480; a page may use two columns from 1024 */
 
   /* motion */
   --ease: cubic-bezier(.2,.8,.2,1);
@@ -90,27 +96,43 @@ Define these once as CSS variables and Tailwind theme values. Components use tok
 }
 ```
 
-**Type scale.** Display 64 and 44 (line height 1.0, tracking -0.02em), title 32 and 24 (1.1), body 17 and 15, caption 13. One weight, Regular, as the brand uses. Emphasis comes from size and colour, not from bold.
+**Type scale.** Display 64 and 44 (line height 1.0, tracking -0.02em), title 32, 24 and 20 (1.1), body 17 and 15, caption 13. One weight, Regular, as the brand uses. Emphasis comes from size and colour, not from bold.
 
 **Spacing.** Cards have 32 pixels of padding on desktop and 20 on a phone. Gaps between cards are 16 or 24. A page column is at most 720 pixels wide for reading and 1120 for the board.
 
+**In the code.** The tokens live in `apps/web/src/styles.css` and nowhere else. Tailwind's own theme is switched off there, so the only utilities that exist are the tokens': `bg-canvas`, `text-ink-soft`, `text-display`, `rounded-card`, `shadow-card`. A step of space is named by its pixels (`p-16`, `gap-24`), and there is no step in between: `p-5` is not a class. The named sizes are `h-control`, `h-control-dense`, `p-card`, `max-w-form`, `max-w-reading` and `max-w-board`. The card's corner and the space inside it change together, at 480 pixels. The components page shows every token and every component: `/components` in the local app and the preview.
+
 ## 4. Components
 
-- **Button.** A pill, 52 pixels high (44 in dense rows). Primary: black with white text. Secondary: white with a grey border and black text. Quiet: text only. One primary button per screen. Pressed state scales to 0.98.
+- **Button.** A pill, 52 pixels high (44 in dense rows). Primary: black with white text. Secondary: white with a `--line-strong` border and black text. Quiet: text only. One primary button per screen. Pressed state scales to 0.98. While its action is under way a button shows a spinner and ignores a further press.
 - **Card.** White, `--radius-card`, `--shadow-card`, no border. Cards never nest more than once.
-- **Chip.** A white pill with a line icon and a label, for filters and tags. Selected: black with white text.
-- **Stat.** A large figure with a small label under it, as in the reference ("7 days", "15 min/day"). The figure is black, or a brand colour for one highlighted number. The label is `--ink-soft`.
+- **Chip.** A white pill with a `--line-strong` border, a line icon and a label, 44 pixels high, that switches a filter on or off. Selected: black with white text.
+- **Stat.** A large figure with a small label under it, as in the reference ("7 days", "15 min/day"). The figure is black, or the dark partner of a brand colour for one highlighted number (section 8 says why not the brand colour itself). The label is `--ink-soft`.
+- **Logo.** One component, `Logo`, the only place the logotype's file is imported. It is 32 pixels high and carries its own clear space, 32 pixels on every side, so nothing can be set closer to it than the brand allows. It is centred above what it introduces, because a logotype aligned with a column of text would need that column to stand its own height away from the edge.
 - **Orb.** The app's one flourish. A soft sphere built from two or three blurred radial gradients in brand colours, with fine grain, breathing slowly (6 second cycle, scale 1 to 1.04). Drawn in CSS or SVG so it stays sharp and small. Variants: green and blue for focus, purple for rank, yellow for events. Still when reduced motion is on.
 - **Backdrop.** One or two very faint, large blurred spheres behind the canvas at the top of main screens. Never behind text.
-- **Field.** 52 pixels high, `--radius-field`, a `--line-strong` border, black text, label always visible above. Errors in `--red-ink` with a sentence that says what to do.
+- **Field.** 52 pixels high, `--radius-field`, a `--line-strong` border, black text, label always visible above, one line of help in `--ink-soft` under it. Errors in `--red-ink`, on the border and in a sentence that says what to do, which takes the help's place.
 - **Navigation.** Desktop: a slim rail on the left with icon and label, the symbol at the top, the person's avatar and place on the board at the bottom. Phone: a bottom bar with Home, Board, a centred Start button, Rank and More.
 - **Sheet and dialog.** Rise from the bottom on a phone, centred on desktop, `--radius-card`, with the canvas dimmed 30%.
-- **Toast.** A black pill at the bottom, one line, gone after four seconds, with Undo where an action can be undone.
+- **Toast.** A black pill at the bottom, one line, gone after four seconds, with Undo where an action can be undone. One at a time: a new toast takes the place of the one on screen. It stays for as long as the pointer or the keyboard is on it. While it offers Undo, the next press of Tab goes to Undo, and Tab from there goes back to where the keyboard was: nobody can tab across a page in four seconds. Undo is in the brand green, 11 to 1 on black. A white line around the pill keeps its shape when it comes up over something black.
 - **Empty state.** A small still cluster of spheres, one line on what will appear here, and one button for the first step.
 - **Board card.** Title, team chip, size, due date and the holder's avatar. Nothing else.
 - **Feed item.** Avatar, name, what they did in one line, when, then cheer and comment. Session items show length and XP as two small stats.
 
 Every component has default, hover, focus, pressed, disabled and loading states. Loading uses skeletons shaped like the content. Spinners are only for buttons.
+
+How the states look, the same on every control:
+
+| State | Black controls (primary button, selected chip) | White controls (secondary and quiet button, chip) | Field |
+| --- | --- | --- | --- |
+| Hover | Fill `--ink-hover` | Fill `--line` | Border `--ink-soft` |
+| Focus | The ring of section 8 | The ring | The ring, and the border turns `--ink` |
+| Pressed | Fill `--ink-soft`, and the scale to 0.98 where motion is welcome | Border `--ink`, and the scale | |
+| Disabled | Fill `--line`, text `--ink-soft` (5.0 to 1) | Border `--line`, text `--ink-soft` (6.2 to 1) | Fill `--canvas`, border `--line`, text `--ink-soft` (5.9 to 1) |
+
+A press always changes a colour as well as the scale, so that it answers when reduced motion has switched the scale off. A control that is switched off keeps text that can be read.
+
+Built so far (story 1.2): button, card, chip, stat, orb, field, toast and logo, in `apps/web/src/ui/`. The backdrop, the empty state, skeletons and the rest arrive with the first story that needs them.
 
 ## 5. Screens
 
@@ -142,7 +164,9 @@ WCAG 2.2 AA is the floor.
 
 - Body text is `--ink` or `--ink-soft`. Nothing lighter carries meaning.
 - The brand green, blue, yellow and red are too light for text on white (between 1.6 and 2.4 to 1). Use them as fills with black text on top (black on green is 11 to 1), or use the dark partner for text and icons.
-- Every control is reachable by keyboard, with a 2 pixel black focus ring offset by 2 pixels.
+- The dark yellow is the exception among the dark partners: `--yellow-ink` reaches 2.7 to 1 on white and 2.4 to 1 on its own tint, which is not enough for text of any size. Yellow is a fill with black text on it, never text on a light background (question Q27).
+- Every control is reachable by keyboard, with a 2 pixel black focus ring offset by 2 pixels. On a black surface, such as a toast, the ring is white. When the keyboard brings a control into view, the page leaves 32 pixels beside it, so the ring is never cut by the window's edge.
+- The edge that shows where a control is reaches 3 to 1 against what is behind it: fields, secondary buttons and chips have a `--line-strong` border.
 - Tap targets are at least 44 by 44 pixels.
 - Colour never carries meaning alone: states also have an icon or a word.
 - The orb and backdrops are decoration and hidden from screen readers.
@@ -152,7 +176,7 @@ WCAG 2.2 AA is the floor.
 - **The references use a serif for headlines. We use Roobert**, because the brand has one typeface. Large Roobert at line height 1.0 gives the same quiet confidence.
 - **Body line height.** The brand's 1.2 is for short copy. Long text in the app (playbooks, task descriptions) uses 1.5 so it can be read comfortably. Labels and short lines keep 1.2.
 - **Pale grey text** in the references becomes `--ink-soft`, for contrast.
-- **Field borders are darker than the brand grey.** The edge that shows where a field is must reach 3 to 1 against its background, and the brand grey reaches 1.2 to 1. Fields use `--line-strong`. Cards, dividers and quiet fills keep `--line`.
+- **The borders of controls are darker than the brand grey.** The edge that shows where a control is must reach 3 to 1 against its background, and the brand grey reaches 1.2 to 1. Fields, secondary buttons and chips use `--line-strong` (questions Q25 and Q28). Cards, dividers and quiet fills keep `--line`.
 - **Pastel rainbow spheres** in the references become spheres in the Nucleate colours and their light tints.
 - **Light theme only** in this build. A dark theme can follow; the tokens are named to allow it.
 

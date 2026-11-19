@@ -8,7 +8,7 @@ This file is short on purpose. It tells you where things are. The documents it p
 
 - `docs/INDEX.md` lists every document and the question it answers. Open the one you need.
 - `docs/STATE.md` says where the build stands and what is waiting for a person.
-- For anything a person will see: `docs/DESIGN.md`. For anything that stores or checks data: `docs/ARCHITECTURE.md`. For how good is good enough: `docs/ENGINEERING.md`.
+- For anything a person will see: `docs/DESIGN.md`, and the components page, `/components` in the local app, which shows every token and shared component (`apps/web/src/ui/`). For anything that stores or checks data: `docs/ARCHITECTURE.md`. For how good is good enough: `docs/ENGINEERING.md`.
 - The build runs in cloud sessions. `docs/ORCHESTRATION.md`, section 11, says what that changes: how to read documentation, which browser exists, and to push after every stage.
 
 ## How work moves

@@ -64,7 +64,7 @@ The builder of story 1.1 creates these and keeps them working. Everyone else rel
 | `pnpm seed` | Resets the demo chapters Alpha and Beta, through the running app or one it starts for the moment |
 | `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm test:related <files>` | The checks of the factory loop |
 | `pnpm e2e [spec]`, `pnpm e2e:evidence <spec>` | Browser tests, fast or at human pace with video |
-| `pnpm check` | Backlog check and bundle budget. The isolation check joins in story 2.9 |
+| `pnpm check` | Backlog check, bundle budget, and that a build for no named environment carries no components page. The isolation check joins in story 2.9 |
 | `pnpm deploy:preview` | Puts the current branch on the preview environment with demo data |
 | `pnpm evidence:publish` | Publishes the evidence gallery and prints its link |
 | `pnpm chapter:create` | Creates a chapter workspace and invites its first lead |
