@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { stripVTControlCharacters } from 'node:util';
 import { test as base, expect, type Page } from '@playwright/test';
+import { signInAs } from '../../scripts/lib/demo-sign-in.mjs';
 
 const style = `
   body { margin: 40px; font: 15px/1.4 Arial, Helvetica, sans-serif; }
@@ -117,14 +118,20 @@ export async function say(page: Page, words: string, edge: 'top' | 'bottom' = 'b
   );
 }
 
+/** A person of the demo data, by chapter and place in it: `alpha.lead`, `beta.member2`. */
+export type DemoPerson = `${'alpha' | 'beta'}.${'lead' | 'coordinator' | `member${1 | 2 | 3}`}`;
+
 /**
  * The `test` every spec starts from. In the recording, a test that passes ends on a picture that
  * was held, whatever its last step was.
  */
-export const test = base.extend({
+export const test = base.extend<{ as: (person: DemoPerson) => Promise<void> }>({
   page: async ({ page }, use, testInfo) => {
     await use(page);
     if (testInfo.status === 'passed' && !page.isClosed()) await hold(page);
+  },
+  as: async ({ context }, use) => {
+    await use((person) => signInAs(context, person));
   },
 });
 
@@ -147,6 +154,24 @@ async function addBlock(page: Page, heading: string) {
 export async function show(page: Page, heading: string, text: string): Promise<void> {
   const append = await addBlock(page, heading);
   await append(text);
+  await hold(page);
+}
+
+/** Shows a real picture on the evidence page: a frame cut from a video, a screenshot a run saved. */
+export async function showPicture(page: Page, heading: string, png: Buffer): Promise<void> {
+  await page.evaluate(
+    async ([text, source]) => {
+      const title = document.createElement('h2');
+      title.textContent = text;
+      const picture = new Image();
+      picture.src = source;
+      picture.style.cssText = 'display:block;max-width:100%;max-height:560px;border:1px solid;';
+      document.body.append(title, picture);
+      await picture.decode();
+      picture.scrollIntoView({ block: 'end' });
+    },
+    [heading, `data:image/png;base64,${png.toString('base64')}`] as const,
+  );
   await hold(page);
 }
 

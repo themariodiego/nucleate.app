@@ -1,0 +1,241 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { expect, type Page } from '@playwright/test';
+import type { JSONReport } from '@playwright/test/reporter';
+import { desktop, phone } from '../scripts/lib/screens.mjs';
+import { expectNoAccessibilityViolations } from './support/accessibility';
+import {
+  caption,
+  openEvidencePage,
+  run,
+  show,
+  showPicture,
+  test,
+  type DemoPerson,
+} from './support/evidence';
+import { misfits } from './support/measure';
+import { smoke } from './support/smoke';
+import { frameOf, probe, scenesOf } from './support/video';
+
+// No test here leans on another, and two of them run the smoke test with the project's own commands.
+test.describe.configure({ mode: 'parallel', timeout: 120_000 });
+
+/**
+ * Runs the smoke test with one of the project's commands, as a builder would, and reads what the
+ * run wrote down about it: one entry for each size of screen it ran on.
+ */
+async function runSmoke(page: Page, script: 'e2e' | 'e2e:evidence', output: string) {
+  const command = ['pnpm', script, 'e2e/smoke.spec.ts'] as const;
+  // The run gets a folder of its own, or it would clear the results of the run this test is part of.
+  const { exitCode } = await run(page, command, { env: { E2E_OUTPUT: output } });
+  expect(exitCode, command.join(' ')).toBe(0);
+  const report = JSON.parse(await readFile(join(output, 'results.json'), 'utf8')) as JSONReport;
+  return report.suites
+    .flatMap((file) => file.specs)
+    .flatMap((spec) => spec.tests)
+    .map(({ projectName, results }) => ({ project: projectName, ...results[0] }));
+}
+
+test('AC1: pnpm e2e runs the smoke test quickly, and pnpm e2e:evidence plays it at human pace into a 1280 by 720 video with a title card and a caption for each step', async ({
+  page,
+}, testInfo) => {
+  await openEvidencePage(page, 'The smoke test: fast for a builder, at human pace for a viewer');
+
+  const fast = await test.step('pnpm e2e runs the smoke test quickly', async () => {
+    const tests = await runSmoke(page, 'e2e', testInfo.outputPath('fast'));
+    const quick = tests.find(({ project }) => project === 'verify');
+    expect(quick?.status).toBe('passed');
+    expect(quick?.duration, 'Milliseconds the smoke test took').toBeLessThan(10_000);
+    return quick?.duration ?? 0;
+  });
+
+  const played =
+    await test.step('pnpm e2e:evidence plays the same test for a viewer and saves a video', async () => {
+      const [recorded] = await runSmoke(page, 'e2e:evidence', testInfo.outputPath('played'));
+      expect(recorded).toMatchObject({ project: 'evidence', status: 'passed' });
+      const video = recorded?.attachments?.find(({ name }) => name === 'video')?.path;
+      if (!video) throw new Error('The run saved no video.');
+      return { video, steps: recorded?.steps ?? [] };
+    });
+
+  await test.step('The video is 1280 by 720, and several times as long as the fast run', async () => {
+    const { width, height, seconds } = await probe(played.video);
+    expect({ width, height }).toEqual({ width: 1280, height: 720 });
+    expect(seconds * 1000, 'Milliseconds of video').toBeGreaterThan(3 * fast);
+    await show(
+      page,
+      'The video file, read with ffprobe',
+      `${width} by ${height} pixels, ${seconds.toFixed(1)} seconds long.\n` +
+        `The fast run of the same test took ${(fast / 1000).toFixed(1)} seconds.`,
+    );
+  });
+
+  await test.step('It opens on a title card, and every step has a caption that stays long enough to read', async () => {
+    expect(played.steps.length, 'Steps of the smoke test').toBeGreaterThan(2);
+    const names = ['the title card', ...played.steps.map(({ title }) => `the caption “${title}”`)];
+    // Read from the frames of the video file, not from what the run says it showed.
+    const scenes = (await scenesOf(played.video)).filter(({ shows }) => shows !== 'screen');
+    expect(scenes.map(({ shows }) => shows)).toEqual([
+      'title card',
+      ...played.steps.map(() => 'caption'),
+    ]);
+    expect(scenes[0]?.from, 'Seconds before the title card').toBeLessThan(1);
+    for (const [at, { from, seconds }] of scenes.entries()) {
+      expect(seconds, `Seconds on screen: ${names[at]}`).toBeGreaterThanOrEqual(2);
+      const frame = await frameOf(played.video, from + 1);
+      await showPicture(page, `A frame of the video, ${from + 1} seconds in: ${names[at]}`, frame);
+    }
+  });
+
+  await test.step('The recording also leaves an MP4 copy, which every phone plays', async () => {
+    const copy = await probe(played.video.replace(/\.webm$/, '.mp4'));
+    expect(copy).toMatchObject({ codec: 'h264', pixels: 'yuv420p', width: 1280, height: 720 });
+    await show(
+      page,
+      'The MP4 copy, read with ffprobe',
+      `${copy.codec}, ${copy.pixels}, ${copy.width} by ${copy.height} pixels, ${copy.seconds.toFixed(1)} seconds long.`,
+    );
+  });
+});
+
+test('AC2: a test signs in as a demo lead, coordinator or member, with no password and no real account', async ({
+  page,
+  context,
+  as,
+}) => {
+  const people = [
+    { person: 'alpha.lead', is: 'Asta Example, a lead of Alpha' },
+    { person: 'alpha.coordinator', is: 'Aksel Example, a coordinator of Alpha' },
+    { person: 'alpha.member2', is: 'Anton Example, a member of Alpha' },
+  ] as const;
+  for (const { person, is } of people) {
+    await test.step(`as('${person}') signs in ${is}`, async () => {
+      await as(person);
+      await page.goto('/');
+      await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible();
+      await expect(page.getByText(`You are signed in as ${is}.`)).toBeVisible();
+    });
+  }
+
+  await test.step('Nobody typed a password: the session is a cookie that the page cannot read', async () => {
+    expect(await context.cookies()).toMatchObject([
+      { name: '__Host-session', httpOnly: true, secure: true, sameSite: 'Lax' },
+    ]);
+    expect(await page.evaluate(() => document.cookie)).toBe('');
+    await expect(page.locator('input')).toHaveCount(0);
+    await caption(
+      page,
+      'One request with this machine’s seed token signed each of them in. The app has no ' +
+        'password field, and the session is a cookie that scripts on the page cannot read.',
+    );
+  });
+
+  await test.step('No real account: the door opens for the people of the demo data only', async () => {
+    await expect(as('alpha.nobody' as DemoPerson)).rejects.toThrow('status 404');
+    expect((await page.request.post('/api/demo/session/alpha.lead')).status()).toBe(401);
+    await caption(
+      page,
+      'Asked for someone who is not in the demo data, the door answers 404. ' +
+        'Asked without the seed token, it answers 401.',
+    );
+  });
+});
+
+test('AC3: the smoke test also passes on a phone-sized screen', async ({ page }, testInfo) => {
+  await openEvidencePage(page, 'The smoke test on a phone-sized screen');
+
+  const onPhone =
+    await test.step('pnpm e2e runs the smoke test at desktop size and at phone size', async () => {
+      const tests = await runSmoke(page, 'e2e', testInfo.outputPath('run'));
+      expect(tests.map(({ project, status }) => `${project}: ${status}`)).toEqual([
+        'verify: passed',
+        'phone: passed',
+      ]);
+      return tests[1];
+    });
+
+  await test.step('The phone-sized run is Chromium in a window of 390 by 844 with touch', async () => {
+    expect(onPhone?.annotations).toContainEqual({
+      type: 'window',
+      description: '390 by 844, with touch',
+    });
+    for (const [name, what] of [
+      ['home', 'the home screen, signed in as a demo member'],
+      ['screenshot', 'the sign-in screen it ended on, signed out again'],
+    ] as const) {
+      const picture = onPhone?.attachments?.find((attached) => attached.name === name)?.path;
+      if (!picture) throw new Error(`The phone-sized run saved no picture named ${name}.`);
+      await showPicture(page, `From the phone-sized run: ${what}`, await readFile(picture));
+    }
+  });
+});
+
+test(
+  'AC4: signed in as a demo member, the smoke test reaches the home screen; signed out, it sees only the sign-in screen',
+  smoke,
+);
+
+test('The home screen fits a phone and a desktop, passes the accessibility check, and says so when it cannot load', async ({
+  page,
+  as,
+}) => {
+  await as('beta.coordinator');
+  for (const { width, height } of [phone.viewport, desktop.viewport]) {
+    await test.step(`In a window of ${width} by ${height}`, async () => {
+      await page.setViewportSize({ width, height });
+      await page.goto('/beta/home');
+      await expect(
+        page.getByText('You are signed in as Bjarke Sample, a coordinator of Beta.'),
+      ).toBeVisible();
+      expect(await misfits(page), 'Nothing sticks out sideways or is cut off').toEqual([]);
+      await expectNoAccessibilityViolations(page);
+    });
+  }
+
+  await test.step('While the answer is on its way the card keeps its place, and when none comes it offers another try', async () => {
+    let answer = () => {};
+    const waited = new Promise<void>((resolve) => (answer = resolve));
+    await page.route('**/api/c/beta/me', async (route) => {
+      await waited;
+      await route.abort();
+    });
+    await page.reload();
+    await expect(page.getByRole('main')).toHaveAttribute('aria-busy', 'true');
+    answer();
+    await expect(page.getByText('This screen could not be loaded.')).toBeVisible();
+    await expectNoAccessibilityViolations(page);
+    await page.unroute('**/api/c/beta/me');
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible();
+  });
+
+  await test.step('The home screen of a chapter this person is not in is not there', async () => {
+    await page.goto('/alpha/home');
+    await expect(page.getByText('There is no chapter here for you.')).toBeVisible();
+    await expect(page.getByText('Alpha')).toHaveCount(0);
+  });
+});
+
+test('pnpm look saves a picture of a screen at phone and at desktop size, signed in as a demo person', async ({
+  page,
+}) => {
+  await openEvidencePage(page, 'pnpm look');
+  const { exitCode, output } = await run(page, [
+    'pnpm',
+    'look',
+    '/alpha/home',
+    '--as',
+    'alpha.lead',
+  ]);
+  expect(exitCode).toBe(0);
+  for (const [size, width] of [
+    ['phone', phone.viewport.width * phone.deviceScaleFactor],
+    ['desktop', desktop.viewport.width],
+  ] as const) {
+    const file = `test-results/look/alpha-home.${size}.png`;
+    expect(output).toContain(file);
+    const picture = await readFile(file);
+    expect(picture.readUInt32BE(16), `Pixels across, ${size}`).toBe(width);
+    await showPicture(page, file, picture);
+  }
+});
