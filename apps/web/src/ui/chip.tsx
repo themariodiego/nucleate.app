@@ -9,7 +9,7 @@ const unselected =
 const chosen =
   'border-transparent bg-ink text-surface enabled:hover:bg-ink-hover enabled:active:bg-ink-soft';
 
-interface ChipProps extends Omit<ComponentProps<'button'>, 'type'> {
+interface ChipProps extends Omit<ComponentProps<'button'>, 'type' | 'className'> {
   icon: LucideIcon;
   /** Whether this filter is on. Said to assistive technology as a pressed button. */
   selected?: boolean;

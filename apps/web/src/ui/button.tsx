@@ -13,7 +13,8 @@ const variants = {
     'border-transparent text-ink enabled:hover:bg-line enabled:active:border-ink disabled:text-ink-soft',
 };
 
-interface ButtonProps extends ComponentProps<'button'> {
+// The look is the component's: there is no `className` to change it with.
+interface ButtonProps extends Omit<ComponentProps<'button'>, 'className'> {
   /** Primary is the one main action of a screen. Secondary stands beside it. Quiet is text only. */
   variant?: keyof typeof variants;
   /** 44 pixels high instead of 52, for rows of controls. */

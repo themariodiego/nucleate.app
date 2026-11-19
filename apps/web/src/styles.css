@@ -89,7 +89,7 @@
   --transition-duration-fast: 150ms;
   --transition-duration-base: 250ms;
   --transition-duration-slow: 400ms;
-  --animate-rise: rise 250ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-rise: rise var(--transition-duration-base) var(--ease-brand) both;
   --animate-breathe: breathe 6s ease-in-out infinite;
   --animate-spin: spin 1s linear infinite;
 

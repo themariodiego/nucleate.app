@@ -32,22 +32,26 @@ export function coloursUsed(page: Page): Promise<Record<string, string>> {
     const colour = /rgba?\([^)]+\)|#[0-9a-f]{3,8}\b|\b(?:oklch|oklab|color|hsl)\([^)]+\)/gi;
     for (const element of document.querySelectorAll('body, body *')) {
       if (element.closest(`#${caption}`)) continue;
-      const style = getComputedStyle(element);
       const where = `<${element.tagName.toLowerCase()}> ${element.textContent.trim().slice(0, 40)}`;
       const note = (value: string) => {
         for (const found of value.match(colour) ?? []) {
           if (found !== 'rgba(0, 0, 0, 0)') used[found] ??= where;
         }
       };
-      note(style.color);
-      note(style.backgroundColor);
-      note(style.backgroundImage);
-      note(style.boxShadow);
-      if (style.outlineStyle !== 'none') note(style.outlineColor);
-      for (const side of ['Top', 'Right', 'Bottom', 'Left'] as const) {
-        if (style[`border${side}Width`] !== '0px') note(style[`border${side}Color`]);
+      // The element itself, and what it draws before and after its content: the orb's lights are there.
+      for (const part of [null, '::before', '::after']) {
+        const style = getComputedStyle(element, part);
+        if (part && style.content === 'none') continue;
+        note(style.color);
+        note(style.backgroundColor);
+        note(style.backgroundImage);
+        note(style.boxShadow);
+        if (style.outlineStyle !== 'none') note(style.outlineColor);
+        for (const side of ['Top', 'Right', 'Bottom', 'Left'] as const) {
+          if (style[`border${side}Width`] !== '0px') note(style[`border${side}Color`]);
+        }
+        if (element instanceof SVGElement) note(`${style.stroke} ${style.fill}`);
       }
-      if (element instanceof SVGElement) note(`${style.stroke} ${style.fill}`);
     }
     return used;
   }, captionId);

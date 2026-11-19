@@ -35,7 +35,7 @@ export function Toast({ message, onUndo, undoRef }: ToastProps) {
           type="button"
           onClick={onUndo}
           // On black the focus ring is white, or it could not be seen.
-          className="h-control-dense shrink-0 cursor-pointer rounded-control px-16 text-accent ease-brand hover:bg-ink-hover focus-visible:outline-surface active:bg-ink-soft motion-safe:transition motion-safe:duration-fast"
+          className="h-control-dense shrink-0 cursor-pointer rounded-control px-16 text-accent ease-brand hover:bg-ink-hover focus-visible:outline-surface active:text-surface motion-safe:transition motion-safe:duration-fast"
         >
           {text.toast.undo}
         </button>

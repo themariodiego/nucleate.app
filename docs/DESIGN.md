@@ -126,7 +126,7 @@ How the states look, the same on every control:
 | State | Black controls (primary button, selected chip) | White controls (secondary and quiet button, chip) | Field |
 | --- | --- | --- | --- |
 | Hover | Fill `--ink-hover` | Fill `--line` | Border `--ink-soft` |
-| Focus | The ring of section 8 | The ring | The ring, and the border turns `--ink` |
+| Focus | The ring of section 8 | The ring | The ring, and the border turns `--ink`. A field with an error keeps its `--red-ink` border in every state |
 | Pressed | Fill `--ink-soft`, and the scale to 0.98 where motion is welcome | Border `--ink`, and the scale | |
 | Disabled | Fill `--line`, text `--ink-soft` (5.0 to 1) | Border `--line`, text `--ink-soft` (6.2 to 1) | Fill `--canvas`, border `--line`, text `--ink-soft` (5.9 to 1) |
 

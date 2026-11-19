@@ -1,13 +1,17 @@
 import { useId, type ComponentProps } from 'react';
 
 const shape =
-  'h-control w-full min-w-0 rounded-field border bg-surface px-16 text-body text-ink text-ellipsis ease-brand motion-safe:transition motion-safe:duration-fast focus-visible:border-ink disabled:cursor-not-allowed disabled:border-line disabled:bg-canvas disabled:text-ink-soft';
+  'h-control w-full min-w-0 rounded-field border bg-surface px-16 text-body text-ink text-ellipsis ease-brand motion-safe:transition motion-safe:duration-fast disabled:cursor-not-allowed disabled:border-line disabled:bg-canvas disabled:text-ink-soft';
 const edges = {
-  fine: 'border-line-strong enabled:hover:border-ink-soft',
+  fine: 'border-line-strong enabled:hover:border-ink-soft focus-visible:border-ink',
+  // An error keeps its red edge under the pointer and the keyboard: the ring shows where the keyboard is.
   wrong: 'border-red-ink',
 };
 
-interface FieldProps extends Omit<ComponentProps<'input'>, 'id' | 'aria-describedby'> {
+interface FieldProps extends Omit<
+  ComponentProps<'input'>,
+  'id' | 'aria-describedby' | 'className'
+> {
   /** Always shown, above the input. */
   label: string;
   /** One line of help under the input. */

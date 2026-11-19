@@ -44,10 +44,20 @@ const colours = {
     'blue-ink',
     'purple',
     'purple-tint',
-  ].concat(['purple-ink', 'yellow', 'yellow-tint', 'yellow-ink', 'red', 'red-tint', 'red-ink']),
+    'purple-ink',
+    'yellow',
+    'yellow-tint',
+    'yellow-ink',
+    'red',
+    'red-tint',
+    'red-ink',
+  ],
 };
 
-/** A colour token with its name and its value, read from the stylesheet so that it cannot be out of date. */
+/**
+ * A colour token with its name and its value. The value is read from the stylesheet as the swatch is
+ * drawn, so that what is written under a colour cannot differ from the colour.
+ */
 function Swatch({ token }: { token: string }) {
   const variable = `--color-${token}`;
   const value = getComputedStyle(document.documentElement).getPropertyValue(variable);

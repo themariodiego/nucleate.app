@@ -14,8 +14,9 @@ import {
   misfits,
 } from './support/measure';
 
-// Each test opens its own page and none leans on another, so they run side by side.
-test.describe.configure({ mode: 'parallel' });
+// Each test opens its own page and none leans on another, so they run side by side. The recording
+// rests on every step for a viewer, which takes a test past the usual half minute.
+test.describe.configure({ mode: 'parallel', timeout: 180_000 });
 
 const componentsPage = '/components';
 
@@ -79,33 +80,40 @@ test('AC1: the components page shows buttons, cards, chips, inputs, big numbers,
     await hold(page);
   });
 
-  const block = (name: string, shows: (block: Locator) => Promise<void>) =>
+  const block = (name: string, seen: string, shows: (block: Locator) => Promise<void>) =>
     test.step(name, async () => {
       const region = page.getByRole('region', { name, exact: true });
-      await bringToTop(region);
+      await region.evaluate((element) => {
+        element.scrollIntoView({ block: 'center' });
+      });
       await shows(region);
+      await say(page, `${name}: ${seen}.`, 'top');
       await hold(page);
     });
 
-  await block('Buttons', async (buttons) => {
-    const primary = buttons.getByRole('button', { name: 'Start session' });
-    await expect(primary).toBeVisible();
-    await expect(primary).toHaveCSS('background-color', asRgb(brand.black));
-    await expect(primary).toHaveCSS('color', asRgb(brand.white));
-    await expect(primary).toHaveCSS('height', '52px');
-    const secondary = buttons.getByRole('button', { name: 'Give task back' });
-    await expect(secondary).toHaveCSS('background-color', asRgb(brand.white));
-    await expect(secondary).toHaveCSS('color', asRgb(brand.black));
-    await expect(buttons.getByRole('button', { name: 'Skip for now' })).toBeVisible();
-    await expect(buttons.getByRole('button', { name: 'Claim task' })).toHaveCSS('height', '44px');
-    await expect(buttons.getByRole('button', { name: 'Send for review' })).toBeDisabled();
-    await expect(buttons.getByRole('button', { name: 'Sending' })).toHaveAttribute(
-      'aria-busy',
-      'true',
-    );
-  });
+  await block(
+    'Buttons',
+    'primary, secondary and quiet, in a dense row, switched off, under way',
+    async (buttons) => {
+      const primary = buttons.getByRole('button', { name: 'Start session' });
+      await expect(primary).toBeVisible();
+      await expect(primary).toHaveCSS('background-color', asRgb(brand.black));
+      await expect(primary).toHaveCSS('color', asRgb(brand.white));
+      await expect(primary).toHaveCSS('height', '52px');
+      const secondary = buttons.getByRole('button', { name: 'Give task back' });
+      await expect(secondary).toHaveCSS('background-color', asRgb(brand.white));
+      await expect(secondary).toHaveCSS('color', asRgb(brand.black));
+      await expect(buttons.getByRole('button', { name: 'Skip for now' })).toBeVisible();
+      await expect(buttons.getByRole('button', { name: 'Claim task' })).toHaveCSS('height', '44px');
+      await expect(buttons.getByRole('button', { name: 'Send for review' })).toBeDisabled();
+      await expect(buttons.getByRole('button', { name: 'Sending' })).toHaveAttribute(
+        'aria-busy',
+        'true',
+      );
+    },
+  );
 
-  await block('Cards', async (cards) => {
+  await block('Cards', 'white, a large corner, a wide faint shadow, no border', async (cards) => {
     const title = cards.getByRole('heading', { name: 'Write the welcome playbook' });
     await expect(title).toBeVisible();
     // The card is the thing with a shadow that the title sits on.
@@ -123,7 +131,7 @@ test('AC1: the components page shows buttons, cards, chips, inputs, big numbers,
     });
   });
 
-  await block('Chips', async (chips) => {
+  await block('Chips', 'a pill with a line icon and a label, black when chosen', async (chips) => {
     const selected = chips.getByRole('button', { name: 'Design', pressed: true });
     await expect(selected).toHaveCSS('background-color', asRgb(brand.black));
     await expect(selected).toHaveCSS('color', asRgb(brand.white));
@@ -134,7 +142,7 @@ test('AC1: the components page shows buttons, cards, chips, inputs, big numbers,
     await expect(chips.getByRole('button', { name: 'Archive' })).toBeDisabled();
   });
 
-  await block('Inputs', async (inputs) => {
+  await block('Inputs', 'at rest with a hint, with an error, switched off', async (inputs) => {
     const title = inputs.getByLabel('Task title');
     await expect(title).toBeEditable();
     await expect(title).toHaveCSS('height', '52px');
@@ -151,7 +159,7 @@ test('AC1: the components page shows buttons, cards, chips, inputs, big numbers,
     await expect(inputs.getByLabel('Chapter')).toBeDisabled();
   });
 
-  await block('Big numbers', async (numbers) => {
+  await block('Big numbers', 'a large figure with a small label under it', async (numbers) => {
     const figure = numbers.getByText('1,240');
     await expect(figure).toHaveCSS('font-size', '44px');
     const label = numbers.getByText('XP this week');
@@ -162,7 +170,7 @@ test('AC1: the components page shows buttons, cards, chips, inputs, big numbers,
     );
   });
 
-  await block('Toast', async (toast) => {
+  await block('Toast', 'a black pill at the bottom of the window', async (toast) => {
     await toast.getByRole('button', { name: 'Show a toast', exact: true }).click();
     const shown = page.getByRole('status').getByText('Session saved.');
     await expect(shown).toBeVisible();
@@ -178,7 +186,7 @@ test('AC1: the components page shows buttons, cards, chips, inputs, big numbers,
     await expect(shown).toHaveCSS('color', asRgb(brand.white));
   });
 
-  await block('Orb', async (orbs) => {
+  await block('Orb', 'for focus, for rank and for events, breathing slowly', async (orbs) => {
     for (const name of ['Focus', 'Rank', 'Events']) {
       const orb = orbs.getByRole('figure', { name }).locator('[aria-hidden="true"]').first();
       await expect(orb).toBeVisible();
@@ -197,6 +205,14 @@ test('AC1: the components page shows buttons, cards, chips, inputs, big numbers,
     }
     const strays = Object.entries(used).filter(([colour]) => !palette.includes(colour));
     expect(strays, 'Colours that are not in docs/DESIGN.md').toEqual([]);
+    await bringToTop(page.getByRole('region', { name: 'Colour' }));
+    await say(
+      page,
+      `The page draws with ${Object.keys(used).length} colours, at rest and under the pointer. ` +
+        'Every one is in the palette of the design guide.',
+      'top',
+    );
+    await hold(page);
   });
 
   await test.step('With reduced motion on, the orb is still', async () => {
@@ -208,7 +224,6 @@ test('AC1: the components page shows buttons, cards, chips, inputs, big numbers,
   await test.step('The page passes the accessibility check', async () => {
     await page.clock.resume(); // axe waits on the page's clock
     await expectNoAccessibilityViolations(page);
-    await bringToTop(page.getByRole('heading', { level: 1 }));
   });
 });
 
@@ -292,6 +307,12 @@ test('AC3: text is set in Roobert when the font files are present, and in Arial 
   test.setTimeout(240_000);
   // Roobert is a paid typeface and is not in the repository. An openly licensed font, as unlike
   // Arial as can be, stands in for it under Roobert's file name, in a clone that is thrown away.
+  //
+  // What this proves: with a font file where Roobert belongs, the app carries it and every text is
+  // drawn with the font in that file; without one, nothing of Roobert is asked for and every text
+  // is drawn with the font the machine uses for Arial. What it cannot prove: how Roobert itself
+  // looks, since the file is a stand-in, and how Arial itself looks on a machine that has none
+  // (a cloud machine draws Liberation Sans in its place, and the recording says so).
   const standIn = { family: 'Courier Prime', package: '@fontsource/courier-prime' };
   const standInFile = fileURLToPath(
     new URL(
