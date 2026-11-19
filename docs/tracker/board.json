@@ -282,12 +282,12 @@
       "story": "1.2",
       "title": "See the Nucleate look on one page",
       "parent": "NA-1",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-1-stories.md#story-12-see-the-nucleate-look-on-one-page",
       "criteria": 5,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T21:37",
-      "updates": 9,
+      "updated": "2026-11-19T21:41",
+      "updates": 16,
       "comments": [
         {
           "at": "2026-11-19T18:43",
@@ -342,6 +342,98 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In QA. Second review: approve. No must-fix from the code reviewer or the design reviewer. The three must-fix items of the first review are fixed at the root, each with a test that fails on the old fault: the toast takes no Tab and has no trap; a window that loses focus is not the keyboard leaving, and every way out gives focus back; the orb test reads what is drawn and that it moves. The design reviewer walked the toast with the keyboard only at four sizes and across real window switches. Checks on head 243da2f: typecheck, lint, 36 unit tests, 19 browser tests, bundle 77.7 KB of 180 KB, all green; AC1 and the window-focus test repeated 20 of 20 each. Eight should-fix items are carried to stories 1.3, 1.4, 1.5, 2.1 and the first story that raises an Undo toast. Full review: docs/reviews/na-14-review.md"
+        },
+        {
+          "at": "2026-11-19T21:41",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Components page shows all seven building blocks in the palette: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Components page shows all seven building blocks in the palette",
+              "path": "evidence/NA-14/ac1.webm",
+              "bytes": 2398666
+            }
+          ]
+        },
+        {
+          "at": "2026-11-19T21:41",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Logo black on light with clear space of its own height: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Logo black on light with clear space of its own height",
+              "path": "evidence/NA-14/ac2.webm",
+              "bytes": 947044
+            }
+          ]
+        },
+        {
+          "at": "2026-11-19T21:41",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Roobert when font files present, Arial when absent: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Roobert when font files present, Arial when absent",
+              "path": "evidence/NA-14/ac3.webm",
+              "bytes": 3115956
+            }
+          ]
+        },
+        {
+          "at": "2026-11-19T21:41",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — Every control reached by keyboard with visible focus ring: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "Every control reached by keyboard with visible focus ring",
+              "path": "evidence/NA-14/ac4.webm",
+              "bytes": 1340804
+            }
+          ]
+        },
+        {
+          "at": "2026-11-19T21:41",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC5 — Page looks right at 360, 768 and 1440 wide: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 5,
+              "result": "pass",
+              "label": "Page looks right at 360, 768 and 1440 wide",
+              "path": "evidence/NA-14/ac5.webm",
+              "bytes": 2649143
+            }
+          ]
+        },
+        {
+          "at": "2026-11-19T21:41",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AI QA result for NA-14: all five criteria pass. Videos are in evidence/NA-14/ (ac1 to ac5.webm); frames in evidence/NA-14/frames/. The publish command does not exist yet, so there is no gallery link.\n\n- AC1 pass (41.6 s). Frames show, in order: orb (large plus Focus, Rank, Events), inputs (rest, error, off), big numbers, buttons (primary, secondary, quiet, dense, off, loading), chips, cards, toast with Undo and a live toast (\"Session saved.\"), the 24-colour palette. Each held about 3 s under a caption. Palette is Nucleate: black, white, green, blue, purple, yellow, red.\n- AC2 pass (21.8 s). Black logotype on the light canvas with a dashed box one logo height (32 px) away on every side, drawn and captioned, on the components page at 1280 and 360 and on the sign-in screen at 1280, 390 and 844 by 390.\n- AC3 pass (49.9 s). First half: a fresh clone with no font files, page in Arial; caption says Liberation Sans stands in for Arial. Second half: a stand-in font (Courier Prime) copied in as Roobert-Regular.woff2; the page changes to monospace, the Type card says \"Roobert\", caption says Courier Prime stands in for Roobert. Both halves hold 4 s or more on the proof. About 20 s of the first half is terminal output (clone, setup, seed).\n- AC4 pass (30.2 s). Caption \"Pressing Tab 15 times\". The black focus ring moves one control per second: Start session, Give task back, Skip for now, Claim task, Ask for changes, Send for review, four chips, Task title, Email, Undo on the toast, Show a toast, Show a toast with Undo. Switched-off controls are skipped. Then F8 and Enter on Undo, with focus returning to its button. Pace is brisk (1 s per control) but followable.\n- AC5 pass (74.7 s). Page shown at 360, 768 and 1440 wide, each captioned \"The window is N pixels wide\" and scrolled top to bottom, about 20 s each. Layout is one column at 360, two at 768 and 1440 with no overflow. Narrow windows sit on grey beside the 1280 by 720 frame.\n\nOther tests in the run (10 without an AC prefix): all passed. 15 of 15 in total.\nRecord again: pnpm seed, then pnpm e2e:evidence e2e/na-14.spec.ts"
+        },
+        {
+          "at": "2026-11-19T21:41",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
         }
       ]
     },
