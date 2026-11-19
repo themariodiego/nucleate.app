@@ -12,8 +12,7 @@ The orchestrator keeps this page true. It is the first thing a new session reads
 
 Things only a person can do. Newest first. Remove a line when it is done.
 
-- [ ] Before story 1.5: Cloudflare. Create a free account, add `nucleate.app`, and move its nameservers from Vercel. Steps: `docs/PLAN.md`, section 8, step 6.
-- [ ] Before story 1.5: a Cloudflare API token, pasted into the secure form the session opens. Never in the conversation. Steps: `docs/PLAN.md`, section 8, step 7.
+- [ ] Before story 1.5: add one permission to the Cloudflare API token: Account, D1, Edit. The token itself stays the same and need not be pasted again. Checked on 19 November 2026: it reaches Workers, Pages, KV, R2 and the `nucleate.app` zone, and is refused for D1.
 - [ ] During story 1.6: add the preview connector in Claude and say what `who_am_i` answers. Steps: `docs/PLAN.md`, section 8, step 8.
 - [ ] When you have it: `Nucleate-brand-kit.zip` from the HQ shared drive into `brand/nucleate/`, through GitHub's "Upload files". Until then the app icon is the black rounded square from the design guide.
 - [ ] Ask HQ whether the Roobert licence covers a web app. Until then the app uses Arial, the brand's fallback.
@@ -27,7 +26,7 @@ Things only a person can do. Newest first. Remove a line when it is done.
 - Playwright 1.63 with Chromium only. `PLAYWRIGHT_BROWSERS_PATH` is already set. Never run Playwright's install command here.
 - ffmpeg with H.264 is installed. Arial is not: Liberation Sans stands in.
 - GitHub is reached through the session's GitHub tools. The `gh` command has no sign-in.
-- No Cloudflare sign-in yet.
+- Cloudflare: `nucleate.app` is on Cloudflare's nameservers since 19 November 2026. `nucleate.app` and `link-dk.nucleate.app` still point to the link hub on Vercel, DNS only. `dk.nucleate.app` has no record and waits for the preview. The API token is a network secret of the `nucleate-app` environment for `api.cloudflare.com`: the proxy adds it to requests, no variable holds it, and a tool that insists on one gets a placeholder. It is an account token, so it is verified under the account, not under the user. The account already holds one R2 bucket that is not ours: leave it alone.
 
 ## Log
 
