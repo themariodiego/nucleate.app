@@ -39,9 +39,9 @@ brand/nucleate/    logo and licensed fonts. Read-only for agents
 
 ## Commands
 
-`pnpm app:setup` · `pnpm app:doctor` · `pnpm dev` · `pnpm seed` · `pnpm typecheck` · `pnpm lint` · `pnpm test` · `pnpm test:related <files>` · `pnpm check`
+`pnpm app:setup` · `pnpm app:doctor` · `pnpm dev` · `pnpm seed` · `pnpm typecheck` · `pnpm lint` · `pnpm test` · `pnpm test:related <files>` · `pnpm e2e [spec]` · `pnpm e2e:evidence <spec>` · `pnpm check`
 
-These exist. `pnpm e2e [spec]` and `pnpm e2e:evidence <spec>` are still to come in story 1.1, `pnpm look` in 1.3 and `pnpm deploy:preview` in 1.5: say so instead of guessing. The first two are `app:setup` and `app:doctor` because `pnpm setup` and `pnpm doctor` are pnpm's own commands and would never run a project script. What each does: `docs/ENGINEERING.md`, section 6.
+These exist. `pnpm look` comes in story 1.3 and `pnpm deploy:preview` in 1.5: say so instead of guessing. The first two are `app:setup` and `app:doctor` because `pnpm setup` and `pnpm doctor` are pnpm's own commands and would never run a project script. What each does: `docs/ENGINEERING.md`, section 6.
 
 ## Rules that hold everywhere
 

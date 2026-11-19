@@ -17,6 +17,6 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["apps/web", "packages", "scripts", "*.ts", "*.js"],
+  "include": ["apps/web", "packages", "e2e", "scripts", "*.ts", "*.js"],
   "exclude": ["**/dist", "scripts/board.mjs"]
 }
