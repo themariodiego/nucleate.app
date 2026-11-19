@@ -5,8 +5,8 @@ The orchestrator keeps this page true. It is the first thing a new session reads
 **Updated:** 2026-11-19 by the orchestrator
 **Phase:** 1, Epic 1. Phase 0 is done: the plan is `docs/PLAN.md` and the product owner said go.
 **Current epic:** 1 Foundations, on `epic/1-foundations`
-**Current story:** NA-14 (story 1.2), In QA. Approved on the second review. Then NA-15, NA-16, NA-17, NA-18 in that order
-**Waiting for acceptance:** NA-13 (story 1.1). Its four videos went to the product owner as MP4. It is accepted with the epic's pull request, [themariodiego/nucleate.app#1](https://github.com/themariodiego/nucleate.app/pull/1)
+**Current story:** NA-15 (story 1.3), with a builder. Then NA-16, NA-17, NA-18 in that order
+**Waiting for acceptance:** NA-13 (story 1.1) and NA-14 (story 1.2). Their videos went to the product owner as MP4, with three pictures of the components page. They are accepted with the epic's pull request, [themariodiego/nucleate.app#1](https://github.com/themariodiego/nucleate.app/pull/1)
 
 ## Needs a human
 
@@ -35,6 +35,7 @@ One line per story or event, newest first: date, key, what happened, rounds, sen
 
 | Date | Key | What happened | Rounds | Send-backs |
 | --- | --- | --- | --- | --- |
+| 2026-11-19 | NA-14 | QA: all five criteria pass, each judged by its frames. In Acceptance. Merged into the epic branch, videos and pictures sent | 4 in all | 1 in all |
 | 2026-11-19 | NA-14 | Second review: approved by both reviewers, no must-fix. The orchestrator ran every check green, and the two tests that might fail by turns 20 times each. In QA | | |
 | 2026-11-19 | NA-14 | Fix pass by a fresh builder: the toast's keyboard rebuilt (no key is taken from the page; F8 goes to Undo), the orb redrawn, the page reordered, thirteen should-fix items. In Review | 2 | 1 |
 | 2026-11-19 | NA-14 | First review: sent back by both reviewers. Must-fix: the toast can trap the keyboard, the toast can take the keyboard's place with it, and the orb's test proves nothing. The fix pass also takes thirteen should-fix items | | 1 |
