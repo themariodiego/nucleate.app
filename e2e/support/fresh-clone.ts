@@ -2,9 +2,9 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { createServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test as base, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { startDevServer } from '../../scripts/lib/dev-server.mjs';
-import { run } from './evidence';
+import { test as base, run } from './evidence';
 
 const repository = join(import.meta.dirname, '../..');
 

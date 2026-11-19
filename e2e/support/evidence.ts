@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { stripVTControlCharacters } from 'node:util';
-import { test, type Page } from '@playwright/test';
+import { test as base, expect, type Page } from '@playwright/test';
 
 const style = `
   body { margin: 40px; font: 15px/1.4 Arial, Helvetica, sans-serif; }
@@ -20,10 +20,75 @@ export async function openEvidencePage(page: Page, title: string): Promise<void>
   );
 }
 
-/** In the recording, keeps what was just shown on screen long enough to read. */
-export async function hold(page: Page): Promise<void> {
-  if (test.info().project.name === 'evidence') await page.waitForTimeout(3000);
+/** What the browser has handed a page's video recorder. */
+interface Recording {
+  /** When the browser took each frame, in the order the frames arrived. */
+  taken: number[];
+  /** The frame that arrived last: the picture the video is showing. */
+  showing: Buffer | null;
+  /** The picture the video last rested on. */
+  rested: Buffer | null;
 }
+const recordings = new WeakMap<Page, Recording>();
+
+/** Listens beside the video recorder, which is given the same frames in the same order. */
+async function recordingOf(page: Page): Promise<Recording> {
+  const known = recordings.get(page);
+  if (known) return known;
+  const recording: Recording = { taken: [], showing: null, rested: null };
+  recordings.set(page, recording);
+  await page.screencast.start({
+    onFrame: ({ data, timestamp }) => {
+      recording.taken.push(timestamp);
+      recording.showing = data;
+    },
+  });
+  return recording;
+}
+
+/**
+ * In the recording, keeps what was just shown on screen long enough to read.
+ *
+ * Waiting alone does not do that. The browser hands the recorder a frame for each change it draws,
+ * and under load an older frame can arrive after a newer one, or the newest not at all. A page that
+ * then stands still sends nothing more, so the video stays on a picture the page has left behind
+ * (NA-13: the sign-in card as it was before its logo was drawn). A screenshot makes the browser
+ * draw the page again and hand over a fresh frame. So this asks for screenshots until the frame the
+ * video shows was taken after the page was drawn, waits, and starts again if an older frame arrived
+ * during the wait. It fails if the recording never catches up.
+ */
+export async function hold(page: Page): Promise<void> {
+  if (test.info().project.name !== 'evidence') return;
+  const recording = await recordingOf(page);
+  const redraw = () => page.screenshot({ caret: 'initial' }); // changes nothing on the page
+  await redraw();
+  const drawn = Date.now(); // everything shown before this call is on screen by now
+  const current = (taken: number | undefined) => taken !== undefined && taken > drawn;
+  const videoIsCurrent = async () => {
+    await redraw();
+    return current(recording.taken.at(-1));
+  };
+
+  let waitedFrom: number;
+  do {
+    await expect.poll(videoIsCurrent, 'The video shows the page as it is now').toBe(true);
+    if (recording.showing && recording.rested?.equals(recording.showing)) return; // held already
+    waitedFrom = recording.taken.length;
+    await page.waitForTimeout(3000);
+  } while (!recording.taken.slice(waitedFrom).every(current));
+  recording.rested = recording.showing;
+}
+
+/**
+ * The `test` every spec starts from. In the recording, a test that passes ends on a picture that
+ * was held, whatever its last step was.
+ */
+export const test = base.extend({
+  page: async ({ page }, use, testInfo) => {
+    await use(page);
+    if (testInfo.status === 'passed' && !page.isClosed()) await hold(page);
+  },
+});
 
 async function addBlock(page: Page, heading: string) {
   const block = await page.evaluateHandle((text) => {
