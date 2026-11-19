@@ -1,0 +1,49 @@
+import { DurableObject } from 'cloudflare:workers';
+import { drizzle } from 'drizzle-orm/durable-sqlite';
+import { migrate } from 'drizzle-orm/durable-sqlite/migrator';
+import migrations from '../../migrations/chapter/migrations';
+import { members } from './schema';
+
+/** One chapter's data and its open browser tabs. Code running for another chapter holds no handle to it. */
+export class ChapterStore extends DurableObject<Env> {
+  readonly #db;
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    this.#db = drizzle(ctx.storage, { casing: 'snake_case' });
+    // The runtime answers heartbeats itself, so they never wake a sleeping chapter.
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
+    // Nothing is served until the schema is current.
+    void ctx.blockConcurrencyWhile(() => migrate(this.#db, migrations));
+  }
+
+  /** Swaps the whole member list in one transaction. A statement binds at most 100 values: 20 members. */
+  replaceMembers(rows: (typeof members.$inferInsert)[]): void {
+    this.#db.transaction((tx) => {
+      tx.delete(members).run();
+      if (rows.length > 0) tx.insert(members).values(rows).run();
+    });
+  }
+
+  listMembers(): (typeof members.$inferSelect)[] {
+    return this.#db.select().from(members).orderBy(members.name).all();
+  }
+
+  /** Opens a hibernating websocket. No route leads here yet; the one that will checks membership first. */
+  override fetch(request: Request): Response {
+    if (request.headers.get('Upgrade') !== 'websocket') return new Response(null, { status: 426 });
+    const { 0: client, 1: server } = new WebSocketPair();
+    this.ctx.acceptWebSocket(server);
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  /** Tells every open tab of this chapter that something changed. */
+  broadcast(event: string): void {
+    for (const socket of this.ctx.getWebSockets()) socket.send(event);
+  }
+}
+
+/** The one way to reach a chapter's store. Pass only a chapter id that the directory has confirmed. */
+export function chapterStore(env: Env, chapterId: string): DurableObjectStub<ChapterStore> {
+  return env.CHAPTER.getByName(chapterId);
+}
