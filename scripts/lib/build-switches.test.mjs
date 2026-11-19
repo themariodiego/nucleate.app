@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { carriesComponentsPage } from './build-switches.mjs';
+import { isForLocalOrPreview } from './build-switches.mjs';
 
 /** @type {{ command: 'serve' | 'build', cloudflareEnv: string | undefined, carries: boolean, because: string }[]} */
 const builds = [
@@ -34,8 +34,8 @@ const builds = [
 ];
 
 test.each(builds)(
-  '$because: the components page is built in: $carries',
+  '$because: what is for local and preview only is built in: $carries',
   ({ command, cloudflareEnv, carries }) => {
-    expect(carriesComponentsPage({ command, cloudflareEnv })).toBe(carries);
+    expect(isForLocalOrPreview({ command, cloudflareEnv })).toBe(carries);
   },
 );

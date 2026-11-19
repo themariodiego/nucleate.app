@@ -41,6 +41,9 @@ test('AC1: after app:setup and dev on a fresh clone, the sign-in screen shows th
     expect(await logo.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
     // And that it was drawn with the card, not a moment after it.
     expect(await firstContent()).toEqual({ pictures: 1, arrived: 1 });
+    // The probe is a race against a picture that is fetched: it would fail by turns. This is the
+    // certain part. The picture is in the page itself, so there is nothing that could come late.
+    await expect(logo).toHaveAttribute('src', /^data:image\//);
     await expect(page.getByLabel('Email')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Email me a sign-in link' })).toBeVisible();
     await expect(page.getByText('Sign-in links are not switched on yet.')).toBeVisible();

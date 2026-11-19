@@ -2,7 +2,7 @@ import { cloudflare } from '@cloudflare/vite-plugin';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
-import { carriesComponentsPage } from '../../scripts/lib/build-switches.mjs';
+import { isForLocalOrPreview } from '../../scripts/lib/build-switches.mjs';
 import { appOrigin } from '../../scripts/lib/local-settings.mjs';
 
 // Local runs never call Cloudflare: no lookup of request metadata, no remote bindings.
@@ -18,9 +18,10 @@ const worker = cloudflare({
 
 export default defineConfig(({ command }) => ({
   plugins: [react(), tailwindcss(), worker],
-  // Decided here, when the app is built, and not by the running app: what is false here is not in the build.
+  // Decided here, when the web app and the Worker are built, and not by the running app: where this
+  // is false, the components page and the Worker's demo routes are not in the build.
   define: {
-    __COMPONENTS_PAGE__: carriesComponentsPage({
+    __LOCAL_OR_PREVIEW__: isForLocalOrPreview({
       command,
       cloudflareEnv: process.env.CLOUDFLARE_ENV,
     }),
