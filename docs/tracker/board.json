@@ -443,12 +443,12 @@
       "story": "1.3",
       "title": "Prove a criterion in a real browser",
       "parent": "NA-1",
-      "status": "In Review",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-1-stories.md#story-13-prove-a-criterion-in-a-real-browser",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T22:43",
-      "updates": 4,
+      "updated": "2026-11-19T23:03",
+      "updates": 6,
       "comments": [
         {
           "at": "2026-11-19T21:43",
@@ -473,6 +473,18 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-19T23:03",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Review 1: returned by the design reviewer; the code reviewer and the security reviewer found nothing that blocks. Must-fix: (1) e2e/support/captions.ts sizes a caption by the window under test, so a caption filmed in a window narrower than the 1280 by 720 frame is 11 to 14 frame pixels high and cannot be read on a phone (about 4 pixels at 390 wide); it affects the home-screen video of this story and the videos of story 1.2 for criteria 2 and 5. A caption must be the same size in the frame whatever window is filmed. Full review: docs/reviews/na-15-review.md"
+        },
+        {
+          "at": "2026-11-19T23:03",
+          "author": "Claude",
+          "role": "QA",
+          "body": "Review 1: what the fix pass takes, beyond the one must-fix item. Numbers are those of docs/reviews/na-15-review.md.\n\nTake now, what a person sees in a video or on a screen:\n2. A caption is at least 40 pixels high in the 1280 frame, whatever window is filmed (this settles must-fix 1 and item 2 together).\n3. The proof on an evidence page is readable on a phone: larger type, less output per screen.\n4. The title card stays for its reading time.\n5. The home-screen video rests two seconds on each state, with its caption while the state is on screen.\n6. The loading skeleton of Home has the height of what replaces it.\n7. The logo is drawn while the session is being asked for.\n8. Every video has words: a test without steps gets a caption.\n9. A caption rests at least the hold time, with an explicit short form for runs such as the Tab presses.\n10. AC2 shows the real answers (404, 401, the cookie's flags) on an evidence page.\n11. The title card is black with the white Nucleate logotype, and its sizes are on the type scale.\n12. pnpm look names its pictures by person as well as path, says in plain words when a person is unknown, and saves where a test run does not clear.\n13. No video shows the checkout's path.\n\nTake now, code and tests:\n14. Captions survive an evidence page opened after a step has started (prove the fault first; it is reasoned, not seen).\n15. app:doctor checks for ffmpeg and ffprobe, with the fix.\n16. The server reads the time from one function.\n17. A cookie value that is not 64 hex characters is refused before the directory is asked, and a delete happens only when a row was found.\n18. One way to extend test that always carries captions and pace.\n19. The three load-dependent assertions of AC1 are made steady.\nAlso: docs/ARCHITECTURE.md line 216 is corrected (a preview build's demo routes do answer today, see item 24), and the nit in docs/TEST_STRATEGY.md line 46.\n\nCarried, not for this pass:\n20, 24: story 1.5 (the preview's own settings section, the guard naming its environments, the check asserting the environment in each build, a narrower way than sideEffects or a test against the built Worker).\n21, 25, 26: story 2.1 (a sweep of expired sessions, ending the old session at a new sign-in, the origin check before the first signed-in write, an error handler that never logs a query's values).\n22: story 1.4, before traces are uploaded.\n27: stories 2.1 and 2.2.\n\nNits are the builder's choice where the file is open anyway."
         }
       ]
     },

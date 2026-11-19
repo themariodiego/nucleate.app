@@ -5,13 +5,14 @@ The orchestrator keeps this page true. It is the first thing a new session reads
 **Updated:** 2026-11-19 by the orchestrator
 **Phase:** 1, Epic 1. Phase 0 is done: the plan is `docs/PLAN.md` and the product owner said go.
 **Current epic:** 1 Foundations, on `epic/1-foundations`
-**Current story:** NA-15 (story 1.3), with a builder. Then NA-16, NA-17, NA-18 in that order
+**Current story:** NA-15 (story 1.3), In Progress with a fresh builder after the first review returned it (1 of 2). Then NA-16, NA-17, NA-18 in that order
 **Waiting for acceptance:** NA-13 (story 1.1) and NA-14 (story 1.2). Their videos went to the product owner as MP4, with three pictures of the components page. They are accepted with the epic's pull request, [themariodiego/nucleate.app#1](https://github.com/themariodiego/nucleate.app/pull/1)
 
 ## Needs a human
 
 Things only a person can do. Newest first. Remove a line when it is done.
 
+- [ ] Before story 1.5, asked as options: should the preview live under the production domain? The security review of NA-15 found that a page on `dk.nucleate.app` or `link-dk.nucleate.app` is on the same site as `nucleate.app` for the browser.
 - [ ] During story 1.6: add the preview connector in Claude and say what `who_am_i` answers. Steps: `docs/PLAN.md`, section 8, step 8.
 - [ ] When you have it: `Nucleate-brand-kit.zip` from the HQ shared drive into `brand/nucleate/`, through GitHub's "Upload files". Until then the app icon is the black rounded square from the design guide.
 - [ ] Ask HQ whether the Roobert licence covers a web app. Until then the app uses Arial, the brand's fallback.
@@ -33,6 +34,9 @@ One line per story or event, newest first: date, key, what happened, rounds, sen
 
 | Date | Key | What happened | Rounds | Send-backs |
 | --- | --- | --- | --- | --- |
+| 2026-11-19 | NA-15 | First review, with a security reviewer added: returned. Must-fix: a caption filmed in a narrow window cannot be read on a phone. No finding from the code or the security review blocks | | 1 |
+| 2026-11-19 | Cloudflare | The product owner moved `nucleate.app` to Cloudflare's nameservers and saved an API token through the secure form. Checked read-only | | |
+| 2026-11-19 | NA-15 | Built by a fresh builder: the recording mode, the first session, the demo sign-in, a first home screen, `pnpm look`. About 1,700 lines. In Review | 4 | |
 | 2026-11-19 | NA-14 | QA: all five criteria pass, each judged by its frames. In Acceptance. Merged into the epic branch, videos and pictures sent | 4 in all | 1 in all |
 | 2026-11-19 | NA-14 | Second review: approved by both reviewers, no must-fix. The orchestrator ran every check green, and the two tests that might fail by turns 20 times each. In QA | | |
 | 2026-11-19 | NA-14 | Fix pass by a fresh builder: the toast's keyboard rebuilt (no key is taken from the page; F8 goes to Undo), the orb redrawn, the page reordered, thirteen should-fix items. In Review | 2 | 1 |
@@ -53,14 +57,15 @@ One line per story or event, newest first: date, key, what happened, rounds, sen
 
 Should-fix items that a review left for a later story. Remove a line when its story has taken it. The detail is in the review file named.
 
-- Story 1.3 (NA-15): no spec may reset the shared app's demo data once other specs sign in, or member ids must be stable across a reset.
-- Story 1.3 (NA-15), from the third review: the recording mode it rebuilds must keep the catch-up in `hold` (`e2e/support/evidence.ts`); every page of a test is held, not only the test's own, and `docs/TEST_STRATEGY.md` says which; a certain check beside the first-content probe (the logo's source starts with `data:`).
-- Story 1.3 (NA-15), from the review of NA-14: `say` and `beat` in `e2e/support/evidence.ts` are stand-ins for its captions and pace, and are replaced by them. Also: AC1 of `e2e/na-14.spec.ts` runs the accessibility check with a toast on a live four-second fuse; rest the pointer on the toast first.
 - Story 1.4 (NA-16), from the review of NA-14: a lint rule that refuses bracketed values in class names (`p-[13px]`, `bg-[#123456]`), so that "tokens only" is enforced and not only said; the lint rule that specs take `test` from `e2e/support/`; and, from the reviews of NA-13, the rule that `app:setup` never overwrites a value, as a pure function with tests. (The last two were first carried to story 1.3 and moved here to keep that story small.) Also: the window-focus test of `e2e/na-14.spec.ts` needs full Chromium and its system libraries, so CI installs the browser with its dependencies and the test says so in plain words when the launch fails.
+- Story 1.4 (NA-16), from the review of NA-15: CI installs ffmpeg, which `pnpm e2e` now needs; and before any trace is uploaded, a trace must not hold the seed token or a session cookie (every signed-in test sends one and receives the other).
 - Story 1.5 (NA-17): Q26, including that `ENVIRONMENT` must not be `local` in anything a deploy can ship, and that traces record the seed token; the `exports` form of declaring the chapter store, which is not yet proven on a deploy.
 - Story 1.5 (NA-17), from the third review: the logo is a `data:` picture. The content security policy must allow `data:` for pictures or the logo goes back to a file, with a test on the preview that the logo shows. The orb's grain is a `data:` picture too.
-- Story 1.5 (NA-17), from the review of NA-14: the build switch reads the environment's name from the process only, and Cloudflare's plugin also reads settings files, so the two must be read the same way and a deploy to an environment other than the one built for must be shown to be refused; the font criterion is proven on the dev server only, so a test that a build with a font file carries and uses it; and settled question Q26 with Q29: the demo routes leave the production build by the same switch. Also, before anything deploys: `scripts/check-components-page.mjs` leaves its control build in `apps/web/dist/control/` and puts the deploy note back only if it lives to its end; delete the control build after reading it and build it before the real build.
+- Story 1.5 (NA-17), from the review of NA-14: the build switch reads the environment's name from the process only, and Cloudflare's plugin also reads settings files, so the two must be read the same way and a deploy to an environment other than the one built for must be shown to be refused; the font criterion is proven on the dev server only, so a test that a build with a font file carries and uses it; and settled question Q26 with Q29: the demo routes leave the production build by the same switch. Also, before anything deploys: `scripts/check-local-only.mjs` (once `check-components-page.mjs`) leaves its control build, which now carries the Worker with the demo doors, in `apps/web/dist/control/` and puts the deploy note back only if it lives to its end; delete the control build after reading it and build it before the real build.
+- Story 1.5 (NA-17), from the security review of NA-15, before anything deploys: `apps/worker/wrangler.jsonc` has no section for the preview, so a preview build says its environment is `local` and the demo routes would answer with only the seed token in front of them. The preview gets its own section and values, the guard names the environments it serves, and the build check asserts the environment written into each build. Also: `sideEffects: false` on the whole Worker package drops any module imported only for its effect, so a narrower way or a test against the built Worker; security headers (`nosniff`, no caching of `/api`); the seed token must stay long and random, since nothing limits guesses and one token both signs in and wipes.
 - Story 2.1 (NA-19), from the review of NA-14: the first real busy button. Assert that a busy button is `aria-disabled` and that a press while busy does not reach its handler.
+- Story 2.1 (NA-19), from the security review of NA-15: one middleware that refuses any request other than GET or HEAD whose origin is not the app's own, before the first signed-in write, because the preview and the link hub are on the same site as production; an error handler that never logs a query's values; a sweep of expired sessions, and ending the old session at a new sign-in; a test that pins the cookie's exact name.
+- Story 2.2 (NA-20), from the security review of NA-15: the chapter slug's pattern and reserved names in the shared schema; and `replaceMembers` in the chapter store must not outlive the first real member methods.
 - The first story that raises an Undo toast, from the review of NA-14: the main content keeps `tabIndex` after it has once taken the keyboard (`apps/web/src/ui/keyboard.ts`), and its ring reads as a drawing fault; Undo can arrive under the pointer that just pressed; a cancelled fade leaves a toast up; a toast replaced while the keyboard is on Undo. The detail is in `docs/reviews/na-14-review.md`.
 
 ## Decisions made without asking
