@@ -16,7 +16,7 @@ Node 22.23.5, pnpm 10.28.0, workerd 1.20261117.1 (one copy).
 | vite | 8.3.8 | vitest | 5.1.1 |
 | typescript | 6.0.3 | @playwright/test | 1.63.0 |
 
-Two differ from `docs/PLAN.md`, section 5. `@cloudflare/vite-plugin` 1.70.1 depends on Wrangler 4.164.0 exactly. With Wrangler 4.165.0 and the Vitest plugin 1.8.5 from the plan, two copies of the runtime are installed, one for dev and one for tests. Wrangler 4.164.0 and the Vitest plugin 1.8.4 give one runtime for dev, tests and the Wrangler commands. Move all three together. And `engines` asks for Node 22.13, not 22.12, because ESLint 10.15 does.
+Two differ from what `docs/PLAN.md`, section 5, first listed. The plan now says what is installed. `@cloudflare/vite-plugin` 1.70.1 depends on Wrangler 4.164.0 exactly. With Wrangler 4.165.0 and the Vitest plugin 1.8.5 from the plan, two copies of the runtime are installed, one for dev and one for tests. Wrangler 4.164.0 and the Vitest plugin 1.8.4 give one runtime for dev, tests and the Wrangler commands. Move all three together. And `engines` asks for Node 22.13, not 22.12, because ESLint 10.15 does.
 
 ## 1. Migrations run on wake, and a second wake changes nothing
 
