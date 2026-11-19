@@ -24,7 +24,7 @@ export function SignInScreen() {
             type="email"
             name="email"
             autoComplete="email"
-            className="h-13 rounded-field border border-line px-4 text-body"
+            className="h-13 rounded-field border border-line-strong px-4 text-body"
           />
         </label>
         <button

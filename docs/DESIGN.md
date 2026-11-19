@@ -64,6 +64,7 @@ Define these once as CSS variables and Tailwind theme values. Components use tok
   --canvas: #F9FAFC;
   --surface: #FFFFFF;
   --line: #E5E7EA;
+  --line-strong: #878D9A;     /* the edge of fields only: 3.3:1 on white, 3.2:1 on the canvas */
   --ink: #000000;
   --ink-soft: #5B616E;        /* secondary text: 6.2:1 on white */
   --accent: #13D6B0;
@@ -101,7 +102,7 @@ Define these once as CSS variables and Tailwind theme values. Components use tok
 - **Stat.** A large figure with a small label under it, as in the reference ("7 days", "15 min/day"). The figure is black, or a brand colour for one highlighted number. The label is `--ink-soft`.
 - **Orb.** The app's one flourish. A soft sphere built from two or three blurred radial gradients in brand colours, with fine grain, breathing slowly (6 second cycle, scale 1 to 1.04). Drawn in CSS or SVG so it stays sharp and small. Variants: green and blue for focus, purple for rank, yellow for events. Still when reduced motion is on.
 - **Backdrop.** One or two very faint, large blurred spheres behind the canvas at the top of main screens. Never behind text.
-- **Field.** 52 pixels high, `--radius-field`, grey border, black text, label always visible above. Errors in `--red-ink` with a sentence that says what to do.
+- **Field.** 52 pixels high, `--radius-field`, a `--line-strong` border, black text, label always visible above. Errors in `--red-ink` with a sentence that says what to do.
 - **Navigation.** Desktop: a slim rail on the left with icon and label, the symbol at the top, the person's avatar and place on the board at the bottom. Phone: a bottom bar with Home, Board, a centred Start button, Rank and More.
 - **Sheet and dialog.** Rise from the bottom on a phone, centred on desktop, `--radius-card`, with the canvas dimmed 30%.
 - **Toast.** A black pill at the bottom, one line, gone after four seconds, with Undo where an action can be undone.
@@ -151,6 +152,7 @@ WCAG 2.2 AA is the floor.
 - **The references use a serif for headlines. We use Roobert**, because the brand has one typeface. Large Roobert at line height 1.0 gives the same quiet confidence.
 - **Body line height.** The brand's 1.2 is for short copy. Long text in the app (playbooks, task descriptions) uses 1.5 so it can be read comfortably. Labels and short lines keep 1.2.
 - **Pale grey text** in the references becomes `--ink-soft`, for contrast.
+- **Field borders are darker than the brand grey.** The edge that shows where a field is must reach 3 to 1 against its background, and the brand grey reaches 1.2 to 1. Fields use `--line-strong`. Cards, dividers and quiet fills keep `--line`.
 - **Pastel rainbow spheres** in the references become spheres in the Nucleate colours and their light tints.
 - **Light theme only** in this build. A dark theme can follow; the tokens are named to allow it.
 
