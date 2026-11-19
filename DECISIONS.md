@@ -1,0 +1,87 @@
+# Decisions
+
+What was decided before the build started, by whom and why. The build session adds to this file when it makes or proposes a decision that changes the architecture, the stack or a product rule. Newest entries go at the bottom of their section.
+
+"PO" means decided by the product owner on 19 November 2026. "Kit" means decided while preparing this kit, on the product owner's instruction to choose what is best for the chapter. The product owner can overturn any of them.
+
+## Product
+
+| # | Decision | By | Why |
+| --- | --- | --- | --- |
+| P1 | The app is called **nucleate.app**. Any chapter can adopt it. Each chapter gets a closed workspace and sees nothing of any other | PO | It is for each chapter to use for itself |
+| P2 | **Pilot in Nucleate Denmark for four weeks** before any other chapter is offered it | PO | Fifteen real users will change the app more than any plan. Other chapters also need HQ's agreement on the name and logo |
+| P3 | **Partners pipeline, My record, the Claude connector and the weekly digest** are in the first build | PO | Funding, retention and async work are the chapter's three needs |
+| P4 | **Perks and Slack updates** are in. **Focus rooms and a team leaderboard** wait for the pilot | PO | Perks belong to the leadership programme. Slack is where people already are. The other two need proof that anyone wants them |
+| P5 | **Leaderboard starts as "everyone, with an opt-out".** Each chapter can change it to opt-in or off | PO | More energy from day one. The opt-out, the weekly reset and "top ten plus your own neighbourhood" keep it kind |
+| P6 | **XP comes mostly from reviewed work.** Focus time earns a little, capped per day. Hours are never ranked | Kit | Volunteers have studies and jobs. Ranking hours rewards spare time, and invites people to leave a timer running |
+| P7 | **Weekly streaks and a self-set weekly goal**, not daily streaks and fixed hours | Kit | Promethee's rhythm is a full-time builder's. A volunteer's is a few hours a week |
+| P8 | **The app never tracks what people do on their devices.** A session is what the member says it is | Kit | Trust. It also keeps the chapter clear of monitoring questions under EU data protection rules |
+| P9 | **No chat.** Comments on tasks and feed items only | Kit | Slack does chat. A second chat splits attention |
+| P10 | **No design studio** for marketing material | Kit | The brainstorm said "maybe". A good one is a product in itself. Brand assets and links cover the need |
+| P11 | **1:1 notes are shared between the two people. There are no private notes about a person** | Kit | Honest by design, and no surprises when someone asks to see their data |
+| P12 | **Leads see chapter numbers, not anyone's focus time**, and goals only when the member shares them | Kit | Members will only use growth tools they trust |
+| P13 | **English first.** All text in one catalogue, ready for translation | Kit | The chapter works in English. Other chapters may not |
+
+## How members reach their other tools
+
+The brainstorm asked for the app to be connected to Google Drive, Gmail, Slack, Airtable and each member's Claude account. This is how each is met.
+
+| Tool | Decision | Why |
+| --- | --- | --- |
+| Claude | A connector each member adds to their own Claude account (story 1.6, Epic 11). No assistant inside the app in this build | Anthropic does not let other apps offer sign-in with a Claude account. An in-app assistant would need the chapter's own API key and a budget. The connector gives the same help where members already work |
+| Google Drive | Paste a link; the app shows the right icon and title. No access to anyone's Drive | Files stay where they live. Holding members' Google access means a Google review and a new security risk |
+| Gmail | Not connected | Gmail access needs Google's restricted-scope review. Members who want Claude to draft from their mail already have Gmail in Claude, next to this connector |
+| Slack | Chapter updates posted through a webhook a lead pastes in | No Slack app to approve in HQ's workspace. One-way is enough: Slack stays the place for talk |
+| Airtable | Import from a spreadsheet file, with a preview | Every chapter's Airtable is shaped differently. A file import works for all of them and for the Denmark contact list |
+
+## Technology
+
+| # | Decision | By | Why |
+| --- | --- | --- | --- |
+| T1 | **Cloudflare only.** One Worker serves the web app, the API, live updates and the connector | PO | No third service. The kit had recommended Supabase for database-enforced separation; with Cloudflare only, T2 gives separation that is at least as strong |
+| T2 | **One Durable Object with its own SQLite database per chapter.** A small D1 database holds only sign-in and membership | Kit | A chapter's data is physically its own. One request at a time removes race conditions. Live updates come with it. Fallback if the Epic 1 spike fails: one D1 database with a chapter column and a strict data layer |
+| T3 | **No Vercel.** | Kit | The product owner offered access to both. One origin on one platform means first-party cookies, one deploy and nothing to keep in step |
+| T4 | **An installable web app**, not native apps or a desktop wrapper | Kit | One codebase reaches Windows, Mac, Android and iPhone, updates itself and needs no store accounts or code signing. Promethee is a desktop app; if the pilot shows members want a menu-bar timer, a thin wrapper can follow |
+| T5 | **Sign-in by email link, invite only.** Written and tested in the project | Kit | No passwords to leak. The flow is small enough to own. Google sign-in can follow |
+| T6 | **React, TypeScript, Vite, Tailwind, Hono, Drizzle, zod, TanStack Query, Vitest, Playwright** | Kit | Common, well documented, well supported on Workers. Versions are chosen in Epic 1 from current documentation |
+| T7 | **Email through an adapter.** Resend unless the spike finds Cloudflare's own sending ready | Kit | Sign-in links must arrive. The adapter keeps the choice cheap to change |
+| T8 | **EU data location** for the chapter stores and the directory | Kit | Members are in the EU |
+| T9 | **The repository stays private** until HQ agrees otherwise. Licensed fonts are never committed to a public repository | Kit | The name, the logo and the typeface are not the chapter's to publish |
+
+## Design
+
+| # | Decision | By | Why |
+| --- | --- | --- | --- |
+| G1 | **Nucleate Brand Guidelines 1.0 are rules:** logo, Roobert with Arial as fallback, the palette and its hierarchy | PO | "Use the Nucleate colour palette, style and font" |
+| G2 | **The three reference images set the feeling,** not the content: large rounded white cards, soft spheres, pill buttons, air | PO | "Get inspiration from this design style, but with Nucleate assets" |
+| G3 | **No serif.** Headlines are large Roobert | Kit | The brand has one typeface. The references' serif would break G1 |
+| G4 | **Text meets contrast even where the references do not.** Brand green is a fill, never text on white | Kit | Pale grey text fails accessibility. Black on green is 11 to 1; green on white is under 2 to 1 |
+| G5 | **Long text uses line height 1.5,** not the brand's 1.2 | Kit | 1.2 is for short copy. Playbooks have to be readable |
+| G6 | **Light theme only** in this build | Kit | One theme done properly. Tokens are named so a dark one can follow |
+
+## How the build is run
+
+| # | Decision | By | Why |
+| --- | --- | --- | --- |
+| B1 | **The workshop method:** backlog, six-state board, `/implement-story`, `/review-pr`, `/qa-evidence`, `/implement`, a video per criterion, a person accepts | PO | "Use the framework used in the Claude workshop" |
+| B2 | **Fable at extra-high effort orchestrates.** Builders and reviewers run on Fable at high effort, QA on Sonnet | PO, Kit | The product owner asked for Fable to run everything and for the highest quality. Measure after Epic 2 and adjust (see `docs/ORCHESTRATION.md`) |
+| B3 | **Acceptance per epic,** by merging one pull request after trying the preview and watching the videos. Single stories can be sent back with a comment | PO | Twelve decisions instead of seventy-two |
+| B4 | **Stages run as subagents,** each in a fresh context | Kit | Seventy-two stories do not fit one conversation, and no stage should mark its own work |
+| B5 | **A design reviewer looks at every story that changes the screen** | Kit | The bar is how the app feels. Someone has to look |
+| B6 | **The session can deploy a preview with demo data. It can never touch production, real member data or `main`.** Hooks enforce it | Kit | The product owner offered broad access. An agent with production access is one bad command from a real incident |
+| B7 | **The build runs on the product owner's Mac** | PO | A visible browser for the evidence videos and the fastest loop |
+| B8 | **Preview at `staging.nucleate.app`, production at `nucleate.app`** | PO | The product owner owns the domain |
+
+## Open: needs a person
+
+None of these block the start. Each is also in `docs/STATE.md`.
+
+1. **HQ's agreement** to the app carrying the Nucleate name and logo, and whether the Roobert licence covers a web app. The three co-managing directors agreed to align before writing to HQ.
+2. **Who is responsible for members' data** when real members sign in (see `docs/SECURITY_PRIVACY.md`, section 6).
+3. **The Claude plan.** The connector is most useful once the chapter has its Claude seats, and an owner of that plan has to add it.
+4. **The domain's DNS.** As far as the kit could tell, a Worker's custom domain needs the domain's DNS to be managed in Cloudflare. If `nucleate.app` is registered elsewhere, its nameservers would have to point to Cloudflare. The session confirms this in story 1.5 before asking you to change anything.
+5. **The pilot targets** in the PRD, section 4, are proposals to confirm.
+
+## Proposed by the build session
+
+Add entries here as: date, what, why, what else was considered, and whether the product owner agreed.

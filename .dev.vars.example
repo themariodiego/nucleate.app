@@ -1,0 +1,9 @@
+# Names of local settings. `pnpm setup` writes a real .dev.vars with safe local values.
+# Agents cannot read .dev.vars. Never put a real key in this file.
+SESSION_SECRET=
+# outbox (local, tests, preview) or resend
+EMAIL_PROVIDER=outbox
+RESEND_API_KEY=
+APP_ORIGIN=http://localhost:5173
+# Lets `pnpm seed` reset demo data. Local and preview only.
+SEED_TOKEN=

@@ -1,0 +1,135 @@
+# nucleate.app board
+
+Updated 2026-11-19T14:36. Change it with `node scripts/board.mjs`, never by hand.
+
+## Epic 1: Foundations (0/6 done)
+
+| Key | Story | Status | Evidence |
+| --- | --- | --- | --- |
+| NA-13 | 1.1 Run the app with one command | New |  |
+| NA-14 | 1.2 See the Nucleate look on one page | New |  |
+| NA-15 | 1.3 Prove a criterion in a real browser | New |  |
+| NA-16 | 1.4 Check every pull request | New |  |
+| NA-17 | 1.5 Watch the evidence and accept from my phone | New |  |
+| NA-18 | 1.6 Connect Claude to a first tool | New |  |
+
+## Epic 2: Chapters, people and access (0/9 done)
+
+| Key | Story | Status | Evidence |
+| --- | --- | --- | --- |
+| NA-19 | 2.1 Sign in with an email link | New |  |
+| NA-20 | 2.2 Start a chapter workspace | New |  |
+| NA-21 | 2.3 Invite members | New |  |
+| NA-22 | 2.4 Set up my profile | New |  |
+| NA-23 | 2.5 Find people in my chapter | New |  |
+| NA-24 | 2.6 Organise teams | New |  |
+| NA-25 | 2.7 Move around the app | New |  |
+| NA-26 | 2.8 Change chapter settings | New |  |
+| NA-27 | 2.9 Keep each chapter's data to itself | New |  |
+
+## Epic 3: Task board (0/8 done)
+
+| Key | Story | Status | Evidence |
+| --- | --- | --- | --- |
+| NA-28 | 3.1 Create a task with a clear finish line | New |  |
+| NA-29 | 3.2 See the board | New |  |
+| NA-30 | 3.3 Claim a task | New |  |
+| NA-31 | 3.4 Submit my work | New |  |
+| NA-32 | 3.5 Review submitted work | New |  |
+| NA-33 | 3.6 Discuss a task | New |  |
+| NA-34 | 3.7 Get nudged about due and quiet tasks | New |  |
+| NA-35 | 3.8 Start from a template | New |  |
+
+## Epic 4: Home, feed and notifications (0/5 done)
+
+| Key | Story | Status | Evidence |
+| --- | --- | --- | --- |
+| NA-36 | 4.1 See what the chapter got done | New |  |
+| NA-37 | 4.2 Cheer and comment | New |  |
+| NA-38 | 4.3 See my Home at a glance | New |  |
+| NA-39 | 4.4 Get notifications in the app and by email | New |  |
+| NA-40 | 4.5 Find anything | New |  |
+
+## Epic 5: Playbooks and onboarding (0/4 done)
+
+| Key | Story | Status | Evidence |
+| --- | --- | --- | --- |
+| NA-41 | 5.1 Read playbooks | New |  |
+| NA-42 | 5.2 Write and update playbooks | New |  |
+| NA-43 | 5.3 Follow my onboarding checklist | New |  |
+| NA-44 | 5.4 See who needs help getting started | New |  |
+
+## Epic 6: Events (0/6 done)
+
+| Key | Story | Status | Evidence |
+| --- | --- | --- | --- |
+| NA-45 | 6.1 See events | New |  |
+| NA-46 | 6.2 Propose an event | New |  |
+| NA-47 | 6.3 Approve or decline a proposal | New |  |
+| NA-48 | 6.4 Sign up for an event | New |  |
+| NA-49 | 6.5 Run the event as a crew | New |  |
+| NA-50 | 6.6 Check people in and wrap up | New |  |
+
+## Epic 7: Focus sessions (0/4 done)
+
+| Key | Story | Status | Evidence |
+| --- | --- | --- | --- |
+| NA-51 | 7.1 Start a focus session | New |  |
+| NA-52 | 7.2 Finish and share a session | New |  |
+| NA-53 | 7.3 See who is working now | New |  |
+| NA-54 | 7.4 See my week | New |  |
+
+## Epic 8: XP, ranks and perks (0/5 done)
+
+| Key | Story | Status | Evidence |
+| --- | --- | --- | --- |
+| NA-55 | 8.1 Earn XP for reviewed work | New |  |
+| NA-56 | 8.2 See the weekly leaderboard | New |  |
+| NA-57 | 8.3 See my level, streak and milestones | New |  |
+| NA-58 | 8.4 Run a season | New |  |
+| NA-59 | 8.5 Offer perks | New |  |
+
+## Epic 9: Growth (0/4 done)
+
+| Key | Story | Status | Evidence |
+| --- | --- | --- | --- |
+| NA-60 | 9.1 Keep my record | New |  |
+| NA-61 | 9.2 Set goals | New |  |
+| NA-62 | 9.3 Hold 1:1s | New |  |
+| NA-63 | 9.4 Share opportunities | New |  |
+
+## Epic 10: Leading the chapter (0/5 done)
+
+| Key | Story | Status | Evidence |
+| --- | --- | --- | --- |
+| NA-64 | 10.1 Send feedback about the app | New |  |
+| NA-65 | 10.2 Handle feedback | New |  |
+| NA-66 | 10.3 See chapter health | New |  |
+| NA-67 | 10.4 Track partners and sponsors | New |  |
+| NA-68 | 10.5 Keep promises to partners | New |  |
+
+## Epic 11: Claude and integrations (0/6 done)
+
+| Key | Story | Status | Evidence |
+| --- | --- | --- | --- |
+| NA-69 | 11.1 Use my chapter's context in Claude | New |  |
+| NA-70 | 11.2 Act on tasks from Claude | New |  |
+| NA-71 | 11.3 Connect Claude from the app | New |  |
+| NA-72 | 11.4 Post chapter updates to Slack | New |  |
+| NA-73 | 11.5 Bring in members and past events | New |  |
+| NA-74 | 11.6 Attach files by link | New |  |
+
+## Epic 12: Install, release and trust (0/10 done)
+
+| Key | Story | Status | Evidence |
+| --- | --- | --- | --- |
+| NA-75 | 12.1 Install the app | New |  |
+| NA-76 | 12.2 Keep working on a weak connection | New |  |
+| NA-77 | 12.3 See what is new | New |  |
+| NA-78 | 12.4 Take my data with me or delete it | New |  |
+| NA-79 | 12.5 Set up a new chapter in 30 minutes | New |  |
+| NA-80 | 12.6 Use every screen with a keyboard and a screen reader | New |  |
+| NA-81 | 12.7 Stay fast on a mid-range phone | New |  |
+| NA-82 | 12.8 Be safe by default | New |  |
+| NA-83 | 12.9 Do anything from the keyboard | New |  |
+| NA-84 | 12.10 Pilot with a demo chapter | New |  |

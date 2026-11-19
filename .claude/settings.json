@@ -1,0 +1,111 @@
+{
+  "model": "fable",
+  "effortLevel": "xhigh",
+  "permissions": {
+    "allow": [
+      "Bash(pnpm *)",
+      "Bash(node scripts/*)",
+      "Bash(npx playwright *)",
+      "Bash(git status*)",
+      "Bash(git diff*)",
+      "Bash(git log*)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git switch *)",
+      "Bash(git checkout *)",
+      "Bash(git branch *)",
+      "Bash(git fetch*)",
+      "Bash(git rebase *)",
+      "Bash(git worktree *)",
+      "Bash(git push -u origin story/*)",
+      "Bash(git push origin story/*)",
+      "Bash(gh pr *)",
+      "Bash(gh run *)",
+      "Bash(gh issue *)",
+      "Bash(pnpm exec wrangler dev*)",
+      "Bash(pnpm exec wrangler types*)",
+      "Bash(pnpm exec wrangler d1 migrations apply * --local*)",
+      "Bash(pnpm exec wrangler deploy --env preview*)",
+      "Bash(pnpm exec wrangler versions upload --env preview*)",
+      "Bash(pnpm exec wrangler pages deploy * --project-name nucleate-app-evidence*)",
+      "Bash(pnpm exec wrangler whoami*)",
+      "Bash(git push -u origin epic/*)",
+      "Bash(git push origin epic/*)",
+      "Bash(git push -u origin chore/*)",
+      "Bash(git push origin chore/*)",
+      "Bash(git merge --no-ff story/*)",
+      "Bash(git merge --no-ff epic/*)",
+      "Bash(node --check *)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./e2e/.auth/**)",
+      "Read(./**/*.pem)",
+      "Read(./**/*.key)",
+      "Edit(./.claude/hooks/**)",
+      "Edit(./.claude/settings.json)",
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(gh release *)",
+      "Bash(gh repo delete*)",
+      "Edit(./brand/**)",
+      "Bash(gh pr merge*)",
+      "Edit(./docs/tracker/board.json)",
+      "Read(./.dev.vars)",
+      "Read(./**/.dev.vars)",
+      "Bash(pnpm exec wrangler secret*)",
+      "Bash(wrangler secret*)",
+      "Read(./.env.local)",
+      "Read(./.env.production)",
+      "Read(./**/.env)",
+      "Read(./**/.env.local)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/session-start.mjs\"",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-bash.mjs\"",
+            "timeout": 15
+          }
+        ]
+      },
+      {
+        "matcher": "Read|Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-files.mjs\"",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/log-bash.mjs\"",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}

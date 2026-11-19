@@ -1,0 +1,190 @@
+# Architecture
+
+This is the starting architecture. It was chosen before any code existed, so the first job in Epic 1 is to prove its risky parts (section 10). If a part does not hold, propose the change in `DECISIONS.md` and ask the product owner before building on something else.
+
+Library and platform details move fast. Before using any API named here, look it up with Context7 or the vendor's documentation. Do not write platform code from memory.
+
+## 1. The shape
+
+Everything runs on Cloudflare. There is no other backend, no container and nothing to install but Node and pnpm.
+
+```
+Browser (installable web app: React, TypeScript, Vite)
+   │  same origin: pages, API, websocket, connector
+   ▼
+One Worker  "nucleate-app"
+   ├─ serves the built web app as static assets
+   ├─ /api/*        HTTP API (Hono, zod-validated, typed client)
+   ├─ /ws           one websocket per signed-in browser tab
+   ├─ /mcp, /oauth  the Claude connector (MCP server with OAuth)
+   │
+   ├─ Directory database (D1)        who can sign in, and which chapters they belong to
+   └─ Chapter store (Durable Object) ONE PER CHAPTER, with its own SQLite database:
+                                     members, teams, tasks, feed, playbooks, events, sessions,
+                                     XP, growth, partners, settings, audit history
+                                     + live updates to that chapter's open tabs
+                                     + its own alarms for nudges, digests and the weekly reset
+```
+
+Supporting pieces: R2 for profile photos and exports, an email adapter for sign-in links and digests, and a separate Pages project that hosts the evidence galleries.
+
+## 2. Why this shape
+
+- **Each chapter only for itself (NF1).** A chapter's data lives in that chapter's own Durable Object and its own SQLite file. Code running for chapter A holds no handle to chapter B's storage. Isolation is the structure, and tests prove it instead of creating it.
+- **Correct under concurrency.** A Durable Object handles one request at a time. "Two people claim at the same moment", the last-lead rule and the waiting list need no locking tricks.
+- **Live by default.** The same object that stores a chapter's data holds its websockets, so the board, the feed and "working now" update without a second system.
+- **One command, no Docker.** The Worker, the database, the objects and the storage all run locally under Wrangler. Agents and people get the same environment, and CI is the same again.
+- **One origin.** Pages, API, websocket and connector share a domain. Cookies are first-party, there is no cross-origin configuration and one deploy ships everything.
+- **Cheap and small.** A chapter is 15 to 150 people. This fits the free or lowest paid tier and has almost no moving parts to maintain when volunteers rotate.
+
+The alternative that was considered, one shared database with a chapter column on every table, is the fallback if the spike in Epic 1 fails. It is more familiar and weaker on isolation.
+
+## 3. Repository layout
+
+```
+apps/web/            the React app (routes, components, tokens, text catalogue, service worker)
+apps/worker/         the Worker: api/, auth/, chapter/ (the Durable Object), directory/, mcp/, adapters/
+packages/shared/     types, zod schemas, the permissions module, XP rules, date helpers. No platform code
+e2e/                 Playwright specs, one per story, plus helpers and the smoke test
+scripts/             board.mjs, doctor, seed, chapter:create, evidence gallery, checks
+docs/                everything in docs/INDEX.md
+brand/nucleate/      logo and, when licensed, font files. Never edited by agents
+```
+
+One package manager (pnpm workspaces), one TypeScript configuration family, one lint and format setup.
+
+## 4. A request, end to end
+
+1. The browser calls `/api/c/<chapter>/tasks/<id>/claim` with its session cookie.
+2. **Auth middleware** reads the session from the directory and finds the user. No session: 401.
+3. **Chapter middleware** checks in the directory that this user is an active member of `<chapter>`. Not a member: 404, the same as a chapter that does not exist.
+4. The handler gets that chapter's object and calls a typed method on it, passing the actor (user id). It never builds an object id from anything but the checked chapter.
+5. **Inside the chapter object**, the actor is resolved to a member and a role. The one permissions function decides. The change and its audit entry are written in one transaction.
+6. The object broadcasts a small event ("task 42 changed") to that chapter's websockets. Browsers refetch what they show.
+
+Rules that follow:
+
+- Every route under `/api/c/:chapter` goes through the chapter middleware. `pnpm check:isolation` fails the build if one does not.
+- A handler never talks to two chapters. There is no code path that takes two chapter ids.
+- The connector's tools go through the same middleware and the same object methods as the web app. There is no second way in.
+
+## 5. Data
+
+### Directory (D1)
+
+Only what is needed to sign someone in and route them. No chapter content.
+
+| Table | Holds |
+| --- | --- |
+| `users` | id, email, created at |
+| `login_tokens` | hashed one-time sign-in tokens with expiry |
+| `sessions` | hashed session ids, user, expiry, last seen |
+| `chapters` | id, short name (slug), display name, status, created at |
+| `memberships` | user, chapter, status (active, paused, removed) |
+| `invitations` | email, chapter, hashed token, expiry. The role lives in the chapter |
+| `operators` | users who may create chapters. They get no membership from it |
+| `releases` | version, notes, published at (for What's new) |
+
+### Chapter store (SQLite inside each chapter's object)
+
+Grouped by area. Every table has `id`, `created_at` and, where edits happen, `updated_at`. Ids are random, never sequences that leak counts.
+
+| Area | Tables |
+| --- | --- |
+| People | `members` (user id, name, photo, line, studies or work, skills, time zone, role, status, visibility choices), `teams`, `team_members`, `join_requests` |
+| Settings | `settings` (name, time zone, week start, accent, leaderboard mode, XP values, limits), `audit_log` |
+| Tasks | `tasks` (title, why, done looks like, team, size, due, state, holder, reviewer, playbook, event), `task_events`, `submissions`, `comments`, `templates`, `links` |
+| Feed | `feed_items`, `cheers`, `feed_comments` |
+| Notifications | `notifications`, `notification_prefs`, `outbox` (emails and Slack posts waiting to be sent) |
+| Playbooks | `playbooks`, `playbook_versions`, `suggestions`, `onboarding_steps`, `onboarding_progress` |
+| Events | `events`, `proposals`, `signups`, `crew_roles`, `budget_lines`, `wrapups` |
+| Focus | `sessions`, `weekly_goals` |
+| XP | `xp_ledger` (append-only), `seasons`, `milestones`, `perks`, `perk_requests` |
+| Growth | `record_lines`, `goals`, `one_on_ones`, `one_on_one_notes`, `opportunities`, `saved_opportunities` |
+| Leading | `feedback`, `partners`, `partner_contacts`, `partner_touches` |
+| Connector | `connector_grants` (which member connected Claude, when, last used) |
+
+Schema and migrations are written with Drizzle. Each chapter object runs pending migrations when it wakes, before serving anything. Migrations only add; a destructive change is a two-step release and needs the product owner.
+
+### State machines
+
+Write these as explicit tables of allowed moves in `packages/shared`, with a test per move.
+
+- **Task:** draft → open → in progress → in review → done. In review → in progress (changes asked). In progress → open (given back, or released after going quiet). Any → archived by a lead.
+- **Proposal:** proposed → approved | declined | question asked. Approved creates a draft event.
+- **Event:** draft → published → done (wrap-up) | cancelled.
+- **Partner:** lead → contacted → in conversation → proposal → committed | lost.
+
+### Permissions
+
+One function, `can(actor, action, subject)`, in `packages/shared`, written as a table and tested as a table: every role against every action, plus the "only the owner" and "only the two people" cases. Every object method calls it. No handler or component decides a permission on its own; the web app calls the same function only to hide what would be refused.
+
+## 6. Sign-in
+
+Email link only, invite only.
+
+- Asking for a link always answers the same way, whether or not the email is invited.
+- Tokens are random, stored hashed, single use, valid 15 minutes.
+- The session is a random id in a cookie that is `HttpOnly`, `Secure`, `SameSite=Lax`, stored hashed, valid 30 days and renewed on use.
+- Asking for links, accepting invitations and the connector's endpoints are rate-limited.
+- In local and preview environments, sent emails go to an outbox the tests can read. No email leaves the machine.
+
+This flow is small enough to own. Write it with care and test every branch. Do not add an auth framework for it unless the Epic 1 spike shows a clear gain.
+
+## 7. The web app
+
+- **React, TypeScript (strict), Vite, Tailwind with the tokens from `docs/DESIGN.md`.**
+- **Routing:** `/<chapter>/home`, `/board`, `/task/:id` and so on. The chapter is always in the address.
+- **Server state:** TanStack Query. Websocket events invalidate the right queries. Mutations are optimistic and roll back with a toast on refusal.
+- **API client:** typed from the Worker's routes, so a changed route is a type error in the app.
+- **Forms:** the same zod schemas as the API.
+- **Text:** every string in one catalogue. Dates and times through one helper that knows the person's time zone.
+- **Installable and offline:** a manifest and a service worker that caches the shell and the person's last-read tasks and playbooks. Writes made offline queue and replay, or fail loudly.
+- **States:** every data view has a skeleton, an empty state and an error state from the first commit of that view.
+
+## 8. The Claude connector
+
+- A remote MCP server on the same Worker, at `/mcp`, with OAuth so that each member approves access with their own nucleate.app sign-in. A member adds it to their Claude account as a custom connector. An owner of the Claude Team plan can add it once for the whole organisation.
+- Tools are few and written for a person's intent, not as a mirror of the API: `list_my_tasks`, `list_open_tasks`, `get_task`, `find_playbook`, `list_upcoming_events`, `get_my_record`, and with the person's agreement `claim_task`, `comment_on_task`, `submit_task`. Tool names and descriptions decide whether Claude uses them well, so they are reviewed as carefully as interface text.
+- A tool acts as the member, through the same middleware and methods as the web app.
+- The app does not hold anyone's Google, Slack or Gmail access. In Claude, a member already has those connectors next to this one.
+- An assistant inside the app is not part of this build. Anthropic does not let other apps offer sign-in with a Claude account, so an in-app assistant would need the chapter's own API key and a budget. The connector gives members the same help in the account they already have.
+
+## 9. Adapters
+
+Everything outside the Worker is behind a small interface with a fake for tests and local runs:
+
+| Adapter | Real | Local and tests |
+| --- | --- | --- |
+| Email | Resend (or Cloudflare's own email sending, if the spike finds it ready) | An outbox table the tests read |
+| Slack | An incoming webhook address per chapter | A recorded list of posts |
+| Feedback to maintainers | A GitHub issue through the API | A recorded list |
+| Storage | R2 | Local R2 under Wrangler |
+
+No adapter is called from a request directly. Messages go to the chapter's `outbox` and are sent by its alarm, so a slow provider never slows a person down and nothing is lost on failure.
+
+## 10. Prove these first (Epic 1)
+
+Story 1.1 and story 1.6 double as spikes. Record what you find in `docs/spikes/`.
+
+1. A Durable Object with SQLite storage, Drizzle schema and migrations that run on wake.
+2. Full-text search inside that storage (needed for playbooks and search). Fallback: simple matching, which is fine at this size.
+3. Hibernating websockets from the chapter object, including "working now".
+4. Worker and object tests under the Workers test pool with isolated storage per test.
+5. One `pnpm dev` that runs the web app and the Worker together with hot reload.
+6. A preview environment: how a Worker with Durable Objects gets a stable preview address, and how demo data is reset there.
+7. EU data location for the objects and the directory database (jurisdiction or location settings).
+8. The connector: MCP over HTTP with OAuth on a Worker, added to Claude as a custom connector by a person.
+9. Email: which provider, and that links arrive.
+
+If 1, 3 or 4 fails, stop and propose the single-database fallback.
+
+## 11. Environments
+
+| | Where | Data | Who deploys |
+| --- | --- | --- | --- |
+| Local | A developer's or agent's machine | Demo chapters Alpha and Beta | Anyone, `pnpm dev` |
+| Preview | `staging.nucleate.app` (the preview environment) | Demo data only, reset on each deploy | The session, `pnpm deploy:preview` |
+| Production | `nucleate.app` | Real chapters | A person, from a tagged release, never the session |
+
+Production credentials are never present in a build session. A hook refuses production commands in any case.

@@ -1,0 +1,93 @@
+# Focus, XP and ranks
+
+The product owner asked for the app to be gamified "like Promethee": focus sessions, rankings between members, points linked to work done. This page says what we take from Promethee, what we leave, and the exact rules. Every number here is a chapter setting with the default shown.
+
+## What Promethee does (version 1.4.2, looked at on 19 November 2026)
+
+- A composer at the top of the feed: "What are you working on?" and Start session. A count of people focusing now. A daily goal bar.
+- A feed of finished sessions with length, XP, likes and comments.
+- A panel for today's focus time, a streak in days and friends who are working now.
+- A leaderboard with seasons and leagues. It shows the top ten, then skips to your own place and your neighbours. It ranks on hours and a "focus rate".
+- Guilds: a space for a group with its own feed, leaderboard, members and analytics. The guild board ranks on the members' median hours and needs a minimum number of active members.
+- Tasks as a simple list tied to sessions.
+- Analytics: a weekly goal in hours, a bar per day, last week for comparison.
+- A "What's new in this version" line at the top of the feed.
+
+## What we take
+
+| From Promethee | In nucleate.app |
+| --- | --- |
+| "What are you working on?" and one-click start | The first thing on Home. The member's own tasks are offered as answers |
+| Feed of finished sessions | The chapter feed: approved tasks, shared sessions, events. It replaces the status meeting |
+| Working now | A live list of who in the chapter is in a session |
+| Top ten, then my own neighbourhood | The same. Nobody ever sees themselves at the bottom of a long list |
+| Weekly reset and seasons | The same |
+| A guild as a closed space | The chapter is the space. Each chapter stands alone |
+| Weekly goal and a bar per day | "My week", with a goal the member sets for themselves |
+| What's new line | The same, for each release |
+
+## What we leave, and why
+
+| Promethee | Why not here |
+| --- | --- |
+| Ranking on hours | Volunteers have studies and jobs. Hours measure spare time, not contribution. We rank on XP that comes mostly from finished, reviewed work |
+| Daily streaks, 8 hours a day, 40 hours a week | That is a full-time builder's rhythm. We use weekly streaks and a weekly goal that starts at two hours |
+| Measuring what you do on your computer | The app never watches a device. A session starts and ends when the member says so |
+| A global board of everyone | Each chapter sees only itself |
+| Leagues | Levels do the same job with less to explain. Leagues can come later if the pilot asks for them |
+| Chat and rooms | Slack already does it |
+| A dark, competitive tone | The Nucleate look is light and calm, and the wording encourages |
+
+## XP rules
+
+XP is an append-only ledger. Nothing is ever edited; a correction is a new entry with a reason.
+
+| Event | XP | Notes |
+| --- | --- | --- |
+| Task approved, small | 10 | |
+| Task approved, medium | 25 | |
+| Task approved, large | 50 | |
+| Onboarding finished | 30 | Once |
+| Event crewed and wrapped up | 15 | Per crew member |
+| Playbook published (first version) | 20 | To its author |
+| Review done within 48 hours | 5 | To the reviewer. Rewards fast feedback |
+| Focus time | 1 per 10 minutes | At most 6 a day, so one hour counts and more does not add XP |
+| Correction by a lead | any | Needs a reason. Visible to the member |
+
+The point of the caps: one medium task is worth more than four days of maximum focus XP. Finished work always wins.
+
+Not rewarded, on purpose: comments, cheers, sign-ins, inviting people. Rewarding those invites noise.
+
+## The weekly board
+
+- Ranks members by XP earned since the chapter's first day of the week, in the chapter's time zone.
+- Shows the top ten, then the viewer's own place with the one above and the one below.
+- Equal XP shares a place.
+- Resets weekly. Last week's final board stays viewable.
+- A season board does the same over the season's dates.
+- **Starting setting: everyone, with an opt-out** (the product owner's choice for Nucleate Denmark). A lead can change it to opt-in or off. A member who opts out is not listed, takes no place, and still sees their own numbers.
+- Members who joined in the last 14 days are marked "new" rather than compared.
+
+## Levels, streaks and milestones
+
+- **Level** comes from all XP ever earned and never goes down. Thresholds: 0, 50, 150, 300, 500, 800, 1200, 1700, 2300, 3000. A profile shows the level and the distance to the next.
+- **Streak** counts weeks in a row with at least one approved task or one session of 25 minutes or more. A missed week sets it to zero without any message.
+- **Milestones** are a small fixed set: first task, first event crewed, onboarding finished, ten tasks, first playbook, first review. No more are added without the product owner.
+
+## Focus sessions
+
+- Lengths: 25, 50, 90 minutes, or open. The server keeps the start time, so a reload or another device shows the right time.
+- A session ends with one line on what got done. Sharing it to the feed is the member's choice each time, with the last choice remembered.
+- Under five minutes: not recorded. Left running: stopped at four hours, and the member is asked how long they really worked.
+- A member's focus time is private. Others see only that someone is working now (unless hidden) and the sessions that person chose to share.
+
+## Perks
+
+A lead lists perks with what each is and how to qualify: by role, or by XP in the current season. A member who qualifies asks for the perk and a lead confirms. The app records it. It does not hand out anything by itself.
+
+## Guardrails
+
+- No ranking of individuals on the leads' health page.
+- No notification that compares a member with someone else.
+- No public shaming mechanics: no last place, no "lost streak" banner, no red numbers.
+- Every rule on this page is visible to members on a "How XP works" page, in the same plain words.

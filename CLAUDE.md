@@ -1,0 +1,63 @@
+# nucleate.app
+
+The place where a Nucleate chapter's volunteer team works: clear tasks, a feed of finished work, playbooks, events, focus sessions, XP and a weekly board, growth tools, a partners pipeline and a Claude connector. Any chapter can adopt it. Each chapter has its own closed workspace and never sees another's data.
+
+This file is short on purpose. It tells you where things are. The documents it points to tell you how.
+
+## Read before you act
+
+- `docs/INDEX.md` lists every document and the question it answers. Open the one you need.
+- `docs/STATE.md` says where the build stands and what is waiting for a person.
+- For anything a person will see: `docs/DESIGN.md`. For anything that stores or checks data: `docs/ARCHITECTURE.md`. For how good is good enough: `docs/ENGINEERING.md`.
+
+## How work moves
+
+A backlog owned by the product owner, a board with six states, and stage skills that take a story from New to In Acceptance. A person accepts.
+
+| Skill | Does |
+| --- | --- |
+| `/implement [KEY \| --epic N]` | Orchestrates: backlog check, then build, review and QA for each story |
+| `/implement-story <KEY>` | Builds one story test-first with the factory loop. New → In Review |
+| `/review-pr <KEY>` | Fresh-eyes code and design review. In Review → In QA, or back |
+| `/qa-evidence <KEY>` | A video per acceptance criterion. In QA → In Acceptance, or back |
+| `/epic-gate <N>` | Whole-product checks, preview, evidence gallery, one pull request for the product owner |
+
+The board: `node scripts/board.mjs` (`show`, `next`, `move`, `comment`, `evidence`, `check`, `render`). See `docs/tracker/README.md`.
+
+## Layout
+
+```
+apps/web/          React app
+apps/worker/       Cloudflare Worker: API, sign-in, chapter store (one Durable Object per chapter), connector
+packages/shared/   schemas, permissions, XP rules, date helpers
+e2e/               Playwright specs, one per story: e2e/<key>.spec.ts
+scripts/           board.mjs and the project's own commands
+docs/              see docs/INDEX.md
+brand/nucleate/    logo and licensed fonts. Read-only for agents
+```
+
+## Commands
+
+`pnpm setup` · `pnpm doctor` · `pnpm dev` · `pnpm seed` · `pnpm typecheck` · `pnpm lint` · `pnpm test` · `pnpm e2e [spec]` · `pnpm e2e:evidence <spec>` · `pnpm check` · `pnpm deploy:preview`
+
+Story 1.1 creates them. Until it is accepted, say which ones do not exist yet instead of guessing.
+
+## Rules that hold everywhere
+
+1. **Each chapter on its own.** Every route and connector tool checks membership before it touches a chapter's store, and reaches only that store. This is the one rule that must never have an exception.
+2. **The stories belong to the product owner.** Never edit `docs/prds/`, `docs/epics/` or `docs/stories/`. A story that looks wrong is a question in `docs/handoff/questions.md`.
+3. **Tests first, one per acceptance criterion,** named `AC<n>: …`. Never weaken, skip or delete a test to get green.
+4. **Only a person accepts.** Never move a ticket to Done, merge a pull request or push to `main`.
+5. **Demo data only.** No real names, emails or organisations in code, tests, seed data, screenshots or videos. No production credentials in the session.
+6. **Nothing leaves the repository on its own.** No messages, posts, invitations, purchases or production deploys.
+7. **Small changes.** One story, one branch, readable in one sitting.
+8. **Look things up.** Use Context7 or the vendor's documentation for library and platform APIs. Do not write them from memory.
+9. **One way to do each thing.** One permissions function, one API client, one text catalogue, one date helper.
+10. **Design tokens only.** No raw colours or sizes in components. Nucleate brand rules are rules.
+11. **Keep the documents true.** If you change how something works, where it lives or how it is run, update this file or the document that says otherwise, in the same change.
+
+These rules are also enforced where it matters: hooks in `.claude/hooks/` refuse reading secrets, pushing to `main`, merging, production commands, editing the stories and moving tickets to Done. If a hook stops you, it is working. Do not look for a way around it; write what you need in `docs/STATE.md` under "Needs a human".
+
+## When you are stuck
+
+Ask Claude Code for ideas before you ask a person: restate the problem, list three approaches, argue against your favourite. If you are still stuck after five rounds without progress, stop and report what you tried.

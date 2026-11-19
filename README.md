@@ -1,0 +1,107 @@
+# nucleate.app build kit
+
+Everything a Claude Code session needs to build and test nucleate.app: the prompt to start from, the product documents, the backlog, and the harness from the Claude Code workshop (skills, subagents, hooks, a board). There is no app code yet. The session writes it.
+
+Prepared 19 November 2026 for Mario Alzamora Fernández, Nucleate Denmark.
+
+## Start in five steps
+
+1. **Create a private GitHub repository** called `nucleate-app` and clone it to your Mac.
+2. **Unzip this kit into it** from the terminal, so the hidden folders (`.claude`, `.mcp.json`, `.gitignore`) come along and `CLAUDE.md` sits at the top level:
+   ```sh
+   cd nucleate-app
+   unzip ~/Downloads/nucleate-app-build-kit.zip -d .
+   git add -A && git commit -m "Add the build kit" && git push -u origin main
+   ```
+3. **Protect `main`** in the repository's settings: require a pull request, require status checks once they exist, and do not allow force pushes. This is what makes "only you accept" true on GitHub's side.
+4. **Check your tools:** Node 20 or newer, pnpm 9 or newer, the GitHub CLI signed in (`gh auth status`), and Claude Code up to date.
+5. **Start the session** from the repository's top folder:
+   ```sh
+   claude --permission-mode plan
+   ```
+   Approve the three tool servers when asked (Context7, Playwright, Chrome DevTools). Check `/model` says `fable` and `/effort` says `xhigh`. Then type:
+   ```
+   Read KICKOFF_PROMPT.md and follow it.
+   ```
+
+The session reads everything, checks your machine, writes `docs/PLAN.md` and stops with questions. Nothing is built until you say go.
+
+## Your part
+
+| When | What you do |
+| --- | --- |
+| After the plan | Read the two-minute summary, answer the questions, say go |
+| During an epic | Nothing, unless `docs/STATE.md` lists something under "Needs a human" |
+| At each epic's pull request | Open it on your phone. Try the preview, watch the videos. Merge to accept, or comment `send back NA-<number>: <reason>` |
+| When asked a question | Pick an option |
+
+Until story 1.5 has built the preview and the phone flow, the videos are in `evidence/<KEY>/` on your Mac, and you accept a story yourself with:
+
+```sh
+node scripts/board.mjs accept NA-13 --author "Mario"
+```
+
+Type it in your own terminal, or in Claude Code with `!` in front. The session cannot run it for you. That is on purpose.
+
+To change a story, an epic or the PRD yourself with Claude's help, start that session with `NUCLEATE_PO_EDIT=1 claude`. Without it, a hook keeps the stories read-only so that builders cannot adjust the target they are aiming at.
+
+## What you will need along the way
+
+The session tells you when, with exact steps. Roughly:
+
+- A Cloudflare API token limited to the preview environment, and `staging.nucleate.app` (Epic 1).
+- The current brand kit from the HQ shared drive, unzipped into `brand/nucleate/` (Epic 1).
+- An email provider key for the preview (Epic 2).
+- You, adding the preview connector in Claude (story 1.6), and later an owner of the Claude plan adding the real one (Epic 11).
+- A Slack webhook address for a test channel (Epic 11).
+- Before real members: HQ's agreement on the name, logo, typeface and data responsibility, and the production setup (Epic 12).
+
+Never paste a production key into the session.
+
+## What is in the kit
+
+```
+KICKOFF_PROMPT.md        the prompt the session starts from
+CLAUDE.md                the short project memory every session loads
+DECISIONS.md             what was decided, by whom, why, and what is open
+docs/
+  INDEX.md               every document and the question it answers
+  CONTEXT.md             the chapter, its goals, how the product owner decides
+  prds/                  the PRD with requirement IDs
+  epics/  stories/       12 epics, 72 stories, 236 acceptance criteria
+  ARCHITECTURE.md  ENGINEERING.md  DESIGN.md  GAMIFICATION.md
+  TEST_STRATEGY.md  SECURITY_PRIVACY.md  ORCHESTRATION.md
+  UAT_SCRIPT.md  CHAPTER_SETUP.md
+  STATE.md               where the build stands and what needs you
+  tracker/               the board (board.json, board.md, how-to)
+  handoff/ reviews/ gates/ spikes/
+  design-refs/           your three reference images (kept out of git)
+brand/nucleate/          the Nucleate logo, black and white
+scripts/board.mjs        the board
+.claude/
+  settings.json          model, effort, permissions, hooks
+  skills/                implement, implement-story, review-pr, qa-evidence, epic-gate
+  agents/                builder, code-reviewer, design-reviewer, qa, security-reviewer, explorer
+  hooks/                 guard-bash, guard-files, log-bash, session-start
+.mcp.json                Context7, Playwright, Chrome DevTools
+```
+
+## What the hooks guarantee
+
+`CLAUDE.md` asks. The hooks decide. No session started in this repository can:
+
+- read `.env`, `.dev.vars`, key files or saved sign-ins
+- push to `main`, force push, or merge or approve a pull request
+- move a ticket to Done, or act as product owner on the board
+- edit the PRD, the epics or the stories
+- run a production deploy, change secrets, or touch any Cloudflare environment but the preview
+- edit the hooks or the settings themselves
+
+Every shell command is logged to `.claude/logs/bash.log`.
+
+## If something goes wrong
+
+- **The session stops or runs out of usage.** Start a new one and type `Read docs/STATE.md and carry on.` The board and the state file hold everything.
+- **A hook blocks something you want.** If you agree it should be allowed, change the hook yourself. Agents cannot.
+- **A story keeps bouncing.** After two send-backs it is marked "Needs a person". Read the ticket (`node scripts/board.mjs show NA-<number>`), then either clarify the story or tell the session what to do.
+- **You disagree with a decision in the kit.** Tell the session. It is told to push back on the kit too.
