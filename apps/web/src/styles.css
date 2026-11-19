@@ -2,9 +2,10 @@
 
 /*
  * The tokens of docs/DESIGN.md, section 3. Each is defined once and is both a CSS variable and a
- * Tailwind utility. Tailwind's own theme is switched off as a whole, so a component cannot reach
- * past the tokens: there is no colour, size, radius or shadow to use but these. `static` keeps
- * every token in the stylesheet, used by a utility or not, so that all of them are CSS variables.
+ * Tailwind utility. Tailwind's own theme is switched off as a whole, so there is no named colour,
+ * size, radius or shadow to use but these. A value in brackets (`p-[13px]`) still compiles: nothing
+ * here refuses it, a reviewer does, and story 1.4 adds the lint rule. `static` keeps every token in
+ * the stylesheet, used by a utility or not, so that all of them are CSS variables.
  */
 @theme static {
   --*: initial;
@@ -113,6 +114,11 @@
       scale: 1.04;
     }
   }
+  @keyframes glow {
+    50% {
+      opacity: 0.75;
+    }
+  }
   @keyframes spin {
     to {
       rotate: 360deg;
@@ -169,36 +175,49 @@
 
 @layer components {
   /*
-   * The orb: a sphere of three soft lights with fine grain over it. The lights are sized in shares
-   * of the orb's own width, so it is drawn the same at any size. Its colours come from --orb-1 to
-   * --orb-3, which a variant sets from the tokens.
+   * The orb: a soft sphere that glows. It is lit from within by two lights, has fine grain over it,
+   * and has no hard rim: it fades into a glow of its own colour that reaches past it and drifts to
+   * one side. Everything is sized in shares of the orb's own width, so it is drawn the same at any
+   * size. Its colours come from --orb-1 to --orb-3, which a variant sets from the tokens.
    */
   .orb {
     container-type: inline-size;
     position: relative;
     aspect-ratio: 1;
-    border-radius: 50%;
-    overflow: hidden;
     isolation: isolate;
-    background-color: var(--orb-3);
   }
   .orb::before,
   .orb::after {
     content: '';
     position: absolute;
-    inset: 0;
-    border-radius: inherit;
+    border-radius: 50%;
   }
+  /* The glow. */
   .orb::before {
-    background-image:
-      radial-gradient(circle at 32% 28%, var(--color-surface) 0, transparent 22%),
-      radial-gradient(circle at 28% 34%, var(--orb-2) 0, transparent 58%),
-      radial-gradient(circle at 72% 76%, var(--orb-1) 0, transparent 62%);
-    filter: blur(6cqw);
+    z-index: -1;
+    inset: -6%;
+    translate: 3% 4%;
+    background-image: radial-gradient(closest-side, var(--orb-3) 55%, transparent);
+    filter: blur(5cqw);
+    opacity: 0.45;
   }
+  /* The sphere: grain, the light at its heart, a second light low on one side, its own colour. */
   .orb::after {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.5 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
-    mix-blend-mode: soft-light;
+    inset: 0;
+    background-color: var(--orb-3);
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.5 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E"),
+      radial-gradient(circle at 46% 43%, var(--color-surface), transparent 32%),
+      radial-gradient(circle at 44% 40%, var(--orb-2), transparent 64%),
+      radial-gradient(circle at 70% 74%, var(--orb-1), transparent 58%);
+    background-blend-mode: soft-light, normal, normal, normal;
+    mask-image: radial-gradient(closest-side, var(--color-ink) 80%, transparent);
+  }
+  /* The glow comes and goes with the breath. Still where motion is not welcome. */
+  @media (prefers-reduced-motion: no-preference) {
+    .orb::before {
+      animation: glow 6s ease-in-out infinite;
+    }
   }
   .orb-focus {
     --orb-1: var(--color-blue);
