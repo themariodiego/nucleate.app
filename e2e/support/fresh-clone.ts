@@ -38,7 +38,7 @@ export const test = base.extend<{ freshClone: () => Promise<FreshClone> }>({
     await use(async () => {
       const cwd = await mkdtemp(join(tmpdir(), 'nucleate-fresh-clone-'));
       cleanUp.push(() => rm(cwd, { recursive: true, force: true }));
-      expect((await run(page, `git clone ${repository} ${cwd}`)).exitCode).toBe(0);
+      expect((await run(page, ['git', 'clone', repository, cwd])).exitCode).toBe(0);
       const origin = `http://localhost:${await freePort()}`;
       const startApp = async () => {
         const app = await startDevServer({ cwd, origin });

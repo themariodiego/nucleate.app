@@ -6,6 +6,7 @@ const style = `
   body { margin: 40px; font: 15px/1.4 Arial, Helvetica, sans-serif; }
   h1 { font-size: 24px; font-weight: 400; }
   h2 { margin: 24px 0 8px; font: 15px/1.4 monospace; }
+  p { margin: 24px 0 0; font-style: italic; }
   pre { margin: 0; padding: 16px; border: 1px solid; border-radius: 16px; white-space: pre-wrap; }
 `;
 
@@ -46,20 +47,30 @@ export async function show(page: Page, heading: string, text: string): Promise<v
   await hold(page);
 }
 
+/** Says something in the test's own words, set apart from what a command printed. */
+export async function caption(page: Page, text: string): Promise<void> {
+  await page.evaluate((words) => {
+    const note = document.createElement('p');
+    note.textContent = words;
+    document.body.append(note);
+    note.scrollIntoView({ block: 'end' });
+  }, text);
+  await hold(page);
+}
+
 /**
  * Runs a real command, without a shell, and shows its output on the evidence page as it arrives.
- * `command` is split on spaces, so no part of it may contain one.
+ * The command is the program and its arguments, one each, so a path with a space stays one path.
  */
 export async function run(
   page: Page,
-  command: string,
-  options: { cwd?: string; env?: NodeJS.ProcessEnv } = {},
+  [file, ...args]: readonly [string, ...string[]],
+  { cwd, env }: { cwd?: string; env?: NodeJS.ProcessEnv } = {},
 ): Promise<{ exitCode: number | null; output: string }> {
-  const append = await addBlock(page, `$ ${command}`);
-  const [file = '', ...args] = command.split(' ');
+  const append = await addBlock(page, `$ ${[file, ...args].join(' ')}`);
   const child = spawn(file, args, {
-    ...options,
-    env: { ...process.env, FORCE_COLOR: '0', ...options.env },
+    cwd,
+    env: { ...process.env, FORCE_COLOR: '0', ...env },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
 

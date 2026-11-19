@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { chapterListSchema, rosterSchema } from '@nucleate/shared';
 import { expect } from '@playwright/test';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
-import { hold, openEvidencePage, run, show } from './support/evidence';
+import { caption, hold, openEvidencePage, run, show } from './support/evidence';
 import { test } from './support/fresh-clone';
 
 // The story says `pnpm setup` and `pnpm doctor`. Those are pnpm's own commands, so the project's
@@ -21,11 +21,11 @@ test('AC1: after app:setup and dev on a fresh clone, the sign-in screen shows th
   const clone = await test.step('Clone the repository into an empty folder', freshClone);
 
   await test.step('Run pnpm app:setup there', async () => {
-    expect((await run(page, 'pnpm app:setup', clone)).exitCode).toBe(0);
+    expect((await run(page, ['pnpm', 'app:setup'], clone)).exitCode).toBe(0);
   });
   const origin = await test.step('Run pnpm dev there', async () => {
     const answersAt = await clone.startApp();
-    await show(page, '$ pnpm dev', `The app answers at ${answersAt}`);
+    await caption(page, `pnpm dev is running in the clone. The app answers at ${answersAt}`);
     return answersAt;
   });
 
@@ -49,7 +49,7 @@ test('AC2: app:doctor says in plain words what is missing and how to fix it', as
   await openEvidencePage(page, 'pnpm app:doctor');
 
   await test.step('On a machine with everything, it says so', async () => {
-    const { exitCode, output } = await run(page, 'pnpm app:doctor');
+    const { exitCode, output } = await run(page, ['pnpm', 'app:doctor']);
     expect(exitCode).toBe(0);
     expect(output).toMatch(/ok +Node/);
     expect(output).toMatch(/ok +pnpm/);
@@ -59,7 +59,7 @@ test('AC2: app:doctor says in plain words what is missing and how to fix it', as
 
   await test.step('Without a browser, it names the browser and the command that installs it', async () => {
     const env = { PLAYWRIGHT_BROWSERS_PATH: testInfo.outputPath('no-browsers') };
-    const { exitCode, output } = await run(page, 'pnpm app:doctor', { env });
+    const { exitCode, output } = await run(page, ['pnpm', 'app:doctor'], { env });
     expect(exitCode).toBe(1);
     expect(output).toMatch(/missing +Chromium, the browser the tests run in/);
     expect(output).toContain('Fix: Run `pnpm exec playwright install chromium`.');
@@ -69,7 +69,7 @@ test('AC2: app:doctor says in plain words what is missing and how to fix it', as
     const onlyNode = testInfo.outputPath('only-node');
     await mkdir(onlyNode, { recursive: true });
     await symlink(process.execPath, join(onlyNode, 'node'));
-    const { exitCode, output } = await run(page, 'node scripts/doctor.mjs', {
+    const { exitCode, output } = await run(page, ['node', 'scripts/doctor.mjs'], {
       env: { PATH: onlyNode },
     });
     expect(exitCode).toBe(1);
@@ -85,7 +85,7 @@ test('AC3: the demo data has Alpha and Beta, each with a lead, a coordinator and
   await openEvidencePage(page, 'The demo data');
 
   await test.step('Reset the demo data with pnpm seed', async () => {
-    expect((await run(page, 'pnpm seed')).exitCode).toBe(0);
+    expect((await run(page, ['pnpm', 'seed'])).exitCode).toBe(0);
   });
   const headers = { Authorization: `Bearer ${readSettings().SEED_TOKEN ?? ''}` };
   const chapters = await test.step('Read the chapters from the running app', async () => {
@@ -122,11 +122,11 @@ test('AC4: test, lint and typecheck pass on a fresh clone', async ({ page, fresh
   const clone = await test.step('Clone the repository into an empty folder', freshClone);
 
   await test.step('Install its packages', async () => {
-    expect((await run(page, 'pnpm install', clone)).exitCode).toBe(0);
+    expect((await run(page, ['pnpm', 'install'], clone)).exitCode).toBe(0);
   });
-  for (const command of ['pnpm test', 'pnpm lint', 'pnpm typecheck']) {
-    await test.step(`${command} passes`, async () => {
-      expect((await run(page, command, clone)).exitCode).toBe(0);
+  for (const check of ['test', 'lint', 'typecheck']) {
+    await test.step(`pnpm ${check} passes`, async () => {
+      expect((await run(page, ['pnpm', check], clone)).exitCode).toBe(0);
     });
   }
 });
