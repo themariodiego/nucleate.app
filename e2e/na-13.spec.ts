@@ -9,6 +9,9 @@ import { test } from './support/fresh-clone';
 // The story says `pnpm setup` and `pnpm doctor`. Those are pnpm's own commands, so the project's
 // are `pnpm app:setup` and `pnpm app:doctor` (question Q23).
 
+// No test here leans on another, and two of them clone and install, so they run side by side.
+test.describe.configure({ mode: 'parallel' });
+
 test('AC1: after app:setup and dev on a fresh clone, the sign-in screen shows the Nucleate logo', async ({
   page,
   freshClone,
