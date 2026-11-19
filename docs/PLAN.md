@@ -37,7 +37,7 @@ Different from a Mac, and worth knowing:
 - Arial is not installed. Screenshots and videos here show Liberation Sans, which has the same letter widths. On your devices you will see real Arial, and Roobert once the licence is confirmed.
 - Files that git ignores do not survive a session: evidence videos, the three reference images, licensed fonts. Section 2 says how each is handled.
 
-Nothing is missing that a command could fix. If you also want to run the app on your Mac later: Node 22, pnpm 10, `gh auth login`, then `pnpm setup`.
+Nothing is missing that a command could fix. If you also want to run the app on your Mac later: Node 22, pnpm 10, `gh auth login`, then `pnpm app:setup`.
 
 **Three things you decided today, which I will record in `DECISIONS.md` when Phase 1 starts**
 
@@ -112,7 +112,7 @@ Demo data is reset by the deploy command: a reset call, allowed only in the prev
 
 Branch `epic/1-foundations` from `main`. One story branch each, merged back when the story reaches In Acceptance. Stories run in order.
 
-**1.1 Run the app with one command (NA-13).** The workspace: `apps/web`, `apps/worker`, `packages/shared`, `e2e`. One Worker with a sign-in directory in D1 and one chapter store per chapter, with its first tables. `pnpm setup`, `doctor`, `dev`, `seed`, `test`, `lint`, `typecheck`. A sign-in screen with the logo. Demo chapters Alpha and Beta with five people each. Playwright with the fast project and a basic recording project. The five spikes are written as tests that stay in the suite: migrations on wake, a full-text search, a hibernating socket that broadcasts, storage that does not leak between tests, one dev command. Notes go in `docs/spikes/`. If item 1, 3 or 4 fails in practice, I stop and propose the fallback.
+**1.1 Run the app with one command (NA-13).** The workspace: `apps/web`, `apps/worker`, `packages/shared`, `e2e`. One Worker with a sign-in directory in D1 and one chapter store per chapter, with its first tables. `pnpm app:setup`, `app:doctor`, `dev`, `seed`, `test`, `lint`, `typecheck`. A sign-in screen with the logo. Demo chapters Alpha and Beta with five people each. Playwright with the fast project and a basic recording project. The five spikes are written as tests that stay in the suite: migrations on wake, a full-text search, a hibernating socket that broadcasts, storage that does not leak between tests, one dev command. Notes go in `docs/spikes/`. If item 1, 3 or 4 fails in practice, I stop and propose the fallback.
 
 **1.2 See the Nucleate look on one page (NA-14).** The tokens from the design guide as CSS variables and Tailwind theme values. Button, card, chip, field, stat, toast, orb, backdrop and empty state, each with all its states. One components page, in local and preview only. Roobert when the font files are present, Arial when not. Keyboard and focus on every control. Checked at 360, 768 and 1440 pixels. The builder looks at it at phone and desktop size before handing over, and the design reviewer looks again.
 

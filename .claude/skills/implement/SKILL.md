@@ -24,7 +24,7 @@ Tell each one the run is **unattended**. What a stage hands over is on the board
 ## Step 0: preflight (once per run)
 1. Check that `implement-story`, `review-pr` and `qa-evidence` exist and can be run, and that the `builder`, `code-reviewer`, `design-reviewer` and `qa` subagents are listed. If one is missing, stop and say which.
 2. Run the backlog check in `reference/handoff-check.md`. A **failure** stops the run: list every failure and change nothing. **Warnings** are listed and the run goes on.
-3. `pnpm doctor` passes and the local app starts. From Epic 1 story 1.1 onward this is a hard requirement; before it exists, say so and go on.
+3. `pnpm app:doctor` passes and the local app starts. From Epic 1 story 1.1 onward this is a hard requirement; before it exists, say so and go on.
 4. Read `docs/STATE.md` and `docs/handoff/questions.md`. If the product owner answered a question or sent a story back, that comes first.
 
 ## Step 1: pick the stories

@@ -29,7 +29,7 @@ The rule from the workshop: a story is proven in a real browser, criterion by cr
 
 ### Criteria that are not about the app
 
-Some criteria are about a terminal or GitHub: `pnpm doctor`, the checks on a pull request, a merge that marks stories Done. A browser cannot film a terminal. For those, the test runs the real command or reads the real state, and shows the real output on a plain evidence page, which is what gets recorded. The assertion is on the real result, never on the page. Where even that is impossible, because only the product owner can do the thing, the evidence is a link to the real thing on GitHub, recorded on the ticket with `--url`.
+Some criteria are about a terminal or GitHub: `pnpm app:doctor`, the checks on a pull request, a merge that marks stories Done. A browser cannot film a terminal. For those, the test runs the real command or reads the real state, and shows the real output on a plain evidence page, which is what gets recorded. The assertion is on the real result, never on the page. Where even that is impossible, because only the product owner can do the thing, the evidence is a link to the real thing on GitHub, recorded on the ticket with `--url`.
 
 ## 3. Demo data
 

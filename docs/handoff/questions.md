@@ -29,7 +29,7 @@ All of these come from reading the whole backlog in Phase 0. None blocks Epic 1 
 **Meanwhile:** A. Replaced in story 2.1. Trivial to change.
 
 ### Q3 · NA-13, NA-15, NA-16, NA-17, NA-79, NA-84 · 2026-11-19
-**Question:** About fifteen criteria are about a terminal or GitHub, not the app: `pnpm doctor`, the checks on a pull request, a merge that marks stories Done. How should they be proven on video?
+**Question:** About fifteen criteria are about a terminal or GitHub, not the app: `pnpm app:doctor`, the checks on a pull request, a merge that marks stories Done. How should they be proven on video?
 **Why it matters:** A browser test cannot film a terminal, and no agent may merge or comment as you.
 **Options:** A the test runs the real command or reads the real state and shows the real output on a plain page, which is filmed; where even that is impossible the evidence is a link to the real thing / B these criteria are proven by a log, without video.
 **Meanwhile:** A. The first real proof that a merge marks stories Done is your merge of Epic 1.

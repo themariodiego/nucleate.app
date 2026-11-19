@@ -1,4 +1,5 @@
-# Names of local settings. `pnpm setup` writes a real .dev.vars with safe local values.
+# Names of local settings. `pnpm app:setup` writes a real .dev.vars with safe local values,
+# next to the Worker's configuration in apps/worker/.
 # Agents cannot read .dev.vars. Never put a real key in this file.
 SESSION_SECRET=
 # outbox (local, tests, preview) or resend

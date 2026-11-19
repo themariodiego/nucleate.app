@@ -2,6 +2,6 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
-    projects: ['apps/worker'],
+    projects: ['apps/worker', { test: { name: 'node', include: ['scripts/**/*.test.mjs'] } }],
   },
 });
