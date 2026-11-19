@@ -1,5 +1,5 @@
 // pnpm app:setup: installs, writes local settings and loads demo data. Safe to run again.
-import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { appOrigin, exampleFile, readSettings, settingsFile } from './lib/local-settings.mjs';
@@ -9,11 +9,14 @@ function step(title, command = '') {
   process.stdout.write(`\n${title}\n`);
   const [file, ...args] = command.split(' ');
   if (!file) return;
-  execFileSync(file, args, {
+  const { error, status } = spawnSync(file, args, {
     cwd: new URL('..', import.meta.url),
     // No input: a step that would stop to ask (Wrangler, before a migration) goes ahead.
     stdio: ['ignore', 'inherit', 'inherit'],
   });
+  if (error)
+    throw new Error(`\`${file}\` could not be started. Is it installed? (${error.message})`);
+  if (status !== 0) throw new Error(`"${title}" failed. Its output above says why.`);
 }
 
 try {
@@ -32,8 +35,11 @@ try {
   step('Loading the demo chapters', 'node scripts/seed.mjs');
 
   process.stdout.write(`\nReady. Start the app with \`pnpm dev\` and open ${appOrigin()}\n`);
-} catch {
-  // The step that failed has already said why, in its own output above.
-  process.stderr.write('\nSetup stopped. `pnpm app:doctor` says what this machine is missing.\n');
+} catch (error) {
+  // A step that ran and failed has said why in its own output. Anything else says it here.
+  process.stderr.write(
+    `\nSetup stopped. ${error instanceof Error ? error.message : String(error)}\n` +
+      'If something is missing on this machine, `pnpm app:doctor` says what and how to fix it.\n',
+  );
   process.exitCode = 1;
 }

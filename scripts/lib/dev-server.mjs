@@ -24,6 +24,9 @@ export async function appAnswers(origin) {
   }
 }
 
+/** `pnpm dev` ended, or took too long, before the app answered. The message holds what it printed. */
+export class DevServerDidNotStart extends Error {}
+
 /**
  * Starts `pnpm dev` and waits until the app answers. `stop` ends it and everything it started.
  * @param {{ cwd?: string, origin?: string }} [checkout] another checkout, and the address it should use
@@ -49,7 +52,7 @@ export async function startDevServer({ cwd = repository, origin = appOrigin() } 
   while (!(await appAnswers(origin))) {
     if (child.exitCode !== null || Date.now() > deadline) {
       await stop();
-      throw new Error(`pnpm dev did not come up at ${origin}.\n${output}`);
+      throw new DevServerDidNotStart(`pnpm dev did not come up at ${origin}.\n${output}`);
     }
     await new Promise((resolve) => setTimeout(resolve, 200));
   }

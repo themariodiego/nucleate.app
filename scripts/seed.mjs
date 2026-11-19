@@ -1,5 +1,5 @@
 // pnpm seed: resets the demo chapters Alpha and Beta.
-import { appAnswers, startDevServer } from './lib/dev-server.mjs';
+import { appAnswers, DevServerDidNotStart, startDevServer } from './lib/dev-server.mjs';
 import { appOrigin, readSettings } from './lib/local-settings.mjs';
 
 const origin = appOrigin();
@@ -9,8 +9,23 @@ if (!token) {
   process.exit(1);
 }
 
+/** Starts the app for the moment. If it does not start, says so in plain words and stops. */
+async function startApp() {
+  try {
+    return await startDevServer();
+  } catch (error) {
+    if (!(error instanceof DevServerDidNotStart)) throw error;
+    process.stderr.write(
+      `The app did not start at ${origin}, so the demo data was not reset.\n` +
+        'Run `pnpm dev` to see why. If another program is using that address, stop it, ' +
+        'or set APP_ORIGIN to a free address.\n',
+    );
+    process.exit(1);
+  }
+}
+
 // The stores belong to the running app. When it is not running, it is started just for this.
-const startedHere = (await appAnswers(origin)) ? undefined : await startDevServer();
+const startedHere = (await appAnswers(origin)) ? undefined : await startApp();
 try {
   const headers = { Authorization: `Bearer ${token}` };
   const response = await fetch(`${origin}/api/demo/reset`, { method: 'POST', headers });
