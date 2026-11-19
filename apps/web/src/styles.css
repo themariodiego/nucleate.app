@@ -1,60 +1,199 @@
 @import 'tailwindcss';
 
 /*
- * The tokens of docs/DESIGN.md, section 3, as far as the sign-in screen needs them. Each is defined
- * once and is both a CSS variable and a Tailwind utility. The default palette, type scale, radii
- * and shadows are switched off, so a component cannot reach past the tokens.
+ * The tokens of docs/DESIGN.md, section 3. Each is defined once and is both a CSS variable and a
+ * Tailwind utility. Tailwind's own theme is switched off as a whole, so a component cannot reach
+ * past the tokens: there is no colour, size, radius or shadow to use but these. `static` keeps
+ * every token in the stylesheet, used by a utility or not, so that all of them are CSS variables.
  */
-@theme {
-  --color-*: initial;
+@theme static {
+  --*: initial;
+
+  /* Colour. */
   --color-canvas: #f9fafc;
   --color-surface: #ffffff;
+  --color-line: #e5e7ea;
   --color-line-strong: #878d9a;
   --color-ink: #000000;
+  --color-ink-hover: #2a2d33;
   --color-ink-soft: #5b616e;
+  --color-accent: #13d6b0;
+  --color-accent-tint: #a6fbe3;
+  --color-accent-ink: #045456;
+  --color-blue: #38c7e8;
+  --color-blue-tint: #aff2fb;
+  --color-blue-ink: #043e66;
+  --color-purple: #918ae1;
+  --color-purple-tint: #e3deff;
+  --color-purple-ink: #463473;
+  --color-yellow: #ffc162;
+  --color-yellow-tint: #ffefc2;
+  --color-yellow-ink: #ec8200;
+  --color-red: #fc827f;
+  --color-red-tint: #ffe4e2;
+  --color-red-ink: #b20237;
 
-  --font-*: initial;
+  /* Type: one family, one weight. Size, line height and tracking travel together. */
   --font-sans: 'Roobert', Arial, Helvetica, sans-serif;
-
-  --text-*: initial;
+  --text-caption: 13px;
+  --text-caption--line-height: 1.2;
   --text-body-sm: 15px;
   --text-body-sm--line-height: 1.2;
   --text-body: 17px;
   --text-body--line-height: 1.2;
+  --text-title-sm: 20px;
+  --text-title-sm--line-height: 1.1;
   --text-title: 24px;
   --text-title--line-height: 1.1;
   --text-title-lg: 32px;
   --text-title-lg--line-height: 1.1;
+  --text-display: 44px;
+  --text-display--line-height: 1;
+  --text-display--letter-spacing: -0.02em;
+  --text-display-lg: 64px;
+  --text-display-lg--line-height: 1;
+  --text-display-lg--letter-spacing: -0.02em;
 
-  --radius-*: initial;
+  /* Space: the steps of the design guide, each named by its pixels. There is no step between them. */
+  --spacing-0: 0px;
+  --spacing-4: 4px;
+  --spacing-8: 8px;
+  --spacing-12: 12px;
+  --spacing-16: 16px;
+  --spacing-24: 24px;
+  --spacing-32: 32px;
+  --spacing-48: 48px;
+  --spacing-64: 64px;
+  --spacing-96: 96px;
+  /* Sizes with a name: the two heights of a control, and the space inside a card (see below). */
+  --spacing-control: 52px;
+  --spacing-control-dense: 44px;
+  --spacing-card: 32px;
+  /* The widest a column gets: a form, a page for reading, the board. */
+  --container-form: 440px;
+  --container-reading: 720px;
+  --container-board: 1120px;
+
+  /* Below `sm` is a phone. From `lg` up a page may use two columns. */
+  --breakpoint-sm: 480px;
+  --breakpoint-lg: 1024px;
+
+  /* Shape. */
   --radius-card: 32px;
   --radius-control: 999px;
   --radius-field: 16px;
-
-  --shadow-*: initial;
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.03), 0 24px 60px rgba(16, 24, 40, 0.06);
 
-  --ease-*: initial;
+  /* Motion. */
   --ease-brand: cubic-bezier(0.2, 0.8, 0.2, 1);
-
-  --transition-duration-*: initial;
   --transition-duration-fast: 150ms;
+  --transition-duration-base: 250ms;
+  --transition-duration-slow: 400ms;
+  --animate-rise: rise 250ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-breathe: breathe 6s ease-in-out infinite;
+  --animate-spin: spin 1s linear infinite;
+
+  /* Things fade and rise 8 pixels as they appear. */
+  @keyframes rise {
+    from {
+      opacity: 0;
+      translate: 0 8px;
+    }
+  }
+  /* The orb breathes: the one thing that loops. */
+  @keyframes breathe {
+    50% {
+      scale: 1.04;
+    }
+  }
+  @keyframes spin {
+    to {
+      rotate: 360deg;
+    }
+  }
+}
+
+/* A press scales a control to 0.98, where motion is welcome. */
+@utility scale-pressed {
+  scale: 0.98;
 }
 
 @layer base {
   /* The canvas is the page itself: the first paint and the edge a phone shows on overscroll. */
   html {
     background-color: var(--color-canvas);
+    /* Room for the focus ring when the keyboard brings something into view at the window's edge. */
+    scroll-padding-block: var(--spacing-32);
   }
 
+  /* Body text of the type scale is where every text starts from. */
+  body {
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+  }
+
+  /* A phone gets the tighter card: a smaller corner and less space inside, at one width. */
   @media (width < 480px) {
     :root {
       --radius-card: 24px;
+      --spacing-card: 20px;
     }
   }
 
   :focus-visible {
     outline: 2px solid var(--color-ink);
     outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /*
+   * The orb: a sphere of three soft lights with fine grain over it. The lights are sized in shares
+   * of the orb's own width, so it is drawn the same at any size. Its colours come from --orb-1 to
+   * --orb-3, which a variant sets from the tokens.
+   */
+  .orb {
+    container-type: inline-size;
+    position: relative;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    overflow: hidden;
+    isolation: isolate;
+    background-color: var(--orb-3);
+  }
+  .orb::before,
+  .orb::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+  .orb::before {
+    background-image:
+      radial-gradient(circle at 32% 28%, var(--color-surface) 0, transparent 22%),
+      radial-gradient(circle at 28% 34%, var(--orb-2) 0, transparent 58%),
+      radial-gradient(circle at 72% 76%, var(--orb-1) 0, transparent 62%);
+    filter: blur(6cqw);
+  }
+  .orb::after {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.5 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+    mix-blend-mode: soft-light;
+  }
+  .orb-focus {
+    --orb-1: var(--color-blue);
+    --orb-2: var(--color-accent-tint);
+    --orb-3: var(--color-accent);
+  }
+  .orb-rank {
+    --orb-1: var(--color-blue-tint);
+    --orb-2: var(--color-purple-tint);
+    --orb-3: var(--color-purple);
+  }
+  .orb-events {
+    --orb-1: var(--color-red-tint);
+    --orb-2: var(--color-yellow-tint);
+    --orb-3: var(--color-yellow);
   }
 }
