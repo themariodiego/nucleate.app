@@ -11,5 +11,9 @@ export const text = {
   },
   toast: {
     undo: 'Undo',
+    // The key that moves the keyboard to Undo: its name as a key press carries it and as a person reads it.
+    key: 'F8',
+    // Read out between the message and Undo: "Task given back. Press F8 for Undo".
+    pressKeyFor: 'Press F8 for',
   },
 } as const;

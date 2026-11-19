@@ -70,21 +70,24 @@ async function openWithClockStopped(page: Page, path: string) {
 
 /**
  * The ring of the design guide on the control that has the keyboard: 2 pixels, whole, and easy to
- * tell from what is behind it. It stands 2 pixels off a control, and inside the edge of one that
- * sits on black. A ring fades in, so this looks until the ring is there.
+ * tell from what is behind it. It stands 2 pixels off a control. On a control that sits on black it
+ * is inside the control's edge, so that all of it is on the black. A ring fades in, so this looks
+ * until the ring is there.
  */
-async function expectRingOn(control: Locator, { offset = '2px' } = {}) {
+async function expectRingOn(control: Locator) {
   await expect(control).toBeFocused();
   await expect(control).toBeInViewport({ ratio: 1 });
   const name = (await control.getAttribute('aria-label')) ?? (await control.innerText());
+  const behind = await backdropOf(control);
+  const onBlack = asRgb(brand.black) === `rgb(${behind.join(', ')})`;
   await expect(async () => {
     const ring = await focusRingOf(control);
     expect(ring, `The focus ring on "${name}"`).toMatchObject({
       line: '2px solid',
-      offset,
+      offset: onBlack ? '-2px' : '2px',
       uncut: true,
     });
-    const against = contrast(ring.colour, await backdropOf(control));
+    const against = contrast(ring.colour, behind);
     expect(against, `Contrast of the focus ring on "${name}"`).toBeGreaterThanOrEqual(3);
   }).toPass({ timeout: 5000 });
 }
@@ -551,7 +554,7 @@ test('AC4: every control is reached with the keyboard, and the focus ring always
     await hold(page);
 
     await page.keyboard.press('F8');
-    await expectRingOn(undo, { offset: '-2px' });
+    await expectRingOn(undo);
     // The ring is inside the pill, with black on both sides of it: no part of it on what is behind.
     const [ringEdge, pillEdge] = await undo.evaluate((button) => {
       let pill = button.parentElement;
@@ -747,55 +750,89 @@ test.describe('The toast and the keyboard', () => {
     page,
   }) => {
     await openWithClockStopped(page, componentsPage);
-    const { undo } = await raiseToastWithUndo(page);
-    // Nothing has the keyboard: the control that raised the toast has left the page, or the press
-    // was a click in a browser that does not move the keyboard to a button.
-    await page.evaluate(() => {
-      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-    });
-    await expect(page.locator('body')).toBeFocused();
-
-    // Tab is the browser's own: it walks the page from its top, and is never sent to the toast.
+    const opener = page.getByRole('button', { name: 'Show a toast with Undo' });
+    const undo = liveToast(page).getByRole('button', { name: 'Undo' });
+    const main = page.getByRole('main');
+    await expect(opener).toBeVisible();
     const [first, second] = await controls(page).all();
     if (!first || !second) throw new Error('The components page has fewer than two controls.');
-    await page.keyboard.press('Tab');
-    await expect(first).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(second).toBeFocused();
 
-    // From Undo, Shift+Tab and Tab move on as they do from any control: the toast is the last
-    // thing on the page.
-    await page.keyboard.press('F8');
-    await expect(undo).toBeFocused();
-    await page.keyboard.press('Shift+Tab');
-    await expect(controls(page).last()).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(undo).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(undo).not.toBeFocused();
-
-    // Four seconds after the keyboard has left it, the toast leaves.
-    await page.clock.fastForward(3900);
-    await expect(undo).toBeVisible();
-    await page.clock.fastForward(200);
-    await expect(undo).toBeHidden();
-
-    // Escape dismisses the toast. The keyboard came from nowhere, so it goes to a place with a
-    // name: the screen's main content, with a ring, and Tab goes on from there.
-    await page.evaluate(() => {
-      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    await test.step('Nothing had the keyboard: Tab walks the page from its top', async () => {
+      // A press that does not move the keyboard: a click in a browser that leaves it where it was.
+      await opener.dispatchEvent('click');
+      await expect(undo).toBeVisible();
+      await expect(page.locator('body')).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(first).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(second).toBeFocused();
     });
-    await page.getByRole('button', { name: 'Show a toast with Undo' }).dispatchEvent('click');
-    await expect(undo).toBeVisible();
-    await page.keyboard.press('F8');
-    await expect(undo).toBeFocused();
-    await page.keyboard.press('Escape');
-    await expect(undo).toBeHidden();
-    const main = page.getByRole('main');
-    await expect(main).toBeFocused();
-    expect(await focusRingOf(main)).toMatchObject({ line: '2px solid', uncut: true });
-    await page.keyboard.press('Tab');
-    await expect(first).toBeFocused();
+
+    await test.step('From Undo, Shift+Tab and Tab move on as from any control', async () => {
+      await page.keyboard.press('F8');
+      await expect(undo).toBeFocused();
+      // The toast is the last thing on the page: the control before it is the last of the screen.
+      await page.keyboard.press('Shift+Tab');
+      await expect(controls(page).last()).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(undo).toBeFocused();
+      // Tab from the last thing on a page goes to the browser's own controls, and once more comes
+      // back to the top of the page.
+      await page.keyboard.press('Tab');
+      await expect(undo).not.toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(first).toBeFocused();
+    });
+
+    await test.step('Four seconds after the keyboard has left it, the toast leaves', async () => {
+      await page.clock.fastForward(3900);
+      await expect(undo).toBeVisible();
+      await page.clock.fastForward(200);
+      await expect(undo).toBeHidden();
+    });
+
+    await test.step('The control that raised it gave the keyboard up: every press still moves it', async () => {
+      await opener.focus();
+      await page.keyboard.press('Enter');
+      await expect(undo).toBeVisible();
+      await opener.evaluate((button: HTMLElement) => {
+        button.blur();
+      });
+      await expect(page.locator('body')).toBeFocused();
+      /** Which element of the page has the keyboard, as its place in the page. */
+      const keyboardAt = () =>
+        page.evaluate(() =>
+          Array.from(document.querySelectorAll('*')).indexOf(
+            document.activeElement ?? document.body,
+          ),
+        );
+      let was = await keyboardAt();
+      for (const key of ['Tab', 'Tab', 'Tab', 'Tab', 'Shift+Tab']) {
+        await page.keyboard.press(key);
+        const is = await keyboardAt();
+        expect(is, `${key} moved the keyboard`).not.toBe(was);
+        was = is;
+      }
+    });
+
+    await test.step('Escape dismisses the toast, and the keyboard goes to a place with a name', async () => {
+      // It came to Undo from nowhere, so it goes to the screen's main content, with a ring, and Tab
+      // goes on from there.
+      await page.evaluate(() => {
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      });
+      await page.keyboard.press('F8');
+      await expect(undo).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(undo).toBeHidden();
+      await expect(main).toBeFocused();
+      // Its ring is inside its own edge: the main content can be as wide as the window.
+      const ring = await focusRingOf(main);
+      expect(ring).toMatchObject({ line: '2px solid', offset: '-2px' });
+      expect(contrast(ring.colour, await backdropOf(main))).toBeGreaterThanOrEqual(3);
+      await page.keyboard.press('Tab');
+      await expect(first).toBeFocused();
+    });
   });
 
   test('A toast with Undo stays while the keyboard is on it, and gives the keyboard back when it leaves', async ({

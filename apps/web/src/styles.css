@@ -90,6 +90,7 @@
   --transition-duration-base: 250ms;
   --transition-duration-slow: 400ms;
   --animate-rise: rise var(--transition-duration-base) var(--ease-brand) both;
+  --animate-leave: leave var(--transition-duration-fast) var(--ease-brand) both;
   --animate-breathe: breathe 6s ease-in-out infinite;
   --animate-spin: spin 1s linear infinite;
 
@@ -98,6 +99,12 @@
     from {
       opacity: 0;
       translate: 0 8px;
+    }
+  }
+  /* And fade as they go. */
+  @keyframes leave {
+    to {
+      opacity: 0;
     }
   }
   /* The orb breathes: the one thing that loops. */
@@ -113,6 +120,9 @@
   }
 }
 
+/* While the keyboard is in use: something on the page shows a focus ring. */
+@custom-variant keyboard (:root:has(:focus-visible) &);
+
 /* A press scales a control to 0.98, where motion is welcome. */
 @utility scale-pressed {
   scale: 0.98;
@@ -122,8 +132,12 @@
   /* The canvas is the page itself: the first paint and the edge a phone shows on overscroll. */
   html {
     background-color: var(--color-canvas);
-    /* Room for the focus ring when the keyboard brings something into view at the window's edge. */
-    scroll-padding-block: var(--spacing-32);
+    /*
+     * What the keyboard brings into view keeps clear of the window's edges: at the top by the room
+     * a focus ring needs, at the bottom by the room a toast takes, so that a toast never comes up
+     * over the control the keyboard is on.
+     */
+    scroll-padding-block: var(--spacing-32) var(--spacing-96);
   }
 
   /* Body text of the type scale is where every text starts from. */
@@ -145,6 +159,11 @@
   :focus-visible {
     outline: 2px solid var(--color-ink);
     outline-offset: 2px;
+  }
+  /* The main content is given the keyboard when the place it should go back to is gone. Its ring
+     is inside its edge, which may be the window's. */
+  main:focus-visible {
+    outline-offset: -2px;
   }
 }
 
