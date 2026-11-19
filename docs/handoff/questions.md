@@ -14,109 +14,13 @@ The product owner answers in this file or in the conversation. An answered quest
 **Meanwhile:** what was built or assumed, and how hard it is to change.
 -->
 
-All of these come from reading the whole backlog in Phase 0. None blocks Epic 1 except where it says so.
-
-### Q1 · NA-13, NA-17, NA-25, NA-39, NA-42, NA-60, NA-67, NA-76, NA-78 · 2026-11-19
-**Question:** These stories cannot be built in 600 changed lines. Do you want to split them, or shall each be built as one ticket in ordered commits?
-**Why it matters:** The size limit is what keeps a review readable. A split is yours to make, because the stories are yours.
-**Options:** A you split them, along the lines in `docs/PLAN.md`, section 7 / B one ticket each, built as ordered commits that the reviewer reads one by one.
-**Meanwhile:** B. Lockfiles and generated files do not count. A story that passes about 900 hand-written lines stops and asks. Easy to change for any story not yet started.
-
-### Q2 · NA-13 · 2026-11-19
-**Question:** Story 1.1 shows the sign-in screen, but signing in by email link is story 2.1. What should the form do in between?
-**Why it matters:** A button that does nothing is a half feature. A button that pretends to send a link would be a lie.
-**Options:** A the screen shows the logo, one line and the form, and says plainly that sign-in links are not switched on yet / B the screen shows only the logo and one line until 2.1.
-**Meanwhile:** A. Replaced in story 2.1. Trivial to change.
-
-### Q3 · NA-13, NA-15, NA-16, NA-17, NA-79, NA-84 · 2026-11-19
-**Question:** About fifteen criteria are about a terminal or GitHub, not the app: `pnpm app:doctor`, the checks on a pull request, a merge that marks stories Done. How should they be proven on video?
-**Why it matters:** A browser test cannot film a terminal, and no agent may merge or comment as you.
-**Options:** A the test runs the real command or reads the real state and shows the real output on a plain page, which is filmed; where even that is impossible the evidence is a link to the real thing / B these criteria are proven by a log, without video.
-**Meanwhile:** A. The first real proof that a merge marks stories Done is your merge of Epic 1.
-
-### Q4 · NA-20 · 2026-11-19
-**Question:** Story 2.2 says a new chapter starts with a welcome playbook, an onboarding checklist and three example tasks. Tasks arrive in Epic 3 and playbooks and onboarding in Epic 5. Is it fine to prove this in steps?
-**Why it matters:** In Epic 2 there is no screen that could show them.
-**Options:** A define the starter content in 2.2, store what exists, and add a test in Epics 3 and 5 that a new chapter shows its part on screen / B hold 2.2 until Epic 5.
-**Meanwhile:** A.
-
-### Q5 · NA-32 · 2026-11-19
-**Question:** Approving a task (3.5) gives XP and puts the result in the feed. XP screens are Epic 8 and the feed is Epic 4. Is a small feed on Home in Epic 3 fine?
-**Why it matters:** Otherwise the criterion cannot be seen in a browser in Epic 3.
-**Options:** A write the XP entry and the feed item in 3.5, show the XP on the task, and show a small real feed on Home that story 4.1 completes / B prove it without a screen until Epic 4.
-**Meanwhile:** A.
-
-### Q6 · NA-30, NA-33, NA-34 · 2026-11-19
-**Question:** Assigning, mentioning and nudging all say someone "is told" or "is notified". Notifications are story 4.4. Is a plain list in Epic 3 fine?
-**Why it matters:** The criteria need something a person can see.
-**Options:** A a plain notifications list arrives in Epic 3, and 4.4 adds the bell, emails, the digest and the settings / B move 4.4 before Epic 3.
-**Meanwhile:** A.
-
-### Q7 · NA-28 · 2026-11-19
-**Question:** Story 3.1 links a playbook to a task. Playbooks are Epic 5.
-**Why it matters:** The link needs something to point at.
-**Options:** A the link field works against the starter playbook from 2.2, and reading comes in Epic 5 / B the link field waits for Epic 5.
-**Meanwhile:** A.
-
-### Q8 · NA-36 · 2026-11-19
-**Question:** The feed (4.1) lists shared sessions and published events, which are made in Epics 7 and 6.
-**Why it matters:** In Epic 4 nothing creates those items.
-**Options:** A the feed shows every kind from the start, proven with demo items, and the stories that create them come later / B those kinds are added to the feed by their own epics.
-**Meanwhile:** A.
-
-### Q9 · NA-55, NA-57 · 2026-11-19
-**Question:** `docs/GAMIFICATION.md` and the stories disagree. It lists six milestones, story 8.3 five (no "first review"). It counts a session of 25 minutes or more toward a streak, 8.3 counts any session. It gives 5 XP for a fast review and 20 XP for a first playbook, which story 8.1 does not mention. Which is right?
-**Why it matters:** These are the rules members will read on "How XP works".
-**Options:** A follow `docs/GAMIFICATION.md` / B follow the stories.
-**Meanwhile:** Nothing built yet. I would choose A. Needed before Epic 8; the 5 XP for a review is needed in Epic 3, where I will follow A.
-
-### Q10 · Epic 6 (NA-45 to NA-50) · 2026-11-19
-**Question:** No criterion covers editing a draft event and publishing it, or creating an event without a proposal. Nothing reaches "upcoming" without that. Where should it go?
-**Why it matters:** Stories 6.1 and 6.4 depend on published events.
-**Options:** A editing and publishing become part of 6.3, and a lead can create a draft directly / B you add a story.
-**Meanwhile:** Nothing built yet. I would choose A. Needed before Epic 6.
+These wait for the product owner. Each is asked in the conversation, as options to click, when its epic comes near: Q11 before Epic 6, and Q18, Q20 and Q22 before Epic 12. Q19 needs an answer from HQ. None blocks the build today.
 
 ### Q11 · NA-47 · 2026-11-19
 **Question:** A budget above "the chapter's limit" needs a second lead. No story sets that limit, and budgets need a currency. What are they?
 **Why it matters:** Without a limit the rule cannot work, and a chapter with one lead can never pass it.
 **Options:** A both become chapter settings, starting with Danish kroner and a limit you name / B a fixed limit in the code.
 **Meanwhile:** Nothing built yet. I would choose A. Needed before Epic 6.
-
-### Q12 · NA-31 · 2026-11-19
-**Question:** "I can see who will review it." Who reviews a task?
-**Why it matters:** It decides whose queue the work lands in.
-**Options:** A the team's coordinator; the person who published the task if there is no coordinator or the coordinator did the work; otherwise any lead / B any lead or coordinator, first come.
-**Meanwhile:** Nothing built yet. I would choose A. Needed in Epic 3.
-
-### Q13 · NA-25 · 2026-11-19
-**Question:** Story 2.7 names seven places. Where do People, Teams, Settings and the leads' pages live?
-**Why it matters:** They need a home that does not crowd the rail.
-**Options:** A behind the avatar on a computer and in the More sheet on a phone / B an eighth place called Chapter.
-**Meanwhile:** Nothing built yet. I would choose A. Needed in Epic 2.
-
-### Q14 · NA-67 · 2026-11-19
-**Question:** "Members outside the partnerships team cannot open Partners." Teams are made by each chapter. Which team is it?
-**Why it matters:** Partner contacts are personal data.
-**Options:** A a lead chooses which team may open Partners; until then, leads only / B a team named exactly "Partnerships".
-**Meanwhile:** Nothing built yet. I would choose A. Needed in Epic 10.
-
-### Q15 · NA-67, NA-73 · 2026-11-19
-**Question:** "A spreadsheet file." Is CSV enough?
-**Why it matters:** Reading Excel files needs a large library.
-**Options:** A CSV, which Airtable, Google Sheets and Excel all export / B CSV and Excel.
-**Meanwhile:** Nothing built yet. I would choose A.
-
-### Q16 · NA-44 · 2026-11-19
-**Question:** A lead can change the onboarding steps (5.4), and steps tick themselves (5.3). A step a lead invents cannot tick itself.
-**Why it matters:** It decides how a custom step is finished.
-**Options:** A the built-in steps tick themselves and the member ticks custom ones by hand / B leads can only reorder and remove the built-in steps.
-**Meanwhile:** Nothing built yet. I would choose A.
-
-### Q17 · NA-70, NA-71 · 2026-11-19
-**Question:** "Claude does it only when I agree" is Claude's own setting; a member can choose "Always allow". And only a link that opens the Claude desktop app with a prompt is documented, not one for the web. How strict should the app be?
-**Why it matters:** The app cannot promise what Claude controls.
-**Options:** A mark tools as read-only or not, which sets Claude's default, and say honestly on the consent screen that Claude asks / B the app itself insists on a second step for claim, comment and submit.
-**Meanwhile:** Nothing built yet. Needed in Epic 11. For the button I would copy the prompt and open Claude, and use the desktop link where it works.
 
 ### Q18 · NA-75 · 2026-11-19
 **Question:** Install on Windows, Mac, Android and iPhone can be proven here only in Chromium. Are the four real devices part of your walk-through?
@@ -136,65 +40,11 @@ All of these come from reading the whole backlog in Phase 0. None blocks Epic 1 
 **Options:** A you, once, in Epic 12 / B only the shared path is tested.
 **Meanwhile:** Nothing built yet.
 
-### Q21 · NA-17, NA-84 · 2026-11-19
-**Question:** The note in story 1.5 says `staging.nucleate.app` and story 12.10 says "the staging site". The address is now `dk.nucleate.app`.
-**Why it matters:** Only the wording of two stories.
-**Options:** A read "staging" as the preview at `dk.nucleate.app` / B you edit the two stories.
-**Meanwhile:** A.
-
 ### Q22 · Epic 12 · 2026-11-19
 **Question:** `dk.nucleate.app` is the preview for now, with demo data. Which address do real members use in the pilot?
 **Why it matters:** If it is `dk.nucleate.app`, the preview moves and the connector is added again. A Cloudflare token cannot be limited to one Worker, so preview and production under one domain share an account.
 **Options:** A `dk.nucleate.app` for the pilot, and the preview moves to another address / B `nucleate.app` for real members, and `dk` stays the preview.
 **Meanwhile:** Nothing depends on it before Epic 12.
-
-### Q23 · NA-13 · 2026-11-19
-**Question:** Story 1.1 names `pnpm setup` and `pnpm doctor`. Both are pnpm's own built-in commands, so a project script with either name never runs: `pnpm setup` changes the person's shell settings instead, and `pnpm doctor` checks pnpm itself. What should the two commands be called?
-**Why it matters:** "One command to run the app" must not do something else when typed as written.
-**Options:** A `pnpm app:setup` and `pnpm app:doctor`, which cannot collide / B keep the names and type `pnpm run setup` and `pnpm run doctor`, with the risk that someone leaves out `run`.
-**Meanwhile:** A. The tests for criteria 1 and 2 of story 1.1 use those names, and every document that names the commands is updated. Renaming later is a one-line change and a search.
-
-### Q24 · NA-13 · 2026-11-19
-**Question:** Story 1.1 passed the 900 hand-written lines of Q1 after four of its six parts: 1,123 lines so far (1,097 of code, configuration and tests, 26 of documents). Built and pushed on `story/na-13`: the workspace, the Worker with its stores and demo data, the sign-in screen, and the commands. Not built: the browser tests that prove its four criteria (about 300 lines), and the hot-reload test and the five spike notes (about 140 lines). How should the rest be cut?
-**Why it matters:** The story cannot reach review without its browser tests, and with them it is about 1,400 lines, or about 1,550 with everything.
-**Options:** A one ticket: NA-13 gets both remaining parts and is reviewed commit by commit at about 1,550 lines / B NA-13 gets only the browser tests and their two commands and goes to review at about 1,400 lines, and a new small story takes the hot-reload test and the spike notes / C you cut it differently.
-**Meanwhile:** The builder stopped, as Q1 says, with nothing half-built, and recommended B. The orchestrator then chose A, trimmed, so that the build does not wait: a new story is the product owner's to add, and every later story stands on this one. NA-13 stays one ticket. It gets the browser tests and the spike notes, which are documents. The permanent hot-reload test is dropped: hot reload is a convenience of the tool, not behaviour of the app, and a test that edits source files in a fresh clone would slow every later round. It is proven once by hand, and the spike note says exactly how. The story goes to review at about 1,400 lines, read commit by commit. If you prefer B, say so and the notes move to a story you add.
-
-### Q25 · NA-13, NA-14 · 2026-11-19
-**Question:** The design guide gives a field a grey border (`--line`, `#E5E7EA`) on a white card. That is 1.2 to 1. WCAG 2.2 AA, which the same guide calls the floor, asks 3 to 1 for the edge that shows where a field is. Which wins?
-**Why it matters:** The sign-in screen has the first field. Story 1.2 builds the field everyone else uses.
-**Options:** A keep the grey border, since the label above and the field's size also show where it is / B a darker border for fields, as a new token.
-**Meanwhile:** B, chosen by the orchestrator. Accessibility is a must-have for every story (NF3), and decision G4 already puts contrast above the look of the references. Fields get a new token, `--line-strong` (`#878D9A`, 3.3 to 1 on white and 3.2 to 1 on the canvas). Cards, dividers and quiet fills keep `--line`. `docs/DESIGN.md` says so in sections 3, 4 and 9. One token to change if you prefer A; you will see the field on the components page in story 1.2.
-
-### Q26 · NA-13, NA-17 · 2026-11-19
-**Question:** Three demo routes touch chapter data without a membership check. `POST /api/demo/reset` wipes the directory and loads Alpha and Beta again, and reaches both chapters' stores in one request. `GET /api/demo/chapters` lists the chapters from the directory. `GET /api/demo/chapters/:slug/roster` reads one chapter's people. Rule 1 of `CLAUDE.md` says "each chapter on its own" never has an exception, and this is one. Should these routes exist at all in a production build, and how may the preview use them from story 1.5?
-**Why it matters:** The reset deletes every user, chapter and membership in the directory. Where real chapters live, one setting and one token would be all that stands in front of it. And story 1.5 puts the reset on a public address, because the preview's demo data is reset on each deploy.
-**Options:** A the routes stay in the one Worker for every environment and are guarded when a request arrives: the environment must be on a list (`local` today, `preview` from story 1.5) and the caller must send the seed token. Production carries the code and answers 404 / B the routes are left out of the production build, so the code that walks over chapters does not exist where real chapters are. Local and preview builds keep them, guarded as in A. This costs a build switch and a check that the production bundle does not contain them / C no such routes anywhere. Not possible today: a chapter's store can only be reached from inside the Worker, so demo data cannot be loaded from outside it.
-**Meanwhile:** A, for `local` only. The guard: 404 unless `ENVIRONMENT` is `local` and a seed token is set, 401 unless the caller sends that token. Worker tests prove this for all three routes (`apps/worker/src/demo/demo.test.ts`). The roster read reaches one chapter per request, and a test counts the stores it reaches, so the reset is the only code that reaches more than one. `docs/ARCHITECTURE.md`, section 4, names the exception and its conditions. Rule 1 of `CLAUDE.md` is unchanged, because its wording is yours. I would choose B before any real chapter exists (Epic 12): then the rule has no exception in production. The routes are one module mounted in one line, so moving from A to B is small. Story 1.5 has to decide four things: whether `preview` joins the list of A or gets the build switch of B; how the seed token becomes a real secret, set in Cloudflare and never in the repository, since the preview's address is public; whether the preview needs the two read routes at all, or only the reset; and how it is proven that production answers 404 or does not contain the routes. The demo sign-in helper of story 1.3 exists "only in local and preview builds" too, and should get the same answer. Two more points for story 1.5, from the second review: `apps/worker/wrangler.jsonc` says `ENVIRONMENT` is `local` at the top level, which is what a deploy without an environment would ship, so once any deploy target exists `local` must come from somewhere a deploy cannot carry, with a test; and a Playwright trace kept on failure records the seed token the spec sends, which matters once CI uploads traces and the preview has a real token.
-
-### Q27 · NA-14 · 2026-11-19
-**Question:** The design guide says the dark partner of each brand colour is for text on its light tint. For yellow that does not hold: the dark yellow (`#EC8200`) reaches 2.7 to 1 on white and 2.4 to 1 on the light yellow. WCAG asks 4.5 to 1 for text and 3 to 1 for large text. The other four dark partners reach 5.9 to 1 or more. What should yellow text be?
-**Why it matters:** Events are yellow in the guide (the events orb). The first screen that wants a yellow word or a yellow figure on a light background has no colour that can be read.
-**Options:** A yellow is never text on a light background: it is a fill with black text on it (black on yellow is 13 to 1) / B a darker yellow for text, as a new token, for example `#8F4F00`, which reaches 5.6 to 1 on the tint / C ask the brand team for one.
-**Meanwhile:** A. The token keeps the brand's value, the guide says in sections 3 and 8 that it is not for text on light, and the big numbers have no yellow tone. The components page shows the swatch.
-
-### Q28 · NA-14 · 2026-11-19
-**Question:** Three things in the look were added to make every state of a control visible and readable. They are small, and they are yours to judge on the components page. (1) Secondary buttons and chips get the darker border of fields (`--line-strong`), where the guide says "a grey border" and "a white pill": on a white card the brand grey is 1.2 to 1 and a white pill has no edge at all. This extends the choice of Q25. (2) One new grey, `--ink-hover` (`#2A2D33`), for a black button or a selected chip under the pointer: black has nowhere darker to go. (3) Undo in a toast is written in the brand green on black (11 to 1), and the toast has a thin white line around it so that it keeps its shape over a black button. Do you want them?
-**Why it matters:** Every later screen is built from these components, so the borders and the hover colour will be everywhere.
-**Options:** A keep all three / B the brand grey for the borders of buttons and chips, as Q25's option A would also do for fields, accepting 1.2 to 1 / C other values, which are one token each.
-**Meanwhile:** A. `docs/DESIGN.md`, sections 3, 4, 8 and 9, says so. Each is one line in `apps/web/src/styles.css` or one class in a component.
-
-### Q29 · NA-14, NA-17 · 2026-11-19
-**Question:** The components page must not be reachable in production. It is now left out when the web app is built, by a switch that is on only for the local app and for a build whose environment is named `preview`. Should the demo routes and the demo sign-in helper of Q26 follow the same switch?
-**Why it matters:** Q26 asks whether code meant for local and preview should exist in a production build at all. For the web app there is now one way to leave such code out, with a check that proves it. Two ways of doing the same thing would be a fault.
-**Options:** A yes: one switch, one meaning ("local and preview only"), used by the web app and, in story 1.5, by the Worker's demo module / B no: the Worker keeps guarding when a request arrives, as today.
-**Meanwhile:** The switch covers the components page only (`scripts/lib/build-switches.mjs`, `docs/ARCHITECTURE.md`, section 11). It fails closed: a build that names no environment, or any environment but `preview`, has no page, and `pnpm check` proves that for the plain build. Story 1.5 must name its environment `preview` or change the switch, and decide A or B together with Q26.
-
-### Q30 · NA-14 · 2026-11-19
-**Question:** When Roobert's licence is settled, a person puts one file in the repository's folder on the machine that builds the app: `brand/nucleate/fonts/Roobert-Regular.woff2`. The app then carries it. Two things could not be settled without the real file: whether the name and format are the ones Displaay delivers, and how text should behave while the font is still arriving.
-**Why it matters:** While the font loads, text is shown in Arial and then changes to Roobert, which keeps it readable at once but can move lines a little. The other way, text stays invisible until the font is there. Which is better depends on how different Roobert's widths are from Arial's, and on the budget for layout shift (under 0.05).
-**Options:** A as built: Arial first, then Roobert / B hold the text back for the font, up to three seconds / C decide with the real file, by measuring.
-**Meanwhile:** A, which is one word in `apps/web/src/brand-font.ts`. The test for the font criterion uses an openly licensed font under Roobert's file name in a clone that is thrown away, so it proves the mechanism and not how Roobert itself looks. Note that the preview and production builds are made by the session or by CI, so the file also has to reach those machines without entering the repository: that is for story 1.5 and the licence to settle.
 
 ## Answered
 
@@ -213,3 +63,184 @@ All of these come from reading the whole backlog in Phase 0. None blocks Epic 1 
 ### A4 · NA-38, NA-40 and others · 2026-11-19
 **Question:** How to handle stories that need things from later epics?
 **Answer:** "Small slices, two built later." Small real slices where needed (Q4 to Q8 above say which). 4.3 is built after Epic 8 and 4.5 after Epic 6. They keep their numbers, and Epic 4 is accepted without them. The orchestrator also builds 2.7 straight after 2.1, and 2.6 before 2.5.
+
+### A5 · every epic · 2026-11-19
+**Question:** The product owner wrote "remember to merge to main as you go along". The rules say only a person merges an epic's pull request, because that merge is the acceptance. How should epics reach `main`?
+**Answer:** "I tap Merge myself." Nothing changes. The session merges each story into its epic branch. The product owner merges each epic's pull request after trying the preview and watching the videos. The next epic builds on the unmerged branch, so nothing waits.
+
+### A6 · NA-55, NA-57 (was Q9) · 2026-11-19
+**Question:** `docs/GAMIFICATION.md` and the stories disagree on the milestones, on which sessions count toward a streak, and on XP for a fast review and a first playbook. Which is right?
+**Answer:** "Follow the XP guide." Six milestones, with "first review". Only a focus session of 25 minutes or more counts toward a streak. A fast review earns 5 XP and a first playbook 20 XP. The 5 XP for a review is built in Epic 3.
+
+### A7 · NA-31 (was Q12) · 2026-11-19
+**Question:** "I can see who will review it." Who reviews a task?
+**Answer:** "The team's coordinator." If the team has no coordinator, or the coordinator did the work, it is the person who published the task. Failing that, any lead. Every task shows one name.
+
+### A8 · every epic · 2026-11-19
+**Question:** How should questions reach the product owner?
+**Answer:** "Give me all the questions as options I can choose from by clicking, with your recommended option on top. If it's minor, I trust your judgement and you don't need to ask." So a question is asked, as options in the conversation, when it changes what members see or do in a way that is costly to undo, when it costs the product owner time or money, or when only he or HQ can know the answer. Everything else the orchestrator settles and lists below.
+
+## Settled by the orchestrator
+
+Minor questions, settled under A8. Each keeps its full text, because the builders of later stories read it. The product owner reopens any of them by saying so.
+
+### Q1 · NA-13, NA-17, NA-25, NA-39, NA-42, NA-60, NA-67, NA-76, NA-78 · 2026-11-19
+**Question:** These stories cannot be built in 600 changed lines. Do you want to split them, or shall each be built as one ticket in ordered commits?
+**Why it matters:** The size limit is what keeps a review readable. A split is yours to make, because the stories are yours.
+**Options:** A you split them, along the lines in `docs/PLAN.md`, section 7 / B one ticket each, built as ordered commits that the reviewer reads one by one.
+**Meanwhile:** B. Lockfiles and generated files do not count. A story that passes about 900 hand-written lines stops and asks. Easy to change for any story not yet started.
+**Settled:** B. One ticket each, in ordered commits that are read one by one. A builder no longer stops for size: it gives the line count at hand-over, and scope that the criteria do not name is cut first.
+
+### Q2 · NA-13 · 2026-11-19
+**Question:** Story 1.1 shows the sign-in screen, but signing in by email link is story 2.1. What should the form do in between?
+**Why it matters:** A button that does nothing is a half feature. A button that pretends to send a link would be a lie.
+**Options:** A the screen shows the logo, one line and the form, and says plainly that sign-in links are not switched on yet / B the screen shows only the logo and one line until 2.1.
+**Meanwhile:** A. Replaced in story 2.1. Trivial to change.
+**Settled:** A. Replaced in story 2.1.
+
+### Q3 · NA-13, NA-15, NA-16, NA-17, NA-79, NA-84 · 2026-11-19
+**Question:** About fifteen criteria are about a terminal or GitHub, not the app: `pnpm app:doctor`, the checks on a pull request, a merge that marks stories Done. How should they be proven on video?
+**Why it matters:** A browser test cannot film a terminal, and no agent may merge or comment as you.
+**Options:** A the test runs the real command or reads the real state and shows the real output on a plain page, which is filmed; where even that is impossible the evidence is a link to the real thing / B these criteria are proven by a log, without video.
+**Meanwhile:** A. The first real proof that a merge marks stories Done is your merge of Epic 1.
+**Settled:** A.
+
+### Q4 · NA-20 · 2026-11-19
+**Question:** Story 2.2 says a new chapter starts with a welcome playbook, an onboarding checklist and three example tasks. Tasks arrive in Epic 3 and playbooks and onboarding in Epic 5. Is it fine to prove this in steps?
+**Why it matters:** In Epic 2 there is no screen that could show them.
+**Options:** A define the starter content in 2.2, store what exists, and add a test in Epics 3 and 5 that a new chapter shows its part on screen / B hold 2.2 until Epic 5.
+**Meanwhile:** A.
+**Settled:** A, as A4 already says.
+
+### Q5 · NA-32 · 2026-11-19
+**Question:** Approving a task (3.5) gives XP and puts the result in the feed. XP screens are Epic 8 and the feed is Epic 4. Is a small feed on Home in Epic 3 fine?
+**Why it matters:** Otherwise the criterion cannot be seen in a browser in Epic 3.
+**Options:** A write the XP entry and the feed item in 3.5, show the XP on the task, and show a small real feed on Home that story 4.1 completes / B prove it without a screen until Epic 4.
+**Meanwhile:** A.
+**Settled:** A, as A4 already says.
+
+### Q6 · NA-30, NA-33, NA-34 · 2026-11-19
+**Question:** Assigning, mentioning and nudging all say someone "is told" or "is notified". Notifications are story 4.4. Is a plain list in Epic 3 fine?
+**Why it matters:** The criteria need something a person can see.
+**Options:** A a plain notifications list arrives in Epic 3, and 4.4 adds the bell, emails, the digest and the settings / B move 4.4 before Epic 3.
+**Meanwhile:** A.
+**Settled:** A, as A4 already says.
+
+### Q7 · NA-28 · 2026-11-19
+**Question:** Story 3.1 links a playbook to a task. Playbooks are Epic 5.
+**Why it matters:** The link needs something to point at.
+**Options:** A the link field works against the starter playbook from 2.2, and reading comes in Epic 5 / B the link field waits for Epic 5.
+**Meanwhile:** A.
+**Settled:** A, as A4 already says.
+
+### Q8 · NA-36 · 2026-11-19
+**Question:** The feed (4.1) lists shared sessions and published events, which are made in Epics 7 and 6.
+**Why it matters:** In Epic 4 nothing creates those items.
+**Options:** A the feed shows every kind from the start, proven with demo items, and the stories that create them come later / B those kinds are added to the feed by their own epics.
+**Meanwhile:** A.
+**Settled:** A, as A4 already says.
+
+### Q10 · Epic 6 (NA-45 to NA-50) · 2026-11-19
+**Question:** No criterion covers editing a draft event and publishing it, or creating an event without a proposal. Nothing reaches "upcoming" without that. Where should it go?
+**Why it matters:** Stories 6.1 and 6.4 depend on published events.
+**Options:** A editing and publishing become part of 6.3, and a lead can create a draft directly / B you add a story.
+**Meanwhile:** Nothing built yet. I would choose A. Needed before Epic 6.
+**Settled:** A. Editing and publishing are part of 6.3, and a lead can create a draft directly.
+
+### Q13 · NA-25 · 2026-11-19
+**Question:** Story 2.7 names seven places. Where do People, Teams, Settings and the leads' pages live?
+**Why it matters:** They need a home that does not crowd the rail.
+**Options:** A behind the avatar on a computer and in the More sheet on a phone / B an eighth place called Chapter.
+**Meanwhile:** Nothing built yet. I would choose A. Needed in Epic 2.
+**Settled:** A.
+
+### Q14 · NA-67 · 2026-11-19
+**Question:** "Members outside the partnerships team cannot open Partners." Teams are made by each chapter. Which team is it?
+**Why it matters:** Partner contacts are personal data.
+**Options:** A a lead chooses which team may open Partners; until then, leads only / B a team named exactly "Partnerships".
+**Meanwhile:** Nothing built yet. I would choose A. Needed in Epic 10.
+**Settled:** A. Until a lead has chosen a team, only leads open Partners.
+
+### Q15 · NA-67, NA-73 · 2026-11-19
+**Question:** "A spreadsheet file." Is CSV enough?
+**Why it matters:** Reading Excel files needs a large library.
+**Options:** A CSV, which Airtable, Google Sheets and Excel all export / B CSV and Excel.
+**Meanwhile:** Nothing built yet. I would choose A.
+**Settled:** A. CSV only.
+
+### Q16 · NA-44 · 2026-11-19
+**Question:** A lead can change the onboarding steps (5.4), and steps tick themselves (5.3). A step a lead invents cannot tick itself.
+**Why it matters:** It decides how a custom step is finished.
+**Options:** A the built-in steps tick themselves and the member ticks custom ones by hand / B leads can only reorder and remove the built-in steps.
+**Meanwhile:** Nothing built yet. I would choose A.
+**Settled:** A.
+
+### Q17 · NA-70, NA-71 · 2026-11-19
+**Question:** "Claude does it only when I agree" is Claude's own setting; a member can choose "Always allow". And only a link that opens the Claude desktop app with a prompt is documented, not one for the web. How strict should the app be?
+**Why it matters:** The app cannot promise what Claude controls.
+**Options:** A mark tools as read-only or not, which sets Claude's default, and say honestly on the consent screen that Claude asks / B the app itself insists on a second step for claim, comment and submit.
+**Meanwhile:** Nothing built yet. Needed in Epic 11. For the button I would copy the prompt and open Claude, and use the desktop link where it works.
+**Settled:** A. The button copies the prompt and opens Claude, and uses the desktop link where it works.
+
+### Q21 · NA-17, NA-84 · 2026-11-19
+**Question:** The note in story 1.5 says `staging.nucleate.app` and story 12.10 says "the staging site". The address is now `dk.nucleate.app`.
+**Why it matters:** Only the wording of two stories.
+**Options:** A read "staging" as the preview at `dk.nucleate.app` / B you edit the two stories.
+**Meanwhile:** A.
+**Settled:** A.
+
+### Q23 · NA-13 · 2026-11-19
+**Question:** Story 1.1 names `pnpm setup` and `pnpm doctor`. Both are pnpm's own built-in commands, so a project script with either name never runs: `pnpm setup` changes the person's shell settings instead, and `pnpm doctor` checks pnpm itself. What should the two commands be called?
+**Why it matters:** "One command to run the app" must not do something else when typed as written.
+**Options:** A `pnpm app:setup` and `pnpm app:doctor`, which cannot collide / B keep the names and type `pnpm run setup` and `pnpm run doctor`, with the risk that someone leaves out `run`.
+**Meanwhile:** A. The tests for criteria 1 and 2 of story 1.1 use those names, and every document that names the commands is updated. Renaming later is a one-line change and a search.
+**Settled:** A. `pnpm app:setup` and `pnpm app:doctor`.
+
+### Q24 · NA-13 · 2026-11-19
+**Question:** Story 1.1 passed the 900 hand-written lines of Q1 after four of its six parts: 1,123 lines so far (1,097 of code, configuration and tests, 26 of documents). Built and pushed on `story/na-13`: the workspace, the Worker with its stores and demo data, the sign-in screen, and the commands. Not built: the browser tests that prove its four criteria (about 300 lines), and the hot-reload test and the five spike notes (about 140 lines). How should the rest be cut?
+**Why it matters:** The story cannot reach review without its browser tests, and with them it is about 1,400 lines, or about 1,550 with everything.
+**Options:** A one ticket: NA-13 gets both remaining parts and is reviewed commit by commit at about 1,550 lines / B NA-13 gets only the browser tests and their two commands and goes to review at about 1,400 lines, and a new small story takes the hot-reload test and the spike notes / C you cut it differently.
+**Meanwhile:** The builder stopped, as Q1 says, with nothing half-built, and recommended B. The orchestrator then chose A, trimmed, so that the build does not wait: a new story is the product owner's to add, and every later story stands on this one. NA-13 stays one ticket. It gets the browser tests and the spike notes, which are documents. The permanent hot-reload test is dropped: hot reload is a convenience of the tool, not behaviour of the app, and a test that edits source files in a fresh clone would slow every later round. It is proven once by hand, and the spike note says exactly how. The story goes to review at about 1,400 lines, read commit by commit. If you prefer B, say so and the notes move to a story you add.
+**Settled:** A, trimmed, as described. Story 1.1 is In Acceptance.
+
+### Q25 · NA-13, NA-14 · 2026-11-19
+**Question:** The design guide gives a field a grey border (`--line`, `#E5E7EA`) on a white card. That is 1.2 to 1. WCAG 2.2 AA, which the same guide calls the floor, asks 3 to 1 for the edge that shows where a field is. Which wins?
+**Why it matters:** The sign-in screen has the first field. Story 1.2 builds the field everyone else uses.
+**Options:** A keep the grey border, since the label above and the field's size also show where it is / B a darker border for fields, as a new token.
+**Meanwhile:** B, chosen by the orchestrator. Accessibility is a must-have for every story (NF3), and decision G4 already puts contrast above the look of the references. Fields get a new token, `--line-strong` (`#878D9A`, 3.3 to 1 on white and 3.2 to 1 on the canvas). Cards, dividers and quiet fills keep `--line`. `docs/DESIGN.md` says so in sections 3, 4 and 9. One token to change if you prefer A; you will see the field on the components page in story 1.2.
+**Settled:** B. Accessibility is a requirement of every story (NF3). The field is on the components page for the product owner to see.
+
+### Q26 · NA-13, NA-17 · 2026-11-19
+**Question:** Three demo routes touch chapter data without a membership check. `POST /api/demo/reset` wipes the directory and loads Alpha and Beta again, and reaches both chapters' stores in one request. `GET /api/demo/chapters` lists the chapters from the directory. `GET /api/demo/chapters/:slug/roster` reads one chapter's people. Rule 1 of `CLAUDE.md` says "each chapter on its own" never has an exception, and this is one. Should these routes exist at all in a production build, and how may the preview use them from story 1.5?
+**Why it matters:** The reset deletes every user, chapter and membership in the directory. Where real chapters live, one setting and one token would be all that stands in front of it. And story 1.5 puts the reset on a public address, because the preview's demo data is reset on each deploy.
+**Options:** A the routes stay in the one Worker for every environment and are guarded when a request arrives: the environment must be on a list (`local` today, `preview` from story 1.5) and the caller must send the seed token. Production carries the code and answers 404 / B the routes are left out of the production build, so the code that walks over chapters does not exist where real chapters are. Local and preview builds keep them, guarded as in A. This costs a build switch and a check that the production bundle does not contain them / C no such routes anywhere. Not possible today: a chapter's store can only be reached from inside the Worker, so demo data cannot be loaded from outside it.
+**Meanwhile:** A, for `local` only. The guard: 404 unless `ENVIRONMENT` is `local` and a seed token is set, 401 unless the caller sends that token. Worker tests prove this for all three routes (`apps/worker/src/demo/demo.test.ts`). The roster read reaches one chapter per request, and a test counts the stores it reaches, so the reset is the only code that reaches more than one. `docs/ARCHITECTURE.md`, section 4, names the exception and its conditions. Rule 1 of `CLAUDE.md` is unchanged, because its wording is yours. I would choose B before any real chapter exists (Epic 12): then the rule has no exception in production. The routes are one module mounted in one line, so moving from A to B is small. Story 1.5 has to decide four things: whether `preview` joins the list of A or gets the build switch of B; how the seed token becomes a real secret, set in Cloudflare and never in the repository, since the preview's address is public; whether the preview needs the two read routes at all, or only the reset; and how it is proven that production answers 404 or does not contain the routes. The demo sign-in helper of story 1.3 exists "only in local and preview builds" too, and should get the same answer. Two more points for story 1.5, from the second review: `apps/worker/wrangler.jsonc` says `ENVIRONMENT` is `local` at the top level, which is what a deploy without an environment would ship, so once any deploy target exists `local` must come from somewhere a deploy cannot carry, with a test; and a Playwright trace kept on failure records the seed token the spec sends, which matters once CI uploads traces and the preview has a real token.
+**Settled:** B, together with Q29: the demo routes are left out of the production build, so in production rule 1 has no exception. Local and preview builds keep them, guarded by the environment and the seed token. Story 1.5 builds this and settles the four points and the two notes above.
+
+### Q27 · NA-14 · 2026-11-19
+**Question:** The design guide says the dark partner of each brand colour is for text on its light tint. For yellow that does not hold: the dark yellow (`#EC8200`) reaches 2.7 to 1 on white and 2.4 to 1 on the light yellow. WCAG asks 4.5 to 1 for text and 3 to 1 for large text. The other four dark partners reach 5.9 to 1 or more. What should yellow text be?
+**Why it matters:** Events are yellow in the guide (the events orb). The first screen that wants a yellow word or a yellow figure on a light background has no colour that can be read.
+**Options:** A yellow is never text on a light background: it is a fill with black text on it (black on yellow is 13 to 1) / B a darker yellow for text, as a new token, for example `#8F4F00`, which reaches 5.6 to 1 on the tint / C ask the brand team for one.
+**Meanwhile:** A. The token keeps the brand's value, the guide says in sections 3 and 8 that it is not for text on light, and the big numbers have no yellow tone. The components page shows the swatch.
+**Settled:** A. Yellow is a fill with black text on it, never text on a light background. Asking the brand team for a text yellow stays open to the product owner.
+
+### Q28 · NA-14 · 2026-11-19
+**Question:** Three things in the look were added to make every state of a control visible and readable. They are small, and they are yours to judge on the components page. (1) Secondary buttons and chips get the darker border of fields (`--line-strong`), where the guide says "a grey border" and "a white pill": on a white card the brand grey is 1.2 to 1 and a white pill has no edge at all. This extends the choice of Q25. (2) One new grey, `--ink-hover` (`#2A2D33`), for a black button or a selected chip under the pointer: black has nowhere darker to go. (3) Undo in a toast is written in the brand green on black (11 to 1), and the toast has a thin white line around it so that it keeps its shape over a black button. Do you want them?
+**Why it matters:** Every later screen is built from these components, so the borders and the hover colour will be everywhere.
+**Options:** A keep all three / B the brand grey for the borders of buttons and chips, as Q25's option A would also do for fields, accepting 1.2 to 1 / C other values, which are one token each.
+**Meanwhile:** A. `docs/DESIGN.md`, sections 3, 4, 8 and 9, says so. Each is one line in `apps/web/src/styles.css` or one class in a component.
+**Settled:** A. All three are on the components page for the product owner to see.
+
+### Q29 · NA-14, NA-17 · 2026-11-19
+**Question:** The components page must not be reachable in production. It is now left out when the web app is built, by a switch that is on only for the local app and for a build whose environment is named `preview`. Should the demo routes and the demo sign-in helper of Q26 follow the same switch?
+**Why it matters:** Q26 asks whether code meant for local and preview should exist in a production build at all. For the web app there is now one way to leave such code out, with a check that proves it. Two ways of doing the same thing would be a fault.
+**Options:** A yes: one switch, one meaning ("local and preview only"), used by the web app and, in story 1.5, by the Worker's demo module / B no: the Worker keeps guarding when a request arrives, as today.
+**Meanwhile:** The switch covers the components page only (`scripts/lib/build-switches.mjs`, `docs/ARCHITECTURE.md`, section 11). It fails closed: a build that names no environment, or any environment but `preview`, has no page, and `pnpm check` proves that for the plain build. Story 1.5 must name its environment `preview` or change the switch, and decide A or B together with Q26.
+**Settled:** A. One switch with one meaning, "local and preview only", for the web app and, from story 1.5, for the demo module of the Worker.
+
+### Q30 · NA-14 · 2026-11-19
+**Question:** When Roobert's licence is settled, a person puts one file in the repository's folder on the machine that builds the app: `brand/nucleate/fonts/Roobert-Regular.woff2`. The app then carries it. Two things could not be settled without the real file: whether the name and format are the ones Displaay delivers, and how text should behave while the font is still arriving.
+**Why it matters:** While the font loads, text is shown in Arial and then changes to Roobert, which keeps it readable at once but can move lines a little. The other way, text stays invisible until the font is there. Which is better depends on how different Roobert's widths are from Arial's, and on the budget for layout shift (under 0.05).
+**Options:** A as built: Arial first, then Roobert / B hold the text back for the font, up to three seconds / C decide with the real file, by measuring.
+**Meanwhile:** A, which is one word in `apps/web/src/brand-font.ts`. The test for the font criterion uses an openly licensed font under Roobert's file name in a clone that is thrown away, so it proves the mechanism and not how Roobert itself looks. Note that the preview and production builds are made by the session or by CI, so the file also has to reach those machines without entering the repository: that is for story 1.5 and the licence to settle.
+**Settled:** A for now. When the real file is there, the choice is made again by measuring how far lines move.
