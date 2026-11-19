@@ -9,4 +9,7 @@ export const text = {
     send: 'Email me a sign-in link',
     nothingSent: 'Nothing was sent.',
   },
+  toast: {
+    undo: 'Undo',
+  },
 } as const;
