@@ -1,13 +1,13 @@
 # nucleate.app board
 
-Updated 2026-11-19T21:01. Change it with `node scripts/board.mjs`, never by hand.
+Updated 2026-11-19T21:37. Change it with `node scripts/board.mjs`, never by hand.
 
 ## Epic 1: Foundations (0/6 done)
 
 | Key | Story | Status | Evidence |
 | --- | --- | --- | --- |
 | NA-13 | 1.1 Run the app with one command | In Acceptance | 7/8 pass |
-| NA-14 | 1.2 See the Nucleate look on one page | In Review |  |
+| NA-14 | 1.2 See the Nucleate look on one page | In QA |  |
 | NA-15 | 1.3 Prove a criterion in a real browser | New |  |
 | NA-16 | 1.4 Check every pull request | New |  |
 | NA-17 | 1.5 Watch the evidence and accept from my phone | New |  |

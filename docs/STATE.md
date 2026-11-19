@@ -5,7 +5,7 @@ The orchestrator keeps this page true. It is the first thing a new session reads
 **Updated:** 2026-11-19 by the orchestrator
 **Phase:** 1, Epic 1. Phase 0 is done: the plan is `docs/PLAN.md` and the product owner said go.
 **Current epic:** 1 Foundations, on `epic/1-foundations`
-**Current story:** NA-14 (story 1.2), In Progress with a fresh builder after the first review sent it back (1 of 2). Then NA-15, NA-16, NA-17, NA-18 in that order
+**Current story:** NA-14 (story 1.2), In QA. Approved on the second review. Then NA-15, NA-16, NA-17, NA-18 in that order
 **Waiting for acceptance:** NA-13 (story 1.1). Its four videos went to the product owner as MP4. It is accepted with the epic's pull request, [themariodiego/nucleate.app#1](https://github.com/themariodiego/nucleate.app/pull/1)
 
 ## Needs a human
@@ -35,6 +35,8 @@ One line per story or event, newest first: date, key, what happened, rounds, sen
 
 | Date | Key | What happened | Rounds | Send-backs |
 | --- | --- | --- | --- | --- |
+| 2026-11-19 | NA-14 | Second review: approved by both reviewers, no must-fix. The orchestrator ran every check green, and the two tests that might fail by turns 20 times each. In QA | | |
+| 2026-11-19 | NA-14 | Fix pass by a fresh builder: the toast's keyboard rebuilt (no key is taken from the page; F8 goes to Undo), the orb redrawn, the page reordered, thirteen should-fix items. In Review | 2 | 1 |
 | 2026-11-19 | NA-14 | First review: sent back by both reviewers. Must-fix: the toast can trap the keyboard, the toast can take the keyboard's place with it, and the orb's test proves nothing. The fix pass also takes thirteen should-fix items | | 1 |
 | 2026-11-19 | Product owner | Answered three questions (he merges each epic himself; the XP guide wins; a team's coordinator reviews) and said minor questions are the orchestrator's. 23 settled, 5 open | | |
 | 2026-11-19 | NA-14 | Built by a fresh builder: tokens, eight components, the components page, the sign-in screen rebuilt. About 2,000 lines. In Review | 2 | |
@@ -54,11 +56,13 @@ Should-fix items that a review left for a later story. Remove a line when its st
 
 - Story 1.3 (NA-15): no spec may reset the shared app's demo data once other specs sign in, or member ids must be stable across a reset; the rule that `app:setup` never overwrites a value, as a pure function with tests.
 - Story 1.3 (NA-15), from the third review: the recording mode it rebuilds must keep the catch-up in `hold` (`e2e/support/evidence.ts`); a lint rule so that every spec takes `test` from `e2e/support/`; every page of a test is held, not only the test's own, and `docs/TEST_STRATEGY.md` says which; a certain check beside the first-content probe (the logo's source starts with `data:`).
-- Story 1.3 (NA-15), from the review of NA-14: `say` and `beat` in `e2e/support/evidence.ts` are stand-ins for its captions and pace, and are replaced by them.
-- Story 1.4 (NA-16), from the review of NA-14: a lint rule that refuses bracketed values in class names (`p-[13px]`, `bg-[#123456]`), so that "tokens only" is enforced and not only said; and the lint rule that specs take `test` from `e2e/support/`, if story 1.3 has not added it.
+- Story 1.3 (NA-15), from the review of NA-14: `say` and `beat` in `e2e/support/evidence.ts` are stand-ins for its captions and pace, and are replaced by them. Also: AC1 of `e2e/na-14.spec.ts` runs the accessibility check with a toast on a live four-second fuse; rest the pointer on the toast first.
+- Story 1.4 (NA-16), from the review of NA-14: a lint rule that refuses bracketed values in class names (`p-[13px]`, `bg-[#123456]`), so that "tokens only" is enforced and not only said; and the lint rule that specs take `test` from `e2e/support/`, if story 1.3 has not added it. Also: the window-focus test of `e2e/na-14.spec.ts` needs full Chromium and its system libraries, so CI installs the browser with its dependencies and the test says so in plain words when the launch fails.
 - Story 1.5 (NA-17): Q26, including that `ENVIRONMENT` must not be `local` in anything a deploy can ship, and that traces record the seed token; the `exports` form of declaring the chapter store, which is not yet proven on a deploy.
 - Story 1.5 (NA-17), from the third review: the logo is a `data:` picture. The content security policy must allow `data:` for pictures or the logo goes back to a file, with a test on the preview that the logo shows. The orb's grain is a `data:` picture too.
-- Story 1.5 (NA-17), from the review of NA-14: the build switch reads the environment's name from the process only, and Cloudflare's plugin also reads settings files, so the two must be read the same way and a deploy to an environment other than the one built for must be shown to be refused; the font criterion is proven on the dev server only, so a test that a build with a font file carries and uses it; and settled question Q26 with Q29: the demo routes leave the production build by the same switch.
+- Story 1.5 (NA-17), from the review of NA-14: the build switch reads the environment's name from the process only, and Cloudflare's plugin also reads settings files, so the two must be read the same way and a deploy to an environment other than the one built for must be shown to be refused; the font criterion is proven on the dev server only, so a test that a build with a font file carries and uses it; and settled question Q26 with Q29: the demo routes leave the production build by the same switch. Also, before anything deploys: `scripts/check-components-page.mjs` leaves its control build in `apps/web/dist/control/` and puts the deploy note back only if it lives to its end; delete the control build after reading it and build it before the real build.
+- Story 2.1 (NA-19), from the review of NA-14: the first real busy button. Assert that a busy button is `aria-disabled` and that a press while busy does not reach its handler.
+- The first story that raises an Undo toast, from the review of NA-14: the main content keeps `tabIndex` after it has once taken the keyboard (`apps/web/src/ui/keyboard.ts`), and its ring reads as a drawing fault; Undo can arrive under the pointer that just pressed; a cancelled fade leaves a toast up; a toast replaced while the keyboard is on Undo. The detail is in `docs/reviews/na-14-review.md`.
 
 ## Decisions made without asking
 
@@ -78,3 +82,5 @@ What the next session should know that is not written anywhere else. Move anythi
 - Playwright 1.63's video recorder keeps the frame that arrived last, not the one taken last. Under load Chromium can deliver frames out of order, so a video can end on a picture older than the page. `hold` in `e2e/support/evidence.ts` waits until the video has caught up and fails if it cannot. Nobody has reported this to Playwright: nothing leaves the repository on its own. The detail is in `docs/spikes/na-13-foundations.md`.
 - A passing test does not prove its video. QA looks at frames cut from every video (`ffmpeg`), and the orchestrator looks at a frame of anything QA fails before sending a story back.
 - The code reviewer reads and does not run. Run `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm e2e` and `pnpm check` once on the head before moving a story to QA.
+- Size. Stories 1.1 and 1.2 came to 1,500 and 3,100 lines against a guide of 600, and each was returned once or twice. Tests are half of it. From story 1.3 on, a builder is told the guide is real: build only what the criteria name, keep each test to what proves its criterion, and say at hand-over what was left out.
+- A component that handles the keyboard gets its faults found by walking every way in and out (time, Escape, action, replaced, opener gone, nothing focused, window away). Give that list to the builder, not only to the reviewer.
