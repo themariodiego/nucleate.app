@@ -25,12 +25,12 @@
       "story": "1.1",
       "title": "Run the app with one command",
       "parent": "NA-1",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-1-stories.md#story-11-run-the-app-with-one-command",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T18:32",
-      "updates": 21,
+      "updated": "2026-11-19T18:35",
+      "updates": 27,
       "comments": [
         {
           "at": "2026-11-19T15:24",
@@ -197,6 +197,82 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In QA. Third review: approve. No must-fix from the code reviewer or the design reviewer. No test was weakened: the spec diff since QA returned the story is additions only. The logo and the card are painted in the same frame in every recorded cold load, and the finished screen is the one approved before, pixel for pixel. Checks run on head de80346 before the move: typecheck, lint, 28 unit tests, 4 browser tests, bundle 75.6 KB of 180 KB, all green. Should-fix, carried: to story 1.3, a lint rule that specs take test from e2e/support, and a hold for every page of a test; to story 1.5, the content security policy must allow data: pictures or the logo goes back to a file; to story 1.2, one Logo component. Full review: docs/reviews/na-13-review.md"
+        },
+        {
+          "at": "2026-11-19T18:35",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Sign-in screen with Nucleate logo on a fresh clone: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Sign-in screen with Nucleate logo on a fresh clone",
+              "path": "evidence/NA-13/ac1.webm",
+              "bytes": 2039229
+            }
+          ]
+        },
+        {
+          "at": "2026-11-19T18:35",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — app:doctor names what is missing and how to fix it: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "app:doctor names what is missing and how to fix it",
+              "path": "evidence/NA-13/ac2.webm",
+              "bytes": 676388
+            }
+          ]
+        },
+        {
+          "at": "2026-11-19T18:35",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Demo data: Alpha and Beta, lead, coordinator, three members: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Demo data: Alpha and Beta, lead, coordinator, three members",
+              "path": "evidence/NA-13/ac3.webm",
+              "bytes": 613316
+            }
+          ]
+        },
+        {
+          "at": "2026-11-19T18:35",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — test, lint, typecheck pass on a fresh clone: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "test, lint, typecheck pass on a fresh clone",
+              "path": "evidence/NA-13/ac4.webm",
+              "bytes": 3524815
+            }
+          ]
+        },
+        {
+          "at": "2026-11-19T18:35",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA round 2 on c9eb660. All four criteria PASS, each judged from frames of its video. AC1 pass: evidence/NA-13/ac1.webm (31.8 s) clones, runs app:setup and dev, then shows the sign-in card with the Nucleate logotype above it for about 6 s at the end. AC2 pass: evidence/NA-13/ac2.webm (13.4 s) shows app:doctor healthy, then with Chromium missing, then with pnpm missing, each with a plain fix line. AC3 pass: evidence/NA-13/ac3.webm (15.6 s) shows pnpm seed, then Alpha and Beta with one lead, one coordinator and three members each (demo names only), held about 5 s. AC4 pass: evidence/NA-13/ac4.webm (47.9 s) shows a fresh clone with test (28 passed), lint and typecheck each ending exit code 0. Videos are in evidence/NA-13/. Record again with: pnpm seed && pnpm e2e:evidence e2e/na-13.spec.ts"
+        },
+        {
+          "at": "2026-11-19T18:35",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
         }
       ]
     },
