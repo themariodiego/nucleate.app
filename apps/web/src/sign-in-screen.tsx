@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import logo from '../../../brand/nucleate/nucleate-logo-black.png';
+// Inlined: the logotype arrives with the script, so it is in the screen's first paint and never a
+// request behind it. 8 KB of the shell's budget, until the brand kit's vector file replaces the PNG.
+import logo from '../../../brand/nucleate/nucleate-logo-black.png?inline';
 import { text } from './text';
 
 /** Signing in arrives with story 2.1. Until then the form answers honestly and sends nothing. */
@@ -9,7 +11,14 @@ export function SignInScreen() {
   return (
     // The padding above is the logotype's clear space: its own height, however short the window.
     <main className="grid min-h-dvh place-content-center justify-items-center gap-12 px-4 py-8">
-      <img src={logo} alt={text.logo} width={727} height={101} className="h-8 w-auto" />
+      <img
+        src={logo}
+        alt={text.logo}
+        width={727}
+        height={101}
+        decoding="sync" // drawn in the same frame as the card, not when the browser gets round to it
+        className="h-8 w-auto"
+      />
       <form
         noValidate
         onSubmit={(event) => {
