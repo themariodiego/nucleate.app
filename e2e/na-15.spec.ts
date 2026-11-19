@@ -33,7 +33,9 @@ async function runSmoke(page: Page, script: 'e2e' | 'e2e:evidence', output: stri
   return report.suites
     .flatMap((file) => file.specs)
     .flatMap((spec) => spec.tests)
-    .map(({ projectName, results }) => ({ project: projectName, ...results[0] }));
+    .flatMap(({ projectName, results }) =>
+      results.slice(0, 1).map((result) => ({ project: projectName, ...result })),
+    );
 }
 
 test('AC1: pnpm e2e runs the smoke test quickly, and pnpm e2e:evidence plays it at human pace into a 1280 by 720 video with a title card and a caption for each step', async ({
@@ -53,9 +55,9 @@ test('AC1: pnpm e2e runs the smoke test quickly, and pnpm e2e:evidence plays it 
     await test.step('pnpm e2e:evidence plays the same test for a viewer and saves a video', async () => {
       const [recorded] = await runSmoke(page, 'e2e:evidence', testInfo.outputPath('played'));
       expect(recorded).toMatchObject({ project: 'evidence', status: 'passed' });
-      const video = recorded?.attachments?.find(({ name }) => name === 'video')?.path;
-      if (!video) throw new Error('The run saved no video.');
-      return { video, steps: recorded?.steps ?? [] };
+      const video = recorded?.attachments.find(({ name }) => name === 'video')?.path;
+      if (!recorded?.steps || !video) throw new Error('The run saved no video, or no steps.');
+      return { video, steps: recorded.steps };
     });
 
   await test.step('The video is 1280 by 720, and several times as long as the fast run', async () => {
@@ -74,12 +76,17 @@ test('AC1: pnpm e2e runs the smoke test quickly, and pnpm e2e:evidence plays it 
     expect(played.steps.length, 'Steps of the smoke test').toBeGreaterThan(2);
     const names = ['the title card', ...played.steps.map(({ title }) => `the caption “${title}”`)];
     // Read from the frames of the video file, not from what the run says it showed.
-    const scenes = (await scenesOf(played.video)).filter(({ shows }) => shows !== 'screen');
+    const scenes = await scenesOf(played.video);
     expect(scenes.map(({ shows }) => shows)).toEqual([
       'title card',
       ...played.steps.map(() => 'caption'),
     ]);
     expect(scenes[0]?.from, 'Seconds before the title card').toBeLessThan(1);
+    const said = scenes.reduce((sum, { seconds }) => sum + seconds, 0);
+    const { seconds: whole } = await probe(played.video);
+    expect(said / whole, 'The share of the video with a title or a caption on it').toBeGreaterThan(
+      0.9,
+    );
     for (const [at, { from, seconds }] of scenes.entries()) {
       expect(seconds, `Seconds on screen: ${names[at]}`).toBeGreaterThanOrEqual(2);
       const frame = await frameOf(played.video, from + 1);
@@ -163,7 +170,7 @@ test('AC3: the smoke test also passes on a phone-sized screen', async ({ page },
       ['home', 'the home screen, signed in as a demo member'],
       ['screenshot', 'the sign-in screen it ended on, signed out again'],
     ] as const) {
-      const picture = onPhone?.attachments?.find((attached) => attached.name === name)?.path;
+      const picture = onPhone?.attachments.find((attached) => attached.name === name)?.path;
       if (!picture) throw new Error(`The phone-sized run saved no picture named ${name}.`);
       await showPicture(page, `From the phone-sized run: ${what}`, await readFile(picture));
     }
@@ -193,15 +200,11 @@ test('The home screen fits a phone and a desktop, passes the accessibility check
   }
 
   await test.step('While the answer is on its way the card keeps its place, and when none comes it offers another try', async () => {
-    let answer = () => {};
-    const waited = new Promise<void>((resolve) => (answer = resolve));
-    await page.route('**/api/c/beta/me', async (route) => {
-      await waited;
-      await route.abort();
-    });
+    const held: (() => Promise<void>)[] = [];
+    await page.route('**/api/c/beta/me', (route) => void held.push(() => route.abort()));
     await page.reload();
     await expect(page.getByRole('main')).toHaveAttribute('aria-busy', 'true');
-    answer();
+    for (const fail of held) await fail();
     await expect(page.getByText('This screen could not be loaded.')).toBeVisible();
     await expectNoAccessibilityViolations(page);
     await page.unroute('**/api/c/beta/me');

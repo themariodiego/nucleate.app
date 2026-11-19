@@ -24,9 +24,9 @@ export async function probe(file: string) {
   };
 }
 
-/** A stretch of a recording that shows one thing along its top edge, with when it starts and how long it lasts. */
+/** What a recording says along its top edge for a while: when it starts, and how long it is on screen. */
 export interface Scene {
-  shows: 'title card' | 'caption' | 'screen';
+  shows: 'title card' | 'caption';
   from: number;
   seconds: number;
 }
@@ -37,10 +37,13 @@ const band = { width: 640, height: 24, perSecond: 4 };
 const cut = `fps=${band.perSecond},crop=iw:${2 * band.height}:0:0,scale=${band.width}:${band.height},format=gray`;
 
 /**
- * Reads the scenes of a recording from its frames, as a viewer would see them. The title card and
- * the caption strip are the one dark thing a recording puts along the top of the window: a dark
- * band with light letters in it is a caption, a dark band without is the title card, and anything
- * else is a screen with nothing said about it. Other letters in the band are another caption.
+ * Reads from the frames of a recording what it says along its top edge, as a viewer would see it.
+ * The title card and the caption strip are the one dark thing a recording puts there: a dark band
+ * with light letters in it is a caption, a dark band without is the title card, and other letters
+ * are another caption. A frame with neither says nothing and belongs to no scene. The strip is
+ * off the screen for a moment while a page loads, so a caption counts once however often it is cut.
+ * It tells sentences apart, not spellings: the same strip differs by up to half a percent from
+ * frame to frame, two sentences by six percent or more, and the line is drawn at two.
  */
 export async function scenesOf(file: string): Promise<Scene[]> {
   const { stdout } = await exec(
@@ -51,22 +54,20 @@ export async function scenesOf(file: string): Promise<Scene[]> {
   const size = band.width * band.height;
   const scenes: (Scene & { letters: boolean[] })[] = [];
   for (let at = 0; at + size <= stdout.length; at += size) {
-    const frame = Array.from(stdout.subarray(at, at + size));
-    const letters = frame.map((grey) => grey > 128);
+    const letters = Array.from(stdout.subarray(at, at + size), (grey) => grey > 128);
     const lit = letters.filter(Boolean).length / size;
-    const shows = lit > 0.4 ? 'screen' : lit > 0.005 ? 'caption' : 'title card';
+    if (lit > 0.4) continue;
+    const shows = lit > 0.005 ? 'caption' : 'title card';
     const last = scenes.at(-1);
     const changed = letters.filter((letter, pixel) => letter !== last?.letters[pixel]).length;
-    if (last?.shows === shows && changed / size < 0.01) {
-      last.seconds += 1 / band.perSecond;
-    } else {
+    if (last?.shows === shows && changed / size < 0.02) last.seconds += 1 / band.perSecond;
+    else
       scenes.push({
         shows,
         from: at / size / band.perSecond,
         seconds: 1 / band.perSecond,
         letters,
       });
-    }
   }
   return scenes.map(({ shows, from, seconds }) => ({ shows, from, seconds }));
 }

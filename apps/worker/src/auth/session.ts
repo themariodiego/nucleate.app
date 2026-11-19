@@ -1,0 +1,79 @@
+import { eq } from 'drizzle-orm';
+import type { Context } from 'hono';
+import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
+import { createMiddleware } from 'hono/factory';
+import { openDirectory } from '../directory/directory';
+import { sessions } from '../directory/schema';
+
+const day = 24 * 60 * 60 * 1000;
+/** A session ends thirty days after it was last used. */
+const lifetime = 30 * day;
+
+// Sent as `__Host-session`. The browser keeps such a cookie for this exact host and over HTTPS
+// only, so the preview, which is a subdomain of production, can never hand production a session.
+// Scripts cannot read it, and it does not travel with a request that another site makes.
+const name = 'session';
+const kept = { prefix: 'host', path: '/', httpOnly: true, secure: true, sameSite: 'Lax' } as const;
+
+const hex = (bytes: Uint8Array) =>
+  Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+
+/** What the directory keeps of a session's id. Nothing a browser could send is stored. */
+async function hashOf(id: string): Promise<string> {
+  return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(id))));
+}
+
+/**
+ * Signs this browser in as a user. Every way in ends here: the email link of story 2.1, and the
+ * demo door of local and preview builds. There is no other way to be signed in.
+ */
+export async function startSession(c: Context<{ Bindings: Env }>, userId: string): Promise<void> {
+  const id = hex(crypto.getRandomValues(new Uint8Array(32)));
+  const now = Date.now();
+  await openDirectory(c.env)
+    .insert(sessions)
+    .values({
+      idHash: await hashOf(id),
+      userId,
+      expiresAt: new Date(now + lifetime),
+      createdAt: new Date(now),
+    });
+  setCookie(c, name, id, { ...kept, maxAge: lifetime / 1000 });
+}
+
+/** Signs this browser out. The session is deleted, so a copy of its cookie is worth nothing. */
+export async function endSession(c: Context<{ Bindings: Env }>): Promise<void> {
+  const id = getCookie(c, name, kept.prefix);
+  if (id) {
+    await openDirectory(c.env)
+      .delete(sessions)
+      .where(eq(sessions.idHash, await hashOf(id)));
+  }
+  deleteCookie(c, name, kept);
+}
+
+/** Lets a request through only with a live session, and tells what follows whose it is. Otherwise 401. */
+export const signedIn = createMiddleware<{ Bindings: Env; Variables: { userId: string } }>(
+  async (c, next) => {
+    const id = getCookie(c, name, kept.prefix);
+    if (!id) return c.body(null, 401);
+    const directory = openDirectory(c.env);
+    const mine = eq(sessions.idHash, await hashOf(id));
+    const session = await directory.select().from(sessions).where(mine).get();
+    const left = (session?.expiresAt.getTime() ?? 0) - Date.now();
+    if (!session || left <= 0) {
+      await directory.delete(sessions).where(mine);
+      return c.body(null, 401);
+    }
+    // Used, so it lives thirty days from now. Written at most once a day: most requests write nothing.
+    if (left < lifetime - day) {
+      await directory
+        .update(sessions)
+        .set({ expiresAt: new Date(Date.now() + lifetime) })
+        .where(mine);
+      setCookie(c, name, id, { ...kept, maxAge: lifetime / 1000 });
+    }
+    c.set('userId', session.userId);
+    await next();
+  },
+);

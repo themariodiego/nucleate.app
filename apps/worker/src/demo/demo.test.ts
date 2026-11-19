@@ -87,6 +87,29 @@ it('gives the same demo data when it is reset twice', async () => {
   expect(await resetAndReadRosters()).toEqual(first);
 });
 
+it('keeps every member’s id through a reset, so that nothing a running test holds goes stale', async () => {
+  const ids = async () => {
+    await resetAndReadRosters();
+    return (await env.CHAPTER.getByName('demo-alpha').listMembers()).map((member) => member.id);
+  };
+
+  expect(await ids()).toEqual(await ids());
+});
+
+it('signs in demo people only, and nobody before the demo data is loaded', async () => {
+  const door = (person: string) =>
+    demo(`/session/${person}`, { method: 'POST', headers: seedToken });
+  await resetAndReadRosters();
+
+  for (const person of ['alpha.nobody', 'gamma.lead', 'demo-alpha.lead', '%25']) {
+    expect((await door(person)).status, person).toBe(404);
+  }
+  await env.DIRECTORY.exec('DELETE FROM memberships; DELETE FROM users');
+  expect((await door('alpha.lead')).status).toBe(404);
+  const { results } = await env.DIRECTORY.prepare('SELECT * FROM sessions').all();
+  expect(results).toEqual([]);
+});
+
 it('holds only invented people on a reserved test domain', async () => {
   await resetAndReadRosters();
   const { results } = await env.DIRECTORY.prepare('SELECT email FROM users').all<{
@@ -104,6 +127,7 @@ it.each([undefined, { Authorization: 'Bearer wrong' }])(
     expect((await demo('/chapters', init)).status).toBe(401);
     expect((await rosterOf('alpha', init)).status).toBe(401);
     expect((await demo('/reset', { method: 'POST', ...init })).status).toBe(401);
+    expect((await demo('/session/alpha.lead', { method: 'POST', ...init })).status).toBe(401);
   },
 );
 
@@ -112,6 +136,7 @@ it('does not exist outside the local environment', async () => {
     new Request(address('/chapters'), { headers: seedToken }),
     new Request(address('/chapters/alpha/roster'), { headers: seedToken }),
     new Request(address('/reset'), { method: 'POST', headers: seedToken }),
+    new Request(address('/session/alpha.lead'), { method: 'POST', headers: seedToken }),
   ];
 
   for (const request of requests) {

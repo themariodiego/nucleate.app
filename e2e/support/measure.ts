@@ -1,5 +1,4 @@
 import type { Locator, Page } from '@playwright/test';
-import { captionId } from './evidence';
 
 /** Functions that measure a screen the way a design reviewer would, so that a test can assert on numbers. */
 
@@ -27,11 +26,10 @@ export function asRgb(hex: string): string {
  * strokes of icons. Each comes with one place that uses it, so that a stray colour can be found.
  */
 export function coloursUsed(page: Page): Promise<Record<string, string>> {
-  return page.evaluate((caption) => {
+  return page.evaluate(() => {
     const used: Record<string, string> = {};
     const colour = /rgba?\([^)]+\)|#[0-9a-f]{3,8}\b|\b(?:oklch|oklab|color|hsl)\([^)]+\)/gi;
     for (const element of document.querySelectorAll('body, body *')) {
-      if (element.closest(`#${caption}`)) continue;
       const where = `<${element.tagName.toLowerCase()}> ${element.textContent.trim().slice(0, 40)}`;
       const note = (value: string) => {
         for (const found of value.match(colour) ?? []) {
@@ -54,58 +52,52 @@ export function coloursUsed(page: Page): Promise<Record<string, string>> {
       }
     }
     return used;
-  }, captionId);
+  });
 }
 
 /** What stands closer to an element than `clearance` pixels, on any side: the edges of the page included. */
 export function intrudersWithin(element: Locator, clearance: number): Promise<string[]> {
-  return element.evaluate(
-    (target, { space, caption }) => {
-      const own = target.getBoundingClientRect();
-      const zone = {
-        left: own.left - space,
-        right: own.right + space,
-        top: own.top - space,
-        bottom: own.bottom + space,
-      };
-      const found: string[] = [];
-      if (zone.left < 0) found.push('the left edge of the page');
-      if (zone.top + window.scrollY < 0) found.push('the top edge of the page');
-      if (zone.right > document.documentElement.clientWidth)
-        found.push('the right edge of the page');
+  return element.evaluate((target, space) => {
+    const own = target.getBoundingClientRect();
+    const zone = {
+      left: own.left - space,
+      right: own.right + space,
+      top: own.top - space,
+      bottom: own.bottom + space,
+    };
+    const found: string[] = [];
+    if (zone.left < 0) found.push('the left edge of the page');
+    if (zone.top + window.scrollY < 0) found.push('the top edge of the page');
+    if (zone.right > document.documentElement.clientWidth) found.push('the right edge of the page');
 
-      const inZone = (box: DOMRect) =>
-        box.width > 0 &&
-        box.height > 0 &&
-        box.left < zone.right &&
-        box.right > zone.left &&
-        box.top < zone.bottom &&
-        box.bottom > zone.top;
-      const range = document.createRange();
-      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ALL);
-      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        if (node instanceof Text && node.data.trim()) {
-          range.selectNodeContents(node);
-          if (Array.from(range.getClientRects()).some(inZone)) found.push(`"${node.data.trim()}"`);
-        }
-        if (!(node instanceof Element) || node.contains(target) || node.closest(`#${caption}`)) {
-          continue;
-        }
-        const style = getComputedStyle(node);
-        const drawn =
-          style.backgroundColor !== 'rgba(0, 0, 0, 0)' ||
-          style.backgroundImage !== 'none' ||
-          style.boxShadow !== 'none' ||
-          style.borderTopWidth !== '0px' ||
-          node.matches('img, svg, input, button');
-        if (drawn && style.visibility !== 'hidden' && inZone(node.getBoundingClientRect())) {
-          found.push(`<${node.tagName.toLowerCase()}> ${node.textContent.trim().slice(0, 40)}`);
-        }
+    const inZone = (box: DOMRect) =>
+      box.width > 0 &&
+      box.height > 0 &&
+      box.left < zone.right &&
+      box.right > zone.left &&
+      box.top < zone.bottom &&
+      box.bottom > zone.top;
+    const range = document.createRange();
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ALL);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (node instanceof Text && node.data.trim()) {
+        range.selectNodeContents(node);
+        if (Array.from(range.getClientRects()).some(inZone)) found.push(`"${node.data.trim()}"`);
       }
-      return found;
-    },
-    { space: clearance, caption: captionId },
-  );
+      if (!(node instanceof Element) || node.contains(target)) continue;
+      const style = getComputedStyle(node);
+      const drawn =
+        style.backgroundColor !== 'rgba(0, 0, 0, 0)' ||
+        style.backgroundImage !== 'none' ||
+        style.boxShadow !== 'none' ||
+        style.borderTopWidth !== '0px' ||
+        node.matches('img, svg, input, button');
+      if (drawn && style.visibility !== 'hidden' && inZone(node.getBoundingClientRect())) {
+        found.push(`<${node.tagName.toLowerCase()}> ${node.textContent.trim().slice(0, 40)}`);
+      }
+    }
+    return found;
+  }, clearance);
 }
 
 /** The colour behind an element: the fill of the nearest thing under it that has one. */
@@ -154,7 +146,11 @@ export async function pixelsOf(
   element: Locator,
   points: readonly (readonly [across: number, down: number])[],
 ): Promise<number[][]> {
+  // A picture of the element alone: in a recording, without the caption strip that may lie over it.
+  const { screencast } = element.page();
+  await screencast.hideOverlays();
   const picture = await element.screenshot({ animations: 'disabled', scale: 'css' });
+  await screencast.showOverlays();
   return element.page().evaluate(
     async ({ png, at }) => {
       const image = new Image();
@@ -176,14 +172,13 @@ export async function pixelsOf(
 
 /** What sticks out of the window sideways, or is cut off by its own box. Empty when the screen fits. */
 export function misfits(page: Page): Promise<string[]> {
-  return page.evaluate((caption) => {
+  return page.evaluate(() => {
     const found: string[] = [];
     const page_ = document.documentElement;
     if (page_.scrollWidth > page_.clientWidth) {
       found.push(`the page is ${page_.scrollWidth} wide in a window of ${page_.clientWidth}`);
     }
     for (const element of document.querySelectorAll<HTMLElement>('body *')) {
-      if (element.closest(`#${caption}`)) continue;
       const box = element.getBoundingClientRect();
       const name = `<${element.tagName.toLowerCase()}> ${element.textContent.trim().slice(0, 40)}`;
       if (box.width === 0 || box.height === 0) continue;
@@ -195,7 +190,7 @@ export function misfits(page: Page): Promise<string[]> {
       if (cut && getComputedStyle(element).overflowX !== 'visible') found.push(`${name} is cut`);
     }
     return found;
-  }, captionId);
+  });
 }
 
 /** One font the browser really drew text with, as Chromium's developer tools report it. */

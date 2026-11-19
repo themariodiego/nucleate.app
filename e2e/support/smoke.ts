@@ -15,14 +15,14 @@ export async function smoke({
 }) {
   const signIn = page.getByRole('heading', { name: 'Sign in to your chapter' });
   const home = page.getByRole('heading', { name: 'Home' });
-  const window = await page.evaluate(
-    () => `${innerWidth} by ${innerHeight}${navigator.maxTouchPoints > 0 ? ', with touch' : ''}`,
-  );
-  test.info().annotations.push({ type: 'window', description: window });
-
   await test.step('Signed out, the app shows the sign-in screen', async () => {
     await page.goto('/');
     await expect(signIn).toBeVisible();
+    // Written into the run's results: the window this test really ran in.
+    const window = await page.evaluate(
+      () => `${innerWidth} by ${innerHeight}${navigator.maxTouchPoints > 0 ? ', with touch' : ''}`,
+    );
+    test.info().annotations.push({ type: 'window', description: window });
   });
 
   await test.step('Signed out, the address of a home screen shows only the sign-in screen', async () => {
@@ -42,6 +42,9 @@ export async function smoke({
       page.getByText('You are signed in as Alma Example, a member of Alpha.'),
     ).toBeVisible();
     await expect(signIn).toBeHidden();
+    const picture = test.info().outputPath('home.png');
+    await page.screenshot({ path: picture });
+    await test.info().attach('home', { path: picture });
   });
 
   await test.step('Signed out again with the Sign out button, the sign-in screen is back', async () => {

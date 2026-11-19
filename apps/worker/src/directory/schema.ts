@@ -28,3 +28,14 @@ export const memberships = sqliteTable(
   },
   (table) => [primaryKey({ columns: [table.userId, table.chapterId] })],
 );
+
+/** A signed-in browser. Only a hash of the session's id is kept: the id itself is in the cookie alone. */
+export const sessions = sqliteTable('sessions', {
+  idHash: text().primaryKey(),
+  userId: text()
+    .notNull()
+    .references(() => users.id),
+  /** Thirty days after the session was last used. */
+  expiresAt: integer({ mode: 'timestamp_ms' }).notNull(),
+  createdAt,
+});

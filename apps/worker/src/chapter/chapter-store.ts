@@ -1,4 +1,6 @@
+import type { Me } from '@nucleate/shared';
 import { DurableObject } from 'cloudflare:workers';
+import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/durable-sqlite';
 import { migrate } from 'drizzle-orm/durable-sqlite/migrator';
 import migrations from '../../migrations/chapter/migrations';
@@ -27,6 +29,12 @@ export class ChapterStore extends DurableObject<Env> {
 
   listMembers(): (typeof members.$inferSelect)[] {
     return this.#db.select().from(members).orderBy(members.name).all();
+  }
+
+  /** Who this user is in this chapter, if they are in it. */
+  memberOf(userId: string): Me['member'] | undefined {
+    const { name, role } = members;
+    return this.#db.select({ name, role }).from(members).where(eq(members.userId, userId)).get();
   }
 
   /** Opens a hibernating websocket. No route leads here yet; the one that will checks membership first. */

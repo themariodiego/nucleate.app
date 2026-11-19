@@ -1,7 +1,9 @@
 import { spawn } from 'node:child_process';
+import { basename } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
-import { test as base, expect, type Page } from '@playwright/test';
+import { test as base, expect, type Page, type TestStepInfo } from '@playwright/test';
 import { signInAs } from '../../scripts/lib/demo-sign-in.mjs';
+import { captionStrip, readingTime, titleCard } from './captions';
 
 const style = `
   body { margin: 40px; font: 15px/1.4 Arial, Helvetica, sans-serif; }
@@ -85,55 +87,94 @@ export async function hold(page: Page): Promise<void> {
   await rest(page, 3000);
 }
 
-/**
- * In the recording, one short pause between the steps of a sequence a viewer follows, such as Tab
- * presses. Like `hold`, it first makes sure the video shows the step.
- */
-export async function beat(page: Page): Promise<void> {
-  await rest(page, 700);
+const strips = new WeakMap<Page, { dispose: () => Promise<void> }>();
+
+/** Puts words in the caption strip of a page, in place of what it said before. Recordings only. */
+async function write(page: Page, words: string, edge: 'top' | 'bottom' = 'top'): Promise<void> {
+  if (test.info().project.name !== 'evidence' || page.isClosed()) return;
+  const before = strips.get(page);
+  // Playwright draws the strip over the page, outside its document: it takes no click, it is not
+  // in what a test measures or a screen reader hears, and it stays when the page goes elsewhere.
+  strips.set(page, await page.screencast.showOverlay(captionStrip(words, edge)));
+  await before?.dispose();
 }
 
-/** The id of the strip that `say` draws. Measurements of a screen leave it out. */
-export const captionId = 'evidence-caption';
+/**
+ * In the recording, says in the test's own words what the page shows now, such as what was just
+ * measured, and rests while a viewer reads it. The words take the place of the step's name in the
+ * caption strip. The strip is along the top; name the bottom when the proof is at the top.
+ */
+export async function caption(page: Page, words: string, edge?: 'top' | 'bottom'): Promise<void> {
+  await write(page, words, edge);
+  await rest(page, readingTime(words));
+}
+
+/** The pages the running test has open: its own, and any other it opened in the same browser context. */
+let pagesOfTest: () => Page[] = () => [];
 
 /**
- * Says something in the test's own words on a screen of the app, in a strip along one edge of the
- * window. The strip takes no part in the page: it is outside the page's content, and hidden from
- * assistive technology and from clicks. Until story 1.3 gives the recording captions, this is how a
- * video names what it shows. Saying something new replaces what was said before.
+ * Gives a recording its captions and its pace. Each `test.step` writes its name in the caption
+ * strip of every page of the test when it starts, and when it is done rests on what it led to,
+ * for two seconds or as long as its name takes to read. Outside a recording a step is a step.
  */
-export async function say(page: Page, words: string, edge: 'top' | 'bottom' = 'bottom') {
-  await page.evaluate(
-    ({ id, text, inset }) => {
-      const strip = document.getElementById(id) ?? document.createElement('div');
-      strip.id = id;
-      strip.setAttribute('aria-hidden', 'true');
-      strip.style.cssText =
-        `position:fixed;inset:${inset};z-index:2147483647;padding:8px 16px;pointer-events:none;` +
-        'font:15px/1.3 Arial,Helvetica,sans-serif;color:#fff;background:#043e66;';
-      strip.textContent = text;
-      document.documentElement.append(strip);
-    },
-    { id: captionId, text: words, inset: edge === 'top' ? '0 0 auto 0' : 'auto 0 0 0' },
-  );
+export function withCaptions<Test extends Pick<typeof base, 'step'>>(test: Test): Test {
+  const step = test.step;
+  const captioned = <Result>(
+    title: string,
+    body: (info: TestStepInfo) => Result | Promise<Result>,
+    options?: Parameters<typeof step>[2],
+  ) =>
+    step(
+      title,
+      async (info) => {
+        for (const page of pagesOfTest()) await write(page, title);
+        const result = await body(info);
+        for (const page of pagesOfTest()) await rest(page, Math.max(2000, readingTime(title)));
+        return result;
+      },
+      options,
+    );
+  test.step = Object.assign(captioned, { skip: step.skip.bind(step) });
+  return test;
 }
 
 /** A person of the demo data, by chapter and place in it: `alpha.lead`, `beta.member2`. */
 export type DemoPerson = `${'alpha' | 'beta'}.${'lead' | 'coordinator' | `member${1 | 2 | 3}`}`;
 
+interface Fixtures {
+  /**
+   * Signs the test's browser in as a demo person, without a password. Each call starts a session
+   * of its own, so signing out in one test signs nobody out in another.
+   */
+  as: (person: DemoPerson) => Promise<void>;
+}
+
 /**
- * The `test` every spec starts from. In the recording, a test that passes ends on a picture that
- * was held, whatever its last step was.
+ * The `test` every spec starts from. A recording opens on a title card that names the story and
+ * the criterion, and a test that passes ends with every page of its browser context held, whatever
+ * its last step was. A page in a context the test made for itself is the test's own to `hold`.
  */
-export const test = base.extend<{ as: (person: DemoPerson) => Promise<void> }>({
-  page: async ({ page }, use, testInfo) => {
-    await use(page);
-    if (testInfo.status === 'passed' && !page.isClosed()) await hold(page);
-  },
-  as: async ({ context }, use) => {
-    await use((person) => signInAs(context, person));
-  },
-});
+export const test = withCaptions(
+  base.extend<Fixtures>({
+    context: async ({ context }, use, testInfo) => {
+      pagesOfTest = () => context.pages();
+      await use(context);
+      if (testInfo.status === 'passed') for (const page of context.pages()) await hold(page);
+      pagesOfTest = () => [];
+    },
+    page: async ({ page }, use, testInfo) => {
+      if (testInfo.project.name === 'evidence') {
+        const story = basename(testInfo.file, '.spec.ts').toUpperCase();
+        await page.setContent(titleCard(story, testInfo.title));
+        await hold(page);
+      }
+      await use(page);
+    },
+    as: async ({ context }, use) => {
+      await use((person) => signInAs(context, person));
+    },
+  }),
+);
 
 async function addBlock(page: Page, heading: string) {
   const block = await page.evaluateHandle((text) => {
@@ -172,17 +213,6 @@ export async function showPicture(page: Page, heading: string, png: Buffer): Pro
     },
     [heading, `data:image/png;base64,${png.toString('base64')}`] as const,
   );
-  await hold(page);
-}
-
-/** Says something in the test's own words, set apart from what a command printed. */
-export async function caption(page: Page, text: string): Promise<void> {
-  await page.evaluate((words) => {
-    const note = document.createElement('p');
-    note.textContent = words;
-    document.body.append(note);
-    note.scrollIntoView({ block: 'end' });
-  }, text);
   await hold(page);
 }
 

@@ -1,6 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
-import { captionId } from './evidence';
 
 /** The rules of WCAG 2.2 at levels A and AA, which docs/DESIGN.md, section 8, calls the floor. */
 const wcag22aa = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -12,16 +11,15 @@ const wcag22aa = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
  * floor under the design review, not a replacement for it.
  */
 export async function expectNoAccessibilityViolations(page: Page): Promise<void> {
-  // The caption strip of a recording is not part of the screen, and lies over a part of it. Without
-  // it the check sees the screen as a person does. The next `say` puts it back.
-  await page.locator(`#${captionId}`).evaluateAll((strips) => {
-    for (const strip of strips) strip.remove();
-  });
+  // The caption strip of a recording is not part of the screen, and lies over a part of it. With
+  // it out of the way the check sees the screen as a person does.
+  await page.screencast.hideOverlays();
   // Legacy mode: otherwise axe opens a blank page to gather its results in, and that page becomes a
   // second, one-second video beside the recording of the test. The app has no frames from elsewhere,
   // which is all that legacy mode leaves untested.
   const axe = new AxeBuilder({ page }).withTags(wcag22aa).setLegacyMode();
   const { violations, incomplete } = await axe.analyze();
+  await page.screencast.showOverlays();
   const told = (results: typeof violations) =>
     results.map(({ id, help, nodes }) => ({
       rule: id,

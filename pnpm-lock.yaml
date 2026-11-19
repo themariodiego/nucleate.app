@@ -44,6 +44,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@nucleate/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       lucide-react:
         specifier: 1.76.0
         version: 1.76.0(@types/react@19.3.0)(react@19.3.1)

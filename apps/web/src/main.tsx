@@ -1,7 +1,7 @@
 import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
+import { App } from './app';
 import { loadBrandFont } from './brand-font';
-import { SignInScreen } from './sign-in-screen';
 import { ToastProvider } from './ui/toast';
 
 // The components page is for the local app and the preview. Any other build sets the switch to
@@ -24,7 +24,7 @@ createRoot(root).render(
           <ComponentsPage />
         </Suspense>
       ) : (
-        <SignInScreen />
+        <App />
       )}
     </ToastProvider>
   </StrictMode>,
