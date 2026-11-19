@@ -3,7 +3,163 @@ import { basename } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 import { test as base, expect, type Page, type TestStepInfo } from '@playwright/test';
 import { signInAs } from '../../scripts/lib/demo-sign-in.mjs';
-import { captionStrip, readingTime, titleCard } from './captions';
+import { readingTime, type Edge } from './captions';
+import { Film } from './film';
+
+/**
+ * The films of the running test: one for each page of its browser context, in a recording, and none
+ * in a fast run. Everything a recording adds to a test hangs on a page having a film.
+ */
+let films = new Map<Page, Promise<Film>>();
+
+/** What each film last rested on: a picture, under a caption. */
+const rested = new WeakMap<Film, { picture: Buffer; said: number }>();
+
+/**
+ * In the recording, rests on what was just shown for `pause` milliseconds.
+ *
+ * Waiting alone does not do that. The browser hands over a picture for each change it draws, and
+ * under load the newest can come late or not at all. A page that then stands still sends nothing
+ * more, so the film stays on a picture the page has left behind (NA-13: the sign-in card as it was
+ * before its logo was drawn). A screenshot makes the browser draw the page again and hand over a
+ * fresh picture. So this asks for screenshots until the picture the film shows was taken after the
+ * page was drawn, waits, and starts again if a picture from before arrived during the wait. It
+ * fails if the film never catches up.
+ */
+async function rest(page: Page, pause: number): Promise<void> {
+  const film = await films.get(page);
+  if (!film || page.isClosed()) return;
+  const redraw = () => page.screenshot({ caret: 'initial' }); // changes nothing on the page
+  await redraw();
+  const drawn = Date.now(); // everything shown before this call is on screen by now
+  const current = (taken: number | undefined) => taken !== undefined && taken > drawn;
+  const filmIsCurrent = async () => {
+    await redraw();
+    return current(film.taken.at(-1));
+  };
+
+  let waitedFrom: number;
+  do {
+    await expect.poll(filmIsCurrent, 'The video shows the page as it is now').toBe(true);
+    const before = rested.get(film);
+    // Rested on already: the same picture under the same caption.
+    if (film.showing && before?.said === film.said && before.picture.equals(film.showing)) return;
+    waitedFrom = film.taken.length;
+    await page.waitForTimeout(pause);
+  } while (!film.taken.slice(waitedFrom).every(current));
+  if (film.showing) rested.set(film, { picture: film.showing, said: film.said });
+}
+
+/** How long a recording keeps on screen what a viewer must read, in milliseconds. */
+const holdTime = 3000;
+
+/** In the recording, keeps what was just shown on screen long enough to read. */
+export async function hold(page: Page): Promise<void> {
+  await rest(page, holdTime);
+}
+
+/**
+ * In the recording, says in the test's own words what the page shows now, such as what was just
+ * measured, and rests while a viewer reads it: three seconds, or longer for a long sentence. The
+ * words take the place of the step's name as the caption. A caption lies along the top of the
+ * frame; name the bottom when the proof is at the top.
+ */
+export async function caption(page: Page, words: string, edge?: Edge): Promise<void> {
+  (await films.get(page))?.say(words, edge);
+  await rest(page, readingTime(words, holdTime));
+}
+
+/**
+ * A caption for one of a run of things that a viewer follows one by one, such as presses of Tab:
+ * a few words (`Tab 3 of 15.`), and a rest that is the pause between two of them, not a reading.
+ */
+export async function captionBriefly(page: Page, words: string, edge?: Edge): Promise<void> {
+  (await films.get(page))?.say(words, edge);
+  await rest(page, readingTime(words, 1200));
+}
+
+/**
+ * Gives a `test` its captions and its pace. In a recording each `test.step` makes its name the
+ * caption of every page of the test when it starts, and when it is done rests on what it led to,
+ * for two seconds or as long as its name takes to read. In a fast run a step is a step. A `test`
+ * made from this one with `extend` has the same captions and pace: there is no other way to get one.
+ */
+function captioned<Test extends Pick<typeof base, 'step' | 'extend'>>(test: Test): Test {
+  const { step, extend } = test;
+  const withCaption = <Result>(
+    title: string,
+    body: (info: TestStepInfo) => Result | Promise<Result>,
+    options?: Parameters<typeof step>[2],
+  ) =>
+    step(
+      title,
+      async (info) => {
+        for (const film of films.values()) (await film).say(title);
+        const result = await body(info);
+        for (const page of films.keys()) await rest(page, readingTime(title, 2000));
+        return result;
+      },
+      options,
+    );
+  test.step = Object.assign(withCaption, { skip: step.skip.bind(step) });
+  test.extend = ((...fixtures: Parameters<typeof extend>) =>
+    captioned(extend(...fixtures))) as typeof extend;
+  return test;
+}
+
+/** A person of the demo data, by chapter and place in it: `alpha.lead`, `beta.member2`. */
+export type DemoPerson = `${'alpha' | 'beta'}.${'lead' | 'coordinator' | `member${1 | 2 | 3}`}`;
+
+interface Fixtures {
+  /**
+   * Signs the test's browser in as a demo person, without a password. Each call starts a session
+   * of its own, so signing out in one test signs nobody out in another.
+   */
+  as: (person: DemoPerson) => Promise<void>;
+}
+
+/**
+ * The `test` every spec starts from. In the `evidence` project each page of the test's browser
+ * context is filmed. A test that passes ends with every one of them held, whatever its last step
+ * was, and each film is then cut into a video that opens on a title card with the story and the
+ * criterion (`e2e/support/film.ts`). A page in a context the test made for itself is not filmed.
+ */
+export const test = captioned(
+  base.extend<Fixtures>({
+    context: [
+      async ({ context }, use, testInfo) => {
+        films = new Map();
+        if (testInfo.project.name === 'evidence') {
+          context.on('page', (page) => {
+            films.set(page, Film.start(page, testInfo.outputPath(`film-${films.size}`)));
+          });
+        }
+        await use(context);
+        if (testInfo.status === 'passed') for (const page of films.keys()) await hold(page);
+        const card = {
+          story: basename(testInfo.file, '.spec.ts').toUpperCase(),
+          criterion: testInfo.title,
+        };
+        for (const [at, film] of [...films.values()].entries()) {
+          const output = testInfo.outputPath(at === 0 ? 'video' : `video-${at}`);
+          const video = await (await film).cut(card, output);
+          // Named where it lies, as Playwright names a video of its own: `attach` would make a
+          // copy, and the MP4 lies beside this file.
+          if (video) {
+            testInfo.attachments.push({ name: 'video', path: video, contentType: 'video/webm' });
+          }
+        }
+        films = new Map();
+      },
+      // Cutting a film takes a few seconds for each minute of it, more on a busy machine, and is
+      // not part of what is tested: it has time of its own, and takes none of the test's.
+      { scope: 'test', timeout: 300_000 },
+    ],
+    as: async ({ context }, use) => {
+      await use((person) => signInAs(context, person));
+    },
+  }),
+);
 
 const style = `
   /* The room at the top is for the caption strip of a recording, two lines of it. */
@@ -23,159 +179,6 @@ export async function openEvidencePage(page: Page, title: string): Promise<void>
     `<!doctype html><title>${title}</title><style>${style}</style><h1>${title}</h1>`,
   );
 }
-
-/** What the browser has handed a page's video recorder. */
-interface Recording {
-  /** When the browser took each frame, in the order the frames arrived. */
-  taken: number[];
-  /** The frame that arrived last: the picture the video is showing. */
-  showing: Buffer | null;
-  /** The picture the video last rested on. */
-  rested: Buffer | null;
-}
-const recordings = new WeakMap<Page, Recording>();
-
-/** Listens beside the video recorder, which is given the same frames in the same order. */
-async function recordingOf(page: Page): Promise<Recording> {
-  const known = recordings.get(page);
-  if (known) return known;
-  const recording: Recording = { taken: [], showing: null, rested: null };
-  recordings.set(page, recording);
-  await page.screencast.start({
-    onFrame: ({ data, timestamp }) => {
-      recording.taken.push(timestamp);
-      recording.showing = data;
-    },
-  });
-  return recording;
-}
-
-/**
- * In the recording, rests on what was just shown for `pause` milliseconds.
- *
- * Waiting alone does not do that. The browser hands the recorder a frame for each change it draws,
- * and under load an older frame can arrive after a newer one, or the newest not at all. A page that
- * then stands still sends nothing more, so the video stays on a picture the page has left behind
- * (NA-13: the sign-in card as it was before its logo was drawn). A screenshot makes the browser
- * draw the page again and hand over a fresh frame. So this asks for screenshots until the frame the
- * video shows was taken after the page was drawn, waits, and starts again if an older frame arrived
- * during the wait. It fails if the recording never catches up.
- */
-async function rest(page: Page, pause: number): Promise<void> {
-  if (test.info().project.name !== 'evidence') return;
-  const recording = await recordingOf(page);
-  const redraw = () => page.screenshot({ caret: 'initial' }); // changes nothing on the page
-  await redraw();
-  const drawn = Date.now(); // everything shown before this call is on screen by now
-  const current = (taken: number | undefined) => taken !== undefined && taken > drawn;
-  const videoIsCurrent = async () => {
-    await redraw();
-    return current(recording.taken.at(-1));
-  };
-
-  let waitedFrom: number;
-  do {
-    await expect.poll(videoIsCurrent, 'The video shows the page as it is now').toBe(true);
-    if (recording.showing && recording.rested?.equals(recording.showing)) return; // rested on already
-    waitedFrom = recording.taken.length;
-    await page.waitForTimeout(pause);
-  } while (!recording.taken.slice(waitedFrom).every(current));
-  recording.rested = recording.showing;
-}
-
-/** In the recording, keeps what was just shown on screen long enough to read. */
-export async function hold(page: Page): Promise<void> {
-  await rest(page, 3000);
-}
-
-const strips = new WeakMap<Page, { dispose: () => Promise<void> }>();
-
-/** Puts words in the caption strip of a page, in place of what it said before. Recordings only. */
-async function write(page: Page, words: string, edge: 'top' | 'bottom' = 'top'): Promise<void> {
-  if (test.info().project.name !== 'evidence' || page.isClosed()) return;
-  const before = strips.get(page);
-  // Playwright draws the strip over the page, outside its document: it takes no click, it is not
-  // in what a test measures or a screen reader hears, and it stays when the page goes elsewhere.
-  strips.set(page, await page.screencast.showOverlay(captionStrip(words, edge)));
-  await before?.dispose();
-}
-
-/**
- * In the recording, says in the test's own words what the page shows now, such as what was just
- * measured, and rests while a viewer reads it. The words take the place of the step's name in the
- * caption strip. The strip is along the top; name the bottom when the proof is at the top.
- */
-export async function caption(page: Page, words: string, edge?: 'top' | 'bottom'): Promise<void> {
-  await write(page, words, edge);
-  await rest(page, readingTime(words));
-}
-
-/** The pages the running test has open: its own, and any other it opened in the same browser context. */
-let pagesOfTest: () => Page[] = () => [];
-
-/**
- * Gives a recording its captions and its pace. Each `test.step` writes its name in the caption
- * strip of every page of the test when it starts, and when it is done rests on what it led to,
- * for two seconds or as long as its name takes to read. Outside a recording a step is a step.
- */
-export function withCaptions<Test extends Pick<typeof base, 'step'>>(test: Test): Test {
-  const step = test.step;
-  const captioned = <Result>(
-    title: string,
-    body: (info: TestStepInfo) => Result | Promise<Result>,
-    options?: Parameters<typeof step>[2],
-  ) =>
-    step(
-      title,
-      async (info) => {
-        for (const page of pagesOfTest()) await write(page, title);
-        const result = await body(info);
-        for (const page of pagesOfTest()) await rest(page, Math.max(2000, readingTime(title)));
-        return result;
-      },
-      options,
-    );
-  test.step = Object.assign(captioned, { skip: step.skip.bind(step) });
-  return test;
-}
-
-/** A person of the demo data, by chapter and place in it: `alpha.lead`, `beta.member2`. */
-export type DemoPerson = `${'alpha' | 'beta'}.${'lead' | 'coordinator' | `member${1 | 2 | 3}`}`;
-
-interface Fixtures {
-  /**
-   * Signs the test's browser in as a demo person, without a password. Each call starts a session
-   * of its own, so signing out in one test signs nobody out in another.
-   */
-  as: (person: DemoPerson) => Promise<void>;
-}
-
-/**
- * The `test` every spec starts from. A recording opens on a title card that names the story and
- * the criterion, and a test that passes ends with every page of its browser context held, whatever
- * its last step was. A page in a context the test made for itself is the test's own to `hold`.
- */
-export const test = withCaptions(
-  base.extend<Fixtures>({
-    context: async ({ context }, use, testInfo) => {
-      pagesOfTest = () => context.pages();
-      await use(context);
-      if (testInfo.status === 'passed') for (const page of context.pages()) await hold(page);
-      pagesOfTest = () => [];
-    },
-    page: async ({ page }, use, testInfo) => {
-      if (testInfo.project.name === 'evidence') {
-        const story = basename(testInfo.file, '.spec.ts').toUpperCase();
-        await page.setContent(titleCard(story, testInfo.title));
-        await hold(page);
-      }
-      await use(page);
-    },
-    as: async ({ context }, use) => {
-      await use((person) => signInAs(context, person));
-    },
-  }),
-);
 
 async function addBlock(page: Page, heading: string) {
   const block = await page.evaluateHandle((text) => {

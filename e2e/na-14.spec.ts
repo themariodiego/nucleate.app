@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { expectNoAccessibilityViolations } from './support/accessibility';
-import { caption, hold, openEvidencePage, run } from './support/evidence';
+import { caption, captionBriefly, hold, openEvidencePage, run } from './support/evidence';
 import { test } from './support/fresh-clone';
 import {
   asRgb,
@@ -593,7 +593,7 @@ test('AC4: every control is reached with the keyboard, and the focus ring always
     for (const [at, control] of all.entries()) {
       await page.keyboard.press('Tab');
       await expectRingOn(control);
-      await caption(page, `Tab ${at + 1} of ${all.length}.`);
+      await captionBriefly(page, `Tab ${at + 1} of ${all.length}.`);
     }
     await hold(page);
   });

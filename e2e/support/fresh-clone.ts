@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect } from '@playwright/test';
 import { startDevServer } from '../../scripts/lib/dev-server.mjs';
-import { test as base, run, withCaptions } from './evidence';
+import { test as base, run } from './evidence';
 
 const repository = join(import.meta.dirname, '../..');
 
@@ -53,5 +53,3 @@ export const test = base.extend<{ freshClone: () => Promise<FreshClone> }>({
     for (const step of cleanUp.reverse()) await step();
   },
 });
-// A `test` made by `extend` has steps of its own: these get their captions too.
-withCaptions(test);

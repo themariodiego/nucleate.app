@@ -1,0 +1,241 @@
+import { execFile } from 'node:child_process';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { constants, setPriority } from 'node:os';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
+import type { Page } from '@playwright/test';
+import { frame } from '../../scripts/lib/screens.mjs';
+import { captionStrip, nothing, readingTime, stage, titleCard, type Edge } from './captions';
+
+const exec = promisify(execFile);
+const logotype = join(import.meta.dirname, '../../brand/nucleate/nucleate-logo-white.png');
+
+/** A film has 25 pictures a second. A tick is one of them, counted from the first. */
+const perSecond = 25;
+const ticksIn = (milliseconds: number) => Math.floor((milliseconds * perSecond) / 1000);
+const seconds = (ticks: number) => (ticks / perSecond).toFixed(2);
+
+/**
+ * How the pictures of a page become the frame of the video: as large as fits, in the middle, on the
+ * stage. A window smaller than the frame is drawn larger, one larger than the frame smaller. Each
+ * picture is fitted by itself, because a test may change the size of its window as it goes.
+ */
+const fitted =
+  `scale=${frame.width}:${frame.height}:force_original_aspect_ratio=decrease:flags=lanczos:eval=frame,` +
+  `pad=${frame.width}:${frame.height}:(ow-iw)/2:(oh-ih)/2:${stage.replace('#', '0x')}:eval=frame`;
+
+/** H.264 in the form older iPhones play, with the index first so that a phone starts playing at once. */
+const forPhones = [
+  ...['-c:v', 'libx264', '-profile:v', 'main', '-preset', 'veryfast', '-crf', '18'],
+  ...['-movflags', '+faststart', '-an'],
+];
+/** WebM, which the browsers on a desktop play and the board keeps. VP9, because it is cut as fast as the MP4. */
+const forBrowsers = [
+  ...['-c:v', 'libvpx-vp9', '-deadline', 'realtime', '-cpu-used', '8', '-row-mt', '1'],
+  ...['-crf', '30', '-b:v', '0', '-an'],
+];
+
+/**
+ * The film of one page of a recorded test.
+ *
+ * While the test runs it keeps the pictures the browser draws of the page, and the words said over
+ * them with the moment each was said. Nothing is put into the page: the page under test is as it
+ * would be in a fast run. When the test is over the film is cut with ffmpeg: a title card, then the
+ * pictures fitted to the frame, with each caption laid over the frame from the moment it was said.
+ * So a caption belongs to the frame and is the same size whatever window was filmed.
+ */
+export class Film {
+  /** When the browser took each picture it handed over, in milliseconds, oldest first. */
+  readonly taken: number[] = [];
+  /** The picture that arrived last: what the film is showing now. */
+  showing: Buffer | null = null;
+
+  readonly #page: Page;
+  readonly #folder: string;
+  readonly #pictures: { file: string; tick: number }[] = [];
+  readonly #saved: Promise<void>[] = [];
+  readonly #cues: { at: number; words: string; edge: Edge }[] = [];
+  /** The newest picture of the tick that is running. It is kept when the next tick begins. */
+  #newest: { tick: number; data: Buffer } | undefined;
+  /** Whether a picture came smaller than the window it shows, and so would be blurred in the frame. */
+  #blurred = false;
+
+  private constructor(page: Page, folder: string) {
+    this.#page = page;
+    this.#folder = folder;
+  }
+
+  /** Starts filming a page. The pictures are kept in `folder` until the film is cut. */
+  static async start(page: Page, folder: string): Promise<Film> {
+    await mkdir(folder, { recursive: true });
+    const film = new Film(page, folder);
+    await page.screencast.start({
+      size: frame,
+      onFrame: ({ data, timestamp, viewportWidth, viewportHeight }) => {
+        film.#take(data, timestamp, { width: viewportWidth, height: viewportHeight });
+      },
+    });
+    return film;
+  }
+
+  #take(data: Buffer, at: number, window: { width: number; height: number }): void {
+    const [first = at] = this.taken;
+    // Under load an older picture can arrive after a newer one. A film never goes back.
+    if (at <= (this.taken.at(-1) ?? -Infinity)) return;
+    this.taken.push(at);
+    this.showing = data;
+    // A picture is the window itself, made smaller only to fit the frame. The browser makes its
+    // pictures in one size for everybody who asks, and whoever asked first chose it.
+    const fits = Math.min(1, frame.width / window.width, frame.height / window.height);
+    this.#blurred ||= widthOf(data) < Math.floor(window.width * fits) - 1;
+    // A page that moves is drawn sixty times a second. The film keeps the last picture of each tick.
+    const tick = ticksIn(at - first);
+    if (this.#newest && this.#newest.tick < tick) this.#keep(this.#newest);
+    this.#newest = { tick, data };
+  }
+
+  #keep({ tick, data }: { tick: number; data: Buffer }): void {
+    const file = `${tick}.jpg`;
+    this.#pictures.push({ file, tick });
+    this.#saved.push(writeFile(join(this.#folder, file), data));
+  }
+
+  /** How many captions there have been so far. */
+  get said(): number {
+    return this.#cues.length;
+  }
+
+  /** From now on, these words are the caption, along this edge of the frame. */
+  say(words: string, edge: Edge = 'top'): void {
+    this.#cues.push({ at: Date.now(), words, edge });
+  }
+
+  /**
+   * Ends the filming and cuts the film: `<output>.webm`, and `<output>.mp4` for phones. It opens on
+   * a title card that stays for its reading time. A film in which nothing was said has the
+   * criterion as its caption, so that no video is without words. Answers with the WebM, or with
+   * nothing if the browser never drew the page.
+   */
+  async cut(
+    card: { story: string; criterion: string },
+    output: string,
+  ): Promise<string | undefined> {
+    const ended = Date.now();
+    if (!this.#page.isClosed()) await this.#page.screencast.stop();
+    if (this.#newest) this.#keep(this.#newest);
+    await Promise.all(this.#saved);
+    const [first] = this.taken;
+    const last = this.#pictures.at(-1);
+    if (first === undefined || !last) return undefined;
+    if (this.#blurred) {
+      throw new Error(
+        'The browser handed this film pictures smaller than the window they show. Something else ' +
+          'asked it for pictures first, at a size of its own: in a recording the trace must take ' +
+          'no screenshots (playwright.config.ts).',
+      );
+    }
+
+    const title = ticksIn(readingTime(`${card.story} ${card.criterion}`, 3000));
+    const end = Math.max(ticksIn(ended - first), last.tick + 1);
+    const tickOf = (at: number) => Math.min(end, Math.max(0, ticksIn(at - first)));
+    const cues =
+      this.#cues.length > 0
+        ? this.#cues
+        : [{ at: first, words: card.criterion, edge: 'top' as const }];
+
+    // The pictures, each until the next. The first lies under the title card for as long as that stays.
+    const pictures = this.#pictures.map(({ file, tick }, at) => ({
+      file,
+      ticks: (this.#pictures[at + 1]?.tick ?? end) - tick + (at === 0 ? title : 0),
+    }));
+    // The words over them: nothing under the title card and until the first caption, then each
+    // caption until the next.
+    const still = await this.#easel();
+    const words = [
+      { file: await still('nothing', nothing), ticks: title + tickOf(cues[0]?.at ?? first) },
+    ];
+    for (const [at, { words: said, edge, at: from }] of cues.entries()) {
+      const ticks = tickOf(cues[at + 1]?.at ?? Infinity) - tickOf(from);
+      words.push({ file: await still(`caption-${at}`, captionStrip(said, edge)), ticks });
+    }
+    const opening = titleCard(card.story, card.criterion, await readFile(logotype));
+    await still('title', opening);
+    await still.done();
+
+    const inFolder = (file: string) => join(this.#folder, file);
+    await writeFile(inFolder('pictures.ffconcat'), track(pictures));
+    await writeFile(inFolder('words.ffconcat'), track(words));
+    await ffmpeg([
+      // Pictures of another size go through the same filters, which fit each one by itself.
+      ...['-reinit_filter', '0', '-f', 'concat', '-i', inFolder('pictures.ffconcat')],
+      ...['-f', 'concat', '-i', inFolder('words.ffconcat')],
+      ...['-loop', '1', '-framerate', String(perSecond), '-t', seconds(title)],
+      ...['-i', inFolder('title.png')],
+      '-filter_complex',
+      `[0]fps=${perSecond},${fitted}[pictures];[1]fps=${perSecond}[words];` +
+        '[pictures][words]overlay=shortest=1[film];' +
+        // The title card lies over everything until it has been read, and then is gone.
+        '[film][2]overlay=eof_action=pass,format=yuv420p,split[phones][browsers]',
+      ...['-map', '[phones]', ...forPhones, `${output}.mp4`],
+      ...['-map', '[browsers]', ...forBrowsers, `${output}.webm`],
+    ]);
+    await rm(this.#folder, { recursive: true });
+    return `${output}.webm`;
+  }
+
+  /**
+   * Answers with a function that draws a title card or a caption strip as a picture the size of the
+   * frame, see-through where the film is to be seen. The browser of the test draws it, on a page of
+   * its own.
+   */
+  async #easel() {
+    const browser = this.#page.context().browser();
+    if (!browser)
+      throw new Error('A film is cut in the browser the test ran in, and that browser is gone.');
+    const easel = await browser.newPage({ viewport: frame });
+    const still = async (name: string, html: string) => {
+      await easel.setContent(html);
+      await easel.screenshot({ path: join(this.#folder, `${name}.png`), omitBackground: true });
+      return `${name}.png`;
+    };
+    return Object.assign(still, { done: () => easel.context().close() });
+  }
+}
+
+/** A list of stills for ffmpeg to play one after another, each for its number of ticks. */
+function track(stills: { file: string; ticks: number }[]): string {
+  const shown = stills.filter(({ ticks }) => ticks > 0);
+  return (
+    'ffconcat version 1.0\n' +
+    shown.map(({ file, ticks }) => `file '${file}'\nduration ${seconds(ticks)}\n`).join('') +
+    // The last still is named twice: the list gives a still its length only when another follows.
+    `file '${shown.at(-1)?.file ?? ''}'\n`
+  );
+}
+
+/** How many pixels wide a JPEG picture is, read from the part of the file that describes it. */
+function widthOf(jpeg: Buffer): number {
+  // After the first two bytes a JPEG is a row of parts, each with its kind and its length.
+  for (let at = 2; at + 9 < jpeg.length; at += 2 + jpeg.readUInt16BE(at + 2)) {
+    const kind = jpeg[at + 1] ?? 0;
+    if (kind >= 0xc0 && kind <= 0xc2) return jpeg.readUInt16BE(at + 7);
+  }
+  return 0;
+}
+
+async function ffmpeg(args: string[]): Promise<void> {
+  try {
+    const cutting = exec('ffmpeg', ['-v', 'error', '-y', ...args]);
+    // Cutting gives way to the tests that are still being played: their pace is what a viewer sees.
+    if (cutting.child.pid) setPriority(cutting.child.pid, constants.priority.PRIORITY_LOW);
+    await cutting;
+  } catch (error) {
+    const missing = (error as NodeJS.ErrnoException).code === 'ENOENT';
+    throw new Error(
+      missing
+        ? 'The video of a test is cut with ffmpeg, which this machine does not have. `pnpm app:doctor` says how to get it.'
+        : `ffmpeg could not cut the video of this test. ${String(error)}`,
+      { cause: error },
+    );
+  }
+}

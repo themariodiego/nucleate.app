@@ -150,11 +150,7 @@ export async function pixelsOf(
   element: Locator,
   points: readonly (readonly [across: number, down: number])[],
 ): Promise<number[][]> {
-  // A picture of the element alone: in a recording, without the caption strip that may lie over it.
-  const { screencast } = element.page();
-  await screencast.hideOverlays();
   const picture = await element.screenshot({ animations: 'disabled', scale: 'css' });
-  await screencast.showOverlays();
   return element.page().evaluate(
     async ({ png, at }) => {
       const image = new Image();

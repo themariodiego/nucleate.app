@@ -11,15 +11,11 @@ const wcag22aa = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
  * floor under the design review, not a replacement for it.
  */
 export async function expectNoAccessibilityViolations(page: Page): Promise<void> {
-  // The caption strip of a recording is not part of the screen, and lies over a part of it. With
-  // it out of the way the check sees the screen as a person does.
-  await page.screencast.hideOverlays();
-  // Legacy mode: otherwise axe opens a blank page to gather its results in, and that page becomes a
-  // second, one-second video beside the recording of the test. The app has no frames from elsewhere,
-  // which is all that legacy mode leaves untested.
+  // Legacy mode: otherwise axe opens a blank page to gather its results in, and a recording would
+  // film that page as a second, one-second video beside the film of the test. The app has no frames
+  // from elsewhere, which is all that legacy mode leaves untested.
   const axe = new AxeBuilder({ page }).withTags(wcag22aa).setLegacyMode();
   const { violations, incomplete } = await axe.analyze();
-  await page.screencast.showOverlays();
   const told = (results: typeof violations) =>
     results.map(({ id, help, nodes }) => ({
       rule: id,

@@ -38,12 +38,12 @@ const cut = `fps=${band.perSecond},crop=iw:${2 * band.height}:0:0,scale=${band.w
 
 /**
  * Reads from the frames of a recording what it says along its top edge, as a viewer would see it.
- * The title card and the caption strip are the one dark thing a recording puts there: a dark band
- * with light letters in it is a caption, a dark band without is the title card, and other letters
- * are another caption. A frame with neither says nothing and belongs to no scene. The strip is
- * off the screen for a moment while a page loads, so a caption counts once however often it is cut.
- * It tells sentences apart, not spellings: the same strip differs by up to half a percent from
- * frame to frame, two sentences by six percent or more, and the line is drawn at two.
+ * The title card and the caption strip are the two black things a film is cut with: a band that is
+ * black from side to side with white letters in it is a caption, one that is black alone is the
+ * title card, and other letters are another caption. Anything else says nothing and belongs to no
+ * scene: a screen of the app, or the stage beside a narrow window, which is grey and not black.
+ * It tells sentences apart, not spellings: the same strip differs by a few pixels in a thousand
+ * from frame to frame, two sentences by thirty or more, and the line is drawn at ten.
  */
 export async function scenesOf(file: string): Promise<Scene[]> {
   const { stdout } = await exec(
@@ -54,13 +54,18 @@ export async function scenesOf(file: string): Promise<Scene[]> {
   const size = band.width * band.height;
   const scenes: (Scene & { letters: boolean[] })[] = [];
   for (let at = 0; at + size <= stdout.length; at += size) {
-    const letters = Array.from(stdout.subarray(at, at + size), (grey) => grey > 128);
-    const lit = letters.filter(Boolean).length / size;
-    if (lit > 0.4) continue;
-    const shows = lit > 0.005 ? 'caption' : 'title card';
+    const pixels = Array.from(stdout.subarray(at, at + size));
+    const letters = pixels.map((grey) => grey > 128);
+    const [black, white] = [
+      pixels.filter((grey) => grey < 24).length,
+      letters.filter(Boolean).length,
+    ];
+    // The edges of letters are grey: a tenth of the band at most.
+    if (black < 0.6 * size || black + white < 0.9 * size) continue;
+    const shows = white > 0.005 * size ? 'caption' : 'title card';
     const last = scenes.at(-1);
     const changed = letters.filter((letter, pixel) => letter !== last?.letters[pixel]).length;
-    if (last?.shows === shows && changed / size < 0.02) last.seconds += 1 / band.perSecond;
+    if (last?.shows === shows && changed / size < 0.01) last.seconds += 1 / band.perSecond;
     else
       scenes.push({
         shows,
