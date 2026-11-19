@@ -6,8 +6,10 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type FocusEvent,
   type ReactNode,
   type Ref,
+  type RefObject,
 } from 'react';
 import { text } from '../text';
 import { giveKeyboardTo } from './keyboard';
@@ -33,8 +35,8 @@ export function Toast({ message, onUndo, undoRef }: ToastProps) {
       <span className="truncate">{message}</span>
       {onUndo && (
         <>
-          {/* Read out with the message, for someone who cannot see the key's name on the button. */}
-          <span className="sr-only">{text.toast.pressKeyFor}</span>
+          {/* Read out with the message while the keyboard is in use, for someone who cannot see the key's name. */}
+          <span className="sr-only hidden keyboard:block">{text.toast.pressKeyFor}</span>
           <button
             ref={undoRef}
             type="button"
@@ -61,6 +63,83 @@ export function Toast({ message, onUndo, undoRef }: ToastProps) {
 /** How long a toast stays once somebody can see it and nobody is pointing at it or standing on it. */
 const lifetime = 4000;
 
+/** True while this window is not the one in use. A toast that nobody can be reading waits. */
+function useWindowAway(): boolean {
+  const [away, setAway] = useState(() => !document.hasFocus());
+  useEffect(() => {
+    const look = () => {
+      setAway(!document.hasFocus());
+    };
+    window.addEventListener('blur', look);
+    window.addEventListener('focus', look);
+    return () => {
+      window.removeEventListener('blur', look);
+      window.removeEventListener('focus', look);
+    };
+  }, []);
+  return away;
+}
+
+/**
+ * Whether the keyboard is inside `area`, and the way to give it back. Where it came from is what
+ * the browser says when it steps in: nothing is guessed from key presses.
+ */
+function useKeyboardIn(area: RefObject<HTMLElement | null>) {
+  const [inside, setInside] = useState(false);
+  const cameFrom = useRef<HTMLElement>(null);
+
+  // While the window was away the keyboard's place can change without a word: look again.
+  useEffect(() => {
+    const look = () => {
+      setInside(area.current?.contains(document.activeElement) ?? false);
+    };
+    window.addEventListener('focus', look);
+    return () => {
+      window.removeEventListener('focus', look);
+    };
+  }, [area]);
+
+  /** Puts the keyboard back where it came from, if it is inside. */
+  const giveBack = useCallback(() => {
+    if (area.current?.contains(document.activeElement)) giveKeyboardTo(cameFrom.current);
+  }, [area]);
+
+  const onFocus = (event: FocusEvent) => {
+    // Only the step in counts: coming back to the window sends the same event, from nowhere.
+    if (!inside) {
+      cameFrom.current = event.relatedTarget instanceof HTMLElement ? event.relatedTarget : null;
+    }
+    setInside(true);
+  };
+  const onBlur = (event: FocusEvent<HTMLElement>) => {
+    // A window that loses focus sends this too, and the keyboard has not left.
+    if (!document.hasFocus() || event.currentTarget.contains(event.relatedTarget)) return;
+    setInside(false);
+  };
+  return { inside, giveBack, onFocus, onBlur };
+}
+
+/**
+ * While `on`, one key brings the keyboard to `target` from anywhere on the screen. Tab is the
+ * browser's and is never touched. A press that something else has handled is left alone, and so is
+ * the key with a modifier, which is another key.
+ */
+function useKeyTo(target: RefObject<HTMLElement | null>, on: boolean) {
+  useEffect(() => {
+    if (!on) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const plain = !(event.altKey || event.ctrlKey || event.metaKey || event.shiftKey);
+      if (event.defaultPrevented || event.key !== text.toast.key || !plain) return;
+      event.preventDefault();
+      target.current?.focus();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [target, on]);
+}
+
 const overlap = (one: DOMRect, other: DOMRect) =>
   one.left < other.right &&
   other.left < one.right &&
@@ -68,84 +147,53 @@ const overlap = (one: DOMRect, other: DOMRect) =>
   other.top < one.bottom;
 
 /**
- * A toast while it is on screen. Its four seconds run only while the window is the one in use, the
- * pointer is off it and the keyboard is not in it.
- *
- * The keyboard: Tab is the browser's and is never touched. One key, F8, goes to Undo from anywhere,
- * because nobody can tab across a page in four seconds. On Undo, Escape dismisses the toast. However
- * a toast leaves while it has the keyboard, the keyboard goes back to where it came from.
+ * A toast comes up over the bottom of the window. If the control that raised it is there, the page
+ * moves it clear: the scroll padding of the page is the room a toast takes.
  */
-function LiveToast({ message, onUndo, onDone }: ToastContent & { onDone: () => void }) {
-  const [pointed, setPointed] = useState(false);
-  const [keyboardInside, setKeyboardInside] = useState(false);
-  const [windowAway, setWindowAway] = useState(() => !document.hasFocus());
-  const [leaving, setLeaving] = useState(false);
-  const toast = useRef<HTMLDivElement>(null);
-  const undo = useRef<HTMLButtonElement>(null);
-  const cameFrom = useRef<HTMLElement>(null);
-
-  const giveKeyboardBack = useCallback(() => {
-    if (toast.current?.contains(document.activeElement)) giveKeyboardTo(cameFrom.current);
-  }, []);
-  const leave = useCallback(() => {
-    giveKeyboardBack();
-    setLeaving(true);
-  }, [giveKeyboardBack]);
-
-  // Replaced by the next toast, or gone with its screen: React runs this before it takes the toast
-  // out of the page, while Undo still has the keyboard.
-  useLayoutEffect(() => giveKeyboardBack, [giveKeyboardBack]);
-
-  useEffect(() => {
-    if (leaving || pointed || keyboardInside || windowAway) return;
-    const timer = setTimeout(leave, lifetime);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [leaving, pointed, keyboardInside, windowAway, leave]);
-
-  useEffect(() => {
-    const away = () => {
-      setWindowAway(true);
-    };
-    const back = () => {
-      setWindowAway(false);
-      // While the window was away the keyboard's place can change without a word: look again.
-      setKeyboardInside(toast.current?.contains(document.activeElement) ?? false);
-    };
-    window.addEventListener('blur', away);
-    window.addEventListener('focus', back);
-    return () => {
-      window.removeEventListener('blur', away);
-      window.removeEventListener('focus', back);
-    };
-  }, []);
-
-  const offersUndo = onUndo !== undefined;
-  useEffect(() => {
-    if (!offersUndo || leaving) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      // A press that something else has handled is not the toast's, and nor is the key with a modifier.
-      const plain = !(event.altKey || event.ctrlKey || event.metaKey || event.shiftKey);
-      if (event.defaultPrevented || event.key !== text.toast.key || !plain) return;
-      event.preventDefault();
-      undo.current?.focus();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [offersUndo, leaving]);
-
-  // A toast comes up over the bottom of the window. If the control that raised it is there, the
-  // page moves it clear: the scroll padding of the page is the room a toast takes.
+function useRoomFor(toast: RefObject<HTMLElement | null>) {
   useLayoutEffect(() => {
     const raisedBy = document.activeElement;
     if (!toast.current || !raisedBy || raisedBy === document.body) return;
     if (overlap(toast.current.getBoundingClientRect(), raisedBy.getBoundingClientRect())) {
       raisedBy.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
-  }, []);
+  }, [toast]);
+}
+
+/**
+ * A toast while it is on screen. Its four seconds run only while the window is the one in use, the
+ * pointer is off it and the keyboard is not in it.
+ *
+ * The keyboard: one key, F8, goes to Undo from anywhere, because nobody can tab across a page in
+ * four seconds. On Undo, Escape dismisses the toast. However a toast leaves while it has the
+ * keyboard, the keyboard goes back to where it came from.
+ */
+function LiveToast({ message, onUndo, onDone }: ToastContent & { onDone: () => void }) {
+  const toast = useRef<HTMLDivElement>(null);
+  const undo = useRef<HTMLButtonElement>(null);
+  const [pointed, setPointed] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const windowAway = useWindowAway();
+  const keyboard = useKeyboardIn(toast);
+  useKeyTo(undo, onUndo !== undefined && !leaving);
+  useRoomFor(toast);
+
+  const { giveBack } = keyboard;
+  const leave = useCallback(() => {
+    giveBack();
+    setLeaving(true);
+  }, [giveBack]);
+  // Replaced by the next toast, or gone with its screen: React runs this before it takes the toast
+  // out of the page, while Undo still has the keyboard.
+  useLayoutEffect(() => giveBack, [giveBack]);
+
+  useEffect(() => {
+    if (leaving || pointed || keyboard.inside || windowAway) return;
+    const timer = setTimeout(leave, lifetime);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [leaving, pointed, keyboard.inside, windowAway, leave]);
 
   // Where motion is not welcome nothing fades, and a toast that leaves is gone at once.
   useLayoutEffect(() => {
@@ -162,20 +210,8 @@ function LiveToast({ message, onUndo, onDone }: ToastContent & { onDone: () => v
       onPointerLeave={() => {
         setPointed(false);
       }}
-      onFocus={(event) => {
-        // The browser says where the keyboard came from. Only the step in counts: coming back to
-        // the window sends the same event, from nowhere.
-        if (!keyboardInside) {
-          cameFrom.current =
-            event.relatedTarget instanceof HTMLElement ? event.relatedTarget : null;
-        }
-        setKeyboardInside(true);
-      }}
-      onBlur={(event) => {
-        // A window that loses focus sends this too, and the keyboard has not left.
-        if (!document.hasFocus() || event.currentTarget.contains(event.relatedTarget)) return;
-        setKeyboardInside(false);
-      }}
+      onFocus={keyboard.onFocus}
+      onBlur={keyboard.onBlur}
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || event.defaultPrevented) return;
         event.preventDefault(); // handled here, for anything that listens further out

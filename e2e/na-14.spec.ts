@@ -120,6 +120,19 @@ test('AC1: the components page shows buttons, cards, chips, inputs, big numbers,
   await test.step('Open the components page', async () => {
     await openWithClockStopped(page, componentsPage);
     await expect(page.getByRole('heading', { level: 1, name: 'Components' })).toBeVisible();
+    // The product first, with the orb at the top, and the tokens it is made of after.
+    const blocks = await page.getByRole('heading', { level: 2 }).allInnerTexts();
+    expect(blocks).toEqual([
+      'Orb',
+      'Buttons',
+      'Chips',
+      'Inputs',
+      'Big numbers',
+      'Cards',
+      'Toast',
+      'Colour',
+      'Type',
+    ]);
     await hold(page);
   });
 
@@ -598,6 +611,8 @@ test('AC4: every control is reached with the keyboard, and the focus ring always
       liveToast(page).getByText('F8', { exact: true }),
       'The toast names the key',
     ).toBeVisible();
+    // Kept in one pixel, so not seen, and not `display: none`, so read out with the message.
+    await expect(liveToast(page).getByText('Press F8 for')).toHaveCSS('display', 'block');
     await say(page, 'A toast with Undo. It names the key that goes to it: F8.', 'top');
     await hold(page);
 
@@ -1145,6 +1160,19 @@ test.describe('The toast and the keyboard', () => {
         });
       }
     }
+  });
+
+  test('With motion off, a toast leaves after four seconds without a fade', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openWithClockStopped(page, componentsPage);
+    await page.getByRole('button', { name: 'Show a toast', exact: true }).click();
+    const toast = liveToast(page).getByText('Session saved.');
+    await expect(toast).toBeVisible();
+    await page.mouse.move(0, 0);
+    await page.clock.fastForward(3900);
+    await expect(toast).toBeVisible();
+    await page.clock.fastForward(200);
+    await expect(toast).toBeHidden({ timeout: 1000 });
   });
 
   test('A toast stays while the pointer is on it and leaves four seconds after', async ({
