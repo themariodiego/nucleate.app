@@ -4,6 +4,7 @@ import { chapterListSchema, rosterSchema } from '@nucleate/shared';
 import { expect } from '@playwright/test';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { caption, hold, openEvidencePage, run, show } from './support/evidence';
+import { watchFirstContent } from './support/first-content';
 import { test } from './support/fresh-clone';
 
 // The story says `pnpm setup` and `pnpm doctor`. Those are pnpm's own commands, so the project's
@@ -30,12 +31,16 @@ test('AC1: after app:setup and dev on a fresh clone, the sign-in screen shows th
   });
 
   await test.step('Open the app: the sign-in screen with the Nucleate logo', async () => {
+    const firstContent = await watchFirstContent(page);
     await page.goto(origin);
     await expect(page.getByRole('heading', { name: 'Sign in to your chapter' })).toBeVisible();
     const logo = page.getByRole('img', { name: 'Nucleate' });
     await expect(logo).toBeVisible();
+    await expect(logo).toBeInViewport({ ratio: 1 });
     // A broken image still has its name, so check that the picture itself arrived.
     expect(await logo.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+    // And that it was drawn with the card, not a moment after it.
+    expect(await firstContent()).toEqual({ pictures: 1, arrived: 1 });
     await expect(page.getByLabel('Email')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Email me a sign-in link' })).toBeVisible();
     await expect(page.getByText('Sign-in links are not switched on yet.')).toBeVisible();
