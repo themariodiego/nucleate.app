@@ -154,6 +154,18 @@ All of these come from reading the whole backlog in Phase 0. None blocks Epic 1 
 **Options:** A `pnpm app:setup` and `pnpm app:doctor`, which cannot collide / B keep the names and type `pnpm run setup` and `pnpm run doctor`, with the risk that someone leaves out `run`.
 **Meanwhile:** A. The tests for criteria 1 and 2 of story 1.1 use those names, and every document that names the commands is updated. Renaming later is a one-line change and a search.
 
+### Q24 · NA-13 · 2026-11-19
+**Question:** Story 1.1 passed the 900 hand-written lines of Q1 after four of its six parts: 1,123 lines so far (1,097 of code, configuration and tests, 26 of documents). Built and pushed on `story/na-13`: the workspace, the Worker with its stores and demo data, the sign-in screen, and the commands. Not built: the browser tests that prove its four criteria (about 300 lines), and the hot-reload test and the five spike notes (about 140 lines). How should the rest be cut?
+**Why it matters:** The story cannot reach review without its browser tests, and with them it is about 1,400 lines, or about 1,550 with everything.
+**Options:** A one ticket: NA-13 gets both remaining parts and is reviewed commit by commit at about 1,550 lines / B NA-13 gets only the browser tests and their two commands and goes to review at about 1,400 lines, and a new small story takes the hot-reload test and the spike notes / C you cut it differently.
+**Meanwhile:** Stopped, as Q1 says. NA-13 stays In Progress. Nothing is half-built: what is pushed passes typecheck, lint, every test and `pnpm check`, also from a fresh clone. I would choose B. The ticket's comment says what the remaining parts are and what the four spikes that ran have shown.
+
+### Q25 · NA-13, NA-14 · 2026-11-19
+**Question:** The design guide gives a field a grey border (`--line`, `#E5E7EA`) on a white card. That is 1.2 to 1. WCAG 2.2 AA, which the same guide calls the floor, asks 3 to 1 for the edge that shows where a field is. Which wins?
+**Why it matters:** The sign-in screen has the first field. Story 1.2 builds the field everyone else uses.
+**Options:** A keep the grey border, since the label above and the field's size also show where it is / B a darker border for fields, as a new token.
+**Meanwhile:** A, as the guide says. One class on one input, so trivial to change. Worth settling in story 1.2.
+
 ## Answered
 
 ### A1 · Phase 0 · 2026-11-19
