@@ -5,8 +5,8 @@ The orchestrator keeps this page true. It is the first thing a new session reads
 **Updated:** 2026-11-19 by the orchestrator
 **Phase:** 1, Epic 1. Phase 0 is done: the plan is `docs/PLAN.md` and the product owner said go.
 **Current epic:** 1 Foundations, on `epic/1-foundations`
-**Current story:** NA-13 (story 1.1), In QA for the second time. Approved on the third review. It has used both send-backs: if QA fails it again, it stops for a person. Next: NA-14 (story 1.2)
-**Waiting for acceptance:** none
+**Current story:** NA-14 (story 1.2), with a builder. Then NA-15, NA-16, NA-17, NA-18 in that order
+**Waiting for acceptance:** NA-13 (story 1.1). Its four videos went to the product owner as MP4. It is accepted with the epic's pull request, [themariodiego/nucleate.app#1](https://github.com/themariodiego/nucleate.app/pull/1)
 
 ## Needs a human
 
@@ -18,6 +18,7 @@ Things only a person can do. Newest first. Remove a line when it is done.
 - [ ] When you have it: `Nucleate-brand-kit.zip` from the HQ shared drive into `brand/nucleate/`, through GitHub's "Upload files". Until then the app icon is the black rounded square from the design guide.
 - [ ] Ask HQ whether the Roobert licence covers a web app. Until then the app uses Arial, the brand's fallback.
 - [ ] Optional: GitHub Pro, so that `main` can be protected. You chose against it for now.
+- [ ] Optional: report the video recorder's fault to Playwright (see "Things learned"). The session does not, because nothing leaves the repository on its own.
 
 ## Environment
 
@@ -34,6 +35,7 @@ One line per story or event, newest first: date, key, what happened, rounds, sen
 
 | Date | Key | What happened | Rounds | Send-backs |
 | --- | --- | --- | --- | --- |
+| 2026-11-19 | NA-13 | QA, second round: all four criteria pass, each judged by its frames. In Acceptance. Merged into the epic branch, videos sent | 3 in all | 2 in all |
 | 2026-11-19 | NA-13 | Third review: approved by both reviewers, no must-fix. The orchestrator ran every check green before the move. In QA | | |
 | 2026-11-19 | NA-13 | Fix pass by a fresh builder. Cause: the recorder showed a late-arriving old frame. Also fixed: the card was drawn before the logo in about half of loads. In Review | 2 | 2 |
 | 2026-11-19 | NA-13 | QA: criteria 2, 3 and 4 pass. Criterion 1 fails: the video shows the sign-in card without the logo. Sent back | | 2 |
@@ -58,6 +60,8 @@ Should-fix items that a review left for a later story. Remove a line when its st
 
 Short list, newest first, each with the story key. The detail is in the ticket's hand-over comment.
 
+- After NA-13: the plan said to save the install steps as the cloud environment's setup script now. That waits until story 1.5, when the product owner is needed anyway for the Cloudflare steps: the script does nothing until `main` has the app, and saving it needs an approval that would hold the build while nobody is there.
+- After NA-13: two skills changed. QA now looks at frames from every video, and the review runs the checks once before an approval. The reasons are in the commit.
 - NA-13: the story stayed one ticket of about 1,500 lines after the builder stopped at the size rule (Q24). Field borders use a darker token so that they meet contrast (Q25). The commands are `pnpm app:setup` and `pnpm app:doctor`, because pnpm reserves the plain names (Q23). The two builders' own decisions are in the ticket's comments.
 - Phase 0: the stack choices S4 to S13 in `DECISIONS.md`. The product owner read them in the plan before saying go.
 
