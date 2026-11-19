@@ -5,7 +5,7 @@ The orchestrator keeps this page true. It is the first thing a new session reads
 **Updated:** 2026-11-19 by the orchestrator
 **Phase:** 1, Epic 1. Phase 0 is done: the plan is `docs/PLAN.md` and the product owner said go.
 **Current epic:** 1 Foundations, on `epic/1-foundations`
-**Current story:** NA-13 (story 1.1), In QA. Approved on the second review. Next: NA-14 (story 1.2)
+**Current story:** NA-13 (story 1.1), In QA for the second time. Approved on the third review. It has used both send-backs: if QA fails it again, it stops for a person. Next: NA-14 (story 1.2)
 **Waiting for acceptance:** none
 
 ## Needs a human
@@ -34,6 +34,9 @@ One line per story or event, newest first: date, key, what happened, rounds, sen
 
 | Date | Key | What happened | Rounds | Send-backs |
 | --- | --- | --- | --- | --- |
+| 2026-11-19 | NA-13 | Third review: approved by both reviewers, no must-fix. The orchestrator ran every check green before the move. In QA | | |
+| 2026-11-19 | NA-13 | Fix pass by a fresh builder. Cause: the recorder showed a late-arriving old frame. Also fixed: the card was drawn before the logo in about half of loads. In Review | 2 | 2 |
+| 2026-11-19 | NA-13 | QA: criteria 2, 3 and 4 pass. Criterion 1 fails: the video shows the sign-in card without the logo. Sent back | | 2 |
 | 2026-11-19 | NA-13 | Second review: approved by both reviewers, no must-fix. In QA | | |
 | 2026-11-19 | NA-13 | Fix pass by a fresh builder: three must-fix and eight should-fix items. In Review | 1 | 1 |
 | 2026-11-19 | NA-13 | First review: sent back, three must-fix (demo routes cross chapters unrecorded, a word breaks on a phone, the logo's clear space in a short window) | | 1 |
@@ -45,8 +48,11 @@ One line per story or event, newest first: date, key, what happened, rounds, sen
 Should-fix items that a review left for a later story. Remove a line when its story has taken it. The detail is in the review file named.
 
 - Story 1.2 (NA-14), from `docs/reviews/na-13-review.md`: sizes as tokens and the spacing scale limited to the design guide's steps; hover states on the shared button and field; the accessibility check, which must cover the sign-in screen too; the answer to a press on the sign-in screen (it lands below the edge on a phone held sideways, and its reserved line leaves an uneven card), which the toast can settle.
+- Story 1.2 (NA-14), also: one `Logo` component that imports the logotype once with `?inline`. A second import without it brings back the separate request and the card-before-logo fault.
 - Story 1.3 (NA-15): no spec may reset the shared app's demo data once other specs sign in, or member ids must be stable across a reset; the rule that `app:setup` never overwrites a value, as a pure function with tests.
+- Story 1.3 (NA-15), from the third review: the recording mode it rebuilds must keep the catch-up in `hold` (`e2e/support/evidence.ts`); a lint rule so that every spec takes `test` from `e2e/support/`; every page of a test is held, not only the test's own, and `docs/TEST_STRATEGY.md` says which; a certain check beside the first-content probe (the logo's source starts with `data:`).
 - Story 1.5 (NA-17): Q26, including that `ENVIRONMENT` must not be `local` in anything a deploy can ship, and that traces record the seed token; the `exports` form of declaring the chapter store, which is not yet proven on a deploy.
+- Story 1.5 (NA-17), from the third review: the logo is a `data:` picture. The content security policy must allow `data:` for pictures or the logo goes back to a file, with a test on the preview that the logo shows.
 
 ## Decisions made without asking
 
@@ -59,5 +65,8 @@ Short list, newest first, each with the story key. The detail is in the ticket's
 
 What the next session should know that is not written anywhere else. Move anything lasting into `CLAUDE.md` or the right document, then delete it here.
 
-- The Bash guard reads the text of a command, not what it does. It refuses any command whose text contains `sudo`, a dot-env file name, a bare `env`, `sh -c`, `eval`, or a Wrangler command that touches remote state without `--env preview`. Keep commands plain, and never put those words in an echo or a comment.
+- The Bash guard reads the text of a command, not what it does. It refuses any command whose text contains `sudo`, a dot-env file name, a bare `env`, `sh -c`, `eval`, or a Wrangler command that touches remote state without `--env preview`. Keep commands plain, and never put those words in an echo or a comment. The same holds for the board: a comment that contains the word "send-back" is refused as if it were the product owner's command, so write "sent back".
 - The epic branch was created from `main` without tracking it. Always push with the branch name: `git push -u origin epic/1-foundations`.
+- Playwright 1.63's video recorder keeps the frame that arrived last, not the one taken last. Under load Chromium can deliver frames out of order, so a video can end on a picture older than the page. `hold` in `e2e/support/evidence.ts` waits until the video has caught up and fails if it cannot. Nobody has reported this to Playwright: nothing leaves the repository on its own. The detail is in `docs/spikes/na-13-foundations.md`.
+- A passing test does not prove its video. QA looks at frames cut from every video (`ffmpeg`), and the orchestrator looks at a frame of anything QA fails before sending a story back.
+- The code reviewer reads and does not run. Run `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm e2e` and `pnpm check` once on the head before moving a story to QA.

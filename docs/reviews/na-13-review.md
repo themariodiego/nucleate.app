@@ -1,8 +1,56 @@
 # Review of NA-13: Run the app with one command
 
-**Verdict: approve** (second review, 19 November 2026). No must-fix. The first review sent the story back with three must-fix items; all three are confirmed done. The story moves to In QA.
+**Verdict: approve** (third review, 19 November 2026). No must-fix from either reviewer. The story moves to In QA for the second time.
 
-Change set: `git diff f8136b8...story/na-13`, read commit by commit. Each review was done by a new `code-reviewer` and a new `design-reviewer` subagent, none of which saw the build, the fix pass or the builders' notes. Screenshots are under `test-results/design/na-13/`, which is not in git: they exist only on the machine that took them.
+How it got here: the first review sent the story back with three must-fix items. The second review approved. QA then failed criterion 1, because its video showed the sign-in card without the logo, and the story went back to a builder. This third review covers that fix.
+
+Change set: `git diff f8136b8...story/na-13`, read commit by commit. Each review was done by a new `code-reviewer` and a new `design-reviewer` subagent, none of which saw the build, the fix passes or the builders' notes. Screenshots of the first two reviews are under `test-results/design/na-13/` and those of the third in the session's scratch folder. Neither is in git: they exist only on the machine that took them.
+
+## Third review
+
+What is new since the second review: `git diff e64756a..story/na-13`, five commits, about 120 lines in seven files. The logo is inlined in the script and decoded with the frame, the AC1 test gained two assertions, and a recording now catches up with the page before it rests on it.
+
+The orchestrator ran the checks on head `de80346` before the move, because the code reviewer reads and does not run: `pnpm typecheck`, `pnpm lint`, `pnpm test` (28 tests), `pnpm e2e` (4 tests, 37.5 seconds) and `pnpm check` (shell 75.6 KB of 180 KB) all pass.
+
+### Criteria to tests
+
+| Criterion | Test in `e2e/na-13.spec.ts` | Result |
+| --- | --- | --- |
+| AC1 | "AC1: after app:setup and dev on a fresh clone, the sign-in screen shows the Nucleate logo" (line 16) | ok. The criterion is carried by lines 36 to 41, unchanged since the approval. Added: the logo is wholly inside the window (line 39), and it had arrived by the first frame that shows words (line 43) |
+| AC2 | "AC2: app:doctor says in plain words what is missing and how to fix it" (line 51) | ok. Unchanged |
+| AC3 | "AC3: the demo data has Alpha and Beta, each with a lead, a coordinator and three members" (line 86) | ok. Unchanged |
+| AC4 | "AC4: test, lint and typecheck pass on a fresh clone" (line 124) | ok. Unchanged |
+
+### What the reviewers looked for and did not find
+
+- **A weakened test.** The spec's diff is additions only. No unit or worker test changed, the Playwright configuration is unchanged, and nothing is skipped.
+- **A quiet pass in the recording.** `hold` in `e2e/support/evidence.ts` fails when no frame taken after the redraw arrives, and goes round again when an older frame lands during the wait. It runs inside the test, so a failed `hold` fails the test. Checked against the source of Playwright 1.63: the recorder keeps the frame that arrived last and writes it again at the end, which is the fault QA's video showed.
+- **A change to the ordinary run.** `hold` returns at once outside the `evidence` project, and `pnpm e2e` runs the `verify` project.
+- **Test code in the app.** Nothing under `apps/web` imports from `e2e`. The probe's window property is a local type.
+- **A hole in the bundle budget.** `scripts/check-bundle.mjs` is unchanged and counts every script the built page names, so the inlined logo counts.
+- **A card without its logo.** In every recorded cold load, at three sizes, on the dev server and on the built client, slowed and not, the logo and the card are painted in the same frame, with no layout shift. In 98 further loads the same. The same recording on the screen as approved at `385fa7b` shows the fault: the card, an empty band, half a logo, then the whole one, with the logo up to 504 milliseconds behind and late in 8 of 28 loads. So the method catches the fault when it is there.
+- **A different finished screen.** At 13 sizes the branch and the screen as approved differ in 0 pixels. Over 702 window sizes the logo keeps its clear space.
+
+### Should-fix, carried forward
+
+Each is listed in `docs/STATE.md` under "Carried from reviews" with the story that takes it.
+
+1. **Code.** `eslint.config.js:19` with `docs/TEST_STRATEGY.md:29`. "Take `test` from `e2e/support/`" is not enforced. A spec that imports `test` from Playwright itself gets no final hold and nothing fails, which is the quiet pass this change exists to prevent. Right: a lint rule for specs. Story 1.3.
+2. **Code.** `e2e/support/evidence.ts:86-91` with `docs/TEST_STRATEGY.md:29`. "Every test that passes ends on a picture that was held" is true only for the test's own page. A page in a fresh context, which the same document asks for on signed-out screens, is not held. Right: every page of the test is held, or a helper does it, and the sentence says which. Story 1.3.
+3. **Code.** `apps/web/src/sign-in-screen.tsx:2-4` with `docs/SECURITY_PRIVACY.md:49`. The logo is now a `data:` picture. The strict content security policy promised there would block it and bring the empty band back, on the preview and not locally. Right: the story that writes the headers allows `data:` for pictures or moves the logo back to a file, with a test on the preview. Story 1.5.
+
+The two design items carried to story 1.2 by the second review are unchanged by this change.
+
+### Nits
+
+- `e2e/na-13.spec.ts:42`. The comment says "drawn with the card", but the probe measures "had arrived by the first frame with words". No test fails if `decoding="sync"` is removed.
+- `e2e/na-13.spec.ts:43`. Against a return to a separate request for the logo the probe is a race, so it would fail by turns and not every time. A certain check beside it: the logo's source starts with `data:`, or the page makes no request for a picture.
+- `e2e/support/evidence.ts:66`. The logic rests on Chromium stamping a frame when it is taken, not when it is sent. The spike's numbers fit that. A reference in the spike note would close it.
+- `e2e/support/evidence.ts:74`. The wait has the default 5 seconds, under the same load that puts frames out of order. It fails loudly, so the risk is a false alarm, not a quiet pass.
+- `apps/web/src/sign-in-screen.tsx:2-3`. Two smaller costs are unsaid. The logo is downloaded again with every release of the shell. And a second import without `?inline` would bring back the request and a second copy: one `Logo` component in story 1.2 avoids that.
+- `docs/spikes/na-13-foundations.md:80`. "4 of 45 recordings" is the count before the fix. No count after it is written down.
+- Sign-in screen, as it loads: the page is still an empty canvas until the script has run, and the logo now travels in that script, which adds about 0.15 seconds of empty canvas on a slow line. The logotype in `apps/web/index.html` would end the wait.
+- `docs/STATE.md` did not record the QA send-back. Done with this review.
 
 ## Second review
 
