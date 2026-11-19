@@ -7,7 +7,8 @@ export function SignInScreen() {
   const [asked, setAsked] = useState(false);
 
   return (
-    <main className="grid min-h-dvh place-content-center justify-items-center gap-12 bg-canvas p-4">
+    // The padding above is the logotype's clear space: its own height, however short the window.
+    <main className="grid min-h-dvh place-content-center justify-items-center gap-12 px-4 py-8">
       <img src={logo} alt={text.logo} width={727} height={101} className="h-8 w-auto" />
       <form
         noValidate
@@ -17,7 +18,10 @@ export function SignInScreen() {
         }}
         className="grid w-[min(100vw-2rem,27.5rem)] gap-4 rounded-card bg-surface p-5 shadow-card sm:p-8"
       >
-        <h1 className="mb-2 text-title sm:mb-4 sm:text-title-lg">{text.signIn.title}</h1>
+        <div className="mb-2 grid gap-2 sm:mb-4">
+          <h1 className="text-title sm:text-title-lg">{text.signIn.title}</h1>
+          <p className="text-body-sm text-ink-soft">{text.signIn.notSwitchedOn}</p>
+        </div>
         <label className="grid gap-2 text-body-sm">
           {text.signIn.email}
           <input
@@ -33,8 +37,9 @@ export function SignInScreen() {
         >
           {text.signIn.send}
         </button>
-        <p role="status" className="min-h-[2lh] text-body-sm text-balance text-ink-soft">
-          {asked ? text.signIn.nothingSent : text.signIn.notSwitchedOn}
+        {/* The answer is one line at every width, and its line is always there, so nothing moves when it appears. */}
+        <p role="status" className="min-h-lh text-body-sm">
+          {asked && text.signIn.nothingSent}
         </p>
       </form>
     </main>

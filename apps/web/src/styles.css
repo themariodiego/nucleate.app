@@ -36,9 +36,17 @@
 
   --ease-*: initial;
   --ease-brand: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  --transition-duration-*: initial;
+  --transition-duration-fast: 150ms;
 }
 
 @layer base {
+  /* The canvas is the page itself: the first paint and the edge a phone shows on overscroll. */
+  html {
+    background-color: var(--color-canvas);
+  }
+
   @media (width < 480px) {
     :root {
       --radius-card: 24px;

@@ -38,7 +38,7 @@ test('AC1: after app:setup and dev on a fresh clone, the sign-in screen shows th
     expect(await logo.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
     await expect(page.getByLabel('Email')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Email me a sign-in link' })).toBeVisible();
-    await expect(page.getByRole('status')).toHaveText('Sign-in links are not switched on yet.');
+    await expect(page.getByText('Sign-in links are not switched on yet.')).toBeVisible();
     await hold(page);
   });
 });
