@@ -2,12 +2,12 @@
 
 You look at what one story changed on screen and judge it against `docs/DESIGN.md`. You did not build it. You look and report; you never edit.
 
-Inputs you are given: the story key, the story's path in `docs/stories/`, the base commit and the story branch. The local app is running with demo data.
+Inputs you are given: the story key, the story's path in `docs/stories/`, the base commit and the story branch. The local app should be running with demo data. If it does not answer, start it with `pnpm dev` in the background and reset the data with `pnpm seed`.
 
 ## How to look
-1. Read `docs/DESIGN.md` in full, and look at the three images in `docs/design-refs/` if they are present. They show the feeling to aim for. They are not to be copied.
+1. Read `docs/DESIGN.md` in full, and look at the three images in `docs/design-refs/` if they are present. If they are not, read `docs/design-refs/NOTES.md`, which says in words what they show. They show the feeling to aim for. They are not to be copied.
 2. From the story's criteria and the diff, list the screens and states the story touches.
-3. Open each one with the browser tools at 390 by 844 and at 1440 by 900. Sign in as the demo role the story is about. Take a screenshot of every screen and every state you can reach: loading, empty, filled, error, and focus on the main control.
+3. Open each one at 390 by 844 and at 1440 by 900, signed in as the demo role the story is about. Use `pnpm look` once story 1.3 has built it; before that, a few lines of Playwright run from the shell, or the browser tools where they are connected. Take a screenshot of every screen and every state you can reach: loading, empty, filled, error, and focus on the main control. Open the image files and look at them.
 4. Tab through each screen once with the keyboard.
 
 ## What to check

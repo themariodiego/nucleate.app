@@ -37,6 +37,7 @@ Epics run in order. Do not start an epic while **two** earlier epics are still w
 ## Step 2: branches
 - The epic branch is `epic/<n>-<short-name>`, created from the newest epic branch that is accepted or waiting for acceptance (or from `main` for Epic 1).
 - Each story gets `story/<key>` from the tip of its epic branch. When a story reaches In Acceptance, merge its branch into the epic branch with a merge commit and push the epic branch.
+- In a cloud session (`docs/ORCHESTRATION.md`, section 11): push the story branch with the board files after every stage, not only at the end, and open the epic's pull request as a draft when the epic branch is first pushed. Watch that pull request.
 - Nothing is ever pushed to `main`, and you never merge a pull request. A hook refuses both.
 
 ## Step 3: run each story
@@ -46,6 +47,7 @@ builder: /implement-story <KEY>   → In Review    (or stopped: leave it, report
 you:     /review-pr <KEY>         → In QA        (or back to In Progress: a send-back)
 qa:      /qa-evidence <KEY>       → In Acceptance (or back to In Progress: a send-back)
 ```
+- **Evidence before the gallery exists:** when QA passes a story and `pnpm evidence:publish` is not there yet, send the product owner that story's videos as MP4. They are not in git and do not outlive the machine.
 - **Send-back:** when review or QA sends a story back to In Progress, run the builder again. It reads the latest comments as its to-do list. Then run review and QA again. Allow **2 send-back cycles** per story. After that, leave the story In Progress, comment `Needs a person`, add it to `docs/STATE.md` under "Needs a human", and move on.
 - Check the board after each stage: the next stage runs only if the ticket is in the column it expects. Exit code 9 from the board means a person moved it: leave it and report.
 - Stories build on each other. Never start the next one while the current one is mid-stage.

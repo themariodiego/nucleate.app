@@ -26,14 +26,14 @@ One Worker  "nucleate-app"
                                      + its own alarms for nudges, digests and the weekly reset
 ```
 
-Supporting pieces: R2 for profile photos and exports, an email adapter for sign-in links and digests, and a separate Pages project that hosts the evidence galleries.
+Supporting pieces: R2 for profile photos and exports, an email adapter for sign-in links and digests, a KV namespace that the connector's OAuth library keeps its tokens in (nothing readable goes there, see section 8), and a separate Pages project that hosts the evidence galleries.
 
 ## 2. Why this shape
 
 - **Each chapter only for itself (NF1).** A chapter's data lives in that chapter's own Durable Object and its own SQLite file. Code running for chapter A holds no handle to chapter B's storage. Isolation is the structure, and tests prove it instead of creating it.
 - **Correct under concurrency.** A Durable Object handles one request at a time. "Two people claim at the same moment", the last-lead rule and the waiting list need no locking tricks.
 - **Live by default.** The same object that stores a chapter's data holds its websockets, so the board, the feed and "working now" update without a second system.
-- **One command, no Docker.** The Worker, the database, the objects and the storage all run locally under Wrangler. Agents and people get the same environment, and CI is the same again.
+- **One command, no Docker.** The web app, the Worker, the database, the objects and the storage all run locally in one process on one address, under Vite with Cloudflare's Vite plugin. Agents and people get the same environment, and CI is the same again.
 - **One origin.** Pages, API, websocket and connector share a domain. Cookies are first-party, there is no cross-origin configuration and one deploy ships everything.
 - **Cheap and small.** A chapter is 15 to 150 people. This fits the free or lowest paid tier and has almost no moving parts to maintain when volunteers rotate.
 
@@ -106,6 +106,10 @@ Grouped by area. Every table has `id`, `created_at` and, where edits happen, `up
 
 Schema and migrations are written with Drizzle. Each chapter object runs pending migrations when it wakes, before serving anything. Migrations only add; a destructive change is a two-step release and needs the product owner.
 
+Three limits of the platform shape the code. A query takes at most 100 parameters, so large inserts are chunked. Transactions inside a chapter object are synchronous: no waiting inside one. Anything that must survive the object going to sleep, such as who is working now, is stored, never held in memory.
+
+Chapter stores, the directory and file storage are created in the EU in preview and production. Local development has no such setting, so the code asks for it only there. It covers stored data, not where a request is processed.
+
 ### State machines
 
 Write these as explicit tables of allowed moves in `packages/shared`, with a test per move.
@@ -134,7 +138,7 @@ This flow is small enough to own. Write it with care and test every branch. Do n
 ## 7. The web app
 
 - **React, TypeScript (strict), Vite, Tailwind with the tokens from `docs/DESIGN.md`.**
-- **Routing:** `/<chapter>/home`, `/board`, `/task/:id` and so on. The chapter is always in the address.
+- **Routing:** `/<chapter>/home`, `/board`, `/task/:id` and so on, with TanStack Router. The chapter is always in the address. Each screen loads only its own code.
 - **Server state:** TanStack Query. Websocket events invalidate the right queries. Mutations are optimistic and roll back with a toast on refusal.
 - **API client:** typed from the Worker's routes, so a changed route is a type error in the app.
 - **Forms:** the same zod schemas as the API.
@@ -144,7 +148,11 @@ This flow is small enough to own. Write it with care and test every branch. Do n
 
 ## 8. The Claude connector
 
-- A remote MCP server on the same Worker, at `/mcp`, with OAuth so that each member approves access with their own nucleate.app sign-in. A member adds it to their Claude account as a custom connector. An owner of the Claude Team plan can add it once for the whole organisation.
+- A remote MCP server on the same Worker, at `/mcp`, with OAuth so that each member approves access with their own nucleate.app sign-in. It is served by Cloudflare's stateless handler (`createMcpHandler`), so tools call the chapter stores that already exist. The OAuth endpoints come from Cloudflare's OAuth provider library. The consent screen is ours.
+- On Free, Pro and Max plans a member adds it to their own Claude account as a custom connector. On a Team plan only an owner can add it, once for the organisation, and each member then connects.
+- The library keeps its tokens in KV, which is not EU-only and can take a minute to forget a token. So nothing readable about a member is kept there, and every tool call checks the member's row in `connector_grants` in the chapter store. That check is what makes "disconnect" work at once.
+- Whether Claude asks before a tool runs is the member's own setting in Claude. Tools are marked read-only or not, which sets Claude's default.
+- The connector's address must not change once members have added it.
 - Tools are few and written for a person's intent, not as a mirror of the API: `list_my_tasks`, `list_open_tasks`, `get_task`, `find_playbook`, `list_upcoming_events`, `get_my_record`, and with the person's agreement `claim_task`, `comment_on_task`, `submit_task`. Tool names and descriptions decide whether Claude uses them well, so they are reviewed as carefully as interface text.
 - A tool acts as the member, through the same middleware and methods as the web app.
 - The app does not hold anyone's Google, Slack or Gmail access. In Claude, a member already has those connectors next to this one.
@@ -156,7 +164,7 @@ Everything outside the Worker is behind a small interface with a fake for tests 
 
 | Adapter | Real | Local and tests |
 | --- | --- | --- |
-| Email | Resend (or Cloudflare's own email sending, if the spike finds it ready) | An outbox table the tests read |
+| Email | Resend. Cloudflare's own sending is in beta and needs a paid plan: look again in Epic 12 | An outbox table the tests read |
 | Slack | An incoming webhook address per chapter | A recorded list of posts |
 | Feedback to maintainers | A GitHub issue through the API | A recorded list |
 | Storage | R2 | Local R2 under Wrangler |
@@ -167,11 +175,13 @@ No adapter is called from a request directly. Messages go to the chapter's `outb
 
 Story 1.1 and story 1.6 double as spikes. Record what you find in `docs/spikes/`.
 
-1. A Durable Object with SQLite storage, Drizzle schema and migrations that run on wake.
-2. Full-text search inside that storage (needed for playbooks and search). Fallback: simple matching, which is fine at this size.
+All nine were checked against the vendors' documentation on 19 November 2026 and hold. What that reading changed is in `docs/PLAN.md`, section 3, and in the notes under each item here. The stories still have to prove them in code.
+
+1. A Durable Object with SQLite storage, Drizzle schema and migrations that run on wake. Declare the class with the `exports` setting; `new_sqlite_classes` is the older form.
+2. Full-text search inside that storage (needed for playbooks and search). FTS5 is supported; the search table and its triggers are hand-written SQL in a Drizzle custom migration. Fallback: simple matching, which is capped at 50 bytes per pattern.
 3. Hibernating websockets from the chapter object, including "working now".
-4. Worker and object tests under the Workers test pool with isolated storage per test.
-5. One `pnpm dev` that runs the web app and the Worker together with hot reload.
+4. Worker and object tests under Cloudflare's Vitest plugin (the renamed Workers test pool). Storage is isolated per test file, not per test, so each test makes its own chapter. Whether hibernating sockets can be tested in the normal run is the first thing to try: the documentation and Cloudflare's own example disagree, and a separate serial run is the documented way out.
+5. One `pnpm dev` that runs the web app and the Worker together with hot reload: Vite with Cloudflare's Vite plugin. The environment is chosen when the app is built.
 6. A preview environment: how a Worker with Durable Objects gets a stable preview address, and how demo data is reset there.
 7. EU data location for the objects and the directory database (jurisdiction or location settings).
 8. The connector: MCP over HTTP with OAuth on a Worker, added to Claude as a custom connector by a person.
@@ -184,7 +194,7 @@ If 1, 3 or 4 fails, stop and propose the single-database fallback.
 | | Where | Data | Who deploys |
 | --- | --- | --- | --- |
 | Local | A developer's or agent's machine | Demo chapters Alpha and Beta | Anyone, `pnpm dev` |
-| Preview | `staging.nucleate.app` (the preview environment) | Demo data only, reset on each deploy | The session, `pnpm deploy:preview` |
+| Preview | `dk.nucleate.app` (the preview environment). Cloudflare's free address until the domain's DNS is in Cloudflare | Demo data only, reset on each deploy | The session, `pnpm deploy:preview` |
 | Production | `nucleate.app` | Real chapters | A person, from a tagged release, never the session |
 
 Production credentials are never present in a build session. A hook refuses production commands in any case.

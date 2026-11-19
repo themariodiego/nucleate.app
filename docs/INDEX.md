@@ -28,6 +28,7 @@ Start here. Read the document that answers your question, not all of them. Keep 
 | Document | Answers |
 | --- | --- |
 | `KICKOFF_PROMPT.md` | The instructions the build session starts from |
+| `docs/PLAN.md` | What was checked before any code, what it changed, and what the product owner has to do |
 | `docs/ORCHESTRATION.md` | Roles, the six states, branches, when to stop for a person, limits, models |
 | `docs/tracker/README.md` | How to read and change the board |
 | `docs/tracker/board.md` | Where every story stands (generated; read it on a phone) |
@@ -48,4 +49,4 @@ Start here. Read the document that answers your question, not all of them. Keep 
 ## Reference material (not instructions)
 
 - `brand/nucleate/`: logo files. Add the brand kit and licensed fonts here.
-- `docs/design-refs/`: the product owner's three reference images. Kept out of git.
+- `docs/design-refs/`: the product owner's three reference images. Kept out of git. `docs/design-refs/NOTES.md` says in words what they show, for sessions that do not have the images.

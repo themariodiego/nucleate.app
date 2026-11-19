@@ -4,6 +4,8 @@ Everything a Claude Code session needs to build and test nucleate.app: the promp
 
 Prepared 19 November 2026 for Mario Alzamora Fernández, Nucleate Denmark.
 
+**Since the kit was written:** the build runs in Claude Code cloud sessions, not on a Mac. Where this page says "your Mac" or "your terminal", `docs/ORCHESTRATION.md`, section 11, says what happens instead. The five steps below were done differently and are finished: the plan is `docs/PLAN.md`.
+
 ## Start in five steps
 
 1. **Create a private GitHub repository** called `nucleate-app` and clone it to your Mac.
@@ -14,7 +16,7 @@ Prepared 19 November 2026 for Mario Alzamora Fernández, Nucleate Denmark.
    git add -A && git commit -m "Add the build kit" && git push -u origin main
    ```
 3. **Protect `main`** in the repository's settings: require a pull request, require status checks once they exist, and do not allow force pushes. This is what makes "only you accept" true on GitHub's side.
-4. **Check your tools:** Node 20 or newer, pnpm 9 or newer, the GitHub CLI signed in (`gh auth status`), and Claude Code up to date.
+4. **Check your tools:** Node 22 or newer, pnpm 10 or newer, the GitHub CLI signed in (`gh auth status`), and Claude Code up to date.
 5. **Start the session** from the repository's top folder:
    ```sh
    claude --permission-mode plan
@@ -49,7 +51,7 @@ To change a story, an epic or the PRD yourself with Claude's help, start that se
 
 The session tells you when, with exact steps. Roughly:
 
-- A Cloudflare API token limited to the preview environment, and `staging.nucleate.app` (Epic 1).
+- A Cloudflare account, an API token for the preview, and the DNS move that lets `dk.nucleate.app` point at it (Epic 1).
 - The current brand kit from the HQ shared drive, unzipped into `brand/nucleate/` (Epic 1).
 - An email provider key for the preview (Epic 2).
 - You, adding the preview connector in Claude (story 1.6), and later an owner of the Claude plan adding the real one (Epic 11).

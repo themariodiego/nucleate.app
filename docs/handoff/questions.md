@@ -14,4 +14,154 @@ The product owner answers in this file or in the conversation. An answered quest
 **Meanwhile:** what was built or assumed, and how hard it is to change.
 -->
 
+All of these come from reading the whole backlog in Phase 0. None blocks Epic 1 except where it says so.
+
+### Q1 · NA-13, NA-17, NA-25, NA-39, NA-42, NA-60, NA-67, NA-76, NA-78 · 2026-11-19
+**Question:** These stories cannot be built in 600 changed lines. Do you want to split them, or shall each be built as one ticket in ordered commits?
+**Why it matters:** The size limit is what keeps a review readable. A split is yours to make, because the stories are yours.
+**Options:** A you split them, along the lines in `docs/PLAN.md`, section 7 / B one ticket each, built as ordered commits that the reviewer reads one by one.
+**Meanwhile:** B. Lockfiles and generated files do not count. A story that passes about 900 hand-written lines stops and asks. Easy to change for any story not yet started.
+
+### Q2 · NA-13 · 2026-11-19
+**Question:** Story 1.1 shows the sign-in screen, but signing in by email link is story 2.1. What should the form do in between?
+**Why it matters:** A button that does nothing is a half feature. A button that pretends to send a link would be a lie.
+**Options:** A the screen shows the logo, one line and the form, and says plainly that sign-in links are not switched on yet / B the screen shows only the logo and one line until 2.1.
+**Meanwhile:** A. Replaced in story 2.1. Trivial to change.
+
+### Q3 · NA-13, NA-15, NA-16, NA-17, NA-79, NA-84 · 2026-11-19
+**Question:** About fifteen criteria are about a terminal or GitHub, not the app: `pnpm doctor`, the checks on a pull request, a merge that marks stories Done. How should they be proven on video?
+**Why it matters:** A browser test cannot film a terminal, and no agent may merge or comment as you.
+**Options:** A the test runs the real command or reads the real state and shows the real output on a plain page, which is filmed; where even that is impossible the evidence is a link to the real thing / B these criteria are proven by a log, without video.
+**Meanwhile:** A. The first real proof that a merge marks stories Done is your merge of Epic 1.
+
+### Q4 · NA-20 · 2026-11-19
+**Question:** Story 2.2 says a new chapter starts with a welcome playbook, an onboarding checklist and three example tasks. Tasks arrive in Epic 3 and playbooks and onboarding in Epic 5. Is it fine to prove this in steps?
+**Why it matters:** In Epic 2 there is no screen that could show them.
+**Options:** A define the starter content in 2.2, store what exists, and add a test in Epics 3 and 5 that a new chapter shows its part on screen / B hold 2.2 until Epic 5.
+**Meanwhile:** A.
+
+### Q5 · NA-32 · 2026-11-19
+**Question:** Approving a task (3.5) gives XP and puts the result in the feed. XP screens are Epic 8 and the feed is Epic 4. Is a small feed on Home in Epic 3 fine?
+**Why it matters:** Otherwise the criterion cannot be seen in a browser in Epic 3.
+**Options:** A write the XP entry and the feed item in 3.5, show the XP on the task, and show a small real feed on Home that story 4.1 completes / B prove it without a screen until Epic 4.
+**Meanwhile:** A.
+
+### Q6 · NA-30, NA-33, NA-34 · 2026-11-19
+**Question:** Assigning, mentioning and nudging all say someone "is told" or "is notified". Notifications are story 4.4. Is a plain list in Epic 3 fine?
+**Why it matters:** The criteria need something a person can see.
+**Options:** A a plain notifications list arrives in Epic 3, and 4.4 adds the bell, emails, the digest and the settings / B move 4.4 before Epic 3.
+**Meanwhile:** A.
+
+### Q7 · NA-28 · 2026-11-19
+**Question:** Story 3.1 links a playbook to a task. Playbooks are Epic 5.
+**Why it matters:** The link needs something to point at.
+**Options:** A the link field works against the starter playbook from 2.2, and reading comes in Epic 5 / B the link field waits for Epic 5.
+**Meanwhile:** A.
+
+### Q8 · NA-36 · 2026-11-19
+**Question:** The feed (4.1) lists shared sessions and published events, which are made in Epics 7 and 6.
+**Why it matters:** In Epic 4 nothing creates those items.
+**Options:** A the feed shows every kind from the start, proven with demo items, and the stories that create them come later / B those kinds are added to the feed by their own epics.
+**Meanwhile:** A.
+
+### Q9 · NA-55, NA-57 · 2026-11-19
+**Question:** `docs/GAMIFICATION.md` and the stories disagree. It lists six milestones, story 8.3 five (no "first review"). It counts a session of 25 minutes or more toward a streak, 8.3 counts any session. It gives 5 XP for a fast review and 20 XP for a first playbook, which story 8.1 does not mention. Which is right?
+**Why it matters:** These are the rules members will read on "How XP works".
+**Options:** A follow `docs/GAMIFICATION.md` / B follow the stories.
+**Meanwhile:** Nothing built yet. I would choose A. Needed before Epic 8; the 5 XP for a review is needed in Epic 3, where I will follow A.
+
+### Q10 · Epic 6 (NA-45 to NA-50) · 2026-11-19
+**Question:** No criterion covers editing a draft event and publishing it, or creating an event without a proposal. Nothing reaches "upcoming" without that. Where should it go?
+**Why it matters:** Stories 6.1 and 6.4 depend on published events.
+**Options:** A editing and publishing become part of 6.3, and a lead can create a draft directly / B you add a story.
+**Meanwhile:** Nothing built yet. I would choose A. Needed before Epic 6.
+
+### Q11 · NA-47 · 2026-11-19
+**Question:** A budget above "the chapter's limit" needs a second lead. No story sets that limit, and budgets need a currency. What are they?
+**Why it matters:** Without a limit the rule cannot work, and a chapter with one lead can never pass it.
+**Options:** A both become chapter settings, starting with Danish kroner and a limit you name / B a fixed limit in the code.
+**Meanwhile:** Nothing built yet. I would choose A. Needed before Epic 6.
+
+### Q12 · NA-31 · 2026-11-19
+**Question:** "I can see who will review it." Who reviews a task?
+**Why it matters:** It decides whose queue the work lands in.
+**Options:** A the team's coordinator; the person who published the task if there is no coordinator or the coordinator did the work; otherwise any lead / B any lead or coordinator, first come.
+**Meanwhile:** Nothing built yet. I would choose A. Needed in Epic 3.
+
+### Q13 · NA-25 · 2026-11-19
+**Question:** Story 2.7 names seven places. Where do People, Teams, Settings and the leads' pages live?
+**Why it matters:** They need a home that does not crowd the rail.
+**Options:** A behind the avatar on a computer and in the More sheet on a phone / B an eighth place called Chapter.
+**Meanwhile:** Nothing built yet. I would choose A. Needed in Epic 2.
+
+### Q14 · NA-67 · 2026-11-19
+**Question:** "Members outside the partnerships team cannot open Partners." Teams are made by each chapter. Which team is it?
+**Why it matters:** Partner contacts are personal data.
+**Options:** A a lead chooses which team may open Partners; until then, leads only / B a team named exactly "Partnerships".
+**Meanwhile:** Nothing built yet. I would choose A. Needed in Epic 10.
+
+### Q15 · NA-67, NA-73 · 2026-11-19
+**Question:** "A spreadsheet file." Is CSV enough?
+**Why it matters:** Reading Excel files needs a large library.
+**Options:** A CSV, which Airtable, Google Sheets and Excel all export / B CSV and Excel.
+**Meanwhile:** Nothing built yet. I would choose A.
+
+### Q16 · NA-44 · 2026-11-19
+**Question:** A lead can change the onboarding steps (5.4), and steps tick themselves (5.3). A step a lead invents cannot tick itself.
+**Why it matters:** It decides how a custom step is finished.
+**Options:** A the built-in steps tick themselves and the member ticks custom ones by hand / B leads can only reorder and remove the built-in steps.
+**Meanwhile:** Nothing built yet. I would choose A.
+
+### Q17 · NA-70, NA-71 · 2026-11-19
+**Question:** "Claude does it only when I agree" is Claude's own setting; a member can choose "Always allow". And only a link that opens the Claude desktop app with a prompt is documented, not one for the web. How strict should the app be?
+**Why it matters:** The app cannot promise what Claude controls.
+**Options:** A mark tools as read-only or not, which sets Claude's default, and say honestly on the consent screen that Claude asks / B the app itself insists on a second step for claim, comment and submit.
+**Meanwhile:** Nothing built yet. Needed in Epic 11. For the button I would copy the prompt and open Claude, and use the desktop link where it works.
+
+### Q18 · NA-75 · 2026-11-19
+**Question:** Install on Windows, Mac, Android and iPhone can be proven here only in Chromium. Are the four real devices part of your walk-through?
+**Why it matters:** A cloud machine has no iPhone.
+**Options:** A yes, in story 12.10 / B someone tests each device before 12.1 is accepted.
+**Meanwhile:** Nothing built yet. I would choose A.
+
+### Q19 · NA-78 · 2026-11-19
+**Question:** The privacy page must say who is responsible for members' data. It should also say "stored in the EU", not "never leaves the EU", and that the email provider (Resend) keeps its account data in the United States. Who is responsible?
+**Why it matters:** Open item 2 in `DECISIONS.md`. Only HQ can settle it.
+**Options:** none: this needs an answer from HQ.
+**Meanwhile:** Nothing built yet. Needed in Epic 12.
+
+### Q20 · NA-79 · 2026-11-19
+**Question:** The setup guide has two paths. The session can follow the shared-deployment path from nothing. The own-deployment path needs a person with a new Cloudflare account. Who follows it?
+**Why it matters:** "Done" for the whole build says the guide has been followed from nothing.
+**Options:** A you, once, in Epic 12 / B only the shared path is tested.
+**Meanwhile:** Nothing built yet.
+
+### Q21 · NA-17, NA-84 · 2026-11-19
+**Question:** The note in story 1.5 says `staging.nucleate.app` and story 12.10 says "the staging site". The address is now `dk.nucleate.app`.
+**Why it matters:** Only the wording of two stories.
+**Options:** A read "staging" as the preview at `dk.nucleate.app` / B you edit the two stories.
+**Meanwhile:** A.
+
+### Q22 · Epic 12 · 2026-11-19
+**Question:** `dk.nucleate.app` is the preview for now, with demo data. Which address do real members use in the pilot?
+**Why it matters:** If it is `dk.nucleate.app`, the preview moves and the connector is added again. A Cloudflare token cannot be limited to one Worker, so preview and production under one domain share an account.
+**Options:** A `dk.nucleate.app` for the pilot, and the preview moves to another address / B `nucleate.app` for real members, and `dk` stays the preview.
+**Meanwhile:** Nothing depends on it before Epic 12.
+
 ## Answered
+
+### A1 · Phase 0 · 2026-11-19
+**Question:** The repository had no `main`. Who creates it?
+**Answer:** "You create it." The session created `main` once, through GitHub. Since then nothing reaches `main` except by a pull request the product owner merges.
+
+### A2 · NA-17 · 2026-11-19
+**Question:** When does `dk.nucleate.app` move to Cloudflare?
+**Answer:** "Start now, move DNS soon." Epic 1 starts on Cloudflare's free address. The product owner moves the DNS before story 1.5.
+
+### A3 · NA-16 · 2026-11-19
+**Question:** GitHub Pro, to protect `main` on a private repository?
+**Answer:** "Stay on Free." `main` is not protected on GitHub's side. In story 1.4, "a change pushed straight to the main branch is refused" is reported as not provable on GitHub, and the script reports protection as off, with the reason.
+
+### A4 · NA-38, NA-40 and others · 2026-11-19
+**Question:** How to handle stories that need things from later epics?
+**Answer:** "Small slices, two built later." Small real slices where needed (Q4 to Q8 above say which). 4.3 is built after Epic 8 and 4.5 after Epic 6. They keep their numbers, and Epic 4 is accepted without them. The orchestrator also builds 2.7 straight after 2.1, and 2.6 before 2.5.

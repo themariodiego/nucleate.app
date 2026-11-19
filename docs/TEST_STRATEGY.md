@@ -7,10 +7,10 @@ The rule from the workshop: a story is proven in a real browser, criterion by cr
 | Layer | Tool | What belongs here | Runs |
 | --- | --- | --- | --- |
 | Unit | Vitest | Pure logic in `packages/shared`: permissions table, state machines, XP rules, dates and time zones, the calendar file | Every round |
-| Worker and store | Vitest in the Workers test pool, with fresh storage per test | Chapter object methods, migrations, sign-in, rate limits, the outbox, alarms (with a controlled clock) | Every round |
+| Worker and store | Vitest with Cloudflare's Vitest plugin. Storage is isolated per test file, so each test makes its own chapter | Chapter object methods, migrations, sign-in, rate limits, the outbox, alarms (fired by the test helper, with the time passed in) | Every round |
 | Browser, per story | Playwright, `verify` project | One test per acceptance criterion, named `AC<n>: …` | Every round |
-| Browser, evidence | Playwright, `evidence` project: human pace, 1280 by 720, video, title card, captions | The same tests, recorded | QA stage |
-| Browser, phone | Playwright, `phone` project at 390 by 844 | The smoke test and any story that names phones | Regression run |
+| Browser, evidence | Playwright, `evidence` project: human pace, 1280 by 720, video, title card, captions, and an MP4 copy for phones | The same tests, recorded | QA stage |
+| Browser, phone | Playwright, `phone` project: Chromium at 390 by 844 | The smoke test and any story that names phones | Regression run |
 | Isolation | Vitest and Playwright | Every route and connector tool, called as an Alpha lead for Beta's records, must be refused | Every round after story 2.9 |
 | Connector contract | An MCP client in tests | Tool list, input schemas, refusals without consent, results scoped to the member | From story 1.6 |
 | Accessibility | axe in Playwright | Every screen a story touches | Every round for UI stories, all screens at the gate |
@@ -24,8 +24,12 @@ The rule from the workshop: a story is proven in a real browser, criterion by cr
 - Sign in through the helper as a demo person: `as("alpha.lead")`, `as("alpha.member2")`, `as("beta.lead")`. The helper gets a session without a password. Never click Sign out in a spec that shares a saved session; open a fresh context to test signed-out screens.
 - Find elements the way a person would: by role and name. A test id is a last resort.
 - Each test sets up what it needs through the API or a seed helper, and does not depend on another test.
-- Time-based behaviour (nudges, digests, the weekly reset, link expiry) is tested with a controlled clock, never by waiting.
+- Time-based behaviour (nudges, digests, the weekly reset, link expiry) is tested with a controlled clock, never by waiting. The server reads the time from one function. Lower tests pass the time in. Browser tests set it through a helper that exists only in local runs.
 - A test that passes and fails by turns is a bug. Read the trace and fix the cause. Never add a retry or a sleep to hide it.
+
+### Criteria that are not about the app
+
+Some criteria are about a terminal or GitHub: `pnpm doctor`, the checks on a pull request, a merge that marks stories Done. A browser cannot film a terminal. For those, the test runs the real command or reads the real state, and shows the real output on a plain evidence page, which is what gets recorded. The assertion is on the real result, never on the page. Where even that is impossible, because only the product owner can do the thing, the evidence is a link to the real thing on GitHub, recorded on the ticket with `--url`.
 
 ## 3. Demo data
 
@@ -33,6 +37,8 @@ The rule from the workshop: a story is proven in a real browser, criterion by cr
 
 - **Alpha:** a lead, a coordinator, three members, two teams, a handful of tasks in every state, two playbooks, one upcoming and one past event.
 - **Beta:** the same shape with different names, used to prove isolation.
+
+The two chapters and their five people each exist from story 1.1. The rest of this shape arrives with the story that builds each area: a story that adds a table extends `pnpm seed`.
 
 All names are invented and obviously so. No real person, email or organisation ever appears in seed data, tests, screenshots or videos.
 

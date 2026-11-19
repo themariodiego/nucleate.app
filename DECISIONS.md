@@ -69,8 +69,8 @@ The brainstorm asked for the app to be connected to Google Drive, Gmail, Slack, 
 | B4 | **Stages run as subagents,** each in a fresh context | Kit | Seventy-two stories do not fit one conversation, and no stage should mark its own work |
 | B5 | **A design reviewer looks at every story that changes the screen** | Kit | The bar is how the app feels. Someone has to look |
 | B6 | **The session can deploy a preview with demo data. It can never touch production, real member data or `main`.** Hooks enforce it | Kit | The product owner offered broad access. An agent with production access is one bad command from a real incident |
-| B7 | **The build runs on the product owner's Mac** | PO | A visible browser for the evidence videos and the fastest loop |
-| B8 | **Preview at `staging.nucleate.app`, production at `nucleate.app`** | PO | The product owner owns the domain |
+| B7 | **The build runs in Claude Code cloud sessions.** Changed on 19 November 2026; the kit had assumed the product owner's Mac | PO | He started the build from the Claude app and follows it from his phone. What that changes is in `docs/ORCHESTRATION.md`, section 11 |
+| B8 | **Preview at `dk.nucleate.app` for now.** Changed on 19 November 2026; the kit had `staging.nucleate.app`. Until the domain's DNS is in Cloudflare, the preview is on Cloudflare's free address. The address real members use is decided in Epic 12 | PO | "Host it on the domain dk.nucleate.app for now." The link hub that was there may be replaced. It stays at `link-dk.nucleate.app` and `nucleate.app` |
 
 ## Open: needs a person
 
@@ -79,9 +79,29 @@ None of these block the start. Each is also in `docs/STATE.md`.
 1. **HQ's agreement** to the app carrying the Nucleate name and logo, and whether the Roobert licence covers a web app. The three co-managing directors agreed to align before writing to HQ.
 2. **Who is responsible for members' data** when real members sign in (see `docs/SECURITY_PRIVACY.md`, section 6).
 3. **The Claude plan.** The connector is most useful once the chapter has its Claude seats, and an owner of that plan has to add it.
-4. **The domain's DNS.** As far as the kit could tell, a Worker's custom domain needs the domain's DNS to be managed in Cloudflare. If `nucleate.app` is registered elsewhere, its nameservers would have to point to Cloudflare. The session confirms this in story 1.5 before asking you to change anything.
+4. **The domain's DNS.** Confirmed on 19 November 2026: `nucleate.app` is registered at Vercel and uses Vercel's nameservers, and a Worker's custom domain needs the whole domain on Cloudflare's nameservers. The domain holds only the link hub's records. The product owner moves it before story 1.5. Steps: `docs/PLAN.md`, section 8, step 6.
 5. **The pilot targets** in the PRD, section 4, are proposals to confirm.
+6. **The address real members use.** `dk.nucleate.app` is the preview for now, with demo data. If it becomes the pilot's address, the preview moves. Needed by Epic 12.
+7. **Protecting `main`.** The product owner chose to stay on GitHub Free, where a private repository cannot be protected. The hooks refuse a push to `main` in every session; GitHub does not. GitHub Pro and a ruleset can be added at any time.
 
 ## Proposed by the build session
 
 Add entries here as: date, what, why, what else was considered, and whether the product owner agreed.
+
+All of these are from 19 November 2026. The reasoning and the sources are in `docs/PLAN.md`.
+
+| # | What | Why | Also considered | Product owner |
+| --- | --- | --- | --- | --- |
+| S1 | `main` was created once by the session, through GitHub, from the commit with the kit and the plan | The repository was empty and the kit arrived as a zip | The product owner creating it | Asked for it |
+| S2 | A cloud environment `nucleate-app` for this repository. It reaches package registries, the documentation sites of the stack, Context7 and `dk.nucleate.app`, and nothing else | The default environment blocks vendor documentation, which the kickoff requires | An environment with open network access | Approved |
+| S3 | Stories that need something from a later epic get a small real slice, never a stub. 4.3 is built after Epic 8 and 4.5 after Epic 6; they keep their numbers. Inside Epic 2, story 2.7 follows 2.1 and 2.6 comes before 2.5 | Otherwise those stories cannot pass in the written order | Keeping the order and stopping; reworking the backlog first | Agreed |
+| S4 | The web app and the Worker run together under Vite with Cloudflare's Vite plugin. The environment is chosen when the app is built | One process, one address, hot reload. It is Cloudflare's current way | Wrangler's dev server next to Vite | Read in the plan before saying go |
+| S5 | Worker tests use Cloudflare's Vitest plugin (the renamed Workers test pool). Each test makes its own chapter. Time is passed into the logic and alarms are fired by the test helper | Storage is now isolated per test file, not per test, and there is no documented controlled clock for alarms | The single-database fallback, which is not needed | Same |
+| S6 | TypeScript 6.0, not 7.0 | The type-aware lint rules the standards rely on support TypeScript below 6.1 | Another linter with TypeScript 7 | Same |
+| S7 | TanStack Router | Typed addresses and typed filters; each screen loads only its own code. The kit names no router | React Router | Same |
+| S8 | Drizzle 0.45, the stable line. Move to 1.0 when it is stable and before any real data exists | 1.0 is a release candidate with a different migrations layout | Starting on the release candidate | Same |
+| S9 | Playwright pinned to 1.63.0 | It matches the Chromium installed on cloud machines, where the install command must not be run | The newest version | Same |
+| S10 | The connector uses Cloudflare's stateless handler and OAuth provider library. The library's token store (KV) holds nothing readable, and every tool call checks the member's grant in the chapter store | `McpAgent` is retired. KV is not EU-only and can take a minute to forget a token | `McpAgent`; writing OAuth ourselves | Same |
+| S11 | Evidence videos are also saved as MP4. Criteria about a terminal or GitHub are proven on a plain evidence page that shows the real output. Screens are looked at with a project command that takes screenshots | WebM does not play on older iPhones. A browser test cannot film a terminal. A command works the same on any machine and costs less than driving a browser by hand | The two browser tool servers | Same |
+| S12 | Email through Resend, behind the adapter. Local and preview never send | Cloudflare's own sending is in beta and needs a paid plan and Cloudflare DNS | Cloudflare Email Service; look again in Epic 12 | Same |
+| S13 | Chapter stores, the directory and file storage are created in the EU. This covers stored data, not where a request is processed | That is what the platform offers below the Enterprise plan | None | Same |

@@ -18,7 +18,7 @@ Something red: read the output (and the screenshot or `error-context.md` a faile
 Something red here means you broke something that worked. Fix it and go back to step 1. The story is green only when steps 1 to 7 all pass in the same round.
 
 ## For anything a person sees
-After the story is green, look at it. Open the screens you changed at 390 and 1440 pixels wide with the Playwright or Chrome DevTools tools, take a screenshot of each, and compare them with `docs/DESIGN.md`: spacing, type, colour, the states, the wording. Fix what is off before you hand over. The reviewer will look too, with fresh eyes.
+After the story is green, look at it. Take a screenshot of each screen you changed at 390 and 1440 pixels wide, with `pnpm look` once story 1.3 has built it (before that, a few lines of Playwright, or the browser tools where they are connected). Open the image files and compare them with `docs/DESIGN.md`: spacing, type, colour, the states, the wording. Fix what is off before you hand over. The reviewer will look too, with fresh eyes.
 
 ## Stop
 - After **5 rounds** without progress, stop and report. Progress means fewer failing checks than in the round before.
