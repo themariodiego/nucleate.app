@@ -1,17 +1,25 @@
 import type { ComponentProps } from 'react';
 
 const shape =
-  'inline-flex shrink-0 cursor-pointer items-center justify-center gap-8 rounded-control border px-24 text-body whitespace-nowrap ease-brand select-none motion-safe:transition motion-safe:duration-fast motion-safe:enabled:active:scale-pressed disabled:cursor-not-allowed aria-busy:cursor-progress';
+  'relative inline-flex shrink-0 cursor-pointer items-center justify-center rounded-control border px-24 text-body whitespace-nowrap ease-brand select-none motion-safe:transition motion-safe:duration-fast disabled:cursor-not-allowed';
 
-// A press darkens or lightens the control as well as scaling it, so it answers with motion off too.
+// How each kind looks, and how it answers the pointer and a press. A press changes the fill as well
+// as the scale, so it answers with motion off too, and from the keyboard, where nothing hovers first.
 const variants = {
-  primary:
-    'border-transparent bg-ink text-surface enabled:hover:bg-ink-hover enabled:active:bg-ink-soft disabled:bg-line disabled:text-ink-soft',
-  secondary:
-    'border-line-strong bg-surface text-ink enabled:hover:bg-line enabled:active:border-ink disabled:border-line disabled:text-ink-soft',
-  quiet:
-    'border-transparent text-ink enabled:hover:bg-line enabled:active:border-ink disabled:text-ink-soft',
+  primary: {
+    look: 'border-transparent bg-ink text-surface disabled:bg-line disabled:text-ink-soft',
+    answers: 'enabled:hover:bg-ink-hover enabled:active:bg-ink-soft',
+  },
+  secondary: {
+    look: 'border-line-strong bg-surface text-ink disabled:border-line disabled:text-ink-soft',
+    answers: 'enabled:hover:bg-line enabled:active:border-ink enabled:active:bg-line',
+  },
+  quiet: {
+    look: 'border-transparent text-ink disabled:text-ink-soft',
+    answers: 'enabled:hover:bg-line enabled:active:border-ink enabled:active:bg-line',
+  },
 };
+const answersAPress = 'motion-safe:enabled:active:scale-pressed';
 
 // The look is the component's: there is no `className` to change it with.
 interface ButtonProps extends Omit<ComponentProps<'button'>, 'className'> {
@@ -19,7 +27,7 @@ interface ButtonProps extends Omit<ComponentProps<'button'>, 'className'> {
   variant?: keyof typeof variants;
   /** 44 pixels high instead of 52, for rows of controls. */
   dense?: boolean;
-  /** The action is under way: a spinner shows, and a further press does nothing. */
+  /** The action is under way: a spinner takes the label's place, and the button keeps still until it is done. */
   loading?: boolean;
 }
 
@@ -33,6 +41,7 @@ export function Button({
   children,
   ...rest
 }: ButtonProps) {
+  const { look, answers } = variants[variant];
   return (
     <button
       type={type}
@@ -43,16 +52,19 @@ export function Button({
         if (loading) event.preventDefault();
         else onClick?.(event);
       }}
-      className={`${shape} ${dense ? 'h-control-dense' : 'h-control'} ${variants[variant]}`}
+      className={`${shape} ${dense ? 'h-control-dense' : 'h-control'} ${look} ${loading ? 'cursor-progress' : `${answers} ${answersAPress}`}`}
       {...rest}
     >
+      {/* The label keeps its place and its name while the spinner shows, so the button keeps its width. */}
+      <span className={`inline-flex items-center gap-8 ${loading ? 'opacity-0' : ''}`}>
+        {children}
+      </span>
       {loading && (
         <span
           aria-hidden
-          className="size-16 rounded-control border-2 border-current border-r-transparent motion-safe:animate-spin"
+          className="absolute inset-0 m-auto size-16 rounded-control border-2 border-current border-r-transparent motion-safe:animate-spin"
         />
       )}
-      {children}
     </button>
   );
 }
