@@ -18,7 +18,8 @@ Usage: `/review-pr <KEY>`. The review is done by reviewers who never saw the bui
 3. **Review with fresh eyes.** Start the `code-reviewer` subagent, not a fork of this conversation. Give it only: the story key, the path of the story in `docs/stories/`, the base commit and the branch. It reads `reviewers/code-reviewer.md` for the rest. It must not see this conversation or the builder's hand-over comment.
 4. **Look at it, too.** If the change set touches anything a person sees (files under the web app's `src/`, styles, wording), start the `design-reviewer` subagent in parallel with the same inputs. It reads `reviewers/design-reviewer.md`.
 5. **Save the review** to `docs/reviews/<key>-review.md` (key in lower case): the verdict first, then the criteria-to-tests map, then findings ranked must-fix, should-fix and nit, each with a file and line or a screenshot.
-6. **Decide.**
+6. **Run the checks before an approval.** The code reviewer reads and does not run. When no reviewer has a must-fix, run `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm e2e` and `pnpm check` once on the branch's head, and write what they printed into the review. A red check is a must-fix.
+7. **Decide.**
    - **Approve** (no must-fix): move the ticket to **In QA** as QA. Comment with the verdict and the should-fix items, which the builder may take in a later story.
    - **Send back** (any must-fix): move the ticket to **In Progress** as QA with `--comment` listing each must-fix in one line. That list is the builder's to-do list.
 
