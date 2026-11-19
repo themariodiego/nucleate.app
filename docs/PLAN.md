@@ -19,7 +19,7 @@ Read sections 1 and 8 first. Section 8 is what I need from you.
 | The kit says | What is true | What I do about it |
 | --- | --- | --- |
 | The build runs on your Mac (decision B7) | You started it as a cloud session. The machine is a temporary Linux computer that is thrown away when the session goes quiet | Section 2. Everything worth keeping is pushed after every stage. Nothing is ever left only on this machine |
-| The kit is committed to `main` | The repository was empty. The kit arrived as a zip. It is now on the branch `claude/sleepy-volta-s5ub6h`, and there is no `main` | You create `main` from that branch. Twenty seconds, steps in section 8 |
+| The kit is committed to `main` | The repository was empty. The kit arrived as a zip. It went onto the branch `claude/sleepy-volta-s5ub6h`, and there was no `main` | At your request the session created `main` once, from that branch. You make it the default branch (section 8, step 3) |
 | The six subagents are listed | Their files are in place, but this session started before they existed, so it cannot start them. A session that starts from the repository will have them | Epic 1 runs in a fresh session |
 | Context7, Playwright and Chrome DevTools are connected | None is connected here, for the same reason. In a fresh session Context7 should connect. The two browser servers will probably not find a browser on this machine as configured | Section 6, point 3 |
 | The GitHub CLI is signed in | It is installed but has no sign-in here. This session reaches GitHub through its own GitHub tools | Nothing to fix. Where a skill says `gh pr create`, I use the GitHub tool |
@@ -118,7 +118,7 @@ Branch `epic/1-foundations` from `main`. One story branch each, merged back when
 
 **1.3 Prove a criterion in a real browser (NA-15).** The recording mode in full: human pace, 1280 by 720, a title card, a caption for each step, and an MP4 copy for phones. The demo sign-in helper (`as("alpha.lead")`), which exists only in local and preview builds. The phone project. The smoke test, signed in and signed out. This story also adds one small command that takes screenshots of a screen at phone and desktop size, which builders and the design reviewer use from then on.
 
-**1.4 Check every pull request (NA-16).** A GitHub Actions workflow: lint, types, unit and worker tests, migrations, the browser suite at desktop and phone size, and the backlog check. Failed browser tests upload their trace and screenshots. The protection for `main` is a ruleset, because a script can read a ruleset's status and cannot read classic branch protection without admin rights. The guide lists the settings and a script reports whether they are on. This needs the answer to question 3 in section 9.
+**1.4 Check every pull request (NA-16).** A GitHub Actions workflow: lint, types, unit and worker tests, migrations, the browser suite at desktop and phone size, and the backlog check. Failed browser tests upload their trace and screenshots. The protection for `main` is a ruleset, because a script can read a ruleset's status and cannot read classic branch protection without admin rights. The guide lists the settings and a script reports whether they are on. You chose to stay on GitHub Free, where a private repository cannot be protected. So the script will report "off", and the criterion "a change pushed straight to the main branch is refused" is reported as not provable on GitHub's side. The hooks still refuse it in every session.
 
 **1.5 Watch the evidence and accept from my phone (NA-17).** `pnpm deploy:preview`, which builds for the preview environment, deploys it, and resets the demo data. The evidence gallery on its own Pages project. Links on the board page. Two small workflows: a merge of an epic's pull request marks its stories Done under your name, and a `send back` comment returns a story to In Progress. This story needs your Cloudflare account and token. If they are not there, I build and test everything that does not need them, list what is missing under "Needs a human", and stop the story there, as its note says.
 
@@ -161,7 +161,7 @@ Each with the reason and the cost. None changes what the product does.
 
 1. **Take screenshots with a project command, not with two browser tool servers.** The builder and the design reviewer need to look at screens at two sizes. A small command that saves screenshots is the same on your Mac, in the cloud and in CI, costs far less usage than driving a browser step by step, and leaves files a reviewer can cite. Cost: a few dozen lines in story 1.3. The Chrome DevTools server stays useful for the speed work in story 12.7.
 2. **Publish evidence as MP4 as well as WebM.** Playwright records WebM. MP4 plays everywhere, including older iPhones. Cost: one conversion step.
-3. **Protect `main` with a ruleset.** Same effect as classic protection, and a script can check it. Cost: none.
+3. **If `main` is protected, use a ruleset.** Same effect as classic protection, and a script can check it. Cost: none. This waits for GitHub Pro, which you have chosen not to take for now.
 4. **Start the preview on Cloudflare's free address, then move to `dk.nucleate.app`.** The custom address needs the domain's DNS in Cloudflare, which is a step only you can take and which takes time to settle. Starting on the free address means Epic 1 does not wait for it. Cost: the connector is added in Claude twice if the address changes after story 1.6, so I would like the DNS moved before then.
 5. **Prove tooling criteria on a plain evidence page.** About fifteen criteria in Epic 1 and Epic 12 are about a terminal or GitHub, not the app. A browser test cannot film a terminal. For those, the test runs the real command or reads the real state and shows the real output on a simple page, which is filmed. Where even that is impossible (a merge by you, a setting on GitHub), the evidence is a link to the real thing. Cost: the videos for those criteria are less interesting to watch.
 6. **Keep the four stages, but build a small real slice when a story needs something from a later epic.** See section 7. The alternative is stories that cannot pass in the order they are written.
@@ -223,15 +223,15 @@ If you would rather not split them, I build each as ordered commits, tell the re
 
 **Now, to start Epic 1 (five minutes, on your phone)**
 
-1. Answer the four questions in section 9. I record your answers in the repository.
-2. Create `main`. On github.com, open the repository, tap the branch name, type `main`, and choose "Create branch main from claude/sleepy-volta-s5ub6h".
-3. Make it the default. Settings, General, Default branch, switch to `main`.
+1. Answer the four questions in section 9. Done, and recorded there.
+2. Create `main`. Done by the session, at your request.
+3. Make `main` the default branch. On github.com: Settings, General, Default branch, switch to `main`.
 4. Start a new session. In Claude, choose this repository and the `nucleate-app` environment, and type:
    `Go. Read docs/PLAN.md and start at its section 12. You may push epic, story and chore branches.`
 
 **Within the first day or two of Epic 1 (about thirty minutes, easier on your Mac)**
 
-5. Protect `main`. Settings, Rules, Rulesets, New branch ruleset. Target the default branch. Switch on: restrict deletions, require a pull request before merging, block force pushes. Story 1.4 adds the required checks. On a private repository this needs GitHub Pro.
+5. Protecting `main` is skipped: you chose to stay on GitHub Free, and a private repository cannot be protected there. If you change your mind: Settings, Rules, Rulesets, New branch ruleset, target the default branch, and switch on restrict deletions, require a pull request before merging, and block force pushes.
 6. Cloudflare account and domain.
    1. Create a free account at dash.cloudflare.com, if you do not have one.
    2. Add a domain: `nucleate.app`, on the Free plan. Cloudflare copies the records it finds.
@@ -261,6 +261,15 @@ If you would rather not split them, I build each as ordered commits, tell the re
 
 Asked in the conversation as options to click. Recorded here with my recommendation.
 
+**Answered by the product owner on 19 November 2026**
+
+1. `main`: "You create it." The session creates `main` once, through GitHub, from the commit that holds the kit and this plan. After that, nothing reaches `main` except by a pull request you merge.
+2. The domain: "Start now, move DNS soon." Epic 1 starts on Cloudflare's free address. You move the DNS before story 1.5.
+3. GitHub Pro: "Stay on Free." `main` is not protected on GitHub's side. The hooks are what refuse a push to `main`. In story 1.4 the criterion "a change pushed straight to the main branch is refused" is reported as not provable on GitHub, and the script reports protection as off, with the reason.
+4. Story order: "Small slices, two built later." Small real slices where a story needs something from a later epic. 4.3 is built after Epic 8 and 4.5 after Epic 6. They keep their numbers, and Epic 4 is accepted without them.
+
+**As asked**
+
 1. **How do we start?** Recommended: you create `main` yourself (step 2 above) and start a fresh session. The other choice is that I create `main` through GitHub's interface. I can, but the kit's own rule is that agents never write to `main`, and I would rather keep it.
 2. **When does `dk.nucleate.app` move?** Recommended: I start now on Cloudflare's free address, and you move the domain's DNS before story 1.5. The other choices: move it together before I start, or stay on the free address for the whole build.
 3. **GitHub Pro?** Protecting `main` on a private repository needs it (about 4 dollars a month). Recommended: yes. Without it, "only you accept" rests on the hooks alone, and one criterion of story 1.4 cannot be met.
@@ -273,14 +282,14 @@ Asked in the conversation as options to click. Recorded here with my recommendat
 | 1 | A cloud session is temporary. Work, videos or state could be lost when the machine is reclaimed, and a long run can be cut by a usage limit | Push after every stage. The board and `docs/STATE.md` are always enough to carry on. Videos leave the machine as soon as QA has made them |
 | 2 | Stories that depend on later epics lead to rework, or to epics that cannot be accepted | Section 7. Small real slices, never stubs. Your answer to question 4 before Epic 2 ends |
 | 3 | The preview address waits on a DNS move that only you can make, and that touches the whole domain | Start on the free address. Exact records in section 8, taken from what Vercel serves today. The link hub keeps working at its other two addresses |
-| 4 | Without GitHub Pro, nothing on GitHub's side stops a push to `main` | Question 3. The hooks still refuse it in every session |
+| 4 | You chose GitHub Free, so nothing on GitHub's side stops a push to `main` | The hooks refuse it in every session. A person with access could still push by hand. Pro can be switched on at any time and the ruleset takes two minutes |
 | 5 | Usage. Four fresh stages for each of 72 stories is the expensive way to build, on purpose | Measure Epic 1 and tell you real numbers at its gate. The comparison after Epic 2. Stop rules as in the kit |
 | 6 | The first tests of hibernating sockets may not run in the normal test run | Tried first in story 1.1. A separate serial run is documented and acceptable |
 | 7 | The connector depends on Claude's behaviour, which we do not control: approval settings, plan rules, a fixed address | Our own check on every call. Honest wording on the consent screen. A stable address before you add it |
 | 8 | The look cannot be judged fully here: no Roobert, no brand symbol, Liberation Sans in screenshots | Build to the tokens and the fallback, as the design guide says. You see the real fonts on the preview. The brand kit and licence are on your list |
 | 9 | The preview is on the public internet with demo sign-in | Demo data only, reset on every deploy. Demo sign-in opens only from a link that carries a key, which is in the pull request |
 | 10 | Tools are newer than the tools around them: TypeScript 7, Drizzle 1.0, the newest Playwright | Stay one step back where the newest is not supported everywhere. Each such choice is in section 5 with its reason |
-| 11 | Recording "Done" on a protected `main` after a merge needs a way for a workflow to write there. Personal repositories limit how | Decided in story 1.5, as a question to you with options. The simplest is a small follow-up pull request that merges itself when its checks pass |
+| 11 | Recording "Done" after a merge means a workflow writes the board to `main` | Simple while `main` is unprotected: the workflow commits the board change itself, under your name as the person who merged. If you protect `main` later, this step needs a second look |
 | 12 | The free Cloudflare plan allows 100,000 requests a day and 10 milliseconds of processing per request. Cloudflare's own guidance is that sign-in work often needs 10 to 20 | Enough to start the preview. I watch for limit errors in the preview smoke test and tell you at once. Production needs the 5 dollar plan in any case |
 
 ## 11. Time and usage
@@ -319,7 +328,7 @@ Reviewers stay on the strongest model throughout: a reviewer weaker than the bui
    - `docs/handoff/questions.md`: every item in section 7, each with the choice made meanwhile.
    - `docs/ORCHESTRATION.md`: the cloud rules in section 2, and that the product owner allows `epic/*`, `story/*` and `chore/*` branches.
    - `docs/ARCHITECTURE.md` and `docs/TEST_STRATEGY.md`: the corrections from sections 3 and 6.
-   - The skills: wording for the GitHub tool in place of `gh`, videos sent to the product owner until the gallery exists, and the screenshots command. The reason goes in the commit.
+   - The skills: wording for the GitHub tool in place of `gh`, videos sent to the product owner until the gallery exists, and the screenshots command. `/epic-gate` lets an epic through when the only stories not In Acceptance are ones the product owner agreed to build later (4.3 and 4.5), and lists them. The reason goes in the commit.
    - `.mcp.json`: make the two browser servers find the installed Chromium, or say plainly that they cannot.
    - `docs/design-refs/NOTES.md`: the appendix of this file.
 3. Run `/implement --epic 1`.
