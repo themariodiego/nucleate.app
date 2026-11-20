@@ -1,5 +1,11 @@
 import { expect, it } from 'vitest';
-import { checkNode, checkPackagesAndBrowser, checkPnpm, report } from './doctor-checks.mjs';
+import {
+  checkNode,
+  checkPackagesAndBrowser,
+  checkPnpm,
+  checkVideoTools,
+  report,
+} from './doctor-checks.mjs';
 
 it.each([
   ['22.13.0', true],
@@ -30,6 +36,24 @@ it('looks for the browser where Playwright expects it', () => {
     (path) => path !== '/browsers/chromium',
   );
   expect(seen).toMatchObject([{ ok: true }, { ok: false }]);
+});
+
+it('wants an ffmpeg that can make both kinds of video, and ffprobe to read them back', () => {
+  const vp9 = ' V....D libvpx-vp9   VP9\n';
+  const both = ` V....D libx264   H.264\n${vp9}`;
+  expect(checkVideoTools(both, true).map(({ ok }) => ok)).toEqual([true, true]);
+
+  const [withoutH264] = checkVideoTools(vp9, true);
+  expect(withoutH264?.ok).toBe(false);
+  expect(withoutH264?.what).toContain('ffmpeg with H.264 and VP9');
+  expect(withoutH264?.what).toContain('(this machine has one without them)');
+
+  const [ffmpeg, ffprobe] = checkVideoTools(undefined, false);
+  expect(ffmpeg?.ok).toBe(false);
+  expect(ffmpeg?.what).toContain('(this machine has none)');
+  expect(ffmpeg?.fix).toContain('`brew install ffmpeg` on a Mac');
+  expect(ffprobe?.ok).toBe(false);
+  expect(ffprobe?.what).toContain('ffprobe');
 });
 
 it('says what is missing and how to fix it, in plain words', () => {

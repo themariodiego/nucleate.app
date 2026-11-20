@@ -1,19 +1,30 @@
 import type { ChapterList, Roster } from '@nucleate/shared';
-import { eq } from 'drizzle-orm';
-import { drizzle } from 'drizzle-orm/d1';
+import { eq, notInArray, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { bearerAuth } from 'hono/bearer-auth';
+import { startSession } from '../auth/session';
 import { chapterStore } from '../chapter/chapter-store';
-import { chapters, memberships, users } from '../directory/schema';
+import { clock } from '../clock';
+import { openDirectory } from '../directory/directory';
+import { chapters, memberships, sessions, users } from '../directory/schema';
 import { demoChapters } from './demo-data';
 
-/** Wipes the directory and the demo chapters' stores, then loads Alpha and Beta again. */
+/**
+ * Wipes the directory and the demo chapters' stores, then loads Alpha and Beta again. Everything is
+ * swapped in one step, and a demo person keeps their ids and their session, so a test that is
+ * signed in while another resets the data notices nothing.
+ */
 export async function resetDemoData(env: Env, now: Date): Promise<void> {
-  const directory = drizzle(env.DIRECTORY, { casing: 'snake_case' });
+  const directory = openDirectory(env);
   const people = demoChapters.flatMap((chapter) =>
     chapter.people.map(({ userId, email }) => ({ userId, email, chapterId: chapter.id })),
   );
+  const demoUsers = people.map(({ userId }) => userId);
   await directory.batch([
+    // A batch is one transaction. Its foreign keys are checked at its end, so the sessions of demo
+    // people can point at rows that are deleted and written again on the way.
+    directory.run(sql`PRAGMA defer_foreign_keys = on`),
+    directory.delete(sessions).where(notInArray(sessions.userId, demoUsers)),
     directory.delete(memberships),
     directory.delete(users),
     directory.delete(chapters),
@@ -29,7 +40,7 @@ export async function resetDemoData(env: Env, now: Date): Promise<void> {
   ]);
   for (const chapter of demoChapters) {
     const rows = chapter.people.map(({ userId, name, role }) => ({
-      id: crypto.randomUUID(),
+      id: `member-${userId}`,
       userId,
       name,
       role,
@@ -41,8 +52,7 @@ export async function resetDemoData(env: Env, now: Date): Promise<void> {
 
 /** Lists the chapters from the directory alone. No chapter's store is reached. */
 export async function listChapters(env: Env): Promise<ChapterList> {
-  const directory = drizzle(env.DIRECTORY, { casing: 'snake_case' });
-  return directory
+  return openDirectory(env)
     .select({ slug: chapters.slug, name: chapters.name })
     .from(chapters)
     .orderBy(chapters.slug);
@@ -50,7 +60,7 @@ export async function listChapters(env: Env): Promise<ChapterList> {
 
 /** Reads one chapter's people from that chapter's store, and from no other. */
 export async function readRoster(env: Env, slug: string): Promise<Roster | undefined> {
-  const directory = drizzle(env.DIRECTORY, { casing: 'snake_case' });
+  const directory = openDirectory(env);
   const chapter = await directory.select().from(chapters).where(eq(chapters.slug, slug)).get();
   if (!chapter) return undefined;
   const people = await chapterStore(env, chapter.id).listMembers();
@@ -73,7 +83,20 @@ export const demo = new Hono<{ Bindings: Env }>()
     return bearerAuth<{ Bindings: Env }>({ token: c.env.SEED_TOKEN })(c, next);
   })
   .post('/reset', async (c) => {
-    await resetDemoData(c.env, new Date());
+    await resetDemoData(c.env, clock.now());
+    return c.body(null, 204);
+  })
+  // The demo door: a session for a demo person, such as `alpha.lead`, with no password and no email.
+  // It ends in the one way to be signed in, and opens for nobody who is not in the demo data.
+  .post('/session/:person', async (c) => {
+    const userId = `demo-${c.req.param('person')}`;
+    const isDemoPerson = demoChapters.some(({ people }) =>
+      people.some((person) => person.userId === userId),
+    );
+    const directory = openDirectory(c.env);
+    const loaded = await directory.select().from(users).where(eq(users.id, userId)).get();
+    if (!isDemoPerson || !loaded) return c.notFound();
+    await startSession(c, userId);
     return c.body(null, 204);
   })
   .get('/chapters', async (c) => c.json(await listChapters(c.env)))

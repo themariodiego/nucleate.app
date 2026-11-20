@@ -51,6 +51,29 @@ export function checkPackagesAndBrowser(chromium, exists) {
 }
 
 /**
+ * A recorded test is cut into its videos with ffmpeg, and story 1.3's tests read videos back with
+ * ffprobe, which comes with it.
+ * @param {string | undefined} encoders what `ffmpeg -encoders` printed, if the command exists
+ * @param {boolean} ffprobe whether the `ffprobe` command exists
+ * @returns {Check[]}
+ */
+export function checkVideoTools(encoders, ffprobe) {
+  const fix =
+    'Install ffmpeg: `brew install ffmpeg` on a Mac, `apt install ffmpeg` on Debian or Ubuntu, ' +
+    'or from https://ffmpeg.org/download.html.';
+  const ok = ['libx264', 'libvpx-vp9'].every((encoder) => encoders?.includes(encoder));
+  const has = encoders === undefined ? 'none' : ok ? 'one' : 'one without them';
+  return [
+    {
+      ok,
+      what: `ffmpeg with H.264 and VP9, which cuts the videos of recorded tests (this machine has ${has})`,
+      fix,
+    },
+    { ok: ffprobe, what: 'ffprobe, which reads a video back in the browser tests', fix },
+  ];
+}
+
+/**
  * The report a person reads: one line per check, with the fix under anything missing.
  * @param {Check[]} checks
  */

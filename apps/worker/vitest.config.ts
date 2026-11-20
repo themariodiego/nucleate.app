@@ -15,5 +15,7 @@ export default defineProject({
       },
     })),
   ],
+  // The tests run the Worker as the local app has it: with the demo routes.
+  define: { __LOCAL_OR_PREVIEW__: 'true' },
   test: { name: 'worker', setupFiles: ['./src/test-setup.ts'] },
 });

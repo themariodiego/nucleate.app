@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { expectNoAccessibilityViolations } from './support/accessibility';
-import { beat, hold, openEvidencePage, run, say } from './support/evidence';
+import { caption, captionBriefly, hold, openEvidencePage, run } from './support/evidence';
 import { test } from './support/fresh-clone';
 import {
   asRgb,
@@ -143,8 +143,7 @@ test('AC1: the components page shows buttons, cards, chips, inputs, big numbers,
         element.scrollIntoView({ block: 'center' });
       });
       await shows(region);
-      await say(page, `${name}: ${seen}.`, 'top');
-      await hold(page);
+      await caption(page, `${name}: ${seen}.`, 'top');
     });
 
   await block(
@@ -354,13 +353,12 @@ test('AC1: the components page shows buttons, cards, chips, inputs, big numbers,
     const strays = Object.entries(used).filter(([colour]) => !palette.includes(colour));
     expect(strays, 'Colours that are not in docs/DESIGN.md').toEqual([]);
     await bringToTop(page.getByRole('region', { name: 'Colour' }));
-    await say(
+    await caption(
       page,
       `The page draws with ${Object.keys(used).length} colours, at rest and under the pointer. ` +
         'Every one is in the palette of the design guide.',
       'top',
     );
-    await hold(page);
   });
 
   await test.step('With reduced motion on, the orb is still', async () => {
@@ -372,14 +370,18 @@ test('AC1: the components page shows buttons, cards, chips, inputs, big numbers,
   });
 
   await test.step('The page passes the accessibility check', async () => {
-    await page.clock.resume(); // axe waits on the page's clock
+    // Axe waits on the page's clock, so the clock runs again, and with it the toast's four seconds.
+    // The pointer rests on the toast, which keeps it there for the whole check.
+    const toast = liveToast(page).getByText('Session saved.');
+    await toast.hover();
+    await page.clock.resume();
     await expectNoAccessibilityViolations(page);
-    await say(
+    await expect(toast, 'The toast was on screen for the whole check').toBeVisible();
+    await caption(
       page,
       'The accessibility check (axe, WCAG 2.2 A and AA) found nothing, and left nothing undecided.',
       'top',
     );
-    await hold(page);
   });
 });
 
@@ -441,12 +443,12 @@ test('AC2: the logo is black on a light background, with clear space of at least
       expect(await intrudersWithin(logo, box.height), 'Inside the clear space').toEqual([]);
 
       await outlineClearSpace(logo);
-      await say(
+      await caption(
         page,
         `${screen}, ${width} by ${height}. The logotype is ${Math.round(box.height)} pixels high. ` +
           'The dashed line is its own height away on every side, and nothing else is inside it.',
+        'bottom',
       );
-      await hold(page);
     });
 
   await check(components, 1280, 720);
@@ -529,11 +531,11 @@ test('AC3: text is set in Roobert when the font files are present, and in Arial 
     await bringToTop(typeface);
     const standsIn =
       arial?.family === 'Arial' ? '' : ` This machine has no Arial: ${arial?.family} stands in.`;
-    await say(
+    await caption(
       page,
       `No font files in ${fontFolder}. All text is drawn in ${arial?.family}, the machine’s font for Arial.${standsIn}`,
+      'bottom',
     );
-    await hold(page);
   });
 
   await test.step('Put a font file where Roobert belongs, and start the app again', async () => {
@@ -561,12 +563,12 @@ test('AC3: text is set in Roobert when the font files are present, and in Arial 
     await expect(typeface.getByText('Roobert', { exact: true })).toBeVisible();
 
     await bringToTop(typeface);
-    await say(
+    await caption(
       page,
       `Roobert-Regular.woff2 is in ${fontFolder}. All text is drawn with the font in that file ` +
         `(here ${standIn.family}, standing in for Roobert, which is not in the repository).`,
+      'bottom',
     );
-    await hold(page);
   });
 });
 
@@ -583,11 +585,15 @@ test('AC4: every control is reached with the keyboard, and the focus ring always
     // next control that can be used, so a switched-off one that took the keyboard would fail here.
     const off = page.getByRole('main').locator('button:disabled, input:disabled');
     expect(await off.count(), 'Switched-off controls for Tab to pass over').toBeGreaterThan(3);
-    await say(page, `Pressing Tab ${all.length} times, once for each control on the page.`, 'top');
-    for (const control of all) {
+    await caption(
+      page,
+      `Pressing Tab ${all.length} times, once for each control on the page.`,
+      'top',
+    );
+    for (const [at, control] of all.entries()) {
       await page.keyboard.press('Tab');
       await expectRingOn(control);
-      await beat(page);
+      await captionBriefly(page, `Tab ${at + 1} of ${all.length}.`);
     }
     await hold(page);
   });
@@ -613,8 +619,7 @@ test('AC4: every control is reached with the keyboard, and the focus ring always
     ).toBeVisible();
     // Kept in one pixel, so not seen, and not `display: none`, so read out with the message.
     await expect(liveToast(page).getByText('Press F8 for')).toHaveCSS('display', 'block');
-    await say(page, 'A toast with Undo. It names the key that goes to it: F8.', 'top');
-    await hold(page);
+    await caption(page, 'A toast with Undo. It names the key that goes to it: F8.', 'top');
 
     await page.keyboard.press('F8');
     await expectRingOn(undo);
@@ -637,8 +642,7 @@ test('AC4: every control is reached with the keyboard, and the focus ring always
     for (const side of ['right', 'bottom'] as const) {
       expect(pillEdge[side] - ringEdge[side], `Black outside the ring, ${side}`).toBeGreaterThan(0);
     }
-    await say(page, 'F8 went from the button to Undo in the toast.', 'top');
-    await hold(page);
+    await caption(page, 'F8 went from the button to Undo in the toast.', 'top');
 
     // The toast waits for as long as the keyboard is on it.
     await page.clock.fastForward(10_000);
@@ -646,12 +650,11 @@ test('AC4: every control is reached with the keyboard, and the focus ring always
     await page.keyboard.press('Enter');
     await expect(liveToast(page).getByText('Undone. The task is yours again.')).toBeVisible();
     await expectRingOn(opener);
-    await say(
+    await caption(
       page,
       'Enter pressed Undo, and the keyboard is back on the button it came from.',
       'top',
     );
-    await hold(page);
   });
 });
 
@@ -692,7 +695,7 @@ test('AC5: the page looks right at 360, 768 and 1440 pixels wide', async ({ page
       await page.goto(componentsPage);
       const heading = page.getByRole('heading', { level: 1, name: 'Components' });
       await expect(heading).toBeVisible();
-      await say(page, `The window is ${width} pixels wide.`);
+      await caption(page, `The window is ${width} pixels wide.`, 'bottom');
 
       expect(await misfits(page), 'Nothing sticks out sideways or is cut off').toEqual([]);
 
@@ -736,8 +739,7 @@ test('AC5: the page looks right at 360, 768 and 1440 pixels wide', async ({ page
       await expectNoAccessibilityViolations(page);
 
       // For the viewer: the whole page at this width, one window at a time.
-      await say(page, `The window is ${width} pixels wide.`);
-      await hold(page);
+      await caption(page, `The window is ${width} pixels wide.`, 'bottom');
       const length = await page.evaluate(() => document.documentElement.scrollHeight);
       for (let top = height; top < length; top += height - 80) {
         await page.evaluate((y) => {
@@ -850,12 +852,11 @@ test('The sign-in screen is built from the same components and answers a press w
       const answer = page.getByRole('status').getByText('Nothing was sent.');
       await expect(answer).toBeVisible();
       await expect(answer).toBeInViewport({ ratio: 1 });
-      await say(
+      await caption(
         page,
         `${width} by ${height}: the answer to a press is a toast, inside the window.`,
         'top',
       );
-      await hold(page);
 
       // It leaves after four seconds, and a second press is answered afresh. In a short window the
       // toast comes up under the pointer, which would rightly keep it there: move the pointer off.

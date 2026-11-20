@@ -4,13 +4,22 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import manifest from '../package.json' with { type: 'json' };
-import { checkNode, checkPackagesAndBrowser, checkPnpm, report } from './lib/doctor-checks.mjs';
+import {
+  checkNode,
+  checkPackagesAndBrowser,
+  checkPnpm,
+  checkVideoTools,
+  report,
+} from './lib/doctor-checks.mjs';
 
 const pnpm = spawnSync('pnpm', ['--version'], { encoding: 'utf8' });
 const chromium = await import('@playwright/test').then(
   ({ chromium }) => chromium.executablePath(),
   () => undefined,
 );
+
+const ffmpeg = spawnSync('ffmpeg', ['-hide_banner', '-encoders'], { encoding: 'utf8' });
+const ffprobe = spawnSync('ffprobe', ['-version']);
 
 const checks = [
   checkNode(process.versions.node, manifest.engines.node.replace('>=', '')),
@@ -19,6 +28,7 @@ const checks = [
     manifest.packageManager.replace('pnpm@', ''),
   ),
   ...checkPackagesAndBrowser(chromium, existsSync),
+  ...checkVideoTools(ffmpeg.status === 0 ? ffmpeg.stdout : undefined, ffprobe.status === 0),
 ];
 process.stdout.write(`Checking this machine for nucleate.app\n\n${report(checks)}`);
 process.exitCode = checks.every((check) => check.ok) ? 0 : 1;

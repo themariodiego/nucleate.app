@@ -44,7 +44,7 @@ The alternative that was considered, one shared database with a chapter column o
 ```
 apps/web/            the React app (routes, components, tokens, text catalogue, service worker).
                      Shared components are in src/ui/, the tokens in src/styles.css, the words in src/text.ts
-apps/worker/         the Worker: api/, auth/, chapter/ (the Durable Object), directory/, mcp/, adapters/
+apps/worker/         the Worker: api/, auth/, chapter/ (the Durable Object), demo/, directory/, mcp/, adapters/
 packages/shared/     types, zod schemas, the permissions module, XP rules, date helpers. No platform code
 e2e/                 Playwright specs, one per story, plus helpers and the smoke test
 scripts/             board.mjs, doctor, seed, chapter:create, evidence gallery, checks
@@ -57,25 +57,27 @@ One package manager (pnpm workspaces), one TypeScript configuration family, one 
 ## 4. A request, end to end
 
 1. The browser calls `/api/c/<chapter>/tasks/<id>/claim` with its session cookie.
-2. **Auth middleware** reads the session from the directory and finds the user. No session: 401.
-3. **Chapter middleware** checks in the directory that this user is an active member of `<chapter>`. Not a member: 404, the same as a chapter that does not exist.
+2. **Auth middleware** (`signedIn` in `apps/worker/src/auth/session.ts`) reads the session from the directory and finds the user. No session: 401.
+3. **Chapter middleware** (`inChapter` in `apps/worker/src/api/api.ts`) looks for `<chapter>` among the chapters this user is a member of, and nowhere else. Not a member: 404, the same as a chapter that does not exist.
 4. The handler gets that chapter's object and calls a typed method on it, passing the actor (user id). It never builds an object id from anything but the checked chapter.
 5. **Inside the chapter object**, the actor is resolved to a member and a role. The one permissions function decides. The change and its audit entry are written in one transaction.
 6. The object broadcasts a small event ("task 42 changed") to that chapter's websockets. Browsers refetch what they show.
 
 Rules that follow:
 
-- Every route under `/api/c/:chapter` goes through the chapter middleware. `pnpm check:isolation` fails the build if one does not.
+- Every route under `/api/c/:chapter` goes through the chapter middleware. `pnpm check:isolation` fails the build if one does not (story 2.9). The first such route is `GET /api/c/:chapter/me`, which tells a signed-in person who they are in one chapter. `GET /api/session` lists a person's chapters from the directory alone, and `DELETE /api/session` signs out. Worker tests walk them signed out, signed in, signed out again, expired and across chapters (`apps/worker/src/api/api.test.ts`).
 - A handler never talks to two chapters. There is no code path that takes two chapter ids. The demo reset, below, is the one exception.
 - The connector's tools go through the same middleware and the same object methods as the web app. There is no second way in.
 
 **The one exception: the demo routes.** Demo data has to be loaded and read back before anyone can sign in, so three routes in `apps/worker/src/demo/demo.ts` touch chapter data without a membership check:
 
-- `POST /api/demo/reset` wipes the directory and loads Alpha and Beta again. It is the only code that walks over chapters: it writes to each demo chapter's store, one after the other.
+- `POST /api/demo/reset` wipes the directory and loads Alpha and Beta again. It is the only code that walks over chapters: it writes to each demo chapter's store, one after the other. Demo people keep their ids and their sessions through it, and each store is swapped in one step, so a test that is signed in while another resets the data notices nothing.
 - `GET /api/demo/chapters` lists the chapters from the directory alone. It reaches no chapter's store.
 - `GET /api/demo/chapters/:slug/roster` reads the people of the one chapter it names, and reaches only that chapter's store.
 
-The conditions: they answer only when `ENVIRONMENT` is `local`, and only to a caller that sends the seed token. Anywhere else they answer 404, as if they did not exist, and without the token 401. Worker tests prove both, and that a roster request reaches one store. Whether these routes belong in a production build at all, and how the preview joins in story 1.5, is question Q26 in `docs/handoff/questions.md`. Nothing else may follow this pattern: a new route that needs it is a question first.
+A fourth demo route touches no chapter data: `POST /api/demo/session/:person` is the demo door. It signs the caller's browser in as a demo person, such as `alpha.lead`, with no password and no email, for the browser tests and `pnpm look`. It opens for the people of the demo data only, and it ends in `startSession`, the same session an email link will start.
+
+The conditions for all four: the module is in a build only where the build switch of section 11 is on, which is the local app and the preview. In such a build they answer only when `ENVIRONMENT` is `local`, and only to a caller that sends the seed token. Anywhere else they answer 404, as if they did not exist, and without the token 401. Worker tests prove both, and that a roster request reaches one store, and `pnpm check` proves that a plain build has no demo module. How the preview joins in story 1.5 is settled question Q26 in `docs/handoff/questions.md`. Nothing else may follow this pattern: a new route that needs it is a question first.
 
 ## 5. Data
 
@@ -87,7 +89,7 @@ Only what is needed to sign someone in and route them. No chapter content.
 | --- | --- |
 | `users` | id, email, created at |
 | `login_tokens` | hashed one-time sign-in tokens with expiry |
-| `sessions` | hashed session ids, user, expiry, last seen |
+| `sessions` | hashed session ids, user, expiry (thirty days after the last use), created at |
 | `chapters` | id, short name (slug), display name, status, created at |
 | `memberships` | user, chapter, status (active, paused, removed) |
 | `invitations` | email, chapter, hashed token, expiry. The role lives in the chapter |
@@ -138,9 +140,11 @@ Email link only, invite only.
 
 - Asking for a link always answers the same way, whether or not the email is invited.
 - Tokens are random, stored hashed, single use, valid 15 minutes.
-- The session is a random id in a cookie that is `HttpOnly`, `Secure`, `SameSite=Lax`, stored hashed, valid 30 days and renewed on use.
+- The session is a random id in a cookie that is `HttpOnly`, `Secure`, `SameSite=Lax`, stored hashed, valid 30 days and renewed on use (written at most once a day). The cookie is named `__Host-session`: a browser keeps such a cookie for the exact host only, so the preview, a subdomain of production, cannot hand production a session. Signing out deletes the session, and one that has run out is deleted when it is next shown. A cookie that is not 64 hex digits cannot be a session: it is refused and cleared without the directory being asked. The session reads the time from the server's one clock (`apps/worker/src/clock.ts`).
 - Asking for links, accepting invitations and the connector's endpoints are rate-limited.
 - In local and preview environments, sent emails go to an outbox the tests can read. No email leaves the machine.
+
+Built so far (story 1.3): the session itself, in `apps/worker/src/auth/session.ts`, with signing out. `startSession` is the one way to be signed in. Until the email link of story 2.1, the only door that leads to it is the demo door of section 4, which is not in a production build.
 
 This flow is small enough to own. Write it with care and test every branch. Do not add an auth framework for it unless the Epic 1 spike shows a clear gain.
 
@@ -150,6 +154,7 @@ This flow is small enough to own. Write it with care and test every branch. Do n
 - **Routing:** `/<chapter>/home`, `/board`, `/task/:id` and so on, with TanStack Router. The chapter is always in the address. Each screen loads only its own code.
 - **Server state:** TanStack Query. Websocket events invalidate the right queries. Mutations are optimistic and roll back with a toast on refusal.
 - **API client:** typed from the Worker's routes, so a changed route is a type error in the app.
+- **Today (story 1.3)** there are two addresses and two requests, so none of the three is installed yet. `apps/web/src/app.tsx` reads the address, and `apps/web/src/api.ts` is the one API client, with the one hook that asks it. An answer is checked against the schema in `packages/shared` that its route is typed by. The router, TanStack Query and a client typed from the routes come with the first story that has screens to move between and data to keep fresh, and replace these two files.
 - **Forms:** the same zod schemas as the API.
 - **Text:** every string of the product in one catalogue, `apps/web/src/text.ts`. The components page is not part of the product and keeps its sample words beside it. Dates and times through one helper that knows the person's time zone.
 - **Installable and offline:** a manifest and a service worker that caches the shell and the person's last-read tasks and playbooks. Writes made offline queue and replay, or fail loudly.
@@ -208,4 +213,4 @@ If 1, 3 or 4 fails, stop and propose the single-database fallback.
 
 Production credentials are never present in a build session. A hook refuses production commands in any case.
 
-**What is built for which environment.** The components page (`/components`, story 1.2) is for the local app and the preview only. It is decided when the web app is built, not by the running app: `apps/web/vite.config.ts` sets a build switch from `scripts/lib/build-switches.mjs`, and where the switch is off the page's code is not in the build at all. The switch is on for `pnpm dev` and for a build whose Cloudflare environment is named `preview` (`CLOUDFLARE_ENV=preview` in the environment of the build. Cloudflare's Vite plugin reads the same name there, and can also take it from settings files, which the switch does not read: story 1.5 makes the two read it the same way). It is off for everything else, named or not, so production cannot get the page because a build forgot to say what it was for. Three things hold it: unit tests of the switch, a check in `pnpm check` that the plain build carries no trace of the page (`scripts/check-components-page.mjs`, which also builds the app once with the switch on and must find the page there, so that a renamed page cannot pass unseen), and the browser test that opens the page in the local app. Story 1.5 has to name its environment `preview` and build with `CLOUDFLARE_ENV=preview`, or change the one line of the switch, and should prove on the preview that the page opens. Question Q29 asks whether the demo routes and the demo sign-in helper of Q26 should follow the same switch.
+**What is built for which environment.** The components page (`/components`, story 1.2) and the Worker's demo routes, the demo sign-in among them (section 4), are for the local app and the preview only (decision S14). It is decided when the web app and the Worker are built, not by the running app: `apps/web/vite.config.ts` sets one build switch, `__LOCAL_OR_PREVIEW__`, from `scripts/lib/build-switches.mjs`, and where the switch is off their code is not in the build at all. (The Worker's package says its modules have no side effects, which is what lets the build drop the demo module with everything only it uses.) The switch is on for `pnpm dev` and for a build whose Cloudflare environment is named `preview` (`CLOUDFLARE_ENV=preview` in the environment of the build. Cloudflare's Vite plugin reads the same name there, and can also take it from settings files, which the switch does not read: story 1.5 makes the two read it the same way). It is off for everything else, named or not, so production cannot get the page because a build forgot to say what it was for. Three things hold it: unit tests of the switch, a check in `pnpm check` that the plain build carries no trace of the page or of the demo module (`scripts/check-local-only.mjs`, which also builds the app once with the switch on and must find both there, so that a renamed page or route cannot pass unseen), and the browser tests that open the page and sign in through the demo door in the local app. Story 1.5 has to name its environment `preview` and build with `CLOUDFLARE_ENV=preview`, or change the one line of the switch, and should prove on the preview that the page opens. The switch decides what is built. `ENVIRONMENT` still decides what answers, and the demo routes answer only where it is `local`. Today that includes a build for the preview: `apps/worker/wrangler.jsonc` has no section for the preview yet, so a build named `preview` takes the value at the top of the file, which is `local`, and its demo routes would answer whoever holds the seed token. Nothing is deployed, so nothing answers anywhere but on a developer's machine. Story 1.5 gives the preview a section and values of its own, has the guard name the environments it serves, and has the build check assert the environment written into each build (review of NA-15, item 24; settled questions Q26 and Q29).

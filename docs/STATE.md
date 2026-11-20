@@ -2,32 +2,30 @@
 
 The orchestrator keeps this page true. It is the first thing a new session reads, so keep the top short.
 
-**Updated:** 2026-11-19 by the orchestrator
+**Updated:** 2026-11-20 by the orchestrator
 **Phase:** 1, Epic 1. Phase 0 is done: the plan is `docs/PLAN.md` and the product owner said go.
 **Current epic:** 1 Foundations, on `epic/1-foundations`
-**Current story:** NA-15 (story 1.3), with a builder. Then NA-16, NA-17, NA-18 in that order
+**Current story:** NA-15 (story 1.3), In QA for the second time. Approved on the third review. It has used both returns: if QA fails it again, it stops for a person. Then NA-16, NA-17, NA-18 in that order
 **Waiting for acceptance:** NA-13 (story 1.1) and NA-14 (story 1.2). Their videos went to the product owner as MP4, with three pictures of the components page. They are accepted with the epic's pull request, [themariodiego/nucleate.app#1](https://github.com/themariodiego/nucleate.app/pull/1)
 
 ## Needs a human
 
 Things only a person can do. Newest first. Remove a line when it is done.
 
-- [ ] Before story 1.5: Cloudflare. Create a free account, add `nucleate.app`, and move its nameservers from Vercel. Steps: `docs/PLAN.md`, section 8, step 6.
-- [ ] Before story 1.5: a Cloudflare API token, pasted into the secure form the session opens. Never in the conversation. Steps: `docs/PLAN.md`, section 8, step 7.
 - [ ] During story 1.6: add the preview connector in Claude and say what `who_am_i` answers. Steps: `docs/PLAN.md`, section 8, step 8.
 - [ ] When you have it: `Nucleate-brand-kit.zip` from the HQ shared drive into `brand/nucleate/`, through GitHub's "Upload files". Until then the app icon is the black rounded square from the design guide.
 - [ ] Ask HQ whether the Roobert licence covers a web app. Until then the app uses Arial, the brand's fallback.
 - [ ] Optional: GitHub Pro, so that `main` can be protected. You chose against it for now.
-- [ ] Optional: report the video recorder's fault to Playwright (see "Things learned"). The session does not, because nothing leaves the repository on its own.
+- [ ] Optional: report to Playwright that its video recorder keeps the frame that arrived last, not the one taken last. The session does not, because nothing leaves the repository on its own. The project no longer uses that recorder (decision S16).
 
 ## Environment
 
 - A Claude Code cloud session in the `nucleate-app` environment. The machine is temporary: push after every stage. See `docs/ORCHESTRATION.md`, section 11.
 - Linux, 4 processors, 16 GB of memory. Node 22.23, pnpm 10.28, git 2.43.
 - Playwright 1.63 with Chromium only. `PLAYWRIGHT_BROWSERS_PATH` is already set. Never run Playwright's install command here.
-- ffmpeg with H.264 is installed. Arial is not: Liberation Sans stands in.
+- ffmpeg with H.264 and VP9, and ffprobe, are installed. `pnpm e2e` needs them since story 1.3. Arial is not: Liberation Sans stands in.
 - GitHub is reached through the session's GitHub tools. The `gh` command has no sign-in.
-- No Cloudflare sign-in yet.
+- Cloudflare: `nucleate.app` is on Cloudflare's nameservers since 19 November 2026. `nucleate.app` and `link-dk.nucleate.app` still point to the link hub on Vercel, DNS only. `dk.nucleate.app` has no record and waits for the preview. The API token was checked on 19 November 2026 and reaches Workers, D1, Pages, KV, R2 and the zone. It is a network secret of the `nucleate-app` environment for `api.cloudflare.com`: the proxy adds it to requests, no variable holds it, and a tool that insists on one gets a placeholder. It is an account token, so it is verified under the account, not under the user. The account already holds one R2 bucket that is not ours: leave it alone.
 
 ## Log
 
@@ -35,6 +33,14 @@ One line per story or event, newest first: date, key, what happened, rounds, sen
 
 | Date | Key | What happened | Rounds | Send-backs |
 | --- | --- | --- | --- | --- |
+| 2026-11-20 | NA-15 | Third review: approved, no must-fix. The orchestrator ran every check green, one whole recording (14 of 14) and the failed criterion's recording ten times running. In QA | | |
+| 2026-11-20 | NA-15 | Fix pass by a fresh builder. Cause: the browser refuses to start filming a page that is between two documents, Playwright drops the refusal, and the film never got a picture; about once in a hundred tests. A test now gets its page only once it is being filmed, and recordings play one test at a time. In Review | 1 | 2 |
+| 2026-11-20 | NA-15 | QA: criteria 1, 2 and 4 pass, read at a phone's width. Criterion 3 fails with no video: the catch-up in the recording support timed out after five seconds on a results page. Returned | | 2 |
+| 2026-11-20 | NA-15 | Second review: approved by both reviewers, no must-fix. The orchestrator ran every check green, and the story's spec three more times. In QA | | |
+| 2026-11-20 | NA-15 | Fix pass by three builders in turn, because the machine restarted twice: the project now films and cuts its own videos, with captions drawn for the frame; eighteen should-fix items; two faults found under load. In Review | 3 | 1 |
+| 2026-11-19 | NA-15 | First review, with a security reviewer added: returned. Must-fix: a caption filmed in a narrow window cannot be read on a phone. No finding from the code or the security review blocks | | 1 |
+| 2026-11-19 | Cloudflare | The product owner moved `nucleate.app` to Cloudflare's nameservers and saved an API token through the secure form. Checked read-only | | |
+| 2026-11-19 | NA-15 | Built by a fresh builder: the recording mode, the first session, the demo sign-in, a first home screen, `pnpm look`. About 1,700 lines. In Review | 4 | |
 | 2026-11-19 | NA-14 | QA: all five criteria pass, each judged by its frames. In Acceptance. Merged into the epic branch, videos and pictures sent | 4 in all | 1 in all |
 | 2026-11-19 | NA-14 | Second review: approved by both reviewers, no must-fix. The orchestrator ran every check green, and the two tests that might fail by turns 20 times each. In QA | | |
 | 2026-11-19 | NA-14 | Fix pass by a fresh builder: the toast's keyboard rebuilt (no key is taken from the page; F8 goes to Undo), the orb redrawn, the page reordered, thirteen should-fix items. In Review | 2 | 1 |
@@ -55,14 +61,19 @@ One line per story or event, newest first: date, key, what happened, rounds, sen
 
 Should-fix items that a review left for a later story. Remove a line when its story has taken it. The detail is in the review file named.
 
-- Story 1.3 (NA-15): no spec may reset the shared app's demo data once other specs sign in, or member ids must be stable across a reset.
-- Story 1.3 (NA-15), from the third review: the recording mode it rebuilds must keep the catch-up in `hold` (`e2e/support/evidence.ts`); every page of a test is held, not only the test's own, and `docs/TEST_STRATEGY.md` says which; a certain check beside the first-content probe (the logo's source starts with `data:`).
-- Story 1.3 (NA-15), from the review of NA-14: `say` and `beat` in `e2e/support/evidence.ts` are stand-ins for its captions and pace, and are replaced by them. Also: AC1 of `e2e/na-14.spec.ts` runs the accessibility check with a toast on a live four-second fuse; rest the pointer on the toast first.
 - Story 1.4 (NA-16), from the review of NA-14: a lint rule that refuses bracketed values in class names (`p-[13px]`, `bg-[#123456]`), so that "tokens only" is enforced and not only said; the lint rule that specs take `test` from `e2e/support/`; and, from the reviews of NA-13, the rule that `app:setup` never overwrites a value, as a pure function with tests. (The last two were first carried to story 1.3 and moved here to keep that story small.) Also: the window-focus test of `e2e/na-14.spec.ts` needs full Chromium and its system libraries, so CI installs the browser with its dependencies and the test says so in plain words when the launch fails.
+- Story 1.4 (NA-16), from the review of NA-15: CI installs ffmpeg, which `pnpm e2e` now needs; and before any trace is uploaded, a trace must not hold the seed token or a session cookie (every signed-in test sends one and receives the other).
+- Story 1.4 (NA-16), from the second review of NA-15, all in the recording support and all about a second machine: one assertion of AC1 still compares two measured durations (`e2e/na-15.spec.ts:80-83`); the caption letters measure 41 pixels against a floor of 40 in this machine's font; a screenshot up to 2% larger than the window makes a film refuse to be cut (`e2e/support/film.ts:88-96`); human pace counts against the test's own timeout; the type on an evidence page is tested from styles, not from a frame; and the three tests that exist only to be filmed need a tag so that later loops can leave them out.
+- Story 1.4 (NA-16), from the third review of NA-15, seven items in `docs/reviews/na-15-review.md` under "Third review": a page closed at once fails its film's start; nothing holds "quickly" by a number any more; the test of a film's start is probabilistic on the old code; the credit for a rest has no ceiling and a run no overall limit; nested recordings cut beside fast tests with one-second limits; two runs in one checkout share their results folder, the app and `look/`, which no document forbids; and a 120-second limit on a test that runs a whole nested recording.
 - Story 1.5 (NA-17): Q26, including that `ENVIRONMENT` must not be `local` in anything a deploy can ship, and that traces record the seed token; the `exports` form of declaring the chapter store, which is not yet proven on a deploy.
 - Story 1.5 (NA-17), from the third review: the logo is a `data:` picture. The content security policy must allow `data:` for pictures or the logo goes back to a file, with a test on the preview that the logo shows. The orb's grain is a `data:` picture too.
-- Story 1.5 (NA-17), from the review of NA-14: the build switch reads the environment's name from the process only, and Cloudflare's plugin also reads settings files, so the two must be read the same way and a deploy to an environment other than the one built for must be shown to be refused; the font criterion is proven on the dev server only, so a test that a build with a font file carries and uses it; and settled question Q26 with Q29: the demo routes leave the production build by the same switch. Also, before anything deploys: `scripts/check-components-page.mjs` leaves its control build in `apps/web/dist/control/` and puts the deploy note back only if it lives to its end; delete the control build after reading it and build it before the real build.
+- Story 1.5 (NA-17), from the review of NA-14: the build switch reads the environment's name from the process only, and Cloudflare's plugin also reads settings files, so the two must be read the same way and a deploy to an environment other than the one built for must be shown to be refused; the font criterion is proven on the dev server only, so a test that a build with a font file carries and uses it; and settled question Q26 with Q29: the demo routes leave the production build by the same switch. Also, before anything deploys: `scripts/check-local-only.mjs` (once `check-components-page.mjs`) leaves its control build, which now carries the Worker with the demo doors, in `apps/web/dist/control/` and puts the deploy note back only if it lives to its end; delete the control build after reading it and build it before the real build.
+- Story 1.5 (NA-17), from the security review of NA-15, before anything deploys: `apps/worker/wrangler.jsonc` has no section for the preview, so a preview build says its environment is `local` and the demo routes would answer with only the seed token in front of them. The preview gets its own section and values, the guard names the environments it serves, and the build check asserts the environment written into each build. Also: `sideEffects: false` on the whole Worker package drops any module imported only for its effect, so a narrower way or a test against the built Worker; security headers (`nosniff`, no caching of `/api`); the seed token must stay long and random, since nothing limits guesses and one token both signs in and wipes.
 - Story 2.1 (NA-19), from the review of NA-14: the first real busy button. Assert that a busy button is `aria-disabled` and that a press while busy does not reach its handler.
+- Story 2.1 (NA-19), from the security review of NA-15: one middleware that refuses any request other than GET or HEAD whose origin is not the app's own, before the first signed-in write, because the preview and the link hub are on the same site as production; an error handler that never logs a query's values; a sweep of expired sessions, and ending the old session at a new sign-in; a test that pins the cookie's exact name.
+- Story 2.1 (NA-19), from the second review of NA-15: for a signed-in person the way in moves when the session answers (the waiting card has the sign-in form's size, and the page loads anew); the request has no time limit and the waiting card no words; after Try again by keyboard, focus falls to the body.
+- Story 1.5 (NA-17), from the second review of NA-15, with the gallery: the AC1 video of story 1.3 stands still for 24 seconds while its inner recording runs, and the waiting-card video rests on one of its four widths.
+- Story 2.2 (NA-20), from the security review of NA-15: the chapter slug's pattern and reserved names in the shared schema; and `replaceMembers` in the chapter store must not outlive the first real member methods.
 - The first story that raises an Undo toast, from the review of NA-14: the main content keeps `tabIndex` after it has once taken the keyboard (`apps/web/src/ui/keyboard.ts`), and its ring reads as a drawing fault; Undo can arrive under the pointer that just pressed; a cancelled fade leaves a toast up; a toast replaced while the keyboard is on Undo. The detail is in `docs/reviews/na-14-review.md`.
 
 ## Decisions made without asking
@@ -80,8 +91,11 @@ What the next session should know that is not written anywhere else. Move anythi
 
 - The Bash guard reads the text of a command, not what it does. It refuses any command whose text contains `sudo`, a dot-env file name, a bare `env`, `sh -c`, `eval`, or a Wrangler command that touches remote state without `--env preview`. Keep commands plain, and never put those words in an echo or a comment. The same holds for the board: a comment that contains the word "send-back" is refused as if it were the product owner's command, so write "sent back".
 - The epic branch was created from `main` without tracking it. Always push with the branch name: `git push -u origin epic/1-foundations`.
-- Playwright 1.63's video recorder keeps the frame that arrived last, not the one taken last. Under load Chromium can deliver frames out of order, so a video can end on a picture older than the page. `hold` in `e2e/support/evidence.ts` waits until the video has caught up and fails if it cannot. Nobody has reported this to Playwright: nothing leaves the repository on its own. The detail is in `docs/spikes/na-13-foundations.md`.
+- Evidence videos are filmed and cut by the project itself since story 1.3 (decision S16, `e2e/support/film.ts`). Playwright's own recorder had two faults for this use: it keeps the frame that arrived last, not the one taken last, and it scales a caption with the window under test. The detail of the first is in `docs/spikes/na-13-foundations.md`.
+- Never run a fast run and a recording at once in one checkout: they share `test-results`, the one app and `look/`. A recording of one spec takes about six minutes since recordings play one test at a time; the fast suite takes under two.
+- A recording that fails by turns is a fault to be found, not a run to be repeated. Twice in three stories the cause was something nobody had seen (frames arriving out of order; a refused start of filming that Playwright drops), and each time it was found by reproducing it outside the suite first.
 - A passing test does not prove its video. QA looks at frames cut from every video (`ffmpeg`), and the orchestrator looks at a frame of anything QA fails before sending a story back.
 - The code reviewer reads and does not run. Run `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm e2e` and `pnpm check` once on the head before moving a story to QA.
+- The machine restarted twice during the fix pass of NA-15 and stopped the builder each time. Files, commits, installed packages and scratch files survived; the running agent and its unfinished reasoning did not. So: a builder pushes after every commit or two, never only at the end; a pass is told what the pass before it left, and to check it instead of trusting it; and after a restart the orchestrator reads the branch and the ticket before starting anyone.
 - Size. Stories 1.1 and 1.2 came to 1,500 and 3,100 lines against a guide of 600, and each was returned once or twice. Tests are half of it. From story 1.3 on, a builder is told the guide is real: build only what the criteria name, keep each test to what proves its criterion, and say at hand-over what was left out.
 - A component that handles the keyboard gets its faults found by walking every way in and out (time, Escape, action, replaced, opener gone, nothing focused, window away). Give that list to the builder, not only to the reviewer.

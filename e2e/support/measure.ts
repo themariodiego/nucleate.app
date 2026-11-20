@@ -1,5 +1,4 @@
 import type { Locator, Page } from '@playwright/test';
-import { captionId } from './evidence';
 
 /** Functions that measure a screen the way a design reviewer would, so that a test can assert on numbers. */
 
@@ -27,11 +26,10 @@ export function asRgb(hex: string): string {
  * strokes of icons. Each comes with one place that uses it, so that a stray colour can be found.
  */
 export function coloursUsed(page: Page): Promise<Record<string, string>> {
-  return page.evaluate((caption) => {
+  return page.evaluate(() => {
     const used: Record<string, string> = {};
     const colour = /rgba?\([^)]+\)|#[0-9a-f]{3,8}\b|\b(?:oklch|oklab|color|hsl)\([^)]+\)/gi;
     for (const element of document.querySelectorAll('body, body *')) {
-      if (element.closest(`#${caption}`)) continue;
       const where = `<${element.tagName.toLowerCase()}> ${element.textContent.trim().slice(0, 40)}`;
       const note = (value: string) => {
         for (const found of value.match(colour) ?? []) {
@@ -54,13 +52,13 @@ export function coloursUsed(page: Page): Promise<Record<string, string>> {
       }
     }
     return used;
-  }, captionId);
+  });
 }
 
 /** What stands closer to an element than `clearance` pixels, on any side: the edges of the page included. */
 export function intrudersWithin(element: Locator, clearance: number): Promise<string[]> {
   return element.evaluate(
-    (target, { space, caption }) => {
+    (target, { space }) => {
       const own = target.getBoundingClientRect();
       const zone = {
         left: own.left - space,
@@ -88,9 +86,7 @@ export function intrudersWithin(element: Locator, clearance: number): Promise<st
           range.selectNodeContents(node);
           if (Array.from(range.getClientRects()).some(inZone)) found.push(`"${node.data.trim()}"`);
         }
-        if (!(node instanceof Element) || node.contains(target) || node.closest(`#${caption}`)) {
-          continue;
-        }
+        if (!(node instanceof Element) || node.contains(target)) continue;
         const style = getComputedStyle(node);
         const drawn =
           style.backgroundColor !== 'rgba(0, 0, 0, 0)' ||
@@ -104,7 +100,7 @@ export function intrudersWithin(element: Locator, clearance: number): Promise<st
       }
       return found;
     },
-    { space: clearance, caption: captionId },
+    { space: clearance },
   );
 }
 
@@ -176,14 +172,13 @@ export async function pixelsOf(
 
 /** What sticks out of the window sideways, or is cut off by its own box. Empty when the screen fits. */
 export function misfits(page: Page): Promise<string[]> {
-  return page.evaluate((caption) => {
+  return page.evaluate(() => {
     const found: string[] = [];
     const page_ = document.documentElement;
     if (page_.scrollWidth > page_.clientWidth) {
       found.push(`the page is ${page_.scrollWidth} wide in a window of ${page_.clientWidth}`);
     }
     for (const element of document.querySelectorAll<HTMLElement>('body *')) {
-      if (element.closest(`#${caption}`)) continue;
       const box = element.getBoundingClientRect();
       const name = `<${element.tagName.toLowerCase()}> ${element.textContent.trim().slice(0, 40)}`;
       if (box.width === 0 || box.height === 0) continue;
@@ -195,7 +190,7 @@ export function misfits(page: Page): Promise<string[]> {
       if (cut && getComputedStyle(element).overflowX !== 'visible') found.push(`${name} is cut`);
     }
     return found;
-  }, captionId);
+  });
 }
 
 /** One font the browser really drew text with, as Chromium's developer tools report it. */

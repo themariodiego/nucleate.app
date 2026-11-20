@@ -18,9 +18,10 @@
     "lint": "eslint . && prettier --check .",
     "test": "vitest run",
     "test:related": "vitest related --run",
-    "e2e": "playwright test --project=verify",
+    "e2e": "playwright test --project=verify --project=phone",
     "e2e:evidence": "playwright test --project=evidence",
-    "check": "node scripts/board.mjs check && pnpm build && node scripts/check-bundle.mjs && node scripts/check-components-page.mjs"
+    "look": "node scripts/look.mjs",
+    "check": "node scripts/board.mjs check && pnpm build && node scripts/check-bundle.mjs && node scripts/check-local-only.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",

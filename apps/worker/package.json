@@ -2,6 +2,7 @@
   "name": "@nucleate/worker",
   "private": true,
   "type": "module",
+  "sideEffects": false,
   "scripts": {
     "types": "wrangler types --strict-vars false",
     "db:generate": "drizzle-kit generate --config drizzle.directory.config.ts && drizzle-kit generate --config drizzle.chapter.config.ts",

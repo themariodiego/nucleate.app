@@ -1,12 +1,12 @@
 import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
+import { App } from './app';
 import { loadBrandFont } from './brand-font';
-import { SignInScreen } from './sign-in-screen';
 import { ToastProvider } from './ui/toast';
 
 // The components page is for the local app and the preview. Any other build sets the switch to
 // false (see vite.config.ts), and the page's code is then left out of the build altogether.
-const ComponentsPage = __COMPONENTS_PAGE__
+const ComponentsPage = __LOCAL_OR_PREVIEW__
   ? lazy(() => import('./components-page/components-page'))
   : null;
 const showsComponents = ComponentsPage !== null && location.pathname === '/components';
@@ -24,7 +24,7 @@ createRoot(root).render(
           <ComponentsPage />
         </Suspense>
       ) : (
-        <SignInScreen />
+        <App />
       )}
     </ToastProvider>
   </StrictMode>,

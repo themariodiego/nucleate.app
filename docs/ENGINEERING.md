@@ -59,12 +59,14 @@ The builder of story 1.1 creates these and keeps them working. Everyone else rel
 | Command | Does |
 | --- | --- |
 | `pnpm app:setup` | Installs, generates local settings and loads demo data. Safe to run again |
-| `pnpm app:doctor` | Says what is missing on this machine and how to fix it. Without pnpm: `node scripts/doctor.mjs` |
+| `pnpm app:doctor` | Says what is missing on this machine and how to fix it: Node, pnpm, the packages, Chromium, and `ffmpeg` and `ffprobe` for the videos. Without pnpm: `node scripts/doctor.mjs` |
 | `pnpm dev` | The whole app on one local address, with hot reload |
 | `pnpm seed` | Resets the demo chapters Alpha and Beta, through the running app or one it starts for the moment |
 | `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm test:related <files>` | The checks of the factory loop |
-| `pnpm e2e [spec]`, `pnpm e2e:evidence <spec>` | Browser tests, fast or at human pace with video |
-| `pnpm check` | Backlog check, bundle budget, and that a build for no named environment carries no components page, with a second build that does carry it as the control. The isolation check joins in story 2.9 |
+| `pnpm e2e [spec]` | Browser tests, fast: every spec at desktop size, and the smoke test and tests tagged `@phone` at phone size. Story 1.3's spec records a few short videos and reads them back, so it needs `ffmpeg` and `ffprobe` |
+| `pnpm e2e:evidence <spec>` | The same tests at human pace, one at a time, each with a 1280 by 720 video that has a title card and captions, as WebM and as MP4. Needs `ffmpeg` with H.264 and VP9 |
+| `pnpm look <path> [--as <demo person>]` | Saves a picture of a screen at phone size (390 by 844) and at desktop size (1440 by 900) in `look/`, which git ignores and no test run clears. The pictures are named by screen and by person: `pnpm look /alpha/home --as alpha.lead` saves `look/alpha-home.alpha.lead.phone.png` and `.desktop.png`. Starts the app for the moment if it is not running |
+| `pnpm check` | Backlog check, bundle budget, and that a build for no named environment carries neither the components page nor the Worker's demo routes, with a second build that does carry them as the control. The isolation check joins in story 2.9 |
 | `pnpm deploy:preview` | Puts the current branch on the preview environment with demo data |
 | `pnpm evidence:publish` | Publishes the evidence gallery and prints its link |
 | `pnpm chapter:create` | Creates a chapter workspace and invites its first lead |

@@ -41,12 +41,22 @@ test('AC1: after app:setup and dev on a fresh clone, the sign-in screen shows th
     expect(await logo.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
     // And that it was drawn with the card, not a moment after it.
     expect(await firstContent()).toEqual({ pictures: 1, arrived: 1 });
+    // The probe is a race against a picture that is fetched: it would fail by turns. This is the
+    // certain part. The picture is in the page itself, so there is nothing that could come late.
+    await expect(logo).toHaveAttribute('src', /^data:image\//);
     await expect(page.getByLabel('Email')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Email me a sign-in link' })).toBeVisible();
     await expect(page.getByText('Sign-in links are not switched on yet.')).toBeVisible();
     await hold(page);
   });
 });
+
+/** What the doctor said about one thing that is missing: its line, and the fix under it. */
+function saidAbout(output: string, what: string): string {
+  const lines = output.split('\n').map((line) => line.trim());
+  const at = lines.findIndex((line) => line.startsWith('missing') && line.includes(what));
+  return lines.slice(at, at + 2).join('\n');
+}
 
 test('AC2: app:doctor says in plain words what is missing and how to fix it', async ({
   page,
@@ -59,6 +69,8 @@ test('AC2: app:doctor says in plain words what is missing and how to fix it', as
     expect(output).toMatch(/ok +Node/);
     expect(output).toMatch(/ok +pnpm/);
     expect(output).toMatch(/ok +Chromium/);
+    expect(output).toMatch(/ok +ffmpeg/);
+    expect(output).toMatch(/ok +ffprobe/);
     expect(output).toContain('Everything this project needs is here.');
   });
 
@@ -68,6 +80,8 @@ test('AC2: app:doctor says in plain words what is missing and how to fix it', as
     expect(exitCode).toBe(1);
     expect(output).toMatch(/missing +Chromium, the browser the tests run in/);
     expect(output).toContain('Fix: Run `pnpm exec playwright install chromium`.');
+    // The doctor's answer is longer than a screen of the video: the two lines this step is about.
+    await show(page, 'About the browser, it said', saidAbout(output, 'Chromium'));
   });
 
   await test.step('Without pnpm, it names pnpm and the command that installs it', async () => {
@@ -80,6 +94,7 @@ test('AC2: app:doctor says in plain words what is missing and how to fix it', as
     expect(exitCode).toBe(1);
     expect(output).toMatch(/missing +pnpm 10 or newer \(this machine has none\)/);
     expect(output).toMatch(/Fix: Run `npm install --global pnpm@[\d.]+`\./);
+    await show(page, 'About pnpm, it said', saidAbout(output, 'pnpm'));
   });
 });
 

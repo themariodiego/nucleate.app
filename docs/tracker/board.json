@@ -443,13 +443,242 @@
       "story": "1.3",
       "title": "Prove a criterion in a real browser",
       "parent": "NA-1",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-1-stories.md#story-13-prove-a-criterion-in-a-real-browser",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-11-20T06:09",
+      "updates": 25,
+      "comments": [
+        {
+          "at": "2026-11-19T21:43",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-11-19T21:43",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from b43a2f2."
+        },
+        {
+          "at": "2026-11-19T22:43",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Hand-over for review. Base b43a2f2, head 3f8f1f1 on story/na-15 (two commits on the branch that touch docs/STATE.md are the orchestrator's).\n\nCHECKS, all green in one round (round 4 of 4)\n- pnpm typecheck: pass. pnpm lint: pass. pnpm test: 47 pass (9 new in apps/worker/src/api/api.test.ts, 2 new in demo.test.ts).\n- pnpm e2e e2e/na-15.spec.ts: 6 pass. Repeated four times with the smoke test: 32 of 32.\n- pnpm e2e: 27 pass in 1.6 minutes (was about 1.2): 26 at desktop size and the smoke test at phone size. The phone run alone: 1 test, 3 seconds.\n- pnpm check: pass. The bundle's shell is 101 KB of 180.\n- Rounds: 1 lint and the spec failed (AC1, AC3); 2 all four green, then pnpm check failed (the new check found the demo address quoted in a source map); 3 all seven green; 4 all seven green after the documents and the cuts.\n\nWHAT WAS BUILT\n- The session (apps/worker/src/auth/session.ts): a random id in the cookie __Host-session (HttpOnly, Secure, SameSite=Lax), kept in the directory as a SHA-256 hash, thirty days from its last use, renewed at most once a day. Sign-out deletes it. One that has run out is deleted and its cookie cleared. New directory table sessions (migration 0001_sessions).\n- The first signed-in routes (apps/worker/src/api/api.ts): GET /api/session (my chapters, from the directory alone), DELETE /api/session, GET /api/c/:chapter/me (who I am in one chapter, from that chapter's store alone). The chapter is looked for only among the person's own chapters, so another chapter is the same 404 as no chapter, and its store is never opened.\n- The demo door: POST /api/demo/session/:person, in the demo module, behind the environment and the seed token as the other demo routes are. It ends in startSession, the one way to be signed in.\n- The whole demo module is now left out of a production build by the one build switch (decision S14), renamed __LOCAL_OR_PREVIEW__. scripts/check-local-only.mjs (was check-components-page.mjs) proves it on the plain build and finds the module in a build for the preview.\n- A home placeholder at /<chapter>/home from the shared components: who is signed in, their role and chapter, Sign out. Loading, cannot-load and not-your-chapter states. / sends a signed-in person to their chapter and shows everyone else the sign-in screen.\n- The recording mode (e2e/support/evidence.ts, captions.ts): a title card, a caption for each test.step, a rest on each step's result through the catch-up, 1280 by 720, and an MP4 copy (H.264 Main, yuv420p) of every video (e2e/support/mp4-copies.ts).\n- as('alpha.lead') in every test, the phone project (Chromium at 390 by 844 with touch), the smoke test (e2e/smoke.spec.ts), pnpm look <path> [--as person].\n- Carried from reviews: the catch-up is kept and every rest goes through it; every page of the test's browser context is held at the end; say and beat are gone; a reset of the demo data keeps member ids and sessions, so no signed-in test is disturbed; NA-13 AC1 asserts the logo's source is a data: picture; NA-14 AC1 rests the pointer on the toast before the accessibility check and asserts it stayed.\n\nHOW EACH CRITERION IS PROVEN\n- AC1: the test runs pnpm e2e and pnpm e2e:evidence on the smoke test, then reads the real video file: 1280 by 720 with ffprobe, more than three times as long as the fast run (23 seconds against 2.3), and from its frames a title card first and one caption scene per step of the run's report, each at least two seconds, covering over 90% of the video. It shows a frame of each on the page.\n- AC2: as() for a lead, a coordinator and a member, each seen on the home screen. The cookie's flags are read from the browser, document.cookie is empty, no input exists, and the door answers 404 for a stranger and 401 without the token.\n- AC3: the test runs pnpm e2e on the smoke test and reads the run's report: the phone project passed, in a window the test measured itself as 390 by 844 with touch. It shows the two pictures the run saved.\n- AC4: the smoke test's own walk, filmed: signed out the sign-in screen, the address of a home screen signed out shows only the sign-in screen and the API answers 401, signed in the home screen, signed out again the sign-in screen.\n\nDECISIONS MADE WITHOUT ASKING\n1. The session cookie is __Host-session. The preview will be a subdomain of production, and a __Host- cookie cannot be set for a parent domain. Chromium and Playwright accept it on http://localhost. Safari does not keep a Secure cookie from http://localhost, so local sign-in needs Chrome or Firefox.\n2. The demo sign-in is a route in the demo module, not a second kind of session. It takes the person in the address and the seed token in the header. Each as() call makes its own session; nothing is saved or shared between tests, so a test may sign out.\n3. The demo routes came under the build switch now, not in story 1.5: it was small (about 55 lines), and the door had to be out of a production build anyway. The switch and its check were renamed to say what they now mean. The Worker's package is marked free of side effects so that the build can drop the module. ENVIRONMENT still decides what answers, so a build for the preview carries the routes and they answer 404 there until story 1.5.\n4. Captions are test.step names, shown by Playwright's own overlay (page.screencast.showOverlay), with caption(page, words, edge) for what a test measured. Human pace is a rest on each step's result, not slowed actions: slowed actions wait without the catch-up. The strip is along the top unless a test names the bottom.\n5. pnpm e2e runs the desktop and the phone project together. The phone project runs tests tagged @phone.\n6. A test that starts a run of its own gives it a folder through E2E_OUTPUT.\n7. The web app has no router, no TanStack Query and no client typed from the routes yet: two addresses and two requests. apps/web/src/app.tsx and api.ts stand in, answers are checked against the shared schemas, and docs/ARCHITECTURE.md section 7 says so.\n8. A reset of the demo data keeps the sessions of demo people (deferred foreign keys in one batch) and gives members fixed ids.\n9. NA-14's spec: say became caption with the same edge, beat became a short caption per Tab, and eleven holds that followed a caption were removed because a caption rests by itself. No assertion was weakened; one was added.\n10. CLAUDE.md: one line changed, pnpm look is listed as existing. DECISIONS.md S14 says story 1.3.\n\nSIZE\n1,455 lines added and 223 removed in code and tests (786 of the added are tests and test support), 42 added in documents. About 80 added lines are the renamed check script. Over the guide of 900. Cut on the way: ending a browser's old session on sign-in, and eleven holds. I could not find more to cut without dropping an isolation test, a state of the screen, or the proof of AC1 from the real file.\n\nLEFT OUT\n- Slowed actions and a pointer in the video. A doctor check for ffmpeg (a recording without it fails with a plain message). A sweep of run-out sessions that are never shown again. Cache and security headers. A re-check when the browser brings a page back from its history. The router, TanStack Query and the typed client. A screen for a signed-in person in no chapter (cannot happen before Epic 2). The lint rule for spec imports and the app:setup rule (story 1.4). How the preview joins the demo routes (story 1.5).\n\nFOR A PERSON TO KNOW\n- Run pnpm app:setup after pulling: the directory has a new migration.\n- The caption strip covers 59 pixels of its edge (94 with two lines) and is off the screen for a moment while a page loads.\n- A step's place in a report is a line of e2e/support/evidence.ts, where steps are wrapped. An error still points at the spec.\n- docs/STATE.md names scripts/check-components-page.mjs, now check-local-only.mjs. The factory-loop note still says pnpm look comes with story 1.3.\n- No question for the product owner came up."
+        },
+        {
+          "at": "2026-11-19T22:43",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-19T23:03",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Review 1: returned by the design reviewer; the code reviewer and the security reviewer found nothing that blocks. Must-fix: (1) e2e/support/captions.ts sizes a caption by the window under test, so a caption filmed in a window narrower than the 1280 by 720 frame is 11 to 14 frame pixels high and cannot be read on a phone (about 4 pixels at 390 wide); it affects the home-screen video of this story and the videos of story 1.2 for criteria 2 and 5. A caption must be the same size in the frame whatever window is filmed. Full review: docs/reviews/na-15-review.md"
+        },
+        {
+          "at": "2026-11-19T23:03",
+          "author": "Claude",
+          "role": "QA",
+          "body": "Review 1: what the fix pass takes, beyond the one must-fix item. Numbers are those of docs/reviews/na-15-review.md.\n\nTake now, what a person sees in a video or on a screen:\n2. A caption is at least 40 pixels high in the 1280 frame, whatever window is filmed (this settles must-fix 1 and item 2 together).\n3. The proof on an evidence page is readable on a phone: larger type, less output per screen.\n4. The title card stays for its reading time.\n5. The home-screen video rests two seconds on each state, with its caption while the state is on screen.\n6. The loading skeleton of Home has the height of what replaces it.\n7. The logo is drawn while the session is being asked for.\n8. Every video has words: a test without steps gets a caption.\n9. A caption rests at least the hold time, with an explicit short form for runs such as the Tab presses.\n10. AC2 shows the real answers (404, 401, the cookie's flags) on an evidence page.\n11. The title card is black with the white Nucleate logotype, and its sizes are on the type scale.\n12. pnpm look names its pictures by person as well as path, says in plain words when a person is unknown, and saves where a test run does not clear.\n13. No video shows the checkout's path.\n\nTake now, code and tests:\n14. Captions survive an evidence page opened after a step has started (prove the fault first; it is reasoned, not seen).\n15. app:doctor checks for ffmpeg and ffprobe, with the fix.\n16. The server reads the time from one function.\n17. A cookie value that is not 64 hex characters is refused before the directory is asked, and a delete happens only when a row was found.\n18. One way to extend test that always carries captions and pace.\n19. The three load-dependent assertions of AC1 are made steady.\nAlso: docs/ARCHITECTURE.md line 216 is corrected (a preview build's demo routes do answer today, see item 24), and the nit in docs/TEST_STRATEGY.md line 46.\n\nCarried, not for this pass:\n20, 24: story 1.5 (the preview's own settings section, the guard naming its environments, the check asserting the environment in each build, a narrower way than sideEffects or a test against the built Worker).\n21, 25, 26: story 2.1 (a sweep of expired sessions, ending the old session at a new sign-in, the origin check before the first signed-in write, an error handler that never logs a query's values).\n22: story 1.4, before traces are uploaded.\n27: stories 2.1 and 2.2.\n\nNits are the builder's choice where the file is open anyway."
+        },
+        {
+          "at": "2026-11-20T01:33",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Hand-over for review, fix pass after review 1. Base b43a2f2, fix pass from cc26369, head 3171763 on story/na-15. (Third builder of this pass: the machine restarted under the first two. I checked every item against the diffs and the code, not the commit titles, closed what was open, and ran everything again on the final head.)\n\nCHECKS on 3171763, all green in one round (round 3 of 3 in this session)\n- pnpm typecheck: pass. pnpm lint: pass. pnpm test: 51 pass in 5 files. pnpm test:related: pass.\n- pnpm e2e e2e/na-15.spec.ts: 12 pass in 41 seconds. Run three more times: 12 of 12 each time.\n- pnpm e2e: 33 pass in 1.6 minutes (32 at desktop size, the smoke test at phone size). Run twice more on the same head: 33 of 33 each time.\n- pnpm check: pass. The shell is 101.1 KB of 180.\n- Rounds: 1 (on 1255cbb) everything green but pnpm e2e, where story 1.2's AC3 failed once; 2 (on f92edc4) everything green but pnpm e2e, where story 1.2's short-window toast test failed once; 3 all green. Both were faults that showed only under load. I read each trace, proved each fault with a test that fails every time on the old code, and fixed the code. See FOUND IN THE FINAL ROUND.\n\nTHE MUST-FIX AND EACH ITEM TAKEN (commit; the test that holds it; all tests in e2e/na-15.spec.ts unless named)\n1 and 2. A caption belongs to the frame of the video, not to the window: the film keeps the browser's pictures and ffmpeg lays the title card and the captions over the 1280 by 720 frame, set in 44 pixels (536b5f1, 82c8275). Test \"A caption is as tall in the video of a narrow window as of a wide one...\": it films a window 360 wide and one 1280 wide and reads the letters from the video: 41 pixels high over both.\n3. An evidence page is set in 44 pixels, ten lines to a screen (cf64222). Same test, step \"all its words are 44 pixels or more\".\n4. The title card stays for its reading time, three to six seconds (82c8275). AC1, \"Seconds the title card stays\", read from the frames. Measured on all 30 final videos: 3.0 to 6.0 seconds.\n5. The home-screen video rests on each state with its caption: the test keeps the answer back, so the skeleton, \"could not be loaded\" and the recovered screen are each the end of a step (bf7f7db). The rest of two seconds on every step is asserted in AC1; in the final video the step on the skeleton lasts 5.25 seconds and the one on the cannot-load card 4.25, each under its caption.\n6. The skeleton takes exactly the room of what replaces it (bf7f7db). \"The home screen fits...\": the logo and the card stand where the skeleton had them, at 360, 390, 768 and 1440 wide.\n7. While the session is asked for, the logo stands with an empty card (bf7f7db, 3171763). \"While the app asks who is signed in, it shows the logo, and nothing moves when the answer comes\", at four widths.\n8. No video is without words: a test with no step has its own name as the caption (82c8275, 0a54842). Step \"The test with no step has its own name as the caption\". Measured on all 30 final videos: a title or a caption on 95.7% to 100% of each.\n9. caption() rests three seconds or longer; captionBriefly() is the short form, used for the fifteen Tab presses (82c8275). New test in this session (e3ed47d): a filmed caption of three words must stay three seconds. With the floor put back to 1.2 seconds it fails, 1.25 against 2.75.\n10. AC2 shows the real answers on an evidence page: the cookie's name and flags, what document.cookie reads, 404 for a stranger, 401 without the token (e55577c). AC2 asserts each before it shows it.\n11. The title card is black with the white Nucleate logotype, in 44 and 64 pixels, the guide's display sizes (82c8275, c42a16a). AC1 reads the card as black from the frames. The logotype itself is seen, not asserted.\n12. pnpm look names pictures by screen and person, says in plain words when a person is unknown, and saves in look/, which no run clears (6d33d11). \"pnpm look saves a picture of a screen...\".\n13. No video shows the checkout's path or the home folder (cf64222). Step \"The page that shows all this names no folder of this machine\".\n14. Captions survive an evidence page opened inside a step. The fault was seen on the old code first (story 1.2's AC3 at 38 seconds had no caption). Captions are no longer in the page at all (82c8275). New test in this session (e3ed47d): a filmed step opens an evidence page after it has started and its caption must stay over the page.\n15. app:doctor checks ffmpeg (with H.264 and VP9) and ffprobe, with the fix (7bc6a08). scripts/lib/doctor-checks.test.mjs and NA-13 AC2; story 1.1's video shows the two lines about what is missing by themselves (9d453fd).\n16. The server reads the time from clock.now() in apps/worker/src/clock.ts (2eb86e1). api.test.ts, \"reads the time from the server's one clock\".\n17. A cookie that is not 64 hex digits is refused and cleared before the directory is asked, and a delete happens only for a row that was found (2eb86e1). api.test.ts, \"refuses a cookie that cannot be a session without asking the directory\" and \"asks the directory once ... and deletes nothing\".\n18. A test made with test.extend carries the captions and the pace; withCaptions is gone (82c8275, 0a54842). The three filmed tests come from test.extend, and their videos are read for captions.\n19. AC1's three load-dependent assertions are steady: the video is compared with the fast run by the seconds of rest it adds, not by a ratio or a limit in seconds (0a54842). The spec passed six times in a row here beside the full runs.\nDocuments: docs/ARCHITECTURE.md says a preview build's demo routes answer today and what story 1.5 does about it; docs/TEST_STRATEGY.md describes the film, the captions and the evidence page as they are (e2cc4cd, and this session's commits).\n\nFOUND IN THE FINAL ROUND, AND FIXED (both in this session)\n- An evidence page was written into the document of the screen before it. In story 1.2's AC3 that screen is the page of a stopped pnpm dev, which waits for the app to answer again and then loads itself anew: once in a while exactly as the test visits the app, which breaks the visit off (net::ERR_ABORTED; the trace shows two visits 17 ms apart). This is as old as story 1.2. openEvidencePage now leaves the screen behind first (f92edc4). Test \"An evidence page is a page of its own...\", which fails on the old code.\n- Item 7 had left the sign-in form in the page, unseen and inert, while the session was asked for. Reaching for its field then took the keyboard nowhere and the Enter after it was lost: story 1.2's short-window test failed on \"Enter in the field\" when the session's answer was slow. The waiting card now holds the form's room with no field and no button in it (3171763). New step \"The empty card has no field to reach...\", which fails on the old code; nothing moves at four widths, as before.\n\nCHANGED IN THIS SESSION (four commits after e2cc4cd)\ne2e/na-15.spec.ts (two tests, two steps), e2e/support/evidence.ts (openEvidencePage), apps/web/src/sign-in-screen.tsx, docs/TEST_STRATEGY.md, docs/ENGINEERING.md. e2e/na-13.spec.ts and e2e/na-14.spec.ts are untouched by this session.\n\nSIZE of the whole fix pass, cc26369 to head: 1,229 lines added and 358 removed in 32 files; 925 added and 280 removed are tests and test support, 280 and 57 the app, the Worker and scripts, 24 and 21 documents (docs/STATE.md among them is the orchestrator's).\n\nWHAT WAS DECIDED WITHOUT ASKING\n1. Captions and small windows. The title card and the captions are drawn for the frame, in 44 pixels (64 for a short title), whatever window is filmed. A window that does not fill the frame is drawn as large as fits, in the middle, on a dark grey stage. A caption strip covers 72 pixels of its edge for one line, 121 for two, 169 for three; a step's name is kept to two lines.\n2. The app's own words are not made larger. A screen filmed in a 1280 window keeps its 15 to 17 pixel text, which is about 5 pixels on a phone held upright: a viewer reads the caption and recognises the screen, and cannot read the sentence in the card without zooming. A 360 by 800 window is drawn 324 wide, so it is no larger. See FOR THE PRODUCT OWNER.\n3. An evidence page opens on about:blank. One picture of an empty window can be seen for a fraction of a second where a test opens one in the middle.\n4. The waiting sign-in card is built from the form's own words, unseen, and the heights of a field and a button. The test at four widths holds it equal to the form.\n5. The third filmed test and the two new steps are in this story's spec, because the recording support is this story's.\n\nRECORDED ON THE FINAL HEAD, and read 390 wide\npnpm seed, then pnpm e2e:evidence for na-15 (12 pass, 3.2 minutes), na-13 (4 pass, 1.5 minutes) and na-14 (15 pass, 4.5 minutes). 30 videos; story 1.2's test of a window that loses focus runs in a browser of its own and has none. I cut a frame every two seconds, scaled to 390 wide, and read them: all of NA-15 and NA-13, and of NA-14 the criteria and tests the last two commits touch (AC2, AC3, the sign-in screen, the short window). NA-14's AC1, AC4, AC5 and the other toast tests I read in full from a recording two commits earlier, which differs in nothing they use, and measured again on the final head.\n- NA-15 AC1: the commands and their output, the ffprobe numbers and a frame of each caption are readable. AC2: who is signed in is in the caption; the cookie's flags, then 404 and 401, are readable through two steps of 6.75 seconds each. AC3: \"390 by 844, with touch\" and the two pictures. AC4: each of the four screens under its caption for three to five seconds.\n- NA-13 AC1: the sign-in screen with the logo, four seconds. AC2: the two lines the doctor says about the browser and about pnpm, by themselves. AC3: both rosters. AC4: \"[exit code 0]\" under each of the three commands.\n- NA-14 AC1 to AC5: every caption readable, top or bottom as the test names it, and none over the thing it describes.\n\nFOR THE PRODUCT OWNER\n- Decision 2 is yours to look at: on a phone the captions and the evidence pages read well, and the app's own small print in a wide window does not. Filming in a smaller window would make it readable and would also change which layout the criteria are shown in.\n- NA-13 AC4: vitest's line with the number of tests has scrolled away by the time the output ends; what stays on screen is \"[exit code 0]\", which is what the test asserts.\n- Three of story 1.2's toast tests run on a stopped clock in under a second. Their videos now carry the test's name as the caption and show little else.\n- In the pnpm look video a caption of two lines lies over the first line of a long output. The lines that prove the step are below it and readable.\n\nLEFT AS THE REVIEW CARRIED IT\nItems 20 and 24 (story 1.5), 21, 25 and 26 (story 2.1), 22 (story 1.4), 23 and 27. The nits not on the list.\n\nNo question for the product owner came up beyond decision 2. The local app is stopped."
+        },
+        {
+          "at": "2026-11-20T01:33",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-20T02:05",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Second review: approve. No must-fix from the code reviewer or the design reviewer. The must-fix of the first review is fixed at the root: captions are drawn for the 1280 by 720 frame after the test, so the size of the filmed window cannot reach them; the design reviewer measured 41 pixels over windows of 360 to 1440 and read every criterion video of the three stories at a phone width. Items 2 to 19 are taken. No assertion of the older stories was weakened, and the session changed only where it was meant to. Checks on head 392e8d7: doctor, typecheck, lint, 51 unit tests, 33 browser tests, bundle 101.1 KB of 180 KB, all green; the story spec three more times, 12 of 12 each. Ten should-fix items are carried to stories 1.4, 1.5 and 2.1. Full review: docs/reviews/na-15-review.md"
+        },
+        {
+          "at": "2026-11-20T02:09",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Smoke test fast, then at human pace, 1280x720 video, title card, captions: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Smoke test fast, then at human pace, 1280x720 video, title card, captions",
+              "path": "evidence/NA-15/ac1.webm",
+              "bytes": 967938
+            }
+          ]
+        },
+        {
+          "at": "2026-11-20T02:09",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Demo lead, coordinator and member signed in, no password, no real account: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Demo lead, coordinator and member signed in, no password, no real account",
+              "path": "evidence/NA-15/ac2.webm",
+              "bytes": 389356
+            }
+          ]
+        },
+        {
+          "at": "2026-11-20T02:09",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — Signed out sees sign-in only; demo member reaches home: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "Signed out sees sign-in only; demo member reaches home",
+              "path": "evidence/NA-15/ac4.webm",
+              "bytes": 187800
+            }
+          ]
+        },
+        {
+          "at": "2026-11-20T02:09",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Smoke test also passes on a phone-sized screen: fail",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "fail",
+              "label": "Smoke test also passes on a phone-sized screen"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-20T02:09",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence for NA-15, recorded on head 8ede82b with: pnpm seed, then pnpm e2e:evidence e2e/na-15.spec.ts (11 of 12 tests passed).\n\nAC1 pass: title card, then the real pnpm e2e run (2 passed, 2.6 s) and the pnpm e2e:evidence run (24.5 s), ffprobe reads 1280 by 720, 23.3 s, fast run 2.0 s, and the inner video's title card and captions are shown. Readable at 390 wide. Video 66 s, 0.97 MB.\nAC2 pass: lead, coordinator and member each seen signed in, then the cookie shown with its value hidden and document.cookie empty, then 404 for a person not in the demo data and 401 without the seed token. Video 33 s, 0.39 MB.\nAC3 FAIL: the test failed and left no video. Error: \"The video shows the page as it is now\" (expect.poll timed out after 5000ms, support/evidence.ts:44, reached from run() at na-15.spec.ts:38 inside the AC3 test). The inner pnpm e2e run itself passed both projects (verify and phone, 2 passed), so the product works, but the criterion's recording does not exist. Only a trace and error-context were saved.\nAC4 pass: signed-out address of home shows only sign-in, demo member (Alma Example) reaches home, sign out returns to sign-in. Video 23.6 s, 0.19 MB (below the 200 KB warning; the frames are real and readable).\n\nOther eight tests: all passed. Videos are in evidence/NA-15/. Record again: pnpm seed && pnpm e2e:evidence e2e/na-15.spec.ts"
+        },
+        {
+          "at": "2026-11-20T02:09",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Progress. AC3 failed: no video. The AC3 test failed with 'The video shows the page as it is now' (expect.poll timed out after 5000ms at e2e/support/evidence.ts:44, from run() called at e2e/na-15.spec.ts:38). The inner pnpm e2e run passed on verify and phone, but the recording support did not get a current film while resting on the results page, so the criterion has no video. AC1, AC2 and AC4 passed."
+        },
+        {
+          "at": "2026-11-20T02:12",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Fix pass after QA returned the story (second return). Started from e8513c4."
+        },
+        {
+          "at": "2026-11-20T05:43",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Hand-over for review, fix pass after QA returned the story (second return). Started from e8513c4, head 3b8d72e on story/na-15, five commits, 178 lines added and 28 removed in 6 files (131 and 25 in tests and test support, 4 in playwright.config.ts, 6 and 3 in documents). No screen, route, session or caption look was touched.\n\nTHE CAUSE\nQA's AC3 recording had no picture at all, from its first moment. The browser refuses to start handing over pictures of a page that is between two documents: it answers Page.startScreencast with error -32000 \"Not attached to an active page\". Playwright 1.63 drops that answer (crPage.startScreencast ends in .catch(() => {})), so page.screencast.start() comes back as if all were well and no picture ever follows, whatever the page does and however many screenshots are asked for. A film was started when its page was made, beside the test, and a test that opens an evidence page visits about:blank as its first act. When making the film's folder took a few milliseconds, the two met. Nothing was late and no timeout was too short: the nested run took 2.6 s and each screenshot 30 to 50 ms.\n\nHOW IT WAS PROVEN\n- QA's trace (kept): Page.screencastStart at 39208 ms lies inside Frame.goto about:blank (39203 to 39214), and the film's folder is empty although the page changed nine times and was photographed seven times.\n- The browser's own protocol, in a script outside the suite: Page.navigate, then Page.startScreencast 1 ms later, answered with the error above; no Page.screencastFrame until the screencast is stopped and started again. Started 0 to 2 ms after about:blank set off: silent 60 of 60. Started 10 ms after: 0 of 40. The same for a page of an http address, in a window 2 to 5 ms after it set off (24 of 40).\n- In the suite's own support code, unchanged, with a small harness that only opens an evidence page and rests: 1 of 90 recordings failed on an idle machine, with QA's exact message and the same trace. With the film's start delayed by 2 to 16 ms (the worker's thread pool kept busy when the page is made): 23 of 96 failed, 0 of 16 without the delay.\n- A new test in the spec fails every time on the old code (6 of 6) and passes on the new.\n\nHOW OFTEN, BEFORE AND AFTER\nBefore: the whole spec recorded, 1 failure in 6 recordings (QA's one; two builders' and a reviewer's three passes, and two of mine). AC3 alone: 0 of 24 (12 idle, 12 with four processors busy). Harness: 1 of 90 idle, 0 of 90 with four processors busy, 23 of 96 with the start delayed. So it comes about once in a hundred tests, with the timing of the disk and not with processor load.\nAfter: the whole spec recorded ten times running on the final head, 14 of 14 each time, 140 tests, no failure, 5.8 to 5.9 minutes each. Harness: 0 of 90 idle, 0 of 96 with the start delayed (each of the two changes alone: 0 of 64). e2e/na-13.spec.ts once: 4 of 4, 2.3 minutes. e2e/na-14.spec.ts once: 15 of 15, 8.3 minutes.\n\nWHAT CHANGED (one commit each)\n1. aeb416f. Film.start answers when the film has its first picture. A start the browser took sends one within 20 ms (200 of 200, idle and loaded). A start that has sent none is ended and made again, after 250 ms, then 500 ms and so on to 8 s, six times, and then fails and says so. Test \"A page is filmed though it was on its way to another document when filming started\" films pages 1 to 8 ms after they set off. It proves something only in a recording (in a fast run the trace is already taking pictures and nothing is refused), so \"A recording films a page that was between two documents when filming started\" runs it as one.\n2. 755b644. A test gets its page when the page is being filmed (the page fixture waits for the film). The first visit of a test can no longer come while filming starts. Starting again is then for pages a test opens itself.\n3. 66fad5b. Second review, should-fix 4. AC1 no longer subtracts the fast run's time from the video's length. The video is held to a title card and a rest on every step by its own length, and each rest is still read from its frames in the next step. This changes an assertion: it compared two durations measured in two runs, which load slows by different amounts. Nothing about the criterion is checked less: human pace is read from the video itself.\n4. 9e8f230. Second review, should-fix 7, taken in another shape than the review named. A timeout of its own for the evidence project would not reach the tests that need it: all three specs set their own timeouts, and those come before a project's. So each rest inside a test is added to the test's timeout as it is taken, catch-up and all. A test may take in a recording what it may take in a fast run. Measured: NA-13's AC2 and AC3 have 30 s and took 18.6 and 18.0 s in a recording, of which 16.6 and 17.4 s were rests; they now use 2 s and 0.6 s of their 30. The test that reads the filmed tests holds that the one with two rests had 4 s or more added (0 before, 5003 ms after).\n5. 3b8d72e. A recording plays one test at a time (workers: 1 in the evidence project), and ffmpeg cuts at normal priority. See the decision below. The same test holds that none of the three filmed tests began while another was being played.\nDocuments: docs/TEST_STRATEGY.md (a film has started when it has its first picture; rests are the viewer's time; one test at a time) and one line of docs/ENGINEERING.md.\n\nDECIDED WITHOUT ASKING\n1. Recordings run one at a time. Two workers did the catch-up no measurable harm (it took 231 ms at most with two workers and 197 ms with one, against a limit of 5 s), and one at a time would not have prevented QA's failure. The reason is what a loaded machine showed: with four processors kept busy and two workers, 2 of 14 tests failed in new ways. ffmpeg had the lowest priority so as not to slow the test played beside it, and it starved: AC2's film of 30 s was not cut in the five minutes the fixture has, and AC1's nested recording outlasted AC1's 120 s. With one worker nothing is played beside a cut, so the cut gives way to nothing and has normal priority. Under the same load the final code passed 14 of 14 in 7.9 minutes. The price: this spec takes 5.9 minutes to record instead of 3.2, NA-14 8.3 instead of 4.5.\n2. The catch-up's limit of five seconds stays. The picture was never late: 263 catch-ups measured, 252 ms at most with four processors busy.\n3. Item 7 as rests added to the test's time, not as a number in the project, for the reason under 4 above.\n4. The two new tests are in this story's spec, as the earlier film tests are. The one that films pages itself runs in a fast run too, where it proves nothing; second review should-fix 9 (a tag for such tests, story 1.4) covers it.\n\nCHECKS on 3b8d72e, all green in one round (round 1 of 1)\npnpm typecheck: pass. pnpm lint: pass. pnpm test:related for the changed files: pass. pnpm e2e e2e/na-15.spec.ts: 14 pass in 49 s. pnpm test: 51 pass. pnpm e2e: 35 pass in 1.8 minutes (33 before; two new tests), and twice more: 35 of 35 each. pnpm check: pass, shell 101.1 KB of 180.\n\nLOOKED AT\nThe AC3 video of the tenth recording, a frame for each second, scaled to 390 wide: title card 4 s; then \"2 [phone] › e2e/smoke.spec.ts ... (2.1s)\", \"2 passed (2.6s)\" and \"[exit code 0]\" readable for 3 s under the first caption and 4 s more under the second, beside \"390 by 844, with touch\"; then the two pictures of the phone-sized run, 3 s each. 20.3 s in all. The AC1 video and the two support videos with new captions were read the same way: every caption is two lines or fewer.\n\nFOR THE REVIEWER, NOT CHANGED\n- rest() in e2e/support/evidence.ts has a loop that can no longer repeat: film.ts drops any picture older than the last, so no picture \"from before\" can arrive during a wait. It is harmless and was left to keep the pass small.\n- A page that a test opens and closes at once could still fail its film's start (screencast.start on a closed page throws). No test opens a page in the filmed context today.\n- restInTest adds to the timeout of whatever is running, which is Playwright's rule. A fixture with a timeout of its own that rests must use rest; the one such fixture does.\n- After a test times out Playwright lets its body run on, so a timeout during a nested run also prints \"The video shows the page as it is now\" afterwards. The first error is the true one.\n\nFOR QA\nRecord as before: pnpm seed && pnpm e2e:evidence e2e/na-15.spec.ts. It now takes about six minutes and says \"using 1 worker\".\n\nNo question for the product owner came up. The local app is stopped."
+        },
+        {
+          "at": "2026-11-20T05:43",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-20T06:01",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Third review: approve, no must-fix. The recording of criterion 3 failed for QA because the browser refuses to start filming a page that is between two documents and Playwright drops the refusal, so the film never got a picture; about once in a hundred tests. A test now gets its page only once it is being filmed, a start that has sent no picture is made again and then fails loudly, and recordings play one test at a time. No assertion was weakened: the one changed assertion of AC1 still proves human pace from the recorded file. No screen, route or session code changed. On head 9f8f92a: typecheck, lint, 51 unit tests, 35 browser tests and the bundle check are green; one whole recording passed 14 of 14; the recording of criterion 3 passed 10 of 10 running. Seven should-fix items are carried to story 1.4. Full review: docs/reviews/na-15-review.md"
+        },
+        {
+          "at": "2026-11-20T06:09",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — pnpm e2e fast, pnpm e2e:evidence human pace, 1280x720 video with title card and captions: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "pnpm e2e fast, pnpm e2e:evidence human pace, 1280x720 video with title card and captions",
+              "path": "evidence/NA-15/ac1.webm",
+              "bytes": 1044819
+            }
+          ]
+        },
+        {
+          "at": "2026-11-20T06:09",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — demo lead, coordinator and member signed in, no password, no real account: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "demo lead, coordinator and member signed in, no password, no real account",
+              "path": "evidence/NA-15/ac2.webm",
+              "bytes": 355872
+            }
+          ]
+        },
+        {
+          "at": "2026-11-20T06:09",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — smoke test passes on a phone-sized screen (390 by 844): pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "smoke test passes on a phone-sized screen (390 by 844)",
+              "path": "evidence/NA-15/ac3.webm",
+              "bytes": 383815
+            }
+          ]
+        },
+        {
+          "at": "2026-11-20T06:09",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — demo member reaches home screen; signed out sees only sign-in: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "demo member reaches home screen; signed out sees only sign-in",
+              "path": "evidence/NA-15/ac4.webm",
+              "bytes": 186534
+            }
+          ]
+        },
+        {
+          "at": "2026-11-20T06:09",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA round 2, recorded on a05dec1 with pnpm seed then pnpm e2e:evidence e2e/na-15.spec.ts (14 of 14 tests passed, 5.8 minutes). Every video was judged from frames cut at 390 wide.\nAC1 PASS (65 s, 1.0 MB): title card, then pnpm e2e (2 passed, 2.9 s, exit 0), then pnpm e2e:evidence (1 passed, 23.0 s), then the file read with ffprobe: 1280 by 720, 23.2 s against 2.3 s fast, then frames of the title card and of each caption step. Result lines readable for several seconds.\nAC2 PASS (33 s, 356 KB): Asta Example (lead), Aksel Example (coordinator) and Anton Example (member) each on the home screen, then the cookie shown with flags only (HttpOnly, Secure, Lax, value not shown), document.cookie empty, 404 for a stranger, 401 without the token.\nAC3 PASS (20 s, 384 KB): pnpm e2e shows [phone] passed, 2 passed exit 0, then the window measured as 390 by 844 with touch, then the phone pictures of home and sign-in.\nAC4 PASS (24 s, 187 KB, small file but a short, simple video): signed out sign-in screen, home address signed out still sign-in, signed in as Alma Example (member) on Home for about 4 s, signed out again to the sign-in screen.\nNotes: the caption strip covers the top line of the scrolled terminal text in some AC1 and AC3 frames, and AC2 has a one-frame blank card while the home screen loads; neither hides the proof. Videos are in evidence/NA-15/ (NA-15-AC1.mp4 to NA-15-AC4.mp4). pnpm evidence:publish not present. Record again with: pnpm seed && pnpm e2e:evidence e2e/na-15.spec.ts"
+        },
+        {
+          "at": "2026-11-20T06:09",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
+        }
+      ]
     },
     {
       "key": "NA-16",

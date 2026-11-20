@@ -1,0 +1,177 @@
+import { meSchema, sessionSchema } from '@nucleate/shared';
+import { env } from 'cloudflare:workers';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { clock } from '../clock';
+import worker from '../index';
+
+const seedToken = { Authorization: `Bearer ${env.SEED_TOKEN}` };
+const ask = (path: string, init?: RequestInit) =>
+  worker.fetch(new Request(`https://nucleate.test${path}`, init), env);
+const sessionRows = async () =>
+  (await env.DIRECTORY.prepare('SELECT * FROM sessions').all()).results;
+
+/** Signs a demo person in through the demo door. `headers` is what a browser would send back. */
+async function signIn(person: string) {
+  const door = await ask(`/api/demo/session/${person}`, { method: 'POST', headers: seedToken });
+  expect(door.status).toBe(204);
+  const [setCookie = ''] = door.headers.getSetCookie();
+  const [pair = ''] = setCookie.split(';');
+  return { setCookie, id: pair.replace('__Host-session=', ''), headers: { Cookie: pair } };
+}
+
+beforeEach(async () => {
+  // A reset leaves the sessions of demo people alone, and the tests of a file share the directory.
+  await env.DIRECTORY.exec('DELETE FROM sessions');
+  expect((await ask('/api/demo/reset', { method: 'POST', headers: seedToken })).status).toBe(204);
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+it('answers 401 without a session, and reaches no chapter’s store', async () => {
+  const reached = vi.spyOn(env.CHAPTER, 'getByName');
+
+  for (const path of ['/api/session', '/api/c/alpha/me', '/api/c/gamma/me']) {
+    expect((await ask(path)).status, path).toBe(401);
+  }
+  expect(reached).not.toHaveBeenCalled();
+});
+
+it('tells a signed-in member who they are in their chapter, from that chapter’s store alone', async () => {
+  const { headers } = await signIn('alpha.member1');
+  const reached = vi.spyOn(env.CHAPTER, 'getByName');
+
+  const session = sessionSchema.parse(await (await ask('/api/session', { headers })).json());
+  expect(session).toEqual({ chapters: [{ slug: 'alpha', name: 'Alpha' }] });
+  expect(reached).not.toHaveBeenCalled();
+
+  const me = meSchema.parse(await (await ask('/api/c/alpha/me', { headers })).json());
+  expect(me).toEqual({
+    chapter: { slug: 'alpha', name: 'Alpha' },
+    member: { name: 'Alma Example', role: 'member' },
+  });
+  expect(reached.mock.calls).toEqual([['demo-alpha']]);
+});
+
+it.each(['alpha.lead', 'alpha.member1'])(
+  'answers %s the same 404 for Beta as for a chapter that does not exist, and never reaches Beta’s store',
+  async (person) => {
+    const { headers } = await signIn(person);
+    const reached = vi.spyOn(env.CHAPTER, 'getByName');
+
+    const [beta, nowhere] = [
+      await ask('/api/c/beta/me', { headers }),
+      await ask('/api/c/gamma/me', { headers }),
+    ];
+    expect([beta.status, nowhere.status]).toEqual([404, 404]);
+    expect(await beta.text()).toBe(await nowhere.text());
+    expect(reached).not.toHaveBeenCalled();
+  },
+);
+
+it('keeps the session in a cookie that scripts cannot read, and stores only its hash', async () => {
+  const { setCookie, id } = await signIn('alpha.lead');
+
+  expect(setCookie).toMatch(
+    /^__Host-session=[0-9a-f]{64}; Max-Age=2592000; Path=\/; HttpOnly; Secure; SameSite=Lax$/,
+  );
+  const [stored] = await sessionRows();
+  expect(JSON.stringify(stored)).not.toContain(id);
+  // Neither what the directory holds nor a guess is a session.
+  for (const forged of [String(stored?.id_hash), 'f'.repeat(64), '']) {
+    const headers = { Cookie: `__Host-session=${forged}` };
+    expect((await ask('/api/session', { headers })).status).toBe(401);
+  }
+});
+
+it('refuses a cookie that cannot be a session without asking the directory', async () => {
+  const asked = vi.spyOn(env.DIRECTORY, 'prepare');
+
+  const notOurs = ['x', 'f'.repeat(63), 'f'.repeat(65), 'F'.repeat(64), 'g'.repeat(64)];
+  for (const made of notOurs) {
+    const refused = await ask('/api/session', { headers: { Cookie: `__Host-session=${made}` } });
+    expect(refused.status, made).toBe(401);
+    expect(refused.headers.get('Set-Cookie'), made).toMatch(/^__Host-session=; Max-Age=0; /);
+    const signedOut = await ask('/api/session', {
+      method: 'DELETE',
+      headers: { Cookie: `__Host-session=${made}` },
+    });
+    expect(signedOut.status, made).toBe(204);
+  }
+  expect(asked).not.toHaveBeenCalled();
+});
+
+it('asks the directory once about a cookie that could be a session and is none, and deletes nothing', async () => {
+  await signIn('alpha.lead');
+  const asked = vi.spyOn(env.DIRECTORY, 'prepare');
+
+  const headers = { Cookie: `__Host-session=${'f'.repeat(64)}` };
+  expect((await ask('/api/session', { headers })).status).toBe(401);
+
+  expect(asked.mock.calls.map(([statement]) => statement.split(' ', 1).join())).toEqual(['select']);
+  expect(await sessionRows()).toHaveLength(1);
+});
+
+it('ends the session on sign-out, so that a copy of the cookie is worth nothing', async () => {
+  const { headers } = await signIn('alpha.lead');
+
+  const signedOut = await ask('/api/session', { method: 'DELETE', headers });
+  expect(signedOut.status).toBe(204);
+  expect(signedOut.headers.get('Set-Cookie')).toMatch(/^__Host-session=; Max-Age=0; /);
+  expect((await ask('/api/session', { headers })).status).toBe(401);
+  expect(await sessionRows()).toEqual([]);
+  // Signing out twice, or without ever having signed in, is not an error.
+  expect((await ask('/api/session', { method: 'DELETE' })).status).toBe(204);
+});
+
+it('refuses a session past its thirty days, and forgets it', async () => {
+  const { headers } = await signIn('alpha.lead');
+  await env.DIRECTORY.prepare('UPDATE sessions SET expires_at = ?').bind(Date.now()).run();
+
+  const refused = await ask('/api/c/alpha/me', { headers });
+  expect(refused.status).toBe(401);
+  expect(refused.headers.get('Set-Cookie')).toMatch(/^__Host-session=; Max-Age=0; /);
+  expect(await sessionRows()).toEqual([]);
+});
+
+it('reads the time from the server’s one clock: a session is good a moment before its thirty days are over, and gone a moment after', async () => {
+  const { headers } = await signIn('alpha.lead');
+  const signedInAt = Date.now();
+  const thirtyDays = 30 * 24 * 60 * 60 * 1000;
+  const time = vi.spyOn(clock, 'now');
+
+  time.mockReturnValue(new Date(signedInAt + 60_000));
+  expect((await ask('/api/session', { headers })).status).toBe(200);
+  // Not used for thirty days, less two minutes. Being used now gives it thirty more.
+  time.mockReturnValue(new Date(signedInAt + thirtyDays - 120_000));
+  expect((await ask('/api/session', { headers })).status).toBe(200);
+  time.mockReturnValue(new Date(signedInAt + 2 * thirtyDays - 180_000));
+  expect((await ask('/api/session', { headers })).status).toBe(200);
+  // Then not used for thirty days and a minute.
+  time.mockReturnValue(new Date(signedInAt + 3 * thirtyDays - 120_000));
+  expect((await ask('/api/session', { headers })).status).toBe(401);
+  expect(await sessionRows()).toEqual([]);
+});
+
+it('gives a session that is used thirty more days, at most once a day', async () => {
+  const { headers } = await signIn('alpha.lead');
+  const day = 24 * 60 * 60 * 1000;
+
+  expect((await ask('/api/session', { headers })).headers.get('Set-Cookie')).toBeNull();
+
+  await env.DIRECTORY.prepare('UPDATE sessions SET expires_at = ?')
+    .bind(Date.now() + 10 * day)
+    .run();
+  const used = await ask('/api/session', { headers });
+  expect(used.headers.get('Set-Cookie')).toContain(`${headers.Cookie}; Max-Age=2592000;`);
+  const [renewed] = await sessionRows();
+  expect(Number(renewed?.expires_at)).toBeGreaterThan(Date.now() + 29 * day);
+});
+
+it('keeps a demo person signed in through a reset of the demo data', async () => {
+  const { headers } = await signIn('beta.member3');
+
+  expect((await ask('/api/demo/reset', { method: 'POST', headers: seedToken })).status).toBe(204);
+  const me = meSchema.parse(await (await ask('/api/c/beta/me', { headers })).json());
+  expect(me.member).toEqual({ name: 'Bo Sample', role: 'member' });
+});
