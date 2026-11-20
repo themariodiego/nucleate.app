@@ -22,3 +22,6 @@ docs/design-refs/*.jpg
 docs/design-refs/*.png
 brand/nucleate/fonts/
 apps/worker/worker-configuration.d.ts
+
+# Working copies the build session gives a second agent. Each is a checkout of this repository.
+.claude/worktrees/
