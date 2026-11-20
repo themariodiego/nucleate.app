@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { cp, readFile, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import { apiHeaders, notIndexed, pageHeaders } from '@nucleate/shared';
@@ -56,12 +57,21 @@ const test = base.extend<{
   },
 });
 
+/** The copies of the board that the running tests made, to be removed when each is over. */
+const copies = new Map<string, string>();
+test.afterEach(async () => {
+  const copy = copies.get(test.info().testId);
+  if (copy) await rm(copy, { recursive: true, force: true });
+});
+
 /**
- * Copies the board and the scripts that change it into the test's own folder, and answers with
- * where. Nothing a test does to a board touches the real one: only a person accepts or returns a story.
+ * Copies the board and the scripts that change it into an empty folder outside the repository, and
+ * answers with where. Nothing a test does to a board touches the real one: only a person accepts
+ * or returns a story.
  */
 async function copyOfTheBoard(): Promise<string> {
-  const copy = test.info().outputPath('board');
+  const copy = await mkdtemp(join(tmpdir(), 'nucleate-board-'));
+  copies.set(test.info().testId, copy);
   await cp(join(repository, 'scripts'), join(copy, 'scripts'), { recursive: true });
   await cp(join(repository, 'docs/tracker'), join(copy, 'docs/tracker'), { recursive: true });
   return copy;
