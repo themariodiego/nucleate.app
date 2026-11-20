@@ -686,12 +686,12 @@
       "story": "1.4",
       "title": "Check every pull request",
       "parent": "NA-1",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-1-stories.md#story-14-check-every-pull-request",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-20T16:16",
-      "updates": 10,
+      "updated": "2026-11-20T16:20",
+      "updates": 16,
       "comments": [
         {
           "at": "2026-11-20T06:12",
@@ -752,6 +752,82 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In QA. Second review: approve, no must-fix. Both must-fix items of the first review are resolved: inside a run the test for criterion 2 fails only for what its own commit holds, and another run is evidence; outside a run it fails where GitHub keeps an artifact that no run has reported opening. Nothing was weakened. Items 1 to 6 and 8 to 12 are taken, each with a test. On head 24b1306: doctor, typecheck, lint, 135 unit tests, 35 browser tests, the bundle check and pnpm protection are green here; run 44768038925 is green on GitHub, and its log shows that it opened the artifact of failed run 8 and found the trace and the screenshot. Nine should-fix items are carried. Full review: docs/reviews/na-16-review.md"
+        },
+        {
+          "at": "2026-11-20T16:20",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — when a pull request is opened, six checks run by themselves: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "when a pull request is opened, six checks run by themselves",
+              "path": "evidence/NA-16/ac1.webm",
+              "bytes": 196562
+            }
+          ]
+        },
+        {
+          "at": "2026-11-20T16:20",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — a failed check: its log, the screenshot and the trace: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "a failed check: its log, the screenshot and the trace",
+              "path": "evidence/NA-16/ac2.webm",
+              "bytes": 1066391
+            }
+          ]
+        },
+        {
+          "at": "2026-11-20T16:20",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — a push straight to main is refused: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "a push straight to main is refused",
+              "path": "evidence/NA-16/ac3.webm",
+              "bytes": 405372
+            }
+          ]
+        },
+        {
+          "at": "2026-11-20T16:20",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — the guide lists the protection settings and a script reports them: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "the guide lists the protection settings and a script reports them",
+              "path": "evidence/NA-16/ac4.webm",
+              "bytes": 330810
+            }
+          ]
+        },
+        {
+          "at": "2026-11-20T16:20",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA of NA-16 on head 4769621. All four criteria pass. Videos are in evidence/NA-16/ (no gallery published; not in git).\n\n- AC1 pass: a title card, then run 13 of \"Checks\" started by pull_request for story/na-16, with Lint, Types, Unit and worker tests, Database, Backlog check and budgets, Browser tests each \"success\". The final caption covers the \"started by\" line, which stood uncovered for about 4 s before.\n- AC2 pass: a browser test failing here leaves a screenshot and trace; then real failed run 8, its log address, the \"1 failed\" line, the artifact \"browser-test-results\" (kept to 2026-11-27). This machine did not open the artifact (blob host unreachable); run 13 on GitHub opened it and its log names trace.zip and test-failed-1.png. Weak point: the closing summary box stands only about 3 s; the same facts each stood 2.5 s or more earlier.\n- AC3 pass: GitHub's rules for main (pull_request, required_status_checks, non_fast_forward, deletion) read live, settings listed, who may bypass stated as not read; the build-session hook denies a direct push to main and allows the story branch.\n- AC4 pass: README \"Protect main\" list, then pnpm protection output with \"on\" for pull request, status check Checks, block force pushes, restrict deletions; exit 0.\n\nRecord again: pnpm seed, then pnpm e2e:evidence e2e/na-16.spec.ts"
+        },
+        {
+          "at": "2026-11-20T16:20",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
         }
       ]
     },
