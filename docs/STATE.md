@@ -34,6 +34,8 @@ One line per story or event, newest first: date, key, what happened, rounds, sen
 
 | Date | Key | What happened | Rounds | Send-backs |
 | --- | --- | --- | --- | --- |
+| 2026-11-20 | Product owner | Asked whether GitHub Pro fixes the refused runs (only maybe; the billing page shows which cause it is) and chose to look at billing first while story 1.5 carries on. Allowed the gallery's address, `nucleate-app-evidence.pages.dev`, in the environment | | |
+| 2026-11-20 | NA-16 | Built by a fresh builder: the workflow, `pnpm protection`, `pnpm db:check`, two lint rules, tests that read GitHub's real state. Stopped at a blocker: GitHub starts no run (billing). Draft pull request [themariodiego/nucleate.app#2](https://github.com/themariodiego/nucleate.app/pull/2) into the epic branch. In Progress | 1 | |
 | 2026-11-20 | NA-15 | QA, second round: all four criteria pass, read at a phone's width. In Acceptance. Merged into the epic branch, videos sent | 8 in all | 2 in all |
 | 2026-11-20 | NA-15 | Third review: approved, no must-fix. The orchestrator ran every check green, one whole recording (14 of 14) and the failed criterion's recording ten times running. In QA | | |
 | 2026-11-20 | NA-15 | Fix pass by a fresh builder. Cause: the browser refuses to start filming a page that is between two documents, Playwright drops the refusal, and the film never got a picture; about once in a hundred tests. A test now gets its page only once it is being filmed, and recordings play one test at a time. In Review | 1 | 2 |
@@ -82,6 +84,7 @@ Should-fix items that a review left for a later story. Remove a line when its st
 
 Short list, newest first, each with the story key. The detail is in the ticket's hand-over comment.
 
+- NA-17 was started while NA-16 is stopped, against the rule of one story at a time, because the product owner chose that and its first three criteria do not depend on story 1.4. It branches from the epic branch, not from `story/na-16`, so that story 1.4's two tests that fail on the billing note do not turn its loop red. The two branches meet when both are merged; expect small conflicts in the documents.
 - After NA-13: the plan said to save the install steps as the cloud environment's setup script now. That waits until story 1.5, when the product owner is needed anyway for the Cloudflare steps: the script does nothing until `main` has the app, and saving it needs an approval that would hold the build while nobody is there.
 - After NA-13: two skills changed. QA now looks at frames from every video, and the review runs the checks once before an approval. The reasons are in the commit.
 - NA-13: the story stayed one ticket of about 1,500 lines after the builder stopped at the size rule (Q24). Field borders use a darker token so that they meet contrast (Q25). The commands are `pnpm app:setup` and `pnpm app:doctor`, because pnpm reserves the plain names (Q23). The two builders' own decisions are in the ticket's comments.
