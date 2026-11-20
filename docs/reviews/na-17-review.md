@@ -1,12 +1,121 @@
 # Review of NA-17: Watch the evidence and accept from my phone
 
+The newest review is first.
+
+## Second review: send back
+
+**Verdict: send back** (20 November 2026, the story's second return of two). One must-fix, from the design reviewer: on a phone, two of the three new failure messages of the demo page are cut off before the part that says what to do. The code reviewer approves. The security reviewer found no must-fix and nothing that blocks the first deploy.
+
+Change set: `git diff origin/epic/1-foundations...story/na-17`, about 6,900 lines in 91 files; the fix pass alone is `git diff c0d61c9..9a60335`, about 2,600 lines. Reviewed at head `9a60335` by three new subagents who did not see the build or the builders' notes: a `code-reviewer`, a `design-reviewer` and a `security-reviewer`. The design reviewer opened the live gallery and the local app at 320, 390 and 1440 wide, with touch, keyboard and reduced motion. The security reviewer read only, within its definition.
+
+The orchestrator ran on `2d8ca8f`, which is `9a60335` plus two commits to skill files: `pnpm typecheck`, `pnpm lint`, `pnpm test` (319 tests), `pnpm check` and `pnpm e2e`, all passing. It also settled three things the reviewers could not reach:
+
+- **`queue: max` is real.** GitHub's workflow syntax page documents the `queue` property of `concurrency`: "max: Up to 100 jobs or workflow runs can be pending in the concurrency group." The last two runs of the Acceptance workflow on GitHub, with the key in the file, are green.
+- **The gallery's redirect is closed on the internet.** `//example.com/x` and `/na-13//x` answer 404 with no `Location`; `/na-13` answers 308 to `/na-13/`.
+- **The must-fix is real.** In the design reviewer's picture at 390 wide the toast reads "This person is not in the demo data right no…".
+
+### Criteria to tests
+
+All in `e2e/na-17.spec.ts`.
+
+| Criterion | Test | Result |
+| --- | --- | --- |
+| AC1 | "AC1: the epic's pull request links to a preview of the app that holds demo data only" (line 251) | ok. Every run fails if the workflow stops deploying on `epic/**`, if the demo page offers anyone but the ten demo people, or if the door opens for a stranger. The pull request's line, the deploy and the preview are outside the commit: reported in a fast run, required in a recording |
+| AC2 | "AC2: each story's evidence videos can be watched on a phone from a link in the pull request" (line 580) | ok. Every run draws the gallery's pages as this commit writes them at phone size. A recording plays and seeks a real video and probes it as H.264 at 1280 by 720 |
+| AC3 | "AC3: the board page shows every story's status and evidence links, and changes with each move" (line 727) | ok |
+| AC4 | "AC4: merging an epic's pull request moves its stories waiting for acceptance to Done under my name" (line 874) | ok. Every run runs the real script on a demo board against a bare repository: two stories are Done on `accept/epic-1` and `main` is byte for byte as it was. Outside, only a run that a `pull_request` event started, in the job "A merge accepts", with the note written after a successful push, counts. A rehearsal reads as "Only a rehearsal has run", which fails a recording. It cannot pass on a rehearsal or on nothing |
+| AC5 | "AC5: a comment `send back NA-<number>: <reason>` …" (line 926) | ok. Same rule as AC4, for `issue_comment` and the job "A comment returns" |
+
+By the product owner's answer A14, criteria 4 and 5 go to acceptance named as not proven before the merge of Epic 1.
+
+No test of stories 1.1 to 1.4 is skipped, deleted or weakened. The twelve tests of the deleted `checks-workflow.test.mjs` are all in `scripts/workflows.test.mjs`.
+
+### Must-fix
+
+1. **Demo page, failure toasts, every phone width: the next step is cut off.** `apps/web/src/demo-door/words.ts:13-15`, `apps/web/src/ui/toast.tsx:35`. "This person is not in the demo data right no…" loses "Load the page again." at 320, 360, 390 and 430 wide (it needs 448 px and has 310 at 390). "The server did not answer as it should. Try …" is cut at 320, 360 and 390. "You are offline. Connect, then try again." is cut at 320. The toast holds one line, leaves after four seconds, and nothing else on the page repeats the words. The words came with the fix for item 15 of the first review; the story's test reads them at desktop size only. Right: each of the three sentences whole at 320 to 430 wide, the next step included, and a test at phone width that fails when one is cut. Pictures: `demo-toast-no-such-person.phone.png`, `demo-toast-server-error.phone.png`, `demo-toast-offline.narrow.png` in the review's scratch folder.
+
+### Security findings
+
+Blocks the first deploy: no. No fault was found that lets a stranger, a fork or a look-alike branch cause a write, reach the Cloudflare token, cross chapters or reset the preview.
+
+Of the first review's seven: 1 (the gallery's redirect) fixed, and confirmed on the internet by the orchestrator. 2 (the token's reach) accepted by the product owner, A12. 3 (sessions) fixed in part: a reset ends every session; the door still has no limit. 4 (database id) fixed. 5 (a session and the acceptance script) closed by the product owner's lock, A13, with the gaps below. 6 (merge by branch prefix) fixed: the branch must be exactly the board's name for the epic, and a fork is refused in both jobs. 7 (notes) in part.
+
+Should-fix, none before the merge:
+
+1. **The deploy's refusal passes `exports` and `preview_urls` without reading them.** `scripts/lib/builds.mjs:130`, `:132`, `:165`, `:174-177`. The installed Wrangler lets an `exports` entry name a transfer from or to another Worker, and `preview_urls: true` gives each version an address of its own. Harmless today: the committed configuration says neither. Right: hold `exports` to exactly the one chapter store and `preview_urls` to `false`, with a test for each.
+2. **The build and the deploy share one machine, and the token passes through pnpm.** `.github/workflows/preview.yml:67-80`, `scripts/lib/wrangler.mjs:14`. Build code could leave a process running or rewrite what the last step runs. `docs/SECURITY_PRIVACY.md`, section 6, says the command "hands the token to Wrangler alone", which is not so. Right: build in a job of its own and hand the build over as an artifact; until then, correct the sentence.
+3. **The videos of criteria 4 and 5 will show the owner's GitHub login on the public gallery once they are recorded after the real merge.** `scripts/lib/outside.mjs:246-249`, `scripts/lib/acceptance.mjs:65-68`, `e2e/na-17.spec.ts:132`. Rule 5: no real names in videos. Right: assert on the name and show the line with the name left out.
+4. **The acceptance step takes a follow-up branch as it finds it,** and on an open pull request runs the epic branch's own `scripts/board.mjs` with the writing token. `scripts/acceptance.mjs:152-158`, `:167-179`, `:96-101`. Both need push rights to this repository. Right: go on with a waiting branch only if it changes `docs/tracker/` alone; run the default branch's copy of the board script.
+5. **The demo door still makes sessions without limit.** `apps/worker/src/demo/demo.ts:136-146`. Low; to decide together with Q32.
+
+Notes:
+
+- **The lock of A13 has gaps a text guard cannot close.** `gh api --method=PUT …`, with an equals sign, matches no rule, and neither does `gh api …/comments -f body=…`, a POST by default. In this session `gh` can only read, because the proxy signs no write; another session's set-up may differ. And any pushed branch can carry a workflow that asks for `contents: write`; GitHub's own token could then merge a pull request whose check is green, since the ruleset asks for no approval. Not tried. What closes this is on GitHub's side.
+- A merge by anyone with write access accepts under that person's login; only the return job asks for the owner.
+- The first gallery function probably still answers at its own deployment address, redirect and all, until that deployment is deleted in the dashboard. Not guessable, not checked.
+- A branch name goes raw into one line of the pull request comment (`scripts/acceptance.mjs:126`).
+- Any branch named `epic/*` is given the token (A12).
+
+Held: no event text reaches a shell; the job cannot write to `main`; `--force-with-lease` names one follow-up branch at the commit the job saw; the secret is in one job and one step, with no cache and no install scripts; the seed token is random, kept outside the repository, removed and never printed; every chapter route passes `signedIn` and `inChapter`; no secret in any added line.
+
+Not checked by the security reviewer: GitHub's settings (the environment and its secret, the ruleset, who has write access), and the preview, which has never been deployed.
+
+### Should-fix
+
+The orchestrator's choice of what the fix pass takes and what is carried is in the ticket's comment and in `docs/STATE.md`.
+
+Code:
+
+1. `scripts/acceptance.test.mjs:214-243`, `scripts/lib/demo-board.mjs:20-31`. The test that merges two epics' acceptance branches in both orders runs on a board laid out more loosely than the real one, where the last story of one epic and the first of the next are neighbours.
+2. `scripts/acceptance.test.mjs:312-344`. Three paths of the write-back have no test: the refused push retried on the path after a merge; a return whose branch conflicts and is run again; and a start from the one-commit clone that `actions/checkout` gives, where every test starts from a full clone.
+3. `scripts/acceptance.mjs:176`. A return after the merge, when a second epic was merged meanwhile, is built on a `main` where the story still waits; its pull request and the acceptance's then conflict, and the comment the owner gets does not say to run the job again.
+4. `scripts/lib/outside.mjs:181`. The reading looks at the 20 newest runs. Once the workflow is on `main`, every closed pull request and every comment starts one, so the real merge falls out of the window and a later recording says "Only a rehearsal has run", untrue by then.
+5. `scripts/lib/outside.mjs:246-249`, `e2e/na-17.spec.ts:921`. After the first real merge a recording of AC4 passes as soon as `accept/epic-<n>` is written, while the board on `main` still shows the stories waiting. A14 names the follow-up pull request as part of the proof.
+6. `docs/STATE.md`: lines the change set made untrue (the orchestrator's page).
+7. Size: 6,900 lines against a guide of 600. It would have split into five. `e2e/na-17.spec.ts` is 972 lines.
+
+What a person sees:
+
+8. Gallery story page at phone width, video at rest: the still's last line of words lies under the player's controls.
+9. Gallery, the logo as a link: 230 by 32, under the guide's 44 by 44 for anything tapped (`scripts/lib/gallery.mjs:145-146`).
+10. Board page at phone width: the bold line that says what waits is on the first screen for Epic 1, but the page is ten screens long and Epic 12's heading is eight and a half down. Right, without a line every branch changes: say it in the epic's own heading, for example "(2/4 done, 2 waiting for you)".
+11. The comment after a merge (`scripts/lib/acceptance.mjs:68-71`, `:92-106`): the two steps are clear to someone who is not a developer, but the bold first line says the stories "are Done … on the branch" while two presses are still owed. Right: the first line says what is left.
+12. `docs/tracker/README.md`, "Acceptance from GitHub": nearly six phone screens; the product owner's two presses are items 3 and 4 of a list that starts with what the job does, and the table's middle column is for builders.
+
+### Nits
+
+- `scripts/lib/outside.mjs:199-208`: a run whose jobs GitHub refuses to list is passed over in silence.
+- `.github/workflows/acceptance.yml:11` and `docs/tracker/README.md:61`, `:74`, `:77` say two different things about what a push with GitHub's own token starts.
+- No job of `acceptance.yml` sets up Node, while the other workflows pin it.
+- A `send back` after a blank line starts nothing and says nothing. A second `send back` for a story already returned fails with the board's own sentence and posts nothing.
+- `scripts/check-builds.mjs:99-100`: `@ts-expect-error` where the spec uses a typed cast for the same thing.
+- `scripts/lib/gallery.mjs:134-136`, `:151`: more token values copied by hand; commands set at a size outside the type scale.
+- Gallery: Tab brings the third video in with the lower side of its focus ring cut. The date is "20 November 2026" where the guide's style is "Fri 20 Nov". The criterion of NA-13 says `pnpm setup` where the video's title says `app:setup`; the criterion is the product owner's text.
+- Board page: the first line speaks to two readers as "you"; the four links in the bold line are all named "watch".
+- The demo page still says "This is a preview" in the local app.
+
+### The first review's items
+
+- Must-fix: fixed. The write-back goes to `accept/epic-<n>` and pushes nothing to `main`; the test asks for a real merge's run and names a rehearsal as one.
+- Code 1 to 7 and 9: fixed, each read by the code reviewer. Code 5 has no test of its own. Code 8 (the two held stories) is carried.
+- What a person sees, 10 to 16: 10, 11, 12, 13 and 16 fixed. 14 fixed in another place, which works for Epic 1 (should-fix 10 above). 15 fixed in its words and broken on a phone: the must-fix.
+
+### What holds
+
+- The acceptance tests run the real script against a real bare repository: a second epic's branch, a return after acceptance, three kinds of re-run, and a refused push retried on the epic branch.
+- Each chapter on its own: the only new routes read static demo data or sign in demo people.
+- The gallery looks like Nucleate at 320, 390 and 1440, plays and seeks by touch and by keyboard, and every link and video takes a focus ring. "Passed · recorded on 20 November 2026" stands above each video.
+- The demo page: skeletons that take the room of the ten people, a "could not load" card with one black button, buttons 44 high, and after a failure from the keyboard the keyboard stays on the person pressed.
+
+## First review: send back
+
 **Verdict: send back** (first review, 20 November 2026). One must-fix, from the code reviewer: the test for criterion 4 passes although a real merge would mark nothing Done. The security reviewer found nothing that blocks the first deploy, and the design reviewer approves.
 
 Change set: `git diff 2e34ada...story/na-17`, about 4,600 lines added in some 80 files, reviewed at head `c0d61c9`. Three new subagents reviewed it without the builders' notes: a `code-reviewer`, a `design-reviewer`, and a `security-reviewer`, started for this story because it puts the first things on the public internet and gives a GitHub workflow a Cloudflare token. The design reviewer opened the live gallery at five sizes, played a video per story and read stills of all seventeen. The security reviewer attacked the live gallery with read-only requests, ran the local app and the preview build, and read the installed Wrangler. The preview itself has never been deployed, so nothing was tried against it.
 
 The orchestrator ran on the joined head: `pnpm typecheck`, `pnpm lint`, `pnpm test` (247 tests) and `pnpm check`, all passing.
 
-## Criteria to tests
+### Criteria to tests
 
 All in `e2e/na-17.spec.ts`. Each test splits what it proves into what this commit holds, which can fail any run, and what is outside this commit, which a fast run reports and a recording requires (`scripts/lib/outside.mjs`).
 
@@ -20,11 +129,11 @@ All in `e2e/na-17.spec.ts`. Each test splits what it proves into what this commi
 
 No assertion of stories 1.1 to 1.4 was loosened, other than the two that tested the demo door's token, which this story's design removed.
 
-## Must-fix
+### Must-fix
 
 1. **The test for criterion 4 cannot see the criterion fail.** `e2e/na-17.spec.ts:726`, `.github/workflows/acceptance.yml:49-59`, `:112`. The job a merge starts changes the board and then pushes it straight to `main`, which the ruleset refuses. The test asks GitHub only whether the step that runs the script ran, and the rehearsal job carries the same step name on purpose. So a recording passes on a push, and the test would stay green after a real merge that marked nothing Done. Right: the write-back changed so that it can work under the ruleset (the product owner's answers A10 and A11); the test asks GitHub for the write step of a run started by a real merge, and names a rehearsal as a rehearsal on the evidence page; and `docs/TEST_STRATEGY.md:137`, "no video of a criterion exists that does not show the real thing", made true.
 
-## Security findings
+### Security findings
 
 None blocks the first deploy. Held: no stranger can cross chapters, reset the preview or reach the Cloudflare token; the deploy refuses anything but the preview's Worker, account, address and environment; the seed token is made per deploy, kept in a file outside the repository and removed; every method but GET and HEAD is refused by the gallery, and nothing outside its bucket can be read; the comment of a `send back` travels through the environment to an argument list and never a shell.
 
@@ -36,11 +145,11 @@ None blocks the first deploy. Held: no stranger can cross chapters, reset the pr
 6. **A merge accepts by branch prefix.** `.github/workflows/acceptance.yml:34-37`. Any pull request from a branch named `epic/1-<anything>`, merged into `main`, marks every waiting story of Epic 1 Done. The return job does not check that the pull request's branch is in this repository.
 7. Notes: the build step can read the token from its parent process; the workflow's concurrency group can drop a waiting acceptance; the gallery's function is deployed from whatever branch publishes videos; epic branches have no ruleset.
 
-## Should-fix
+### Should-fix
 
 The orchestrator's choice of what the fix pass takes and what is carried is in the ticket's comment and in `docs/STATE.md`.
 
-### Code
+#### Code
 
 1. `.github/workflows/acceptance.yml:29`. The concurrency group is on the whole workflow, so a third event cancels a waiting accept or return without a trace. The push has no retry.
 2. `scripts/acceptance.mjs:62`. A comment that starts `send back` and does not parse ends green with "Nothing changed", and the owner believes the story went back.
@@ -52,7 +161,7 @@ The orchestrator's choice of what the fix pass takes and what is carried is in t
 8. `scripts/acceptance.mjs:50-54`. A merge accepts the stories of the branch's epic number only. The two held stories, 4.3 and 4.5, built on a later epic's branch, are accepted by no merge.
 9. `README.md:50-53` and `.claude/skills/epic-gate/SKILL.md:20-21`, `:30` say things this story made untrue.
 
-### What a person sees
+#### What a person sees
 
 10. Gallery story page: nothing says a criterion passed or when it was recorded.
 11. Gallery `/na-13/`: Markdown backticks are shown raw.
@@ -62,7 +171,7 @@ The orchestrator's choice of what the fix pass takes and what is carried is in t
 15. Demo page: one toast, "You are not signed in. Try again.", for a server error, for being offline and for a person who no longer exists.
 16. The video of NA-13's first criterion shows the sign-in screen as it was before this story moved its demo link.
 
-## Nits
+### Nits
 
 - The same secret-name rule in three places, and the stand-in token written twice.
 - `scripts/lib/workflow-files.mjs:67-68`: a folded `run: >` block would escape the test that forbids an event's text inside a command.
@@ -72,7 +181,7 @@ The orchestrator's choice of what the fix pass takes and what is carried is in t
 - The demo page says "This is a preview" in the local app too.
 - `e2e/na-17.spec.ts` (765 lines) and `scripts/workflows.test.mjs` (437) are over the 300-line guide. The story is 4,600 lines against a guide of 600; it would have split into five.
 
-## What holds
+### What holds
 
 - **The gallery** looks like Nucleate and works at every size tried. All seventeen videos are H.264 at 1280 by 720, play inline at phone width and can be sought. Nothing private was found in the pages, the list or the stills: demo people only, GitHub addresses with the account left out.
 - **The way in to the preview**: the demo page says it is a preview with two invented chapters, lists ten people by chapter and role, and is built from the shared components with tokens only. The sign-in screen is unchanged apart from one line.
