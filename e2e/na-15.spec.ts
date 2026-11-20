@@ -451,7 +451,7 @@ test('A caption is as tall in the video of a narrow window as of a wide one, tal
   await openEvidencePage(page, 'The captions of a video');
 
   const videos =
-    await test.step('pnpm e2e:evidence films three tests: one in two windows, 360 and 1280 pixels wide, one with no step, and one that opens an evidence page inside a step', async () => {
+    await test.step('pnpm e2e:evidence films three tests: two windows, no step, and an evidence page opened inside a step', async () => {
       const titles = [twoWindows, noStep, pageInStep];
       const which = ['e2e/na-15.spec.ts', '--grep', titles.join('|')];
       const tests = await runTests(page, 'e2e:evidence', testInfo.outputPath('filmed'), ...which);
