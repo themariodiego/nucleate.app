@@ -42,6 +42,8 @@ The board page then shows the link as "watch" in the story's row.
 ## After every change
 Every command that changes the board also writes `docs/tracker/board.md`, the page the product owner reads on a phone. `node scripts/board.mjs render` writes it without changing anything. In its Evidence column a criterion counts as its newest recording says.
 
+Under each epic's heading the page says first, in bold, which of its stories wait for the product owner, each with the link to its videos, and what to do. The page says nothing of when it was written, and every line that is worked out from stories stands with the epic they belong to. So two branches that changed the board for different epics never change the same line, git joins them without a conflict, and the page it joins is the page the board would write: `scripts/acceptance.test.mjs` merges two such branches in both orders.
+
 Commit `docs/tracker/board.json` and `docs/tracker/board.md` together with the work they describe.
 
 ## Acceptance from GitHub

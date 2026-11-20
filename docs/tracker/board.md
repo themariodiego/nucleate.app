@@ -1,8 +1,10 @@
 # nucleate.app board
 
-Updated 2026-11-20T17:50. Change it with `node scripts/board.mjs`, never by hand.
+What waits for you is the line in bold under its epic. Change the board with `node scripts/board.mjs`, never by hand.
 
 ## Epic 1: Foundations (0/6 done)
+
+**Waiting for you: NA-13 ([watch](https://nucleate-app-evidence.pages.dev/na-13/)), NA-14 ([watch](https://nucleate-app-evidence.pages.dev/na-14/)), NA-15 ([watch](https://nucleate-app-evidence.pages.dev/na-15/)) and NA-16 ([watch](https://nucleate-app-evidence.pages.dev/na-16/)).** Merge this epic’s pull request to accept them, or comment `send back NA-13: your reason` on it to return one.
 
 | Key | Story | Status | Evidence |
 | --- | --- | --- | --- |
