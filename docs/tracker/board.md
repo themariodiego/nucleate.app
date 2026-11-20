@@ -1,6 +1,6 @@
 # nucleate.app board
 
-Updated 2026-11-20T16:22. Change it with `node scripts/board.mjs`, never by hand.
+Updated 2026-11-20T16:28. Change it with `node scripts/board.mjs`, never by hand.
 
 ## Epic 1: Foundations (0/6 done)
 
@@ -9,7 +9,7 @@ Updated 2026-11-20T16:22. Change it with `node scripts/board.mjs`, never by hand
 | NA-13 | 1.1 Run the app with one command | In Acceptance | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-13/) |
 | NA-14 | 1.2 See the Nucleate look on one page | In Acceptance | 5/5 pass · [watch](https://nucleate-app-evidence.pages.dev/na-14/) |
 | NA-15 | 1.3 Prove a criterion in a real browser | In Acceptance | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-15/) |
-| NA-16 | 1.4 Check every pull request | In Acceptance | 4/4 pass |
+| NA-16 | 1.4 Check every pull request | In Acceptance | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-16/) |
 | NA-17 | 1.5 Watch the evidence and accept from my phone | In Progress |  |
 | NA-18 | 1.6 Connect Claude to a first tool | New |  |
 
