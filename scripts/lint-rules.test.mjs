@@ -43,12 +43,31 @@ describe('a class name takes its value from a token', () => {
     expect(inTemplate).toHaveLength(1);
   });
 
-  it.each(['p-4 bg-ink', 'aria-[busy=true]:opacity-50', 'main[aria-busy="true"]'])(
-    'lets %s through',
-    async (name) => {
-      expect(await findings(component, `export const name = '${name}';\n`)).toEqual([]);
-    },
-  );
+  // The same value by two other doors: a property written out whole, and a mark of importance
+  // before or after the name.
+  it.each([
+    '[padding:13px]',
+    'hover:[color:#123456]',
+    '[--gap:13px]',
+    '!p-[13px]',
+    'md:!w-[720px]',
+    'p-[13px]!',
+    '![padding:13px]',
+  ])('refuses %s', async (name) => {
+    const inText = await findings(component, `export const name = 'rounded-pill ${name}';\n`);
+    expect(inText).toEqual([expect.stringContaining('goes round the design tokens')]);
+  });
+
+  it.each([
+    'p-4 bg-ink',
+    'aria-[busy=true]:opacity-50',
+    'supports-[display:grid]:grid',
+    '[&>p]:mt-4',
+    'main[aria-busy="true"]',
+    'Press [Enter] to send',
+  ])('lets %s through', async (name) => {
+    expect(await findings(component, `export const name = '${name}';\n`)).toEqual([]);
+  });
 
   it('is a rule for the app, not for a test that names such a class', async () => {
     expect(await findings('e2e/smoke.spec.ts', "export const name = 'p-[13px]';\n")).toEqual([]);
@@ -58,6 +77,19 @@ describe('a class name takes its value from a token', () => {
 describe('a spec takes `test` from e2e/support/', () => {
   it('refuses `test` from Playwright itself in a spec', async () => {
     const code = "import { expect, test } from '@playwright/test';\nexport { expect, test };\n";
+    expect(await findings('e2e/smoke.spec.ts', code)).toEqual([
+      expect.stringContaining('Take `test` from e2e/support/evidence'),
+    ]);
+  });
+
+  // Playwright hands out the same `test` as its default, and on the whole of what it exports.
+  it.each([
+    "import test from '@playwright/test';\nexport { test };\n",
+    "import playwright, { expect } from '@playwright/test';\nexport { expect, playwright };\n",
+    "import * as playwright from '@playwright/test';\nexport { playwright };\n",
+    "export { test } from '@playwright/test';\n",
+    "export { default } from '@playwright/test';\n",
+  ])('refuses it by another name: %s', async (code) => {
     expect(await findings('e2e/smoke.spec.ts', code)).toEqual([
       expect.stringContaining('Take `test` from e2e/support/evidence'),
     ]);
