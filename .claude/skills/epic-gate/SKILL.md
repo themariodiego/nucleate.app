@@ -27,7 +27,7 @@ You check and report. If a check fails, the story that caused it goes back to In
 - **Accept:** merge the pull request with a merge commit. GitHub then marks its stories Done under their name on a branch `accept/epic-<N>` and comments on the merged pull request with a link. They press the link, press **Create pull request**, and merge it when its check is green. Until then the board on `main` still shows the stories as waiting. Nothing merges by itself.
 - **Send one back:** comment `send back NA-<number>: <reason>` on the pull request. That story returns to In Progress with the reason as its to-do list, and the rest stay where they are.
 
-Say both in the gate report, with the steps from `docs/tracker/README.md`, "Acceptance from GitHub". A comment starts the workflow only once `.github/workflows/acceptance.yml` is on `main`, so for Epic 1's own pull request a comment does nothing yet: until Epic 1 is merged the product owner tells the session which story to return, in the conversation. No agent accepts, returns for a person, or runs `scripts/acceptance.mjs`; a hook refuses it.
+Say both in the gate report, with the steps from `docs/tracker/README.md`, "Acceptance from GitHub". A comment starts the workflow only once `.github/workflows/acceptance.yml` is on `main`, so for Epic 1's own pull request a comment does nothing yet: until Epic 1 is merged the product owner tells the session which story to return, in the conversation, and the session moves it back to In Progress as QA with his reason quoted. No agent accepts, returns for a person, or runs `scripts/acceptance.mjs`; a hook refuses it.
 
 ## Rules
 - Never merge, never approve, never move anything to Done.
