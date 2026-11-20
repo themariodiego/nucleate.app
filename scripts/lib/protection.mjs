@@ -92,7 +92,11 @@ export function report(branch, { state, on, why }) {
   );
   const guide = 'README.md, “Protect main”, lists the steps.';
   const verdict = {
-    on: `On. A change reaches ${branch} only through a pull request that has passed its checks.`,
+    // GitHub shows a ruleset's bypass list only to someone who may change the ruleset, so what is
+    // on is said, and what could not be read is said beside it.
+    on:
+      `On. GitHub refuses a change to ${branch} that does not come through a pull request that has passed its checks.\n` +
+      'Not read: who may bypass these rules. GitHub shows that list only to someone who may change the ruleset. README.md, “Protect main”, says where to look.',
     partly: `Partly on. Switch on what is off: ${guide}`,
     off: `Off. A change pushed straight to ${branch} is not refused by GitHub. To switch it on: ${guide}`,
     'not offered':

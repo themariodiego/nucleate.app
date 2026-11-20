@@ -115,7 +115,7 @@ It has fewer processors than a builder's four. With two, Playwright runs one tes
 - **When the artifact is gone** (GitHub keeps it for seven days, and an artifact it lists and does not hand over counts as gone), the test still opens the log, which GitHub keeps longer, and says: the log names both files, the artifact is no longer kept, and it is not proven today that GitHub hands both files over. When no failed run shows a failed browser test at all, it says how many it read and that nothing was opened. Both pass, on what the run proved on its own machine.
 - **Reading another run takes at most 45 seconds** of the test's time. GitHub not answering in that time, or refusing, is said and fails nothing in a run of the checks.
 
-`main` is protected on GitHub by the ruleset "Protect main", since the account moved to GitHub Pro on 20 November 2026. `pnpm protection` reports each of its four rules as on or off, the README lists the settings, and story 1.4's third test fails if one of the rules that refuse a push (a pull request required, no force push, no deletion) is not on.
+`main` is protected on GitHub by the ruleset "Protect main", since the account moved to GitHub Pro on 20 November 2026. `pnpm protection` reports each of its four rules as on or off, the README lists the settings, story 1.4's third test fails if one of the rules that refuse a push (a pull request required, no force push, no deletion) is not on, and its fourth fails if any of the four is not, the required check `Checks` among them. Neither can read who may bypass the rules, which GitHub shows only to someone who may change the ruleset: the script and both evidence pages say that it was not read.
 
 ## 7. At each epic gate
 

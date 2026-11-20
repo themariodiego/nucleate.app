@@ -353,7 +353,11 @@ test('AC3: a change pushed straight to main is refused, by GitHub’s rules and 
     ).toEqual([]);
     const applying = rules.map(({ setting }) => setting).join('\n');
     await show(page, 'So on main these settings are switched on', applying);
-    await caption(page, 'Main takes a change only through a pull request.');
+    // What is on was read. Who is excused from it cannot be: only the owner sees that list.
+    const unread =
+      'Who may bypass these rules. GitHub shows that list only to someone who may change the ruleset.';
+    await show(page, 'Not read', unread);
+    await caption(page, 'GitHub refuses a push straight to main from everyone not on that list.');
   });
 
   await test.step('In a build session the hook refuses a push to main, and lets a story branch through', async () => {
@@ -399,6 +403,13 @@ test('AC4: the repository guide lists the protection settings for main, and a sc
     expect(protection.state, protection.why).not.toBe('unknown');
     expect(output).toContain(report('main', protection));
     expect(exitCode, 'Exit code: 0 when all is on, 1 when not').toBe(exitCodeOf(protection));
+    // All four are on today, the check every pull request must pass among them. The third test
+    // holds the three rules that refuse a push; this holds the fourth, which is about a merge.
+    const off = settings.filter(({ rule }) => !protection.on.includes(rule));
+    expect(
+      off.map(({ setting, check }) => `${setting}${check ? `: ${check}` : ''}`),
+      'Settings of the guide that GitHub does not apply to main',
+    ).toEqual([]);
     // Its verdict ends the output above. Its lines for the settings have left the screen by then.
     const lines = output.split('\n').filter((line) => /^ {2}(on |off) {2}/.test(line));
     await show(page, 'Each setting, as it reported it', lines.join('\n'));

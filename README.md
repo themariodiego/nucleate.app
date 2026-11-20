@@ -137,7 +137,7 @@ It is a ruleset and not classic branch protection because anyone who can read th
 pnpm protection
 ```
 
-It asks GitHub and reports each of the four rules as on or off. It ends with code 0 when all four are on, 1 when not, and 2 when GitHub could not be asked. A rule counts only while the ruleset is active: GitHub leaves out the rules of one that is not. The script does not see the bypass list, which GitHub shows only to someone who may change the ruleset, so look at that one yourself.
+It asks GitHub and reports each of the four rules as on or off. It ends with code 0 when all four are on, 1 when not, and 2 when GitHub could not be asked. A rule counts only while the ruleset is active: GitHub leaves out the rules of one that is not. The script does not see the bypass list, which GitHub shows only to someone who may change the ruleset, and says so under its verdict: look at that list yourself, on the ruleset's page.
 
 The ruleset on GitHub also has **Restrict creations** switched on. It changes nothing while `main` exists, and the script does not ask for it.
 

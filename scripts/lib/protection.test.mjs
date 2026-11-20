@@ -24,6 +24,17 @@ describe('whether a branch is protected, from the rules GitHub says apply to it'
     expect(report('main', protection)).toMatch(/^On\. /m);
   });
 
+  it('says, when all is on, what it did not read: who may bypass the rules', () => {
+    const said = report('main', protectionOf(rules(...everyRule)));
+    expect(said).toMatch(/^On\. GitHub refuses a change to main that does not come through/m);
+    expect(said).toMatch(
+      /^Not read: who may bypass these rules\. GitHub shows that list only to /m,
+    );
+    expect(said).toContain('README.md, “Protect main”');
+    // It claimed more than it had read: that a change reaches the branch only one way.
+    expect(said).not.toContain('only through a pull request');
+  });
+
   it('is off when no rule applies, and says that a push is not refused', () => {
     const protection = protectionOf(rules());
     expect(protection).toMatchObject({ state: 'off', on: [] });
