@@ -700,13 +700,26 @@
       "story": "1.5",
       "title": "Watch the evidence and accept from my phone",
       "parent": "NA-1",
-      "status": "New",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-1-stories.md#story-15-watch-the-evidence-and-accept-from-my-phone",
       "criteria": 5,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-11-20T09:21",
+      "updates": 2,
+      "comments": [
+        {
+          "at": "2026-11-20T09:21",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-11-20T09:21",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from 6b0ff6d."
+        }
+      ]
     },
     {
       "key": "NA-18",
