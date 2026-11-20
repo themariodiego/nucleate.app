@@ -2,6 +2,52 @@
 
 The newest review is first.
 
+## Third review: approve
+
+**Verdict: approve** (20 November 2026). No must-fix. The second review's must-fix is fixed: each of the demo page's three failure toasts shows whole at 320, 360, 390, 430 and 1440 wide, next step included.
+
+Change set: `git diff 14df4f4..e30fa78`, 17 files, 483 lines added and 73 removed, in eleven commits. Reviewed by two new subagents who saw neither the build nor the builder's notes: a `code-reviewer`, who read, and a `design-reviewer`, who opened the local app at five widths, drew the merge comment and the tracker's README at 390 wide, and measured the live gallery. The orchestrator ran on `e30fa78`: `pnpm typecheck`, `pnpm lint`, `pnpm test` (333 tests), `pnpm check` and `pnpm e2e` (47 of 47), all passing. `pnpm check` is also what proves the one thing the code reviewer could not run: the real preview build passes the stricter refusal of the deploy.
+
+### The eight items of the take list
+
+| Item | Result | Test |
+| --- | --- | --- |
+| 1. Toasts whole on a phone | Done, by shorter words: "The server failed. Try again.", "Not in the demo data. Reload.", "Offline. Connect, then try again." They need 186, 199 and 211 px of the 240 a toast's line has at 320 wide. The toast component is unchanged | `e2e/na-17.spec.ts:451`, at 320, 360, 390 and 430 wide. It measures the box that cuts and fails with the old words |
+| 2. No GitHub login in anything shown | Done: the step's line is read back and shown with the name left out | `scripts/lib/outside.test.mjs:292`, `:314`, `:343`; `scripts/lib/acceptance.test.mjs:147`, `:176` |
+| 3. The deploy refuses other `exports` and a `preview_urls` that is not false | Done, checked by the reviewer against the installed Wrangler's own schema | `scripts/lib/builds.test.mjs:99-154`, seven cases |
+| 4. The security document's sentence | Done: `docs/SECURITY_PRIVACY.md:74` names Node, pnpm and Wrangler, and says build code shares the machine | A document |
+| 5. The comment after a merge | Done: "Two presses are left" first and alone in bold, then the two presses, then what was done | `scripts/lib/acceptance.test.mjs:186`, `:211`; `scripts/acceptance.test.mjs:176` |
+| 6. The gallery's logo link 44 high | Done, and live: 230 by 44 at three widths, nothing else moved | `e2e/na-17.spec.ts:622`, on the index and every story page |
+| 7. The tracker's README | Done: the product owner's two presses stand first, in less than half a phone screen | A document |
+| 8. The accepting step from a one-commit clone | Done. It passed as written: no fault to fix | `scripts/acceptance.test.mjs:230` |
+
+Nothing outside the eight changed. No test is deleted, skipped or weakened.
+
+### Criteria to tests
+
+AC1 to AC5 in `e2e/na-17.spec.ts` (lines 251, 678, 829, 976, 1028): all ok, as in the second review. AC2 now also holds the logo link on every gallery page. For AC4 and AC5 a real run counts only if its line names somebody; a rehearsal still reads "Only a rehearsal has run" and fails a recording. Both go to acceptance named as not proven before the merge of Epic 1 (answer A14).
+
+### Should-fix
+
+1. `scripts/lib/outside.mjs:249`. The reading takes any non-empty word as the name. Right: count the run only when the name is the login GitHub gives as the run's actor, and show neither. To do before criteria 4 and 5 are recorded again after the merge of Epic 1.
+2. `/demo`, the toast "Not in the demo data. Reload." is whole but is two fragments: it does not say who is not there or what to reload (`apps/web/src/demo-door/words.ts:16`). "No such person. Reload the page." fits with 12 px to spare at 320 wide. It shows only when the demo data changed under an open page.
+
+### Nits
+
+- The merge comment's first line ends in a builder's phrase, "the board's change is not on `main` yet"; "before the board says Done" is what he sees (`scripts/lib/acceptance.mjs:114`).
+- `docs/tracker/README.md:56`, "That is all the product owner does", leaves out his other act, the comment that returns a story; and the block changes from "you" to "the product owner".
+- `scripts/lib/outside.mjs:249`: a parameter named `read` hides the reader of the function around it. `scripts/lib/acceptance.mjs:78`: `branch` and `by` are read by tests only.
+- `scripts/lib/builds.mjs:169`: the comment on what Wrangler does when `preview_urls` is left out may not be true of the installed Wrangler. The refusal is right either way.
+- `apps/web/src/demo-door/words.ts:15` says the spec measures each sentence, but the spec keeps its own list of three.
+- `.github/workflows/preview.yml:12` now reads thinner than the security document.
+- `e2e/na-17.spec.ts` is 1,074 lines.
+
+### Not checked
+
+- The toasts were measured in Chromium with a font of Arial's widths. No real phone and no Roobert file were there; the longest sentence would still be whole in a font 7% wider.
+- The comment and the README were drawn on this machine with GitHub's stylesheet, not on GitHub.
+- GitHub's settings, and the preview, which has never been deployed.
+
 ## Second review: send back
 
 **Verdict: send back** (20 November 2026, the story's second return of two). One must-fix, from the design reviewer: on a phone, two of the three new failure messages of the demo page are cut off before the part that says what to do. The code reviewer approves. The security reviewer found no must-fix and nothing that blocks the first deploy.
