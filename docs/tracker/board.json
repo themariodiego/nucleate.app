@@ -443,12 +443,12 @@
       "story": "1.3",
       "title": "Prove a criterion in a real browser",
       "parent": "NA-1",
-      "status": "In Review",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-1-stories.md#story-13-prove-a-criterion-in-a-real-browser",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-20T05:43",
-      "updates": 18,
+      "updated": "2026-11-20T06:01",
+      "updates": 19,
       "comments": [
         {
           "at": "2026-11-19T21:43",
@@ -595,6 +595,12 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-20T06:01",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Third review: approve, no must-fix. The recording of criterion 3 failed for QA because the browser refuses to start filming a page that is between two documents and Playwright drops the refusal, so the film never got a picture; about once in a hundred tests. A test now gets its page only once it is being filmed, a start that has sent no picture is made again and then fails loudly, and recordings play one test at a time. No assertion was weakened: the one changed assertion of AC1 still proves human pace from the recorded file. No screen, route or session code changed. On head 9f8f92a: typecheck, lint, 51 unit tests, 35 browser tests and the bundle check are green; one whole recording passed 14 of 14; the recording of criterion 3 passed 10 of 10 running. Seven should-fix items are carried to story 1.4. Full review: docs/reviews/na-15-review.md"
         }
       ]
     },

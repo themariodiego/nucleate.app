@@ -1,8 +1,40 @@
 # Review of NA-15: Prove a criterion in a real browser
 
-**Verdict: approve** (second review, 20 November 2026). No must-fix from either reviewer. The first review returned the story because a caption filmed in a narrow window could not be read on a phone; that is fixed at the root. The story moves to In QA.
+**Verdict: approve** (third review, 20 November 2026). No must-fix. The story moves to In QA for the second time. Before that, the second review, also on 20 November, approved it with no must-fix from either reviewer. The first review returned the story because a caption filmed in a narrow window could not be read on a phone; that is fixed at the root. The story moves to In QA.
 
 Change set: `git diff b43a2f2...story/na-15`, about 2,700 lines added in 58 files, reviewed at head `392e8d7`. Each review was done by new subagents that saw neither the build nor the builders' notes. The fix pass was built by three builders in turn, because the machine restarted twice; the code reviewer looked for seams between them and found none. Pictures are in the session's scratch folder (`review-na-15-design/` for the first review, `review2-na-15-design/` for the second), which is not in git.
+
+## Third review
+
+How it got here: the second review approved the story. QA then recorded it. Criteria 1, 2 and 4 passed on video. The recording of criterion 3 failed with "The video shows the page as it is now", a five-second wait in the recording support, though the test's real check had passed. The same recording had passed three times before. The story went back to a builder, and this review covers that fix: `git diff e8513c4..story/na-15`, five commits, 178 lines added in six files, all under `docs/`, `e2e/` and `playwright.config.ts`. No screen, route or session code changed, so only a new `code-reviewer` ran, without the builder's account of the cause.
+
+**The cause.** Playwright sends the request to start filming a page without waiting for the answer and drops any error. The browser refuses that request for a page that is between two documents. The old code let a test have its page before the film had started, and the first act of the criterion 3 test is to open a new document. A refused start left the film without a single picture for good, which gives exactly QA's message. The builder reproduced it from QA's trace, from the protocol log of a script outside the suite, and in a harness (23 of 96 with the start delayed, 0 of 16 without). It came about once in a hundred tests.
+
+**The fix.** A test gets its page only when the page is being filmed, so the order is fixed. For a page a test opens itself, a start that has sent no picture is ended and made again, six times, then fails and says so. This is at the source for the test's own page and detect-and-retry on the true signal for others; the five-second catch-up is untouched and can still not pass quietly when a film's start failed. Recordings now play one test at a time, and ffmpeg cuts at normal priority, because on a loaded machine two tests failed in new ways when ffmpeg starved at the lowest priority. Each rest inside a test is added to that test's timeout.
+
+**Nothing weakened.** One assertion of AC1 changed, as the second review asked: it no longer compares the video's length with the fast run's time, which depended on load. Human pace is still proven from the recorded file: one title card for its reading time, one caption per step, each on screen two seconds or more. No other assertion was weakened, skipped or deleted.
+
+The orchestrator ran on head `9f8f92a`: `pnpm typecheck`, `pnpm lint`, `pnpm test` (51 tests), `pnpm e2e` (35 tests, 1.7 minutes) and `pnpm check` (shell 101.1 KB of 180 KB), all passing; one recording of the whole spec, 14 of 14 in 5.9 minutes; and the recording of criterion 3 ten times running, 10 of 10. The builder recorded the whole spec ten times running, 140 tests, with no failure.
+
+### Should-fix, carried forward to story 1.4
+
+Story 1.4 runs the suite on a second machine, in CI, and is where each of these would show.
+
+1. `e2e/support/film.ts:94-97`, `:106-118`. A page closed before its film's start is sent, or between the check and the stop, makes the start reject, and that fails the next step. No test opens and closes a page at once today.
+2. `e2e/na-15.spec.ts:58-65`, `:84`. The fast run's time is now shown and asserted against nothing, so no number holds "quickly". Right: one assertion that ties the fast run to "no rests", or a sentence saying what holds it.
+3. `e2e/na-15.spec.ts:460-472`. The new test that films pages itself fails on the old code only when one of seven delays hits the browser's refusal window, which was measured on one machine. Right: assert a picture stamped after the page's content was set.
+4. `e2e/support/evidence.ts:63-74`. The credit for a rest is written to the timeout of whatever is running, and has no ceiling; the configuration has no limit for a whole run. Right: credit only while the test body runs, and cap a recording run.
+5. `e2e/support/film.ts:274-279`, `docs/TEST_STRATEGY.md:45`. "The cut has the machine to itself" holds for a top-level recording only. Inside `pnpm e2e` the four nested recordings of this spec cut at normal priority beside other workers' fast tests, some with one-second limits.
+6. `playwright.config.ts:9-18`. Two top-level runs in one checkout share the results folder, the one app and `look/`. No document says a fast run and a recording must not run at once.
+7. `e2e/na-15.spec.ts:26`. 120 seconds for a test that runs a whole nested recording, which now takes longer. The fixed limit most likely to break on a two-core machine.
+
+### Nits
+
+- `e2e/support/film.ts:111-113`: a picture from the start just ended can cross the stop and be counted as proof of the new one. `:116`: the patience timer is not cancelled once a picture came.
+- `e2e/support/evidence.ts:42-50`: the loop can no longer repeat. Dead logic.
+- `docs/TEST_STRATEGY.md:45` and `e2e/na-15.spec.ts:456-457` state one machine's measurements as standing fact.
+- `e2e/na-15.spec.ts:465`: seven films are never cut, so their folders stay in the test's output.
+- A recording of this spec now takes about six minutes, where it took three.
 
 ## Second review
 
