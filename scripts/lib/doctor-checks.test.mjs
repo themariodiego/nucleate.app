@@ -3,6 +3,7 @@ import {
   checkNode,
   checkPackagesAndBrowser,
   checkPnpm,
+  checkUnzip,
   checkVideoTools,
   report,
 } from './doctor-checks.mjs';
@@ -54,6 +55,14 @@ it('wants an ffmpeg that can make both kinds of video, and ffprobe to read them 
   expect(ffmpeg?.fix).toContain('`brew install ffmpeg` on a Mac');
   expect(ffprobe?.ok).toBe(false);
   expect(ffprobe?.what).toContain('ffprobe');
+});
+
+it('wants unzip, which opens the trace of a failed browser test', () => {
+  expect(checkUnzip(true).ok).toBe(true);
+  const missing = checkUnzip(false);
+  expect(missing.ok).toBe(false);
+  expect(missing.fix).toContain('`apt install unzip`');
+  expect(report([missing])).toMatch(/^ {2}missing {2}unzip, .*\n {11}Fix: Install unzip/m);
 });
 
 it('says what is missing and how to fix it, in plain words', () => {

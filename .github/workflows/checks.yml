@@ -1,0 +1,96 @@
+# The checks every pull request must pass before a person looks at it: the commands of the factory
+# loop, from a clean install, on a second machine. docs/TEST_STRATEGY.md, section 6, says more.
+name: Checks
+
+# A pull request starts them, and nothing else does. `pull_request` runs the code of the pull
+# request with a token that can only read, also for a pull request from a fork. Never
+# `pull_request_target`, which would hand code from a fork the rights of this repository.
+on:
+  pull_request:
+
+# What the run's token may do: read the code, and read the run's own jobs, which the browser tests
+# of story 1.4 read back. Nothing is written, and no secret of the repository is used anywhere.
+permissions:
+  contents: read
+  actions: read
+
+# A newer push to the same pull request ends the run of the older one: its minutes would be wasted.
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Checks
+    # The system a builder's cloud session has, so both machines draw and cut videos alike.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The token is not left in the checkout for the steps that follow.
+          persist-credentials: false
+      # The pnpm that package.json names.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # Installs from the lockfile, writes fresh local settings with a seed token of this run's own,
+      # runs the directory's migrations on an empty database and loads the demo chapters.
+      - name: Set up the app
+        run: pnpm app:setup
+
+      - name: Find the browser from an earlier run
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      # Chromium whole and as a headless shell, with the system libraries both need; ffmpeg, which
+      # cuts and reads the videos of the browser tests; and Liberation Sans, the font a builder's
+      # machine draws Arial with, so that letters measured in a video are the same height here.
+      - name: Install the browser, ffmpeg and the font
+        run: |
+          pnpm exec playwright install --with-deps chromium
+          sudo apt-get install --yes --no-install-recommends ffmpeg fontconfig fonts-liberation
+          fc-match Arial | grep --quiet 'Liberation Sans' || {
+            echo "This machine does not draw Arial with Liberation Sans: $(fc-match Arial)"
+            exit 1
+          }
+      - name: Check the machine
+        run: pnpm app:doctor
+
+      # The checks, the quickest first. One that fails ends the run: the rest would cost minutes.
+      - name: Lint
+        run: pnpm lint
+      - name: Types
+        run: pnpm typecheck
+      - name: Unit and worker tests
+        run: pnpm test
+      - name: Database
+        run: pnpm db:check
+      # The rest of `pnpm check`: the database check is one of its parts, and has just run.
+      - name: Backlog check and budgets
+        run: pnpm check:backlog && pnpm check:budgets
+      - name: Browser tests
+        run: pnpm e2e
+        env:
+          # For the tests that read this run back from GitHub. It can only read.
+          GITHUB_TOKEN: ${{ github.token }}
+
+      # What the failed tests left: for each a screenshot, a trace and the page as it stood, without
+      # the videos. A trace of a signed-in test holds the seed token and a session cookie of this
+      # run. Both were made by this run for the app on this machine, and are worth nothing once the
+      # machine is gone. Nothing that is a secret anywhere else may ever reach a test.
+      - name: Keep what the failed browser tests left
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-test-results
+          path: |
+            test-results/
+            !test-results/**/*.webm
+            !test-results/**/*.mp4
+          if-no-files-found: ignore
+          retention-days: 7

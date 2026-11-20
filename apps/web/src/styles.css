@@ -3,9 +3,9 @@
 /*
  * The tokens of docs/DESIGN.md, section 3. Each is defined once and is both a CSS variable and a
  * Tailwind utility. Tailwind's own theme is switched off as a whole, so there is no named colour,
- * size, radius or shadow to use but these. A value in brackets (`p-[13px]`) still compiles: nothing
- * here refuses it, a reviewer does, and story 1.4 adds the lint rule. `static` keeps every token in
- * the stylesheet, used by a utility or not, so that all of them are CSS variables.
+ * size, radius or shadow to use but these. A value in brackets (`p-[13px]`) still compiles, so the
+ * lint refuses it (eslint.config.js). `static` keeps every token in the stylesheet, used by a
+ * utility or not, so that all of them are CSS variables.
  */
 @theme static {
   --*: initial;

@@ -5,7 +5,7 @@ The orchestrator keeps this page true. It is the first thing a new session reads
 **Updated:** 2026-11-20 by the orchestrator
 **Phase:** 1, Epic 1. Phase 0 is done: the plan is `docs/PLAN.md` and the product owner said go.
 **Current epic:** 1 Foundations, on `epic/1-foundations`
-**Current stories:** NA-16 (story 1.4) is In Progress and stopped at a blocker: its code is built and pushed on `story/na-16`, and GitHub refuses to start the checks until the product owner has settled billing (see below). Meanwhile NA-17 (story 1.5) is with a builder on `story/na-17`, from the epic branch without story 1.4, for the parts that need Cloudflare and not GitHub's checks: the preview, the gallery and the board page. Its two automations wait for billing too. Then NA-18
+**Current stories:** NA-16 (story 1.4), In QA. Approved on the second review; its checks are green on GitHub. NA-17 (story 1.5) is In Progress on `story/na-17`: the gallery is live, the preview waits for its first deploy. **The newest state page is the one on `story/na-17`**; this branch's copy is older in everything but this line, and the two are joined when story 1.4 is through. Then NA-18
 **Waiting for acceptance:** NA-13, NA-14 and NA-15 (stories 1.1 to 1.3). Their videos went to the product owner as MP4. The videos of 1.1 and 1.2 were made before captions were sized for a phone; the gallery of story 1.5 records them anew. They are accepted with the epic's pull request, [themariodiego/nucleate.app#1](https://github.com/themariodiego/nucleate.app/pull/1)
 
 ## Needs a human
