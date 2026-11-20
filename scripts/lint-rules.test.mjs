@@ -1,9 +1,10 @@
 import { ESLint } from 'eslint';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 // The project's own two lint rules, tried on a few lines as if they were the text of a real file.
 // The file has to exist: the type-aware rules look it up in the project.
 const eslint = new ESLint({ cwd: new URL('..', import.meta.url).pathname });
+const component = 'apps/web/src/ui/button.tsx';
 
 /** What the two rules find in `code`, as if it were the text of `file`. */
 async function findings(/** @type {string} */ file, /** @type {string} */ code) {
@@ -18,9 +19,23 @@ async function findings(/** @type {string} */ file, /** @type {string} */ code) 
     .map(({ message }) => message);
 }
 
-describe('a class name takes its value from a token', () => {
-  const component = 'apps/web/src/ui/button.tsx';
+/**
+ * What the first lint waits for, and no later one: ESLint reads eslint.config.js, which loads
+ * typescript-eslint and TypeScript, and TypeScript then opens the whole project of tsconfig.json
+ * for the type-aware rules. Three seconds on a builder's machine and six on GitHub's, which has two
+ * processors and runs the worker's tests beside these.
+ */
+async function eslintOpensTheProject() {
+  await findings(component, '');
+}
 
+// The start is paid here, once and by name, so that the limit of a case measures the case. Paid by
+// whichever case came first, it failed that case by turns on GitHub's machine. Its own limit is ten
+// times the slowest start seen.
+const START_LIMIT_MS = 60_000;
+beforeAll(eslintOpensTheProject, START_LIMIT_MS);
+
+describe('a class name takes its value from a token', () => {
   it.each(['p-[13px]', 'bg-[#123456]', 'md:w-[720px]', '-mt-[2px]'])('refuses %s', async (name) => {
     const inText = await findings(component, `export const name = 'rounded-pill ${name}';\n`);
     expect(inText).toEqual([expect.stringContaining('goes round the design tokens')]);
