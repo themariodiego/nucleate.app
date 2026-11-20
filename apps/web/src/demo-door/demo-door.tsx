@@ -1,6 +1,6 @@
 import { demoPeopleSchema } from '@nucleate/shared';
 import { useState } from 'react';
-import { ask, useAnswer } from '../api';
+import { ask, refusalOf, useAnswer } from '../api';
 import { CouldNotLoad } from '../home-screen';
 import { Button } from '../ui/button';
 import { Centred } from '../ui/centred';
@@ -11,6 +11,13 @@ import { words } from './words';
 // routes exist where this page does, in a build for the local app or the preview.
 const demoPeople = async () => demoPeopleSchema.parse(await (await ask('/api/demo/people')).json());
 const signInAs = (person: string) => ask(`/api/demo/session/${person}`, 'POST');
+
+/** Why a press on a person did not sign anyone in, in the words that fit what went wrong. */
+function whyNot(error: unknown) {
+  // A browser that is offline cannot be told anything by the server: say that, and not that it failed.
+  if (!navigator.onLine) return words.offline;
+  return refusalOf(error) === 'not-found' ? words.noSuchPerson : words.failed;
+}
 
 function Words() {
   return (
@@ -36,9 +43,9 @@ export default function DemoDoor() {
       () => {
         location.assign('/');
       },
-      () => {
+      (error: unknown) => {
         setEntering(undefined);
-        showToast({ message: words.notSignedIn });
+        showToast({ message: whyNot(error) });
       },
     );
   };

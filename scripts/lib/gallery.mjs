@@ -8,8 +8,9 @@
 /**
  * @typedef {object} Criterion one acceptance criterion of a story, in the product owner's words
  * @property {string} text
- * @property {{ file: string, poster: string, test: string } | undefined} [video] the recording of
- *   the test named for it, and a still picture to show before it plays. Paths are the story's own.
+ * @property {{ file: string, poster: string, test: string, recorded?: string } | undefined} [video]
+ *   the recording of the test named for it, a still picture to show before it plays, and the day
+ *   it was recorded, as `2026-11-20`. Only a test that passed is published. Paths are the story's own.
  * @typedef {object} PublishedStory
  * @property {string} key the work item, such as `NA-17`
  * @property {string} number
@@ -20,6 +21,19 @@
 /** @param {string} text */
 const escaped = (text) =>
   text.replace(/[&<>"]/g, (sign) => `&${{ '&': 'amp', '<': 'lt', '>': 'gt', '"': 'quot' }[sign]};`);
+
+/**
+ * A criterion's words as a page shows them. A command that the product owner wrote between
+ * backticks is set as a command.
+ * @param {string} text
+ */
+const worded = (text) => escaped(text).replace(/`([^`]+)`/g, '<code>$1</code>');
+
+/** A day as a person reads it: `20 November 2026`. @param {string} day as `2026-11-20` */
+const dayInWords = (day) =>
+  new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' }).format(
+    new Date(`${day}T00:00:00Z`),
+  );
 
 /** The folder of a story's page and videos in the gallery, and so its address there: `na-17`. */
 export const folderOf = (/** @type {string} */ key) => key.toLowerCase();
@@ -36,7 +50,7 @@ const page = (title, body) => `<!doctype html>
   </head>
   <body>
     <main>
-      <img class="logo" src="/logo.png" alt="Nucleate" width="727" height="101" />
+      <a class="home" href="/"><img class="logo" src="/logo.png" alt="Nucleate" width="727" height="101" /></a>
 ${body}
     </main>
   </body>
@@ -81,19 +95,22 @@ export const missingPage = () =>
   );
 
 /**
- * A story's page: its criteria in the story's order, each with its video, or a line that says
- * there is none yet. A video plays in the page, with the browser's own controls.
+ * A story's page: its criteria in the story's order, each with its video, that its test passed and
+ * when it was recorded, or a line that says there is no video yet. A video plays in the page, with
+ * the browser's own controls. The way back to the stories is at the top and at the foot: on a
+ * phone the page is some screens long.
  * @param {PublishedStory} story
  */
 export function storyPage({ key, number, title, criteria }) {
   const items = criteria.map(({ text, video }, at) => {
     const shown = video
-      ? `<video controls playsinline preload="none" poster="${escaped(video.poster)}" width="1280" height="720" aria-label="Video of criterion ${at + 1}">
+      ? `<p class="soft"><strong>Passed</strong>${video.recorded ? ` · recorded on ${dayInWords(video.recorded)}` : ''}</p>
+          <video controls playsinline preload="none" poster="${escaped(video.poster)}" width="1280" height="720" aria-label="Video of criterion ${at + 1}">
             <source src="${escaped(video.file)}" type="video/mp4" />
           </video>`
       : '<p class="soft">No video yet.</p>';
     return `        <li class="card">
-          <p>${escaped(text)}</p>
+          <p>${worded(text)}</p>
           ${shown}
         </li>`;
   });
@@ -103,7 +120,8 @@ export function storyPage({ key, number, title, criteria }) {
       <h1><span class="soft">${escaped(key)}</span> ${escaped(number)} ${escaped(title)}</h1>
       <ol>
 ${items.join('\n')}
-      </ol>`,
+      </ol>
+      <p><a href="/">All stories</a></p>`,
   );
 }
 
@@ -113,6 +131,9 @@ export const styles = `:root {
   --surface: #ffffff;
   --ink: #000000;
   --ink-soft: #5b616e;
+  --line: #e5e7ea;
+  --line-strong: #878d9a;
+  --accent-ink: #045456;
   --radius-card: 24px;
   --radius-field: 16px;
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.03), 0 24px 60px rgba(16, 24, 40, 0.06);
@@ -120,11 +141,14 @@ export const styles = `:root {
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--canvas); color: var(--ink); font: 17px/1.2 Roobert, Arial, Helvetica, sans-serif; }
 main { display: grid; gap: 16px; max-width: 720px; margin: 0 auto; padding: 0 16px 96px; }
-/* The logotype brings its own clear space: its height on every side. */
-.logo { display: block; width: auto; height: 32px; margin: 32px auto; }
+/* The logotype brings its own clear space: its height on every side. It leads to the first page. */
+.home { display: block; justify-self: center; margin: 32px 0; }
+.logo { display: block; width: auto; height: 32px; }
 h1 { margin: 0; font-size: 32px; font-weight: 400; line-height: 1.1; overflow-wrap: anywhere; }
 p { margin: 0; }
 .soft { color: var(--ink-soft); font-size: 15px; }
+.soft strong { color: var(--accent-ink); font-weight: 400; }
+code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.9em; overflow-wrap: anywhere; }
 h1 .soft { display: block; padding-bottom: 8px; }
 ul, ol { display: grid; gap: 16px; margin: 8px 0 0; padding: 0; list-style: none; }
 ol { counter-reset: criterion; }
@@ -132,9 +156,21 @@ ol { counter-reset: criterion; }
 ol .card::before { counter-increment: criterion; content: 'Criterion ' counter(criterion); color: var(--ink-soft); font-size: 15px; }
 a { color: var(--ink); }
 a.card { text-decoration: none; }
+/* A card at rest has no edge but its shadow. The edge it gets is there from the start, unseen. */
+.card { border: 1px solid transparent; }
+/* How a link answers (docs/DESIGN.md, section 4): under the pointer, where there is one, and to a press. */
+@media (hover: hover) {
+  a.card:hover { border-color: var(--line-strong); }
+  p > a:hover { text-decoration: none; }
+}
+a.card:active { border-color: var(--ink); background: var(--line); }
+p > a:active { color: var(--ink-soft); }
 a .title { font-size: 20px; line-height: 1.1; }
 p > a { display: inline-flex; align-items: center; min-height: 44px; }
 a:focus-visible, video:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  a { transition: border-color 150ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 150ms cubic-bezier(0.2, 0.8, 0.2, 1), color 150ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+}
 video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: var(--radius-field); background: var(--ink); }
 @media (min-width: 480px) {
   :root { --radius-card: 32px; }

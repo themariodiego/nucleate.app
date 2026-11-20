@@ -10,6 +10,10 @@ class Refused extends Error {
   }
 }
 
+/** Why something that was asked of the server with `ask` did not come: a `Refusal`, whatever went wrong. */
+export const refusalOf = (error: unknown): Refusal =>
+  error instanceof Refused ? error.refusal : 'failed';
+
 /** Asks the server one thing, and turns every answer but a good one into a `Refusal`. */
 export async function ask(path: string, method = 'GET'): Promise<Response> {
   const response = await fetch(path, { method }).catch(() => undefined);
@@ -47,8 +51,7 @@ export function useAnswer<T>(question: () => Promise<T>): Answer<T> & { retry: (
         if (wanted) setAnswer({ state: 'ready', data });
       },
       (error: unknown) => {
-        const refusal = error instanceof Refused ? error.refusal : 'failed';
-        if (wanted) setAnswer({ state: 'refused', refusal });
+        if (wanted) setAnswer({ state: 'refused', refusal: refusalOf(error) });
       },
     );
     return () => {

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { folderOf, indexPage, missingPage, storyPage } from './gallery.mjs';
+import { folderOf, indexPage, missingPage, storyPage, styles } from './gallery.mjs';
 
 /** @type {import('./gallery.mjs').PublishedStory} */
 const story = {
@@ -62,4 +62,59 @@ test('every page asks not to be indexed, and has nothing in it that is not the g
 test('an address with nothing says so and leads back to the stories', () => {
   expect(missingPage()).toContain('<h1>Nothing here</h1>');
   expect(missingPage()).toContain('<a href="/">All stories</a>');
+});
+
+test('a criterion with a video says that its test passed, and on which day it was recorded', () => {
+  const recorded = {
+    ...story,
+    criteria: [
+      { text: 'The door opens.', video: { ...story.criteria[0]?.video, recorded: '2026-11-20' } },
+      ...story.criteria.slice(1),
+    ],
+  };
+  const [first = '', second = ''] = storyPage(/** @type {typeof story} */ (recorded))
+    .split('<li class="card">')
+    .slice(1);
+
+  expect(first).toContain(
+    '<p class="soft"><strong>Passed</strong> · recorded on 20 November 2026</p>',
+  );
+  // A criterion without a video claims nothing.
+  expect(second).not.toContain('Passed');
+  // One published before the day was kept says what is known: that it passed.
+  expect(storyPage(story)).toContain('<p class="soft"><strong>Passed</strong></p>');
+});
+
+test('a command in a criterion’s words is set as a command, not shown between backticks', () => {
+  const page = storyPage({
+    ...story,
+    criteria: [{ text: 'After `pnpm setup` and `pnpm dev`, I see `<main>`.' }],
+  });
+
+  expect(page).toContain(
+    '<p>After <code>pnpm setup</code> and <code>pnpm dev</code>, I see <code>&lt;main&gt;</code>.</p>',
+  );
+  expect(page).not.toContain('`');
+});
+
+test('a story’s page leads back to the stories at its foot too, and the logo leads there from every page', () => {
+  const page = storyPage(story);
+
+  expect(page.split('</ol>')[1]).toContain('<p><a href="/">All stories</a></p>');
+  expect(page.split('<h1>')[0]).toContain('<p><a href="/">All stories</a></p>');
+  for (const one of [page, indexPage([story]), missingPage()]) {
+    expect(one).toMatch(
+      /<a class="home" href="\/"><img class="logo" [^>]* alt="Nucleate" [^>]*\/><\/a>/,
+    );
+  }
+});
+
+test('a card that is a link, and a link, answer the pointer and a press', () => {
+  // Under the pointer only where there is one: a phone has no hover to get stuck in.
+  expect(styles).toMatch(
+    /@media \(hover: hover\) \{[^@]*a\.card:hover \{ border-color: var\(--line-strong\); \}/,
+  );
+  expect(styles).toMatch(/@media \(hover: hover\) \{[^@]*p > a:hover \{ text-decoration: none; \}/);
+  expect(styles).toContain('a.card:active { border-color: var(--ink); background: var(--line); }');
+  expect(styles).toContain('p > a:active { color: var(--ink-soft); }');
 });

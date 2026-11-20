@@ -16,7 +16,14 @@
 //                                   earlier run on this machine placed it, without a new recording
 import './lib/through-proxy.mjs';
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeHome } from './lib/gallery-home.mjs';
@@ -37,15 +44,17 @@ const say = (words) => process.stdout.write(`${words}\n`);
 /** @param {string} file @returns {unknown} */
 const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'));
 
+/** @typedef {{ mp4: string, test: string, recorded: string }} Recording a criterion's video, its test and the day it was recorded */
+
 /**
  * The recordings of the last run: for each story, the MP4 of each criterion whose test passed.
- * @returns {Map<string, Map<number, { mp4: string, test: string }>>}
+ * @returns {Map<string, Map<number, Recording>>}
  */
 function recorded() {
   const results = join(repository, process.env.E2E_OUTPUT ?? 'test-results', 'results.json');
   if (!existsSync(results)) return new Map();
   const report = /** @type {import('@playwright/test/reporter').JSONReport} */ (readJson(results));
-  /** @type {Map<string, Map<number, { mp4: string, test: string }>>} */
+  /** @type {Map<string, Map<number, Recording>>} */
   const found = new Map();
   /** @param {import('@playwright/test/reporter').JSONReportSuite} suite */
   const read = (suite) => {
@@ -55,14 +64,20 @@ function recorded() {
       const filmed = tests
         .filter(({ projectName }) => projectName === 'evidence')
         .flatMap(({ results: runs }) => runs.filter(({ status }) => status === 'passed'))
-        .flatMap(({ attachments }) => attachments.filter(({ name }) => name === 'video'))
-        .map(({ path = '' }) => path.replace(/\.webm$/, '.mp4'))
-        .find((mp4) => existsSync(mp4));
+        .flatMap(({ attachments, startTime }) =>
+          attachments
+            .filter(({ name }) => name === 'video')
+            .map(({ path = '' }) => ({
+              mp4: path.replace(/\.webm$/, '.mp4'),
+              recorded: startTime.slice(0, 10),
+            })),
+        )
+        .find(({ mp4 }) => existsSync(mp4));
       if (!story || !criterion || !filmed) continue;
       const key = story.toUpperCase();
-      /** @type {Map<number, { mp4: string, test: string }>} */
+      /** @type {Map<number, Recording>} */
       const ofStory = found.get(key) ?? new Map();
-      found.set(key, ofStory.set(Number(criterion), { mp4: filmed, test: title }));
+      found.set(key, ofStory.set(Number(criterion), { ...filmed, test: title }));
     }
     for (const inner of suite.suites ?? []) read(inner);
   };
@@ -90,13 +105,19 @@ function placedBefore(key) {
       `This machine holds no recording of ${key} in evidence/gallery/. Record it first.`,
     );
   }
-  return story;
+  // One placed before the day was kept: its files were placed here on the day they were recorded.
+  const criteria = story.criteria.map(({ text, video }) => {
+    if (!video || video.recorded) return { text, video };
+    const placedOn = statSync(inGallery(folderOf(key), video.file)).mtime.toISOString();
+    return { text, video: { ...video, recorded: placedOn.slice(0, 10) } };
+  });
+  return { ...story, criteria };
 }
 
 /**
  * Puts a story's recordings in the gallery's folder, each with a still picture of its title card
  * to show before it plays, and answers with the story as its page shows it.
- * @param {string} key @param {Map<number, { mp4: string, test: string }>} videos
+ * @param {string} key @param {Map<number, Recording>} videos
  * @returns {PublishedStory}
  */
 function place(key, videos) {
@@ -105,7 +126,8 @@ function place(key, videos) {
   const criteria = story.criteria.map((text, at) => {
     const filmed = videos.get(at + 1);
     if (!filmed) return { text };
-    const video = { file: `ac${at + 1}.mp4`, poster: `ac${at + 1}.jpg`, test: filmed.test };
+    const { test, recorded: day } = filmed;
+    const video = { file: `ac${at + 1}.mp4`, poster: `ac${at + 1}.jpg`, test, recorded: day };
     copyFileSync(filmed.mp4, inGallery(folderOf(key), video.file));
     // One second in, the title card is on screen: the story and the criterion, in letters a phone shows.
     const still = ['-ss', '1', '-i', filmed.mp4, '-frames:v', '1', '-q:v', '3'];

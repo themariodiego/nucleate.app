@@ -375,6 +375,58 @@ test(
   },
 );
 
+test('The link to the demo page answers the pointer and a press', async ({ page }) => {
+  await page.goto('/');
+  const link = page.getByRole('link', { name: 'Try it with demo data' });
+  await expect(link).toHaveCSS('text-decoration-line', 'underline');
+
+  await link.hover();
+  await expect(link).toHaveCSS('text-decoration-line', 'none');
+
+  await page.mouse.down();
+  // The colour of secondary text, `--color-ink-soft`: a press answers with motion off too.
+  await expect(link).toHaveCSS('color', 'rgb(91, 97, 110)');
+  await page.mouse.up();
+  await expect(page).toHaveURL('/demo');
+});
+
+test('The demo page says what went wrong in words that fit it', async ({ page, context }) => {
+  const door = '**/api/demo/session/**';
+  const press = () => page.getByRole('button', { name: 'Asta Example, lead' }).click();
+  await page.goto('/demo');
+  await expect(page.getByRole('heading', { name: 'Alpha' })).toBeVisible();
+
+  await test.step('The server fails: it says so, and that trying again may help', async () => {
+    await page.route(door, (route) => route.fulfill({ status: 500 }));
+    await press();
+    await expect(
+      page.getByText('The server did not answer as it should. Try again.'),
+    ).toBeVisible();
+    await page.unroute(door);
+  });
+
+  await test.step('The person is not in the demo data: it says that, not that something broke', async () => {
+    await page.route(door, (route) => route.fulfill({ status: 404 }));
+    await press();
+    await expect(
+      page.getByText('This person is not in the demo data right now. Load the page again.'),
+    ).toBeVisible();
+    await page.unroute(door);
+  });
+
+  await test.step('The browser is offline: it says to connect first', async () => {
+    await context.setOffline(true);
+    await press();
+    await expect(page.getByText('You are offline. Connect, then try again.')).toBeVisible();
+    await context.setOffline(false);
+  });
+
+  await test.step('And then the same press signs in', async () => {
+    await press();
+    await expect(page).toHaveURL('/alpha/home');
+  });
+});
+
 /** Asks an app as a stranger would, and keeps each answer's status for the evidence page. */
 function strangerAt(request: APIRequestContext, app: string) {
   const answers: string[] = [];
@@ -504,7 +556,11 @@ async function expectTheStoryPage(
   await expect(listed).toHaveCount(criteria.length);
   for (const [at, criterion] of criteria.entries()) {
     const item = listed.nth(at);
-    await expect(item).toContainText(criterion);
+    // A command the product owner wrote between backticks is set as a command, without them.
+    await expect(item).toContainText(criterion.replaceAll('`', ''));
+    await expect(item.locator('code')).toHaveCount((criterion.match(/`/g) ?? []).length / 2);
+    // Only a test that passed is published, and the page says so beside its video.
+    await expect(item).toContainText('Passed');
     const video = item.locator('video');
     // What lets a phone play it in the page: its own controls, no jump to full screen, and a
     // picture to show before anything is loaded.
@@ -516,6 +572,8 @@ async function expectTheStoryPage(
     if (posterOf)
       expect(await posterOf(poster), `poster of criterion ${at + 1}`).toBe('image/jpeg');
   }
+  // The way back is at the top and at the foot of a page that is some screens long on a phone.
+  await expect(page.getByRole('link', { name: 'All stories' })).toHaveCount(2);
   expect(await misfits(page)).toEqual([]);
 }
 
@@ -540,7 +598,12 @@ test('AC2: each story’s evidence videos can be watched on a phone from a link 
       ...story,
       criteria: story.criteria.map((text, at) => ({
         text,
-        video: { file: `ac${at + 1}.mp4`, poster: `ac${at + 1}.jpg`, test: `AC${at + 1}` },
+        video: {
+          file: `ac${at + 1}.mp4`,
+          poster: `ac${at + 1}.jpg`,
+          test: `AC${at + 1}`,
+          recorded: '2026-11-20',
+        },
       })),
     }));
     const pages = new Map([
@@ -559,7 +622,16 @@ test('AC2: each story’s evidence videos can be watched on a phone from a link 
       return route.fulfill({ status: 404 });
     });
     await expectTheGalleryToList(page, written, stories);
+    // A story's card answers the pointer: it gets the edge of a control, `--line-strong`.
+    const [first] = stories;
+    const card = page.getByRole('link', { name: `${first?.key} ${first?.number} ${first?.title}` });
+    await card.hover();
+    await expect(card).toHaveCSS('border-top-color', 'rgb(135, 141, 154)');
     for (const story of stories) await expectTheStoryPage(page, written, story);
+    // And each criterion says when its video was recorded.
+    await expect(page.getByRole('listitem').first()).toContainText(
+      'Passed · recorded on 20 November 2026',
+    );
     await page.unroute(`${written}/**`);
   });
 

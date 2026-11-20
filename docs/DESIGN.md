@@ -139,7 +139,7 @@ How the states look, the same on every control:
 | Disabled | Fill `--line`, text `--ink-soft` (5.0 to 1) | Border `--line`, text `--ink-soft` (6.2 to 1) | Fill `--canvas`, border `--line`, text `--ink-soft` (5.9 to 1) |
 | Under way | The look at rest with a spinner. No hover, no press | The same | |
 
-A press always changes the fill as well as the scale, so that it answers when reduced motion has switched the scale off, and from the keyboard, where no hover comes first. A control that is switched off keeps text that can be read, and a chip that is switched off still shows whether it was selected.
+A press always changes the fill as well as the scale, so that it answers when reduced motion has switched the scale off, and from the keyboard, where no hover comes first. A link in a line of text is `--ink` and underlined: under the pointer the underline goes, a press turns it `--ink-soft`, and its focus is the ring. A whole card that is a link, as in the evidence gallery, has no edge at rest but its shadow; under the pointer it gets the edge of a control, `--line-strong`, and a press gives it the fill `--line` and the edge `--ink`, as a white control. A control that is switched off keeps text that can be read, and a chip that is switched off still shows whether it was selected.
 
 Built so far (story 1.2): button, card, chip, stat, orb, field, toast and logo, in `apps/web/src/ui/`. The backdrop, the empty state, the tag, skeletons and the rest arrive with the first story that needs them.
 

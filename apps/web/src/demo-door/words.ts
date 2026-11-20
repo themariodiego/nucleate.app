@@ -9,5 +9,8 @@ export const words = {
   intro:
     'This is a preview. It holds two invented chapters and nothing real, and starts afresh with each new version. Choose who to be.',
   person: (name: string, role: string) => `${name}, ${role}`,
-  notSignedIn: 'You are not signed in. Try again.',
+  // Why a press did not sign anyone in, and what to do: each in words that fit it.
+  offline: 'You are offline. Connect, then try again.',
+  noSuchPerson: 'This person is not in the demo data right now. Load the page again.',
+  failed: 'The server did not answer as it should. Try again.',
 } as const;
