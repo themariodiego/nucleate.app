@@ -41,6 +41,44 @@ export function verdictOn(what, reading, recording) {
   return { said, fails: `${reading.missing} A recording proves the criterion on the real thing.` };
 }
 
+/** How long a fast run may spend, in one test, on everything outside its commit: milliseconds. */
+export const patience = 25_000;
+
+/**
+ * Looks at something outside the commit for no longer than a check may: `left` milliseconds, or
+ * as long as it takes when there is no limit, which is a recording. A fast run is the check every
+ * pull request must pass, and a gallery that is slow, or holds one story more, must never turn it
+ * red. So a look that is not over in time is answered with "not reached" and waited for no more.
+ * It goes on by itself, and whatever it does or throws later is nobody's failure.
+ * @param {() => Promise<Reading | undefined>} look
+ * @param {number | undefined} left
+ * @returns {Promise<Reading | undefined>}
+ */
+export async function lookedAtWithin(look, left) {
+  if (left === undefined) return look();
+  /** @type {Reading} */
+  const notReached = {
+    missing: `Not reached in time. A check spends no more than ${patience / 1000} seconds of a test on what is outside its commit, however slow that is and however much of it there is.`,
+  };
+  if (left <= 0) return notReached;
+  /** @type {NodeJS.Timeout | undefined} */
+  let timer;
+  const looking = look();
+  // Left behind, it may still fail: that is said nowhere.
+  looking.catch(() => undefined);
+  /** @type {Promise<Reading>} */
+  const tooLate = new Promise((resolve) => {
+    timer = setTimeout(() => {
+      resolve(notReached);
+    }, left);
+  });
+  try {
+    return await Promise.race([looking, tooLate]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * A reading of GitHub, or that GitHub could not be asked: not answering is an answer here too.
  * @param {() => Promise<Reading>} look

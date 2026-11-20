@@ -11,6 +11,8 @@ import { readGitHub, withoutAccount } from '../scripts/lib/github.mjs';
 import { appOrigin } from '../scripts/lib/local-settings.mjs';
 import {
   actOnGitHub,
+  lookedAtWithin,
+  patience,
   pullRequestNaming,
   type Reading,
   stepOnGitHub,
@@ -59,11 +61,34 @@ const repository = join(import.meta.dirname, '..');
 /** Story 1.5 belongs to Epic 1, whose pull request is the one from the branch `epic/1-…`. */
 const epic = 1;
 
-// No test here leans on another. A minute each: what is outside may take its time to say no.
+// No test here leans on another. A minute each, of which a fast run spends no more than `patience`
+// on what is outside its commit.
 test.describe.configure({ mode: 'parallel', timeout: 60_000 });
 
-/** GitHub, read with the project's one client, for no longer than a test can spare. */
-const github = () => readerUntil(readGitHub, Date.now() + 20_000);
+/**
+ * When a fast run stops looking at what is outside its commit, for each running test: `patience`
+ * after its first look. It is the check every pull request must pass, and nothing outside may turn
+ * it red, by being slow or by being more than it was. A recording has no such moment: there the
+ * real thing is what is proven, and the test's own time limit holds.
+ */
+const lastLooks = new Map<string, number>();
+function lookingUntil(): number | undefined {
+  const running = test.info();
+  if (isRecorded(running)) return undefined;
+  const until = lastLooks.get(running.testId) ?? Date.now() + patience;
+  lastLooks.set(running.testId, until);
+  return until;
+}
+
+/** GitHub, read with the project's one client, for no longer than the test may look outside. */
+const github = () => readerUntil(readGitHub, lookingUntil() ?? Date.now() + 20_000);
+
+/**
+ * Of the published stories, those a test visits one by one in the gallery: every one in a
+ * recording, and in a fast run the first alone, however many there are by then.
+ */
+const visited = <Published>(published: Published[]) =>
+  isRecorded(test.info()) ? published : published.slice(0, 1);
 
 /** What something that went wrong says first, as a person would read it. */
 const firstLineOf = (error: unknown) =>
@@ -83,7 +108,9 @@ const firstLineOf = (error: unknown) =>
 function outside(page: Page, what: string, look: () => Promise<Reading | undefined>) {
   const recording = isRecorded(test.info());
   return test.step(what, async () => {
-    const { reading, thrown } = await look().then(
+    const until = lookingUntil();
+    const left = until === undefined ? undefined : until - Date.now();
+    const { reading, thrown } = await lookedAtWithin(look, left).then(
       (read): { reading: Reading; thrown: boolean } => ({
         reading: read ?? { shows: `Shown: “${what}”.` },
         thrown: false,
@@ -98,8 +125,10 @@ function outside(page: Page, what: string, look: () => Promise<Reading | undefin
     const criterion = /^AC\d+/.exec(test.info().title)?.[0] ?? test.info().title;
     tell(`${criterion}, outside this commit. ${said}`, 'outside this commit');
     // What was read is shown with the address it was read at. What a look threw is not written
-    // into the page it was thrown on, which may be a published one.
-    if (!thrown && (reading.at ?? 'missing' in reading)) {
+    // into the page it was thrown on, which may be a published one; nor is anything written
+    // under a look that ran out of time and may still be turning the page.
+    const cutShort = until !== undefined && Date.now() >= until;
+    if (!thrown && !cutShort && (reading.at ?? 'missing' in reading)) {
       await show(page, reading.at ? withoutAccount(reading.at) : 'Outside this commit', said);
     }
     // Soft: in a recording, what follows is still worth looking at, and is then said too.
@@ -124,6 +153,7 @@ async function outsideInTurn(
 /** The demo boards the running tests made, to be removed when each is over. */
 const copies = new Map<string, string>();
 test.afterEach(async () => {
+  lastLooks.delete(test.info().testId);
   const copy = copies.get(test.info().testId);
   if (copy) await rm(copy, { recursive: true, force: true });
 });
@@ -549,7 +579,8 @@ test('AC2: each story’s evidence videos can be watched on a phone from a link 
         return undefined;
       },
     ],
-    ...stories.map(
+    // One by one: every story in a recording, one in a fast run.
+    ...visited(stories).map(
       (story) =>
         [
           `${story.key}: a page with each of its ${story.criteria.length} criteria and the video that proves it`,
@@ -558,7 +589,8 @@ test('AC2: each story’s evidence videos can be watched on a phone from a link 
               page,
               gallery,
               story,
-              async (poster) => (await request.get(poster)).headers()['content-type'],
+              async (poster) =>
+                (await request.get(poster, { timeout: 10_000 })).headers()['content-type'],
             );
             return undefined;
           },
@@ -650,9 +682,12 @@ test('AC3: the board page shows every story’s status and evidence links, and c
     await show(page, 'The row of story 1.1', await rowOf(repository, 'NA-13'));
   });
 
-  await outside(page, 'Each of those links answers', async () => {
+  const asked = visited(published);
+  const which =
+    asked.length === published.length ? 'Each of those links' : 'The first of those links';
+  await outside(page, `${which} answers`, async () => {
     const answers: string[] = [];
-    for (const { gallery: link = '' } of published) {
+    for (const { gallery: link = '' } of asked) {
       const answer = await request.get(link, { timeout: 10_000 });
       answers.push(`${answer.status()}  ${link}`);
       expect(answer.status(), link).toBe(200);

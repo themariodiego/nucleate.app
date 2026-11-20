@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { GitHubNotReached } from './github.mjs';
-import { actOnGitHub, pullRequestNaming, stepOnGitHub, verdictOn } from './outside.mjs';
+import {
+  actOnGitHub,
+  lookedAtWithin,
+  pullRequestNaming,
+  stepOnGitHub,
+  verdictOn,
+} from './outside.mjs';
 import { gallery, preview } from './published.mjs';
 
 /**
@@ -370,5 +376,67 @@ describe('whether GitHub has done an act of acceptance for a person’s own act'
     expect(await actOnGitHub(notReached, merge)).toEqual({
       missing: 'GitHub could not be reached (no answer).',
     });
+  });
+});
+
+describe('how long a check may look at what is outside its commit', () => {
+  const pause = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const notReached = {
+    missing:
+      'Not reached in time. A check spends no more than 25 seconds of a test on what is outside its commit, however slow that is and however much of it there is.',
+  };
+
+  it('is as long as a recording needs: nothing is cut short where the criterion is proven', async () => {
+    const look = async () => {
+      await pause(20);
+      return { shows: 'The gallery lists four stories.' };
+    };
+    expect(await lookedAtWithin(look, undefined)).toEqual({
+      shows: 'The gallery lists four stories.',
+    });
+  });
+
+  it('answers with what a look found, or lets it fail, when the look ends in time', async () => {
+    expect(await lookedAtWithin(() => Promise.resolve(undefined), 1000)).toBeUndefined();
+    const failing = () => Promise.reject(new Error('The gallery does not answer.'));
+    await expect(lookedAtWithin(failing, 1000)).rejects.toThrow('The gallery does not answer.');
+  });
+
+  it('says "not reached" for a look that takes longer, and waits for it no more: a slow gallery never turns a check red', async () => {
+    const slow = async () => {
+      await pause(200);
+      return { shows: 'late' };
+    };
+    const began = Date.now();
+
+    expect(await lookedAtWithin(slow, 20)).toEqual(notReached);
+    expect(Date.now() - began).toBeLessThan(150);
+  });
+
+  it('does not even begin a look when the time is used up', async () => {
+    let begun = false;
+    const look = () => {
+      begun = true;
+      return Promise.resolve(undefined);
+    };
+
+    expect(await lookedAtWithin(look, 0)).toEqual(notReached);
+    expect(begun).toBe(false);
+  });
+
+  it('lets a look that was left behind fail in silence, later, without bringing anything down', async () => {
+    /** @type {unknown[]} */
+    const unhandled = [];
+    const note = (/** @type {unknown} */ reason) => unhandled.push(reason);
+    process.on('unhandledRejection', note);
+    const failsLate = async () => {
+      await pause(30);
+      throw new Error('The page was closed.');
+    };
+
+    expect(await lookedAtWithin(failsLate, 5)).toEqual(notReached);
+    await pause(60);
+    process.off('unhandledRejection', note);
+    expect(unhandled).toEqual([]);
   });
 });
