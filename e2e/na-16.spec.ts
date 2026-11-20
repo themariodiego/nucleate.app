@@ -25,7 +25,7 @@ import {
 } from '../scripts/lib/failed-run.mjs';
 import { FileStoreNotReached, readGitHub, refusal } from '../scripts/lib/github.mjs';
 import { exitCodeOf, protectionOf, report, settings } from '../scripts/lib/protection.mjs';
-import { caption, openEvidencePage, run, show, showPicture, test } from './support/evidence';
+import { caption, hold, openEvidencePage, run, show, showPicture, test } from './support/evidence';
 import { inner, runTests } from './support/inner-run';
 
 const exec = promisify(execFile);
@@ -262,6 +262,7 @@ test('AC2: when a check fails its log can be opened, and for a browser test the 
     await test.step('What that shows of GitHub, and what it does not', async () => {
       const verdict = verdictOn(found, Boolean(thisRun));
       await show(page, 'On GitHub', verdict.said);
+      await hold(page); // several sentences: twice the time of a line
       tell(`AC2 on GitHub: ${verdict.said}`);
       if (verdict.fails) throw new Error(verdict.fails);
     });
@@ -279,16 +280,23 @@ async function showFailedRun(page: Page, failed: FailedRun, zip: string) {
     await show(page, 'The log names what the test left', `${named.screenshot}\n${named.trace}`);
   });
 
+  // GitHub's record of the artifact, as far as it gives one: the day it expires may be missing.
   const kept = artifact
     ? `The artifact “${artifact.name}” of run ${run.run_number}, ` +
-      `${Math.ceil(artifact.size_in_bytes / 1024)} KB, kept until ${artifact.expires_at.slice(0, 10)}`
+      `${Math.ceil(artifact.size_in_bytes / 1024)} KB, kept until ${artifact.expires_at?.slice(0, 10) ?? 'a day GitHub does not name'}`
     : `The artifact of run ${run.run_number}`;
   const notHere = `Not opened here: this machine does not reach ${notOpened}, where GitHub keeps the file.`;
   if (artifact && holds) {
     await test.step('Its artifact opens, and holds the screenshot and the trace of the failed test', async () => {
       await show(page, `${kept}, holds`, `${holds.trace}\n${holds.screenshot}`);
+      // The picture is another run's. One that cannot be read or drawn is said, and fails nothing.
       const picture = await unzip('-p', zip, holds.screenshot).catch(() => undefined);
-      if (picture) await showPicture(page, 'The screenshot, from the artifact', picture);
+      const shown = picture && showPicture(page, 'The screenshot, from the artifact', picture);
+      const drawn = await shown?.then(
+        () => true,
+        () => false,
+      );
+      if (!drawn) await show(page, 'The screenshot in the artifact', 'It could not be drawn here.');
       // Where a machine that cannot open the artifact reads back that this run did.
       tell(reportOfOpening({ run, artifact, holds }));
     });

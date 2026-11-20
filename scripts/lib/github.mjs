@@ -106,7 +106,7 @@ export function refusal(what, { status, body }) {
 if (process.argv[1] === thisFile) {
   const [url = '', within, saveTo] = process.argv.slice(2);
   const token = process.env.GITHUB_TOKEN;
-  const signal = AbortSignal.timeout(Number(within));
+  const signal = AbortSignal.timeout(Number(within) || 60_000);
   /** @type {string | undefined} */
   let store;
   try {

@@ -12,7 +12,7 @@ import { refusal } from './github.mjs';
  * @typedef {{ id: number, run_number: number, name: string, path: string, event: string, conclusion: string | null, head_branch: string | null }} Run
  * @typedef {{ name: string, status: string, conclusion: string | null }} Step
  * @typedef {{ id: number, html_url: string, steps?: Step[] }} Job
- * @typedef {{ id: number, name: string, size_in_bytes: number, expired: boolean, expires_at: string }} Artifact
+ * @typedef {{ id: number, name: string, size_in_bytes: number, expired: boolean, expires_at: string | null }} Artifact
  */
 
 /**
