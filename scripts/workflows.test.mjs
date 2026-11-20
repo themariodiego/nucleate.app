@@ -278,9 +278,10 @@ describe('the deploy of the preview (preview.yml)', () => {
     expect(commandOf(refusal.steps[0] ?? '')).toContain('exit 1');
   });
 
-  it('tells GitHub the preview’s address, which GitHub then shows on the epic’s pull request', () => {
-    // The first criterion of story 1.5: a deployment to an environment is listed, with this
-    // address, on the pull request of the branch it was deployed from.
+  it('tells GitHub the preview’s address, as the address of the environment it deploys to', () => {
+    // GitHub records it with the deployment (`environment_url`), and names the pull request and
+    // the branch a deployment came from. The first criterion of story 1.5 leans on this address
+    // being the one the tests and the documents call the preview.
     expect(deploy.head).toMatch(
       new RegExp(`^environment:\\n {2}name: preview\\n {2}url: ${previewAddress}$`, 'm'),
     );

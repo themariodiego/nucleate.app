@@ -75,30 +75,30 @@ const firstLineOf = (error: unknown) =>
  * GitHub holds. `look` shows it, and may answer with what it read. It throws, or answers that the
  * thing is missing, when the thing is not as the criterion needs it.
  *
- * A recording fails for that. A fast run says it, in the run's output and beside the test in the
- * report, and on the evidence page when the test is on one, and goes on: scripts/lib/outside.mjs
- * has the rule. Answers whether the thing was there.
+ * A recording fails for that. A fast run says it and goes on: in the run's output, beside the test
+ * in the report, and on the evidence page when it was read from there. scripts/lib/outside.mjs has
+ * the rule. Answers whether the thing was there.
  */
 function outside(page: Page, what: string, look: () => Promise<Reading | undefined>) {
   const recording = isRecorded(test.info());
   return test.step(what, async () => {
-    const { reading, onItsOwnPage } = await look().then(
-      (read): { reading: Reading; onItsOwnPage: boolean } => ({
+    const { reading, thrown } = await look().then(
+      (read): { reading: Reading; thrown: boolean } => ({
         reading: read ?? { shows: `Shown: “${what}”.` },
-        onItsOwnPage: false,
+        thrown: false,
       }),
-      (error: unknown): { reading: Reading; onItsOwnPage: boolean } => {
+      (error: unknown): { reading: Reading; thrown: boolean } => {
         // In a recording the failure is the test's own, with the place where it happened.
         if (recording) throw error;
-        // What a browser found missing on a published page is not written into that page.
-        return { reading: { missing: firstLineOf(error) }, onItsOwnPage: true };
+        return { reading: { missing: firstLineOf(error) }, thrown: true };
       },
     );
     const { said, fails } = verdictOn(what, reading, recording);
     const criterion = /^AC\d+/.exec(test.info().title)?.[0] ?? test.info().title;
     tell(`${criterion}, outside this commit. ${said}`, 'outside this commit');
-    // What was read is shown with the address it was read at.
-    if (!onItsOwnPage && (reading.at ?? 'missing' in reading)) {
+    // What was read is shown with the address it was read at. What a look threw is not written
+    // into the page it was thrown on, which may be a published one.
+    if (!thrown && (reading.at ?? 'missing' in reading)) {
       await show(page, reading.at ? withoutAccount(reading.at) : 'Outside this commit', said);
     }
     // Soft: in a recording, what follows is still worth looking at, and is then said too.
@@ -107,7 +107,10 @@ function outside(page: Page, what: string, look: () => Promise<Reading | undefin
   });
 }
 
-/** Looks at things outside that hang together, in turn. After one that is missing, the rest is not looked for. */
+/**
+ * Looks at things outside that hang together, in turn. After one that is missing, the rest is not
+ * looked for.
+ */
 async function outsideInTurn(
   page: Page,
   looks: [what: string, look: () => Promise<Reading | undefined>][],
@@ -195,7 +198,7 @@ async function expectThePreviewToAnswer(request: APIRequestContext) {
     { app?: string } | undefined;
   expect(
     said?.app,
-    `${preview} does not answer as nucleate.app: nothing has deployed the preview there yet.`,
+    `${preview} does not answer as nucleate.app: no deploy has put the preview there, or this machine cannot reach it.`,
   ).toBe('nucleate.app');
 }
 
@@ -228,8 +231,8 @@ test('AC1: the epic’s pull request links to a preview of the app that holds de
   await openEvidencePage(page, 'The epic’s pull request and the preview');
 
   await test.step('This commit’s workflow deploys the preview when an epic branch changes, and tells GitHub its address', async () => {
-    // GitHub lists a deployment to an environment, with the environment's address, on the pull
-    // request of the branch it was deployed from. scripts/workflows.test.mjs holds the rest.
+    // GitHub records the environment's address with each deployment, and knows the pull request
+    // of the branch a deployment came from. scripts/workflows.test.mjs holds the rest of the file.
     const workflow = workflowNamed(previewWorkflow.file);
     const deploy = jobsIn(workflow).find(({ id }) => id === 'deploy');
     expect(saidIn(workflow)).toContain("on:\n  push:\n    branches: ['epic/**']\n");

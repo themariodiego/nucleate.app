@@ -13,7 +13,7 @@ Both hold demo data and recordings of it, and nothing real. Both ask search engi
 
 A build session cannot deploy the app. Cloudflare takes a Worker's pages in two steps, and the second must carry a short-lived token of Cloudflare's own in the place where a session's proxy writes the account's token. So the product owner chose that GitHub deploys (answer A9 in `docs/handoff/questions.md`).
 
-The workflow is named **Preview**. It runs when a branch named `epic/…` is pushed, and when a person starts it by hand. It installs what the lockfile names, and runs `pnpm deploy:preview`, which builds for the preview, refuses a build that is not the preview's own or that carries a secret, brings the preview's directory up to date, deploys, and loads the demo data afresh. When it is green, the preview shows that branch, and GitHub lists the deployment, with its address, on the epic's pull request.
+The workflow is named **Preview**. It runs when a branch named `epic/…` is pushed, and when a person starts it by hand. It installs what the lockfile names, and runs `pnpm deploy:preview`, which builds for the preview, refuses a build that is not the preview's own or that carries a secret, brings the preview's directory up to date, deploys, and loads the demo data afresh. When it is green, the preview shows that branch, and GitHub has recorded the deployment with the preview's address. Whether the epic's pull request then shows that deployment by itself is read at the first deploy (section 4); the link the first criterion is proven on is the line in the pull request's text.
 
 One deploy runs at a time. A push that arrives while one is under way waits, and of several waiting only the newest is kept.
 
@@ -108,7 +108,7 @@ A push to an epic branch starts up to three runs on GitHub: **Preview**, which d
 
 1. `curl -s https://dk.nucleate.app/api/health` answers `{"app":"nucleate.app"}`.
 2. Open `https://dk.nucleate.app/demo` on a phone and press a name. The chapter's home opens and says who you are.
-3. Add the preview's line to the text of the epic's pull request (the gallery's is there since 20 November 2026).
+3. Open the epic's pull request. See whether GitHub shows the deployment there with its address, and note which it is: GitHub's documentation, as far as it was read on 20 November 2026, does not promise it for a deploy that a push started. Then add the preview's line to the pull request's text (the gallery's is there since 20 November 2026): that line is what the first criterion's test looks for.
 4. On a builder's machine, with nothing else running in the checkout: `pnpm seed`, then `pnpm e2e:evidence e2e/na-17.spec.ts`. It is a recording, so it asks the real preview, the gallery, the pull request and GitHub, and every one of its tests must pass. A test that fails names the step, and the step names the thing that is not right.
 5. `pnpm e2e e2e/na-17.spec.ts` passes with or without a preview. What it found outside is in its output, one line for each thing, starting with the criterion and "outside this commit". After a good deploy no such line says "Not proven in this run", except, inside a run of the checks on GitHub, the two about the pull request's text, which that run's token may not read.
 
