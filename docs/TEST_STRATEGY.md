@@ -15,6 +15,7 @@ The rule from the workshop: a story is proven in a real browser, criterion by cr
 | Connector contract | An MCP client in tests | Tool list, input schemas, refusals without consent, results scoped to the member | From story 1.6 |
 | Accessibility | axe in Playwright | Every screen a story touches | Every round for UI stories, all screens at the gate |
 | Budgets | Bundle size check, Lighthouse against preview | The numbers in `docs/ENGINEERING.md` | `pnpm check`, epic gate |
+| Database | `pnpm db:check` | The migrations run on an empty database and hold every change to the schema | `pnpm check` |
 
 ## 2. Writing browser tests
 
@@ -27,7 +28,7 @@ The rule from the workshop: a story is proven in a real browser, criterion by cr
 - Each test sets up what it needs through the API or a seed helper, and does not depend on another test.
 - Time-based behaviour (nudges, digests, the weekly reset, link expiry) is tested with a controlled clock, never by waiting. The server reads the time from one function, `clock.now()` in `apps/worker/src/clock.ts`. Lower tests pass the time in, or say what `clock.now()` answers. Browser tests set it through a helper that exists only in local runs.
 - A test that passes and fails by turns is a bug. Read the trace and fix the cause. Never add a retry or a sleep to hide it.
-- Take `test` from `e2e/support/`, and make a `test` with fixtures of your own from that one with `test.extend`: it carries the captions and the pace with it, and there is no other way to get them. Keep anything a viewer must read on screen with `hold(page)`, never with a bare wait. A film shows the pictures the browser handed over, which is not always what the page shows: under load a picture can arrive late or not at all. `hold` makes the film catch up with the page before it waits. Every rest in a recording goes through that catch-up: the end of each step, `caption`, `captionBriefly` and `hold`. A test that passes ends with every page of its browser context held, the pages it opened itself included. A page in a context the test made for itself (`browser.newContext()`) is not filmed.
+- Take `test` from `e2e/support/`, and make a `test` with fixtures of your own from that one with `test.extend`: it carries the captions and the pace with it, and there is no other way to get them. `pnpm lint` refuses `test` from Playwright itself. Keep anything a viewer must read on screen with `hold(page)`, never with a bare wait. A film shows the pictures the browser handed over, which is not always what the page shows: under load a picture can arrive late or not at all. `hold` makes the film catch up with the page before it waits. Every rest in a recording goes through that catch-up: the end of each step, `caption`, `captionBriefly` and `hold`. A test that passes ends with every page of its browser context held, the pages it opened itself included. A page in a context the test made for itself (`browser.newContext()`) is not filmed.
 
 - Accessibility: `expectNoAccessibilityViolations(page)` from `e2e/support/accessibility.ts` runs axe with the WCAG 2.2 A and AA rules on the screen as it is at that moment. It fails on what axe finds and on what axe could not work out, so nothing is left for a person to remember to look at. Call it for every screen a story touches, in each state worth checking. Axe waits on the page's clock, so resume a stopped clock first.
 - What a design reviewer would measure, a test can assert: `e2e/support/measure.ts` has the colours a screen draws with, contrast, the focus ring, what sticks out of the window, what stands too close to something, and the fonts text was really drawn with.
@@ -52,7 +53,7 @@ How it is done: while the test runs, the film keeps the pictures the browser dra
 
 `e2e/support/video.ts` reads a video file back: its size and length (`probe`), what it says along its top edge and for how long (`scenesOf`), how tall the letters of a caption are (`captionLettersOf`), and single frames (`frameOf`). Story 1.3's first criterion is proven with these, from the file a real run saved.
 
-A test that starts a run of its own, as that one does with `pnpm e2e e2e/smoke.spec.ts`, gives the run a folder of its own through `E2E_OUTPUT`. Without it the inner run clears the results of the run it was started from.
+A test that starts a run of its own, as that one does with `pnpm e2e e2e/smoke.spec.ts`, gives the run a folder of its own through `E2E_OUTPUT` (`runTests` in `e2e/support/inner-run.ts`). Without it the inner run clears the results of the run it was started from. A test that exists only for such a run, to be filmed and have its video read or to fail on purpose, is tagged `inner` from the same file: `test(title, inner, …)`. A run that a person or the workflow starts leaves it out, so no later story's loop spends time on it.
 
 ### Criteria that are not about the app
 
@@ -85,7 +86,26 @@ Every accepted story's spec stays in the suite and runs in the regression step o
 
 ## 6. Checks on every pull request (CI)
 
-The same commands as the factory loop, from a clean install: typecheck, lint, unit and worker tests, the whole browser suite on desktop and phone, `pnpm check`. Failed browser tests upload their trace and screenshots. CI never has production credentials.
+`.github/workflows/checks.yml` runs when a pull request is opened or gets a new commit, and at no other time. It is one job, so one install serves every check, and its steps are the checks a person sees by name: **Lint**, **Types**, **Unit and worker tests**, **Database** (`pnpm db:check`), **Backlog check and budgets** (`pnpm check`) and **Browser tests** (`pnpm e2e`, desktop and phone size). They run in that order, the quickest first, and one that fails ends the run: the rest would cost minutes of the 2,000 a month a private repository has. A newer commit ends the run of the older one.
+
+**The second machine.** `ubuntu-24.04`, the system a builder's cloud session has. What it does not have, the workflow installs, so that nothing is found out one failed run at a time:
+
+- Chromium whole and as a headless shell, with their system libraries (`playwright install --with-deps chromium`; the browser itself is kept between runs). One test of story 1.2 needs Chromium whole.
+- `ffmpeg` and `ffprobe` with H.264 and VP9, which `pnpm e2e` needs since story 1.3.
+- Liberation Sans, and a check that the machine draws Arial with it. A builder's machine does, and story 1.3 measures the letters of a caption from a video: 41 pixels against a floor of 40. The font is made the same on both machines; the floor stays.
+- Fresh local settings: `pnpm app:setup` writes them in each run, with a seed token of that run's own. `pnpm app:doctor` then says in plain words if the machine still lacks something.
+
+It has fewer processors than a builder's four. With two, Playwright runs one test at a time. `CI=true taskset -c 0,1 pnpm e2e --workers=1` shows that on a builder's machine, and is how a failure on GitHub is reproduced before anything is pushed again.
+
+**Rights.** The run's token can read the code and the run's own jobs, and nothing else. No secret of the repository is used, and CI never has production credentials. Every action is pinned to a commit. `pull_request` runs a pull request from a fork with the same read-only token; `pull_request_target` is never used. `scripts/checks-workflow.test.mjs` holds the workflow to all of this.
+
+**When browser tests fail,** the run keeps `test-results/` for seven days as the artifact `browser-test-results`, without the videos: for each failed test its screenshot, its trace and `error-context.md`. The log of the failed step is on the run's page. A trace of a signed-in test holds the seed token and a session cookie of that run. Both were made by the run for the app on its own machine and are worth nothing once the machine is gone; nothing that is a secret anywhere else may reach a test.
+
+**A run GitHub refuses to start,** as it does when the account's billing stops it, has a job with no step and no log, and GitHub's reason as a note on the job. That is not a failed check and not a passed one. Story 1.4's tests show the note and fail.
+
+**Tests that read GitHub** (`e2e/na-16.spec.ts`) ask through `scripts/lib/github.mjs`, which only ever sends GET. One that cannot read what it needs fails and says what it could not read. Inside the workflow they are part of a run of the workflow they are about: the first criterion reads that very run, in which the five checks before the browser tests have passed and the browser tests are running. On a branch with no pull request it reads the newest finished run of another. The second criterion always fails a browser test on purpose on the machine it runs on and reads the screenshot and trace it leaves; the failed run it then opens on GitHub is there only for the seven days an artifact is kept, and when there is none the test says so on its evidence page and holds what it proved on the machine.
+
+`main` is not protected on GitHub while the repository is private on the Free plan. `pnpm protection` reports that, and the README lists the settings for the day the plan changes.
 
 ## 7. At each epic gate
 

@@ -93,6 +93,7 @@ docs/
   design-refs/           your three reference images (kept out of git)
 brand/nucleate/          the Nucleate logo, black and white
 scripts/board.mjs        the board
+.github/workflows/       the checks GitHub runs on every pull request
 .claude/
   settings.json          model, effort, permissions, hooks
   skills/                implement, implement-story, review-pr, qa-evidence, epic-gate
