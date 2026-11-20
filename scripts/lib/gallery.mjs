@@ -141,8 +141,9 @@ export const styles = `:root {
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--canvas); color: var(--ink); font: 17px/1.2 Roobert, Arial, Helvetica, sans-serif; }
 main { display: grid; gap: 16px; max-width: 720px; margin: 0 auto; padding: 0 16px 96px; }
-/* The logotype brings its own clear space: its height on every side. It leads to the first page. */
-.home { display: block; justify-self: center; margin: 32px 0; }
+/* The logotype brings its own clear space: its height on every side. It leads to the first page,
+   so it is a thing to tap, 44 high: 6 of the 32 above and below it are the link's own. */
+.home { display: block; justify-self: center; margin: 26px 0; padding: 6px 0; }
 .logo { display: block; width: auto; height: 32px; }
 h1 { margin: 0; font-size: 32px; font-weight: 400; line-height: 1.1; overflow-wrap: anywhere; }
 p { margin: 0; }

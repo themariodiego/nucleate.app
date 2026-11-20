@@ -614,6 +614,26 @@ async function expectTheGalleryToList(page: Page, at: string, stories: Shown[]) 
 }
 
 /**
+ * On a page of the gallery: the logo is a link to the first page, and a link is tapped. So its box
+ * is at least 44 high and wide (docs/DESIGN.md, section 8), while the logotype and what follows it
+ * stand where they stood: the logotype 32 high with its own height clear above it, and the page's
+ * first words 48 under it.
+ */
+async function expectTheLogoToBeTappable(page: Page) {
+  const home = page.getByRole('link', { name: 'Nucleate' });
+  const box = (part: Locator) => part.evaluate((one) => one.getBoundingClientRect().toJSON());
+  const link = (await box(home)) as DOMRect;
+  const logo = (await box(home.getByRole('img'))) as DOMRect;
+  const next = (await box(page.locator('main > :nth-child(2)'))) as DOMRect;
+  const top = await page.evaluate(() => window.scrollY);
+  expect(link.height, 'the height of the logo’s link').toBeGreaterThanOrEqual(44);
+  expect(link.width, 'the width of the logo’s link').toBeGreaterThanOrEqual(44);
+  expect({ top: logo.top + top, height: logo.height }).toEqual({ top: 32, height: 32 });
+  expect(next.top - logo.bottom, 'from the logotype down to the page’s first words').toBe(48);
+  await expect(home).toHaveAttribute('href', '/');
+}
+
+/**
  * From a gallery's first page to a story's page: each criterion in the story's order, with a video
  * a phone plays in the page. `posterOf` asks whoever serves the gallery for a video's still picture.
  */
@@ -696,12 +716,16 @@ test('AC2: each story’s evidence videos can be watched on a phone from a link 
       return route.fulfill({ status: 404 });
     });
     await expectTheGalleryToList(page, written, stories);
+    await expectTheLogoToBeTappable(page);
     // A story's card answers the pointer: it gets the edge of a control, `--line-strong`.
     const [first] = stories;
     const card = page.getByRole('link', { name: `${first?.key} ${first?.number} ${first?.title}` });
     await card.hover();
     await expect(card).toHaveCSS('border-top-color', 'rgb(135, 141, 154)');
-    for (const story of stories) await expectTheStoryPage(page, written, story);
+    for (const story of stories) {
+      await expectTheStoryPage(page, written, story);
+      await expectTheLogoToBeTappable(page);
+    }
     // And each criterion says when its video was recorded.
     await expect(page.getByRole('listitem').first()).toContainText(
       'Passed · recorded on 20 November 2026',
