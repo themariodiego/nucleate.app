@@ -443,12 +443,12 @@
       "story": "1.3",
       "title": "Prove a criterion in a real browser",
       "parent": "NA-1",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-1-stories.md#story-13-prove-a-criterion-in-a-real-browser",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-20T06:01",
-      "updates": 19,
+      "updated": "2026-11-20T06:09",
+      "updates": 25,
       "comments": [
         {
           "at": "2026-11-19T21:43",
@@ -601,6 +601,82 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In QA. Third review: approve, no must-fix. The recording of criterion 3 failed for QA because the browser refuses to start filming a page that is between two documents and Playwright drops the refusal, so the film never got a picture; about once in a hundred tests. A test now gets its page only once it is being filmed, a start that has sent no picture is made again and then fails loudly, and recordings play one test at a time. No assertion was weakened: the one changed assertion of AC1 still proves human pace from the recorded file. No screen, route or session code changed. On head 9f8f92a: typecheck, lint, 51 unit tests, 35 browser tests and the bundle check are green; one whole recording passed 14 of 14; the recording of criterion 3 passed 10 of 10 running. Seven should-fix items are carried to story 1.4. Full review: docs/reviews/na-15-review.md"
+        },
+        {
+          "at": "2026-11-20T06:09",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — pnpm e2e fast, pnpm e2e:evidence human pace, 1280x720 video with title card and captions: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "pnpm e2e fast, pnpm e2e:evidence human pace, 1280x720 video with title card and captions",
+              "path": "evidence/NA-15/ac1.webm",
+              "bytes": 1044819
+            }
+          ]
+        },
+        {
+          "at": "2026-11-20T06:09",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — demo lead, coordinator and member signed in, no password, no real account: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "demo lead, coordinator and member signed in, no password, no real account",
+              "path": "evidence/NA-15/ac2.webm",
+              "bytes": 355872
+            }
+          ]
+        },
+        {
+          "at": "2026-11-20T06:09",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — smoke test passes on a phone-sized screen (390 by 844): pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "smoke test passes on a phone-sized screen (390 by 844)",
+              "path": "evidence/NA-15/ac3.webm",
+              "bytes": 383815
+            }
+          ]
+        },
+        {
+          "at": "2026-11-20T06:09",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — demo member reaches home screen; signed out sees only sign-in: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "demo member reaches home screen; signed out sees only sign-in",
+              "path": "evidence/NA-15/ac4.webm",
+              "bytes": 186534
+            }
+          ]
+        },
+        {
+          "at": "2026-11-20T06:09",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA round 2, recorded on a05dec1 with pnpm seed then pnpm e2e:evidence e2e/na-15.spec.ts (14 of 14 tests passed, 5.8 minutes). Every video was judged from frames cut at 390 wide.\nAC1 PASS (65 s, 1.0 MB): title card, then pnpm e2e (2 passed, 2.9 s, exit 0), then pnpm e2e:evidence (1 passed, 23.0 s), then the file read with ffprobe: 1280 by 720, 23.2 s against 2.3 s fast, then frames of the title card and of each caption step. Result lines readable for several seconds.\nAC2 PASS (33 s, 356 KB): Asta Example (lead), Aksel Example (coordinator) and Anton Example (member) each on the home screen, then the cookie shown with flags only (HttpOnly, Secure, Lax, value not shown), document.cookie empty, 404 for a stranger, 401 without the token.\nAC3 PASS (20 s, 384 KB): pnpm e2e shows [phone] passed, 2 passed exit 0, then the window measured as 390 by 844 with touch, then the phone pictures of home and sign-in.\nAC4 PASS (24 s, 187 KB, small file but a short, simple video): signed out sign-in screen, home address signed out still sign-in, signed in as Alma Example (member) on Home for about 4 s, signed out again to the sign-in screen.\nNotes: the caption strip covers the top line of the scrolled terminal text in some AC1 and AC3 frames, and AC2 has a one-frame blank card while the home screen loads; neither hides the proof. Videos are in evidence/NA-15/ (NA-15-AC1.mp4 to NA-15-AC4.mp4). pnpm evidence:publish not present. Record again with: pnpm seed && pnpm e2e:evidence e2e/na-15.spec.ts"
+        },
+        {
+          "at": "2026-11-20T06:09",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
         }
       ]
     },
