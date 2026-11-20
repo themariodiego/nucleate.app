@@ -51,7 +51,12 @@ export class ChapterStore extends DurableObject<Env> {
   }
 }
 
-/** The one way to reach a chapter's store. Pass only a chapter id that the directory has confirmed. */
+/**
+ * The one way to reach a chapter's store. Pass only a chapter id that the directory has confirmed.
+ * Wherever the app is deployed, a chapter's store is created in the EU and stays there. The local
+ * runtime knows no jurisdictions and refuses to be asked for one, so the local app is not.
+ */
 export function chapterStore(env: Env, chapterId: string): DurableObjectStub<ChapterStore> {
-  return env.CHAPTER.getByName(chapterId);
+  const stores = env.ENVIRONMENT === 'local' ? env.CHAPTER : env.CHAPTER.jurisdiction('eu');
+  return stores.getByName(chapterId);
 }

@@ -10,7 +10,8 @@ class Refused extends Error {
   }
 }
 
-async function ask(path: string, method = 'GET'): Promise<Response> {
+/** Asks the server one thing, and turns every answer but a good one into a `Refusal`. */
+export async function ask(path: string, method = 'GET'): Promise<Response> {
   const response = await fetch(path, { method }).catch(() => undefined);
   if (response?.ok) return response;
   const refusals: Record<number, Refusal> = { 401: 'signed-out', 404: 'not-found' };

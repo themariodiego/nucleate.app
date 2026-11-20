@@ -1,0 +1,82 @@
+import { spawnSync } from 'node:child_process';
+import { readdirSync, readFileSync, rmSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { preview } from './published.mjs';
+
+const web = new URL('../../apps/web/', import.meta.url);
+/** Where a build of the app is written: the web app's files in `client`, the Worker in `nucleate_app`. */
+export const buildFolder = new URL('dist/', web);
+
+/**
+ * Builds the web app and the Worker, in place of whatever build was there: nothing of an earlier
+ * build, for another environment, is left beside the new one.
+ * @param {string} [cloudflareEnv] the Cloudflare environment to build for. None is a build for no named environment.
+ */
+export function build(cloudflareEnv) {
+  rmSync(buildFolder, { recursive: true, force: true });
+  const env = { ...process.env };
+  // Whatever the shell names is not what this build is for.
+  delete env.CLOUDFLARE_ENV;
+  if (cloudflareEnv) env.CLOUDFLARE_ENV = cloudflareEnv;
+  const built = spawnSync('pnpm', ['exec', 'vite', 'build'], {
+    cwd: fileURLToPath(web),
+    env,
+    encoding: 'utf8',
+  });
+  if (built.status !== 0) throw new Error(`The build failed.\n${built.stdout}${built.stderr}`);
+}
+
+/**
+ * What a build says about itself: the Worker's configuration as the build wrote it down.
+ * @returns {BuiltConfig}
+ */
+export function builtConfig() {
+  /** @type {unknown} */
+  const config = JSON.parse(
+    readFileSync(new URL('nucleate_app/wrangler.json', buildFolder), 'utf8'),
+  );
+  return /** @type {BuiltConfig} */ (config);
+}
+
+/** Every file of a build, named from the build's folder on, with what is in it. */
+export function builtFiles() {
+  const root = fileURLToPath(buildFolder);
+  return readdirSync(root, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name))
+    .map((file) => ({ name: relative(root, file), contents: readFileSync(file, 'utf8') }));
+}
+
+/**
+ * @typedef {object} BuiltConfig the parts of a built Worker's configuration that say where it would go
+ * @property {string} [name]
+ * @property {string} [targetEnvironment] the Cloudflare environment the build was made for
+ * @property {Record<string, unknown>} [vars]
+ * @property {{ pattern: string }[]} [routes]
+ * @property {boolean} [workers_dev]
+ * @property {{ database_name: string }[]} [d1_databases]
+ */
+
+/**
+ * Why a build must not be deployed to the preview, or `undefined` if it may. Wrangler refuses a
+ * build made for another environment, but not one made for none: it would send that one wherever
+ * its top level says. So `pnpm deploy:preview` asks here first. Everything a preview build names
+ * must be the preview's own: its environment, its one address, and storage that carries its name.
+ * @param {BuiltConfig} config
+ */
+export function refusalToDeployToPreview(config) {
+  const { name, targetEnvironment, vars = {}, routes = [], d1_databases: databases = [] } = config;
+  const addresses = routes.map(({ pattern }) => pattern);
+  const [host] = [new URL(preview).host];
+  if (targetEnvironment !== 'preview')
+    return `it was built for ${targetEnvironment ? `the environment "${targetEnvironment}"` : 'no named environment'}, not for the preview`;
+  if (vars.ENVIRONMENT !== 'preview')
+    return `it says its environment is ${JSON.stringify(vars.ENVIRONMENT)}, not "preview"`;
+  if (name !== 'nucleate-app-preview') return `its Worker is named "${name}"`;
+  if (addresses.length !== 1 || addresses[0] !== host || config.workers_dev !== false)
+    return `it would answer at ${addresses.join(', ') || 'no address of its own'}${config.workers_dev === false ? '' : ' and at a workers.dev address'}, not at ${host} alone`;
+  const notOwn = databases.find(({ database_name: database }) => !database.endsWith('-preview'));
+  if (notOwn) return `its database "${notOwn.database_name}" is not the preview’s own`;
+  return undefined;
+}

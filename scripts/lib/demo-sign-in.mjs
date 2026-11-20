@@ -1,14 +1,15 @@
-import { readSettings } from './local-settings.mjs';
+import { appOrigin } from './local-settings.mjs';
 
 /**
- * Signs a browser context in as a demo person, such as `alpha.lead`, without a password: the app's
- * demo door starts a session for whoever holds the seed token. The door exists in local and preview
- * builds only, and the context needs the app's address as its `baseURL`.
+ * Signs a browser context in as a demo person, such as `alpha.lead`, without a password or a token:
+ * the app's demo door starts a session for a request that comes from the app's own page, which is
+ * what this request says it is. The door exists in local and preview builds only, and the context
+ * needs the app's address as its `baseURL`.
  * @param {import('@playwright/test').BrowserContext} context
  * @param {string} person
  */
 export async function signInAs(context, person) {
-  const headers = { Authorization: `Bearer ${readSettings().SEED_TOKEN ?? ''}` };
+  const headers = { Origin: appOrigin() };
   const answer = await context.request.post(`/api/demo/session/${person}`, { headers });
   if (answer.ok()) return;
   throw new NotSignedIn(person, answer.status());
@@ -24,7 +25,7 @@ export class NotSignedIn extends Error {
         `Nobody called ${person} is in the demo data. Its people are alpha.lead, ` +
         'alpha.coordinator, alpha.member1, alpha.member2 and alpha.member3, and the same five ' +
         'in beta. If that is who you asked for, run `pnpm seed`: the demo data is gone.',
-      401: 'Run `pnpm app:setup`: the seed token of this machine is not the one the app has.',
+      403: `The app does not answer at ${appOrigin()}, the address this checkout is set to.`,
     };
     super(
       `The app did not sign ${person} in (status ${status}). ` +

@@ -1,30 +1,57 @@
 import { cloudflare } from '@cloudflare/vite-plugin';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
+// By its file, not by the package's name: Vite reads this configuration with Node, which is not handed the package's TypeScript.
+import { notIndexed, pageHeaders } from '../../packages/shared/src/headers';
 import { isForLocalOrPreview } from '../../scripts/lib/build-switches.mjs';
 import { appOrigin } from '../../scripts/lib/local-settings.mjs';
 
 // Local runs never call Cloudflare: no lookup of request metadata, no remote bindings.
 process.env.CLOUDFLARE_CF_FETCH_ENABLED ??= 'false';
 
-// One process serves the web app and the Worker on one address, the one in the local settings.
-// State lives beside the Worker's configuration, where the Wrangler commands also keep it.
-const worker = cloudflare({
-  configPath: '../worker/wrangler.jsonc',
-  persistState: { path: '../worker/.wrangler/state' },
-  remoteBindings: false,
+/**
+ * Writes the headers of the app's pages and files into the build, as the `_headers` file that
+ * Cloudflare reads beside them. The Worker is not asked for a page, so it cannot set them itself.
+ */
+const headersOfPages = (headers: Record<string, string>): Plugin => ({
+  name: 'nucleate:headers-of-pages',
+  applyToEnvironment: (environment) => environment.name === 'client',
+  generateBundle() {
+    const lines = Object.entries(headers).map(([name, value]) => `  ${name}: ${value}`);
+    this.emitFile({ type: 'asset', fileName: '_headers', source: `/*\n${lines.join('\n')}\n` });
+  },
 });
 
-export default defineConfig(({ command }) => ({
-  plugins: [react(), tailwindcss(), worker],
+export default defineConfig(({ command, mode }) => {
+  // The Cloudflare environment the app is built for is read once, here, the way Cloudflare's plugin
+  // reads it: from the process, or else from Vite's settings files for this mode. It is then handed
+  // to the plugin through the process, which wins over any file. So the plugin and the build switch
+  // below cannot take a build for two different environments.
+  const { CLOUDFLARE_ENV: cloudflareEnv } = loadEnv(mode, process.cwd(), 'CLOUDFLARE_');
+  if (cloudflareEnv !== undefined) process.env.CLOUDFLARE_ENV = cloudflareEnv;
   // Decided here, when the web app and the Worker are built, and not by the running app: where this
-  // is false, the components page and the Worker's demo routes are not in the build.
-  define: {
-    __LOCAL_OR_PREVIEW__: isForLocalOrPreview({
-      command,
-      cloudflareEnv: process.env.CLOUDFLARE_ENV,
-    }),
-  },
-  server: { port: Number(new URL(appOrigin()).port), strictPort: true },
-}));
+  // is false, the components page, the demo page and the Worker's demo routes are not in the build.
+  const forLocalOrPreview = isForLocalOrPreview({ command, cloudflareEnv });
+  const isLocalApp = command === 'serve' && cloudflareEnv === undefined;
+
+  return {
+    plugins: [
+      react(),
+      tailwindcss(),
+      // One process serves the web app and the Worker on one address, the one in the local settings.
+      // State lives beside the Worker's configuration, where the Wrangler commands also keep it.
+      cloudflare({
+        configPath: '../worker/wrangler.jsonc',
+        persistState: { path: '../worker/.wrangler/state' },
+        remoteBindings: false,
+        // The Worker's configuration names no environment at its top level. The dev server says
+        // `local` here, where no build and so no deploy can pick it up.
+        ...(isLocalApp && { config: { vars: { ENVIRONMENT: 'local' } } }),
+      }),
+      headersOfPages(forLocalOrPreview ? { ...pageHeaders, ...notIndexed } : pageHeaders),
+    ],
+    define: { __LOCAL_OR_PREVIEW__: forLocalOrPreview },
+    server: { port: Number(new URL(appOrigin()).port), strictPort: true },
+  };
+});

@@ -1,0 +1,41 @@
+import { expect, test } from 'vitest';
+import { refusalToDeployToPreview } from './builds.mjs';
+
+/** What a build for the preview writes down about itself. */
+const forPreview = {
+  name: 'nucleate-app-preview',
+  targetEnvironment: 'preview',
+  vars: { ENVIRONMENT: 'preview' },
+  routes: [{ pattern: 'dk.nucleate.app', custom_domain: true }],
+  workers_dev: false,
+  d1_databases: [{ database_name: 'nucleate-directory-preview' }],
+};
+/** @type {import('./builds.mjs').BuiltConfig} */
+const forNoEnvironment = { ...forPreview };
+delete forNoEnvironment.targetEnvironment;
+
+test('a build for the preview may be deployed to the preview', () => {
+  expect(refusalToDeployToPreview(forPreview)).toBeUndefined();
+});
+
+test.each([
+  ['made for no named environment', forNoEnvironment, 'built for no named environment'],
+  ['made for production', { ...forPreview, targetEnvironment: 'production' }, '"production"'],
+  ['that calls itself local', { ...forPreview, vars: { ENVIRONMENT: 'local' } }, '"local"'],
+  ['that says no environment', { ...forPreview, vars: {} }, 'undefined'],
+  ['with another Worker’s name', { ...forPreview, name: 'nucleate-app' }, '"nucleate-app"'],
+  ['with no address', { ...forPreview, routes: [] }, 'no address of its own'],
+  [
+    'with a second address',
+    { ...forPreview, routes: [...forPreview.routes, { pattern: 'nucleate.app' }] },
+    'dk.nucleate.app, nucleate.app',
+  ],
+  ['with a workers.dev address', { ...forPreview, workers_dev: true }, 'workers.dev'],
+  [
+    'with a database that is not the preview’s own',
+    { ...forPreview, d1_databases: [{ database_name: 'nucleate-directory' }] },
+    '"nucleate-directory" is not the preview’s own',
+  ],
+])('a build %s is refused', (_, config, why) => {
+  expect(refusalToDeployToPreview(config)).toContain(why);
+});

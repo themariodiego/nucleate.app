@@ -1,3 +1,4 @@
+import { DemoLink } from './demo-door/demo-link';
 import { text } from './text';
 import { Button } from './ui/button';
 import { Centred } from './ui/centred';
@@ -62,6 +63,8 @@ export function SignInScreen({ waiting = false }: { waiting?: boolean }) {
         <Words />
         <Field label={text.signIn.email} type="email" name="email" autoComplete="email" />
         <Button type="submit">{text.signIn.send}</Button>
+        {/* Until sign-in links exist, the demo page is the way in. Not in a production build. */}
+        {__LOCAL_OR_PREVIEW__ && <DemoLink />}
       </form>
     </Centred>
   );

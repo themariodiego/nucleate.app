@@ -12,7 +12,8 @@ const sessionRows = async () =>
 
 /** Signs a demo person in through the demo door. `headers` is what a browser would send back. */
 async function signIn(person: string) {
-  const door = await ask(`/api/demo/session/${person}`, { method: 'POST', headers: seedToken });
+  const ownPage = { Origin: 'https://nucleate.test' };
+  const door = await ask(`/api/demo/session/${person}`, { method: 'POST', headers: ownPage });
   expect(door.status).toBe(204);
   const [setCookie = ''] = door.headers.getSetCookie();
   const [pair = ''] = setCookie.split(';');
@@ -174,4 +175,25 @@ it('keeps a demo person signed in through a reset of the demo data', async () =>
   expect((await ask('/api/demo/reset', { method: 'POST', headers: seedToken })).status).toBe(204);
   const me = meSchema.parse(await (await ask('/api/c/beta/me', { headers })).json());
   expect(me.member).toEqual({ name: 'Bo Sample', role: 'member' });
+});
+
+it('sends every answer of the API, a refusal too, with headers that keep it uncached and unframed', async () => {
+  const { headers: signedIn } = await signIn('alpha.lead');
+  const answers = [
+    await ask('/api/health'),
+    await ask('/api/session'),
+    await ask('/api/session', { headers: signedIn }),
+    await ask('/api/no-such-route'),
+    await ask('/api/demo/reset', { method: 'POST' }),
+  ];
+
+  expect(answers.map(({ status }) => status)).toEqual([200, 401, 200, 404, 401]);
+  for (const { headers, url } of answers) {
+    expect(headers.get('Cache-Control'), url).toBe('no-store');
+    expect(headers.get('X-Content-Type-Options'), url).toBe('nosniff');
+    expect(headers.get('Content-Security-Policy'), url).toContain("default-src 'none'");
+    expect(headers.get('Strict-Transport-Security'), url).toBe('max-age=31536000');
+    // The tests run the build the local app and the preview get: no search engine keeps it.
+    expect(headers.get('X-Robots-Tag'), url).toContain('noindex');
+  }
 });

@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+export { apiHeaders, notIndexed, pageHeaders } from './headers';
+
 /** The roles a person can hold in a chapter. */
 export const roles = ['lead', 'coordinator', 'member'] as const;
 
@@ -22,3 +24,9 @@ export type Session = z.infer<typeof sessionSchema>;
 /** Who the signed-in person is in one chapter, from that chapter's store. */
 export const meSchema = z.object({ chapter: chapterSchema, member: memberSchema });
 export type Me = z.infer<typeof meSchema>;
+
+/** The people of the demo data, chapter by chapter, as the demo page offers them. Each has the name they are signed in by, such as `alpha.lead`. */
+export const demoPeopleSchema = z.array(
+  chapterSchema.extend({ people: z.array(memberSchema.extend({ person: z.string() })) }),
+);
+export type DemoPeople = z.infer<typeof demoPeopleSchema>;
