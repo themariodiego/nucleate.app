@@ -156,6 +156,13 @@ export const test = captioned(
       // not part of what is tested: it has time of its own, and takes none of the test's.
       { scope: 'test', timeout: 300_000 },
     ],
+    // A test gets its page when the page is being filmed, so the film has all the test does, and
+    // the test's first visit cannot come while filming starts: the browser refuses to start
+    // filming a page that is between two documents (`Film.start`).
+    page: async ({ page }, use) => {
+      await films.get(page);
+      await use(page);
+    },
     as: async ({ context }, use) => {
       await use((person) => signInAs(context, person));
     },
