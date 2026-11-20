@@ -5,8 +5,8 @@ The orchestrator keeps this page true. It is the first thing a new session reads
 **Updated:** 2026-11-20 by the orchestrator
 **Phase:** 1, Epic 1. Phase 0 is done: the plan is `docs/PLAN.md` and the product owner said go.
 **Current epic:** 1 Foundations, on `epic/1-foundations`
-**Current story:** NA-15 (story 1.3), In QA for the second time. Approved on the third review. It has used both returns: if QA fails it again, it stops for a person. Then NA-16, NA-17, NA-18 in that order
-**Waiting for acceptance:** NA-13 (story 1.1) and NA-14 (story 1.2). Their videos went to the product owner as MP4, with three pictures of the components page. They are accepted with the epic's pull request, [themariodiego/nucleate.app#1](https://github.com/themariodiego/nucleate.app/pull/1)
+**Current story:** NA-16 (story 1.4), with a builder. Then NA-17, NA-18 in that order
+**Waiting for acceptance:** NA-13, NA-14 and NA-15 (stories 1.1 to 1.3). Their videos went to the product owner as MP4. The videos of 1.1 and 1.2 were made before captions were sized for a phone; the gallery of story 1.5 records them anew. They are accepted with the epic's pull request, [themariodiego/nucleate.app#1](https://github.com/themariodiego/nucleate.app/pull/1)
 
 ## Needs a human
 
@@ -24,7 +24,7 @@ Things only a person can do. Newest first. Remove a line when it is done.
 - Linux, 4 processors, 16 GB of memory. Node 22.23, pnpm 10.28, git 2.43.
 - Playwright 1.63 with Chromium only. `PLAYWRIGHT_BROWSERS_PATH` is already set. Never run Playwright's install command here.
 - ffmpeg with H.264 and VP9, and ffprobe, are installed. `pnpm e2e` needs them since story 1.3. Arial is not: Liberation Sans stands in.
-- GitHub is reached through the session's GitHub tools. The `gh` command has no sign-in.
+- GitHub is reached through the session's GitHub tools. The `gh` command has no sign-in. Code on this machine can also read GitHub's API for this repository (a plain GET to `api.github.com`, or `gh api`): the proxy adds the session's sign-in. Writing goes through the tools.
 - Cloudflare: `nucleate.app` is on Cloudflare's nameservers since 19 November 2026. `nucleate.app` and `link-dk.nucleate.app` still point to the link hub on Vercel, DNS only. `dk.nucleate.app` has no record and waits for the preview. The API token was checked on 19 November 2026 and reaches Workers, D1, Pages, KV, R2 and the zone. It is a network secret of the `nucleate-app` environment for `api.cloudflare.com`: the proxy adds it to requests, no variable holds it, and a tool that insists on one gets a placeholder. It is an account token, so it is verified under the account, not under the user. The account already holds one R2 bucket that is not ours: leave it alone.
 
 ## Log
@@ -33,6 +33,7 @@ One line per story or event, newest first: date, key, what happened, rounds, sen
 
 | Date | Key | What happened | Rounds | Send-backs |
 | --- | --- | --- | --- | --- |
+| 2026-11-20 | NA-15 | QA, second round: all four criteria pass, read at a phone's width. In Acceptance. Merged into the epic branch, videos sent | 8 in all | 2 in all |
 | 2026-11-20 | NA-15 | Third review: approved, no must-fix. The orchestrator ran every check green, one whole recording (14 of 14) and the failed criterion's recording ten times running. In QA | | |
 | 2026-11-20 | NA-15 | Fix pass by a fresh builder. Cause: the browser refuses to start filming a page that is between two documents, Playwright drops the refusal, and the film never got a picture; about once in a hundred tests. A test now gets its page only once it is being filmed, and recordings play one test at a time. In Review | 1 | 2 |
 | 2026-11-20 | NA-15 | QA: criteria 1, 2 and 4 pass, read at a phone's width. Criterion 3 fails with no video: the catch-up in the recording support timed out after five seconds on a results page. Returned | | 2 |
