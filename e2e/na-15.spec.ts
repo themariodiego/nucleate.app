@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
 import { expect, type Page, type Route } from '@playwright/test';
 import type { JSONReport } from '@playwright/test/reporter';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
@@ -14,6 +15,7 @@ import {
   test,
   type DemoPerson,
 } from './support/evidence';
+import { Film } from './support/film';
 import { misfits } from './support/measure';
 import { smoke } from './support/smoke';
 import { captionLettersOf, frameOf, probe, scenesOf } from './support/video';
@@ -441,6 +443,48 @@ test('An evidence page is a page of its own: what the screen before it had under
   await page.clock.runFor(2000);
 
   await expect(page.getByRole('heading', { name: 'An evidence page, opened' })).toBeVisible();
+});
+
+// The test under this one is run by the one after it, as a recording. In a fast run it proves
+// nothing: there the trace takes pictures too, the browser is already handing them over when a film
+// asks for them, and it refuses nothing.
+const setOff = 'A page is filmed though it was on its way to another document when filming started';
+test(setOff, async ({ browser }, testInfo) => {
+  // The browser refuses to start handing over pictures of a page that is between two documents,
+  // and nobody is told: the film then never gets a picture, whatever the page goes on to show.
+  // (The recording of criterion 3 opens an evidence page as its first act, and once had no video.)
+  // A page is between two documents for a few milliseconds, and which ones depends on the machine:
+  // so this films several pages, each a little later after it set off. On this machine three in
+  // four of those filmed after 2, 3 and 5 ms were refused. The pages are in a context of the
+  // test's own, which a recording does not film: these films are the only ones.
+  const context = await browser.newContext({ viewport: frame });
+  for (const [at, later] of [1, 2, 3, 4, 5, 6, 8].entries()) {
+    await test.step(`Filming starts ${later} ms after the page set off`, async () => {
+      const page = await context.newPage();
+      const arrived = page.goto('about:blank');
+      await wait(later);
+      const film = await Film.start(page, testInfo.outputPath(`film-${at}`));
+      await arrived;
+      await page.setContent('<h1>A page that stands still from here on</h1>');
+      const pictures = async () => {
+        await page.screenshot(); // makes the browser draw the page again, as a rest does
+        return film.taken.length;
+      };
+      await expect.poll(pictures, 'Pictures the film has of the page').toBeGreaterThan(0);
+    });
+  }
+  await context.close();
+});
+
+test('A recording films a page that was between two documents when filming started', async ({
+  page,
+}, testInfo) => {
+  await openEvidencePage(page, 'Filming a page that is on its way to another document');
+  const which = ['e2e/na-15.spec.ts', '--grep', setOff];
+  const tests = await runTests(page, 'e2e:evidence', testInfo.outputPath('set-off'), ...which);
+  expect(tests.map(({ title, project, status }) => ({ title, project, status }))).toEqual([
+    { title: setOff, project: 'evidence', status: 'passed' },
+  ]);
 });
 
 // The three tests under this are filmed by the one after them, which reads their videos. They come

@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { constants, setPriority } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import type { Page } from '@playwright/test';
 import { frame } from '../../scripts/lib/screens.mjs';
@@ -65,17 +66,57 @@ export class Film {
     this.#folder = folder;
   }
 
-  /** Starts filming a page. The pictures are kept in `folder` until the film is cut. */
+  /**
+   * Starts filming a page, and answers when the film has its first picture. The pictures are kept
+   * in `folder` until the film is cut.
+   */
   static async start(page: Page, folder: string): Promise<Film> {
     await mkdir(folder, { recursive: true });
     const film = new Film(page, folder);
-    await page.screencast.start({
-      size: frame,
-      onFrame: ({ data, timestamp, viewportWidth, viewportHeight }) => {
-        film.#take(data, timestamp, { width: viewportWidth, height: viewportHeight });
-      },
-    });
+    await film.#roll();
     return film;
+  }
+
+  /**
+   * Asks the browser for its pictures of the page until the first one is here.
+   *
+   * Being told that the pictures have started is not enough. The browser refuses to start them
+   * while the page is between two documents, on its way to an address. Playwright does not pass
+   * the refusal on, and then no picture ever comes, whatever the page goes on to show (NA-15: a
+   * test that opened an evidence page as its first act was now and then not filmed at all, and
+   * failed at its first rest). A start that the browser took sends a picture of the page as it
+   * stands within a fiftieth of a second. So a start that has sent none in many times that long
+   * is ended and made again, with more patience each time in case it was the machine that was
+   * slow: a start that is ended before its first picture has lost nothing.
+   */
+  async #roll(): Promise<void> {
+    const patience = [250, 500, 1000, 2000, 4000, 8000];
+    for (const milliseconds of patience) {
+      if (await this.#ask(milliseconds)) return;
+      // A page that was closed meanwhile has no pictures to give: its film stays empty.
+      if (this.#page.isClosed()) return;
+      await this.#page.screencast.stop();
+    }
+    throw new Error(
+      `The browser handed this film no picture of its page, though it was asked ${patience.length} ` +
+        `times in ${Math.round(patience.reduce((sum, each) => sum + each) / 1000)} seconds.`,
+    );
+  }
+
+  /** Asks the browser for its pictures once, and says whether one came within `patience` milliseconds. */
+  #ask(patience: number): Promise<boolean> {
+    return new Promise((resolve, reject) => {
+      this.#page.screencast
+        .start({
+          size: frame,
+          onFrame: ({ data, timestamp, viewportWidth, viewportHeight }) => {
+            resolve(true);
+            this.#take(data, timestamp, { width: viewportWidth, height: viewportHeight });
+          },
+        })
+        .then(() => wait(patience, false, { ref: false }))
+        .then(resolve, reject);
+    });
   }
 
   #take(data: Buffer, at: number, window: { width: number; height: number }): void {
