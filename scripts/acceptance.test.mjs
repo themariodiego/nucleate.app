@@ -25,8 +25,12 @@ const repository = 'https://github.example/demo/nucleate.app';
 const report = () => join(demo.home, 'said.md');
 const told = () => readFileSync(report(), 'utf8');
 
-/** Runs the step GitHub runs, told what happened. @param {Record<string, string>} happened */
-function acceptance(happened) {
+/**
+ * Runs the step GitHub runs, told what happened.
+ * @param {Record<string, string>} happened
+ * @param {string} [checkout] the checkout it runs in, where that is not the demo's own
+ */
+function acceptance(happened, checkout = demo.checkout) {
   const env = {
     PATH: process.env.PATH ?? '',
     ACCEPTANCE_MAIN: 'main',
@@ -35,7 +39,7 @@ function acceptance(happened) {
     ...happened,
   };
   return spawnSync('node', ['scripts/acceptance.mjs'], {
-    cwd: demo.checkout,
+    cwd: checkout,
     env,
     encoding: 'utf8',
   });
@@ -98,6 +102,25 @@ function mergeIntoMain(/** @type {string} */ branch) {
   execFileSync('git', ['clone', '--quiet', demo.origin, clone]);
   git('merge', '--quiet', '--no-ff', '-m', `Merge ${branch}`, `origin/${branch}`);
   git('push', '--quiet', 'origin', 'main');
+}
+
+/**
+ * A checkout as GitHub's own action makes one for a job: the newest commit of `main` and nothing
+ * before it. Each run of a job starts from a new one.
+ * @param {string} name
+ */
+function oneCommitCheckout(name) {
+  const clone = join(demo.home, name);
+  // Git cuts a clone's history only when it is asked over a transport, which a bare path is not.
+  const from = `file://${demo.origin}`;
+  execFileSync('git', ['clone', '--quiet', '--depth', '1', '--branch', 'main', from, clone]);
+  execFileSync('git', ['config', 'commit.gpgsign', 'false'], { cwd: clone });
+  const said = (/** @type {string[]} */ ...args) =>
+    execFileSync('git', args, { cwd: clone, encoding: 'utf8' }).trim();
+  // The test is of a checkout that knows one commit: it says so itself before it is used.
+  expect(said('rev-parse', '--is-shallow-repository')).toBe('true');
+  expect(said('rev-list', '--count', 'HEAD')).toBe('1');
+  return clone;
 }
 
 /** Something else reaches a branch of the stand-in: a commit that does not touch the board. */
@@ -202,6 +225,37 @@ describe('a merge of an epic’s pull request', () => {
     expect(told()).toBe('No story of Epic 1 waits for acceptance. Nothing changed.');
     expect(tipOf('main')).toBe(main);
     expect(columns('main')).toEqual({ ...untouched, 'NA-3': 'Done', 'NA-4': 'Done' });
+  });
+
+  test('from a checkout that holds one commit, as GitHub’s action makes it, writes its branch whole; run again from another, it finds the branch waiting', () => {
+    // `main` has a history, as the real one has: the checkout gets its newest commit alone.
+    moveOn('main');
+    const main = tipOf('main');
+
+    const ran = acceptance(merged, oneCommitCheckout('first-run'));
+
+    expect(ran.status, ran.stderr).toBe(0);
+    expect(tipOf('main')).toBe(main);
+    expect(onGitHub('rev-parse', 'accept/epic-1^')).toBe(main);
+    expect(columns('accept/epic-1')).toEqual({ ...untouched, 'NA-3': 'Done', 'NA-4': 'Done' });
+    expect(onGitHub('diff', '--name-only', 'main', 'accept/epic-1').split('\n')).toEqual([
+      'docs/tracker/board.json',
+      'docs/tracker/board.md',
+    ]);
+    // What GitHub holds is whole: the branch with all of `main` under it, and nothing cut short.
+    expect(onGitHub('rev-list', '--count', 'accept/epic-1')).toBe('3');
+    expect(onGitHub('rev-parse', '--is-shallow-repository')).toBe('false');
+    expect(told().split('\n')[0]).toBe(
+      '**Two presses are left: the board’s change is not on `main` yet.**',
+    );
+
+    // A job that is run again starts from a new checkout, which knows nothing of the first.
+    const waiting = tipOf('accept/epic-1');
+    const again = acceptance(merged, oneCommitCheckout('second-run'));
+
+    expect(again.status, again.stderr).toBe(0);
+    expect(tipOf('accept/epic-1')).toBe(waiting);
+    expect(told()).toContain('The board’s change already waits on the branch accept/epic-1');
   });
 
   test('run again after `main` has moved on, builds its branch anew on the newest `main`', () => {
