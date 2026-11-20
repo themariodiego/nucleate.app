@@ -443,12 +443,12 @@
       "story": "1.3",
       "title": "Prove a criterion in a real browser",
       "parent": "NA-1",
-      "status": "In Review",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-1-stories.md#story-13-prove-a-criterion-in-a-real-browser",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-20T01:33",
-      "updates": 8,
+      "updated": "2026-11-20T02:05",
+      "updates": 9,
       "comments": [
         {
           "at": "2026-11-19T21:43",
@@ -497,6 +497,12 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-20T02:05",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Second review: approve. No must-fix from the code reviewer or the design reviewer. The must-fix of the first review is fixed at the root: captions are drawn for the 1280 by 720 frame after the test, so the size of the filmed window cannot reach them; the design reviewer measured 41 pixels over windows of 360 to 1440 and read every criterion video of the three stories at a phone width. Items 2 to 19 are taken. No assertion of the older stories was weakened, and the session changed only where it was meant to. Checks on head 392e8d7: doctor, typecheck, lint, 51 unit tests, 33 browser tests, bundle 101.1 KB of 180 KB, all green; the story spec three more times, 12 of 12 each. Ten should-fix items are carried to stories 1.4, 1.5 and 2.1. Full review: docs/reviews/na-15-review.md"
         }
       ]
     },
