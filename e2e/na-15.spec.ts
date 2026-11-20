@@ -499,10 +499,13 @@ const filmed = test.extend<{ signedOutIn: (width: number) => Promise<void> }>({
   },
 });
 const twoWindows = 'The sign-in screen in a narrow window and in a wide one';
-filmed(twoWindows, async ({ signedOutIn }) => {
+filmed(twoWindows, async ({ signedOutIn }, testInfo) => {
+  const time = testInfo.timeout;
   for (const width of [360, 1280]) {
     await filmed.step(`Signed out, in a window ${width} pixels wide`, () => signedOutIn(width));
   }
+  // A rest is the viewer's time, and a recording adds it to the time the test has.
+  testInfo.annotations.push({ type: 'time added', description: `${testInfo.timeout - time}` });
 });
 const noStep = 'The sign-in screen, in a test with no step';
 filmed(noStep, async ({ page, signedOutIn }) => {
@@ -539,9 +542,22 @@ test('A caption is as tall in the video of a narrow window as of a wide one, tal
         ({ attachments }) => attachments.find(({ name }) => name === 'video')?.path,
       );
       if (!windows || !wordless || !inStep) throw new Error('The run did not save three videos.');
-      return { windows, wordless, inStep };
+      const added = tests[0]?.annotations.find(({ type }) => type === 'time added')?.description;
+      return { windows, wordless, inStep, added: Number(added) };
     });
   const video = videos.windows;
+
+  await test.step('The rests were the viewer’s time: the test that rested twice had four seconds or more added to its own', async () => {
+    // A test may take in a recording what it may take in a fast run. Its rests come on top.
+    expect(videos.added, 'Milliseconds added to the time the test had').toBeGreaterThanOrEqual(
+      2 * 2000,
+    );
+    await show(
+      page,
+      'Milliseconds of rest added to the time the first test had',
+      `${videos.added}`,
+    );
+  });
 
   await test.step('Read from the frames of the video, the letters of both captions are the same height: 40 pixels or more', async () => {
     const scenes = await scenesOf(video);

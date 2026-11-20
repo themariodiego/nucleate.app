@@ -51,12 +51,34 @@ async function rest(page: Page, pause: number): Promise<void> {
   if (film.showing) rested.set(film, { picture: film.showing, said: film.said });
 }
 
+/**
+ * A rest inside a test, which is the viewer's time and not the test's.
+ *
+ * A test may take in a recording what it may take in a fast run, whatever timeout it has and
+ * wherever that was set. So the time a rest takes, the catch-up with it, is added to the test's
+ * timeout: the pause before the rest begins, so that the test cannot run out of time while it
+ * rests, and what the rest took beyond the pause when it is over. A fixture that has a timeout of
+ * its own rests with `rest`, on that: Playwright sets the timeout of whatever is running.
+ */
+async function restInTest(page: Page, pause: number): Promise<void> {
+  if (!films.has(page)) return;
+  const running = base.info();
+  if (running.timeout === 0) return rest(page, pause); // no timeout to add to
+  const from = Date.now();
+  running.setTimeout(running.timeout + pause);
+  try {
+    await rest(page, pause);
+  } finally {
+    running.setTimeout(running.timeout - pause + (Date.now() - from));
+  }
+}
+
 /** How long a recording keeps on screen what a viewer must read, in milliseconds. */
 const holdTime = 3000;
 
 /** In the recording, keeps what was just shown on screen long enough to read. */
 export async function hold(page: Page): Promise<void> {
-  await rest(page, holdTime);
+  await restInTest(page, holdTime);
 }
 
 /**
@@ -67,7 +89,7 @@ export async function hold(page: Page): Promise<void> {
  */
 export async function caption(page: Page, words: string, edge?: Edge): Promise<void> {
   (await films.get(page))?.say(words, edge);
-  await rest(page, readingTime(words, holdTime));
+  await restInTest(page, readingTime(words, holdTime));
 }
 
 /**
@@ -76,7 +98,7 @@ export async function caption(page: Page, words: string, edge?: Edge): Promise<v
  */
 export async function captionBriefly(page: Page, words: string, edge?: Edge): Promise<void> {
   (await films.get(page))?.say(words, edge);
-  await rest(page, readingTime(words, 1200));
+  await restInTest(page, readingTime(words, 1200));
 }
 
 /**
@@ -97,7 +119,7 @@ function captioned<Test extends Pick<typeof base, 'step' | 'extend'>>(test: Test
       async (info) => {
         for (const film of films.values()) (await film).say(title);
         const result = await body(info);
-        for (const page of films.keys()) await rest(page, readingTime(title, 2000));
+        for (const page of films.keys()) await restInTest(page, readingTime(title, 2000));
         return result;
       },
       options,
@@ -136,7 +158,10 @@ export const test = captioned(
           });
         }
         await use(context);
-        if (testInfo.status === 'passed') for (const page of films.keys()) await hold(page);
+        // The last rest and the cutting are on this fixture's time, not on the test's.
+        if (testInfo.status === 'passed') {
+          for (const page of films.keys()) await rest(page, holdTime);
+        }
         const card = {
           story: basename(testInfo.file, '.spec.ts').toUpperCase(),
           criterion: testInfo.title,
