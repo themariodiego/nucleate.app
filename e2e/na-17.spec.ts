@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
-import { expect, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { apiHeaders, notIndexed, pageHeaders } from '@nucleate/shared';
 import { copyWithDemoBoard, demoCheckout } from '../scripts/lib/demo-board.mjs';
 import { readerUntil } from '../scripts/lib/failed-run.mjs';
@@ -399,25 +399,21 @@ test('The demo page says what went wrong in words that fit it', async ({ page, c
   await test.step('The server fails: it says so, and that trying again may help', async () => {
     await page.route(door, (route) => route.fulfill({ status: 500 }));
     await press();
-    await expect(
-      page.getByText('The server did not answer as it should. Try again.'),
-    ).toBeVisible();
+    await expect(page.getByText('The server failed. Try again.')).toBeVisible();
     await page.unroute(door);
   });
 
   await test.step('The person is not in the demo data: it says that, not that something broke', async () => {
     await page.route(door, (route) => route.fulfill({ status: 404 }));
     await press();
-    await expect(
-      page.getByText('This person is not in the demo data right now. Load the page again.'),
-    ).toBeVisible();
+    await expect(page.getByText('Not in the demo data. Reload.')).toBeVisible();
     await page.unroute(door);
   });
 
   await test.step('The browser is offline: it says to connect first', async () => {
     await context.setOffline(true);
     await press();
-    await expect(page.getByText('You are offline. Connect, then try again.')).toBeVisible();
+    await expect(page.getByText('Offline. Connect, then try again.')).toBeVisible();
     await context.setOffline(false);
   });
 
@@ -426,6 +422,84 @@ test('The demo page says what went wrong in words that fit it', async ({ page, c
     await expect(page).toHaveURL('/alpha/home');
   });
 });
+
+/**
+ * How wide a sentence of the page would be drawn in full, against the room its own box gives it. A
+ * toast is one line and cuts what does not fit, so a sentence that needs more than it has ends in
+ * "…" and loses its last words: the next step.
+ */
+function roomFor(sentence: Locator): Promise<{ needs: number; has: number }> {
+  return sentence.evaluate((line) => {
+    // A box that cuts its words says so in whole pixels.
+    if (line.scrollWidth > line.clientWidth) {
+      return { needs: line.scrollWidth, has: line.clientWidth };
+    }
+    // One that looks whole is measured again to a hundredth, the words against their box: a
+    // sentence a fraction of a pixel too long is cut as well.
+    const words = document.createRange();
+    words.selectNodeContents(line);
+    const hundredths = (pixels: number) => Math.round(pixels * 100) / 100;
+    return {
+      needs: hundredths(words.getBoundingClientRect().width),
+      has: hundredths(line.getBoundingClientRect().width),
+    };
+  });
+}
+
+// The words of a failure are the only place its next step is said, and they stay four seconds. So
+// each is measured where a line is shortest: on phones from 320 wide, the narrowest in use, to 430.
+test(
+  'The demo page’s failure toasts show every word on a phone, the next step included',
+  { tag: '@phone' },
+  async ({ page, context }) => {
+    const door = '**/api/demo/session/**';
+    const press = () => page.getByRole('button', { name: 'Asta Example, lead' }).click();
+    // How each failure is brought about, and how it is ended once its words are on the page.
+    const failures: {
+      sentence: string;
+      begin: () => Promise<unknown>;
+      end: () => Promise<unknown>;
+    }[] = [
+      {
+        sentence: 'The server failed. Try again.',
+        begin: () => page.route(door, (route) => route.fulfill({ status: 500 })),
+        end: () => page.unroute(door),
+      },
+      {
+        sentence: 'Not in the demo data. Reload.',
+        begin: () => page.route(door, (route) => route.fulfill({ status: 404 })),
+        end: () => page.unroute(door),
+      },
+      {
+        sentence: 'Offline. Connect, then try again.',
+        begin: () => context.setOffline(true),
+        end: () => context.setOffline(false),
+      },
+    ];
+    await page.goto('/demo');
+    await expect(page.getByRole('heading', { name: 'Alpha' })).toBeVisible();
+
+    for (const width of [320, 360, 390, 430]) {
+      await test.step(`${width} wide: each of the three failures is said whole, to its last word`, async () => {
+        await page.setViewportSize({ width, height: phone.viewport.height });
+        for (const { sentence, begin, end } of failures) {
+          await begin();
+          await press();
+          const said = page.getByRole('status').getByText(sentence, { exact: true });
+          await expect(said).toBeVisible();
+          await end();
+          const { needs, has } = await roomFor(said);
+          expect(
+            needs,
+            `At ${width} wide “${sentence}” needs ${needs} pixels and has ${has}: it is cut off.`,
+          ).toBeLessThanOrEqual(has);
+          // And the pill itself is all in the window.
+          expect(await misfits(page)).toEqual([]);
+        }
+      });
+    }
+  },
+);
 
 /** Asks an app as a stranger would, and keeps each answer's status for the evidence page. */
 function strangerAt(request: APIRequestContext, app: string) {

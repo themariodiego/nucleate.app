@@ -9,8 +9,10 @@ export const words = {
   intro:
     'This is a preview. It holds two invented chapters and nothing real, and starts afresh with each new version. Choose who to be.',
   person: (name: string, role: string) => `${name}, ${role}`,
-  // Why a press did not sign anyone in, and what to do: each in words that fit it.
-  offline: 'You are offline. Connect, then try again.',
-  noSuchPerson: 'This person is not in the demo data right now. Load the page again.',
-  failed: 'The server did not answer as it should. Try again.',
+  // Why a press did not sign anyone in, and what to do: each in words that fit it. They are said
+  // in a toast, which is one line and cuts what does not fit: on a phone 320 wide that line holds
+  // 240 pixels, about thirty letters. e2e/na-17.spec.ts measures each of them there.
+  offline: 'Offline. Connect, then try again.',
+  noSuchPerson: 'Not in the demo data. Reload.',
+  failed: 'The server failed. Try again.',
 } as const;
