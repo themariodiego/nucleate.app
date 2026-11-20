@@ -39,9 +39,9 @@ async function runTests(
   const report = JSON.parse(await readFile(join(output, 'results.json'), 'utf8')) as JSONReport;
   return report.suites
     .flatMap((file) => file.specs)
-    .flatMap((spec) => spec.tests)
-    .flatMap(({ projectName, results }) =>
-      results.slice(0, 1).map((result) => ({ project: projectName, ...result })),
+    .flatMap(({ title, tests }) => tests.map((test) => ({ title, ...test })))
+    .flatMap(({ title, projectName, results }) =>
+      results.slice(0, 1).map((result) => ({ title, project: projectName, ...result })),
     );
 }
 const runSmoke = (page: Page, script: 'e2e' | 'e2e:evidence', output: string) =>
@@ -56,8 +56,9 @@ test('AC1: pnpm e2e runs the smoke test quickly, and pnpm e2e:evidence plays it 
     const tests = await runSmoke(page, 'e2e', testInfo.outputPath('fast'));
     const quick = tests.find(({ project }) => project === 'verify');
     expect(quick?.status).toBe('passed');
-    expect(quick?.duration, 'Milliseconds the smoke test took').toBeLessThan(10_000);
-    return quick?.duration ?? 0;
+    const filmed = quick?.attachments.filter(({ name }) => name === 'video');
+    expect(filmed, 'A fast run films nothing').toEqual([]);
+    return (quick?.duration ?? 0) / 1000;
   });
 
   const played =
@@ -66,31 +67,42 @@ test('AC1: pnpm e2e runs the smoke test quickly, and pnpm e2e:evidence plays it 
       expect(recorded).toMatchObject({ project: 'evidence', status: 'passed' });
       const video = recorded?.attachments.find(({ name }) => name === 'video')?.path;
       if (!recorded?.steps || !video) throw new Error('The run saved no video, or no steps.');
-      return { video, steps: recorded.steps };
+      return { video, title: recorded.title, steps: recorded.steps };
     });
 
-  await test.step('The video is 1280 by 720, and several times as long as the fast run', async () => {
+  await test.step('The video is 1280 by 720, and longer than the fast run by a rest on every step', async () => {
     const { width, height, seconds } = await probe(played.video);
     expect({ width, height }).toEqual({ width: 1280, height: 720 });
-    expect(seconds * 1000, 'Milliseconds of video').toBeGreaterThan(3 * fast);
+    // Human pace is what a recording adds: three seconds or more of title card, and two or more on
+    // each step. A busy machine slows both runs alike, so they are compared by that difference,
+    // and not by how many times longer one is, or by a number of seconds the fast one must beat.
+    const rests = 3 + 2 * played.steps.length;
+    expect(seconds - fast, 'Seconds the video is longer than the fast run took').toBeGreaterThan(
+      rests,
+    );
     await show(
       page,
       'The video file, read with ffprobe',
-      `${width} by ${height} pixels, ${seconds.toFixed(1)} seconds long.\n` +
-        `The fast run of the same test took ${(fast / 1000).toFixed(1)} seconds.`,
+      `${width} by ${height} pixels\n${seconds.toFixed(1)} seconds long\n` +
+        `The fast run took ${fast.toFixed(1)} seconds`,
     );
   });
 
   await test.step('It opens on a title card, and every step has a caption that stays long enough to read', async () => {
     expect(played.steps.length, 'Steps of the smoke test').toBeGreaterThan(2);
-    const names = ['the title card', ...played.steps.map(({ title }) => `the caption “${title}”`)];
+    const names = ['the title card', ...played.steps.map(({ title }) => `“${title}”`)];
     // Read from the frames of the video file, not from what the run says it showed.
     const scenes = await scenesOf(played.video);
     expect(scenes.map(({ shows }) => shows)).toEqual([
       'title card',
       ...played.steps.map(() => 'caption'),
     ]);
-    expect(scenes[0]?.from, 'Seconds before the title card').toBeLessThan(1);
+    expect(scenes[0]?.from, 'Seconds before the title card').toBe(0);
+    // A viewer reads about sixteen letters a second: the card stays that long, three to six seconds.
+    const toRead = Math.min(6, Math.max(3, 0.06 * `SMOKE ${played.title}`.length));
+    expect(scenes[0]?.seconds, 'Seconds the title card stays').toBeGreaterThanOrEqual(
+      toRead - 0.25,
+    );
     const said = scenes.reduce((sum, { seconds }) => sum + seconds, 0);
     const { seconds: whole } = await probe(played.video);
     expect(said / whole, 'The share of the video with a title or a caption on it').toBeGreaterThan(
@@ -99,7 +111,7 @@ test('AC1: pnpm e2e runs the smoke test quickly, and pnpm e2e:evidence plays it 
     for (const [at, { from, seconds }] of scenes.entries()) {
       expect(seconds, `Seconds on screen: ${names[at]}`).toBeGreaterThanOrEqual(2);
       const frame = await frameOf(played.video, from + 1);
-      await showPicture(page, `A frame of the video, ${from + 1} seconds in: ${names[at]}`, frame);
+      await showPicture(page, `${from + 1} seconds in: ${names[at]}`, frame);
     }
   });
 
@@ -396,37 +408,48 @@ test('pnpm look saves a picture of a screen at phone and at desktop size, signed
   });
 });
 
-// Filmed by the test under it, which reads the size of these two captions from the video.
-const twoWindows = 'The sign-in screen in a narrow window and in a wide one';
-test(twoWindows, async ({ page }) => {
-  for (const width of [360, 1280]) {
-    await test.step(`Signed out, in a window ${width} pixels wide`, async () => {
+// The two tests under this are filmed by the one after them, which reads their videos. They come
+// from a `test` with a fixture of its own, as a later story's spec will: the captions and the pace
+// have to come with it.
+const filmed = test.extend<{ signedOutIn: (width: number) => Promise<void> }>({
+  signedOutIn: async ({ page }, use) => {
+    await use(async (width) => {
       await page.setViewportSize({ width, height: 720 });
       await page.goto('/');
       await expect(page.getByRole('heading', { name: 'Sign in to your chapter' })).toBeVisible();
     });
+  },
+});
+const twoWindows = 'The sign-in screen in a narrow window and in a wide one';
+filmed(twoWindows, async ({ signedOutIn }) => {
+  for (const width of [360, 1280]) {
+    await filmed.step(`Signed out, in a window ${width} pixels wide`, () => signedOutIn(width));
   }
 });
+const noStep = 'The sign-in screen, in a test with no step';
+filmed(noStep, async ({ signedOutIn }) => {
+  await signedOutIn(1280);
+});
 
-test('A caption is as tall in the video of a narrow window as of a wide one, and tall enough to read on a phone', async ({
+test('A caption is as tall in the video of a narrow window as of a wide one, tall enough to read on a phone, and no video is without one', async ({
   page,
 }, testInfo) => {
-  await openEvidencePage(page, 'The size of a caption in a video');
+  await openEvidencePage(page, 'The captions of a video');
 
-  const video =
-    await test.step('pnpm e2e:evidence films a window 360 pixels wide, then one 1280 wide', async () => {
-      const which = ['e2e/na-15.spec.ts', '--grep', twoWindows];
-      const [filmed] = await runTests(
-        page,
-        'e2e:evidence',
-        testInfo.outputPath('windows'),
-        ...which,
+  const videos =
+    await test.step('pnpm e2e:evidence films two tests: one in two windows, 360 and 1280 pixels wide, and one with no step', async () => {
+      const which = ['e2e/na-15.spec.ts', '--grep', `${twoWindows}|${noStep}`];
+      const tests = await runTests(page, 'e2e:evidence', testInfo.outputPath('filmed'), ...which);
+      expect(tests.map(({ title, project, status }) => ({ title, project, status }))).toEqual(
+        [twoWindows, noStep].map((title) => ({ title, project: 'evidence', status: 'passed' })),
       );
-      expect(filmed).toMatchObject({ project: 'evidence', status: 'passed' });
-      const path = filmed?.attachments.find(({ name }) => name === 'video')?.path;
-      if (!path) throw new Error('The run saved no video.');
-      return path;
+      const [windows, wordless] = tests.map(
+        ({ attachments }) => attachments.find(({ name }) => name === 'video')?.path,
+      );
+      if (!windows || !wordless) throw new Error('The run did not save two videos.');
+      return { windows, wordless };
     });
+  const video = videos.windows;
 
   await test.step('Read from the frames of the video, the letters of both captions are the same height: 40 pixels or more', async () => {
     const scenes = await scenesOf(video);
@@ -438,7 +461,7 @@ test('A caption is as tall in the video of a narrow window as of a wide one, and
       const window = at === 0 ? 'the window 360 pixels wide' : 'the window 1280 pixels wide';
       await showPicture(
         page,
-        `The caption over ${window}: ${letters.lines} line, its letters ${letters.height} pixels high`,
+        `Over ${window}: ${letters.lines} line, letters ${letters.height} pixels high`,
         await frameOf(video, from + 1),
       );
       measured.push(letters);
@@ -451,6 +474,24 @@ test('A caption is as tall in the video of a narrow window as of a wide one, and
     // The video is shown 390 pixels wide on a phone held upright: 40 pixels of it are 12 there.
     expect(wide?.height, 'Pixels from the top of an h to the foot of a p').toBeGreaterThanOrEqual(
       40,
+    );
+  });
+
+  await test.step('The test with no step has its own name as the caption, from the title card to the end', async () => {
+    const scenes = await scenesOf(videos.wordless);
+    expect(scenes.map(({ shows }) => shows)).toEqual(['title card', 'caption']);
+    const [title, caption] = scenes;
+    const { seconds: whole } = await probe(videos.wordless);
+    expect(caption?.seconds, 'Seconds the caption is on screen').toBeGreaterThanOrEqual(2);
+    expect(
+      ((title?.seconds ?? 0) + (caption?.seconds ?? 0)) / whole,
+      'The share of the video with a title or a caption on it',
+    ).toBeGreaterThan(0.9);
+    const from = (caption?.from ?? 0) + 1;
+    await showPicture(
+      page,
+      `${from} seconds in: “${noStep}”`,
+      await frameOf(videos.wordless, from),
     );
   });
 
