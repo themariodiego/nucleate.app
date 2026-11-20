@@ -113,6 +113,10 @@ These wait for the product owner. Each is asked in the conversation, as options 
 **Question:** A build session's GitHub tools act as the product owner's account, with owner rights, and the guards refuse a merge only when it is typed as a shell command. Should sessions be locked out of the tools that merge, approve and comment?
 **Answer:** "Yes, give me the lines." The product owner adds them himself, because agents may not change the settings or the hooks: deny rules in `.claude/settings.json` for the GitHub tools that merge, approve, comment or write files, and lines in `.claude/hooks/guard-bash.mjs` that refuse running the acceptance script. Until he has, this is a rule that sessions follow and not a lock.
 
+### A14 · NA-17 (was Q35) · 2026-11-20
+**Question:** Criteria 4 and 5 of story 1.5 cannot be shown working on video before Epic 1 is merged, and story 1.5 is part of Epic 1: the first real merge of an epic is that one, and GitHub starts a workflow for a comment only from the copy on `main`. How should the story reach the product owner for acceptance?
+**Answer:** "Accept with the two named." Story 1.5 goes to acceptance with criteria 4 and 5 shown on a demo board and in GitHub's rehearsal, and named in the ticket and in the gate report as not proven before the merge. QA judges what those two recordings do show and does not mark them passed; for this story alone, that does not send it back. The product owner's merge of Epic 1 and the follow-up pull request are then watched as the proof, the two recordings are made again afterwards, and a red run returns the story.
+
 ## Settled by the orchestrator
 
 Minor questions, settled under A8. Each keeps its full text, because the builders of later stories read it. The product owner reopens any of them by saying so.
@@ -278,7 +282,3 @@ Minor questions, settled under A8. Each keeps its full text, because the builder
 **Options:** A as built: Arial first, then Roobert / B hold the text back for the font, up to three seconds / C decide with the real file, by measuring.
 **Meanwhile:** A, which is one word in `apps/web/src/brand-font.ts`. The test for the font criterion uses an openly licensed font under Roobert's file name in a clone that is thrown away, so it proves the mechanism and not how Roobert itself looks. Note that the preview and production builds are made by the session or by CI, so the file also has to reach those machines without entering the repository: that is for story 1.5 and the licence to settle.
 **Settled:** A for now. When the real file is there, the choice is made again by measuring how far lines move.
-
-### A14 · NA-17 (was Q35) · 2026-11-20
-**Question:** Criteria 4 and 5 of story 1.5 cannot be shown working on video before Epic 1 is merged, and story 1.5 is part of Epic 1: the first real merge of an epic is that one, and GitHub starts a workflow for a comment only from the copy on `main`. How should the story reach the product owner for acceptance?
-**Answer:** "Accept with the two named." Story 1.5 goes to acceptance with criteria 4 and 5 shown on a demo board and in GitHub's rehearsal, and named in the ticket and in the gate report as not proven before the merge. QA judges what those two recordings do show and does not mark them passed; for this story alone, that does not send it back. The product owner's merge of Epic 1 and the follow-up pull request are then watched as the proof, the two recordings are made again afterwards, and a red run returns the story.
