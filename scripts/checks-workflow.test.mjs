@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { runOfTheChecks, workflowFile } from './lib/checks-workflow.mjs';
 
 // What must stay true of the workflow whatever else changes in it: it is the one thing in this
 // repository that runs with a token of GitHub's on a machine nobody watches.
@@ -47,4 +48,23 @@ it('keeps what the browser tests left when a run fails, without the videos, for 
     /path: \|\n\s+test-results\/\n\s+!test-results\/\*\*\/\*\.webm\n\s+!test-results\/\*\*\/\*\.mp4\n/,
   );
   expect(keeps).toContain('retention-days: 7');
+});
+
+describe('a process that asks whether it is part of a run of this workflow', () => {
+  const inARun = { GITHUB_RUN_ID: '44751010057' };
+  const ofThisWorkflow = `demo/nucleate.app/${workflowFile}@refs/pull/2/merge`;
+
+  it('is given the run’s number in a run of the checks', () => {
+    expect(runOfTheChecks({ ...inARun, GITHUB_WORKFLOW_REF: ofThisWorkflow })).toBe('44751010057');
+  });
+
+  it('is given nothing in a run of another workflow, which GitHub gives a number too', () => {
+    const ofAnother = 'demo/nucleate.app/.github/workflows/acceptance.yml@refs/heads/main';
+    expect(runOfTheChecks({ ...inARun, GITHUB_WORKFLOW_REF: ofAnother })).toBeUndefined();
+    expect(runOfTheChecks(inARun)).toBeUndefined();
+  });
+
+  it('is given nothing on a builder’s machine', () => {
+    expect(runOfTheChecks({})).toBeUndefined();
+  });
 });

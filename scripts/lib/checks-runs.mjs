@@ -1,6 +1,7 @@
 // The runs of the checks as GitHub holds them: the runs, the jobs of a run, the steps of a job.
 // Each function asks through a reader that is handed to it: `readGitHub` of scripts/lib/github.mjs
 // in a browser test, recorded answers in a unit test.
+import { browserTests, checks } from './checks-workflow.mjs';
 import { refusal } from './github.mjs';
 
 /**
@@ -73,3 +74,49 @@ export async function jobsOf(read, { id, run_number }) {
  */
 export const stepsOf = async (read, run) =>
   (await jobsOf(read, run)).flatMap((job) => (job.steps ?? []).map((step) => ({ ...step, job })));
+
+/**
+ * What a run did with a check: how its step ended, or that it is running, or that it did not run.
+ * @param {Step[]} steps
+ * @param {string} check the name of the check's step
+ */
+export function resultOf(steps, check) {
+  const step = steps.find(({ name }) => name === check);
+  return step?.conclusion ?? (step?.status === 'in_progress' ? 'running' : 'not run');
+}
+
+/**
+ * Whether every check ran in a run: each passed or failed, none was skipped. In the run a test is
+ * itself part of, the browser tests cannot have ended: there they are running.
+ * @param {Step[]} steps
+ * @param {boolean} [fromInside] whether the one who asks is a browser test of this very run
+ */
+export const everyCheckRan = (steps, fromInside = false) =>
+  checks.every((check) => {
+    const result = resultOf(steps, check);
+    const stillRunning = fromInside && check === browserTests && result === 'running';
+    return result === 'success' || result === 'failure' || stillRunning;
+  });
+
+/**
+ * The newest finished run in which every check ran, with its steps: of this branch's own pull
+ * request if it has one, of another pull request if not. Nothing, when GitHub lists none.
+ *
+ * The runs are asked for by their result. A run in which every check ran has passed or failed, and
+ * GitHub counts as finished also the runs that a newer push ended: with a push after every commit,
+ * ten of those in a row would fill a list of the newest finished runs.
+ * @param {Read} read
+ * @param {string} branch the branch of this checkout
+ */
+export async function aFinishedRun(read, branch) {
+  const passed = await runsOfTheChecks(read, 'status=success');
+  const failed = await runsOfTheChecks(read, 'status=failure');
+  const newestFirst = [...passed, ...failed].sort((a, b) => b.run_number - a.run_number);
+  const own = newestFirst.filter(({ head_branch }) => head_branch === branch);
+  const others = newestFirst.filter(({ head_branch }) => head_branch !== branch);
+  for (const run of [...own, ...others]) {
+    const steps = await stepsOf(read, run);
+    if (everyCheckRan(steps)) return { run, steps };
+  }
+  return undefined;
+}

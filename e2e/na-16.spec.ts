@@ -5,12 +5,14 @@ import { join, relative } from 'node:path';
 import { promisify } from 'node:util';
 import { expect, type Page } from '@playwright/test';
 import * as runs from '../scripts/lib/checks-runs.mjs';
+import { everyCheckRan, resultOf } from '../scripts/lib/checks-runs.mjs';
 import type { Artifact, Read, Run, Step } from '../scripts/lib/checks-runs.mjs';
 import {
   artifactName,
   browserTests,
   checks,
   keptOf,
+  runOfTheChecks,
   workflowFile,
 } from '../scripts/lib/checks-workflow.mjs';
 import {
@@ -59,25 +61,11 @@ const jobsOf = (run: Run) => runs.jobsOf(readGitHub, run);
 /** The steps of a run, each with the job it is a step of. */
 const stepsOf = (run: Run) => runs.stepsOf(readGitHub, run);
 
-/** The run this test is part of, on GitHub's machine. */
-const thisRun = process.env.GITHUB_RUN_ID;
-
-/** What a run did with a check: how its step ended, or that it is running, or that it did not run. */
-function resultOf(steps: Step[], check: string) {
-  const step = steps.find(({ name }) => name === check);
-  return step?.conclusion ?? (step?.status === 'in_progress' ? 'running' : 'not run');
-}
-
 /**
- * Whether every check ran in a run: each passed or failed, none was skipped. In the run this test
- * is part of, the browser tests cannot have ended: there they are running.
+ * The run this test is part of, on GitHub's machine: a run of the checks, and of no other workflow
+ * that may one day run these tests too.
  */
-const everyCheckRan = (steps: Step[]) =>
-  checks.every((check) => {
-    const result = resultOf(steps, check);
-    const stillRunning = Boolean(thisRun) && check === browserTests && result === 'running';
-    return result === 'success' || result === 'failure' || stillRunning;
-  });
+const thisRun = runOfTheChecks(process.env);
 
 /**
  * Fails, and shows why, when GitHub did not start the newest finished run at all, for a reason that
@@ -126,15 +114,8 @@ async function aRunOfTheChecks() {
     return { run, steps };
   }
   const { stdout } = await exec('git', ['branch', '--show-current'], { cwd: repository });
-  const ofThisBranch = ({ head_branch }: Run) => head_branch === stdout.trim();
-  const finished = await runsOfTheChecks('status=completed');
-  for (const run of [
-    ...finished.filter(ofThisBranch),
-    ...finished.filter((r) => !ofThisBranch(r)),
-  ]) {
-    const steps = await stepsOf(run);
-    if (everyCheckRan(steps)) return { run, steps };
-  }
+  const finished = await runs.aFinishedRun(readGitHub, stdout.trim());
+  if (finished) return finished;
   throw new Error(
     'GitHub has no finished run of the checks that a pull request started and in which every ' +
       'check ran. Open a pull request, let its checks finish, and run this test again.',
@@ -166,7 +147,9 @@ test('AC1: when a pull request is opened, the lint, type, unit, database and bro
   });
 
   await test.step('Lint, types, unit and worker tests, the database, the backlog and the browser tests each ran in it', async () => {
-    expect(everyCheckRan(steps), 'Every check ran, and none was skipped').toBe(true);
+    expect(everyCheckRan(steps, Boolean(thisRun)), 'Every check ran, and none was skipped').toBe(
+      true,
+    );
     const results = checks.map((check) => `${resultOf(steps, check).padEnd(9)}${check}`);
     await show(page, 'Its checks, in the order they ran', results.join('\n'));
     const which = thisRun ? 'the run this test is part of' : 'a finished run in which each ran';

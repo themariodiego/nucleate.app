@@ -5,6 +5,16 @@
 /** The workflow's file, from the checkout's folder. */
 export const workflowFile = '.github/workflows/checks.yml';
 
+/**
+ * The run of this workflow that a process is part of, on GitHub's machine: its number among the
+ * repository's runs. Nothing anywhere else, and nothing in a run of another workflow: GitHub sets
+ * `GITHUB_RUN_ID` in every run, and names the workflow's file in `GITHUB_WORKFLOW_REF`, as
+ * `owner/repository/.github/workflows/checks.yml@refs/pull/2/merge`.
+ * @param {Record<string, string | undefined>} env the environment of the process
+ */
+export const runOfTheChecks = (env) =>
+  env.GITHUB_WORKFLOW_REF?.includes(`/${workflowFile}@`) ? env.GITHUB_RUN_ID : undefined;
+
 /** The browser tests' step: the check whose failure leaves a screenshot and a trace. */
 export const browserTests = 'Browser tests';
 
