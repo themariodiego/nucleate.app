@@ -5,6 +5,7 @@ dist/
 !.env.example
 e2e/.auth/
 evidence/
+look/
 test-results/
 playwright-report/
 .claude/logs/

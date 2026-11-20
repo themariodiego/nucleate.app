@@ -229,24 +229,36 @@ test('pnpm look saves a picture of a screen at phone and at desktop size, signed
   page,
 }) => {
   await openEvidencePage(page, 'pnpm look');
-  const { exitCode, output } = await run(page, [
-    'pnpm',
-    'look',
-    '/alpha/home',
-    '--as',
-    'alpha.lead',
-  ]);
-  expect(exitCode).toBe(0);
-  for (const [size, width] of [
-    ['phone', phone.viewport.width * phone.deviceScaleFactor],
-    ['desktop', desktop.viewport.width],
-  ] as const) {
-    const file = `test-results/look/alpha-home.${size}.png`;
-    expect(output).toContain(file);
-    const picture = await readFile(file);
-    expect(picture.readUInt32BE(16), `Pixels across, ${size}`).toBe(width);
-    await showPicture(page, file, picture);
-  }
+
+  await test.step('pnpm look /alpha/home --as alpha.lead saves two pictures, named by screen and person', async () => {
+    const { exitCode, output } = await run(page, [
+      ...['pnpm', 'look', '/alpha/home'],
+      ...['--as', 'alpha.lead'],
+    ] as const);
+    expect(exitCode).toBe(0);
+    for (const [size, width] of [
+      ['phone', phone.viewport.width * phone.deviceScaleFactor],
+      ['desktop', desktop.viewport.width],
+    ] as const) {
+      // In a folder of its own: a test run clears `test-results`, and these are for after it.
+      const file = `look/alpha-home.alpha.lead.${size}.png`;
+      expect(output).toContain(file);
+      const picture = await readFile(file);
+      expect(picture.readUInt32BE(16), `Pixels across, ${size}`).toBe(width);
+      await showPicture(page, file, picture);
+    }
+  });
+
+  await test.step('Asked for somebody who is not in the demo data, it says so in plain words', async () => {
+    const { exitCode, output } = await run(page, [
+      ...['pnpm', 'look', '/alpha/home'],
+      ...['--as', 'alpha.nobody'],
+    ] as const);
+    expect(exitCode).toBe(1);
+    expect(output).toContain('Nobody called alpha.nobody is in the demo data.');
+    expect(output).toContain('alpha.lead, alpha.coordinator, alpha.member1');
+    expect(output, 'No stack trace').not.toMatch(/^\s+at .+:\d+/m);
+  });
 });
 
 // Filmed by the test under it, which reads the size of these two captions from the video.

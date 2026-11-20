@@ -65,7 +65,7 @@ The builder of story 1.1 creates these and keeps them working. Everyone else rel
 | `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm test:related <files>` | The checks of the factory loop |
 | `pnpm e2e [spec]` | Browser tests, fast: every spec at desktop size, and the smoke test and tests tagged `@phone` at phone size |
 | `pnpm e2e:evidence <spec>` | The same tests at human pace, each with a 1280 by 720 video that has a title card and captions, and an MP4 copy of it. Needs `ffmpeg` with H.264 |
-| `pnpm look <path> [--as <demo person>]` | Saves a picture of a screen at phone and at desktop size in `test-results/look/`, for example `pnpm look /alpha/home --as alpha.lead`. Starts the app for the moment if it is not running |
+| `pnpm look <path> [--as <demo person>]` | Saves a picture of a screen at phone size (390 by 844) and at desktop size (1440 by 900) in `look/`, which git ignores and no test run clears. The pictures are named by screen and by person: `pnpm look /alpha/home --as alpha.lead` saves `look/alpha-home.alpha.lead.phone.png` and `.desktop.png`. Starts the app for the moment if it is not running |
 | `pnpm check` | Backlog check, bundle budget, and that a build for no named environment carries neither the components page nor the Worker's demo routes, with a second build that does carry them as the control. The isolation check joins in story 2.9 |
 | `pnpm deploy:preview` | Puts the current branch on the preview environment with demo data |
 | `pnpm evidence:publish` | Publishes the evidence gallery and prints its link |
