@@ -5,7 +5,7 @@ The orchestrator keeps this page true. It is the first thing a new session reads
 **Updated:** 2026-11-20 by the orchestrator
 **Phase:** 1, Epic 1. Phase 0 is done: the plan is `docs/PLAN.md` and the product owner said go.
 **Current epic:** 1 Foundations, on `epic/1-foundations`
-**Current story:** NA-15 (story 1.3), In QA. Approved on the second review. Then NA-16, NA-17, NA-18 in that order
+**Current story:** NA-15 (story 1.3), In Progress after QA returned it (2 of 2, the last). Criteria 1, 2 and 4 pass on video. Criterion 3 has no video: its test passed its real check, and the recording then timed out waiting for the film to catch up. If the story is returned again it stops for a person. Then NA-16, NA-17, NA-18
 **Waiting for acceptance:** NA-13 (story 1.1) and NA-14 (story 1.2). Their videos went to the product owner as MP4, with three pictures of the components page. They are accepted with the epic's pull request, [themariodiego/nucleate.app#1](https://github.com/themariodiego/nucleate.app/pull/1)
 
 ## Needs a human
@@ -33,6 +33,7 @@ One line per story or event, newest first: date, key, what happened, rounds, sen
 
 | Date | Key | What happened | Rounds | Send-backs |
 | --- | --- | --- | --- | --- |
+| 2026-11-20 | NA-15 | QA: criteria 1, 2 and 4 pass, read at a phone's width. Criterion 3 fails with no video: the catch-up in the recording support timed out after five seconds on a results page. Returned | | 2 |
 | 2026-11-20 | NA-15 | Second review: approved by both reviewers, no must-fix. The orchestrator ran every check green, and the story's spec three more times. In QA | | |
 | 2026-11-20 | NA-15 | Fix pass by three builders in turn, because the machine restarted twice: the project now films and cuts its own videos, with captions drawn for the frame; eighteen should-fix items; two faults found under load. In Review | 3 | 1 |
 | 2026-11-19 | NA-15 | First review, with a security reviewer added: returned. Must-fix: a caption filmed in a narrow window cannot be read on a phone. No finding from the code or the security review blocks | | 1 |
