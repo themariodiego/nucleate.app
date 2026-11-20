@@ -2,7 +2,7 @@
 
 Story 1.5 (NA-17), 20 November 2026. Items 6 and 7 of `docs/ARCHITECTURE.md`, section 10. Wrangler 4.164.0, `@cloudflare/vite-plugin` 1.70.1.
 
-**The answer: both hold as designed, as far as a cloud session can take them. The session cannot upload files to Cloudflare, so the preview is configured, built, checked and migrated, and not yet deployed.** Section 3 says why, and what the ways out are.
+**The answer: both hold as designed, as far as a cloud session can take them. The session cannot upload files to Cloudflare, so the preview is configured, built, checked and migrated, and deployed by GitHub (answer A9), not from here.** Section 3 says why. Section 5 says what a session can publish all the same, which is how the evidence gallery is served. `docs/PREVIEW.md` is the page to read for how both are published today.
 
 ## 1. What was proven
 
@@ -20,9 +20,10 @@ Story 1.5 (NA-17), 20 November 2026. Items 6 and 7 of `docs/ARCHITECTURE.md`, se
 | What | Name | Note |
 | --- | --- | --- |
 | D1 database | `nucleate-directory-preview` | EU jurisdiction. Migrated, empty |
-| Pages project | `nucleate-app-evidence` | `nucleate-app-evidence.pages.dev`. No deployment yet |
+| Pages project | `nucleate-app-evidence` | `nucleate-app-evidence.pages.dev`. One function, which reads the bucket below |
+| R2 bucket | `nucleate-app-evidence` | EU jurisdiction. The gallery's pages and videos |
 
-Not created yet, because the first deploy did not get through: the Worker `nucleate-app-preview`, its chapter stores, and the DNS record for `dk`.
+Not created yet, because no deploy of the app has run: the Worker `nucleate-app-preview`, its chapter stores, and the DNS record for `dk`. The first run of the Preview workflow makes them.
 
 ## 3. Why a cloud session cannot publish
 
@@ -32,7 +33,7 @@ A cloud session never holds the API token: its proxy writes it into the `Authori
 
 So `pnpm deploy:preview` runs to the upload of the web app's files and stops there, and `pnpm evidence:publish` builds the gallery and stops at the same step. Everything that needs only the API token works: the database, the migrations, the Pages project.
 
-The ways out are a decision, and are open question Q31 in `docs/handoff/questions.md`.
+The way out was a decision: GitHub deploys the preview (answer A9 in `docs/handoff/questions.md`, once Q31).
 
 ## 4. Still to prove on the first deploy
 
@@ -40,3 +41,16 @@ The ways out are a decision, and are open question Q31 in `docs/handoff/question
 - The custom domain: that Cloudflare creates the `dk` record and its certificate, and how long that takes. The deploy command waits up to five minutes for the address to answer.
 - The EU jurisdiction of the chapter stores.
 - `e2e/na-17.spec.ts`, which asks the preview for all of the above from outside.
+
+## 5. What a cloud session can publish
+
+Found in the second pass of the story, the same day. The block is the upload of files, and only that. Two things need no such upload, and both are documented calls of Cloudflare's API that take the account's token:
+
+- **An object in R2.** `PUT /accounts/<id>/r2/buckets/<bucket>/objects/<key>` stores the request's body under that key, up to 300 MB, with the `Content-Type` it was sent with. A bucket in a jurisdiction is named with the header `cf-r2-jurisdiction` on every request about it.
+- **A Pages deployment that is one function.** `POST /accounts/<id>/pages/projects/<name>/deployments` takes the function itself as the form field `_worker.js`, beside a `manifest` of uploaded files. With an empty manifest there are no files, so nothing asks for the upload token. The deployment was live at the project's address within seconds.
+
+A Pages project binds an R2 bucket by its name and jurisdiction (`deployment_configs.production.r2_buckets`), and a binding takes effect with the next deployment. So the gallery is a bucket and one function that reads it, published from a session. Asked of the real gallery: R2 answers a `Range` header with that piece and says which piece it was, answers without a body when `If-None-Match` carries the object's tag, and refuses a piece that is not in the object, which the function turns into 416.
+
+This does not help the preview. The app's pages are static assets of a Worker, and those go through the upload that is blocked; serving them some other way on the preview alone would make the preview a different thing from production.
+
+An R2 bucket can also be served with no function at all, on a custom domain or an `r2.dev` address. That was not chosen: neither address is one a session can reach, a bucket serves no page for an address that ends in a slash, and it sets no header that asks not to be indexed.

@@ -30,10 +30,11 @@ The board: `node scripts/board.mjs` (`show`, `next`, `move`, `comment`, `evidenc
 ```
 apps/web/          React app
 apps/worker/       Cloudflare Worker: API, sign-in, chapter store (one Durable Object per chapter), connector
+apps/gallery/      the evidence gallery's one function: it serves the gallery's bucket, and is not part of the app
 packages/shared/   schemas, permissions, XP rules, date helpers
 e2e/               Playwright specs, one per story: e2e/<key>.spec.ts
 scripts/           board.mjs and the project's own commands
-.github/workflows/ what GitHub runs: acceptance.yml, where a merge accepts an epic's stories and a comment returns one
+.github/workflows/ what GitHub runs: preview.yml, which deploys the preview when an epic branch changes, and acceptance.yml, where a merge accepts an epic's stories and a comment returns one
 docs/              see docs/INDEX.md
 brand/nucleate/    logo and licensed fonts. Read-only for agents
 ```
@@ -42,7 +43,7 @@ brand/nucleate/    logo and licensed fonts. Read-only for agents
 
 `pnpm app:setup` · `pnpm app:doctor` · `pnpm dev` · `pnpm seed` · `pnpm typecheck` · `pnpm lint` · `pnpm test` · `pnpm test:related <files>` · `pnpm e2e [spec]` · `pnpm e2e:evidence <spec>` · `pnpm look <path>` · `pnpm check` · `pnpm deploy:preview` · `pnpm evidence:publish`
 
-These exist. The last two put the preview and the evidence gallery on the internet, and do not finish from a cloud session yet: `docs/STATE.md`, under "Needs a human", says why. The first two are `app:setup` and `app:doctor` because `pnpm setup` and `pnpm doctor` are pnpm's own commands and would never run a project script. What each does: `docs/ENGINEERING.md`, section 6.
+These exist. The last two put the preview and the evidence gallery on the internet. `pnpm evidence:publish` works from a cloud session. `pnpm deploy:preview` does not finish from one: GitHub runs it when an epic branch changes. `docs/PREVIEW.md` says how both work. The first two are `app:setup` and `app:doctor` because `pnpm setup` and `pnpm doctor` are pnpm's own commands and would never run a project script. What each does: `docs/ENGINEERING.md`, section 6.
 
 ## Rules that hold everywhere
 

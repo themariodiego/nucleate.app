@@ -25,6 +25,8 @@ This page is engineering guidance. It is not legal advice. The organisation shou
 | The connector does more than the member agreed to | Consent screen lists the tools in plain words; write tools need the member's agreement in Claude; tokens are scoped to one member and one chapter and can be revoked at once |
 | Leads misuse what they can see | Leads see chapter numbers, not individual focus time; goals only if shared; 1:1s only their own; every role change, removal, XP correction and setting change is in an audit history the chapter's leads can read |
 | A stranger uses the preview, which is on a public address | It holds the demo chapters only, in storage of its own, and every deploy loads them afresh. Its demo door signs a visitor in as a demo person and as nobody else, and answers only a request from the preview's own page. What wipes the data asks for a seed token that is made for one deploy and kept nowhere; nothing on the preview lists what it holds. Search engines are asked to leave it alone. Whether a stranger should be able to go in at all is question Q32 |
+| A stranger opens the evidence gallery, which is on a public address | It holds recordings of the demo chapters and of command output, and nothing else: no real person, no secret. Its one function reads one bucket, writes nothing and knows no secret; every answer asks not to be indexed and lets a page load the gallery's own files only. What publishes to it can name no other bucket and deletes nothing |
+| Somebody who can push a branch uses the Cloudflare token that GitHub holds | Section 6 |
 | The operator reads chapter content | The operator role creates chapters and nothing else; it has no membership and no route to chapter stores |
 
 ## 3. Always review
@@ -39,7 +41,7 @@ This page is engineering guidance. It is not legal advice. The organisation shou
 - **Open rules.** How XP and the leaderboard work is shown to every member. A member can leave the leaderboard and still use everything else.
 - **Shared notes only.** A 1:1 has no hidden section. What is written is visible to both people. This keeps the app honest and keeps the organisation out of trouble when someone asks to see their data.
 - **Partner contacts.** Business contact details only, with where they came from and the last contact date. Any contact can be deleted completely. Contacts with no activity for 24 months are flagged for deletion.
-- **EU location.** Chapter stores and the directory are created with EU data location.
+- **EU location.** Chapter stores and the directory are created with EU data location. The evidence gallery's bucket is too, though it holds demo recordings only.
 - **Retention.** Sign-in tokens are deleted when used or expired. Sessions after 30 idle days. Notifications after 90 days. A removed member's profile is reduced to a name on past items after 30 days, unless they ask for immediate deletion.
 - **Export and deletion.** Any member can download their data and delete their account (story 12.4). A lead can export the chapter.
 - **Logs.** No names, emails, message text or tokens in logs or error reports. Ids only.
@@ -51,7 +53,23 @@ Strict content security policy with no inline script, `frame-ancestors 'none'`, 
 
 As built (story 1.5): the headers are one list in `packages/shared/src/headers.ts`. A page's are written into the build as the `_headers` file Cloudflare reads beside the pages; the policy lets a page load its own files and draw a picture carried in the page (`data:`), which is how the logo and the orb's grain arrive, and nothing else. The Worker sets the API's on every answer, a refusal too: no caching, nothing to load, nothing to frame. A build for the local app or the preview adds `X-Robots-Tag: noindex`. HSTS names this host alone, not the domain's other hosts. `pnpm check` opens the built pages in a browser under these headers, and fails on anything the policy refuses.
 
-## 6. For the product owner
+## 6. The Cloudflare token in GitHub
+
+GitHub deploys the preview (answer A9), so GitHub holds a Cloudflare API token, as the secret `CLOUDFLARE_API_TOKEN`. It is the one secret the repository has. `docs/PREVIEW.md` says how it is set up.
+
+**What the token can do.** Whatever its permissions allow in the whole account: Cloudflare limits a token to an account and a zone, not to one Worker or one database. Made by the recipe in `docs/PREVIEW.md`, it can replace or delete any Worker in the account and read their settings, read and change any D1 database, and put a Worker in front of any address of `nucleate.app`. Today that is the preview and its demo data, and the addresses of the link hub. It cannot touch R2 or KV if those two permissions are left out as the recipe says, cannot change DNS records directly, and cannot reach the account's billing or members. The session's own token is wider (it also has Pages, R2 and KV) and is held by the session's proxy, never by the repository or by GitHub.
+
+**What stands between a branch and a deploy.**
+
+1. *Who can make the workflow run.* A push to a branch named `epic/…` in this repository, or a start by hand, both of which need write access to the repository. The owner has it, and so do the build sessions, which push `epic/*`, `story/*` and `chore/*` branches. No pull request starts it, so code from a fork never runs with the secret, and no workflow in the repository uses `pull_request_target` or `workflow_run`; a test holds that (`scripts/lib/workflows.test.mjs`).
+2. *Which branch gets the secret.* On GitHub Pro the secret lives in the environment `preview`, which GitHub opens only to branches that match `epic/*`. A workflow on a story branch that names the environment is refused by GitHub before any step runs. On GitHub Free the secret is the repository's, and any workflow file on any branch can read it: there, only the workflow's own rule holds (the job that reads the secret starts for an epic branch only), and a different workflow file would not be bound by it.
+3. *What the job does with it.* GitHub's own token can only read the code. Every action is pinned to a full commit. Nothing is installed from a cache. The secret is given to one step, `pnpm deploy:preview`, which keeps it from the build and hands it to Wrangler alone. That command refuses a build whose Worker, account, address or database is not the preview's.
+
+**What does not stand in the way, said plainly.** Code on an epic branch is written by build sessions, and a session that can push to an epic branch can also change the workflow file there. GitHub offers no required reviewer for an environment of a private repository on Free or Pro. So anything that reaches an epic branch can use the token for whatever the token allows. The limits that hold are the token's own: its permissions, its one account, its end date, and that it can be revoked alone. This is acceptable while the account holds demo data only. It stops being acceptable when production lives in the same account: question Q33.
+
+**A leak.** Revoke the token in Cloudflare (Manage account, Account API tokens), make a new one, and replace the secret. Nothing else depends on it.
+
+## 7. For the product owner
 
 Things only people can settle, none of which block the build:
 

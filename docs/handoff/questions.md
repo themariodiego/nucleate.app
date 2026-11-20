@@ -14,7 +14,7 @@ The product owner answers in this file or in the conversation. An answered quest
 **Meanwhile:** what was built or assumed, and how hard it is to change.
 -->
 
-These wait for the product owner. Each is asked in the conversation, as options to click, when its epic comes near: Q11 before Epic 6, and Q18, Q20 and Q22 before Epic 12. Q19 needs an answer from HQ. Q31 blocks story 1.5 today: until it is answered there is no preview and no gallery. Q32 should be answered before the first story that lets a signed-in person store anything (Epic 2).
+These wait for the product owner. Each is asked in the conversation, as options to click, when its epic comes near: Q11 before Epic 6, and Q18, Q20 and Q22 before Epic 12. Q19 needs an answer from HQ. Q32 should be answered before the first story that lets a signed-in person store anything (Epic 2). Q33 before production gets a home (Epic 12).
 
 ### Q11 · NA-47 · 2026-11-19
 **Question:** A budget above "the chapter's limit" needs a second lead. No story sets that limit, and budgets need a currency. What are they?
@@ -51,6 +51,12 @@ These wait for the product owner. Each is asked in the conversation, as options 
 **Why it matters:** You must be able to try the preview from your phone, and a secret you would have to carry would sit in a link, a message or this conversation. Today nothing is lost by an open door: the preview holds the two invented chapters only, a signed-in person can read their own demo name and nothing more, the data starts afresh with each deploy, and search engines are asked not to list it. From Epic 2 on a signed-in person can write, and later upload a photo. A stranger could then leave words or pictures on an address under your domain until the next deploy.
 **Options:** A keep it open while it holds demo data only / B a code you read in the Cloudflare dashboard and type once on each device: the deploy would store it there and nowhere else / C Cloudflare Access in front of the preview, which sends a one-time code to your email. It is the usual way to close a preview, needs Zero Trust switched on in your account and a permission the token does not have, and needs an exception for the Claude connector of story 1.6.
 **Meanwhile:** A. The door answers only a request from the preview's own page, so no other site can sign a visitor in, and it opens for demo people only. What wipes the data still asks for a seed token, which is made for one deploy and kept nowhere. Changing to B is one check in the door and one field on the demo page.
+
+### Q33 · NA-17, Epic 12 · 2026-11-20
+**Question:** Should production live in a Cloudflare account of its own, apart from the account that holds the preview and the gallery?
+**Why it matters:** Cloudflare limits an API token to an account, not to one Worker or one database. The token GitHub holds to deploy the preview, and the one the build sessions use, can replace any Worker and read or change any D1 database in the account they are for. Today that account holds demo data only. If production's Worker and directory are created in the same account, anything that reaches an epic branch, and every build session, could reach real members' data, whatever the workflow and the hooks say. `docs/SECURITY_PRIVACY.md`, section 6, has the detail.
+**Options:** A a second Cloudflare account for production, whose token no session and no workflow of this repository ever holds; a person deploys there, as `docs/ARCHITECTURE.md`, section 11, already says / B one account, and the two tokens are revoked for good before the first real chapter is created, so that the preview stops being deployed by GitHub from then on / C one account and the tokens stay, accepting that risk.
+**Meanwhile:** Nothing is built that decides it: there is no production section in the Worker's configuration and no production resource in the account. I would choose A. It costs a second free account and moving the zone's production records there, or a second zone setup, which is worth planning before Epic 12 rather than in it.
 
 ## Answered
 
