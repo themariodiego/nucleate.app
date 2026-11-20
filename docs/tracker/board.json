@@ -443,12 +443,12 @@
       "story": "1.3",
       "title": "Prove a criterion in a real browser",
       "parent": "NA-1",
-      "status": "In QA",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-1-stories.md#story-13-prove-a-criterion-in-a-real-browser",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-20T02:05",
-      "updates": 9,
+      "updated": "2026-11-20T02:09",
+      "updates": 15,
       "comments": [
         {
           "at": "2026-11-19T21:43",
@@ -503,6 +503,80 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In QA. Second review: approve. No must-fix from the code reviewer or the design reviewer. The must-fix of the first review is fixed at the root: captions are drawn for the 1280 by 720 frame after the test, so the size of the filmed window cannot reach them; the design reviewer measured 41 pixels over windows of 360 to 1440 and read every criterion video of the three stories at a phone width. Items 2 to 19 are taken. No assertion of the older stories was weakened, and the session changed only where it was meant to. Checks on head 392e8d7: doctor, typecheck, lint, 51 unit tests, 33 browser tests, bundle 101.1 KB of 180 KB, all green; the story spec three more times, 12 of 12 each. Ten should-fix items are carried to stories 1.4, 1.5 and 2.1. Full review: docs/reviews/na-15-review.md"
+        },
+        {
+          "at": "2026-11-20T02:09",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Smoke test fast, then at human pace, 1280x720 video, title card, captions: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Smoke test fast, then at human pace, 1280x720 video, title card, captions",
+              "path": "evidence/NA-15/ac1.webm",
+              "bytes": 967938
+            }
+          ]
+        },
+        {
+          "at": "2026-11-20T02:09",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Demo lead, coordinator and member signed in, no password, no real account: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Demo lead, coordinator and member signed in, no password, no real account",
+              "path": "evidence/NA-15/ac2.webm",
+              "bytes": 389356
+            }
+          ]
+        },
+        {
+          "at": "2026-11-20T02:09",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — Signed out sees sign-in only; demo member reaches home: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "Signed out sees sign-in only; demo member reaches home",
+              "path": "evidence/NA-15/ac4.webm",
+              "bytes": 187800
+            }
+          ]
+        },
+        {
+          "at": "2026-11-20T02:09",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Smoke test also passes on a phone-sized screen: fail",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "fail",
+              "label": "Smoke test also passes on a phone-sized screen"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-20T02:09",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence for NA-15, recorded on head 8ede82b with: pnpm seed, then pnpm e2e:evidence e2e/na-15.spec.ts (11 of 12 tests passed).\n\nAC1 pass: title card, then the real pnpm e2e run (2 passed, 2.6 s) and the pnpm e2e:evidence run (24.5 s), ffprobe reads 1280 by 720, 23.3 s, fast run 2.0 s, and the inner video's title card and captions are shown. Readable at 390 wide. Video 66 s, 0.97 MB.\nAC2 pass: lead, coordinator and member each seen signed in, then the cookie shown with its value hidden and document.cookie empty, then 404 for a person not in the demo data and 401 without the seed token. Video 33 s, 0.39 MB.\nAC3 FAIL: the test failed and left no video. Error: \"The video shows the page as it is now\" (expect.poll timed out after 5000ms, support/evidence.ts:44, reached from run() at na-15.spec.ts:38 inside the AC3 test). The inner pnpm e2e run itself passed both projects (verify and phone, 2 passed), so the product works, but the criterion's recording does not exist. Only a trace and error-context were saved.\nAC4 pass: signed-out address of home shows only sign-in, demo member (Alma Example) reaches home, sign out returns to sign-in. Video 23.6 s, 0.19 MB (below the 200 KB warning; the frames are real and readable).\n\nOther eight tests: all passed. Videos are in evidence/NA-15/. Record again: pnpm seed && pnpm e2e:evidence e2e/na-15.spec.ts"
+        },
+        {
+          "at": "2026-11-20T02:09",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Progress. AC3 failed: no video. The AC3 test failed with 'The video shows the page as it is now' (expect.poll timed out after 5000ms at e2e/support/evidence.ts:44, from run() called at e2e/na-15.spec.ts:38). The inner pnpm e2e run passed on verify and phone, but the recording support did not get a current film while resting on the results page, so the criterion has no video. AC1, AC2 and AC4 passed."
         }
       ]
     },
