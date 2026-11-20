@@ -1,6 +1,5 @@
 import { execFile } from 'node:child_process';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { constants, setPriority } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { promisify } from 'node:util';
@@ -274,10 +273,10 @@ function sizeOf(jpeg: Buffer): { width: number; height: number } {
 
 async function ffmpeg(args: string[]): Promise<void> {
   try {
-    const cutting = exec('ffmpeg', ['-v', 'error', '-y', ...args]);
-    // Cutting gives way to the tests that are still being played: their pace is what a viewer sees.
-    if (cutting.child.pid) setPriority(cutting.child.pid, constants.priority.PRIORITY_LOW);
-    await cutting;
+    // At the priority of everything else: no other test of the recording is being played while a
+    // film is cut (playwright.config.ts), and a cut that gave way to whatever else the machine was
+    // doing took more than the five minutes it has when four processors were busy.
+    await exec('ffmpeg', ['-v', 'error', '-y', ...args]);
   } catch (error) {
     const missing = (error as NodeJS.ErrnoException).code === 'ENOENT';
     throw new Error(

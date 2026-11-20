@@ -538,6 +538,18 @@ test('A caption is as tall in the video of a narrow window as of a wide one, tal
       expect(tests.map(({ title, project, status }) => ({ title, project, status }))).toEqual(
         titles.map((title) => ({ title, project: 'evidence', status: 'passed' })),
       );
+      // A recording plays one test at a time: none of these began while another was being played.
+      const played = tests.map(({ title, startTime, duration }) => {
+        const began = Date.parse(startTime);
+        return { title, began, ended: began + duration };
+      });
+      const beside = played.filter(({ began }, at) =>
+        played.some((other, its) => its !== at && other.began <= began && began < other.ended),
+      );
+      expect(
+        beside.map(({ title }) => title),
+        'Tests that began while another was being played',
+      ).toEqual([]);
       const [windows, wordless, inStep] = tests.map(
         ({ attachments }) => attachments.find(({ name }) => name === 'video')?.path,
       );

@@ -27,8 +27,12 @@ export default defineConfig({
     // name is what switches the filming on (e2e/support/evidence.ts). A trace takes no screenshots
     // here: the browser makes its pictures in one size for the trace and the film alike, and the
     // trace's size is too small for a film.
+    // A recording plays one test at a time. It is made once for a story, and that it comes out
+    // right matters more than how soon: with nothing beside it, a film gets its pictures when they
+    // are drawn, and the cut that follows it has the machine to itself.
     {
       name: 'evidence',
+      workers: 1,
       use: {
         ...desktop,
         viewport: frame,
