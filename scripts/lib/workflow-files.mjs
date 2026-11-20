@@ -9,11 +9,19 @@ const folder = new URL('../../.github/workflows/', import.meta.url);
 /** The workflow that deploys the preview, and its step that runs `pnpm deploy:preview`. */
 export const previewWorkflow = { file: 'preview.yml', deployStep: 'Deploy the preview' };
 
-/** The workflow that accepts and returns stories, and the step each of the two acts is. */
+/**
+ * The workflow that accepts and returns stories. Each of the two acts is one step, which changes
+ * the board and writes the change to a branch. The step has the same name in the job that a
+ * person's own act starts and in the rehearsal, so the jobs' names are here too: a test that asks
+ * GitHub what ran tells the one from the other by the job, and by what started the run.
+ */
 export const acceptanceWorkflow = {
   file: 'acceptance.yml',
+  mergeJob: 'A merge accepts',
   mergeStep: 'A merge accepts the stories of its epic',
+  commentJob: 'A comment returns',
   commentStep: 'A comment returns one story',
+  rehearsalJob: 'A rehearsal',
 };
 
 /**

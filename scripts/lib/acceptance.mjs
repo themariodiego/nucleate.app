@@ -1,3 +1,7 @@
+// What the acceptance step knows without touching anything: which epic a branch belongs to, what a
+// comment asks for, where the board's change is written, and what the product owner is told. The
+// step itself is scripts/acceptance.mjs.
+
 /**
  * The number of the epic a branch belongs to: `epic/1-foundations` is Epic 1's. A story's branch,
  * a chore's and the main branch are no epic's.
@@ -7,6 +11,25 @@ export function epicOf(branch) {
   const [, number] = /^epic\/(\d+)-/.exec(branch) ?? [];
   return number === undefined ? undefined : Number(number);
 }
+
+/**
+ * The one branch of an epic: its number and its title in small letters and dashes, as the heading
+ * of the epic links in docs/epics/. A merge accepts from this branch alone: `epic/1-anything-else`
+ * is not Epic 1's branch, whoever made it.
+ * @param {{ number: number, title: string }} epic the epic as the board has it
+ */
+export const branchOf = ({ number, title }) =>
+  `epic/${number}-${title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')}`;
+
+/**
+ * Whether a comment starts as the command that returns a story does. One that does and is not the
+ * command whole is a slip of its writer's, who must be told that nothing went back.
+ * @param {string} comment
+ */
+export const startsAsSendBack = (comment) => /^\s*send back\b/i.test(comment);
 
 /**
  * What a comment asks for, if it is the command that returns a story: `send back NA-17: the reason`.
@@ -19,3 +42,64 @@ export function sentBack(comment) {
     /^\s*send back\s+([a-z]+-\d+)\s*:([\s\S]*)$/i.exec(comment) ?? [];
   return reason.trim() ? { key: key.toUpperCase(), reason: reason.trim() } : undefined;
 }
+
+/**
+ * The branch that holds the board's change after an epic's pull request is merged. The main branch
+ * takes nothing but a pull request that a person opens, so the change waits on a branch of its
+ * own: one for the acceptance of an epic, one for a story returned afterwards. Neither name starts
+ * with `epic/`, so nothing deploys from them and no merge of theirs accepts anything.
+ * @param {{ epic: number } | { key: string }} change
+ */
+export const followUpOf = (change) =>
+  'epic' in change ? `accept/epic-${change.epic}` : `return/${change.key.toLowerCase()}`;
+
+/** @param {string[]} keys `NA-3`, `NA-3 and NA-4`, `NA-3, NA-4 and NA-5` */
+const listed = (keys) => new Intl.ListFormat('en-GB', { type: 'conjunction' }).format(keys);
+
+/**
+ * What was done, in one line that names the branch it was written to. On GitHub the line is also a
+ * note on the job, which is how story 1.5's test tells a run that wrote from one with nothing to do.
+ * @param {{ epic: number, keys: string[] } | { key: string }} change
+ * @param {string} by @param {string} branch
+ */
+export const wroteLine = (change, by, branch) =>
+  'epic' in change
+    ? `Epic ${change.epic}: ${listed(change.keys)} ${change.keys.length === 1 ? 'is' : 'are'} Done under the name of ${by}, on the branch ${branch}.`
+    : `${change.key} is back In Progress, as ${by} asked, on the branch ${branch}.`;
+
+/** What a line that `wroteLine` made says of where it wrote, or nothing for any other line. */
+export const branchWrittenIn = (/** @type {string} */ line) =>
+  / on the branch (\S+)\.$/.exec(line)?.[1];
+
+/**
+ * The address that opens GitHub's "Open a pull request" page for a branch, with its title and
+ * text filled in: one press on "Create pull request" is left to do.
+ * @param {{ repository: string, into: string, from: string, title: string, body: string }} pullRequest
+ *   `repository` is the repository's address on GitHub
+ */
+export function openingLink({ repository, into, from, title, body }) {
+  const filled = new URLSearchParams({ quick_pull: '1', title, body });
+  return `${repository}/compare/${into}...${from}?${filled.toString()}`;
+}
+
+/**
+ * What the product owner is told when the board's change waits on a branch of its own: what it
+ * holds, and the two presses that bring it to the main branch.
+ * @param {{ wrote: string, link: string, into: string, on?: string | undefined }} followUp `on`
+ *   is the branch of an acceptance that still waits, when this change was built on top of it
+ */
+export const followUpWords = ({ wrote, link, into, on }) =>
+  [
+    `**${wrote}**`,
+    '',
+    `\`${into}\` takes nothing but a pull request that you open, so the board’s change waits on that branch:`,
+    '',
+    `1. [Open its pull request](${link}) and press **Create pull request**.`,
+    `2. When its check is green, press **Merge pull request**. From then on the board on \`${into}\` says so too.`,
+    ...(on
+      ? [
+          '',
+          `It is built on the branch ${on}, which still waits: this one pull request brings both.`,
+        ]
+      : []),
+  ].join('\n');

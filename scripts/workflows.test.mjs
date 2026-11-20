@@ -103,9 +103,10 @@ describe('every workflow', () => {
       return rights ? [`${named}: ${rights}`] : [];
     });
     expect(ofTheirOwn).toEqual([
-      // The two that write the board back for a person. The rehearsal writes nowhere.
-      'acceptance.yml accept: contents: write',
-      'acceptance.yml send-back: contents: write, pull-requests: read',
+      // The two that write the board's change to a branch for a person, and say on the pull
+      // request where it is. The rehearsal writes nowhere.
+      'acceptance.yml accept: contents: write, pull-requests: write',
+      'acceptance.yml send-back: contents: write, pull-requests: write',
       // The job that only says a branch is no epic branch has no rights at all.
       'preview.yml not-an-epic-branch: {}',
     ]);
@@ -325,13 +326,19 @@ describe('the deploy of the preview (preview.yml)', () => {
 
 describe('acceptance from a phone (acceptance.yml)', () => {
   const { said } = fileNamed(acceptanceWorkflow.file);
-  const { mergeStep, commentStep } = acceptanceWorkflow;
+  const { mergeJob, mergeStep, commentJob, commentStep, rehearsalJob } = acceptanceWorkflow;
   const accept = jobNamed(acceptanceWorkflow.file, 'accept');
   const sendBack = jobNamed(acceptanceWorkflow.file, 'send-back');
   const rehearsal = jobNamed(acceptanceWorkflow.file, 'rehearsal');
   /** @param {{ steps: string[] }} job @param {string} name */
   const stepNamed = (job, name) => job.steps.find((step) => step.startsWith(`name: ${name}\n`));
   const script = 'run: node scripts/acceptance.mjs';
+  /** What both acts are told of the repository they run in. */
+  const whereItRuns = [
+    '  ACCEPTANCE_MAIN: ${{ github.event.repository.default_branch }}',
+    '  ACCEPTANCE_AT: ${{ github.server_url }}/${{ github.repository }}',
+    '  ACCEPTANCE_REPORT: ${{ runner.temp }}/acceptance.md',
+  ];
 
   it('is started by a closed pull request, by a new comment, and as a rehearsal by a push that changes it', () => {
     expect(under(said, 'on')).toBe(
@@ -345,31 +352,43 @@ describe('acceptance from a phone (acceptance.yml)', () => {
         '    paths:',
         '      - .github/workflows/acceptance.yml',
         '      - scripts/acceptance.mjs',
+        '      - scripts/demo-checkout.mjs',
         '      - scripts/lib/acceptance.mjs',
+        '      - scripts/lib/demo-board.mjs',
         '      - scripts/board.mjs',
         '',
       ].join('\n'),
     );
     expect(under(said, 'permissions')).toBe('  contents: read\n');
-    // One change to the board at a time.
-    expect(said).toMatch(/^concurrency: acceptance$/m);
   });
 
   it('is three jobs: a merge accepts, a comment returns, and a rehearsal of both steps', () => {
     const ofFile = fileNamed(acceptanceWorkflow.file).jobs;
     expect(ofFile.map(({ id, head }) => `${id}: ${/^name: (.*)$/m.exec(head)?.[1]}`)).toEqual([
-      'accept: A merge accepts',
-      'send-back: A comment returns',
-      'rehearsal: A rehearsal',
+      `accept: ${mergeJob}`,
+      `send-back: ${commentJob}`,
+      `rehearsal: ${rehearsalJob}`,
     ]);
   });
 
-  it('accepts only for a pull request of an epic that was merged into the default branch', () => {
+  it('lets the two jobs that write take turns, drops none that waits, and keeps everything else out of the queue', () => {
+    // Without `queue: max` a third change would end the one that waits, without a trace. On the
+    // whole workflow, any closed pull request and any comment would take a place in the queue.
+    for (const job of [accept, sendBack]) {
+      expect(job.head, job.named).toMatch(/^concurrency:\n {2}group: acceptance\n {2}queue: max$/m);
+    }
+    expect(rehearsal.head).not.toContain('concurrency');
+    expect(said.split(/^jobs:$/m)[0]).not.toContain('concurrency');
+    expect(said).not.toContain('cancel-in-progress');
+  });
+
+  it('accepts only for a pull request from an epic’s branch in this repository that was merged into the default branch', () => {
     const [, condition = ''] = /^if: >-\n((?: {2}.*\n?)+)/m.exec(accept.head) ?? [];
     expect(condition.trim().split(/\s*&&\s*/)).toEqual([
       "github.event_name == 'pull_request'",
       'github.event.pull_request.merged == true',
       'github.event.pull_request.base.ref == github.event.repository.default_branch',
+      'github.event.pull_request.head.repo.full_name == github.repository',
       "startsWith(github.event.pull_request.head.ref, 'epic/')",
     ]);
   });
@@ -380,15 +399,27 @@ describe('acceptance from a phone (acceptance.yml)', () => {
       "github.event_name == 'issue_comment'",
       'github.event.issue.pull_request',
       "github.event.comment.author_association == 'OWNER'",
-      "startsWith(github.event.comment.body, 'send back ')",
+      // Without a space after it: `send back: the door` starts the job too, and fails it.
+      "startsWith(github.event.comment.body, 'send back')",
     ]);
   });
 
   it('runs each act as one step, the acceptance script, told what happened through `env` alone', () => {
     // Read whole, so that a step with a condition or anything more is not the step expected here.
-    // These names are the ones story 1.5's tests ask GitHub about.
+    // These names are the ones story 1.5's tests ask GitHub about. Who did it is the person GitHub
+    // names, never something typed, and whether the branch is this repository's is GitHub's word.
     expect(stepNamed(accept, mergeStep)).toBe(
-      `name: ${mergeStep}\n${script}\nenv:\n  ACCEPTANCE_EVENT: merge`,
+      [
+        `name: ${mergeStep}`,
+        script,
+        'env:',
+        '  ACCEPTANCE_EVENT: merge',
+        '  ACCEPTANCE_BRANCH: ${{ github.event.pull_request.head.ref }}',
+        '  ACCEPTANCE_STATE: merged',
+        '  ACCEPTANCE_OWN: ${{ github.event.pull_request.head.repo.full_name == github.repository }}',
+        '  ACCEPTANCE_BY: ${{ github.event.pull_request.merged_by.login || github.actor }}',
+        ...whereItRuns,
+      ].join('\n'),
     );
     expect(stepNamed(sendBack, commentStep)).toBe(
       [
@@ -397,22 +428,50 @@ describe('acceptance from a phone (acceptance.yml)', () => {
         'env:',
         '  ACCEPTANCE_EVENT: comment',
         '  ACCEPTANCE_BRANCH: ${{ steps.pull-request.outputs.branch }}',
+        '  ACCEPTANCE_STATE: ${{ steps.pull-request.outputs.state }}',
+        '  ACCEPTANCE_OWN: ${{ steps.pull-request.outputs.own }}',
+        '  ACCEPTANCE_BY: ${{ github.event.comment.user.login }}',
         '  ACCEPTANCE_COMMENT: ${{ github.event.comment.body }}',
+        ...whereItRuns,
       ].join('\n'),
     );
-    // Who did it is the person GitHub names, never something typed.
-    expect(accept.head).toContain(
-      'ACCEPTANCE_BY: ${{ github.event.pull_request.merged_by.login || github.actor }}',
-    );
-    expect(sendBack.head).toContain('ACCEPTANCE_BY: ${{ github.event.comment.user.login }}');
   });
 
-  it('writes back nothing but the board, and has no step with a condition', () => {
+  it('asks GitHub itself for the commented pull request’s branch, its state, and whether the branch is this repository’s', () => {
+    const [find = ''] = sendBack.steps;
+    expect(find).toMatch(
+      /^name: Find the pull request’s branch, and whether it is open or merged\nid: pull-request\n/,
+    );
+    expect(commandOf(find)).toContain('gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER"');
+    expect(commandOf(find)).toContain(
+      String.raw`"branch=\(.head.ref)\nstate=\(if .merged then "merged" else .state end)\nown=\(.head.repo.full_name == .base.repo.full_name)"`,
+    );
+    expect(find).toMatch(/\n {2}NUMBER: \$\{\{ github\.event\.issue\.number \}\}$/);
+  });
+
+  it('starts both acts from the default branch, whose script is the one that runs', () => {
     for (const job of [accept, sendBack]) {
-      const [write = ''] = job.steps.slice(-1).map(commandOf);
-      expect(write, job.named).toContain('git add docs/tracker\n');
-      expect(write.match(/git add/g), job.named).toHaveLength(1);
-      expect(write, job.named).toMatch(/git push$/);
+      const checkout = job.steps.find((step) => step.startsWith('uses: actions/checkout@'));
+      expect(checkout, job.named).toMatch(
+        /\nwith:\n {2}ref: \$\{\{ github\.event\.repository\.default_branch \}\}$/,
+      );
+    }
+  });
+
+  it('pushes nothing itself and opens no pull request: the script writes a branch, and the last step says so on the pull request', () => {
+    for (const [job, number] of /** @type {const} */ ([
+      [accept, 'github.event.pull_request.number'],
+      [sendBack, 'github.event.issue.number'],
+    ])) {
+      const commands = job.steps.map(commandOf).join('\n');
+      expect(commands, job.named).not.toMatch(/git (push|commit|add|merge)/);
+      expect(commands, job.named).not.toMatch(/gh pr (create|merge|review)|\/merge|auto-merge/);
+      // What it says is what the script wrote down, posted with GitHub's own token.
+      expect(job.steps.at(-1), job.named).toMatch(
+        new RegExp(
+          String.raw`^name: Say on the pull request .*\nrun: gh pr comment "\$NUMBER" --repo "\$GITHUB_REPOSITORY" --body-file "\$RUNNER_TEMP/acceptance\.md"\nenv:\n {2}GH_TOKEN: \$\{\{ github\.token \}\}\n {2}NUMBER: \$\{\{ ${number.replaceAll('.', String.raw`\.`)} \}\}$`,
+        ),
+      );
     }
     for (const job of [accept, sendBack, rehearsal]) {
       expect(
@@ -422,16 +481,30 @@ describe('acceptance from a phone (acceptance.yml)', () => {
     }
   });
 
-  it('rehearses the same two steps where nothing can be written: no rights, no token left in the checkout, no push', () => {
+  it('rehearses the same two steps on a demo board, where nothing of GitHub’s can be written: no rights, no token left in the checkout', () => {
     expect(rehearsal.head).toMatch(/^if: github\.event_name == 'push'$/m);
     expect(rehearsal.head).not.toContain('permissions');
     expect(rehearsal.steps[0]).toMatch(
       /^uses: actions\/checkout@.*\nwith:\n {2}persist-credentials: false$/,
     );
-    expect(stepNamed(rehearsal, mergeStep)).toBe(stepNamed(accept, mergeStep));
-    expect(stepNamed(rehearsal, commentStep)).toMatch(
-      new RegExp(`^name: ${commentStep}\n${script}\nenv:\n {2}ACCEPTANCE_EVENT: comment\n`),
+    // The steps run in the demo checkout the job made, whose `origin` is a folder of that machine.
+    expect(commandOf(rehearsal.steps[1] ?? '')).toContain(
+      'node scripts/demo-checkout.mjs >> "$GITHUB_OUTPUT"',
     );
-    expect(rehearsal.steps.map(commandOf).join('\n')).not.toMatch(/git (push|commit|add)/);
+    const inTheDemo = 'working-directory: ${{ steps.demo.outputs.checkout }}';
+    expect(stepNamed(rehearsal, mergeStep)).toBe(
+      `name: ${mergeStep}\n${script}\n${inTheDemo}\nenv:\n  ACCEPTANCE_EVENT: merge\n  ACCEPTANCE_STATE: merged`,
+    );
+    expect(stepNamed(rehearsal, commentStep)).toMatch(
+      new RegExp(
+        String.raw`^name: ${commentStep}\n${script}\nworking-directory: .*\nenv:\n {2}ACCEPTANCE_EVENT: comment\n {2}ACCEPTANCE_STATE: open\n {2}ACCEPTANCE_COMMENT: 'send back NA-3: `,
+      ),
+    );
+    // It is told of a repository that is nowhere, in a made-up person's name.
+    expect(rehearsal.head).toContain('ACCEPTANCE_BY: a-rehearsal');
+    expect(rehearsal.head).toContain('ACCEPTANCE_AT: https://github.example/');
+    expect([rehearsal.head, ...rehearsal.steps].join('\n')).not.toMatch(
+      /github\.token|GH_TOKEN|gh /,
+    );
   });
 });

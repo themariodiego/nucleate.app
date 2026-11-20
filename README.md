@@ -47,13 +47,28 @@ The session reads everything, checks your machine, writes `docs/PLAN.md` and sto
 | --- | --- |
 | After the plan | Read the two-minute summary, answer the questions, say go |
 | During an epic | Nothing, unless `docs/STATE.md` lists something under "Needs a human" |
-| At each epic's pull request | Open it on your phone. Try the preview, watch the videos. Merge to accept, or comment `send back NA-<number>: <reason>` |
+| At each epic's pull request | Open it on your phone. Try the preview, watch the videos. Merge to accept, or comment `send back NA-<number>: <reason>` to return one story |
+| After you merge | GitHub answers on the pull request with a link. Open it, press **Create pull request** and, when its check is green, **Merge pull request** |
 | When asked a question | Pick an option |
 
-Until story 1.5 has built the preview and the phone flow, the videos are in `evidence/<KEY>/` on your Mac, and you accept a story yourself with:
+**Where to look.** Each epic's pull request names both addresses.
+
+- The preview, with demo data only: https://dk.nucleate.app. Press "Try it with demo data" and choose a person. It shows the newest epic branch, and exists from the first deploy on, which is the merge of story 1.5 into its epic branch.
+- The evidence videos, a page for each story: https://nucleate-app-evidence.pages.dev.
+- The board, with a "watch" link for every story that has videos, and under each epic what waits for you: `docs/tracker/board.md`.
+
+**What a merge does.** Merge an epic's pull request with a merge commit, and GitHub marks every story of that epic that waits for acceptance Done under your name. `main` takes nothing but a pull request that you open, so that change to the board waits on a branch of its own, `accept/epic-<number>`, and GitHub says so in a comment on the pull request you merged, with a link. Press the link, press **Create pull request**, and when its check is green, **Merge pull request**. Two presses for each epic, and nothing merges by itself. Until you have, the board on `main` still shows those stories as waiting.
+
+**What a comment does.** `send back NA-14: the reason`, as a comment of its own on the epic's pull request, returns that story to In Progress with your reason as the builder's to-do list, and GitHub answers on the pull request. While the pull request is open there is nothing more to do. On one you have merged already, the return waits on a branch `return/na-14`, with a link, as an acceptance does. A comment that starts with "send back" and is not the whole command returns nothing: the run fails, and GitHub's message about it says why.
+
+**Not yet on Epic 1's pull request.** GitHub starts a workflow for a comment only from the copy on `main`, and `main` gets this workflow with the merge of Epic 1. Until then a `send back` comment on Epic 1's pull request does nothing at all, and nothing tells you so: tell the session what to return instead. The merge of Epic 1 is the first time GitHub runs the accepting job for real. GitHub's documentation says it runs from the merged work, so it should; nothing before that merge can try it.
+
+`docs/tracker/README.md`, under "Acceptance from GitHub", says what happens in the less usual cases and what to press when something goes wrong.
+
+You can always accept a story yourself, without GitHub:
 
 ```sh
-node scripts/board.mjs accept NA-13 --author "Mario"
+node scripts/board.mjs accept NA-13 --author "Your name"
 ```
 
 Type it in your own terminal, or in Claude Code with `!` in front. The session cannot run it for you. That is on purpose.
@@ -93,7 +108,7 @@ docs/
   design-refs/           your three reference images (kept out of git)
 brand/nucleate/          the Nucleate logo, black and white
 scripts/board.mjs        the board
-.github/workflows/       the checks GitHub runs on every pull request
+.github/workflows/       what GitHub runs: the checks, the deploy of the preview, acceptance
 .claude/
   settings.json          model, effort, permissions, hooks
   skills/                implement, implement-story, review-pr, qa-evidence, epic-gate

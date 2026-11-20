@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GitHubNotReached } from './github.mjs';
-import { pullRequestNaming, stepOnGitHub, verdictOn } from './outside.mjs';
+import { actOnGitHub, pullRequestNaming, stepOnGitHub, verdictOn } from './outside.mjs';
 import { gallery, preview } from './published.mjs';
 
 /**
@@ -217,6 +217,157 @@ describe('how a step of a workflow ended on GitHub', () => {
         'GitHub did not let this machine read the runs of acceptance.yml (status 403: “Forbidden”).',
     });
     expect(await stepOnGitHub(notReached, 'acceptance.yml', step)).toEqual({
+      missing: 'GitHub could not be reached (no answer).',
+    });
+  });
+});
+
+describe('whether GitHub has done an act of acceptance for a person’s own act', () => {
+  // The fourth criterion of story 1.5: a merge of an epic's pull request marks its stories Done.
+  const step = 'A merge accepts the stories of its epic';
+  const merge = {
+    workflow: 'acceptance.yml',
+    event: 'pull_request',
+    job: 'A merge accepts',
+    step,
+    rehearsal: 'A rehearsal',
+    act: 'a merge of an epic’s pull request',
+  };
+  const started = '/actions/workflows/acceptance.yml/runs?event=pull_request&per_page=20';
+  const pushed = '/actions/workflows/acceptance.yml/runs?event=push&per_page=20';
+  const at = (/** @type {number} */ number) =>
+    `https://github.com/demo/nucleate.app/actions/runs/${4470 + number}`;
+  /** @param {number} number @param {string} event @param {string} branch */
+  const run = (number, event, branch) => ({
+    id: 4470 + number,
+    run_number: number,
+    name: 'Acceptance',
+    path: '.github/workflows/acceptance.yml',
+    html_url: at(number),
+    event,
+    head_branch: branch,
+    conclusion: 'success',
+  });
+  /** @param {number} id @param {string} name @param {string | null} conclusion @param {string[]} steps */
+  const job = (id, name, conclusion, ...steps) => ({
+    id,
+    name,
+    html_url: '',
+    conclusion,
+    steps: steps.map((one) => ({ name: one, status: 'completed', conclusion })),
+  });
+  const jobsOf = (/** @type {number} */ number) => `/actions/runs/${4470 + number}/jobs`;
+  /** @param {object[]} jobs */
+  const listed = (jobs) => ({ status: 200, body: { jobs } });
+  /** @param {object[]} runs */
+  const runs = (...runs) => ({ status: 200, body: { workflow_runs: runs } });
+  const notesOf = (/** @type {number} */ id) => `/check-runs/${id}/annotations`;
+  /** @param {string[]} messages */
+  const notes = (...messages) => ({
+    status: 200,
+    body: messages.map((message) => ({ annotation_level: 'notice', message })),
+  });
+  const wrote =
+    'Epic 1: NA-13, NA-14, NA-15 and NA-16 are Done under the name of demo-owner, on the branch accept/epic-1.';
+  const rehearsed = {
+    [pushed]: runs(run(5, 'push', 'story/na-17')),
+    [jobsOf(5)]: listed([
+      job(51, 'A rehearsal', 'success', 'Set up job', step, 'A comment returns one story'),
+      job(52, 'A merge accepts', 'skipped'),
+    ]),
+    [notesOf(51)]: notes(
+      'Epic 1: NA-3 and NA-4 are Done under the name of a-rehearsal, on the branch accept/epic-1.',
+    ),
+  };
+  const onlyARehearsal =
+    'Only a rehearsal has run. GitHub has no run of acceptance.yml that a merge of an epic’s pull request started and that wrote the board’s change to a branch. ' +
+    `Run 5, a rehearsal started by a push on story/na-17, ended the step “${step}” in success on a demo board: that proves the step on GitHub’s machine, and not the criterion.`;
+
+  it('shows the run that a real merge started, with what its step says it wrote', async () => {
+    const read = reader({
+      ...rehearsed,
+      [started]: runs(run(7, 'pull_request', 'epic/1-foundations')),
+      [jobsOf(7)]: listed([
+        job(71, 'A merge accepts', 'success', 'Set up job', step, 'Say on the pull request'),
+        job(72, 'A rehearsal', 'skipped'),
+      ]),
+      [notesOf(71)]: notes(wrote),
+    });
+
+    expect(await actOnGitHub(read, merge)).toEqual({
+      at: at(7),
+      shows: `Run 7, started by a pull_request on epic/1-foundations. The step “${step}” ended in success, and says: “${wrote}”`,
+    });
+  });
+
+  it('is not satisfied by a rehearsal: it says that only a rehearsal has run, and the criterion is not proven', async () => {
+    const read = reader({ ...rehearsed, [started]: runs() });
+
+    expect(await actOnGitHub(read, merge)).toEqual({ at: at(5), missing: onlyARehearsal });
+    // A recording of the criterion fails for it, in those words.
+    expect(verdictOn('GitHub', { missing: onlyARehearsal }, true).fails).toMatch(
+      /^Only a rehearsal has run\. /,
+    );
+  });
+
+  it('passes over a run that a closed pull request of a story started, whose job was left out', async () => {
+    const read = reader({
+      ...rehearsed,
+      [started]: runs(run(6, 'pull_request', 'story/na-16')),
+      [jobsOf(6)]: listed([
+        job(61, 'A merge accepts', 'skipped'),
+        job(62, 'A rehearsal', 'skipped'),
+      ]),
+    });
+
+    expect(await actOnGitHub(read, merge)).toEqual({ at: at(5), missing: onlyARehearsal });
+  });
+
+  it('passes over a real run that had nothing to do, and so wrote nothing', async () => {
+    const read = reader({
+      ...rehearsed,
+      [started]: runs(run(8, 'pull_request', 'epic/1-foundations')),
+      [jobsOf(8)]: listed([job(81, 'A merge accepts', 'success', step)]),
+      [notesOf(81)]: notes(),
+    });
+
+    expect(await actOnGitHub(read, merge)).toEqual({ at: at(5), missing: onlyARehearsal });
+  });
+
+  it('is missing when the newest real run failed at the step: an older one that wrote is not shown instead', async () => {
+    const read = reader({
+      ...rehearsed,
+      [started]: runs(
+        run(9, 'pull_request', 'epic/2-chapters-people-and-access'),
+        run(7, 'pull_request', 'epic/1-foundations'),
+      ),
+      [jobsOf(9)]: listed([job(91, 'A merge accepts', 'failure', step)]),
+      [jobsOf(7)]: listed([job(71, 'A merge accepts', 'success', step)]),
+      [notesOf(71)]: notes(wrote),
+    });
+
+    expect(await actOnGitHub(read, merge)).toEqual({
+      at: at(9),
+      missing: `Run 9, started by a pull_request on epic/2-chapters-people-and-access: the step “${step}” ended in failure.`,
+    });
+  });
+
+  it('says so when there is not even a rehearsal, when GitHub refuses, and when it is not reached', async () => {
+    const nothing = reader({ [started]: runs(), [pushed]: runs() });
+    expect(await actOnGitHub(nothing, merge)).toEqual({
+      missing:
+        'GitHub has no run of acceptance.yml that a merge of an epic’s pull request started and that wrote the board’s change to a branch, and no rehearsal of it either.',
+    });
+    expect(await actOnGitHub(reader({}), merge)).toEqual({
+      missing:
+        'GitHub has no run of .github/workflows/acceptance.yml yet: it does not know that workflow.',
+    });
+    const refused = reader({ [started]: { status: 403, body: { message: 'Forbidden' } } });
+    expect(await actOnGitHub(refused, merge)).toEqual({
+      missing:
+        'GitHub did not let this machine read the runs of acceptance.yml (status 403: “Forbidden”).',
+    });
+    expect(await actOnGitHub(notReached, merge)).toEqual({
       missing: 'GitHub could not be reached (no answer).',
     });
   });

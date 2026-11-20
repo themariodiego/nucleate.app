@@ -11,13 +11,15 @@
 //
 // GitHub is read through a reader that is handed in: `readGitHub` of github.mjs in a browser test,
 // recorded answers in a unit test (outside.test.mjs).
-import { epicOf } from './acceptance.mjs';
+import { branchWrittenIn, epicOf } from './acceptance.mjs';
 import { listIn } from './checks-runs.mjs';
 import { GitHubNotReached, refusal } from './github.mjs';
 
 /**
  * @import { Job, Read, Run } from './checks-runs.mjs'
  */
+
+/** @typedef {Run & { html_url: string }} RunWithAddress a run with the address of its page */
 
 /**
  * What was read of something outside the commit: what it `shows`, or why it is `missing`, each in
@@ -130,4 +132,94 @@ export const stepOnGitHub = (read, workflow, step) =>
     if (runs.length === 0) return { missing: `${never}.` };
     const newest = `None of the ${runs.length} newest runs of ${workflow}`;
     return { missing: `${newest} reached the step “${step}”.` };
+  });
+
+/**
+ * The newest runs of a workflow that one kind of event started, or why they cannot be read.
+ * @param {Read} read @param {string} workflow @param {string} event such as `pull_request`
+ * @returns {Promise<{ runs: RunWithAddress[] } | { missing: string }>}
+ */
+async function runsStartedBy(read, workflow, event) {
+  const answer = await read(`/actions/workflows/${workflow}/runs?event=${event}&per_page=20`);
+  if (answer.status === 404) {
+    return {
+      missing: `GitHub has no run of .github/workflows/${workflow} yet: it does not know that workflow.`,
+    };
+  }
+  const runs = /** @type {RunWithAddress[] | undefined} */ (listIn(answer, 'workflow_runs'));
+  return runs ? { runs } : { missing: refusal(`the runs of ${workflow}`, answer) };
+}
+
+/**
+ * A step of a named job of a run, as it ended, with the notes the step left on the job. Nothing
+ * when the job did not reach the step: a job that was left out has no steps.
+ * @param {Read} read @param {RunWithAddress} run @param {string} job @param {string} step
+ */
+async function stepOfJob(read, run, job, step) {
+  // A run whose jobs were all left out, as a closed pull request of a story starts.
+  if (run.conclusion === 'skipped') return undefined;
+  const listed = await read(`/actions/runs/${run.id}/jobs`);
+  const jobs = /** @type {(Job & { name: string })[] | undefined} */ (listIn(listed, 'jobs'));
+  const ofJob = jobs?.find(({ name }) => name === job);
+  const ran = ofJob?.steps?.find(({ name }) => name === step);
+  if (!ofJob || !ran) return undefined;
+  const written = await read(`/check-runs/${ofJob.id}/annotations`);
+  const notes = /** @type {{ message: string }[]} */ (
+    Array.isArray(written.body) ? written.body : []
+  );
+  return { conclusion: ran.conclusion, notes: notes.map(({ message }) => message) };
+}
+
+/**
+ * One of the two acts of acceptance, as GitHub runs it.
+ * @typedef {object} Act
+ * @property {string} workflow the workflow's file
+ * @property {string} event what a person's own act starts a run with: `pull_request`, `issue_comment`
+ * @property {string} job the name of the job that the act is
+ * @property {string} step the step that changes the board and writes the change to a branch
+ * @property {string} rehearsal the name of the job that rehearses the step on a demo board
+ * @property {string} act the act in words, such as `a merge of an epic’s pull request`
+ */
+
+/**
+ * Whether GitHub has done an act of acceptance because a person did theirs: the newest run that
+ * the act's own event started, in which the act's job ran its step, and what the step says it
+ * wrote. A run that had nothing to do wrote nothing and is passed over.
+ *
+ * A rehearsal does not count. It runs the same step, under the same name, on a demo board, started
+ * by a push: it proves the step on GitHub's machine, and not that a merge marks a story Done or
+ * that a comment returns one. When nothing but a rehearsal has run, the reading says so in those
+ * words, and the criterion is not proven.
+ * @param {Read} read @param {Act} looked
+ * @returns {Promise<Reading>}
+ */
+export const actOnGitHub = (read, { workflow, event, job, step, rehearsal, act }) =>
+  orNotReached(async () => {
+    const real = await runsStartedBy(read, workflow, event);
+    if ('missing' in real) return real;
+    for (const run of real.runs) {
+      const started = `Run ${run.run_number}, started by a ${run.event} on ${run.head_branch ?? 'a fork'}`;
+      const ran = await stepOfJob(read, run, job, step);
+      if (!ran) continue;
+      if (ran.conclusion !== 'success') {
+        const ended = ran.conclusion ? `ended in ${ran.conclusion}` : 'has not ended yet';
+        return { at: run.html_url, missing: `${started}: the step “${step}” ${ended}.` };
+      }
+      const wrote = ran.notes.find((note) => branchWrittenIn(note));
+      if (!wrote) continue;
+      const shows = `${started}. The step “${step}” ended in success, and says: “${wrote}”`;
+      return { at: run.html_url, shows };
+    }
+    const none = `GitHub has no run of ${workflow} that ${act} started and that wrote the board’s change to a branch`;
+    const pushes = await runsStartedBy(read, workflow, 'push');
+    for (const run of 'runs' in pushes ? pushes.runs : []) {
+      const ran = await stepOfJob(read, run, rehearsal, step);
+      if (ran?.conclusion !== 'success') continue;
+      const rehearsed = `Run ${run.run_number}, a rehearsal started by a push on ${run.head_branch ?? 'a fork'}, ended the step “${step}” in success on a demo board`;
+      return {
+        at: run.html_url,
+        missing: `Only a rehearsal has run. ${none}. ${rehearsed}: that proves the step on GitHub’s machine, and not the criterion.`,
+      };
+    }
+    return { missing: `${none}, and no rehearsal of it either.` };
   });

@@ -45,4 +45,35 @@ Every command that changes the board also writes `docs/tracker/board.md`, the pa
 Commit `docs/tracker/board.json` and `docs/tracker/board.md` together with the work they describe.
 
 ## Acceptance from GitHub
-`.github/workflows/acceptance.yml` runs `scripts/acceptance.mjs` when the product owner merges an epic's pull request (its stories that wait for acceptance move to Done under his name) and when he comments `send back NA-<number>: <reason>` on it (that story returns to In Progress with the reason as its to-do list). The script acts for a person, so it runs on GitHub only: in a checkout on anyone's machine it refuses.
+`.github/workflows/acceptance.yml` runs `scripts/acceptance.mjs` when the product owner merges an epic's pull request, and when he comments `send back NA-<number>: <reason>` on one. The script acts for a person, so it runs on GitHub only. Anywhere else it works only on a demo board whose `origin` is a folder of the same machine, which is what its tests and the workflow's rehearsal make; in a checkout of the real repository it refuses.
+
+**A merge accepts.** Every story of the epic that waits for acceptance moves to Done under the name of whoever merged. `main` takes nothing but a pull request that a person opens (answers A10 and A11 in `docs/handoff/questions.md`), so the job does not push to `main`, opens no pull request and merges nothing:
+
+1. It takes the newest `main`, changes the board there with the board's own commands, and writes one commit that holds `docs/tracker/` alone to a branch of its own, `accept/epic-<number>`.
+2. It says what it did in a comment on the pull request that was merged, and in the run's summary: which stories, under whose name, on which branch, and a link.
+3. The product owner presses the link, which opens GitHub's "Open a pull request" page for that branch with the title and text filled in, and presses **Create pull request**. A pull request that a person opens starts the checks.
+4. When the check is green he presses **Merge pull request**. From then on the board on `main` says Done.
+
+It accepts from one branch only: the epic's own, in this repository, whose name is `epic/<number>-<the epic's title in small letters and dashes>`, as the epic's heading links in `docs/epics/`. A pull request from `epic/1-anything-else` fails the run and accepts nothing. A test fails on an epic branch of any other name, so that nobody finds this out at the merge.
+
+**A comment returns.** `send back NA-14: the reason`, by the repository's owner, on the pull request of the story's epic. While that pull request is open, the board's truth is on the epic's own branch: the story returns to In Progress there, in one commit pushed to that branch, and the job says so on the pull request. That push is made with GitHub's own token, and GitHub's documentation says the checks of the pull request then wait for a person to press **Approve workflows to run**; the builder's next push starts them too. On a pull request that is already merged the board's truth is on `main`, so the return waits on a branch `return/na-14` with a link, exactly as an acceptance does. A comment that starts with "send back" and is not the whole command, names a story of another epic, or names one that is not waiting or Done, fails the run and changes nothing. A comment on a pull request that is no epic's, or one that was closed without being merged, fails too.
+
+GitHub starts a workflow for a comment only from the copy on the default branch. Until this workflow is on `main`, a comment does nothing.
+
+**The less usual cases.**
+
+| What happened | What the job does | What to press |
+| --- | --- | --- |
+| An epic is merged while the branch of an earlier epic's acceptance still waits | It writes a second branch, `accept/epic-<the other number>`, from the newest `main`. The two hold different stories and change no line in common: a test merges them in both orders | Open and merge both, in any order |
+| A story is returned after its epic was merged | The return is written to `return/<key>`, built on the newest `main`. If the epic's acceptance still waits unmerged, it is built on top of that branch instead and says so: the one pull request then brings both, and neither is left to conflict with the other | Open and merge the return. A pull request that was open for the acceptance is then merged with it |
+| The job is run again while its branch waits and `main` has not moved | Nothing: the branch is left as the pull request has it, and the job says where it waits | Nothing new |
+| The job is run again after its branch was merged | Nothing is left to do, and it says so | Nothing |
+| `main` has moved on since the branch was written | GitHub merges a branch that is behind `main` as long as the two do not conflict: the ruleset does not ask for an up-to-date branch | Merge as usual |
+| GitHub says the branch conflicts with `main`, so its pull request gets no check | Run again, the job builds the branch anew on the newest `main` and replaces it | On the run's page, **Re-run all jobs**. If a pull request was open on the branch, GitHub then asks you to **Approve workflows to run** there |
+| Two changes arrive at once | The two jobs that write wait their turn, and none is dropped (`queue: max`). A push that GitHub refuses because something else arrived first is tried again from the newest, three times | Nothing |
+
+A branch of this kind is never one that a deploy or an acceptance starts from: its name does not begin with `epic/`, and a push made with GitHub's own token starts no workflow.
+
+**What only the first real merge can show.** No merge of an epic and no comment can be tried before the product owner's own. The workflow has a rehearsal, which runs the same two steps on GitHub's machine whenever they change, on a demo board with a stand-in for GitHub in a folder. It proves the steps there. It does not prove that GitHub starts the real jobs, lets them write a branch, or posts what they say. `docs/TEST_STRATEGY.md`, section 6, says what the story's tests make of that.
+
+After the merge of an epic, read the run **Acceptance** that a `pull_request` started (the repository, Actions): its job "A merge accepts" is green, its summary names the stories and the branch, and the same words are a comment on the merged pull request. Red means nothing was written, and the first line of the failed step says why.

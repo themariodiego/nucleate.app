@@ -4,12 +4,13 @@ import { join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import { apiHeaders, notIndexed, pageHeaders } from '@nucleate/shared';
-import { copyWithDemoBoard } from '../scripts/lib/demo-board.mjs';
+import { copyWithDemoBoard, demoCheckout } from '../scripts/lib/demo-board.mjs';
 import { readerUntil } from '../scripts/lib/failed-run.mjs';
 import { folderOf, indexPage, storyPage, styles } from '../scripts/lib/gallery.mjs';
 import { readGitHub, withoutAccount } from '../scripts/lib/github.mjs';
 import { appOrigin } from '../scripts/lib/local-settings.mjs';
 import {
+  actOnGitHub,
   pullRequestNaming,
   type Reading,
   stepOnGitHub,
@@ -49,7 +50,7 @@ import { probe } from './support/video';
 //
 // - What this commit holds, proven on this machine in every run. It can fail any run: the app's
 //   demo door, the pages the gallery is written with, the workflow's file, the board's page, and
-//   the two steps GitHub runs, tried on a copy of the board.
+//   the two steps GitHub runs, tried on a demo board with a stand-in for GitHub.
 // - The real thing, asked where it is published, with `outside`. A fast run is the check every
 //   pull request must pass: it shows what is there, says plainly what is not, and fails for
 //   neither. A recording is the proof of the criterion, and fails where the real thing is missing.
@@ -161,12 +162,6 @@ function storiesOn(board: string, which: string[] = ['--epic', '1']): Story[] {
 async function rowOf(board: string, key: string): Promise<string> {
   const page = await readFile(join(board, 'docs/tracker/board.md'), 'utf8');
   return page.split('\n').find((line) => line.startsWith(`| ${key} `)) ?? '';
-}
-
-/** The part of a board page that is Epic 1: its heading and the rows of its stories. */
-async function epicOnPage(board: string): Promise<string> {
-  const page = await readFile(join(board, 'docs/tracker/board.md'), 'utf8');
-  return (page.split('\n## ')[1] ?? '').trim();
 }
 
 /**
@@ -680,37 +675,124 @@ test('AC3: the board page shows every story’s status and evidence links, and c
   });
 });
 
-/** What the step GitHub runs is told: what happened on the pull request of Epic 1, and who did it. */
-const happened = (event: 'merge' | 'comment', comment = '') => ({
+// Criteria 4 and 5: what their tests prove, and what their videos can show before Epic 1 is accepted.
+//
+// In every run, on this machine: the step GitHub runs, on a demo board in a checkout whose `origin`
+// is a stand-in for GitHub in a folder of this machine. The step changes the board, writes the
+// change to a branch of the stand-in, and says what the product owner is told.
+//
+// Outside this commit: that GitHub did the same because a person merged an epic's pull request, or
+// commented on one. Only such a run counts. The rehearsal that a push starts runs the same step on
+// GitHub's machine, on a demo board, and proves the step there and nothing of the criterion: when
+// nothing else has run, the test says "Only a rehearsal has run", a fast run goes on, and a
+// recording fails.
+//
+// So until the product owner has merged Epic 1's pull request, a recording of criterion 4 ends
+// failed, and its video shows the demo board, the step, and that sentence. No merge of an epic can
+// happen before that one, which is itself the acceptance of this story. The same holds for
+// criterion 5 until `.github/workflows/acceptance.yml` is on the main branch and he has returned a
+// story with a comment: GitHub starts a workflow for a comment from the main branch alone.
+// Neither can be recorded as passed before then, and nothing here pretends otherwise.
+
+/** The demo board's Epic 1, by the name its branch must have, and a repository that is nowhere. */
+const demoEpic = 'epic/1-first-things';
+const demoRepository = 'https://github.example/demo/nucleate.app';
+
+/**
+ * A demo board in a checkout of its own, with a stand-in for GitHub beside it, which holds the
+ * branch `main` and the branch of Epic 1. Removed when the test is over.
+ */
+function demoOnAStandIn() {
+  const demo = demoCheckout();
+  copies.set(test.info().testId, demo.home);
+  return demo;
+}
+
+/** A file as a branch of a stand-in for GitHub holds it. */
+const heldOn = (origin: string, branch: string, file: string) =>
+  execFileSync('git', ['show', `${branch}:${file}`], {
+    cwd: origin,
+    maxBuffer: 64 * 1024 * 1024,
+  }).toString();
+
+/** The stories of Epic 1 on the board that a branch of a stand-in holds. */
+function storiesHeldOn(origin: string, branch: string): Story[] {
+  const board = JSON.parse(heldOn(origin, branch, 'docs/tracker/board.json')) as {
+    items: (Story & { type: string; parent: string })[];
+  };
+  return board.items.filter(({ type, parent }) => type === 'Story' && parent === 'NA-1');
+}
+
+/** The part of the board page on a branch of a stand-in that is Epic 1. */
+const epicHeldOn = (origin: string, branch: string) =>
+  (heldOn(origin, branch, 'docs/tracker/board.md').split('\n## ')[1] ?? '').trim();
+
+/**
+ * What the step GitHub runs is told: what happened on the pull request of the demo board's Epic 1,
+ * and who did it. The step is told that it is not on GitHub, wherever the test runs, so that
+ * nothing of it lands in the summary of a real run.
+ */
+const happened = (event: 'merge' | 'comment', state: 'open' | 'merged', comment = '') => ({
   ACCEPTANCE_EVENT: event,
-  ACCEPTANCE_BRANCH: 'epic/1-foundations',
+  ACCEPTANCE_BRANCH: demoEpic,
+  ACCEPTANCE_STATE: state,
+  ACCEPTANCE_OWN: 'true',
   ACCEPTANCE_BY: 'demo-owner',
   ACCEPTANCE_COMMENT: comment,
+  ACCEPTANCE_MAIN: 'main',
+  ACCEPTANCE_AT: demoRepository,
+  GITHUB_ACTIONS: '',
+  GITHUB_STEP_SUMMARY: '',
 });
+
+/** Which of the workflow's runs prove an act of acceptance: those a person's own act started. */
+const { file: workflow, rehearsalJob: rehearsal } = acceptanceWorkflow;
+const aRealMerge = {
+  workflow,
+  event: 'pull_request',
+  job: acceptanceWorkflow.mergeJob,
+  step: acceptanceWorkflow.mergeStep,
+  rehearsal,
+  act: 'a merge of an epic’s pull request',
+};
+const aRealComment = {
+  workflow,
+  event: 'issue_comment',
+  job: acceptanceWorkflow.commentJob,
+  step: acceptanceWorkflow.commentStep,
+  rehearsal,
+  act: 'a comment on an epic’s pull request',
+};
 
 test('AC4: merging an epic’s pull request moves its stories waiting for acceptance to Done under my name', async ({
   page,
 }) => {
   await openEvidencePage(page, 'A merge accepts the stories of its epic');
-  const board = demoBoard();
+  const { checkout, origin } = demoOnAStandIn();
+  const main = heldOn(origin, 'main', 'docs/tracker/board.json');
 
   await test.step('On a demo board, two stories of Epic 1 wait for acceptance', async () => {
-    const waiting = storiesOn(board).filter(({ status }) => status === 'In Acceptance');
+    const waiting = storiesHeldOn(origin, 'main').filter(
+      ({ status }) => status === 'In Acceptance',
+    );
     expect(waiting.map(({ key }) => key)).toEqual(['NA-3', 'NA-4']);
-    execFileSync('node', ['scripts/board.mjs', 'render'], { cwd: board });
-    await show(page, 'The demo board’s page, Epic 1', await epicOnPage(board));
+    await show(page, 'The demo board’s page on main, Epic 1', epicHeldOn(origin, 'main'));
   });
 
   await test.step('The step GitHub runs when a person merges the pull request of Epic 1', async () => {
     const step = await run(page, ['node', 'scripts/acceptance.mjs'], {
-      cwd: board,
-      env: happened('merge'),
+      cwd: checkout,
+      env: happened('merge', 'merged'),
     });
     expect(step.exitCode).toBe(0);
+    // What the product owner is told, with the one link that opens the pull request.
+    expect(step.output).toContain(
+      `[Open its pull request](${demoRepository}/compare/main...accept/epic-1?quick_pull=1&title=Accept+the+stories+of+Epic+1&`,
+    );
   });
 
-  await test.step('Both are Done, under that person’s name, and no other story moved', async () => {
-    const after = storiesOn(board);
+  await test.step('Both are Done under that person’s name, on a branch of their own: main takes nothing but a pull request', async () => {
+    const after = storiesHeldOn(origin, 'accept/epic-1');
     expect(after.map(({ key, status }) => `${key} ${status}`)).toEqual([
       'NA-3 Done',
       'NA-4 Done',
@@ -720,11 +802,17 @@ test('AC4: merging an epic’s pull request moves its stories waiting for accept
     for (const { comments } of after.slice(0, 2)) {
       expect(comments?.at(-1)).toMatchObject({ author: 'demo-owner', role: 'PO' });
     }
-    await show(page, 'The demo board’s page, Epic 1, afterwards', await epicOnPage(board));
+    // Nothing was written to the main branch: its board is as it was.
+    expect(heldOn(origin, 'main', 'docs/tracker/board.json')).toBe(main);
+    await show(
+      page,
+      'The demo board’s page on the branch accept/epic-1, Epic 1',
+      epicHeldOn(origin, 'accept/epic-1'),
+    );
   });
 
-  await outside(page, 'GitHub has run that step', () =>
-    stepOnGitHub(github(), acceptanceWorkflow.file, acceptanceWorkflow.mergeStep),
+  await outside(page, 'GitHub has done this because a person merged an epic’s pull request', () =>
+    actOnGitHub(github(), aRealMerge),
   );
 });
 
@@ -732,23 +820,33 @@ test('AC5: a comment `send back NA-<number>: <reason>` on the pull request retur
   page,
 }) => {
   await openEvidencePage(page, 'A comment returns one story');
-  const board = demoBoard();
+  const { checkout, origin } = demoOnAStandIn();
   const reason = 'The door sticks on my phone.';
   const comment = (words: string) =>
-    run(page, ['node', 'scripts/acceptance.mjs'], { cwd: board, env: happened('comment', words) });
-  const statusOf = (key: string) => storiesOn(board).find((story) => story.key === key)?.status;
+    run(page, ['node', 'scripts/acceptance.mjs'], {
+      cwd: checkout,
+      env: happened('comment', 'open', words),
+    });
+  // While the epic's pull request is open, the board's truth is on the epic's own branch.
+  const statusOf = (key: string) =>
+    storiesHeldOn(origin, demoEpic).find((story) => story.key === key)?.status;
 
   await test.step('On a demo board, a comment that is no such command changes nothing', async () => {
     expect((await comment('Looks good so far.')).exitCode).toBe(0);
     expect(statusOf('NA-3')).toBe('In Acceptance');
   });
 
-  await test.step(`The comment "send back NA-3: ${reason}" returns that story`, async () => {
+  await test.step('A command without its reason fails, so that nobody believes the story went back', async () => {
+    expect((await comment('send back NA-3')).exitCode).toBe(1);
+    expect(statusOf('NA-3')).toBe('In Acceptance');
+  });
+
+  await test.step(`The comment "send back NA-3: ${reason}" returns that story, on the epic’s branch`, async () => {
     expect((await comment(`send back NA-3: ${reason}`)).exitCode).toBe(0);
     expect(statusOf('NA-3')).toBe('In Progress');
-    expect(await rowOf(board, 'NA-3')).toContain('| In Progress |');
+    expect(epicHeldOn(origin, demoEpic)).toContain('| NA-3 | 1.1 Open the door | In Progress |');
     // The reason is the last word on the ticket, signed: the builder's to-do list.
-    const last = storiesOn(board)[0]?.comments?.at(-1);
+    const last = storiesHeldOn(origin, demoEpic)[0]?.comments?.at(-1);
     expect(last).toMatchObject({ author: 'demo-owner', role: 'PO' });
     expect(last?.body).toContain(reason);
     await show(page, 'The last comment on the ticket of NA-3', last?.body ?? '');
@@ -759,7 +857,9 @@ test('AC5: a comment `send back NA-<number>: <reason>` on the pull request retur
     expect(statusOf('NA-5')).toBe('In QA');
   });
 
-  await outside(page, 'GitHub has run that step', () =>
-    stepOnGitHub(github(), acceptanceWorkflow.file, acceptanceWorkflow.commentStep),
+  await outside(
+    page,
+    'GitHub has done this because a person commented on an epic’s pull request',
+    () => actOnGitHub(github(), aRealComment),
   );
 });

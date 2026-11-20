@@ -1,5 +1,17 @@
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { epicOf, sentBack } from './acceptance.mjs';
+import {
+  branchOf,
+  branchWrittenIn,
+  epicOf,
+  followUpOf,
+  followUpWords,
+  openingLink,
+  sentBack,
+  startsAsSendBack,
+  wroteLine,
+} from './acceptance.mjs';
 
 test.each([
   ['epic/1-foundations', 1],
@@ -35,4 +47,119 @@ test.each([
   '',
 ])('%j is no command to return a story', (comment) => {
   expect(sentBack(comment)).toBeUndefined();
+});
+
+test.each([
+  ['send back NA-17: The video stops early.', true],
+  ['  Send back', true],
+  ['send back: the logo is cut off', true],
+  ['Please send back NA-17: the logo is cut off', false],
+  ['send backwards', false],
+  ['Looks good so far.', false],
+])('%j starts as the command that returns a story does: %s', (comment, starts) => {
+  expect(startsAsSendBack(comment)).toBe(starts);
+});
+
+test('the one branch of an epic is its number and its title in small letters and dashes', () => {
+  expect(branchOf({ number: 1, title: 'Foundations' })).toBe('epic/1-foundations');
+  expect(branchOf({ number: 8, title: 'XP, ranks and perks' })).toBe('epic/8-xp-ranks-and-perks');
+});
+
+test('every epic of the real board has the branch that its heading in docs/epics/ links to', () => {
+  /** @type {unknown} */
+  const board = JSON.parse(
+    readFileSync(new URL('../../docs/tracker/board.json', import.meta.url), 'utf8'),
+  );
+  const { items } =
+    /** @type {{ items: { type: string, number: number, title: string, source: string }[] }} */ (
+      board
+    );
+  const epics = items.filter(({ type }) => type === 'Epic');
+
+  expect(epics).toHaveLength(12);
+  for (const epic of epics) {
+    // `docs/epics/nucleate-app-epics.md#epic-1-foundations` is the branch `epic/1-foundations`.
+    expect(branchOf(epic)).toBe(epic.source.split('#')[1]?.replace('epic-', 'epic/'));
+    expect(epicOf(branchOf(epic))).toBe(epic.number);
+  }
+});
+
+test('the branch this runs on, when it is an epic’s, is the one branch of its epic', () => {
+  // A merge accepts from that branch alone. An epic branch of another name would be found out at
+  // the product owner's merge, when nothing can be renamed any more: so the checks of its pull
+  // request fail here first. GitHub names the branch of a pull request; elsewhere git does.
+  const repository = new URL('../..', import.meta.url);
+  const named = process.env.GITHUB_HEAD_REF;
+  const branch =
+    named === undefined || named === ''
+      ? execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], {
+          cwd: repository,
+          encoding: 'utf8',
+        }).trim()
+      : named;
+  const number = epicOf(branch);
+  if (number === undefined) return;
+  /** @type {unknown} */
+  const board = JSON.parse(readFileSync(new URL('docs/tracker/board.json', repository), 'utf8'));
+  const { items } = /** @type {{ items: { type: string, number: number, title: string }[] }} */ (
+    board
+  );
+  const epic = items.find((item) => item.type === 'Epic' && item.number === number);
+
+  expect(branch).toBe(epic ? branchOf(epic) : `the branch of an epic that the board has`);
+});
+
+test('the board’s change after a merge waits on a branch that is no epic’s: nothing deploys from it and no merge of it accepts', () => {
+  expect(followUpOf({ epic: 1 })).toBe('accept/epic-1');
+  expect(followUpOf({ key: 'NA-14' })).toBe('return/na-14');
+  for (const branch of [followUpOf({ epic: 1 }), followUpOf({ key: 'NA-14' })]) {
+    expect(branch).not.toMatch(/^epic\//);
+    expect(epicOf(branch)).toBeUndefined();
+  }
+});
+
+test('what was done is said in one line that names the branch it was written to', () => {
+  const one = wroteLine({ epic: 1, keys: ['NA-3'] }, 'demo-owner', 'accept/epic-1');
+  const three = wroteLine(
+    { epic: 2, keys: ['NA-7', 'NA-8', 'NA-9'] },
+    'demo-owner',
+    'accept/epic-2',
+  );
+  const returned = wroteLine({ key: 'NA-3' }, 'demo-owner', 'return/na-3');
+
+  expect(one).toBe(
+    'Epic 1: NA-3 is Done under the name of demo-owner, on the branch accept/epic-1.',
+  );
+  expect(three).toBe(
+    'Epic 2: NA-7, NA-8 and NA-9 are Done under the name of demo-owner, on the branch accept/epic-2.',
+  );
+  expect(returned).toBe(
+    'NA-3 is back In Progress, as demo-owner asked, on the branch return/na-3.',
+  );
+  expect([one, three, returned].map(branchWrittenIn)).toEqual([
+    'accept/epic-1',
+    'accept/epic-2',
+    'return/na-3',
+  ]);
+  expect(
+    branchWrittenIn('No story of Epic 1 waits for acceptance. Nothing changed.'),
+  ).toBeUndefined();
+});
+
+test('the product owner is told what waits and given one link that opens its pull request, filled in', () => {
+  const link = openingLink({
+    repository: 'https://github.example/demo/nucleate.app',
+    into: 'main',
+    from: 'accept/epic-1',
+    title: 'Accept the stories of Epic 1',
+    body: 'NA-3 & NA-4 are Done.',
+  });
+
+  expect(link).toBe(
+    'https://github.example/demo/nucleate.app/compare/main...accept/epic-1?quick_pull=1&title=Accept+the+stories+of+Epic+1&body=NA-3+%26+NA-4+are+Done.',
+  );
+  const words = followUpWords({ wrote: 'Epic 1: NA-3 is Done.', link, into: 'main' });
+  expect(words.split('\n')[0]).toBe('**Epic 1: NA-3 is Done.**');
+  expect(words).toContain(`1. [Open its pull request](${link}) and press **Create pull request**.`);
+  expect(words).toContain('2. When its check is green, press **Merge pull request**.');
 });
