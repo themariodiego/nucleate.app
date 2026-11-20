@@ -621,10 +621,14 @@ async function expectTheGalleryToList(page: Page, at: string, stories: Shown[]) 
  */
 async function expectTheLogoToBeTappable(page: Page) {
   const home = page.getByRole('link', { name: 'Nucleate' });
-  const box = (part: Locator) => part.evaluate((one) => one.getBoundingClientRect().toJSON());
-  const link = (await box(home)) as DOMRect;
-  const logo = (await box(home.getByRole('img'))) as DOMRect;
-  const next = (await box(page.locator('main > :nth-child(2)'))) as DOMRect;
+  const box = (part: Locator) =>
+    part.evaluate((one) => {
+      const { top, bottom, width, height } = one.getBoundingClientRect();
+      return { top, bottom, width, height };
+    });
+  const link = await box(home);
+  const logo = await box(home.getByRole('img'));
+  const next = await box(page.locator('main > :nth-child(2)'));
   const top = await page.evaluate(() => window.scrollY);
   expect(link.height, 'the height of the logo’s link').toBeGreaterThanOrEqual(44);
   expect(link.width, 'the width of the logo’s link').toBeGreaterThanOrEqual(44);
