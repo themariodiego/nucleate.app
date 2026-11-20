@@ -29,6 +29,8 @@ A run fails, in one plain sentence and without deploying anything, when the secr
 4. Limit it to the one account and to the zone `nucleate.app`. Give it an end date.
 5. Copy the token. It is shown once.
 
+The token the product owner made on 20 November 2026 is smaller than this recipe: Workers Scripts Edit, D1 Edit and Account Settings Read for the account and, for the zone, Workers Routes Edit if the form took it. No deploy has run with it yet. Section 4 says where a missing permission would show.
+
 **In GitHub, on GitHub Pro: an environment.** The secret then exists for epic branches only, and GitHub holds that rule itself.
 
 1. The repository, Settings, Environments, New environment. Name it `preview`.
@@ -84,3 +86,30 @@ It can send to no bucket but the gallery's own, and it deletes nothing: a video 
 | DNS record | `dk` in `nucleate.app` | Cloudflare, at the first deploy | Not there until then |
 
 The account also holds one R2 bucket that is not this project's. Nothing here names it.
+
+## 4. After a deploy: what to read
+
+A push to an epic branch starts up to three runs on GitHub: **Preview**, which deploys; **Checks**, on the epic's pull request; and **Acceptance**, its rehearsal, when the push changes the acceptance workflow or its scripts. The first deploy is the push that brings story 1.5 to `epic/1-foundations`.
+
+**The Preview run** (the repository, Actions, Preview; or `gh api repos/<owner>/<repository>/actions/workflows/preview.yml/runs?per_page=1`). Its job is "Deploy the preview". Read its steps in order:
+
+| Step, or line of the deploy step | Green means | Red means |
+| --- | --- | --- |
+| The job starts at all | GitHub opened the environment `preview` for this branch | GitHub's own words on the run: the environment's branch rule does not match the branch |
+| Is the Cloudflare token there? | The environment holds a secret named `CLOUDFLARE_API_TOKEN` | "GitHub holds no secret named CLOUDFLARE_API_TOKEN that this branch may use": the secret is not in the environment `preview`, or is named otherwise |
+| Install what the lockfile names | | The registry, or a lockfile that does not match `package.json` |
+| "Building the app for the preview" | The build is the preview's own and carries no secret | "This build does not go to the preview: …" or "The build carries a secret, in …": the configuration or the build, not Cloudflare |
+| "Bringing the preview's directory up to date" | The token may change D1, and the migrations ran | "The migrations did not apply", with Wrangler's words. An authentication error here is the token: D1 Edit |
+| "Deploying to the preview" | Cloudflare took the Worker, its chapter stores in the `exports` form, the seed token as a secret, and the address `dk.nucleate.app` as a custom domain | "The deploy failed", with Wrangler's words above it. An authentication error is the token: Workers Scripts Edit for the Worker, Workers Routes Edit for the address. A refusal that names the Durable Object or its migration is the `exports` form |
+| "Loading the demo data afresh" | Within five minutes the address answered with a certificate, the Worker took the seed token, and the reset reached the directory and the chapter stores, which the code asks for in the EU jurisdiction and nowhere else | "did not answer within five minutes": the DNS record or the certificate. "refused to reset its demo data (status 401)": the secret did not arrive with the deploy. Status 500: the directory or the chapter stores, so read the EU jurisdiction and the `exports` form first |
+| "The preview is at https://dk.nucleate.app with the demo chapters Alpha and Beta." | The deploy is whole | |
+
+**Then, from anywhere:**
+
+1. `curl -s https://dk.nucleate.app/api/health` answers `{"app":"nucleate.app"}`.
+2. Open `https://dk.nucleate.app/demo` on a phone and press a name. The chapter's home opens and says who you are.
+3. Add the preview's line to the text of the epic's pull request (the gallery's is there since 20 November 2026).
+4. On a builder's machine, with nothing else running in the checkout: `pnpm seed`, then `pnpm e2e:evidence e2e/na-17.spec.ts`. It is a recording, so it asks the real preview, the gallery, the pull request and GitHub, and every one of its tests must pass. A test that fails names the step, and the step names the thing that is not right.
+5. `pnpm e2e e2e/na-17.spec.ts` passes with or without a preview. What it found outside is in its output, one line for each thing, starting with the criterion and "outside this commit". After a good deploy no such line says "Not proven in this run", except, inside a run of the checks on GitHub, the two about the pull request's text, which that run's token may not read.
+
+**The deploy is not right when** the Preview run is red; when it is green and the address does not answer as above; when a name on the demo page does not sign in (the chapter stores); when `curl -s -o /dev/null -w '%{http_code}' https://dk.nucleate.app/api/demo/chapters` answers anything but 404 (the preview would be running as the local app does); or when the recording of the test "The preview keeps shut what must be shut" fails.

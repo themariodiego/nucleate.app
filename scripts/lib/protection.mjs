@@ -4,7 +4,7 @@ import { refusal } from './github.mjs';
 
 /**
  * The check a pull request must pass: the name of the job in .github/workflows/checks.yml, which
- * scripts/checks-workflow.test.mjs holds the job to.
+ * scripts/workflows.test.mjs holds the job to.
  */
 export const requiredCheck = 'Checks';
 
