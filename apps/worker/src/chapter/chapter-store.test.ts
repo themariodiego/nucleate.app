@@ -1,6 +1,6 @@
 import { evictDurableObject, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { chapterStore, type ChapterStore } from './chapter-store';
 
 // Storage is shared by the tests of one file, so every test makes a chapter of its own.
@@ -96,3 +96,26 @@ it('broadcasts to every socket of a chapter, and answers a ping without waking',
   await chapter.broadcast('still here');
   expect(await received).toEqual(['still here', 'still here']);
 });
+
+it.each(['preview', 'production', undefined])(
+  'keeps a chapter’s store in the EU where the environment is %j, and asks the local runtime for no jurisdiction',
+  (ENVIRONMENT) => {
+    const stub = {} as DurableObjectStub<ChapterStore>;
+    const inTheEu = { getByName: vi.fn(() => stub) };
+    const stores = { jurisdiction: vi.fn(() => inTheEu), getByName: vi.fn(() => stub) };
+    const CHAPTER = stores as unknown as Env['CHAPTER'];
+
+    const running = { ...env, CHAPTER };
+    if (ENVIRONMENT === undefined) delete running.ENVIRONMENT;
+    else running.ENVIRONMENT = ENVIRONMENT;
+
+    expect(chapterStore(running, 'demo-alpha')).toBe(stub);
+    expect(stores.jurisdiction.mock.calls).toEqual([['eu']]);
+    expect(inTheEu.getByName.mock.calls).toEqual([['demo-alpha']]);
+    expect(stores.getByName).not.toHaveBeenCalled();
+
+    chapterStore({ ...env, ENVIRONMENT: 'local', CHAPTER }, 'demo-alpha');
+    expect(stores.jurisdiction).toHaveBeenCalledTimes(1);
+    expect(stores.getByName.mock.calls).toEqual([['demo-alpha']]);
+  },
+);

@@ -2,10 +2,32 @@ import { spawn } from 'node:child_process';
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
-import { test as base, expect, type Page, type TestStepInfo } from '@playwright/test';
+import {
+  test as base,
+  expect,
+  type Page,
+  type TestInfo,
+  type TestStepInfo,
+} from '@playwright/test';
 import { signInAs } from '../../scripts/lib/demo-sign-in.mjs';
 import { readingTime, type Edge } from './captions';
 import { Film } from './film';
+
+/**
+ * Whether a test is being recorded: it runs in the `evidence` project, where each page is filmed.
+ * A recording is what QA judges and the product owner watches, so it is the proof of a criterion.
+ */
+export const isRecorded = (testInfo: TestInfo) => testInfo.project.name === 'evidence';
+
+/**
+ * Says what a test read from somewhere outside it, or could not, where it is not missed: in the
+ * run's own output, which on GitHub is the log of the browser tests, and in the report, beside the
+ * test.
+ */
+export function tell(read: string, from = 'GitHub') {
+  base.info().annotations.push({ type: `read from ${from}`, description: read });
+  console.log(read);
+}
 
 /**
  * The films of the running test: one for each page of its browser context, in a recording, and none
@@ -152,7 +174,7 @@ export const test = captioned(
     context: [
       async ({ context }, use, testInfo) => {
         films = new Map();
-        if (testInfo.project.name === 'evidence') {
+        if (isRecorded(testInfo)) {
           context.on('page', (page) => {
             films.set(page, Film.start(page, testInfo.outputPath(`film-${films.size}`)));
           });

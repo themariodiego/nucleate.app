@@ -10,6 +10,8 @@ function demoChapter(
     slug,
     name,
     people: people.map(([key, role, fullName]) => ({
+      // The name a demo person is signed in by: `alpha.lead`.
+      person: `${slug}.${key}`,
       userId: `demo-${slug}.${key}`,
       email: `${slug}.${key}@nucleate.test`,
       name: fullName,

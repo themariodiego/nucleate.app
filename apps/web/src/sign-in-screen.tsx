@@ -1,3 +1,4 @@
+import { DemoLink } from './demo-door/demo-link';
 import { text } from './text';
 import { Button } from './ui/button';
 import { Centred } from './ui/centred';
@@ -10,6 +11,8 @@ function Words() {
     <div className="grid gap-8">
       <h1 className="text-title sm:text-title-lg">{text.signIn.title}</h1>
       <p className="text-body-sm text-ink-soft">{text.signIn.notSwitchedOn}</p>
+      {/* Until sign-in links exist, the demo page is the way in. Not in a production build. */}
+      {__LOCAL_OR_PREVIEW__ && <DemoLink />}
     </div>
   );
 }

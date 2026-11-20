@@ -1,0 +1,119 @@
+# The preview and the evidence gallery
+
+How the two things the product owner opens on a phone get onto the internet, who puts them there, and what has to be set up once. Story 1.5 built it. Why it is built this way is in `docs/spikes/na-17-preview.md`; what the token in GitHub can do is in `docs/SECURITY_PRIVACY.md`, section 6.
+
+| | Address | What it shows | Who publishes | With |
+| --- | --- | --- | --- | --- |
+| Preview | `https://dk.nucleate.app` | The app as the newest epic branch has it, with the demo chapters Alpha and Beta, loaded afresh by each deploy | GitHub, when an epic branch changes | `.github/workflows/preview.yml`: `pnpm build:preview`, then the deploy command |
+| Gallery | `https://nucleate-app-evidence.pages.dev` | A page per story with the video of each acceptance criterion | The build session, after a story is recorded | `pnpm evidence:publish` |
+
+Both hold demo data and recordings of it, and nothing real. Both ask search engines to leave them alone.
+
+## 1. The preview is deployed by GitHub
+
+A build session cannot deploy the app. Cloudflare takes a Worker's pages in two steps, and the second must carry a short-lived token of Cloudflare's own in the place where a session's proxy writes the account's token. So the product owner chose that GitHub deploys (answer A9 in `docs/handoff/questions.md`).
+
+The workflow is named **Preview**. It runs when a branch named `epic/…` is pushed, and when a person starts it by hand. It installs what the lockfile names and builds the app for the preview (`pnpm build:preview`), in steps that are never given the Cloudflare token. Its last step alone has the token: `node scripts/deploy-preview.mjs`, which is what `pnpm deploy:preview` runs. It builds nothing, refuses a build that is not the preview's own or that carries a secret, brings the preview's directory up to date, deploys, and loads the demo data afresh. When it is green, the preview shows that branch, and GitHub has recorded the deployment with the preview's address. Whether the epic's pull request then shows that deployment by itself is read at the first deploy (section 4); the link the first criterion is proven on is the line in the pull request's text.
+
+One deploy runs at a time. A push that arrives while one is under way waits, and of several waiting only the newest is kept.
+
+A run fails, in one plain sentence and without deploying anything, when the secret is missing, and when it was started by hand on a branch that is not an epic branch.
+
+### What the product owner sets up once
+
+**In Cloudflare: a token for GitHub.** A second token, so that GitHub's and the session's can be revoked apart.
+
+1. Dashboard, Manage account, Account API tokens, Create token, template "Edit Cloudflare Workers".
+2. Add one permission: Account, D1, Edit.
+3. Remove what a deploy does not use, if the form allows it: Workers KV Storage, Workers R2 Storage, Workers Tail. The gallery's bucket and the bucket that is not ours are then out of this token's reach. Not tried: no deploy has run with a smaller token yet. If the first deploy is refused for want of a permission, the run names it.
+4. Limit it to the one account and to the zone `nucleate.app`. Give it an end date.
+5. Copy the token. It is shown once.
+
+The token the product owner made on 20 November 2026 is smaller than this recipe: Workers Scripts Edit, D1 Edit and Account Settings Read for the account and, for the zone, Workers Routes Edit if the form took it. No deploy has run with it yet. Section 4 says where a missing permission would show.
+
+**In GitHub, on GitHub Pro: an environment.** The secret then exists for epic branches only, and GitHub holds that rule itself.
+
+1. The repository, Settings, Environments, New environment. Name it `preview`.
+2. Deployment branches and tags: choose "Selected branches and tags", Add deployment branch or tag rule, Branch, and enter `epic/*`.
+3. Environment secrets, Add secret. Name `CLOUDFLARE_API_TOKEN`, and paste the token.
+4. Do not also add it under Settings, Secrets and variables, Actions: a repository secret is readable from every branch.
+
+**In GitHub, on GitHub Free:** a private repository has no environments there. Settings, Secrets and variables, Actions, New repository secret, name `CLOUDFLARE_API_TOKEN`. The workflow still deploys from epic branches only: the job that reads the secret does not start for any other branch. But that is the workflow's own rule and no longer GitHub's, and a repository secret can be read by any workflow file on any branch that somebody with write access pushes. Not tried on Free: GitHub's documentation says a workflow that names an environment which does not exist creates it, empty, and reads the repository's secrets.
+
+**Then:** push to the epic branch, or start it by hand: the repository, Actions, Preview, Run workflow, choose the epic branch. The first deploy also creates the DNS record for `dk` and its certificate, which can take a few minutes; the command waits up to five.
+
+### When it fails
+
+- "GitHub holds no secret named CLOUDFLARE_API_TOKEN that this branch may use": the steps above are not done, or the environment's branch rule does not match the branch.
+- "The preview shows an epic branch, and … is not one": it was started by hand on another branch. On Pro, GitHub may refuse first, in its own words: the branch is not allowed to deploy to `preview`.
+- "This build does not go to the preview: …": the Worker's configuration was changed so that the build names another Worker, account, address, database or chapter store, does not switch off the address of each version (`preview_urls`), exports anything but its one chapter store, or has a binding of a kind the preview's build is not known to have. That refusal is the point; fix the configuration, or, if the preview is to get something new, name it in `scripts/lib/builds.mjs` in the same change.
+- "There is no build to deploy": the deploy command builds nothing. `pnpm build:preview` first.
+- Anything Cloudflare says is printed as Wrangler said it, with the seed token blanked.
+
+## 2. The gallery is published by the session
+
+The gallery is two things in Cloudflare under one name, `nucleate-app-evidence`:
+
+- **an R2 bucket**, in the EU jurisdiction, which holds the pages, the still pictures and the videos;
+- **a Pages project** with one function, `apps/gallery/_worker.js`, which answers every request to the gallery's address with a file from that bucket. It reads that one bucket, writes nothing and knows no secret. It serves a video in the pieces a phone asks for, so a phone can seek, and sets the headers: not to be indexed, nothing loaded from anywhere else. An address that is no file's, one with an empty part such as `//example.com/x` among them, answers 404 with the gallery's own page: the function sends a visitor on only from a story's address to the same address with a slash, never to another site.
+
+Both take the account's token in a plain request, which a session can send. The videos in the gallery are therefore the files that were recorded and judged, not a second recording made elsewhere.
+
+```
+pnpm seed
+pnpm e2e:evidence e2e/na-15.spec.ts     # about six minutes, nothing else running in the checkout
+pnpm evidence:publish
+```
+
+`pnpm evidence:publish` takes the MP4 of every passed test named `AC<n>: …` from the last recording, and:
+
+1. makes the gallery's home if it is missing: the bucket, the project's permission to read it, and the function as the checkout has it. A function that has not changed is not deployed again. One that has is deployed from whatever checkout publishes, reviewed or not: `docs/SECURITY_PRIVACY.md`, section 6, says what that means, and to publish from a checkout whose function is the reviewed one;
+2. sends the story's videos and still pictures to the bucket;
+3. writes every page anew: the index, each story's page, and the page for an address that has nothing. A story's page says beside each video that its test passed and on which day it was recorded: the day is kept with the video when it is published. The stories published before are the ones the bucket's own list (`gallery.json`) names, and their videos stay where they are;
+4. asks the gallery itself for each story it sent, and only then notes the story's link on the board.
+
+It can send to no bucket but the gallery's own, and it deletes nothing: a video of a criterion that a story no longer has stays in the bucket, unlisted, until a person removes it in the dashboard.
+
+`pnpm evidence:publish NA-13` sends a story again from `evidence/gallery/`, where an earlier run on the same machine placed it, without a new recording.
+
+## 3. What exists in the Cloudflare account
+
+| What | Name | Made by | Note |
+| --- | --- | --- | --- |
+| D1 database | `nucleate-directory-preview` | The session, 20 November 2026 | The preview's directory. EU jurisdiction |
+| R2 bucket | `nucleate-app-evidence` | The session, 20 November 2026 | The gallery's files. EU jurisdiction |
+| Pages project | `nucleate-app-evidence` | The session, 20 November 2026 | The gallery's function. `nucleate-app-evidence.pages.dev` |
+| Worker | `nucleate-app-preview` | The first deploy by GitHub | With its chapter stores. Not there until then |
+| DNS record | `dk` in `nucleate.app` | Cloudflare, at the first deploy | Not there until then |
+
+The account also holds one R2 bucket that is not this project's. Nothing here names it.
+
+## 4. After a deploy: what to read
+
+What to read after the merge of an epic's pull request, which is the acceptance, is in `docs/tracker/README.md` under "Acceptance from GitHub".
+
+A push to an epic branch starts up to three runs on GitHub: **Preview**, which deploys; **Checks**, on the epic's pull request; and **Acceptance**, its rehearsal on a demo board, when the push changes the acceptance workflow or its scripts. The first deploy is the push that brings story 1.5 to `epic/1-foundations`.
+
+**The Preview run** (the repository, Actions, Preview; or `gh api repos/<owner>/<repository>/actions/workflows/preview.yml/runs?per_page=1`). Its job is "Deploy the preview". Read its steps in order:
+
+| Step, or line of the deploy step | Green means | Red means |
+| --- | --- | --- |
+| The job starts at all | GitHub opened the environment `preview` for this branch | GitHub's own words on the run: the environment's branch rule does not match the branch |
+| Is the Cloudflare token there? | The environment holds a secret named `CLOUDFLARE_API_TOKEN` | "GitHub holds no secret named CLOUDFLARE_API_TOKEN that this branch may use": the secret is not in the environment `preview`, or is named otherwise |
+| Install what the lockfile names | | The registry, or a lockfile that does not match `package.json` |
+| Build the app for the preview | The app is built, without the token anywhere near | The build's own words, or "This build does not go to the preview: …": the code or the configuration, not Cloudflare |
+| Deploy the preview: "Reading what the build says of itself" | The build is the preview's own and carries no secret | "This build does not go to the preview: …" or "The build carries a secret, in …": the configuration or the build, not Cloudflare |
+| "Bringing the preview's directory up to date" | The token may change D1, and the migrations ran | "The migrations did not apply", with Wrangler's words. An authentication error here is the token: D1 Edit |
+| "Deploying to the preview" | Cloudflare took the Worker, its chapter stores in the `exports` form, the seed token as a secret, and the address `dk.nucleate.app` as a custom domain | "The deploy failed", with Wrangler's words above it. An authentication error is the token: Workers Scripts Edit for the Worker, Workers Routes Edit for the address. A refusal that names the Durable Object or its migration is the `exports` form |
+| "Loading the demo data afresh" | Within five minutes the address answered with a certificate, and within two more the new version took the seed token and the reset reached the directory and the chapter stores, which the code asks for in the EU jurisdiction and nowhere else. From the second deploy on, the version before answers for some seconds and refuses the new token: the reset is asked for again until the new one takes it | "did not answer within five minutes": the DNS record or the certificate. "did not reset its demo data within two minutes of the deploy: it last answered with status 401": the secret did not arrive with the deploy. Status 500: the directory or the chapter stores, so read the EU jurisdiction and the `exports` form first |
+| "The preview is at https://dk.nucleate.app with the demo chapters Alpha and Beta." | The deploy is whole | |
+
+**Then, from anywhere:**
+
+1. `curl -s https://dk.nucleate.app/api/health` answers `{"app":"nucleate.app"}`.
+2. Open `https://dk.nucleate.app/demo` on a phone and press a name. The chapter's home opens and says who you are.
+3. Open the epic's pull request. See whether GitHub shows the deployment there with its address, and note which it is: GitHub's documentation, as far as it was read on 20 November 2026, does not promise it for a deploy that a push started. Then add the preview's line to the pull request's text (the gallery's is there since 20 November 2026): that line is what the first criterion's test looks for.
+4. On a builder's machine, with nothing else running in the checkout: `pnpm seed`, then `pnpm e2e:evidence e2e/na-17.spec.ts`. It is a recording, so it asks the real preview, the gallery, the pull request and GitHub. Seven of its nine tests must pass: the first three criteria, the test "The preview keeps shut what must be shut" and the three of the demo page. A test that fails names the step, and the step names the thing that is not right. The tests of criteria 4 and 5 end failed, by design, with the sentence "Only a rehearsal has run", until the product owner has merged Epic 1's pull request and, for criterion 5, returned a story with a comment: `docs/TEST_STRATEGY.md`, section 6. The product owner accepts the story with these two named as not proven before the merge, and they are recorded again after it (answer A14).
+5. `pnpm e2e e2e/na-17.spec.ts` passes with or without a preview. What it found outside is in its output, one line for each thing, starting with the criterion and "outside this commit". After a good deploy no such line says "Not proven in this run", except the two of criteria 4 and 5 that say "Only a rehearsal has run", and, inside a run of the checks on GitHub, the two about the pull request's text, which that run's token may not read.
+
+**The deploy is not right when** the Preview run is red; when it is green and the address does not answer as above; when a name on the demo page does not sign in (the chapter stores); when `curl -s -o /dev/null -w '%{http_code}' https://dk.nucleate.app/api/demo/chapters` answers anything but 404 (the preview would be running as the local app does); or when the recording of the test "The preview keeps shut what must be shut" fails.

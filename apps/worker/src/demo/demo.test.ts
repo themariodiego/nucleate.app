@@ -1,11 +1,14 @@
-import { chapterListSchema, rosterSchema } from '@nucleate/shared';
+import { chapterListSchema, demoPeopleSchema, rosterSchema } from '@nucleate/shared';
 import { env, exports } from 'cloudflare:workers';
 import { afterEach, expect, it, vi } from 'vitest';
 import worker from '../index';
 import { demoChapters } from './demo-data';
 
 const seedToken = { Authorization: `Bearer ${env.SEED_TOKEN}` };
-const address = (path: string) => `https://nucleate.test/api/demo${path}`;
+const origin = 'https://nucleate.test';
+/** What a browser sends with a request that a page of the app itself made. */
+const ownPage = { Origin: origin };
+const address = (path: string) => `${origin}/api/demo${path}`;
 const demo = (path: string, init?: RequestInit) => exports.default.fetch(address(path), init);
 const rosterOf = (slug: string, init: RequestInit = { headers: seedToken }) =>
   demo(`/chapters/${slug}/roster`, init);
@@ -97,8 +100,7 @@ it('keeps every member’s id through a reset, so that nothing a running test ho
 });
 
 it('signs in demo people only, and nobody before the demo data is loaded', async () => {
-  const door = (person: string) =>
-    demo(`/session/${person}`, { method: 'POST', headers: seedToken });
+  const door = (person: string) => demo(`/session/${person}`, { method: 'POST', headers: ownPage });
   await resetAndReadRosters();
 
   for (const person of ['alpha.nobody', 'gamma.lead', 'demo-alpha.lead', '%25']) {
@@ -120,27 +122,124 @@ it('holds only invented people on a reserved test domain', async () => {
   for (const { email } of results) expect(email).toMatch(/^(alpha|beta)\.\w+@nucleate\.test$/);
 });
 
+it('opens the demo door to a page of the app itself, with no token, and to no other site', async () => {
+  await resetAndReadRosters();
+  const door = (headers: HeadersInit) => demo('/session/alpha.lead', { method: 'POST', headers });
+
+  const opened = await door(ownPage);
+  expect(opened.status).toBe(204);
+  expect(opened.headers.get('Set-Cookie')).toContain('__Host-session=');
+  for (const elsewhere of [{}, { Origin: 'https://elsewhere.example' }, { Origin: 'null' }]) {
+    const refused = await door({ ...seedToken, ...elsewhere });
+    expect(refused.status, JSON.stringify(elsewhere)).toBe(403);
+    expect(refused.headers.get('Set-Cookie')).toBeNull();
+  }
+});
+
+it('names the people the demo door opens for from the demo data alone', async () => {
+  const reached = vi.spyOn(env.CHAPTER, 'getByName');
+  const asked = vi.spyOn(env.DIRECTORY, 'prepare');
+
+  const chapters = demoPeopleSchema.parse(await (await demo('/people')).json());
+
+  expect(chapters.map(({ name, people }) => [name, people.length])).toEqual([
+    ['Alpha', 5],
+    ['Beta', 5],
+  ]);
+  expect(chapters[0]?.people[0]).toEqual({
+    person: 'alpha.lead',
+    name: 'Asta Example',
+    role: 'lead',
+  });
+  expect(reached).not.toHaveBeenCalled();
+  expect(asked).not.toHaveBeenCalled();
+});
+
 it.each([undefined, { Authorization: 'Bearer wrong' }])(
-  'refuses a caller without the seed token',
+  'refuses a caller without the seed token what can change or list the data',
   async (headers) => {
     const init = headers ? { headers } : {};
     expect((await demo('/chapters', init)).status).toBe(401);
     expect((await rosterOf('alpha', init)).status).toBe(401);
     expect((await demo('/reset', { method: 'POST', ...init })).status).toBe(401);
-    expect((await demo('/session/alpha.lead', { method: 'POST', ...init })).status).toBe(401);
   },
 );
 
-it('does not exist outside the local environment', async () => {
-  const requests = [
-    new Request(address('/chapters'), { headers: seedToken }),
-    new Request(address('/chapters/alpha/roster'), { headers: seedToken }),
-    new Request(address('/reset'), { method: 'POST', headers: seedToken }),
-    new Request(address('/session/alpha.lead'), { method: 'POST', headers: seedToken }),
-  ];
+/** Every demo route, asked as its rightful caller would ask it. */
+const everyRoute = () => [
+  new Request(address('/chapters'), { headers: seedToken }),
+  new Request(address('/chapters/alpha/roster'), { headers: seedToken }),
+  new Request(address('/reset'), { method: 'POST', headers: seedToken }),
+  new Request(address('/people')),
+  new Request(address('/session/alpha.lead'), { method: 'POST', headers: ownPage }),
+];
+const statuses = async (running: Env) =>
+  Promise.all(everyRoute().map(async (request) => (await worker.fetch(request, running)).status));
+/** The tests' environment with another name, or with none, as a build for no environment has it. */
+function named(environment: string | undefined): Env {
+  const running = { ...env };
+  if (environment === undefined) delete running.ENVIRONMENT;
+  else running.ENVIRONMENT = environment;
+  return running;
+}
 
-  for (const request of requests) {
-    expect((await worker.fetch(request, { ...env, ENVIRONMENT: 'production' })).status).toBe(404);
-    expect((await worker.fetch(request, { ...env, SEED_TOKEN: '' })).status).toBe(404);
-  }
+it.each(['production', 'staging', '', undefined])(
+  'does not exist where the environment is %j',
+  async (environment) => {
+    expect(await statuses(named(environment))).toEqual([404, 404, 404, 404, 404]);
+  },
+);
+
+it('resets and signs in on the preview, and has no route there that reads', async () => {
+  // The local runtime has no jurisdictions, so the EU's stores are stood in for by its own.
+  const CHAPTER = { jurisdiction: () => env.CHAPTER } as unknown as Env['CHAPTER'];
+
+  expect(await statuses({ ...named('preview'), CHAPTER })).toEqual([404, 404, 204, 200, 204]);
 });
+
+/** Signs a browser in through the demo door of a running app, resets its data, and asks whether the browser is still signed in. */
+async function signedInAfterAReset(running: Env) {
+  const ask = (path: string, init?: RequestInit) =>
+    worker.fetch(new Request(`${origin}${path}`, init), running);
+  const reset = () => ask('/api/demo/reset', { method: 'POST', headers: seedToken });
+  await reset();
+  const opened = await ask('/api/demo/session/alpha.lead', { method: 'POST', headers: ownPage });
+  const [cookie = ''] = (opened.headers.get('Set-Cookie') ?? '').split(';');
+  expect((await ask('/api/session', { headers: { Cookie: cookie } })).status).toBe(200);
+  await reset();
+  const { results } = await env.DIRECTORY.prepare('SELECT * FROM sessions').all();
+  return {
+    status: (await ask('/api/session', { headers: { Cookie: cookie } })).status,
+    sessions: results.length,
+  };
+}
+
+it('ends every session when the preview is reset: nobody who went in before a deploy is still in after it', async () => {
+  // The demo door makes a session for whoever asks, so on the preview they do not pile up
+  // beyond one deploy. The local runtime has no jurisdictions: its own stores stand in.
+  const CHAPTER = { jurisdiction: () => env.CHAPTER } as unknown as Env['CHAPTER'];
+
+  expect(await signedInAfterAReset({ ...named('preview'), CHAPTER })).toEqual({
+    status: 401,
+    sessions: 0,
+  });
+});
+
+it('keeps a demo person signed in through a reset of the local app, which the tests share', async () => {
+  expect(await signedInAfterAReset(env)).toMatchObject({ status: 200 });
+});
+
+it.each(['', 'short', 'a'.repeat(31)])(
+  'opens nothing that asks for the seed token while the token is %j',
+  async (SEED_TOKEN) => {
+    const headers = { Authorization: `Bearer ${SEED_TOKEN}` };
+    for (const [path, method] of [
+      ['/chapters', 'GET'],
+      ['/chapters/alpha/roster', 'GET'],
+      ['/reset', 'POST'],
+    ] as const) {
+      const request = new Request(address(path), { method, headers });
+      expect((await worker.fetch(request, { ...env, SEED_TOKEN })).status, path).toBe(404);
+    }
+  },
+);

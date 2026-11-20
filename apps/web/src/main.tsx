@@ -4,12 +4,18 @@ import { App } from './app';
 import { loadBrandFont } from './brand-font';
 import { ToastProvider } from './ui/toast';
 
-// The components page is for the local app and the preview. Any other build sets the switch to
-// false (see vite.config.ts), and the page's code is then left out of the build altogether.
-const ComponentsPage = __LOCAL_OR_PREVIEW__
-  ? lazy(() => import('./components-page/components-page'))
-  : null;
-const showsComponents = ComponentsPage !== null && location.pathname === '/components';
+// The components page and the demo page are for the local app and the preview. Any other build
+// sets the switch to false (see vite.config.ts), and their code is then left out of the build
+// altogether.
+const localOrPreviewOnly = __LOCAL_OR_PREVIEW__
+  ? {
+      '/components': lazy(() => import('./components-page/components-page')),
+      '/demo': lazy(() => import('./demo-door/demo-door')),
+    }
+  : {};
+const LocalOrPreviewPage = Object.entries(localOrPreviewOnly).find(
+  ([address]) => address === location.pathname,
+)?.[1];
 
 const root = document.getElementById('root');
 if (!root) throw new Error('index.html has no #root element.');
@@ -18,10 +24,10 @@ loadBrandFont();
 createRoot(root).render(
   <StrictMode>
     <ToastProvider>
-      {showsComponents ? (
+      {LocalOrPreviewPage ? (
         // Nothing stands in while the page's code arrives: on the canvas, for a moment, is nothing.
         <Suspense>
-          <ComponentsPage />
+          <LocalOrPreviewPage />
         </Suspense>
       ) : (
         <App />

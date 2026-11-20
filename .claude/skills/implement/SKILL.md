@@ -35,7 +35,7 @@ Tell each one the run is **unattended**. What a stage hands over is on the board
 Epics run in order. Do not start an epic while **two** earlier epics are still waiting for acceptance: stop and tell the product owner what is waiting for them.
 
 ## Step 2: branches
-- The epic branch is `epic/<n>-<short-name>`, created from the newest epic branch that is accepted or waiting for acceptance (or from `main` for Epic 1).
+- The epic branch is `epic/<n>-<the epic's title in small letters and dashes>`, exactly as the epic's heading links in `docs/epics/` (Epic 1 Foundations is `epic/1-foundations`). The acceptance workflow accepts from that one name only, and a test turns the checks red for an epic branch of any other name (`docs/tracker/README.md`, "Acceptance from GitHub"). It is created from the newest epic branch that is accepted or waiting for acceptance (or from `main` for Epic 1).
 - Each story gets `story/<key>` from the tip of its epic branch. When a story reaches In Acceptance, merge its branch into the epic branch with a merge commit and push the epic branch.
 - In a cloud session (`docs/ORCHESTRATION.md`, section 11): push the story branch with the board files after every stage, not only at the end, and open the epic's pull request as a draft when the epic branch is first pushed. Watch that pull request.
 - Nothing is ever pushed to `main`, and you never merge a pull request. A hook refuses both.

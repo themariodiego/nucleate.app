@@ -102,6 +102,12 @@ export function refusal(what, { status, body }) {
   return `${why} ${what} (status ${status}${said && `: “${said}”`}).`;
 }
 
+/**
+ * An address on GitHub without the name of the account, which no video shows.
+ * @param {string} address
+ */
+export const withoutAccount = (address) => address.replace(/github\.com\/[^/]+\//, 'github.com/…/');
+
 // Run as a program: one request, answered on standard output as JSON.
 if (process.argv[1] === thisFile) {
   const [url = '', within, saveTo] = process.argv.slice(2);

@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { expect, type Page, type Route } from '@playwright/test';
-import { readSettings } from '../scripts/lib/local-settings.mjs';
+import { appOrigin } from '../scripts/lib/local-settings.mjs';
 import { desktop, frame, phone } from '../scripts/lib/screens.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import {
@@ -157,21 +157,22 @@ test('AC2: a test signs in as a demo lead, coordinator or member, with no passwo
   });
 
   await test.step('No real account: the door opens for the people of the demo data only', async () => {
+    // Since story 1.5 the door asks for no token: behind it is the demo data alone. It answers a
+    // request from the app's own page, which a browser vouches for and no other site can forge.
     const door = '/api/demo/session';
-    const seedToken = { Authorization: `Bearer ${readSettings().SEED_TOKEN ?? ''}` };
     const answered = async (person: string, headers: Record<string, string> = {}) => {
       const answer = await page.request.post(`${door}/${person}`, { headers });
       return `${answer.status()} ${answer.statusText()}`;
     };
 
-    const stranger = await answered('alpha.nobody', seedToken);
+    const stranger = await answered('alpha.nobody', { Origin: appOrigin() });
     expect(stranger).toBe('404 Not Found');
     await expect(as('alpha.nobody' as DemoPerson)).rejects.toThrow('status 404');
-    await show(page, `POST ${door}/alpha.nobody with the seed token of this machine`, stranger);
+    await show(page, `POST ${door}/alpha.nobody from the app’s own page`, stranger);
 
-    const withoutToken = await answered('alpha.lead');
-    expect(withoutToken).toBe('401 Unauthorized');
-    await show(page, `POST ${door}/alpha.lead without the seed token`, withoutToken);
+    const fromElsewhere = await answered('alpha.lead', { Origin: 'https://elsewhere.example' });
+    expect(fromElsewhere).toBe('403 Forbidden');
+    await show(page, `POST ${door}/alpha.lead from a page of another site`, fromElsewhere);
   });
 });
 

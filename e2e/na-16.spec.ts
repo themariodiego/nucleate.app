@@ -23,9 +23,14 @@ import {
   reportOfOpening,
   verdictOn,
 } from '../scripts/lib/failed-run.mjs';
-import { FileStoreNotReached, readGitHub, refusal } from '../scripts/lib/github.mjs';
+import {
+  FileStoreNotReached,
+  readGitHub,
+  refusal,
+  withoutAccount,
+} from '../scripts/lib/github.mjs';
 import { exitCodeOf, protectionOf, report, settings } from '../scripts/lib/protection.mjs';
-import { caption, openEvidencePage, run, show, showPicture, test } from './support/evidence';
+import { caption, openEvidencePage, run, show, showPicture, tell, test } from './support/evidence';
 import { inner, runTests } from './support/inner-run';
 
 const exec = promisify(execFile);
@@ -42,15 +47,6 @@ test.describe.configure({ mode: 'parallel', timeout: 120_000 });
 /** Asks GitHub for something about this repository, and fails in plain words if it is not given. */
 const fromGitHub = <Answer>(what: string, path: string) =>
   runs.given(readGitHub, what, path) as Promise<Answer>;
-
-/**
- * Says what a test read from GitHub, or could not, where it is not missed: in the run's own output,
- * which on GitHub is the log of the browser tests, and in the report, beside the test.
- */
-function tell(read: string) {
-  test.info().annotations.push({ type: 'read from GitHub', description: read });
-  console.log(read);
-}
 
 /** The newest runs of the workflow that a pull request started. */
 const runsOfTheChecks = (filter: string) => runs.runsOfTheChecks(readGitHub, filter);
@@ -199,10 +195,6 @@ const fetchedAs =
     if (!files) return { refused: 'What GitHub handed over is no zip file that can be read.' };
     return { files: files.toString().split('\n') };
   };
-
-/** An address on GitHub without the name of the account, which no video shows. */
-const withoutAccount = (address: string) =>
-  address.replace(/github\.com\/[^/]+\//, 'github.com/…/');
 
 test('AC2: when a check fails its log can be opened, and for a browser test the screenshot and the trace', async ({
   page,

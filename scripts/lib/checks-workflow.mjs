@@ -1,6 +1,7 @@
 // The names the workflow of the checks gives its parts, and what its file says it keeps of a failed
 // run. The tests that read a run back from GitHub look for these names, and so does a person on the
-// run's page.
+// run's page. The file itself is read by workflow-files.mjs, as every workflow's is.
+import { jobsIn } from './workflow-files.mjs';
 
 /** The workflow's file, from the checkout's folder. */
 export const workflowFile = '.github/workflows/checks.yml';
@@ -28,18 +29,11 @@ export const checks = [
 export const artifactName = 'browser-test-results';
 
 /**
- * The steps of the workflow's job, each as its own text: without the comments, and from the left
- * edge. A step starts with its `name:`, or with `uses:` when it has none.
+ * The steps of the workflow's one job, each as its own text: without the comments, and from the
+ * left edge. A step starts with its `name:`, or with `uses:` when it has none.
  * @param {string} workflow the text of the workflow's file
  */
-export function stepsIn(workflow) {
-  const said = workflow.replace(/^\s*#.*\n/gm, '');
-  const [, steps = ''] = /^ {4}steps:\n([\s\S]*)$/m.exec(said) ?? [];
-  return steps
-    .split(/^ {6}- /m)
-    .slice(1)
-    .map((step) => step.replace(/^ {8}/gm, '').trimEnd());
-}
+export const stepsIn = (workflow) => jobsIn(workflow)[0]?.steps ?? [];
 
 /**
  * What the workflow keeps of a run, read from the step that uploads an artifact: when it runs,

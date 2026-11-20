@@ -6,5 +6,5 @@ SESSION_SECRET=
 EMAIL_PROVIDER=outbox
 RESEND_API_KEY=
 APP_ORIGIN=http://localhost:5173
-# Lets `pnpm seed` reset demo data. Local and preview only.
+# Lets `pnpm seed` reset demo data on this machine. The preview's is made anew by each deploy and kept nowhere.
 SEED_TOKEN=

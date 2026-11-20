@@ -7,7 +7,9 @@ export default defineProject({
       wrangler: { configPath: './wrangler.jsonc' },
       miniflare: {
         bindings: {
-          SEED_TOKEN: 'seed-token-for-tests',
+          // The tests run the Worker as the local app has it. Nothing a deploy can carry says so.
+          ENVIRONMENT: 'local',
+          SEED_TOKEN: 'seed-token-for-tests-0123456789abcdef',
           DIRECTORY_MIGRATIONS: await readD1Migrations(
             `${import.meta.dirname}/migrations/directory`,
           ),
@@ -15,7 +17,7 @@ export default defineProject({
       },
     })),
   ],
-  // The tests run the Worker as the local app has it: with the demo routes.
+  // And with the demo routes, as the local app is built.
   define: { __LOCAL_OR_PREVIEW__: 'true' },
   test: { name: 'worker', setupFiles: ['./src/test-setup.ts'] },
 });

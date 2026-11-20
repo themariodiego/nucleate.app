@@ -20,7 +20,8 @@
 //   node scripts/board.mjs comment NA-17 --role "AI QA" --author Claude --body-file test-results/summary.md
 //   node scripts/board.mjs evidence NA-17 --ac 2 --result pass --label "Wrong link shows an error" --video path/to/video.webm [--url https://...]
 //   node scripts/board.mjs check          backlog check: PRD, epics, stories and board agree
-//   node scripts/board.mjs render         writes docs/tracker/board.md (readable on a phone)
+//   node scripts/board.mjs render         writes docs/tracker/board.md (readable on a phone). Every change does this too
+//   node scripts/board.mjs gallery NA-17 --url https://...    where the story's published videos are (pnpm evidence:publish)
 //   node scripts/board.mjs accept NA-17 --author "Your name"                 (people only)
 //   node scripts/board.mjs send-back NA-17 --author "Your name" --comment "Why"   (people only)
 //
@@ -64,6 +65,47 @@ function load() {
 }
 function save(board) {
   writeFileSync(DATA, JSON.stringify(board, null, 2) + '\n');
+  // The page the product owner reads changes with every change to the board, not when someone remembers.
+  render(board);
+}
+// The page says nothing of when it was written. A line with the minute in it is a line that every
+// branch changes, so any two branches that touched the board would conflict there. And every line
+// that is worked out from stories stands with the epic those stories belong to: its count, and
+// what waits for the product owner. Changes to two epics then never meet in one line, and a page
+// that git joined from two branches is the page this function would write.
+function render(board) {
+  const lines = [`# ${board.project.name} board`, '', 'What waits for you is the line in bold under its epic. Change the board with `node scripts/board.mjs`, never by hand.', ''];
+  for (const e of board.items.filter((x) => x.type === 'Epic')) {
+    const group = stories(board).filter((s) => s.parent === e.key);
+    const done = group.filter((s) => s.status === 'Done').length;
+    lines.push(`## Epic ${e.number}: ${e.title} (${done}/${group.length} done)`, '');
+    const waiting = group.filter((s) => s.status === 'In Acceptance');
+    if (waiting.length) lines.push(waitingLine(waiting), '');
+    lines.push('| Key | Story | Status | Evidence |', '| --- | --- | --- | --- |');
+    for (const s of group) {
+      const ev = (s.comments || []).flatMap((c) => c.attachments || []);
+      // A criterion counts as its newest recording says: an earlier fail that was fixed is not a fail.
+      const newest = [...new Map(ev.map((a) => [a.ac, a])).values()];
+      const passed = newest.filter((a) => a.result === 'pass').length;
+      const link = watchLink(s);
+      const evidence = [newest.length ? `${passed}/${newest.length} pass` : '', link ? `[watch](${link})` : ''].filter(Boolean).join(' · ');
+      lines.push(`| ${s.key} | ${s.story} ${s.title} | ${s.status} | ${evidence} |`);
+    }
+    lines.push('');
+  }
+  writeFileSync(join(ROOT, 'docs', 'tracker', 'board.md'), lines.join('\n'));
+}
+// Where a story's videos can be watched: its page in the gallery, or the newest link QA recorded.
+function watchLink(s) {
+  const ev = (s.comments || []).flatMap((c) => c.attachments || []);
+  return s.gallery || [...ev].reverse().find((a) => a.url)?.url;
+}
+// What waits for the product owner in an epic, and what to do about it: the first thing under the epic's heading.
+function waitingLine(waiting) {
+  const named = waiting.map((s) => (watchLink(s) ? `${s.key} ([watch](${watchLink(s)}))` : s.key));
+  const listed = new Intl.ListFormat('en-GB', { type: 'conjunction' }).format(named);
+  const [them, one] = waiting.length === 1 ? ['it', 'it'] : ['them', 'one'];
+  return `**Waiting for you: ${listed}.** Merge this epic’s pull request to accept ${them}, or comment \`send back ${waiting[0].key}: your reason\` on it to return ${one}.`;
 }
 function now() {
   return new Date().toISOString().slice(0, 16);
@@ -288,25 +330,18 @@ switch (cmd) {
   case 'check':
     backlogCheck(board);
     break;
-  case 'render': {
-    const lines = [`# ${board.project.name} board`, '', `Updated ${now()}. Change it with \`node scripts/board.mjs\`, never by hand.`, ''];
-    for (const e of board.items.filter((x) => x.type === 'Epic')) {
-      const group = stories(board).filter((s) => s.parent === e.key);
-      const done = group.filter((s) => s.status === 'Done').length;
-      lines.push(`## Epic ${e.number}: ${e.title} (${done}/${group.length} done)`, '', '| Key | Story | Status | Evidence |', '| --- | --- | --- | --- |');
-      for (const s of group) {
-        const ev = (s.comments || []).flatMap((c) => c.attachments || []);
-        const passed = ev.filter((a) => a.result === 'pass').length;
-        const link = [...ev].reverse().find((a) => a.url)?.url;
-        const evidence = ev.length ? `${passed}/${ev.length} pass${link ? ` · [watch](${link})` : ''}` : '';
-        lines.push(`| ${s.key} | ${s.story} ${s.title} | ${s.status} | ${evidence} |`);
-      }
-      lines.push('');
-    }
-    writeFileSync(join(ROOT, 'docs', 'tracker', 'board.md'), lines.join('\n'));
-    console.log('Wrote docs/tracker/board.md');
+  case 'gallery': {
+    const item = find(board, positional[0]);
+    if (!/^https:\/\//.test(String(opts.url))) fail('Say where the videos are published with --url https://...');
+    item.gallery = opts.url;
+    save(board);
+    console.log(`${item.key}: evidence at ${opts.url}`);
     break;
   }
+  case 'render':
+    render(board);
+    console.log('Wrote docs/tracker/board.md');
+    break;
   default:
-    fail('Commands: list, summary, show, next, move, comment, evidence, check, render, accept, send-back. See the top of scripts/board.mjs.');
+    fail('Commands: list, summary, show, next, move, comment, evidence, gallery, check, render, accept, send-back. See the top of scripts/board.mjs.');
 }

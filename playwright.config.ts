@@ -10,6 +10,9 @@ const output = process.env.E2E_OUTPUT ?? 'test-results';
 // A test tagged `@inner` exists for another test to run: to be filmed, or to fail on purpose. Only
 // a run that a test started, which has a folder of its own, runs it (e2e/support/inner-run.ts).
 const leftOut = process.env.E2E_OUTPUT ? [] : [/@inner/];
+// A cloud session reaches the internet through a proxy only. Story 1.5's tests open the preview
+// and the gallery in the browser; the app under test is on this machine and is asked directly.
+const proxy = process.env.HTTPS_PROXY ?? process.env.https_proxy;
 
 export default defineConfig({
   testDir: 'e2e',
@@ -19,7 +22,12 @@ export default defineConfig({
   reporter: [['list'], ['json', { outputFile: `${output}/results.json` }]],
   // A test that fails leaves a trace and a picture of the screen it failed on. On GitHub the
   // workflow keeps both (.github/workflows/checks.yml).
-  use: { baseURL: origin, trace: 'retain-on-failure', screenshot: 'only-on-failure' },
+  use: {
+    baseURL: origin,
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+    ...(proxy && { proxy: { server: proxy, bypass: 'localhost,127.0.0.1' } }),
+  },
   // The suite runs against the one address `pnpm dev` serves the app and the Worker on.
   webServer: { command: 'pnpm dev', url: `${origin}/api/health`, reuseExistingServer: true },
   projects: [

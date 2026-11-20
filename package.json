@@ -4,7 +4,7 @@
   "type": "module",
   "packageManager": "pnpm@10.28.0",
   "engines": {
-    "node": ">=22.13"
+    "node": ">=22.18"
   },
   "scripts": {
     "app:setup": "node scripts/setup.mjs",
@@ -24,8 +24,11 @@
     "db:check": "node scripts/check-migrations.mjs",
     "protection": "node scripts/protection.mjs",
     "check:backlog": "node scripts/board.mjs check",
-    "check:budgets": "pnpm build && node scripts/check-bundle.mjs && node scripts/check-local-only.mjs",
-    "check": "pnpm check:backlog && pnpm db:check && pnpm check:budgets"
+    "check:budgets": "node scripts/check-builds.mjs && node scripts/check-bundle.mjs",
+    "check": "pnpm check:backlog && pnpm db:check && pnpm check:budgets",
+    "build:preview": "node scripts/build-preview.mjs",
+    "deploy:preview": "node scripts/deploy-preview.mjs",
+    "evidence:publish": "node scripts/publish-evidence.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",

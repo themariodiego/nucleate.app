@@ -14,9 +14,10 @@
     "allowJs": true,
     "checkJs": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["apps/web", "packages", "e2e", "scripts", "*.ts", "*.js"],
+  "include": ["apps/web", "apps/gallery", "packages", "e2e", "scripts", "*.ts", "*.js"],
   "exclude": ["**/dist", "scripts/board.mjs"]
 }
