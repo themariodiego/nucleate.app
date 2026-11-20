@@ -1,0 +1,116 @@
+# Acceptance from a phone (story 1.5). The product owner accepts an epic by merging its pull
+# request, and returns one story with a comment on it: `send back NA-<number>: <reason>`. GitHub
+# then changes the board in his name, with the board's own commands (scripts/acceptance.mjs).
+#
+# Everything an event carries reaches a step through `env`, never inside a command: a comment is
+# whatever somebody typed.
+name: Acceptance
+
+on:
+  # A merge: this runs from the branch the pull request was merged into, with the merged work.
+  pull_request:
+    types: [closed]
+  # A comment: GitHub starts this only once this file is on the default branch.
+  issue_comment:
+    types: [created]
+  # A rehearsal of both steps whenever they change. It changes a checkout that is thrown away.
+  push:
+    branches: ['epic/**', 'story/**']
+    paths:
+      - .github/workflows/acceptance.yml
+      - scripts/acceptance.mjs
+      - scripts/lib/acceptance.mjs
+      - scripts/board.mjs
+
+permissions:
+  contents: read
+
+# One change to the board at a time.
+concurrency: acceptance
+
+jobs:
+  accept:
+    name: A merge accepts
+    if: >-
+      github.event_name == 'pull_request' && github.event.pull_request.merged == true &&
+      github.event.pull_request.base.ref == github.event.repository.default_branch &&
+      startsWith(github.event.pull_request.head.ref, 'epic/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      ACCEPTANCE_BRANCH: ${{ github.event.pull_request.head.ref }}
+      ACCEPTANCE_BY: ${{ github.event.pull_request.merged_by.login || github.actor }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.base.ref }}
+      - name: A merge accepts the stories of its epic
+        run: node scripts/acceptance.mjs
+        env:
+          ACCEPTANCE_EVENT: merge
+      - name: Write it to the branch that was merged into
+        run: |
+          git config user.name "$ACCEPTANCE_BY"
+          git config user.email "$ACCEPTANCE_BY@users.noreply.github.com"
+          git add docs/tracker
+          git diff --cached --quiet || git commit -m "Accept the stories of $ACCEPTANCE_BRANCH"
+          git push
+
+  send-back:
+    name: A comment returns
+    # Only the repository's owner returns a story, and only on a pull request.
+    if: >-
+      github.event_name == 'issue_comment' && github.event.issue.pull_request &&
+      github.event.comment.author_association == 'OWNER' &&
+      startsWith(github.event.comment.body, 'send back ')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
+    env:
+      ACCEPTANCE_BY: ${{ github.event.comment.user.login }}
+    steps:
+      - name: Find the branch of the pull request
+        id: pull-request
+        run: gh pr view "$NUMBER" --repo "$GITHUB_REPOSITORY" --json headRefName --jq '"branch=" + .headRefName' >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.issue.number }}
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ steps.pull-request.outputs.branch }}
+      - name: A comment returns one story
+        run: node scripts/acceptance.mjs
+        env:
+          ACCEPTANCE_EVENT: comment
+          ACCEPTANCE_BRANCH: ${{ steps.pull-request.outputs.branch }}
+          ACCEPTANCE_COMMENT: ${{ github.event.comment.body }}
+      - name: Write it to the epic's branch
+        run: |
+          git config user.name "$ACCEPTANCE_BY"
+          git config user.email "$ACCEPTANCE_BY@users.noreply.github.com"
+          git add docs/tracker
+          git diff --cached --quiet || git commit -m "Return a story, as $ACCEPTANCE_BY asked"
+          git push
+
+  rehearsal:
+    name: A rehearsal
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    env:
+      ACCEPTANCE_BRANCH: epic/1-foundations
+      ACCEPTANCE_BY: a-rehearsal
+    steps:
+      - uses: actions/checkout@v6
+      - name: A merge accepts the stories of its epic
+        run: node scripts/acceptance.mjs
+        env:
+          ACCEPTANCE_EVENT: merge
+      - name: A comment returns one story
+        run: node scripts/acceptance.mjs
+        env:
+          ACCEPTANCE_EVENT: comment
+          ACCEPTANCE_COMMENT: 'send back NA-13: A rehearsal. Nothing is written anywhere.'
+      - name: Show what the two steps did to the board, and keep none of it
+        run: git diff --stat

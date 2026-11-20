@@ -1,9 +1,9 @@
 import { execFileSync } from 'node:child_process';
-import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import { apiHeaders, notIndexed, pageHeaders } from '@nucleate/shared';
+import { copyWithDemoBoard } from '../scripts/lib/demo-board.mjs';
 import { gallery, preview } from '../scripts/lib/published.mjs';
 import { phone } from '../scripts/lib/screens.mjs';
 import { storyOf } from '../scripts/lib/stories.mjs';
@@ -57,7 +57,7 @@ const test = base.extend<{
   },
 });
 
-/** The copies of the board that the running tests made, to be removed when each is over. */
+/** The demo boards the running tests made, to be removed when each is over. */
 const copies = new Map<string, string>();
 test.afterEach(async () => {
   const copy = copies.get(test.info().testId);
@@ -65,15 +65,13 @@ test.afterEach(async () => {
 });
 
 /**
- * Copies the board and the scripts that change it into an empty folder outside the repository, and
- * answers with where. Nothing a test does to a board touches the real one: only a person accepts
- * or returns a story.
+ * A folder outside the repository with the project's scripts and a demo board: invented stories,
+ * each in a known column. Of its Epic 1, NA-3 and NA-4 wait for acceptance, NA-5 is in QA and NA-6
+ * is new. Nothing a test does to it touches the real board: only a person accepts or returns a story.
  */
-async function copyOfTheBoard(): Promise<string> {
-  const copy = await mkdtemp(join(tmpdir(), 'nucleate-board-'));
+function demoBoard(): string {
+  const copy = copyWithDemoBoard();
   copies.set(test.info().testId, copy);
-  await cp(join(repository, 'scripts'), join(copy, 'scripts'), { recursive: true });
-  await cp(join(repository, 'docs/tracker'), join(copy, 'docs/tracker'), { recursive: true });
   return copy;
 }
 
@@ -98,14 +96,27 @@ async function rowOf(board: string, key: string): Promise<string> {
   return page.split('\n').find((line) => line.startsWith(`| ${key} `)) ?? '';
 }
 
-/** What the browser's console complains of on a page: a picture or a script the page's headers refuse is among it. */
-function complaintsOn(page: Page): string[] {
-  const complaints: string[] = [];
-  page.on('console', (message) => {
-    if (message.type() === 'error') complaints.push(message.text());
+/** The part of a board page that is Epic 1: its heading and the rows of its stories. */
+async function epicOnPage(board: string): Promise<string> {
+  const page = await readFile(join(board, 'docs/tracker/board.md'), 'utf8');
+  return (page.split('\n## ')[1] ?? '').trim();
+}
+
+/**
+ * Everything a page's content security policy refuses from here on, as the browser reports it. A
+ * picture or a script that the page's headers do not allow is among it.
+ */
+async function refusalsOn(page: Page): Promise<string[]> {
+  const refused: string[] = [];
+  await page.exposeFunction('refusedByThePolicy', (what: string) => refused.push(what));
+  await page.addInitScript(() => {
+    document.addEventListener('securitypolicyviolation', ({ violatedDirective, blockedURI }) => {
+      const tell = (window as unknown as { refusedByThePolicy: (what: string) => void })
+        .refusedByThePolicy;
+      tell(`${violatedDirective} refused ${blockedURI} on ${location.pathname}`);
+    });
   });
-  page.on('pageerror', (error) => complaints.push(error.message));
-  return complaints;
+  return refused;
 }
 
 test('AC1: the epic’s pull request links to a preview of the app that holds demo data only', async ({
@@ -118,7 +129,7 @@ test('AC1: the epic’s pull request links to a preview of the app that holds de
     expect.soft(await linesOfThePullRequest(preview), 'the pull request').toContain(preview);
   });
 
-  const complaints = complaintsOn(page);
+  const refused = await refusalsOn(page);
   await test.step('The preview answers there: the sign-in screen with the Nucleate logo', async () => {
     await page.goto(preview);
     await expect(page.getByRole('heading', { name: 'Sign in to your chapter' })).toBeVisible();
@@ -160,8 +171,8 @@ test('AC1: the epic’s pull request links to a preview of the app that holds de
     await page.goto(`${preview}/components`);
     await expect(page.getByRole('heading', { name: 'Components', level: 1 })).toBeVisible();
     await hold(page);
-    // The page's headers refused nothing these three screens draw with.
-    expect(complaints.filter((complaint) => !complaint.includes('404'))).toEqual([]);
+    // The pages' content security policy refused nothing these screens draw with.
+    expect(refused).toEqual([]);
   });
 });
 
@@ -319,29 +330,25 @@ test('AC3: the board page shows every story’s status and evidence links, and c
   await test.step('A story whose videos are published links to them, and the link answers', async () => {
     for (const key of ['NA-13', 'NA-14', 'NA-15']) {
       const link = `${gallery}/${key.toLowerCase()}/`;
-      expect(await rowOf(repository, key)).toContain(`[watch](${link})`);
-      expect((await request.get(link)).status(), link).toBe(200);
+      // Soft: a story whose videos are not published yet fails this, and the last step is still shown.
+      expect.soft(await rowOf(repository, key)).toContain(`[watch](${link})`);
+      expect.soft((await request.get(link)).status(), link).toBe(200);
     }
     await show(page, 'The row of story 1.1', await rowOf(repository, 'NA-13'));
   });
 
-  await test.step('A move changes the page: on a copy of the board, story 1.6 is started', async () => {
-    const boardCopy = await copyOfTheBoard();
-    const before = await rowOf(boardCopy, 'NA-18');
+  await test.step('A move changes the page: on a demo board, a new story is started', async () => {
+    const board = demoBoard();
+    execFileSync('node', ['scripts/board.mjs', 'render'], { cwd: board });
+    const before = await rowOf(board, 'NA-6');
     expect(before).toContain('| New |');
-    const move = ['NA-18', 'In Progress', '--from', 'New', '--role', 'Developer'] as const;
-    const moved = await run(page, ['node', 'scripts/board.mjs', 'move', ...move], {
-      cwd: boardCopy,
-    });
+    const move = ['NA-6', 'In Progress', '--from', 'New', '--role', 'Developer'] as const;
+    const moved = await run(page, ['node', 'scripts/board.mjs', 'move', ...move], { cwd: board });
     expect(moved.exitCode).toBe(0);
     // Nobody ran `render`: the move wrote the page.
-    const after = await rowOf(boardCopy, 'NA-18');
+    const after = await rowOf(board, 'NA-6');
     expect(after).toContain('| In Progress |');
-    await show(
-      page,
-      'The row of story 1.6 on the copy’s page, before and after',
-      `${before}\n${after}`,
-    );
+    await show(page, 'Its row on the demo board’s page, before and after', `${before}\n${after}`);
   });
 });
 
@@ -358,72 +365,80 @@ interface Job {
 }
 
 /**
- * Asks GitHub about the newest run of the workflow that accepts and returns stories, shows what
- * GitHub says of it, and expects the step named to have passed there. A job GitHub did not start
- * has no steps: what GitHub wrote on it instead is shown, and is the reason the test gives.
+ * Asks GitHub whether it has run a step of the workflow that accepts and returns stories, shows
+ * what GitHub says, and expects the newest run that has the step to have passed it. A job GitHub
+ * did not start has no steps. What GitHub wrote on it instead is shown, and is the reason given.
  */
 async function expectGitHubRan(page: Page, request: APIRequestContext, step: string) {
-  const runs = await github(request, 'actions/workflows/acceptance.yml/runs?per_page=1');
-  const [newest] = runs.ok() ? ((await runs.json()) as { workflow_runs: Run[] }).workflow_runs : [];
-  if (!newest) {
-    await show(page, 'GitHub', 'GitHub has no run of .github/workflows/acceptance.yml.');
-    throw new Error('GitHub has never run the workflow that accepts and returns stories.');
+  const answer = await github(request, 'actions/workflows/acceptance.yml/runs?per_page=10');
+  const runs = answer.ok() ? ((await answer.json()) as { workflow_runs: Run[] }).workflow_runs : [];
+  const said: string[] = [];
+  let concluded: string | null | undefined;
+  for (const { id, html_url, event, head_branch, conclusion } of runs) {
+    const { jobs } = (await (await github(request, `actions/runs/${id}/jobs`)).json()) as {
+      jobs: Job[];
+    };
+    said.push(`${html_url}\nStarted by a ${event} on ${head_branch}. It ended in: ${conclusion}.`);
+    const ran = jobs.flatMap(({ steps = [] }) => steps).find(({ name }) => name === step);
+    if (ran) {
+      concluded = ran.conclusion;
+      break;
+    }
+    for (const job of jobs) {
+      const written = await github(request, `check-runs/${job.id}/annotations`);
+      for (const { message } of (await written.json()) as { message: string }[]) said.push(message);
+    }
+    // The newest run that never reached its steps says why. Older ones would only say it again.
+    break;
   }
-  const { jobs } = (await (await github(request, `actions/runs/${newest.id}/jobs`)).json()) as {
-    jobs: Job[];
-  };
-  const notes: string[] = [];
-  for (const { id } of jobs) {
-    const written = await github(request, `check-runs/${id}/annotations`);
-    for (const { message } of (await written.json()) as { message: string }[]) notes.push(message);
-  }
-  const ran = jobs.flatMap(({ steps = [] }) => steps).find(({ name }) => name === step);
-  const said = [
-    `Started by a ${newest.event} on ${newest.head_branch}. It ended in: ${newest.conclusion}.`,
-    `The step "${step}": ${ran?.conclusion ?? 'did not run'}.`,
-    ...notes,
-  ].join('\n');
-  await show(page, newest.html_url, said);
-  expect(ran?.conclusion, said).toBe('success');
+  if (runs.length === 0) said.push('GitHub has no run of .github/workflows/acceptance.yml.');
+  said.push(`The step "${step}": ${concluded ?? 'GitHub has not run it'}.`);
+  await show(page, 'GitHub, asked about the workflow', said.join('\n'));
+  expect(concluded, said.join('\n')).toBe('success');
 }
+
+/** What the step GitHub runs is told: what happened on the pull request of Epic 1, and who did it. */
+const happened = (event: 'merge' | 'comment', comment = '') => ({
+  ACCEPTANCE_EVENT: event,
+  ACCEPTANCE_BRANCH: 'epic/1-foundations',
+  ACCEPTANCE_BY: 'demo-owner',
+  ACCEPTANCE_COMMENT: comment,
+});
 
 test('AC4: merging an epic’s pull request moves its stories waiting for acceptance to Done under my name', async ({
   page,
   request,
 }) => {
   await openEvidencePage(page, 'A merge accepts the stories of its epic');
-  const boardCopy = await copyOfTheBoard();
-  const waiting = storiesOn(boardCopy).filter(({ status }) => status === 'In Acceptance');
+  const board = demoBoard();
 
-  await test.step('On a copy of the board, the step GitHub runs when a person merges Epic 1', async () => {
-    expect(waiting.length).toBeGreaterThan(0);
-    const { exitCode } = await run(page, ['node', 'scripts/acceptance.mjs'], {
-      cwd: boardCopy,
-      env: {
-        ACCEPTANCE_EVENT: 'merge',
-        ACCEPTANCE_BRANCH: 'epic/1-foundations',
-        ACCEPTANCE_BY: 'demo-owner',
-      },
-    });
-    expect(exitCode).toBe(0);
+  await test.step('On a demo board, two stories of Epic 1 wait for acceptance', async () => {
+    const waiting = storiesOn(board).filter(({ status }) => status === 'In Acceptance');
+    expect(waiting.map(({ key }) => key)).toEqual(['NA-3', 'NA-4']);
+    execFileSync('node', ['scripts/board.mjs', 'render'], { cwd: board });
+    await show(page, 'The demo board’s page, Epic 1', await epicOnPage(board));
   });
 
-  await test.step('Every story that waited is Done, under that person’s name, and no other story moved', async () => {
-    const after = storiesOn(boardCopy);
-    for (const { key } of waiting) {
-      const story = after.find((one) => one.key === key);
-      expect(story?.status, key).toBe('Done');
-      expect(story?.comments?.at(-1)).toMatchObject({ author: 'demo-owner', role: 'PO' });
-      expect(await rowOf(boardCopy, key)).toContain('| Done |');
+  await test.step('The step GitHub runs when a person merges the pull request of Epic 1', async () => {
+    const step = await run(page, ['node', 'scripts/acceptance.mjs'], {
+      cwd: board,
+      env: happened('merge'),
+    });
+    expect(step.exitCode).toBe(0);
+  });
+
+  await test.step('Both are Done, under that person’s name, and no other story moved', async () => {
+    const after = storiesOn(board);
+    expect(after.map(({ key, status }) => `${key} ${status}`)).toEqual([
+      'NA-3 Done',
+      'NA-4 Done',
+      'NA-5 In QA',
+      'NA-6 New',
+    ]);
+    for (const { comments } of after.slice(0, 2)) {
+      expect(comments?.at(-1)).toMatchObject({ author: 'demo-owner', role: 'PO' });
     }
-    const moved = after.filter(({ status }) => status === 'Done').map(({ key }) => key);
-    expect(moved).toEqual(waiting.map(({ key }) => key));
-    const rows = await Promise.all(waiting.map(({ key }) => rowOf(boardCopy, key)));
-    await show(
-      page,
-      'Their rows on the copy’s board page',
-      rows.join('\n').replaceAll(/ · \[watch\][^|]+/g, ' '),
-    );
+    await show(page, 'The demo board’s page, Epic 1, afterwards', await epicOnPage(board));
   });
 
   await test.step('GitHub has run that step', async () => {
@@ -436,37 +451,31 @@ test('AC5: a comment `send back NA-<number>: <reason>` on the pull request retur
   request,
 }) => {
   await openEvidencePage(page, 'A comment returns one story');
-  const boardCopy = await copyOfTheBoard();
-  const [waiting] = storiesOn(boardCopy).filter(({ status }) => status === 'In Acceptance');
-  if (!waiting) throw new Error('No story of Epic 1 is waiting for acceptance on the board.');
-  const reason = 'The logo is cut off on my phone.';
+  const board = demoBoard();
+  const reason = 'The door sticks on my phone.';
   const comment = (words: string) =>
-    run(page, ['node', 'scripts/acceptance.mjs'], {
-      cwd: boardCopy,
-      env: {
-        ACCEPTANCE_EVENT: 'comment',
-        ACCEPTANCE_BRANCH: 'epic/1-foundations',
-        ACCEPTANCE_BY: 'demo-owner',
-        ACCEPTANCE_COMMENT: words,
-      },
-    });
+    run(page, ['node', 'scripts/acceptance.mjs'], { cwd: board, env: happened('comment', words) });
+  const statusOf = (key: string) => storiesOn(board).find((story) => story.key === key)?.status;
 
-  await test.step('On a copy of the board, a comment that is no such command changes nothing', async () => {
+  await test.step('On a demo board, a comment that is no such command changes nothing', async () => {
     expect((await comment('Looks good so far.')).exitCode).toBe(0);
-    expect(storiesOn(boardCopy).find(({ key }) => key === waiting.key)?.status).toBe(
-      'In Acceptance',
-    );
+    expect(statusOf('NA-3')).toBe('In Acceptance');
   });
 
-  await test.step(`The comment "send back ${waiting.key}: ${reason}" returns that story`, async () => {
-    expect((await comment(`send back ${waiting.key}: ${reason}`)).exitCode).toBe(0);
-    const story = storiesOn(boardCopy).find(({ key }) => key === waiting.key);
-    expect(story?.status).toBe('In Progress');
-    // The reason is the last thing on the ticket, signed: the builder's to-do list.
-    expect(story?.comments?.at(-1)).toMatchObject({ author: 'demo-owner', role: 'PO' });
-    expect(story?.comments?.at(-1)?.body).toContain(reason);
-    expect(await rowOf(boardCopy, waiting.key)).toContain('| In Progress |');
-    await show(page, 'The last comment on the ticket', story?.comments?.at(-1)?.body ?? '');
+  await test.step(`The comment "send back NA-3: ${reason}" returns that story`, async () => {
+    expect((await comment(`send back NA-3: ${reason}`)).exitCode).toBe(0);
+    expect(statusOf('NA-3')).toBe('In Progress');
+    expect(await rowOf(board, 'NA-3')).toContain('| In Progress |');
+    // The reason is the last word on the ticket, signed: the builder's to-do list.
+    const last = storiesOn(board)[0]?.comments?.at(-1);
+    expect(last).toMatchObject({ author: 'demo-owner', role: 'PO' });
+    expect(last?.body).toContain(reason);
+    await show(page, 'The last comment on the ticket of NA-3', last?.body ?? '');
+  });
+
+  await test.step('A story that is not waiting for acceptance is not returned', async () => {
+    expect((await comment('send back NA-5: Too stiff.')).exitCode).toBe(1);
+    expect(statusOf('NA-5')).toBe('In QA');
   });
 
   await test.step('GitHub has run that step', async () => {
