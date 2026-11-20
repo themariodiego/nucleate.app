@@ -101,6 +101,18 @@ These wait for the product owner. Each is asked in the conversation, as options 
 **Question:** When an epic's pull request is merged, the acceptance job marks its stories Done by pushing the board straight to `main`. Since story 1.4 `main` takes nothing but a pull request whose check is green, and nobody may bypass. How should the board get to `main` after a merge?
 **Answer:** "A small follow-up pull request." After the merge the job opens a pull request "Accept the stories of Epic N" that holds only the board's change, and it is merged once the checks are green, without the product owner having to act. `main` still takes nothing but checked pull requests, with no exception to the ruleset. It costs one more run of the checks per epic, and the board shows Done some minutes after the merge.
 
+### A11 · NA-17 · 2026-11-20
+**Question:** A follow-up pull request that merges by itself needs two repository-wide settings (auto-merge, and letting workflows open pull requests), after which any workflow file could open a pull request into `main` and have it merged once its own checks pass. How should the follow-up pull request of A10 be opened and merged?
+**Answer:** "I open and merge it." After the merge the job prepares a branch that holds only the board's change. The product owner opens the pull request from it and merges it when the checks are green. Two taps per epic, no new setting, and nothing reaches `main` except by his hand. This refines A10, which said it would be merged without him having to act.
+
+### A12 · NA-17 · 2026-11-20
+**Question:** The Cloudflare token in GitHub can, with its permissions, put a Worker in front of any address of `nucleate.app`, the live link hub among them. The deploy command refuses any address but `dk.nucleate.app`, and the session's own token has the same reach. Accept it, or give the preview a Cloudflare account of its own?
+**Answer:** "Accept it for now, written down." The token stays as it is for Epic 1. `docs/SECURITY_PRIVACY.md` says plainly what it can reach. Production gets an account of its own before real members exist (Q33).
+
+### A13 · every epic · 2026-11-20
+**Question:** A build session's GitHub tools act as the product owner's account, with owner rights, and the guards refuse a merge only when it is typed as a shell command. Should sessions be locked out of the tools that merge, approve and comment?
+**Answer:** "Yes, give me the lines." The product owner adds them himself, because agents may not change the settings or the hooks: deny rules in `.claude/settings.json` for the GitHub tools that merge, approve, comment or write files, and lines in `.claude/hooks/guard-bash.mjs` that refuse running the acceptance script. Until he has, this is a rule that sessions follow and not a lock.
+
 ## Settled by the orchestrator
 
 Minor questions, settled under A8. Each keeps its full text, because the builders of later stories read it. The product owner reopens any of them by saying so.
