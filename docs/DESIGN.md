@@ -127,7 +127,7 @@ In this guide the short names stand for these: `--ink` is `--color-ink`, `--line
 - **Board card.** Title, team tag, size, due date and the holder's avatar. Nothing else.
 - **Feed item.** Avatar, name, what they did in one line, when, then cheer and comment. Session items show length and XP as two small stats.
 
-Every component has default, hover, focus, pressed, disabled and loading states. Loading uses skeletons shaped like the content. Spinners are only for buttons.
+Every component has default, hover, focus, pressed, disabled and loading states. Loading uses skeletons shaped like the content. Spinners are only for buttons. A skeleton takes exactly the room of what replaces it, so that nothing moves when the content arrives: it is the screen's own layout with a grey bar along each line of its words, and a sentence whose length is not known yet keeps the same lines before and after (`apps/web/src/home-screen.tsx` is the first). Where it is not yet known which screen follows, as on the way in while the app asks who is signed in, the logo stands with an empty card.
 
 How the states look, the same on every control:
 
