@@ -24,6 +24,7 @@ This page is engineering guidance. It is not legal advice. The organisation shou
 | Script injection through tasks, comments, playbooks, imports | Text is escaped by default; Markdown is rendered through an allowlist; links must be http or https; import rows are validated and cells that start with `=`, `+`, `-` or `@` are neutralised on export |
 | The connector does more than the member agreed to | Consent screen lists the tools in plain words; write tools need the member's agreement in Claude; tokens are scoped to one member and one chapter and can be revoked at once |
 | Leads misuse what they can see | Leads see chapter numbers, not individual focus time; goals only if shared; 1:1s only their own; every role change, removal, XP correction and setting change is in an audit history the chapter's leads can read |
+| A stranger uses the preview, which is on a public address | It holds the demo chapters only, in storage of its own, and every deploy loads them afresh. Its demo door signs a visitor in as a demo person and as nobody else, and answers only a request from the preview's own page. What wipes the data asks for a seed token that is made for one deploy and kept nowhere; nothing on the preview lists what it holds. Search engines are asked to leave it alone. Whether a stranger should be able to go in at all is question Q32 |
 | The operator reads chapter content | The operator role creates chapters and nothing else; it has no membership and no route to chapter stores |
 
 ## 3. Always review
@@ -47,6 +48,8 @@ This page is engineering guidance. It is not legal advice. The organisation shou
 ## 5. Headers and platform settings
 
 Strict content security policy with no inline script, `frame-ancestors 'none'`, HSTS, `Referrer-Policy: strict-origin-when-cross-origin`, and a permissions policy that turns off what the app does not use. Cookies `HttpOnly`, `Secure`, `SameSite=Lax`. Fonts and scripts served from the app's own origin: no third-party requests from a member's browser.
+
+As built (story 1.5): the headers are one list in `packages/shared/src/headers.ts`. A page's are written into the build as the `_headers` file Cloudflare reads beside the pages; the policy lets a page load its own files and draw a picture carried in the page (`data:`), which is how the logo and the orb's grain arrive, and nothing else. The Worker sets the API's on every answer, a refusal too: no caching, nothing to load, nothing to frame. A build for the local app or the preview adds `X-Robots-Tag: noindex`. HSTS names this host alone, not the domain's other hosts. `pnpm check` opens the built pages in a browser under these headers, and fails on anything the policy refuses.
 
 ## 6. For the product owner
 

@@ -32,8 +32,17 @@ node scripts/board.mjs evidence NA-17 --ac 2 --result pass \
 ```
 The video is copied to `evidence/NA-17/ac2.webm`. Add `--url <link>` once the gallery is published.
 
-## After every change
+## Link a story to its published videos
+`pnpm evidence:publish` does this for each story it publishes:
 ```sh
-node scripts/board.mjs render    # refreshes docs/tracker/board.md, the page the product owner reads on a phone
+node scripts/board.mjs gallery NA-17 --url https://nucleate-app-evidence.pages.dev/na-17/
 ```
+The board page then shows the link as "watch" in the story's row.
+
+## After every change
+Every command that changes the board also writes `docs/tracker/board.md`, the page the product owner reads on a phone. `node scripts/board.mjs render` writes it without changing anything. In its Evidence column a criterion counts as its newest recording says.
+
 Commit `docs/tracker/board.json` and `docs/tracker/board.md` together with the work they describe.
+
+## Acceptance from GitHub
+`.github/workflows/acceptance.yml` runs `scripts/acceptance.mjs` when the product owner merges an epic's pull request (its stories that wait for acceptance move to Done under his name) and when he comments `send back NA-<number>: <reason>` on it (that story returns to In Progress with the reason as its to-do list). The script acts for a person, so it runs on GitHub only: in a checkout on anyone's machine it refuses.

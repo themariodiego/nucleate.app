@@ -21,7 +21,7 @@ The rule from the workshop: a story is proven in a real browser, criterion by cr
 - One spec per story: `e2e/<key>.spec.ts`, for example `e2e/na-30.spec.ts`.
 - One test per criterion, in the story's order, named `AC1: …`, `AC2: …`.
 - Use `test.step("…")` with a short caption for each visible step. The evidence videos show these.
-- Sign in through the `as` fixture as a demo person: `await as('alpha.lead')`, `as('alpha.member2')`, `as('beta.lead')`. It asks the app's demo door for a session, with the seed token of this machine and no password, and the test's browser is signed in from then on. Each call starts a session of its own and none is saved or shared, so a test may press Sign out. A test starts signed out. Calling `as` again signs the same browser in as someone else.
+- Sign in through the `as` fixture as a demo person: `await as('alpha.lead')`, `as('alpha.member2')`, `as('beta.lead')`. It asks the app's demo door for a session, as a page of the app itself would, with no password and no token, and the test's browser is signed in from then on. Each call starts a session of its own and none is saved or shared, so a test may press Sign out. A test starts signed out. Calling `as` again signs the same browser in as someone else.
 - No spec needs the demo data reset. If one resets it all the same (`pnpm seed`, as story 1.1's does), nobody is signed out and no id changes: demo people keep their ids and their sessions through a reset.
 - Find elements the way a person would: by role and name. A test id is a last resort.
 - Each test sets up what it needs through the API or a seed helper, and does not depend on another test.
@@ -57,6 +57,12 @@ A test that starts a run of its own, as that one does with `pnpm e2e e2e/smoke.s
 ### Criteria that are not about the app
 
 Some criteria are about a terminal or GitHub: `pnpm app:doctor`, the checks on a pull request, a merge that marks stories Done. A browser cannot film a terminal. For those, the test runs the real command or reads the real state, and shows the real output on a plain evidence page, which is what gets recorded (`openEvidencePage`, `run`, `show` and `showPicture` in `e2e/support/evidence.ts`). The assertion is on the real result, never on the page. An evidence page is a page of its own: opening one leaves the screen before it behind, so nothing that screen had under way goes on under the evidence (the page of a stopped `pnpm dev` would load itself anew when the app answers again). An evidence page is set in 44 pixels, as a caption is, so a screen of it holds ten lines of about forty letters and shows the end of what was put on it last. When the line that proves the step is not among them, show it again by itself with `show`, as story 1.1 does with what the doctor says is missing. A path into the checkout or the home folder is shown from the checkout's own name or from `~`: a video does not say where on a machine somebody keeps their work. Where even that is impossible, because only the product owner can do the thing, the evidence is a link to the real thing on GitHub, recorded on the ticket with `--url`.
+
+### Tests that ask what is published
+
+Story 1.5's criteria are about things outside this machine, so `e2e/na-17.spec.ts` asks them: the preview and the gallery by their addresses (`scripts/lib/published.mjs`), and GitHub's API for the epic's pull request and for the runs of the acceptance workflow. A cloud session reaches the internet through a proxy, which `playwright.config.ts` hands to the browser and to `request` when one is set; the app under test is still asked directly. Such a test fails when what it asks is not there, and says what it found: it is never made to pass on a stand-in. A check that leans on somebody else's act, such as a line in the pull request, is a soft one where the rest of the test is still worth showing.
+
+A test never changes the real board. What changes a board is tried on a demo board in a folder of its own (`copyWithDemoBoard` in `scripts/lib/demo-board.mjs`): invented stories, each in a known column.
 
 ## 3. Demo data
 

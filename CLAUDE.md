@@ -33,15 +33,16 @@ apps/worker/       Cloudflare Worker: API, sign-in, chapter store (one Durable O
 packages/shared/   schemas, permissions, XP rules, date helpers
 e2e/               Playwright specs, one per story: e2e/<key>.spec.ts
 scripts/           board.mjs and the project's own commands
+.github/workflows/ what GitHub runs: acceptance.yml, where a merge accepts an epic's stories and a comment returns one
 docs/              see docs/INDEX.md
 brand/nucleate/    logo and licensed fonts. Read-only for agents
 ```
 
 ## Commands
 
-`pnpm app:setup` · `pnpm app:doctor` · `pnpm dev` · `pnpm seed` · `pnpm typecheck` · `pnpm lint` · `pnpm test` · `pnpm test:related <files>` · `pnpm e2e [spec]` · `pnpm e2e:evidence <spec>` · `pnpm look <path>` · `pnpm check`
+`pnpm app:setup` · `pnpm app:doctor` · `pnpm dev` · `pnpm seed` · `pnpm typecheck` · `pnpm lint` · `pnpm test` · `pnpm test:related <files>` · `pnpm e2e [spec]` · `pnpm e2e:evidence <spec>` · `pnpm look <path>` · `pnpm check` · `pnpm deploy:preview` · `pnpm evidence:publish`
 
-These exist. `pnpm deploy:preview` comes in story 1.5: say so instead of guessing. The first two are `app:setup` and `app:doctor` because `pnpm setup` and `pnpm doctor` are pnpm's own commands and would never run a project script. What each does: `docs/ENGINEERING.md`, section 6.
+These exist. The last two put the preview and the evidence gallery on the internet, and do not finish from a cloud session yet: `docs/STATE.md`, under "Needs a human", says why. The first two are `app:setup` and `app:doctor` because `pnpm setup` and `pnpm doctor` are pnpm's own commands and would never run a project script. What each does: `docs/ENGINEERING.md`, section 6.
 
 ## Rules that hold everywhere
 
@@ -53,7 +54,7 @@ These exist. `pnpm deploy:preview` comes in story 1.5: say so instead of guessin
 6. **Nothing leaves the repository on its own.** No messages, posts, invitations, purchases or production deploys.
 7. **Small changes.** One story, one branch, readable in one sitting.
 8. **Look things up.** Use Context7 or the vendor's documentation for library and platform APIs. Do not write them from memory.
-9. **One way to do each thing.** One permissions function, one API client, one text catalogue (`apps/web/src/text.ts`), one date helper. The components page keeps its own sample words beside it, because it is not part of the product and is left out of production with them.
+9. **One way to do each thing.** One permissions function, one API client, one text catalogue (`apps/web/src/text.ts`), one date helper. The components page and the demo page keep their own words beside them, because they are not part of the product and are left out of production with them.
 10. **Design tokens only.** No raw colours or sizes in components. Nucleate brand rules are rules.
 11. **Keep the documents true.** If you change how something works, where it lives or how it is run, update this file or the document that says otherwise, in the same change.
 
