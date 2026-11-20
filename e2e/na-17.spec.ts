@@ -447,7 +447,7 @@ function roomFor(sentence: Locator): Promise<{ needs: number; has: number }> {
 }
 
 // The words of a failure are the only place its next step is said, and they stay four seconds. So
-// each is measured where a line is shortest: on phones from 320 wide, the narrowest in use, to 430.
+// each is measured where a line is shortest: at four widths of a phone, from 320 to 430.
 test(
   'The demo page’s failure toasts show every word on a phone, the next step included',
   { tag: '@phone' },
