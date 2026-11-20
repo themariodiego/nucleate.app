@@ -70,7 +70,7 @@ const openedSays = ({ run_number }) =>
 
 /**
  * The line a run writes in its output when it has opened the artifact of a failed run.
- * @param {FailedRun & { holds: Left }} opened
+ * @param {{ run: Run, artifact: Artifact, holds: Left }} opened
  */
 export const reportOfOpening = ({ run, holds }) =>
   `${openedSays(run)}${holds.trace} and ${holds.screenshot}`;
@@ -185,8 +185,8 @@ export function verdictOn({ failedRuns, toOpen }, inARun) {
       'one for seven days. So there is no failed run to open today.';
     return { said };
   }
-  const { run, holds, notOpened, reported } = toOpen;
-  if (holds) return { said: reportOfOpening({ ...toOpen, holds }) };
+  const { run, artifact, holds, notOpened, reported } = toOpen;
+  if (artifact && holds) return { said: reportOfOpening({ run, artifact, holds }) };
   // A builder's cloud session may reach GitHub and not the store GitHub keeps the file in. That
   // is no fault of the checks, and it is said where it is not missed. On GitHub's machine, in
   // every run of the workflow, nothing excuses it: there the file is opened or the test fails.
