@@ -20,6 +20,22 @@ const checkout = fileURLToPath(new URL('../..', import.meta.url));
 export class GitHubNotReached extends Error {}
 
 /**
+ * GitHub answered, and the file it pointed to could not be fetched. GitHub keeps an artifact's zip
+ * file in a store on another host, and a machine may be allowed to reach GitHub and not that store:
+ * a builder's cloud session is not. `store` is that host.
+ */
+export class FileStoreNotReached extends GitHubNotReached {
+  /** @param {string} store @param {string} why */
+  constructor(store, why) {
+    super(
+      `GitHub keeps this file in a store on another host, ${store}, and this machine could not ` +
+        `reach it (${why}). Is this machine allowed to reach that host?`,
+    );
+    this.store = store;
+  }
+}
+
+/**
  * This repository's `owner/name` on GitHub: what the run says on GitHub's machine, and where
  * `origin` points anywhere else.
  */
@@ -41,8 +57,9 @@ export async function repositoryOnGitHub() {
  * Asks GitHub for one thing about this repository: `/actions/runs`, `/rules/branches/main`.
  * Answers with the status and what came back: JSON as a value, anything else as text. With
  * `saveTo`, what came back is saved as that file instead, as an artifact's zip file has to be.
- * Throws `GitHubNotReached` when no answer came. An answer that refuses is an answer: read its
- * status, or put it in words with `refusal`.
+ * Throws `GitHubNotReached` when no answer came, and `FileStoreNotReached` when GitHub answered and
+ * the store it keeps the file in did not. An answer that refuses is an answer: read its status, or
+ * put it in words with `refusal`.
  * @param {string} path
  * @param {{ saveTo?: string }} [options]
  * @returns {Promise<{ status: number, body: unknown }>}
@@ -58,10 +75,11 @@ export async function readGitHub(path, { saveTo } = {}) {
   if (typeof answer === 'object' && answer !== null && 'status' in answer) {
     return { status: Number(answer.status), body: 'body' in answer ? answer.body : undefined };
   }
-  const why = typeof answer === 'object' && answer !== null && 'unreached' in answer;
+  const said = typeof answer === 'object' && answer !== null ? answer : {};
+  const why = 'unreached' in said ? String(said.unreached) : 'no answer';
+  if ('store' in said) throw new FileStoreNotReached(String(said.store), why);
   throw new GitHubNotReached(
-    `GitHub could not be reached (${why ? String(answer.unreached) : 'no answer'}). ` +
-      'Is this machine online, and may it reach api.github.com?',
+    `GitHub could not be reached (${why}). Is this machine online, and may it reach api.github.com?`,
   );
 }
 
@@ -86,15 +104,27 @@ export function refusal(what, { status, body }) {
 if (process.argv[1] === thisFile) {
   const [url = '', saveTo] = process.argv.slice(2);
   const token = process.env.GITHUB_TOKEN;
+  const signal = AbortSignal.timeout(60_000);
+  /** @type {string | undefined} */
+  let store;
   try {
-    const response = await fetch(url, {
+    let response = await fetch(url, {
       headers: {
         Accept: 'application/vnd.github+json',
         'X-GitHub-Api-Version': '2026-03-10',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      signal: AbortSignal.timeout(60_000),
+      // For a file, GitHub answers with the address it can be fetched from for the next minute, in
+      // a store on another host. That step is taken here by hand, so that a store this machine may
+      // not reach is told apart from GitHub not answering. The address signs itself: no token.
+      redirect: saveTo ? 'manual' : 'follow',
+      signal,
     });
+    const address = saveTo ? response.headers.get('location') : null;
+    if (address) {
+      store = new URL(address).host;
+      response = await fetch(address, { signal });
+    }
     /** @type {unknown} */
     let body;
     if (saveTo && response.ok) await writeFile(saveTo, Buffer.from(await response.arrayBuffer()));
@@ -103,6 +133,6 @@ if (process.argv[1] === thisFile) {
     process.stdout.write(JSON.stringify({ status: response.status, body }));
   } catch (error) {
     const cause = error instanceof Error ? (error.cause ?? error) : error;
-    process.stdout.write(JSON.stringify({ unreached: String(cause) }));
+    process.stdout.write(JSON.stringify({ unreached: String(cause), store }));
   }
 }
