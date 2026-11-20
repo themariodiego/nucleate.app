@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { promisify } from 'node:util';
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { readGitHub, refusal } from '../scripts/lib/github.mjs';
 import { exitCodeOf, protectionOf, report, settings } from '../scripts/lib/protection.mjs';
 import { caption, openEvidencePage, run, show, showPicture, test } from './support/evidence';
@@ -24,6 +24,7 @@ interface Run {
   name: string;
   path: string;
   event: string;
+  conclusion: string | null;
   head_branch: string | null;
 }
 interface Job {
@@ -59,12 +60,14 @@ const runsOfTheChecks = async (filter: string) =>
     )
   ).workflow_runs;
 
+/** The jobs of a run. */
+const jobsOf = async ({ id, run_number }: Run) =>
+  (await fromGitHub<{ jobs: Job[] }>(`the jobs of run ${run_number}`, `/actions/runs/${id}/jobs`))
+    .jobs;
+
 /** The steps of a run, each with the job it is a step of. */
-async function stepsOf({ id, run_number }: Run) {
-  const what = `the jobs of run ${run_number}`;
-  const { jobs } = await fromGitHub<{ jobs: Job[] }>(what, `/actions/runs/${id}/jobs`);
-  return jobs.flatMap((job) => (job.steps ?? []).map((step) => ({ ...step, job })));
-}
+const stepsOf = async (run: Run) =>
+  (await jobsOf(run)).flatMap((job) => (job.steps ?? []).map((step) => ({ ...step, job })));
 
 // The checks the first criterion names, by the names of their steps in the workflow.
 const browserTests = 'Browser tests';
@@ -92,6 +95,34 @@ const everyCheckRan = (steps: Step[]) =>
     const stillRunning = Boolean(thisRun) && check === browserTests && result === 'running';
     return result === 'success' || result === 'failure' || stillRunning;
   });
+
+/**
+ * Fails, and shows why, when GitHub did not start the newest finished run at all, for a reason that
+ * lies with the account, such as its billing. A run like that is not a check that failed and not
+ * one that passed: nothing was checked, and no test here may pass on it. Its job has no step and
+ * no log, and GitHub's reason is a note on the job. On GitHub's machine there is nothing to ask:
+ * the run a test is part of has started.
+ */
+async function expectGitHubToStartTheChecks(page: Page) {
+  if (thisRun) return;
+  const [newest] = await runsOfTheChecks('status=completed');
+  if (newest?.conclusion !== 'failure') return;
+  const jobs = await jobsOf(newest);
+  if (jobs.some(({ steps = [] }) => steps.length > 0)) return;
+  const notes = await Promise.all(
+    jobs.map(({ id }) =>
+      fromGitHub<{ message: string }[]>('the notes on that job', `/check-runs/${id}/annotations`),
+    ),
+  );
+  const reason = notes.flatMap((ofJob) => ofJob.map(({ message }) => message)).join('\n');
+  const said = reason || 'GitHub gave no reason.';
+  await show(page, `GitHub did not start run ${newest.run_number}, the newest. It says`, said);
+  throw new Error(
+    `GitHub did not start run ${newest.run_number} of the checks, the newest, so nothing was ` +
+      `checked: no check passed and none failed. GitHub says: “${said}” Only the owner of the ` +
+      'account can change that. Run this test again when a run has started.',
+  );
+}
 
 /**
  * A run that shows the checks at work, with its steps. On GitHub's machine it is the run this test
@@ -135,7 +166,10 @@ test('AC1: when a pull request is opened, the lint, type, unit, database and bro
     thisRun
       ? 'Read from GitHub the run of the checks that this test is part of'
       : 'Read from GitHub the newest finished run of the checks',
-    aRunOfTheChecks,
+    async () => {
+      await expectGitHubToStartTheChecks(page);
+      return aRunOfTheChecks();
+    },
   );
 
   await test.step('A pull request started the run. Nobody pressed anything', async () => {
@@ -226,6 +260,7 @@ test('AC2: when a check fails its log can be opened, and for a browser test the 
 
   const onGitHub =
     await test.step('On GitHub, find the newest run in which a browser test failed', async () => {
+      await expectGitHubToStartTheChecks(page);
       const found = await newestFailedBrowserTests();
       if (!found) {
         // Not a fault, and not hidden: a failed run's artifact is kept for seven days, and a
