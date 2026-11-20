@@ -7,13 +7,20 @@ const desktop = devices['Desktop Chrome'];
 // A run that a test starts itself (story 1.3 runs the smoke test from its own spec) names a folder
 // of its own, so that it does not clear the results of the run it was started from.
 const output = process.env.E2E_OUTPUT ?? 'test-results';
+// A cloud session reaches the internet through a proxy only. Story 1.5's tests ask the preview,
+// the gallery and GitHub; the app under test is on this machine and is asked directly.
+const proxy = process.env.HTTPS_PROXY ?? process.env.https_proxy;
 
 export default defineConfig({
   testDir: 'e2e',
   outputDir: output,
   forbidOnly: Boolean(process.env.CI),
   reporter: [['list'], ['json', { outputFile: `${output}/results.json` }]],
-  use: { baseURL: origin, trace: 'retain-on-failure' },
+  use: {
+    baseURL: origin,
+    trace: 'retain-on-failure',
+    ...(proxy && { proxy: { server: proxy, bypass: 'localhost,127.0.0.1' } }),
+  },
   // The suite runs against the one address `pnpm dev` serves the app and the Worker on.
   webServer: { command: 'pnpm dev', url: `${origin}/api/health`, reuseExistingServer: true },
   projects: [
