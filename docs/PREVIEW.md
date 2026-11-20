@@ -46,7 +46,7 @@ The token the product owner made on 20 November 2026 is smaller than this recipe
 
 - "GitHub holds no secret named CLOUDFLARE_API_TOKEN that this branch may use": the steps above are not done, or the environment's branch rule does not match the branch.
 - "The preview shows an epic branch, and … is not one": it was started by hand on another branch. On Pro, GitHub may refuse first, in its own words: the branch is not allowed to deploy to `preview`.
-- "This build does not go to the preview: …": the Worker's configuration was changed so that the build names another Worker, account, address, database or chapter store, or has a binding of a kind the preview's build is not known to have. That refusal is the point; fix the configuration, or, if the preview is to get something new, name it in `scripts/lib/builds.mjs` in the same change.
+- "This build does not go to the preview: …": the Worker's configuration was changed so that the build names another Worker, account, address, database or chapter store, does not switch off the address of each version (`preview_urls`), exports anything but its one chapter store, or has a binding of a kind the preview's build is not known to have. That refusal is the point; fix the configuration, or, if the preview is to get something new, name it in `scripts/lib/builds.mjs` in the same change.
 - "There is no build to deploy": the deploy command builds nothing. `pnpm build:preview` first.
 - Anything Cloudflare says is printed as Wrangler said it, with the seed token blanked.
 

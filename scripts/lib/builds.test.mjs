@@ -13,6 +13,7 @@ const forPreview = {
   vars: { ENVIRONMENT: 'preview' },
   routes: [{ pattern: 'dk.nucleate.app', custom_domain: true }],
   workers_dev: false,
+  preview_urls: false,
   secrets: { required: ['SEED_TOKEN'] },
   d1_databases: [
     {
@@ -32,6 +33,12 @@ const forPreview = {
 /** @type {import('./builds.mjs').BuiltConfig} */
 const forNoEnvironment = { ...forPreview };
 delete forNoEnvironment.targetEnvironment;
+/** @type {import('./builds.mjs').BuiltConfig} */
+const withoutPreviewUrls = { ...forPreview };
+delete withoutPreviewUrls.preview_urls;
+/** @type {import('./builds.mjs').BuiltConfig} */
+const withoutExports = { ...forPreview };
+delete withoutExports.exports;
 const [directory] = forPreview.d1_databases;
 
 test('a build for the preview may be deployed to the preview', () => {
@@ -84,6 +91,66 @@ test.each([
       },
     },
     'its chapter stores are not the preview’s own',
+  ],
+  // Wrangler's own schema (4.164.0, config-schema.json): `preview_urls` is whether each version of
+  // the Worker is served at an address of its own at workers.dev. Cloudflare's documentation: left
+  // out, Wrangler keeps whatever the Worker has. So only `false` says that there is none.
+  [
+    'that gives each version an address of its own',
+    { ...forPreview, preview_urls: true },
+    'it does not switch off an address for each version (preview_urls is true, not false): it must answer at dk.nucleate.app alone',
+  ],
+  [
+    'that does not say whether each version gets an address',
+    withoutPreviewUrls,
+    'it does not switch off an address for each version (preview_urls is undefined, not false)',
+  ],
+  // The same schema lets an entry of `exports` hand a store to another Worker of the account, or
+  // take one from it, and delete or rename one.
+  [
+    'that hands its chapter stores to another Worker',
+    {
+      ...forPreview,
+      exports: {
+        ChapterStore: {
+          type: 'durable-object',
+          state: 'transferred',
+          transferred_to: 'nucleate-app',
+        },
+      },
+    },
+    'its exports are not the preview’s one chapter store: {"ChapterStore":{"type":"durable-object","state":"transferred","transferred_to":"nucleate-app"}}',
+  ],
+  [
+    'that takes over the stores of another Worker',
+    {
+      ...forPreview,
+      exports: {
+        ...forPreview.exports,
+        LinkStore: {
+          type: 'durable-object',
+          state: 'expecting-transfer',
+          storage: 'sqlite',
+          transfer_from: 'link-hub',
+        },
+      },
+    },
+    'its exports are not the preview’s one chapter store',
+  ],
+  [
+    'that deletes its chapter stores',
+    { ...forPreview, exports: { ChapterStore: { type: 'durable-object', state: 'deleted' } } },
+    'its exports are not the preview’s one chapter store',
+  ],
+  [
+    'that exports a second thing',
+    { ...forPreview, exports: { ...forPreview.exports, Door: { type: 'worker' } } },
+    'its exports are not the preview’s one chapter store',
+  ],
+  [
+    'that exports nothing',
+    withoutExports,
+    'its exports are not the preview’s one chapter store: {}',
   ],
   [
     'with a bucket',

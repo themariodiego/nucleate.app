@@ -111,8 +111,10 @@ export function builtFiles() {
  * @property {Record<string, unknown>} [vars]
  * @property {{ pattern: string }[]} [routes]
  * @property {boolean} [workers_dev]
+ * @property {boolean} [preview_urls] whether each version is served at an address of its own
  * @property {{ binding?: string, database_name?: string, database_id?: string }[]} [d1_databases]
  * @property {{ bindings?: Record<string, unknown>[] }} [durable_objects]
+ * @property {Record<string, Record<string, unknown>>} [exports] the classes the Worker exports, and what becomes of each one's storage
  */
 
 /**
@@ -121,20 +123,19 @@ export function builtFiles() {
  * binds nothing: how the Worker is built, served and named.
  */
 const known = new Set([
-  ...['name', 'account_id', 'targetEnvironment', 'vars', 'routes', 'workers_dev'],
-  ...['d1_databases', 'durable_objects'],
+  ...['name', 'account_id', 'targetEnvironment', 'vars', 'routes', 'workers_dev', 'preview_urls'],
+  ...['d1_databases', 'durable_objects', 'exports'],
   ...['configPath', 'userConfigPath', 'topLevelName', 'definedEnvironments', 'send_metrics'],
   ...['compatibility_date', 'jsx_factory', 'jsx_fragment', 'rules', 'main', 'no_bundle'],
-  ...[
-    'assets',
-    'preview_urls',
-    'secrets',
-    'exports',
-    'upload_source_maps',
-    'python_modules',
-    'dev',
-  ],
+  ...['assets', 'secrets', 'upload_source_maps', 'python_modules', 'dev'],
 ]);
+
+/**
+ * The one thing a build for the preview exports: the chapter store, with storage of its own. In
+ * Wrangler's schema an entry of `exports` can also hand a store's storage to another Worker of the
+ * account or take another's over (`transferred_to`, `transfer_from`), and delete or rename one.
+ */
+const chapterStoreAlone = { ChapterStore: { type: 'durable-object', storage: 'sqlite' } };
 
 /** Whether a value of a configuration holds nothing: no value, or lists and groups of nothing. */
 const holdsNothing = (/** @type {unknown} */ value) =>
@@ -146,8 +147,9 @@ const holdsNothing = (/** @type {unknown} */ value) =>
  * Why a build must not be deployed to the preview, or `undefined` if it may. Wrangler refuses a
  * build made for another environment, but not one made for none: it would send that one wherever
  * its top level says. So the deploy command asks here first. Everything a preview build names must
- * be the preview's own: its environment, its one address, its one database by its id, and chapter
- * stores of its own Worker. And it may say nothing that a build for the preview is not known to
+ * be the preview's own: its environment, its one address and no other for a version, its one
+ * database by its id, and chapter stores of its own Worker, exported as they are and nothing else
+ * with them. And it may say nothing that a build for the preview is not known to
  * say: a binding of a kind that is not looked at here, a bucket or a queue or another Worker,
  * could reach what is not the preview's.
  * @param {BuiltConfig} config
@@ -164,6 +166,9 @@ export function refusalToDeployToPreview(config) {
   if (config.account_id !== account) return `it names the account "${config.account_id}"`;
   if (addresses.length !== 1 || addresses[0] !== host || config.workers_dev !== false)
     return `it would answer at ${addresses.join(', ') || 'no address of its own'}${config.workers_dev === false ? '' : ' and at a workers.dev address'}, not at ${host} alone`;
+  // Left out, Wrangler keeps whatever the Worker has: only `false` says there is no such address.
+  if (config.preview_urls !== false)
+    return `it does not switch off an address for each version (preview_urls is ${JSON.stringify(config.preview_urls)}, not false): it must answer at ${host} alone`;
   const [directory] = databases;
   if (databases.length !== 1 || !directory)
     return `it binds ${databases.length} databases, not the preview’s one directory`;
@@ -175,6 +180,9 @@ export function refusalToDeployToPreview(config) {
   const stores = JSON.stringify(config.durable_objects?.bindings ?? []);
   if (stores !== JSON.stringify([{ name: 'CHAPTER', class_name: 'ChapterStore' }]))
     return `its chapter stores are not the preview’s own: ${stores}`;
+  const exported = JSON.stringify(config.exports ?? {});
+  if (exported !== JSON.stringify(chapterStoreAlone))
+    return `its exports are not the preview’s one chapter store: ${exported}`;
   const [unknown] = Object.entries(config)
     .filter(([key, value]) => !known.has(key) && !holdsNothing(value))
     .map(([key]) => key);
