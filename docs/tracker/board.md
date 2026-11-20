@@ -1,6 +1,6 @@
 # nucleate.app board
 
-Updated 2026-11-20T17:48. Change it with `node scripts/board.mjs`, never by hand.
+Updated 2026-11-20T17:50. Change it with `node scripts/board.mjs`, never by hand.
 
 ## Epic 1: Foundations (0/6 done)
 

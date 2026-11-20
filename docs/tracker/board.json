@@ -845,8 +845,8 @@
       "source": "docs/stories/nucleate-app-epic-1-stories.md#story-15-watch-the-evidence-and-accept-from-my-phone",
       "criteria": 5,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-20T17:48",
-      "updates": 9,
+      "updated": "2026-11-20T17:49",
+      "updates": 10,
       "comments": [
         {
           "at": "2026-11-20T09:21",
@@ -901,6 +901,12 @@
           "author": "Claude",
           "role": "QA",
           "body": "Review 1: what the fix pass takes. Numbers are those of docs/reviews/na-17-review.md. The product owner's answers A10 to A13 in docs/handoff/questions.md bind it.\n\nThe must-fix, with answers A10 and A11: after a merge of an epic's pull request, the job does not push to main and opens no pull request. It writes the board's change to a branch of its own, named outside epic/ (for example accept/epic-1), and says where it is. The product owner opens the pull request from that branch himself and merges it when the checks are green. No auto-merge, no new repository setting, no token but GitHub's own. The test for criterion 4 asks GitHub for the write step of a run that a real merge started, and names a rehearsal as a rehearsal on the evidence page; docs/TEST_STRATEGY.md is made true.\n\nSecurity, take now, before the first deploy:\nS1. The gallery refuses a path with an empty segment; a test; the function published again.\nS3. The preview's reset deletes every session.\nS4. The deploy's refusal pins the database's id and refuses any kind of binding it does not know.\nS6. A merge accepts only from the one exact branch of its epic, and both jobs check that the pull request's branch is in this repository.\nS7. The build runs in a step that has no secret. The workflow's concurrency group is on the two writing jobs only.\nS2. docs/SECURITY_PRIVACY.md, section 6, says plainly what the token in GitHub can reach (answer A12).\nNot yours: S5. The product owner adds the lock to the settings and the guard himself (answer A13). Do not touch .claude/settings.json or .claude/hooks.\n\nCode, take now: 1 (the push retried), 2 (a malformed send back fails the run), 3 (an overall deadline for what is outside, and a fixed sample in a fast run), 4 (the reset retried while the old version answers), 5 (the build check asserts the headers are there), 6 (no time on the board's page), 7 (the rehearsal on a demo board), 9 (the README's \"Your part\" true for today: the two addresses, what a merge does, the follow-up pull request, what a comment does and that it does nothing on Epic 1's pull request until the workflow is on main).\n\nWhat a person sees, take now: 10 (Passed and the date beside each criterion), 11 (no raw backticks), 12 (hover and pressed states), 13 (a way back at the foot), 14 (a first line on the board's page saying what waits for the product owner, with the watch links), 15 (a toast that fits the failure), 16 (publish NA-13 again once the sign-in screen is settled).\n\nNot for this pass: 8, the held stories 4.3 and 4.5, which is a question for the product owner before Epic 4; the nits, unless the file is open anyway."
+        },
+        {
+          "at": "2026-11-20T17:49",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Fix pass for review 1 started from b3dcb1f."
         }
       ]
     },
