@@ -11,19 +11,30 @@ const web = new URL('../../apps/web/', import.meta.url);
 export const buildFolder = new URL('dist/', web);
 
 /**
+ * What a build is told by the process that starts it. The Cloudflare environment it is for is the
+ * one asked for here, whatever the shell names. And a build is never told the Cloudflare token: a
+ * build runs the code of every package it is made with, and none of them deploys anything.
+ * @param {NodeJS.ProcessEnv} surroundings @param {string} [cloudflareEnv]
+ * @returns {NodeJS.ProcessEnv}
+ */
+export function surroundingsOfABuild(surroundings, cloudflareEnv) {
+  /** @type {NodeJS.ProcessEnv} */
+  const told = { ...surroundings, CLOUDFLARE_ENV: cloudflareEnv };
+  if (!cloudflareEnv) delete told.CLOUDFLARE_ENV;
+  delete told.CLOUDFLARE_API_TOKEN;
+  return told;
+}
+
+/**
  * Builds the web app and the Worker, in place of whatever build was there: nothing of an earlier
  * build, for another environment, is left beside the new one.
  * @param {string} [cloudflareEnv] the Cloudflare environment to build for. None is a build for no named environment.
  */
 export function build(cloudflareEnv) {
   rmSync(buildFolder, { recursive: true, force: true });
-  const env = { ...process.env };
-  // Whatever the shell names is not what this build is for.
-  delete env.CLOUDFLARE_ENV;
-  if (cloudflareEnv) env.CLOUDFLARE_ENV = cloudflareEnv;
   const built = spawnSync('pnpm', ['exec', 'vite', 'build'], {
     cwd: fileURLToPath(web),
-    env,
+    env: surroundingsOfABuild(process.env, cloudflareEnv),
     encoding: 'utf8',
   });
   if (built.status !== 0) throw new Error(`The build failed.\n${built.stdout}${built.stderr}`);

@@ -14,12 +14,16 @@ import { probe } from './support/video';
 
 // The story's note says `staging.nucleate.app`. The preview is at `dk.nucleate.app` (question Q21).
 // Criteria 1 to 3 are proven on what is really published: the tests ask the preview, the gallery
-// and GitHub. Criteria 4 and 5 are two steps GitHub runs: their tests try the steps on a copy of
-// the board, and then ask GitHub whether it has run them (question Q3).
+// and GitHub. The preview is deployed by GitHub (answer A9), so the first also asks GitHub whether
+// it has. Criteria 4 and 5 are two steps GitHub runs: their tests try the steps on a copy of the
+// board, and then ask GitHub whether it has run them (question Q3). A test here passes on the real
+// thing only: where that is not there yet, it fails and shows what it was told instead.
 
 const repository = join(import.meta.dirname, '..');
 /** Story 1.5 belongs to Epic 1, whose pull request is the one from the branch `epic/1-…`. */
 const epicBranch = 'epic/1-';
+/** The step of `.github/workflows/preview.yml` that runs `pnpm deploy:preview`. */
+const deployStep = 'Deploy the preview';
 
 // No test here leans on another.
 base.describe.configure({ mode: 'parallel' });
@@ -122,12 +126,20 @@ async function refusalsOn(page: Page): Promise<string[]> {
 
 test('AC1: the epic’s pull request links to a preview of the app that holds demo data only', async ({
   page,
+  request,
   linesOfThePullRequest,
 }) => {
   await openEvidencePage(page, 'The epic’s pull request and the preview');
   await test.step('The epic’s pull request on GitHub names the preview', async () => {
     // Soft: without the link the criterion is not met, and the preview is still worth showing.
     expect.soft(await linesOfThePullRequest(preview), 'the pull request').toContain(preview);
+  });
+
+  await test.step('GitHub deployed it: the preview is what an epic branch last held', async () => {
+    // Each epic gets its preview because GitHub deploys when an epic branch changes (answer A9).
+    // Soft, for the same reason: a preview that got there some other way is still worth showing.
+    const { concluded, said } = await whatGitHubRan(page, request, 'preview.yml', deployStep);
+    expect.soft(concluded, said).toBe('success');
   });
 
   const refused = await refusalsOn(page);
@@ -271,6 +283,7 @@ test('AC2: each story’s evidence videos can be watched on a phone from a link 
   await test.step('The epic’s pull request on GitHub names the gallery', async () => {
     expect.soft(await linesOfThePullRequest(gallery), 'the pull request').toContain(gallery);
   });
+  const refused = await refusalsOn(page);
 
   const stories = ['NA-13', 'NA-14', 'NA-15'].map(storyOf);
   await test.step('On a phone-sized screen, the gallery lists each story that has videos', async () => {
@@ -312,13 +325,36 @@ test('AC2: each story’s evidence videos can be watched on a phone from a link 
     });
   }
 
+  await test.step('A press on play, and the video plays in the page; moved near its end, it plays on from there', async () => {
+    const video = page.getByRole('listitem').first().locator('video');
+    const now = () => video.evaluate((film: HTMLVideoElement) => film.currentTime);
+    await video.focus();
+    await page.keyboard.press('Space');
+    await expect.poll(now, 'the video’s clock after a press on play').toBeGreaterThan(1);
+    const { width, seconds } = await video.evaluate((film: HTMLVideoElement) => {
+      // To a place the browser has not loaded: it must ask the gallery for that piece.
+      film.currentTime = film.duration - 3;
+      return { width: film.videoWidth, seconds: film.duration };
+    });
+    expect(width).toBe(1280);
+    await expect.poll(now, 'the video’s clock after the move').toBeGreaterThan(seconds - 2);
+    expect(await video.evaluate((film: HTMLVideoElement) => film.error)).toBeNull();
+    await hold(page);
+    // Nothing the gallery's pages draw or play with was refused by their content security policy.
+    expect(refused).toEqual([]);
+  });
+
   await test.step('A video is an MP4 that every phone plays: H.264, served in pieces as a phone asks for it', async () => {
     const source = page.getByRole('listitem').first().locator('source');
     const address = new URL((await source.getAttribute('src')) ?? '', page.url()).href;
     // A phone asks for a video a piece at a time, and plays nothing from a server that cannot do that.
     const piece = await request.get(address, { headers: { Range: 'bytes=0-99' } });
     expect(piece.status()).toBe(206);
+    expect(piece.headers()['content-range']).toMatch(/^bytes 0-99\/\d+$/);
     expect(piece.headers()['content-type']).toBe('video/mp4');
+    // Neither a video nor a page of the gallery is for a search engine.
+    expect(piece.headers()['x-robots-tag']).toBe('noindex, nofollow');
+    expect((await request.get(page.url())).headers()['x-robots-tag']).toBe('noindex, nofollow');
     const file = testInfo.outputPath('from-the-gallery.mp4');
     await writeFile(file, await (await request.get(address)).body());
     const { codec, pixels, width, height, seconds } = await probe(file);
@@ -397,12 +433,17 @@ interface Job {
 }
 
 /**
- * Asks GitHub whether it has run a step of the workflow that accepts and returns stories, shows
- * what GitHub says, and expects the newest run that has the step to have passed it. A job GitHub
- * did not start has no steps. What GitHub wrote on it instead is shown, and is the reason given.
+ * Asks GitHub whether it has run a step of one of this repository's workflows, shows what GitHub
+ * says, and answers with how the step ended in the newest run that has it, and with GitHub's own
+ * words. A job GitHub did not start has no steps: what GitHub wrote on it instead is the reason.
  */
-async function expectGitHubRan(page: Page, request: APIRequestContext, step: string) {
-  const answer = await github(request, 'actions/workflows/acceptance.yml/runs?per_page=10');
+async function whatGitHubRan(
+  page: Page,
+  request: APIRequestContext,
+  workflow: 'acceptance.yml' | 'preview.yml',
+  step: string,
+) {
+  const answer = await github(request, `actions/workflows/${workflow}/runs?per_page=10`);
   const runs = answer.ok() ? ((await answer.json()) as { workflow_runs: Run[] }).workflow_runs : [];
   const said: string[] = [];
   let concluded: string | null | undefined;
@@ -423,10 +464,10 @@ async function expectGitHubRan(page: Page, request: APIRequestContext, step: str
     // The newest run that never reached its steps says why. Older ones would only say it again.
     break;
   }
-  if (runs.length === 0) said.push('GitHub has no run of .github/workflows/acceptance.yml.');
+  if (runs.length === 0) said.push(`GitHub has no run of .github/workflows/${workflow}.`);
   said.push(`The step "${step}": ${concluded ?? 'GitHub has not run it'}.`);
   await show(page, 'GitHub, asked about the workflow', said.join('\n'));
-  expect(concluded, said.join('\n')).toBe('success');
+  return { concluded, said: said.join('\n') };
 }
 
 /** What the step GitHub runs is told: what happened on the pull request of Epic 1, and who did it. */
@@ -474,7 +515,9 @@ test('AC4: merging an epic’s pull request moves its stories waiting for accept
   });
 
   await test.step('GitHub has run that step', async () => {
-    await expectGitHubRan(page, request, 'A merge accepts the stories of its epic');
+    const step = 'A merge accepts the stories of its epic';
+    const { concluded, said } = await whatGitHubRan(page, request, 'acceptance.yml', step);
+    expect(concluded, said).toBe('success');
   });
 });
 
@@ -511,6 +554,8 @@ test('AC5: a comment `send back NA-<number>: <reason>` on the pull request retur
   });
 
   await test.step('GitHub has run that step', async () => {
-    await expectGitHubRan(page, request, 'A comment returns one story');
+    const step = 'A comment returns one story';
+    const { concluded, said } = await whatGitHubRan(page, request, 'acceptance.yml', step);
+    expect(concluded, said).toBe('success');
   });
 });

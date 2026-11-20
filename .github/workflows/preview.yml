@@ -8,7 +8,8 @@
 #   hand, runs it. A pull request never does, so code from a fork never meets the secret.
 # - The job that reads the secret starts for an epic branch only. On GitHub Pro the secret lives in
 #   the environment `preview`, which GitHub itself opens for branches named `epic/*` and no other.
-# - The secret reaches one step, the deploy command, and no other step, action or installed package.
+# - The secret reaches one step, the deploy command, which hands it to Wrangler and keeps it from
+#   the build. No other step and no action is given it.
 # - The deploy command is the only door to Cloudflare here. It refuses a build whose Worker,
 #   account, address or database is not the preview's own (scripts/lib/builds.mjs).
 name: Preview

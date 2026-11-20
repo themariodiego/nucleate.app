@@ -3,7 +3,7 @@
 # then changes the board in his name, with the board's own commands (scripts/acceptance.mjs).
 #
 # Everything an event carries reaches a step through `env`, never inside a command: a comment is
-# whatever somebody typed.
+# whatever somebody typed. Each action is named by the commit its release tag stands for.
 name: Acceptance
 
 on:
@@ -42,7 +42,7 @@ jobs:
       ACCEPTANCE_BRANCH: ${{ github.event.pull_request.head.ref }}
       ACCEPTANCE_BY: ${{ github.event.pull_request.merged_by.login || github.actor }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.ref }}
       - name: A merge accepts the stories of its epic
@@ -77,7 +77,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           NUMBER: ${{ github.event.issue.number }}
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ steps.pull-request.outputs.branch }}
       - name: A comment returns one story
@@ -102,7 +102,10 @@ jobs:
       ACCEPTANCE_BRANCH: epic/1-foundations
       ACCEPTANCE_BY: a-rehearsal
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # A rehearsal writes nowhere: GitHub's token is not left in its checkout.
+          persist-credentials: false
       - name: A merge accepts the stories of its epic
         run: node scripts/acceptance.mjs
         env:

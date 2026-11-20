@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { refusalToDeployToPreview } from './builds.mjs';
+import { refusalToDeployToPreview, surroundingsOfABuild } from './builds.mjs';
 
 /** What a build for the preview writes down about itself. */
 const forPreview = {
@@ -40,4 +40,16 @@ test.each([
   ],
 ])('a build %s is refused', (_, config, why) => {
   expect(refusalToDeployToPreview(config)).toContain(why);
+});
+
+test('a build is told the environment it is for, whatever the shell names, and never the Cloudflare token', () => {
+  const shell = { PATH: '/usr/bin', CLOUDFLARE_ENV: 'production', CLOUDFLARE_API_TOKEN: 'a-token' };
+
+  expect(surroundingsOfABuild(shell, 'preview')).toEqual({
+    PATH: '/usr/bin',
+    CLOUDFLARE_ENV: 'preview',
+  });
+  expect(surroundingsOfABuild(shell)).toEqual({ PATH: '/usr/bin' });
+  // The shell itself is left as it was: the deploy that follows a build still needs its token.
+  expect(shell.CLOUDFLARE_API_TOKEN).toBe('a-token');
 });
