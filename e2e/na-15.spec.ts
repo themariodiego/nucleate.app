@@ -2,10 +2,10 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, type Page } from '@playwright/test';
 import type { JSONReport } from '@playwright/test/reporter';
+import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { desktop, frame, phone } from '../scripts/lib/screens.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import {
-  caption,
   openEvidencePage,
   run,
   show,
@@ -134,26 +134,52 @@ test('AC2: a test signs in as a demo lead, coordinator or member, with no passwo
   }
 
   await test.step('Nobody typed a password: the session is a cookie that the page cannot read', async () => {
-    expect(await context.cookies()).toMatchObject([
+    // What the browser holds, without the cookie's value: that stays out of every report and video.
+    const cookies = (await context.cookies()).map(({ name, httpOnly, secure, sameSite }) => ({
+      name,
+      httpOnly,
+      secure,
+      sameSite,
+    }));
+    expect(cookies).toEqual([
       { name: '__Host-session', httpOnly: true, secure: true, sameSite: 'Lax' },
     ]);
-    expect(await page.evaluate(() => document.cookie)).toBe('');
+    const readByScripts = await page.evaluate(() => document.cookie);
+    expect(readByScripts).toBe('');
     await expect(page.locator('input')).toHaveCount(0);
-    await caption(
+
+    await openEvidencePage(page, 'How the three were signed in');
+    await show(
       page,
-      'One request with this machine’s seed token signed each of them in. The app has no ' +
-        'password field, and the session is a cookie that scripts on the page cannot read.',
+      'The one cookie the browser holds. Its value is not shown',
+      cookies
+        .flatMap((cookie) => Object.entries(cookie))
+        .map(([flag, value]) => `${flag.padEnd(9)} ${value}`)
+        .join('\n'),
+    );
+    await show(
+      page,
+      'What a script on the home screen reads from document.cookie',
+      JSON.stringify(readByScripts),
     );
   });
 
   await test.step('No real account: the door opens for the people of the demo data only', async () => {
+    const door = '/api/demo/session';
+    const seedToken = { Authorization: `Bearer ${readSettings().SEED_TOKEN ?? ''}` };
+    const answered = async (person: string, headers: Record<string, string> = {}) => {
+      const answer = await page.request.post(`${door}/${person}`, { headers });
+      return `${answer.status()} ${answer.statusText()}`;
+    };
+
+    const stranger = await answered('alpha.nobody', seedToken);
+    expect(stranger).toBe('404 Not Found');
     await expect(as('alpha.nobody' as DemoPerson)).rejects.toThrow('status 404');
-    expect((await page.request.post('/api/demo/session/alpha.lead')).status()).toBe(401);
-    await caption(
-      page,
-      'Asked for someone who is not in the demo data, the door answers 404. ' +
-        'Asked without the seed token, it answers 401.',
-    );
+    await show(page, `POST ${door}/alpha.nobody with the seed token of this machine`, stranger);
+
+    const withoutToken = await answered('alpha.lead');
+    expect(withoutToken).toBe('401 Unauthorized');
+    await show(page, `POST ${door}/alpha.lead without the seed token`, withoutToken);
   });
 });
 
