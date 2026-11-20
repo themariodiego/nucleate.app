@@ -67,9 +67,28 @@ export const wroteLine = (change, by, branch) =>
     ? `Epic ${change.epic}: ${listed(change.keys)} ${change.keys.length === 1 ? 'is' : 'are'} Done under the name of ${by}, on the branch ${branch}.`
     : `${change.key} is back In Progress, as ${by} asked, on the branch ${branch}.`;
 
-/** What a line that `wroteLine` made says of where it wrote, or nothing for any other line. */
-export const branchWrittenIn = (/** @type {string} */ line) =>
-  / on the branch (\S+)\.$/.exec(line)?.[1];
+/**
+ * A line that `wroteLine` made, read back: the branch it wrote to, the name it wrote under, and
+ * the line as anyone may see it. The name is a person's login on GitHub, which no video and no
+ * published page shows: there the line says who it was by what they did. Nothing for any other
+ * line, and nothing for one that names nobody.
+ * @param {string} line
+ * @returns {{ branch: string, by: string, unnamed: string } | undefined}
+ */
+export function wroteIn(line) {
+  const [, done, merged, back, commented, branch] =
+    /^(?:(.+ Done under the name of )(\S+)|(.+ is back In Progress, as )(\S+) asked), on the branch (\S+)\.$/.exec(
+      line,
+    ) ?? [];
+  if (branch === undefined) return undefined;
+  if (done !== undefined && merged !== undefined) {
+    const unnamed = `${done}the person who merged, on the branch ${branch}.`;
+    return { branch, by: merged, unnamed };
+  }
+  if (back === undefined || commented === undefined) return undefined;
+  const unnamed = `${back}the person who commented asked, on the branch ${branch}.`;
+  return { branch, by: commented, unnamed };
+}
 
 /**
  * The address that opens GitHub's "Open a pull request" page for a branch, with its title and

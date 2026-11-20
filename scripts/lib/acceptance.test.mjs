@@ -3,13 +3,13 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import {
   branchOf,
-  branchWrittenIn,
   epicOf,
   followUpOf,
   followUpWords,
   openingLink,
   sentBack,
   startsAsSendBack,
+  wroteIn,
   wroteLine,
 } from './acceptance.mjs';
 
@@ -136,14 +136,51 @@ test('what was done is said in one line that names the branch it was written to'
   expect(returned).toBe(
     'NA-3 is back In Progress, as demo-owner asked, on the branch return/na-3.',
   );
-  expect([one, three, returned].map(branchWrittenIn)).toEqual([
+  expect([one, three, returned].map((line) => wroteIn(line)?.branch)).toEqual([
     'accept/epic-1',
     'accept/epic-2',
     'return/na-3',
   ]);
+  expect(wroteIn('No story of Epic 1 waits for acceptance. Nothing changed.')).toBeUndefined();
+});
+
+test('the line is read back with the name it was written under, and as anyone may see it: with the name left out', () => {
+  const accepted = wroteLine({ epic: 1, keys: ['NA-3', 'NA-4'] }, 'demo-owner', 'accept/epic-1');
+  const returned = wroteLine({ key: 'NA-3' }, 'demo-owner', 'return/na-3');
+
+  expect(wroteIn(accepted)).toEqual({
+    branch: 'accept/epic-1',
+    by: 'demo-owner',
+    unnamed:
+      'Epic 1: NA-3 and NA-4 are Done under the name of the person who merged, on the branch accept/epic-1.',
+  });
+  expect(wroteIn(returned)).toEqual({
+    branch: 'return/na-3',
+    by: 'demo-owner',
+    unnamed:
+      'NA-3 is back In Progress, as the person who commented asked, on the branch return/na-3.',
+  });
+  // A name on GitHub is a login. Whatever it is, nothing of it is left in what is shown.
+  for (const login of ['demo-owner', 'a', 'Demo-Owner-2', 'the', 'merged']) {
+    const accepts = (/** @type {string} */ by) =>
+      wroteIn(wroteLine({ epic: 12, keys: ['NA-90'] }, by, 'accept/epic-12'));
+    const returns = (/** @type {string} */ by) =>
+      wroteIn(wroteLine({ key: 'NA-90' }, by, 'epic/12-install-release-and-trust'));
+    for (const read of [accepts, returns]) {
+      expect(read(login)?.by).toBe(login);
+      expect(read(login)?.unnamed).toBe(read('somebody-else')?.unnamed);
+    }
+  }
+});
+
+test('a line that names nobody is not a line of what was done under a person’s name', () => {
   expect(
-    branchWrittenIn('No story of Epic 1 waits for acceptance. Nothing changed.'),
+    wroteIn('Epic 1: NA-3 is Done under the name of , on the branch accept/epic-1.'),
   ).toBeUndefined();
+  expect(
+    wroteIn('NA-3 is back In Progress, as  asked, on the branch return/na-3.'),
+  ).toBeUndefined();
+  expect(wroteIn('Epic 1: NA-3 is Done, on the branch accept/epic-1.')).toBeUndefined();
 });
 
 test('the product owner is told what waits and given one link that opens its pull request, filled in', () => {

@@ -300,10 +300,57 @@ describe('whether GitHub has done an act of acceptance for a person’s own act'
       [notesOf(71)]: notes(wrote),
     });
 
-    expect(await actOnGitHub(read, merge)).toEqual({
+    const reading = await actOnGitHub(read, merge);
+    expect(reading).toEqual({
       at: at(7),
-      shows: `Run 7, started by a pull_request on epic/1-foundations. The step “${step}” ended in success, and says: “${wrote}”`,
+      shows: `Run 7, started by a pull_request on epic/1-foundations. The step “${step}” ended in success, and says, with the person’s name left out: “Epic 1: NA-13, NA-14, NA-15 and NA-16 are Done under the name of the person who merged, on the branch accept/epic-1.”`,
     });
+    // The step's line names who merged, and only such a line counts. What is shown is seen by
+    // anyone who watches the video: the name, a login on GitHub, is not in it.
+    expect(wrote).toContain('under the name of demo-owner,');
+    expect(JSON.stringify(reading)).not.toContain('demo-owner');
+  });
+
+  it('shows the run that a real comment started, and not the name of who commented', async () => {
+    const returns = 'A comment returns one story';
+    const comment = {
+      workflow: 'acceptance.yml',
+      event: 'issue_comment',
+      job: 'A comment returns',
+      step: returns,
+      rehearsal: 'A rehearsal',
+      act: 'a comment on an epic’s pull request',
+    };
+    const read = reader({
+      ...rehearsed,
+      '/actions/workflows/acceptance.yml/runs?event=issue_comment&per_page=20': runs(
+        run(8, 'issue_comment', 'main'),
+      ),
+      [jobsOf(8)]: listed([job(81, 'A comment returns', 'success', 'Set up job', returns)]),
+      [notesOf(81)]: notes(
+        'NA-14 is back In Progress, as demo-owner asked, on the branch return/na-14.',
+      ),
+    });
+
+    const reading = await actOnGitHub(read, comment);
+    expect(reading).toEqual({
+      at: at(8),
+      shows: `Run 8, started by a issue_comment on main. The step “${returns}” ended in success, and says, with the person’s name left out: “NA-14 is back In Progress, as the person who commented asked, on the branch return/na-14.”`,
+    });
+    expect(JSON.stringify(reading)).not.toContain('demo-owner');
+  });
+
+  it('passes over a real run whose line names nobody: the criterion is about a person’s name', async () => {
+    const read = reader({
+      ...rehearsed,
+      [started]: runs(run(7, 'pull_request', 'epic/1-foundations')),
+      [jobsOf(7)]: listed([job(71, 'A merge accepts', 'success', step)]),
+      [notesOf(71)]: notes(
+        'Epic 1: NA-13 is Done under the name of , on the branch accept/epic-1.',
+      ),
+    });
+
+    expect(await actOnGitHub(read, merge)).toEqual({ at: at(5), missing: onlyARehearsal });
   });
 
   it('is not satisfied by a rehearsal: it says that only a rehearsal has run, and the criterion is not proven', async () => {

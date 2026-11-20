@@ -11,7 +11,7 @@
 //
 // GitHub is read through a reader that is handed in: `readGitHub` of github.mjs in a browser test,
 // recorded answers in a unit test (outside.test.mjs).
-import { branchWrittenIn, epicOf } from './acceptance.mjs';
+import { epicOf, wroteIn } from './acceptance.mjs';
 import { listIn } from './checks-runs.mjs';
 import { GitHubNotReached, refusal } from './github.mjs';
 
@@ -222,7 +222,8 @@ async function stepOfJob(read, run, job, step) {
 /**
  * Whether GitHub has done an act of acceptance because a person did theirs: the newest run that
  * the act's own event started, in which the act's job ran its step, and what the step says it
- * wrote. A run that had nothing to do wrote nothing and is passed over.
+ * wrote and under whose name. A run that had nothing to do wrote nothing and is passed over. The
+ * name itself is asked for and not shown: a reading ends on a page that is filmed.
  *
  * A rehearsal does not count. It runs the same step, under the same name, on a demo board, started
  * by a push: it proves the step on GitHub's machine, and not that a merge marks a story Done or
@@ -243,9 +244,11 @@ export const actOnGitHub = (read, { workflow, event, job, step, rehearsal, act }
         const ended = ran.conclusion ? `ended in ${ran.conclusion}` : 'has not ended yet';
         return { at: run.html_url, missing: `${started}: the step “${step}” ${ended}.` };
       }
-      const wrote = ran.notes.find((note) => branchWrittenIn(note));
+      // The step's line names who merged or commented, and only a line that does is proof. The
+      // name is a login on GitHub: what is shown here ends in a video, so it is left out.
+      const wrote = ran.notes.map(wroteIn).find((read) => read !== undefined);
       if (!wrote) continue;
-      const shows = `${started}. The step “${step}” ended in success, and says: “${wrote}”`;
+      const shows = `${started}. The step “${step}” ended in success, and says, with the person’s name left out: “${wrote.unnamed}”`;
       return { at: run.html_url, shows };
     }
     const none = `GitHub has no run of ${workflow} that ${act} started and that wrote the board’s change to a branch`;
