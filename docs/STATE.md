@@ -2,10 +2,10 @@
 
 The orchestrator keeps this page true. It is the first thing a new session reads, so keep the top short.
 
-**Updated:** 2026-11-19 by the orchestrator
+**Updated:** 2026-11-20 by the orchestrator
 **Phase:** 1, Epic 1. Phase 0 is done: the plan is `docs/PLAN.md` and the product owner said go.
 **Current epic:** 1 Foundations, on `epic/1-foundations`
-**Current story:** NA-15 (story 1.3), In Progress with a fresh builder after the first review returned it (1 of 2). Then NA-16, NA-17, NA-18 in that order
+**Current story:** NA-15 (story 1.3), In Progress: the fix pass after the first review (1 of 2) is being finished by a third builder, after two restarts of the machine. Its code is pushed. Then NA-16, NA-17, NA-18 in that order
 **Waiting for acceptance:** NA-13 (story 1.1) and NA-14 (story 1.2). Their videos went to the product owner as MP4, with three pictures of the components page. They are accepted with the epic's pull request, [themariodiego/nucleate.app#1](https://github.com/themariodiego/nucleate.app/pull/1)
 
 ## Needs a human
@@ -85,5 +85,6 @@ What the next session should know that is not written anywhere else. Move anythi
 - Playwright 1.63's video recorder keeps the frame that arrived last, not the one taken last. Under load Chromium can deliver frames out of order, so a video can end on a picture older than the page. `hold` in `e2e/support/evidence.ts` waits until the video has caught up and fails if it cannot. Nobody has reported this to Playwright: nothing leaves the repository on its own. The detail is in `docs/spikes/na-13-foundations.md`.
 - A passing test does not prove its video. QA looks at frames cut from every video (`ffmpeg`), and the orchestrator looks at a frame of anything QA fails before sending a story back.
 - The code reviewer reads and does not run. Run `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm e2e` and `pnpm check` once on the head before moving a story to QA.
+- The machine restarted twice during the fix pass of NA-15 and stopped the builder each time. Files, commits, installed packages and scratch files survived; the running agent and its unfinished reasoning did not. So: a builder pushes after every commit or two, never only at the end; a pass is told what the pass before it left, and to check it instead of trusting it; and after a restart the orchestrator reads the branch and the ticket before starting anyone.
 - Size. Stories 1.1 and 1.2 came to 1,500 and 3,100 lines against a guide of 600, and each was returned once or twice. Tests are half of it. From story 1.3 on, a builder is told the guide is real: build only what the criteria name, keep each test to what proves its criterion, and say at hand-over what was left out.
 - A component that handles the keyboard gets its faults found by walking every way in and out (time, Escape, action, replaced, opener gone, nothing focused, window away). Give that list to the builder, not only to the reviewer.
