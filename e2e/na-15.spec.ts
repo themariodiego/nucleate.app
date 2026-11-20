@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, type Page } from '@playwright/test';
 import type { JSONReport } from '@playwright/test/reporter';
-import { desktop, phone } from '../scripts/lib/screens.mjs';
+import { desktop, frame, phone } from '../scripts/lib/screens.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import {
   caption,
@@ -16,6 +16,8 @@ import {
 import { misfits } from './support/measure';
 import { smoke } from './support/smoke';
 import { captionLettersOf, frameOf, probe, scenesOf } from './support/video';
+
+const repository = join(import.meta.dirname, '..');
 
 // No test here leans on another, and two of them run the smoke test with the project's own commands.
 test.describe.configure({ mode: 'parallel', timeout: 120_000 });
@@ -259,6 +261,13 @@ test('pnpm look saves a picture of a screen at phone and at desktop size, signed
     expect(output).toContain('alpha.lead, alpha.coordinator, alpha.member1');
     expect(output, 'No stack trace').not.toMatch(/^\s+at .+:\d+/m);
   });
+
+  await test.step('The page that shows all this names no folder of this machine', async () => {
+    // pnpm prints the folder it runs a script in. A video must not show where somebody keeps their work.
+    expect(process.cwd()).toBe(repository);
+    await expect(page.locator('body')).not.toContainText(repository);
+    await expect(page.locator('body')).toContainText(`> node scripts/look.mjs`);
+  });
 });
 
 // Filmed by the test under it, which reads the size of these two captions from the video.
@@ -317,5 +326,17 @@ test('A caption is as tall in the video of a narrow window as of a wide one, and
     expect(wide?.height, 'Pixels from the top of an h to the foot of a p').toBeGreaterThanOrEqual(
       40,
     );
+  });
+
+  await test.step('The page this is shown on is set no smaller: all its words are 44 pixels or more', async () => {
+    // An evidence page is filmed in a window the size of the frame, so its pixels are the video's.
+    expect(page.viewportSize()).toEqual(frame);
+    const sizes = await page.evaluate(() =>
+      Array.from(document.querySelectorAll('body *'))
+        .filter((element) => Array.from(element.childNodes).some((node) => node.nodeType === 3))
+        .map((element) => parseFloat(getComputedStyle(element).fontSize)),
+    );
+    expect(sizes.length, 'Pieces of text on the page').toBeGreaterThan(3);
+    expect(Math.min(...sizes), 'Pixels: the smallest type on the page').toBeGreaterThanOrEqual(44);
   });
 });

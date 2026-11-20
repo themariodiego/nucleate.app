@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
-import { basename } from 'node:path';
+import { homedir } from 'node:os';
+import { basename, join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 import { test as base, expect, type Page, type TestStepInfo } from '@playwright/test';
 import { signInAs } from '../../scripts/lib/demo-sign-in.mjs';
@@ -161,75 +162,104 @@ export const test = captioned(
   }),
 );
 
+// An evidence page is watched in a video, 390 pixels wide on a phone held upright, where everything
+// is 30% of its size. So all of it is set in 44 pixels, as a caption is, and a screen of it holds
+// ten lines. The room at its top is for a caption strip of three lines. The colours are the design
+// guide's canvas, surface, ink and the edge of a control.
 const style = `
-  /* The room at the top is for the caption strip of a recording, two lines of it. */
-  body { margin: 112px 40px 40px; font: 15px/1.4 Arial, Helvetica, sans-serif; }
-  h1 { font-size: 24px; font-weight: 400; }
-  h2 { margin: 24px 0 8px; font: 15px/1.4 monospace; }
-  p { margin: 24px 0 0; font-style: italic; }
-  pre { margin: 0; padding: 16px; border: 1px solid; border-radius: 16px; white-space: pre-wrap; }
+  body { margin: 208px 32px 32px; background: #F9FAFC; color: #000; font: 44px/1.2 Roobert, Arial, Helvetica, sans-serif; }
+  h1, h2 { margin: 0; font: inherit; overflow-wrap: anywhere; }
+  h2 { margin: 48px 0 16px; }
+  pre, img { box-sizing: border-box; border: 2px solid #878D9A; border-radius: 16px; background: #FFF; scroll-margin-bottom: 32px; }
+  pre { margin: 0; padding: 16px 24px; font: inherit; font-family: monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+  img { display: block; max-width: 100%; max-height: 420px; }
 `;
+
+const repository = join(import.meta.dirname, '../..');
+
+/**
+ * A text as an evidence page shows it. A path into this checkout starts at the checkout's own
+ * folder and one into the home folder at `~`, so that no video shows where on a machine somebody
+ * keeps their work, or the name of their account. What a test asserts on is the text as it came.
+ */
+const shown = (text: string) =>
+  text.replaceAll(repository, basename(repository)).replaceAll(homedir(), '~');
 
 /**
  * Opens a plain page for a criterion that is about a terminal or data, not a screen. It shows the
  * real output, so that the recording shows it. Tests assert on the result itself, never on this page.
  */
 export async function openEvidencePage(page: Page, title: string): Promise<void> {
-  await page.setContent(
-    `<!doctype html><title>${title}</title><style>${style}</style><h1>${title}</h1>`,
-  );
+  await page.setContent(`<!doctype html><title></title><style>${style}</style><h1></h1>`);
+  await page.evaluate((words) => {
+    document.title = words;
+    document.querySelector('h1')?.append(words);
+  }, shown(title));
 }
 
-async function addBlock(page: Page, heading: string) {
-  const block = await page.evaluateHandle((text) => {
+/** Adds a heading to the evidence page. What it names is put under it. */
+async function addHeading(page: Page, heading: string): Promise<void> {
+  await page.evaluate((words) => {
     const title = document.createElement('h2');
-    title.textContent = text;
+    title.textContent = words;
+    document.body.append(title);
+  }, shown(heading));
+}
+
+/** Adds an empty box for text to the evidence page, and answers with the way to write more into it. */
+async function addOutput(page: Page) {
+  const box = await page.evaluateHandle(() => {
     const output = document.createElement('pre');
-    document.body.append(title, output);
+    document.body.append(output);
     return output;
-  }, heading);
+  });
   return (text: string) =>
-    block.evaluate((output, more) => {
+    box.evaluate((output, more) => {
       output.append(more);
       output.scrollIntoView({ block: 'end' });
-    }, text);
+    }, shown(text));
 }
 
 /** Shows a piece of real data on the evidence page. */
 export async function show(page: Page, heading: string, text: string): Promise<void> {
-  const append = await addBlock(page, heading);
-  await append(text);
+  await addHeading(page, heading);
+  const write = await addOutput(page);
+  await write(text);
   await hold(page);
 }
 
 /** Shows a real picture on the evidence page: a frame cut from a video, a screenshot a run saved. */
 export async function showPicture(page: Page, heading: string, png: Buffer): Promise<void> {
+  await addHeading(page, heading);
   await page.evaluate(
-    async ([text, source]) => {
-      const title = document.createElement('h2');
-      title.textContent = text;
+    async (source) => {
       const picture = new Image();
       picture.src = source;
-      picture.style.cssText = 'display:block;max-width:100%;max-height:560px;border:1px solid;';
-      document.body.append(title, picture);
+      document.body.append(picture);
       await picture.decode();
       picture.scrollIntoView({ block: 'end' });
     },
-    [heading, `data:image/png;base64,${png.toString('base64')}`] as const,
+    `data:image/png;base64,${png.toString('base64')}`,
   );
   await hold(page);
 }
 
 /**
- * Runs a real command, without a shell, and shows its output on the evidence page as it arrives.
- * The command is the program and its arguments, one each, so a path with a space stays one path.
+ * Runs a real command, without a shell, and shows its output on the evidence page as it arrives,
+ * a whole line at a time. The command is the program and its arguments, one each, so a path with
+ * a space stays one path.
  */
 export async function run(
   page: Page,
   [file, ...args]: readonly [string, ...string[]],
   { cwd, env }: { cwd?: string; env?: NodeJS.ProcessEnv } = {},
 ): Promise<{ exitCode: number | null; output: string }> {
-  const append = await addBlock(page, `$ ${[file, ...args].join(' ')}`);
+  await addHeading(page, `$ ${[file, ...args].join(' ')}`);
+  const write = await addOutput(page);
+  let written = Promise.resolve();
+  const append = (text: string) => {
+    written = written.then(() => write(text));
+  };
   const child = spawn(file, args, {
     cwd,
     env: { ...process.env, FORCE_COLOR: '0', ...env },
@@ -237,20 +267,25 @@ export async function run(
   });
 
   let output = '';
-  let shown = Promise.resolve();
+  // A path can arrive in two pieces, and is only known for one when it is whole: so whole lines.
+  const unfinished = new Map<unknown, string>();
   for (const stream of [child.stdout, child.stderr]) {
     stream.on('data', (chunk: Buffer) => {
       const text = stripVTControlCharacters(chunk.toString());
       output += text;
-      shown = shown.then(() => append(text));
+      const lines = (unfinished.get(stream) ?? '') + text;
+      const whole = lines.lastIndexOf('\n') + 1;
+      unfinished.set(stream, lines.slice(whole));
+      if (whole > 0) append(lines.slice(0, whole));
     });
   }
   const exitCode = await new Promise<number | null>((resolve, reject) => {
     child.on('error', reject);
     child.on('close', resolve);
   });
-  await shown;
-  await append(`\n[exit code ${exitCode}]`);
+  const lastLine = [...unfinished.values()].join('');
+  append(`${lastLine && `${lastLine}\n`}[exit code ${exitCode}]`);
+  await written;
   await hold(page);
   return { exitCode, output };
 }
