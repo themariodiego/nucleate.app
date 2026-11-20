@@ -53,7 +53,7 @@ jobs:
       - name: Install the browser, ffmpeg and the font
         run: |
           pnpm exec playwright install --with-deps chromium
-          sudo apt-get install --yes --no-install-recommends ffmpeg fonts-liberation
+          sudo apt-get install --yes --no-install-recommends ffmpeg fontconfig fonts-liberation
           fc-match Arial | grep --quiet 'Liberation Sans' || {
             echo "This machine does not draw Arial with Liberation Sans: $(fc-match Arial)"
             exit 1
