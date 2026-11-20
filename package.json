@@ -21,7 +21,11 @@
     "e2e": "playwright test --project=verify --project=phone",
     "e2e:evidence": "playwright test --project=evidence",
     "look": "node scripts/look.mjs",
-    "check": "node scripts/board.mjs check && node scripts/check-builds.mjs && node scripts/check-bundle.mjs",
+    "db:check": "node scripts/check-migrations.mjs",
+    "protection": "node scripts/protection.mjs",
+    "check:backlog": "node scripts/board.mjs check",
+    "check:budgets": "node scripts/check-builds.mjs && node scripts/check-bundle.mjs",
+    "check": "pnpm check:backlog && pnpm db:check && pnpm check:budgets",
     "deploy:preview": "node scripts/deploy-preview.mjs",
     "evidence:publish": "node scripts/publish-evidence.mjs"
   },

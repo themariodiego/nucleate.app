@@ -1072,7 +1072,16 @@ test.describe('The toast and the keyboard', () => {
     // the focus from this one (the test waits until the page itself says so), and the toast does
     // not read that as the keyboard leaving. What it does not prove: a switch to another program,
     // which no test can make. A headed Chromium sends the same events for both.
-    const browser = await playwright.chromium.launch({ channel: 'chromium', headless: true });
+    const browser = await playwright.chromium
+      .launch({ channel: 'chromium', headless: true })
+      .catch((error: unknown) => {
+        throw new Error(
+          'This test needs Chromium whole, not only the headless shell the rest of the suite runs ' +
+            'in, and it did not start. `pnpm exec playwright install chromium` installs both; on ' +
+            'a new machine add `--with-deps` for the system libraries it needs.',
+          { cause: error },
+        );
+      });
     try {
       const context = await browser.newContext(baseURL ? { baseURL } : {});
       const page = await context.newPage();

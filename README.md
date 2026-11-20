@@ -28,7 +28,7 @@ Prepared 19 November 2026 for Mario Alzamora Fernández, Nucleate Denmark.
    unzip ~/Downloads/nucleate-app-build-kit.zip -d .
    git add -A && git commit -m "Add the build kit" && git push -u origin main
    ```
-3. **Protect `main`** in the repository's settings: require a pull request, require status checks once they exist, and do not allow force pushes. This is what makes "only you accept" true on GitHub's side.
+3. **Protect `main`** in the repository's settings: require a pull request, require status checks once they exist, and do not allow force pushes. This is what makes "only you accept" true on GitHub's side. The settings are listed under "Protect `main`" below.
 4. **Check your tools:** Node 22 or newer, pnpm 10 or newer, the GitHub CLI signed in (`gh auth status`), and Claude Code up to date.
 5. **Start the session** from the repository's top folder:
    ```sh
@@ -93,6 +93,7 @@ docs/
   design-refs/           your three reference images (kept out of git)
 brand/nucleate/          the Nucleate logo, black and white
 scripts/board.mjs        the board
+.github/workflows/       the checks GitHub runs on every pull request
 .claude/
   settings.json          model, effort, permissions, hooks
   skills/                implement, implement-story, review-pr, qa-evidence, epic-gate
@@ -113,6 +114,32 @@ scripts/board.mjs        the board
 - edit the hooks or the settings themselves
 
 Every shell command is logged to `.claude/logs/bash.log`.
+
+## Protect `main`
+
+The hooks hold for sessions started in this repository. Protection on GitHub holds for everybody: with it, a change pushed straight to `main` is refused, and a pull request can be merged only when its checks have passed.
+
+`main` has been protected since 20 November 2026, by a branch ruleset named "Protect main". GitHub protects a private repository only on a paid plan, which for a personal account is GitHub Pro. If the plan ever goes back to Free, the rules stop holding, and a push to `main` is again refused by the hooks of a build session and by nothing else.
+
+The ruleset is in the repository's **Settings**, under **Rules**, then **Rulesets**. These are its settings, and what to choose if it ever has to be made again:
+
+- Enforcement status: **Active**
+- Bypass list: nobody
+- Target branches: **Include default branch**
+- **Restrict deletions**
+- **Require a pull request before merging**, with 0 required approvals. You are the only person here, and nobody can approve a pull request of their own
+- **Require status checks to pass**, with the check `Checks`. That is the job of `.github/workflows/checks.yml`, which runs lint, types, the unit and worker tests, the database check, the backlog check and the browser tests on every pull request
+- **Block force pushes**
+
+It is a ruleset and not classic branch protection because anyone who can read the repository can read which rules apply to a branch, so a script can say whether they are on:
+
+```sh
+pnpm protection
+```
+
+It asks GitHub and reports each of the four rules as on or off. It ends with code 0 when all four are on, 1 when not, and 2 when GitHub could not be asked. A rule counts only while the ruleset is active: GitHub leaves out the rules of one that is not. The script does not see the bypass list, which GitHub shows only to someone who may change the ruleset, and says so under its verdict: look at that list yourself, on the ruleset's page.
+
+The ruleset on GitHub also has **Restrict creations** switched on. It changes nothing while `main` exists, and the script does not ask for it.
 
 ## If something goes wrong
 

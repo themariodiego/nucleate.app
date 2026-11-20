@@ -20,6 +20,28 @@ export function readSettings(file = settingsFile) {
   return settings;
 }
 
+/**
+ * The local settings `pnpm app:setup` writes: every name of the example file, with a value. A value
+ * that is already there stays, so a second run keeps the secrets of the first and whatever a person
+ * has set by hand, also under a name the example does not have. A name with no value yet, or with
+ * an empty one, gets a fresh secret if it holds a secret, and the example's default if not.
+ * @param {Record<string, string | undefined>} example the names, with their defaults
+ * @param {Record<string, string | undefined>} existing what the settings file holds now
+ * @param {() => string} freshSecret
+ * @returns {Record<string, string>}
+ */
+export function settingsToWrite(example, existing, freshSecret) {
+  /** @type {Record<string, string>} */
+  const settings = {};
+  for (const [name, fallback = ''] of Object.entries({ ...existing, ...example })) {
+    const kept = existing[name];
+    // An empty value is no value.
+    if (kept) settings[name] = kept;
+    else settings[name] = /_(SECRET|TOKEN)$/.test(name) ? freshSecret() : fallback;
+  }
+  return settings;
+}
+
 /** The one address this checkout's app answers on. The environment wins, so two checkouts can run side by side. */
 export function appOrigin() {
   const origin =

@@ -71,6 +71,7 @@ These wait for the product owner. Each is asked in the conversation, as options 
 ### A3 · NA-16 · 2026-11-19
 **Question:** GitHub Pro, to protect `main` on a private repository?
 **Answer:** "Stay on Free." `main` is not protected on GitHub's side. In story 1.4, "a change pushed straight to the main branch is refused" is reported as not provable on GitHub, and the script reports protection as off, with the reason.
+**Added by the build session on 20 November 2026, not the product owner's words:** the product owner moved the account to GitHub Pro and protected `main` with a ruleset named "Protect main": a pull request is required, with no approval; the check `Checks` must pass; deletions and force pushes are blocked; nobody may bypass. So in story 1.4 the criterion is now proven on GitHub's side: its test reads the rules that apply to `main` and fails if one that refuses a push is off, and `pnpm protection` reports all four rules as on.
 
 ### A4 · NA-38, NA-40 and others · 2026-11-19
 **Question:** How to handle stories that need things from later epics?

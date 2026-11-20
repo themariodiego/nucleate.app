@@ -8,6 +8,7 @@ import {
   checkNode,
   checkPackagesAndBrowser,
   checkPnpm,
+  checkUnzip,
   checkVideoTools,
   report,
 } from './lib/doctor-checks.mjs';
@@ -20,6 +21,7 @@ const chromium = await import('@playwright/test').then(
 
 const ffmpeg = spawnSync('ffmpeg', ['-hide_banner', '-encoders'], { encoding: 'utf8' });
 const ffprobe = spawnSync('ffprobe', ['-version']);
+const unzip = spawnSync('unzip', ['-v']);
 
 const checks = [
   checkNode(process.versions.node, manifest.engines.node.replace('>=', '')),
@@ -29,6 +31,7 @@ const checks = [
   ),
   ...checkPackagesAndBrowser(chromium, existsSync),
   ...checkVideoTools(ffmpeg.status === 0 ? ffmpeg.stdout : undefined, ffprobe.status === 0),
+  checkUnzip(unzip.status === 0),
 ];
 process.stdout.write(`Checking this machine for nucleate.app\n\n${report(checks)}`);
 process.exitCode = checks.every((check) => check.ok) ? 0 : 1;

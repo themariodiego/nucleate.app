@@ -86,7 +86,7 @@ None of these block the start. Each is also in `docs/STATE.md`.
 4. **The domain's DNS.** Confirmed on 19 November 2026: `nucleate.app` is registered at Vercel and uses Vercel's nameservers, and a Worker's custom domain needs the whole domain on Cloudflare's nameservers. The domain holds only the link hub's records. The product owner moves it before story 1.5. Steps: `docs/PLAN.md`, section 8, step 6.
 5. **The pilot targets** in the PRD, section 4, are proposals to confirm.
 6. **The address real members use.** `dk.nucleate.app` is the preview for now, with demo data. If it becomes the pilot's address, the preview moves. Needed by Epic 12.
-7. **Protecting `main`.** The product owner chose to stay on GitHub Free, where a private repository cannot be protected. The hooks refuse a push to `main` in every session; GitHub does not. GitHub Pro and a ruleset can be added at any time.
+7. **Protecting `main`.** Settled on 20 November 2026. The product owner had chosen to stay on GitHub Free, where a private repository cannot be protected. He then moved the account to GitHub Pro and protected `main` with the ruleset "Protect main". GitHub now refuses a push to `main` for everybody, as the hooks do in every session. `pnpm protection` reports it.
 
 ## Proposed by the build session
 

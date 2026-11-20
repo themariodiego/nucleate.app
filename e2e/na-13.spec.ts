@@ -1,4 +1,4 @@
-import { mkdir, symlink } from 'node:fs/promises';
+import { mkdir, rm, symlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chapterListSchema, rosterSchema } from '@nucleate/shared';
 import { expect } from '@playwright/test';
@@ -71,6 +71,7 @@ test('AC2: app:doctor says in plain words what is missing and how to fix it', as
     expect(output).toMatch(/ok +Chromium/);
     expect(output).toMatch(/ok +ffmpeg/);
     expect(output).toMatch(/ok +ffprobe/);
+    expect(output).toMatch(/ok +unzip/);
     expect(output).toContain('Everything this project needs is here.');
   });
 
@@ -91,6 +92,9 @@ test('AC2: app:doctor says in plain words what is missing and how to fix it', as
     const { exitCode, output } = await run(page, ['node', 'scripts/doctor.mjs'], {
       env: { PATH: onlyNode },
     });
+    // The link does not stay in the results folder. What a failed run keeps of that folder on
+    // GitHub follows a link, and kept the whole Node program with it: 46 MB of a 47 MB artifact.
+    await rm(onlyNode, { recursive: true });
     expect(exitCode).toBe(1);
     expect(output).toMatch(/missing +pnpm 10 or newer \(this machine has none\)/);
     expect(output).toMatch(/Fix: Run `npm install --global pnpm@[\d.]+`\./);
