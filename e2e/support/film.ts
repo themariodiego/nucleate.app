@@ -82,12 +82,18 @@ export class Film {
     const [first = at] = this.taken;
     // Under load an older picture can arrive after a newer one. A film never goes back.
     if (at <= (this.taken.at(-1) ?? -Infinity)) return;
+    // To take a picture of something larger than the window, as a test that reads colours does,
+    // the browser makes the window larger for a moment. A picture from that moment has other
+    // proportions than the window. Nobody would have seen it, and the film leaves it out.
+    const picture = sizeOf(data);
+    const proportions = (picture.width * window.height) / (picture.height * window.width);
+    if (Math.abs(proportions - 1) > 0.02) return;
     this.taken.push(at);
     this.showing = data;
     // A picture is the window itself, made smaller only to fit the frame. The browser makes its
     // pictures in one size for everybody who asks, and whoever asked first chose it.
     const fits = Math.min(1, frame.width / window.width, frame.height / window.height);
-    this.#blurred ||= widthOf(data) < Math.floor(window.width * fits) - 1;
+    this.#blurred ||= picture.width < Math.floor(window.width * fits) - 1;
     // A page that moves is drawn sixty times a second. The film keeps the last picture of each tick.
     const tick = ticksIn(at - first);
     if (this.#newest && this.#newest.tick < tick) this.#keep(this.#newest);
@@ -213,14 +219,16 @@ function track(stills: { file: string; ticks: number }[]): string {
   );
 }
 
-/** How many pixels wide a JPEG picture is, read from the part of the file that describes it. */
-function widthOf(jpeg: Buffer): number {
+/** The size of a JPEG picture in pixels, read from the part of the file that describes it. */
+function sizeOf(jpeg: Buffer): { width: number; height: number } {
   // After the first two bytes a JPEG is a row of parts, each with its kind and its length.
   for (let at = 2; at + 9 < jpeg.length; at += 2 + jpeg.readUInt16BE(at + 2)) {
     const kind = jpeg[at + 1] ?? 0;
-    if (kind >= 0xc0 && kind <= 0xc2) return jpeg.readUInt16BE(at + 7);
+    if (kind >= 0xc0 && kind <= 0xc2) {
+      return { width: jpeg.readUInt16BE(at + 7), height: jpeg.readUInt16BE(at + 5) };
+    }
   }
-  return 0;
+  return { width: 0, height: 0 };
 }
 
 async function ffmpeg(args: string[]): Promise<void> {

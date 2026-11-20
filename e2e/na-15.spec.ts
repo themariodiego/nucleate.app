@@ -427,8 +427,12 @@ filmed(twoWindows, async ({ signedOutIn }) => {
   }
 });
 const noStep = 'The sign-in screen, in a test with no step';
-filmed(noStep, async ({ signedOutIn }) => {
+filmed(noStep, async ({ page, signedOutIn }) => {
   await signedOutIn(1280);
+  // A picture of something taller than the window, as a test that reads colours takes. The browser
+  // makes the window taller for the moment it takes, and a film must not show that moment.
+  await page.setViewportSize({ width: 1280, height: 360 });
+  await page.getByRole('main').screenshot();
 });
 
 test('A caption is as tall in the video of a narrow window as of a wide one, tall enough to read on a phone, and no video is without one', async ({
