@@ -188,8 +188,14 @@ const shown = (text: string) =>
 /**
  * Opens a plain page for a criterion that is about a terminal or data, not a screen. It shows the
  * real output, so that the recording shows it. Tests assert on the result itself, never on this page.
+ *
+ * The page leaves the screen it is opened over behind, and is not written into it: a screen of the
+ * app has things under way that would go on under the new words. The page of a stopped `pnpm dev`
+ * waits for the app to answer again and then loads itself anew, over the evidence, or just as the
+ * test visits the app again, which breaks that visit off.
  */
 export async function openEvidencePage(page: Page, title: string): Promise<void> {
+  await page.goto('about:blank');
   await page.setContent(`<!doctype html><title></title><style>${style}</style><h1></h1>`);
   await page.evaluate((words) => {
     document.title = words;

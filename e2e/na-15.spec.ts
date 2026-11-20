@@ -409,6 +409,27 @@ test('pnpm look saves a picture of a screen at phone and at desktop size, signed
   });
 });
 
+test('An evidence page is a page of its own: what the screen before it had under way does not go on', async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Sign in to your chapter' })).toBeVisible();
+  // What the page of a stopped `pnpm dev` does: it waits for the app to answer again, and then
+  // loads itself anew. On an evidence page that would bring the app back over the evidence, or
+  // break off the test's next visit to the app (story 1.2's third criterion stops and starts one).
+  await page.evaluate(() => {
+    setTimeout(() => {
+      location.reload();
+    }, 1000);
+  });
+
+  await openEvidencePage(page, 'An evidence page, opened over a screen of the app');
+  await page.clock.runFor(2000);
+
+  await expect(page.getByRole('heading', { name: 'An evidence page, opened' })).toBeVisible();
+});
+
 // The three tests under this are filmed by the one after them, which reads their videos. They come
 // from a `test` with a fixture of its own, as a later story's spec will: the captions and the pace
 // have to come with it.
