@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   failedRunOnGitHub,
+  readerUntil,
   reportOfOpening,
   traceAndScreenshot,
   verdictOn,
@@ -382,5 +383,28 @@ describe('when GitHub keeps no artifact of a failed run any more', () => {
     expect(verdict.fails).toBeUndefined();
     expect(verdict.said).toContain('(1 read)');
     expect(verdict.said).toContain('Not proven today');
+  });
+});
+
+// A run of the checks reads another run's evidence inside a test with a limit of its own.
+describe('a reader with a time limit', () => {
+  it('gives each request only the time that is left', async () => {
+    /** @type {(number | undefined)[]} */
+    const limits = [];
+    const read = readerUntil((_, options) => {
+      limits.push(options?.within);
+      return Promise.resolve({ status: 200, body: {} });
+    }, Date.now() + 5_000);
+    await read('/actions/runs');
+    expect(limits[0]).toBeGreaterThan(0);
+    expect(limits[0]).toBeLessThanOrEqual(5_000);
+  });
+
+  it('stops asking when the time is over, which fails nothing in a run of the checks', async () => {
+    const { read, open } = gitHubWith({ failed: [run8] });
+    const found = await failedRunOnGitHub({ read: readerUntil(read, Date.now() - 1), open });
+    expect(found.unread).toBe('Reading GitHub took longer than the test gives it.');
+    expect(verdictOn(found, true).fails).toBeUndefined();
+    expect(verdictOn(found, false).fails).toBeDefined();
   });
 });

@@ -5,12 +5,20 @@ import { join, relative } from 'node:path';
 import { promisify } from 'node:util';
 import { expect, type Page } from '@playwright/test';
 import * as runs from '../scripts/lib/checks-runs.mjs';
-import type { Artifact, Run, Step } from '../scripts/lib/checks-runs.mjs';
-import { artifactName, browserTests, checks } from '../scripts/lib/checks-workflow.mjs';
+import type { Artifact, Read, Run, Step } from '../scripts/lib/checks-runs.mjs';
+import {
+  artifactName,
+  browserTests,
+  checks,
+  keptOf,
+  workflowFile,
+} from '../scripts/lib/checks-workflow.mjs';
 import {
   failedRunOnGitHub,
   type FailedRun,
   type Opening,
+  readerUntil,
+  reportOfOpening,
   verdictOn,
 } from '../scripts/lib/failed-run.mjs';
 import { FileStoreNotReached, readGitHub, refusal } from '../scripts/lib/github.mjs';
@@ -23,7 +31,10 @@ const repository = join(import.meta.dirname, '..');
 
 // These tests read what GitHub holds: the runs of the workflow with their jobs, logs and
 // artifacts, and the rules for `main`. A test that cannot read what it needs fails and says what it
-// could not read. On GitHub's machine they are part of a run of the workflow they are about.
+// could not read. On GitHub's machine they are part of a run of the workflow they are about, the
+// check every pull request must pass. There a test fails only for what its own commit holds: what
+// the run of another pull request left on GitHub is evidence, shown when it is there and never a
+// reason to fail (docs/TEST_STRATEGY.md, section 6).
 test.describe.configure({ mode: 'parallel', timeout: 120_000 });
 
 /** Asks GitHub for something about this repository, and fails in plain words if it is not given. */
@@ -187,21 +198,23 @@ const unzip = async (...args: string[]) =>
   ).stdout;
 
 /**
- * Fetches an artifact's file from GitHub as `zip` and lists the paths in it. A builder's cloud
- * session may reach GitHub and not the store GitHub keeps the file in: then it names that store.
+ * Fetches an artifact's file from GitHub as `zip` and lists the paths in it. Whatever keeps it from
+ * being read is an answer and not a failure: GitHub's refusal, a file that is no zip file, or the
+ * store GitHub keeps the file in, which a builder's cloud session may not reach.
  */
 const fetchedAs =
-  (zip: string) =>
+  (read: Read, zip: string) =>
   async ({ id }: Artifact): Promise<Opening> => {
     try {
-      const saved = await readGitHub(`/actions/artifacts/${id}/zip`, { saveTo: zip });
-      if (saved.status !== 200)
-        return { refused: refusal('the artifact of the failed run', saved) };
-      return { files: (await unzip('-Z1', zip)).toString().split('\n') };
+      const saved = await read(`/actions/artifacts/${id}/zip`, { saveTo: zip });
+      if (saved.status !== 200) return { refused: refusal('the file of its artifact', saved) };
     } catch (error) {
       if (error instanceof FileStoreNotReached) return { storeNotReached: error.store };
       throw error;
     }
+    const files = await unzip('-Z1', zip).catch(() => undefined);
+    if (!files) return { refused: 'What GitHub handed over is no zip file that can be read.' };
+    return { files: files.toString().split('\n') };
   };
 
 /** An address on GitHub without the name of the account, which no video shows. */
@@ -232,61 +245,82 @@ test('AC2: when a check fails its log can be opened, and for a browser test the 
     await show(page, 'And its trace', relative(output, left('trace')));
   });
 
+  await test.step('The workflow keeps that folder when the browser tests of a run fail', async () => {
+    const kept = keptOf(await readFile(join(repository, workflowFile), 'utf8'));
+    expect(kept.when, 'When the workflow keeps it').toBe('${{ failure() }}');
+    expect(kept.name, 'The name of the artifact it keeps it as').toBe(artifactName);
+    // Where every failed test of a run leaves its screenshot and its trace, as this run's do.
+    const results = `${relative(repository, testInfo.project.outputDir)}/`;
+    const [folder, ...leftOut] = kept.paths;
+    expect(folder, 'The folder the workflow keeps').toBe(results);
+    const videos = leftOut.map((path) => /^!.*(\.webm|\.mp4)$/.exec(path)?.[1]);
+    expect(videos, 'It leaves out videos and nothing else').toEqual(['.webm', '.mp4']);
+    const keeps = `${folder}  as “${kept.name}”, for ${kept.days} days\nwithout  ${videos.join(', ')}`;
+    await show(page, `${workflowFile} keeps, when a run fails`, keeps);
+  });
+
   // Left in the results folder, the fetched file would be part of this run's own artifact.
   const zip = testInfo.outputPath(`${artifactName}.zip`);
   try {
     const found =
-      await test.step('On GitHub, find the newest run in which a browser test failed', async () => {
+      await test.step('On GitHub, look for a failed run that shows a failed browser test', async () => {
         await expectGitHubToStartTheChecks(page);
-        return failedRunOnGitHub({ read: readGitHub, open: fetchedAs(zip) });
+        // The search may take this long and no longer: the test has a limit of its own.
+        const read = readerUntil(readGitHub, Date.now() + 45_000);
+        return failedRunOnGitHub({ read, open: fetchedAs(read, zip) });
       });
-    const verdict = verdictOn(found, Boolean(thisRun));
-    const { toOpen } = found;
-    if (!toOpen) {
-      tell(`AC2 found no failed run to open on GitHub. ${verdict.said}`);
-      await show(page, 'Nothing to open on GitHub today', verdict.said);
-      return;
+    if (found.passedOver.length > 0) {
+      await show(page, 'Passed over, not opened', found.passedOver.join('\n'));
     }
+    if (found.toOpen) await showFailedRun(page, found.toOpen, zip);
 
-    await test.step('Its log opens at an address of its own, and names the failed test and what it left', async () => {
-      const { run, job, counted, named } = toOpen;
-      await show(page, `Run ${run.run_number} failed. Its log`, withoutAccount(job.html_url));
-      await show(page, 'From that log', counted.join('\n'));
-      await show(page, 'The log names what the test left', `${named.screenshot}\n${named.trace}`);
-    });
-
-    await test.step('Open its artifact, for the screenshot and the trace of the failed test', async () => {
-      await showArtifact(page, toOpen, zip);
-      tell(verdict.said);
-      expect(verdict.fails, 'In a run of the checks the artifact is opened').toBeUndefined();
+    // Another run's evidence never fails a run of the checks. Outside one, the test fails when
+    // it would otherwise pass having shown nothing of an artifact that GitHub keeps.
+    await test.step('What that shows of GitHub, and what it does not', async () => {
+      const verdict = verdictOn(found, Boolean(thisRun));
+      await show(page, 'On GitHub', verdict.said);
+      tell(`AC2 on GitHub: ${verdict.said}`);
+      if (verdict.fails) throw new Error(verdict.fails);
     });
   } finally {
     await rm(zip, { force: true });
   }
 });
 
-/** Shows the artifact of a failed run: what this machine found in it, or what a run on GitHub did. */
-async function showArtifact(page: Page, { run, artifact, ...failed }: FailedRun, zip: string) {
-  if (!artifact) return;
-  const size = `${Math.ceil(artifact.size_in_bytes / 1024)} KB`;
-  const kept = `The artifact “${artifact.name}” of run ${run.run_number}, ${size}, kept until ${artifact.expires_at.slice(0, 10)}`;
-  const { holds, notOpened, reported } = failed;
-  if (holds) {
-    await show(page, `${kept}, holds`, `${holds.trace}\n${holds.screenshot}`);
-    const picture = await unzip('-p', zip, holds.screenshot);
-    await showPicture(page, 'The screenshot, from the artifact', picture);
-    return;
+/** Shows a failed run as a person opens it: its log, then its artifact, or why that is not opened. */
+async function showFailedRun(page: Page, failed: FailedRun, zip: string) {
+  const { run, job, counted, named, artifact, holds, gone, notOpened, reported } = failed;
+  await test.step('Its log opens at an address of its own, and names the failed test and what it left', async () => {
+    await show(page, `Run ${run.run_number} failed. Its log`, withoutAccount(job.html_url));
+    await show(page, 'From that log', counted.join('\n'));
+    await show(page, 'The log names what the test left', `${named.screenshot}\n${named.trace}`);
+  });
+
+  const kept = artifact
+    ? `The artifact “${artifact.name}” of run ${run.run_number}, ` +
+      `${Math.ceil(artifact.size_in_bytes / 1024)} KB, kept until ${artifact.expires_at.slice(0, 10)}`
+    : `The artifact of run ${run.run_number}`;
+  const notHere = `Not opened here: this machine does not reach ${notOpened}, where GitHub keeps the file.`;
+  if (artifact && holds) {
+    await test.step('Its artifact opens, and holds the screenshot and the trace of the failed test', async () => {
+      await show(page, `${kept}, holds`, `${holds.trace}\n${holds.screenshot}`);
+      const picture = await unzip('-p', zip, holds.screenshot).catch(() => undefined);
+      if (picture) await showPicture(page, 'The screenshot, from the artifact', picture);
+      // Where a machine that cannot open the artifact reads back that this run did.
+      tell(reportOfOpening({ run, artifact, holds }));
+    });
+  } else if (reported) {
+    await test.step('This machine cannot open its artifact. A run of the checks on GitHub did, and said what it holds', async () => {
+      await show(page, kept, notHere);
+      const there = `Run ${reported.run.run_number} on GitHub opened it, and its log says it holds`;
+      await show(page, there, `${reported.holds.trace}\n${reported.holds.screenshot}`);
+      await show(page, 'That log', withoutAccount(reported.job.html_url));
+    });
+  } else {
+    await test.step('Its artifact is not opened', async () => {
+      await show(page, kept, gone ?? notHere);
+    });
   }
-  const why = `this machine’s network does not reach ${notOpened}, where GitHub keeps the file`;
-  await show(page, kept, `Not opened here: ${why}.`);
-  if (!reported) {
-    const next = 'No run on GitHub has opened it yet. The next run of the checks does';
-    await show(page, next, 'Nothing to show today.');
-    return;
-  }
-  const there = `Run ${reported.run.run_number} on GitHub opened it, and its log says it holds`;
-  await show(page, there, `${reported.holds.trace}\n${reported.holds.screenshot}`);
-  await show(page, 'That log', withoutAccount(reported.job.html_url));
 }
 
 /** What the hook of a build session answers when Claude is about to run a shell command. */

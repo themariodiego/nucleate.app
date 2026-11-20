@@ -2,9 +2,15 @@
 // names the failed test with its screenshot and its trace, and the artifact that holds both files.
 // Which run is opened, what is read in it and what may be said of it is decided here, from
 // GitHub's answers alone, so that recorded answers can be given to it (failed-run.test.mjs).
+//
+// Opening another run is evidence, and never a reason for a check to fail: what a run of some
+// other pull request left on GitHub is no part of the change a run of the checks is checking. So
+// nothing here throws for what a run left, or for what GitHub no longer has. A run that does not
+// show a failed browser test with both files is passed over, and that is said.
 import { dirname } from 'node:path';
-import { given, jobsOf, runsOfTheChecks, stepsOf } from './checks-runs.mjs';
+import { listIn, runsPath } from './checks-runs.mjs';
 import { artifactName, browserTests } from './checks-workflow.mjs';
+import { GitHubNotReached, refusal } from './github.mjs';
 
 /**
  * @import { Artifact, Job, Read, Run } from './checks-runs.mjs'
@@ -20,13 +26,15 @@ import { artifactName, browserTests } from './checks-workflow.mjs';
  */
 
 /**
- * A failed run that shows a failed browser test.
+ * A failed run that shows a failed browser test: its log counts one and names its screenshot and
+ * its trace. Of its artifact, one of three things is known: what it `holds`, opened here; that it
+ * is `gone`; or that it was `notOpened` here, and then perhaps `reported` by a run on GitHub.
  * @typedef {object} FailedRun
  * @property {Run} run
  * @property {Job} job the job its browser tests failed in, whose log it is
  * @property {string[]} counted the lines of the log that count the failed tests and name the first
  * @property {Left} named what the log names
- * @property {Artifact} [artifact] GitHub's record of its artifact, while it keeps one
+ * @property {Artifact} [artifact] GitHub's record of its artifact, while there is one to open
  * @property {Left} [holds] what the artifact holds, when this machine opened it
  * @property {string} [gone] why there is no artifact to open
  * @property {string} [notOpened] the store this machine could not reach for the artifact's file
@@ -45,158 +53,258 @@ import { artifactName, browserTests } from './checks-workflow.mjs';
 
 /**
  * The trace of a failed test and the screenshot beside it, among paths: the lines of a log, the
- * files of an artifact. The folder of a failed test lies at the top of the results folder. Deeper
- * lie the runs that tests started themselves, one of which fails on purpose in every run.
+ * files of an artifact. Nothing, when no trace has a screenshot beside it: a test that opens a
+ * browser of its own leaves a trace alone. The folder of a failed test lies at the top of the
+ * results folder. Deeper lie the runs that tests started themselves, one of which fails on purpose
+ * in every run.
  * @param {string[]} paths
  * @param {string} [top] what the path of the results folder starts with
- * @returns {Left}
+ * @returns {Left | undefined}
  */
 export function traceAndScreenshot(paths, top = '') {
-  const trace =
-    paths.find(
-      (path) => path.startsWith(top) && /^[^/]+\/trace\.zip$/.test(path.slice(top.length)),
-    ) ?? '';
-  const beside = `${dirname(trace)}/test-failed-`;
-  const screenshot = paths.find((path) => path.startsWith(beside) && path.endsWith('.png')) ?? '';
-  return { trace, screenshot };
-}
-
-/**
- * How the second test says, in a run's output, that it opened the artifact of a failed run.
- * @param {Run} run the failed run
- */
-const openedSays = ({ run_number }) =>
-  `AC2 opened on GitHub the log of run ${run_number} and its artifact, which holds `;
-
-/**
- * The line a run writes in its output when it has opened the artifact of a failed run.
- * @param {{ run: Run, artifact: Artifact, holds: Left }} opened
- */
-export const reportOfOpening = ({ run, holds }) =>
-  `${openedSays(run)}${holds.trace} and ${holds.screenshot}`;
-
-/**
- * The newest of these failed runs in which the browser tests failed and whose artifact GitHub
- * still keeps, with the job they failed in. Nothing, when none of them is one. A run that was
- * started again counts as its last attempt: the jobs GitHub lists for a run are that one's.
- * @param {Read} read
- * @param {Run[]} failedRuns
- */
-async function newestFailedBrowserTests(read, failedRuns) {
-  for (const run of failedRuns) {
-    const failed = (await stepsOf(read, run)).find(
-      ({ name, conclusion }) => name === browserTests && conclusion === 'failure',
-    );
-    if (!failed) continue;
-    const what = `the artifacts of run ${run.run_number}`;
-    const body = await given(read, what, `/actions/runs/${run.id}/artifacts`);
-    const { artifacts } = /** @type {{ artifacts: Artifact[] }} */ (body);
-    const artifact = artifacts.find(({ name, expired }) => name === artifactName && !expired);
-    if (artifact) return { run, job: failed.job, artifact };
+  for (const trace of paths) {
+    if (!trace.startsWith(top) || !/^[^/]+\/trace\.zip$/.test(trace.slice(top.length))) continue;
+    const beside = `${dirname(trace)}/test-failed-`;
+    const screenshot = paths.find((path) => path.startsWith(beside) && path.endsWith('.png'));
+    if (screenshot) return { trace, screenshot };
   }
   return undefined;
 }
 
 /**
- * The newest passed run on GitHub in which the second test opened the artifact of this failed run,
- * with what its log says the artifact holds. Nothing, when none of the last three has yet.
+ * How the second test says, in a run's output, that it opened an artifact: by the artifact's own
+ * number, since a run that is started again keeps one for each attempt.
+ * @param {Run} run the failed run
+ * @param {Artifact} artifact its artifact
+ */
+const openedSays = ({ run_number }, { id }) =>
+  `AC2 opened on GitHub artifact ${id} of failed run ${run_number}, which holds `;
+
+/**
+ * The line a run writes in its output when it has opened the artifact of a failed run. On GitHub
+ * that output is the log of the browser tests, where a machine that cannot open the artifact
+ * reads it back.
+ * @param {{ run: Run, artifact: Artifact, holds: Left }} opened
+ */
+export const reportOfOpening = ({ run, artifact, holds }) =>
+  `${openedSays(run, artifact)}${holds.trace} and ${holds.screenshot}`;
+
+/**
+ * A reader that stops asking at a given moment, and gives each request only the time that is left.
+ * A test has a limit of its own, and reading another run's evidence may not use it up.
+ * @param {Read} read
+ * @param {number} until the moment, in milliseconds as `Date.now()` counts them
+ * @returns {Read}
+ */
+export const readerUntil = (read, until) => async (path, options) => {
+  const within = until - Date.now();
+  if (within <= 0) throw new GitHubNotReached('Reading GitHub took longer than the test gives it.');
+  return read(path, { ...options, within });
+};
+
+/**
+ * What a failed run shows of a failed browser test, read from its jobs and its log. Nothing, when
+ * its browser tests did not fail: then it says nothing about them. A sentence, when they failed
+ * and the run is passed over all the same: the reason. A run that was started again counts as its
+ * last attempt: the jobs GitHub lists for a run are that one's.
+ * @param {Read} read
+ * @param {Run} run
+ * @returns {Promise<FailedRun | string | undefined>}
+ */
+async function failedTestOf(read, run) {
+  const it = `Run ${run.run_number}`;
+  const answer = await read(`/actions/runs/${run.id}/jobs`);
+  const jobs = /** @type {Job[] | undefined} */ (listIn(answer, 'jobs'));
+  if (!jobs) return `${it}: ${refusal('its jobs', answer)}`;
+  const job = jobs.find(({ steps = [] }) =>
+    steps.some(({ name, conclusion }) => name === browserTests && conclusion === 'failure'),
+  );
+  if (!job) return undefined;
+
+  const log = await read(`/actions/jobs/${job.id}/logs`);
+  if (log.status !== 200 || typeof log.body !== 'string') {
+    return `${it}: ${refusal('its log', log)}`;
+  }
+  // Each line of a log starts with the moment it was written.
+  const lines = log.body.split('\n').map((line) => line.replace(/^\S+Z /, '').trimEnd());
+  // Playwright counts the failed tests when it has run any. It has not when a spec could not be
+  // loaded, or was left with `.only`, or the app did not start: such a run keeps an artifact too.
+  const counted = lines.findIndex((line) => /^\s*\d+ failed$/.test(line));
+  if (counted === -1) return `${it} stopped before any test ran: its log counts no failed test.`;
+  const named = traceAndScreenshot(
+    lines.map((line) => line.trim()),
+    'test-results/',
+  );
+  if (!named) return `${it} failed in a test that left no screenshot beside its trace.`;
+  if (!/\/actions\/runs\/\d+\/job\/\d+$/.test(job.html_url)) {
+    return `${it}: GitHub gave no address for its log.`;
+  }
+  return { run, job, counted: lines.slice(counted, counted + 2), named };
+}
+
+/**
+ * The newest passed run on GitHub in which the second test opened this very artifact, with the
+ * trace and the screenshot its log says the artifact holds. Nothing, when none of the three newest
+ * has written that, or what it wrote names no trace with a screenshot beside it.
  * @param {Read} read
  * @param {Run} failedRun
+ * @param {Artifact} artifact
  */
-async function openedInARun(read, failedRun) {
-  const says = openedSays(failedRun);
-  for (const run of (await runsOfTheChecks(read, 'status=success')).slice(0, 3)) {
-    for (const job of await jobsOf(read, run)) {
-      const what = `the log of run ${run.run_number}`;
-      const log = String(await given(read, what, `/actions/jobs/${job.id}/logs`));
-      const [, holds] = log.split(says, 2);
-      if (holds) {
-        const [trace = '', screenshot = ''] = (holds.split('\n', 1)[0]?.trim() ?? '').split(
-          ' and ',
-        );
-        return { run, job, holds: { trace, screenshot } };
-      }
+async function reportedByARun(read, failedRun, artifact) {
+  const says = openedSays(failedRun, artifact);
+  const passed = /** @type {Run[] | undefined} */ (
+    listIn(await read(runsPath('status=success')), 'workflow_runs')
+  );
+  const later = (passed ?? []).filter((run) => run.run_number > failedRun.run_number);
+  for (const run of later.slice(0, 3)) {
+    const jobs = /** @type {Job[] | undefined} */ (
+      listIn(await read(`/actions/runs/${run.id}/jobs`), 'jobs')
+    );
+    for (const job of jobs ?? []) {
+      const log = await read(`/actions/jobs/${job.id}/logs`);
+      if (log.status !== 200 || typeof log.body !== 'string') continue;
+      const [, wrote = ''] = log.body.split(says, 2);
+      const holds = traceAndScreenshot((wrote.split('\n', 1)[0] ?? '').trim().split(' and '));
+      if (holds) return { run, job, holds };
     }
   }
   return undefined;
 }
 
 /**
- * Looks on GitHub for a failed run of the checks to open, and opens it: its log, and its artifact
- * through `open`.
+ * What there is to open of a failed run's artifact, and what came of opening it.
+ * @param {{ read: Read, open: Open }} github
+ * @param {Run} run
+ * @returns {Promise<Pick<FailedRun, 'artifact' | 'holds' | 'gone' | 'notOpened' | 'reported'>>}
+ */
+async function artifactOf({ read, open }, run) {
+  const answer = await read(`/actions/runs/${run.id}/artifacts`);
+  const listed = /** @type {Artifact[] | undefined} */ (listIn(answer, 'artifacts'));
+  if (!listed) return { gone: refusal('its artifacts', answer) };
+  const artifact = listed.find(({ name, expired }) => name === artifactName && !expired);
+  if (!artifact) return { gone: 'GitHub no longer keeps its artifact.' };
+
+  const opening = await open(artifact);
+  // An artifact GitHub lists and does not hand over is one it no longer keeps.
+  if ('refused' in opening) {
+    return { gone: `GitHub lists its artifact and does not hand it over. ${opening.refused}` };
+  }
+  if ('files' in opening) {
+    const holds = traceAndScreenshot(opening.files);
+    if (!holds) return { gone: 'Its artifact holds no trace with a screenshot beside it.' };
+    return { artifact, holds };
+  }
+  // What this machine cannot open, a run of the checks on GitHub can: read what one wrote.
+  const reported = await reportedByARun(read, run, artifact);
+  return { artifact, notOpened: opening.storeNotReached, ...(reported ? { reported } : {}) };
+}
+
+/** Whether a failed run shows the whole criterion: its log, and what its artifact holds. */
+const showsBothFiles = (/** @type {FailedRun} */ { holds, reported }) => Boolean(holds ?? reported);
+
+/**
  * @param {{ read: Read, open: Open }} github
  * @returns {Promise<Found>}
  */
-export async function failedRunOnGitHub({ read, open }) {
-  const failedRuns = await runsOfTheChecks(read, 'status=failure');
-  const newest = await newestFailedBrowserTests(read, failedRuns);
-  if (!newest) return { failedRuns: failedRuns.length, passedOver: [] };
-  const { run, job, artifact } = newest;
-
-  const log = String(
-    await given(read, 'the log of the failed job', `/actions/jobs/${job.id}/logs`),
-  );
-  // Each line of a log starts with the moment it was written.
-  const lines = log.split('\n').map((line) => line.replace(/^\S+Z /, '').trimEnd());
-  const counted = lines.findIndex((line) => /^\s*\d+ failed$/.test(line));
-  const of = `the log of run ${run.run_number}`;
-  if (counted === -1) throw new Error(`No line of ${of} counts the failed tests.`);
-  if (!/\/actions\/runs\/\d+\/job\/\d+$/.test(job.html_url)) {
-    throw new Error(`GitHub gave no address for ${of}.`);
+async function lookForAFailedRun({ read, open }) {
+  const answer = await read(runsPath('status=failure'));
+  const failedRuns = /** @type {Run[] | undefined} */ (listIn(answer, 'workflow_runs'));
+  if (!failedRuns) {
+    const unread = refusal('the failed runs of the checks', answer);
+    return { failedRuns: 0, passedOver: [], unread };
   }
-  const named = traceAndScreenshot(
-    lines.map((line) => line.trim()),
-    'test-results/',
-  );
-  if (!named.trace) throw new Error(`No trace of a failed test is named in ${of}.`);
-  if (!named.screenshot) throw new Error(`No screenshot of the same test is named in ${of}.`);
-  const failed = { run, job, counted: lines.slice(counted, counted + 2), named, artifact };
-
-  const opening = await open(artifact);
-  if ('refused' in opening) throw new Error(opening.refused);
-  if ('files' in opening) {
-    const holds = traceAndScreenshot(opening.files);
-    const inIt = `in the artifact of run ${run.run_number}`;
-    if (!holds.trace) throw new Error(`No trace of a failed test is ${inIt}.`);
-    if (!holds.screenshot) throw new Error(`No screenshot of the same test is ${inIt}.`);
-    return { failedRuns: failedRuns.length, passedOver: [], toOpen: { ...failed, holds } };
+  // In the order GitHub lists them, the newest first: each failed run that shows a failed browser
+  // test, or the reason one is passed over. The first whose artifact was opened ends the search.
+  /** @type {(FailedRun | string)[]} */
+  const looked = [];
+  for (const run of failedRuns) {
+    const failed = await failedTestOf(read, run);
+    if (failed === undefined) continue;
+    const found =
+      typeof failed === 'string'
+        ? failed
+        : { ...failed, ...(await artifactOf({ read, open }, run)) };
+    looked.push(found);
+    if (typeof found !== 'string' && showsBothFiles(found)) break;
   }
-  // What this machine cannot open, a run of the workflow has opened or will: read what it said.
-  const reported = await openedInARun(read, run);
-  const notOpened = opening.storeNotReached;
-  const toOpen = { ...failed, notOpened, ...(reported ? { reported } : {}) };
-  return { failedRuns: failedRuns.length, passedOver: [], toOpen };
+  const candidates = looked.filter((found) => typeof found !== 'string');
+  // Failing that, a run whose artifact is kept and unopened comes before one whose artifact is gone.
+  const toOpen =
+    candidates.find(showsBothFiles) ??
+    candidates.find(({ notOpened }) => notOpened) ??
+    candidates[0];
+  const before = toOpen ? looked.slice(0, looked.indexOf(toOpen)) : looked;
+  const unopened =
+    'this machine cannot open its artifact, and no run of the checks has reported opening it.';
+  const passedOver = before.map((found) =>
+    typeof found === 'string' ? found : `Run ${found.run.run_number}: ${found.gone ?? unopened}`,
+  );
+  return { failedRuns: failedRuns.length, passedOver, ...(toOpen ? { toOpen } : {}) };
 }
 
 /**
- * What the second test says of what was found, in the run's output, and whether it fails.
+ * Looks on GitHub for a failed run of the checks that shows a failed browser test, and opens it:
+ * its log, and its artifact through `open`. GitHub not answering is an answer here too: `unread`.
+ * @param {{ read: Read, open: Open }} github
+ * @returns {Promise<Found>}
+ */
+export async function failedRunOnGitHub(github) {
+  try {
+    return await lookForAFailedRun(github);
+  } catch (error) {
+    if (!(error instanceof GitHubNotReached)) throw error;
+    return { failedRuns: 0, passedOver: [], unread: error.message };
+  }
+}
+
+/**
+ * What the second test may say of what was found, and whether it fails.
+ *
+ * In a run of the checks it never fails for what was found: the run has proven on its own machine
+ * that a failed browser test leaves both files, and the workflow's own test holds that a failed
+ * run keeps them. Outside a run it fails in two cases, where passing would show nothing: GitHub
+ * was not read, or GitHub keeps an artifact that this machine cannot open and that no run of the
+ * checks has reported opening.
  * @param {Found} found
  * @param {boolean} inARun whether the test is part of a run of the checks on GitHub
  * @returns {{ said: string, fails?: string }}
  */
-export function verdictOn({ failedRuns, toOpen }, inARun) {
+export function verdictOn({ failedRuns, toOpen, unread }, inARun) {
+  const onGitHub = 'that the log and the artifact of a failed run open on GitHub';
+  if (unread) {
+    const said = `GitHub was not read. ${unread} Not proven in this run: ${onGitHub}.`;
+    return inARun ? { said } : { said, fails: unread };
+  }
   if (!toOpen) {
-    // Not a fault, and not hidden: a failed run's artifact is kept for seven days, and a suite
-    // that stays green leaves none. What is said is what was read: these runs, each as its last
-    // attempt.
     const said =
-      `Read: the ${failedRuns} newest failed runs of the checks. In none did a browser ` +
-      'test fail in the last attempt and leave an artifact that GitHub still keeps. It keeps ' +
-      'one for seven days. So there is no failed run to open today.';
+      `Of the newest failed runs of the checks (${failedRuns} read), none shows a failed ` +
+      `browser test with its screenshot and its trace. Not proven today: ${onGitHub}.`;
     return { said };
   }
-  const { run, artifact, holds, notOpened, reported } = toOpen;
-  if (artifact && holds) return { said: reportOfOpening({ run, artifact, holds }) };
-  // A builder's cloud session may reach GitHub and not the store GitHub keeps the file in. That
-  // is no fault of the checks, and it is said where it is not missed. On GitHub's machine, in
-  // every run of the workflow, nothing excuses it: there the file is opened or the test fails.
-  const why = `this machine’s network does not reach ${notOpened}, where GitHub keeps the file`;
-  const there = reported
-    ? `Run ${reported.run.run_number} on GitHub opened it, and its log says it holds ` +
-      `${reported.holds.trace} and ${reported.holds.screenshot}`
-    : 'No run on GitHub has opened it yet. The next run of the checks does';
+  const { run, holds, gone, notOpened, reported } = toOpen;
+  const log = `Run ${run.run_number} failed. Its log was opened`;
+  if (holds) return { said: `${log}, and its artifact, which holds the screenshot and the trace.` };
+  if (gone) {
+    const unproven = 'Not proven today: that GitHub hands both files over.';
+    return { said: `${log}, and names the screenshot and the trace. ${gone} ${unproven}` };
+  }
+  const here =
+    `Its artifact was not opened here: this machine does not reach ${notOpened}, where GitHub ` +
+    'keeps the file.';
+  if (reported) {
+    const there =
+      `Run ${reported.run.run_number} on GitHub opened it, and its log names the screenshot and ` +
+      'the trace in it.';
+    return { said: `${log}. ${here} ${there}` };
+  }
+  const unproven = 'that the artifact holds the screenshot and the trace';
   const said =
-    `AC2 opened on GitHub the log of run ${run.run_number}. It did not open its artifact: ` +
-    `${why}. ${there}.`;
-  return inARun ? { said, fails: `The artifact was not opened: ${why}.` } : { said };
+    `${log}. ${here} No run of the checks has reported opening it. Not proven in this run: ` +
+    `${unproven}.`;
+  if (inARun) return { said };
+  const fails =
+    `GitHub keeps the artifact of run ${run.run_number}, this machine cannot open it, and no run ` +
+    `of the checks has reported opening it. So nothing here shows ${unproven}. A run of the ` +
+    'checks on GitHub opens it and says so in its log: let one finish, then run this test again.';
+  return { said, fails };
 }

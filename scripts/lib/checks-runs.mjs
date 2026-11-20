@@ -6,7 +6,8 @@ import { refusal } from './github.mjs';
 /**
  * The parts of GitHub's answers that the tests of story 1.4 read.
  * @typedef {{ status: number, body: unknown }} Answer
- * @typedef {(path: string) => Promise<Answer>} Read asks GitHub for one thing about the repository
+ * @typedef {(path: string, options?: { saveTo?: string, within?: number }) => Promise<Answer>} Read
+ *   asks GitHub for one thing about the repository, as `readGitHub` does
  * @typedef {{ id: number, run_number: number, name: string, path: string, event: string, conclusion: string | null, head_branch: string | null }} Run
  * @typedef {{ name: string, status: string, conclusion: string | null }} Step
  * @typedef {{ id: number, html_url: string, steps?: Step[] }} Job
@@ -26,13 +27,32 @@ export async function given(read, what, path) {
 }
 
 /**
+ * The list GitHub answered with under `key`. Nothing, when it refused or answered with something
+ * else: for a caller that goes on without it and says so.
+ * @param {Answer} answer
+ * @param {string} key such as `workflow_runs`
+ * @returns {unknown[] | undefined}
+ */
+export function listIn({ status, body }, key) {
+  if (status !== 200 || typeof body !== 'object' || body === null) return undefined;
+  const list = /** @type {Record<string, unknown>} */ (body)[key];
+  return Array.isArray(list) ? list : undefined;
+}
+
+/**
+ * Where GitHub lists the newest runs of the workflow that a pull request started.
+ * @param {string} filter such as `status=failure`
+ */
+export const runsPath = (filter) =>
+  `/actions/workflows/checks.yml/runs?event=pull_request&per_page=10&${filter}`;
+
+/**
  * The newest runs of the workflow that a pull request started.
  * @param {Read} read
  * @param {string} filter such as `status=failure`
  */
 export async function runsOfTheChecks(read, filter) {
-  const path = `/actions/workflows/checks.yml/runs?event=pull_request&per_page=10&${filter}`;
-  const body = await given(read, 'the runs of the checks', path);
+  const body = await given(read, 'the runs of the checks', runsPath(filter));
   return /** @type {{ workflow_runs: Run[] }} */ (body).workflow_runs;
 }
 

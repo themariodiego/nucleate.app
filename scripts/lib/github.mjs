@@ -59,14 +59,16 @@ export async function repositoryOnGitHub() {
  * `saveTo`, what came back is saved as that file instead, as an artifact's zip file has to be.
  * Throws `GitHubNotReached` when no answer came, and `FileStoreNotReached` when GitHub answered and
  * the store it keeps the file in did not. An answer that refuses is an answer: read its status, or
- * put it in words with `refusal`.
+ * put it in words with `refusal`. No answer within `within` milliseconds, a minute unless said
+ * otherwise, is GitHub not reached.
  * @param {string} path
- * @param {{ saveTo?: string }} [options]
+ * @param {{ saveTo?: string, within?: number }} [options]
  * @returns {Promise<{ status: number, body: unknown }>}
  */
-export async function readGitHub(path, { saveTo } = {}) {
+export async function readGitHub(path, { saveTo, within = 60_000 } = {}) {
   const url = `https://api.github.com/repos/${await repositoryOnGitHub()}${path}`;
-  const { stdout } = await exec(process.execPath, [thisFile, url, ...(saveTo ? [saveTo] : [])], {
+  const asked = [thisFile, url, String(within), ...(saveTo ? [saveTo] : [])];
+  const { stdout } = await exec(process.execPath, asked, {
     env: { ...process.env, NODE_USE_ENV_PROXY: '1', NODE_NO_WARNINGS: '1' },
     maxBuffer: 64 * 1024 * 1024,
   });
@@ -102,9 +104,9 @@ export function refusal(what, { status, body }) {
 
 // Run as a program: one request, answered on standard output as JSON.
 if (process.argv[1] === thisFile) {
-  const [url = '', saveTo] = process.argv.slice(2);
+  const [url = '', within, saveTo] = process.argv.slice(2);
   const token = process.env.GITHUB_TOKEN;
-  const signal = AbortSignal.timeout(60_000);
+  const signal = AbortSignal.timeout(Number(within));
   /** @type {string | undefined} */
   let store;
   try {
