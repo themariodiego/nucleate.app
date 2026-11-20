@@ -23,7 +23,9 @@
     "look": "node scripts/look.mjs",
     "db:check": "node scripts/check-migrations.mjs",
     "protection": "node scripts/protection.mjs",
-    "check": "node scripts/board.mjs check && pnpm db:check && pnpm build && node scripts/check-bundle.mjs && node scripts/check-local-only.mjs"
+    "check:backlog": "node scripts/board.mjs check",
+    "check:budgets": "pnpm build && node scripts/check-bundle.mjs && node scripts/check-local-only.mjs",
+    "check": "pnpm check:backlog && pnpm db:check && pnpm check:budgets"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",

@@ -70,8 +70,9 @@ jobs:
         run: pnpm test
       - name: Database
         run: pnpm db:check
+      # The rest of `pnpm check`: the database check is one of its parts, and has just run.
       - name: Backlog check and budgets
-        run: pnpm check
+        run: pnpm check:backlog && pnpm check:budgets
       - name: Browser tests
         run: pnpm e2e
         env:

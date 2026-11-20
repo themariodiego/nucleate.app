@@ -2,8 +2,11 @@
 // asks and prints; the README lists the same settings for the person who switches them on.
 import { refusal } from './github.mjs';
 
-/** The check a pull request must pass: the name of the job in .github/workflows/checks.yml. */
-const requiredCheck = 'Checks';
+/**
+ * The check a pull request must pass: the name of the job in .github/workflows/checks.yml, which
+ * scripts/checks-workflow.test.mjs holds the job to.
+ */
+export const requiredCheck = 'Checks';
 
 /**
  * The settings that protect `main`, in the words of GitHub's page for a ruleset, each with the

@@ -67,7 +67,7 @@ The builder of story 1.1 creates these and keeps them working. Everyone else rel
 | `pnpm e2e:evidence <spec>` | The same tests at human pace, one at a time, each with a 1280 by 720 video that has a title card and captions, as WebM and as MP4. Needs `ffmpeg` with H.264 and VP9 |
 | `pnpm look <path> [--as <demo person>]` | Saves a picture of a screen at phone size (390 by 844) and at desktop size (1440 by 900) in `look/`, which git ignores and no test run clears. The pictures are named by screen and by person: `pnpm look /alpha/home --as alpha.lead` saves `look/alpha-home.alpha.lead.phone.png` and `.desktop.png`. Starts the app for the moment if it is not running |
 | `pnpm db:check` | Runs the directory's migrations on an empty database, and fails when the schema has a change that no migration holds: it writes that migration and says so |
-| `pnpm check` | Backlog check, the database check above, bundle budget, and that a build for no named environment carries neither the components page nor the Worker's demo routes, with a second build that does carry them as the control. The isolation check joins in story 2.9 |
+| `pnpm check` | Backlog check, the database check above, bundle budget, and that a build for no named environment carries neither the components page nor the Worker's demo routes, with a second build that does carry them as the control. The isolation check joins in story 2.9. It is three parts in a row, and each also runs alone: `pnpm check:backlog`, `pnpm db:check` and `pnpm check:budgets` (the build and what is measured on it) |
 | `pnpm protection` | Asks GitHub which rules apply to `main` and reports each setting of the README's "Protect `main`" as on or off. Ends with 0 when all are on, 1 when not, 2 when GitHub could not be asked |
 | `pnpm deploy:preview` | Puts the current branch on the preview environment with demo data |
 | `pnpm evidence:publish` | Publishes the evidence gallery and prints its link |
@@ -75,7 +75,7 @@ The builder of story 1.1 creates these and keeps them working. Everyone else rel
 
 `pnpm setup` and `pnpm doctor` are pnpm's own commands, which is why the first two carry `app:`. The table also lists commands that a later story builds: `CLAUDE.md` says which exist today.
 
-**On every pull request** GitHub runs the same commands on a machine of its own (`.github/workflows/checks.yml`): `pnpm app:setup` from a clean checkout, the browser, `pnpm app:doctor`, then `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm db:check`, `pnpm check` and `pnpm e2e`, the quickest first. One that fails ends the run. `docs/TEST_STRATEGY.md`, section 6, says what that machine is and what a failed run keeps.
+**On every pull request** GitHub runs the same commands on a machine of its own (`.github/workflows/checks.yml`): `pnpm app:setup` from a clean checkout, the browser, `pnpm app:doctor`, then `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm db:check`, the other two parts of `pnpm check` and `pnpm e2e`, the quickest first. A part added to `pnpm check` has to be added to the workflow too, and `scripts/checks-workflow.test.mjs` fails until it is. One that fails ends the run. `docs/TEST_STRATEGY.md`, section 6, says what that machine is and what a failed run keeps.
 
 **Lint has two rules of the project's own** (`eslint.config.js`, tried in `scripts/lint-rules.test.mjs`): no class name in `apps/web/src/` takes a value in brackets (`p-[13px]`, `bg-[#123456]`), and no file in `e2e/` but the one that makes it takes `test` from Playwright itself.
 
