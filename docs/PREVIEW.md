@@ -55,21 +55,21 @@ The token the product owner made on 20 November 2026 is smaller than this recipe
 The gallery is two things in Cloudflare under one name, `nucleate-app-evidence`:
 
 - **an R2 bucket**, in the EU jurisdiction, which holds the pages, the still pictures and the videos;
-- **a Pages project** with one function, `apps/gallery/_worker.js`, which answers every request to the gallery's address with a file from that bucket. It reads that one bucket, writes nothing and knows no secret. It serves a video in the pieces a phone asks for, so a phone can seek, and sets the headers: not to be indexed, nothing loaded from anywhere else.
+- **a Pages project** with one function, `apps/gallery/_worker.js`, which answers every request to the gallery's address with a file from that bucket. It reads that one bucket, writes nothing and knows no secret. It serves a video in the pieces a phone asks for, so a phone can seek, and sets the headers: not to be indexed, nothing loaded from anywhere else. An address that is no file's, one with an empty part such as `//example.com/x` among them, answers 404 with the gallery's own page: the function sends a visitor on only from a story's address to the same address with a slash, never to another site.
 
 Both take the account's token in a plain request, which a session can send. The videos in the gallery are therefore the files that were recorded and judged, not a second recording made elsewhere.
 
 ```
 pnpm seed
-pnpm e2e:evidence e2e/na-15.spec.ts     # about seven minutes, nothing else running in the checkout
+pnpm e2e:evidence e2e/na-15.spec.ts     # about six minutes, nothing else running in the checkout
 pnpm evidence:publish
 ```
 
 `pnpm evidence:publish` takes the MP4 of every passed test named `AC<n>: …` from the last recording, and:
 
-1. makes the gallery's home if it is missing: the bucket, the project's permission to read it, and the function as the repository has it. A function that has not changed is not deployed again;
+1. makes the gallery's home if it is missing: the bucket, the project's permission to read it, and the function as the checkout has it. A function that has not changed is not deployed again. One that has is deployed from whatever checkout publishes, reviewed or not: `docs/SECURITY_PRIVACY.md`, section 6, says what that means, and to publish from a checkout whose function is the reviewed one;
 2. sends the story's videos and still pictures to the bucket;
-3. writes every page anew: the index, each story's page, and the page for an address that has nothing. The stories published before are the ones the bucket's own list (`gallery.json`) names, and their videos stay where they are;
+3. writes every page anew: the index, each story's page, and the page for an address that has nothing. A story's page says beside each video that its test passed and on which day it was recorded: the day is kept with the video when it is published. The stories published before are the ones the bucket's own list (`gallery.json`) names, and their videos stay where they are;
 4. asks the gallery itself for each story it sent, and only then notes the story's link on the board.
 
 It can send to no bucket but the gallery's own, and it deletes nothing: a video of a criterion that a story no longer has stays in the bucket, unlisted, until a person removes it in the dashboard.
@@ -89,6 +89,8 @@ It can send to no bucket but the gallery's own, and it deletes nothing: a video 
 The account also holds one R2 bucket that is not this project's. Nothing here names it.
 
 ## 4. After a deploy: what to read
+
+What to read after the merge of an epic's pull request, which is the acceptance, is in `docs/tracker/README.md` under "Acceptance from GitHub".
 
 A push to an epic branch starts up to three runs on GitHub: **Preview**, which deploys; **Checks**, on the epic's pull request; and **Acceptance**, its rehearsal on a demo board, when the push changes the acceptance workflow or its scripts. The first deploy is the push that brings story 1.5 to `epic/1-foundations`.
 
@@ -111,7 +113,7 @@ A push to an epic branch starts up to three runs on GitHub: **Preview**, which d
 1. `curl -s https://dk.nucleate.app/api/health` answers `{"app":"nucleate.app"}`.
 2. Open `https://dk.nucleate.app/demo` on a phone and press a name. The chapter's home opens and says who you are.
 3. Open the epic's pull request. See whether GitHub shows the deployment there with its address, and note which it is: GitHub's documentation, as far as it was read on 20 November 2026, does not promise it for a deploy that a push started. Then add the preview's line to the pull request's text (the gallery's is there since 20 November 2026): that line is what the first criterion's test looks for.
-4. On a builder's machine, with nothing else running in the checkout: `pnpm seed`, then `pnpm e2e:evidence e2e/na-17.spec.ts`. It is a recording, so it asks the real preview, the gallery, the pull request and GitHub, and every one of its tests must pass. A test that fails names the step, and the step names the thing that is not right.
-5. `pnpm e2e e2e/na-17.spec.ts` passes with or without a preview. What it found outside is in its output, one line for each thing, starting with the criterion and "outside this commit". After a good deploy no such line says "Not proven in this run", except, inside a run of the checks on GitHub, the two about the pull request's text, which that run's token may not read.
+4. On a builder's machine, with nothing else running in the checkout: `pnpm seed`, then `pnpm e2e:evidence e2e/na-17.spec.ts`. It is a recording, so it asks the real preview, the gallery, the pull request and GitHub. Seven of its nine tests must pass: the first three criteria, the test "The preview keeps shut what must be shut" and the three of the demo page. A test that fails names the step, and the step names the thing that is not right. The tests of criteria 4 and 5 end failed, by design, with the sentence "Only a rehearsal has run", until the product owner has merged Epic 1's pull request and, for criterion 5, returned a story with a comment: `docs/TEST_STRATEGY.md`, section 6, and question Q35.
+5. `pnpm e2e e2e/na-17.spec.ts` passes with or without a preview. What it found outside is in its output, one line for each thing, starting with the criterion and "outside this commit". After a good deploy no such line says "Not proven in this run", except the two of criteria 4 and 5 that say "Only a rehearsal has run", and, inside a run of the checks on GitHub, the two about the pull request's text, which that run's token may not read.
 
 **The deploy is not right when** the Preview run is red; when it is green and the address does not answer as above; when a name on the demo page does not sign in (the chapter stores); when `curl -s -o /dev/null -w '%{http_code}' https://dk.nucleate.app/api/demo/chapters` answers anything but 404 (the preview would be running as the local app does); or when the recording of the test "The preview keeps shut what must be shut" fails.
