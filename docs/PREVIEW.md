@@ -4,7 +4,7 @@ How the two things the product owner opens on a phone get onto the internet, who
 
 | | Address | What it shows | Who publishes | With |
 | --- | --- | --- | --- | --- |
-| Preview | `https://dk.nucleate.app` | The app as the newest epic branch has it, with the demo chapters Alpha and Beta, loaded afresh by each deploy | GitHub, when an epic branch changes | `.github/workflows/preview.yml`, which runs `pnpm deploy:preview` |
+| Preview | `https://dk.nucleate.app` | The app as the newest epic branch has it, with the demo chapters Alpha and Beta, loaded afresh by each deploy | GitHub, when an epic branch changes | `.github/workflows/preview.yml`: `pnpm build:preview`, then the deploy command |
 | Gallery | `https://nucleate-app-evidence.pages.dev` | A page per story with the video of each acceptance criterion | The build session, after a story is recorded | `pnpm evidence:publish` |
 
 Both hold demo data and recordings of it, and nothing real. Both ask search engines to leave them alone.
@@ -13,7 +13,7 @@ Both hold demo data and recordings of it, and nothing real. Both ask search engi
 
 A build session cannot deploy the app. Cloudflare takes a Worker's pages in two steps, and the second must carry a short-lived token of Cloudflare's own in the place where a session's proxy writes the account's token. So the product owner chose that GitHub deploys (answer A9 in `docs/handoff/questions.md`).
 
-The workflow is named **Preview**. It runs when a branch named `epic/…` is pushed, and when a person starts it by hand. It installs what the lockfile names, and runs `pnpm deploy:preview`, which builds for the preview, refuses a build that is not the preview's own or that carries a secret, brings the preview's directory up to date, deploys, and loads the demo data afresh. When it is green, the preview shows that branch, and GitHub has recorded the deployment with the preview's address. Whether the epic's pull request then shows that deployment by itself is read at the first deploy (section 4); the link the first criterion is proven on is the line in the pull request's text.
+The workflow is named **Preview**. It runs when a branch named `epic/…` is pushed, and when a person starts it by hand. It installs what the lockfile names and builds the app for the preview (`pnpm build:preview`), in steps that are never given the Cloudflare token. Its last step alone has the token: `node scripts/deploy-preview.mjs`, which is what `pnpm deploy:preview` runs. It builds nothing, refuses a build that is not the preview's own or that carries a secret, brings the preview's directory up to date, deploys, and loads the demo data afresh. When it is green, the preview shows that branch, and GitHub has recorded the deployment with the preview's address. Whether the epic's pull request then shows that deployment by itself is read at the first deploy (section 4); the link the first criterion is proven on is the line in the pull request's text.
 
 One deploy runs at a time. A push that arrives while one is under way waits, and of several waiting only the newest is kept.
 
@@ -46,7 +46,8 @@ The token the product owner made on 20 November 2026 is smaller than this recipe
 
 - "GitHub holds no secret named CLOUDFLARE_API_TOKEN that this branch may use": the steps above are not done, or the environment's branch rule does not match the branch.
 - "The preview shows an epic branch, and … is not one": it was started by hand on another branch. On Pro, GitHub may refuse first, in its own words: the branch is not allowed to deploy to `preview`.
-- "This build does not go to the preview: …": the Worker's configuration was changed so that the build names another Worker, account, address or database. That refusal is the point; fix the configuration.
+- "This build does not go to the preview: …": the Worker's configuration was changed so that the build names another Worker, account, address, database or chapter store, or has a binding of a kind the preview's build is not known to have. That refusal is the point; fix the configuration, or, if the preview is to get something new, name it in `scripts/lib/builds.mjs` in the same change.
+- "There is no build to deploy": the deploy command builds nothing. `pnpm build:preview` first.
 - Anything Cloudflare says is printed as Wrangler said it, with the seed token blanked.
 
 ## 2. The gallery is published by the session
@@ -89,7 +90,7 @@ The account also holds one R2 bucket that is not this project's. Nothing here na
 
 ## 4. After a deploy: what to read
 
-A push to an epic branch starts up to three runs on GitHub: **Preview**, which deploys; **Checks**, on the epic's pull request; and **Acceptance**, its rehearsal, when the push changes the acceptance workflow or its scripts. The first deploy is the push that brings story 1.5 to `epic/1-foundations`.
+A push to an epic branch starts up to three runs on GitHub: **Preview**, which deploys; **Checks**, on the epic's pull request; and **Acceptance**, its rehearsal on a demo board, when the push changes the acceptance workflow or its scripts. The first deploy is the push that brings story 1.5 to `epic/1-foundations`.
 
 **The Preview run** (the repository, Actions, Preview; or `gh api repos/<owner>/<repository>/actions/workflows/preview.yml/runs?per_page=1`). Its job is "Deploy the preview". Read its steps in order:
 
@@ -98,10 +99,11 @@ A push to an epic branch starts up to three runs on GitHub: **Preview**, which d
 | The job starts at all | GitHub opened the environment `preview` for this branch | GitHub's own words on the run: the environment's branch rule does not match the branch |
 | Is the Cloudflare token there? | The environment holds a secret named `CLOUDFLARE_API_TOKEN` | "GitHub holds no secret named CLOUDFLARE_API_TOKEN that this branch may use": the secret is not in the environment `preview`, or is named otherwise |
 | Install what the lockfile names | | The registry, or a lockfile that does not match `package.json` |
-| "Building the app for the preview" | The build is the preview's own and carries no secret | "This build does not go to the preview: …" or "The build carries a secret, in …": the configuration or the build, not Cloudflare |
+| Build the app for the preview | The app is built, without the token anywhere near | The build's own words, or "This build does not go to the preview: …": the code or the configuration, not Cloudflare |
+| Deploy the preview: "Reading what the build says of itself" | The build is the preview's own and carries no secret | "This build does not go to the preview: …" or "The build carries a secret, in …": the configuration or the build, not Cloudflare |
 | "Bringing the preview's directory up to date" | The token may change D1, and the migrations ran | "The migrations did not apply", with Wrangler's words. An authentication error here is the token: D1 Edit |
 | "Deploying to the preview" | Cloudflare took the Worker, its chapter stores in the `exports` form, the seed token as a secret, and the address `dk.nucleate.app` as a custom domain | "The deploy failed", with Wrangler's words above it. An authentication error is the token: Workers Scripts Edit for the Worker, Workers Routes Edit for the address. A refusal that names the Durable Object or its migration is the `exports` form |
-| "Loading the demo data afresh" | Within five minutes the address answered with a certificate, the Worker took the seed token, and the reset reached the directory and the chapter stores, which the code asks for in the EU jurisdiction and nowhere else | "did not answer within five minutes": the DNS record or the certificate. "refused to reset its demo data (status 401)": the secret did not arrive with the deploy. Status 500: the directory or the chapter stores, so read the EU jurisdiction and the `exports` form first |
+| "Loading the demo data afresh" | Within five minutes the address answered with a certificate, and within two more the new version took the seed token and the reset reached the directory and the chapter stores, which the code asks for in the EU jurisdiction and nowhere else. From the second deploy on, the version before answers for some seconds and refuses the new token: the reset is asked for again until the new one takes it | "did not answer within five minutes": the DNS record or the certificate. "did not reset its demo data within two minutes of the deploy: it last answered with status 401": the secret did not arrive with the deploy. Status 500: the directory or the chapter stores, so read the EU jurisdiction and the `exports` form first |
 | "The preview is at https://dk.nucleate.app with the demo chapters Alpha and Beta." | The deploy is whole | |
 
 **Then, from anywhere:**

@@ -233,12 +233,12 @@ test('AC1: the epic’s pull request links to a preview of the app that holds de
     expect(saidIn(workflow)).toContain("on:\n  push:\n    branches: ['epic/**']\n");
     expect(deploy?.head).toContain(`environment:\n  name: preview\n  url: ${preview}`);
     expect(deploy?.steps.at(-1)).toMatch(
-      new RegExp(`^name: ${previewWorkflow.deployStep}\nrun: pnpm deploy:preview\n`),
+      new RegExp(`^name: ${previewWorkflow.deployStep}\nrun: node scripts/deploy-preview.mjs\n`),
     );
     await show(
       page,
       `.github/workflows/${previewWorkflow.file}`,
-      `on a push to   epic/**\nenvironment    preview, ${preview}\nits last step  pnpm deploy:preview`,
+      `on a push to   epic/**\nenvironment    preview, ${preview}\nits last step  node scripts/deploy-preview.mjs`,
     );
   });
 

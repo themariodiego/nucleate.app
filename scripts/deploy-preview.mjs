@@ -1,5 +1,10 @@
-// pnpm deploy:preview: builds the app for the preview, puts it on the preview's address and loads
-// the demo data afresh. The preview holds demo data only, in storage that is its own.
+// pnpm deploy:preview: puts the build that `pnpm build:preview` made on the preview's address
+// and loads the demo data afresh. The preview holds demo data only, in storage that is its own.
+//
+// It builds nothing. It is the one door to Cloudflare and the one place the Cloudflare token is
+// given to, so it runs as little as it can: it reads what the build says of itself, refuses a
+// build that is not the preview's own or that carries a secret, brings the preview's directory up
+// to date, deploys, and asks the preview to reset.
 //
 // The seed token, which the reset asks for, is made here for this one deploy: 32 random bytes,
 // handed to Cloudflare as a secret with the build and used once, for the reset. It is written
@@ -7,18 +12,13 @@
 // printed. Nobody holds it afterwards. The next deploy makes a new one.
 import './lib/through-proxy.mjs';
 import { randomBytes } from 'node:crypto';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import {
-  build,
-  buildFolder,
-  builtConfig,
-  builtFiles,
-  refusalToDeployToPreview,
-} from './lib/builds.mjs';
+import { buildFolder, builtConfig, builtFiles, refusalToDeployToPreview } from './lib/builds.mjs';
 import { appAnswers } from './lib/dev-server.mjs';
 import { readSettings } from './lib/local-settings.mjs';
+import { resetWhenTheNewVersionAnswers } from './lib/preview-reset.mjs';
 import { preview } from './lib/published.mjs';
 import { wrangler } from './lib/wrangler.mjs';
 
@@ -50,14 +50,19 @@ function secretValues([name, value]) {
 const seedToken = randomBytes(32).toString('hex');
 const scratch = mkdtempSync(join(tmpdir(), 'nucleate-deploy-'));
 try {
-  say('Building the app for the preview');
-  build('preview');
+  if (!existsSync(new URL('nucleate_app/wrangler.json', buildFolder))) {
+    throw new Stopped('There is no build to deploy. `pnpm build:preview` makes one.');
+  }
+  say('Reading what the build says of itself');
   const refusal = refusalToDeployToPreview(builtConfig());
   if (refusal) throw new Stopped(`This build does not go to the preview: ${refusal}.`);
   // The build copies the local settings beside the Worker, for a local run of the build. They are
   // not sent, and they are not left lying in what is.
   rmSync(new URL('nucleate_app/.dev.vars', buildFolder), { force: true });
-  const secrets = [seedToken, ...Object.entries(readSettings()).flatMap(secretValues)];
+  // Nor does a build go out with a secret in it: this deploy's, this machine's, or Cloudflare's.
+  const ownToken = process.env.CLOUDFLARE_API_TOKEN ?? [];
+  const local = Object.entries(readSettings()).flatMap(secretValues);
+  const secrets = [seedToken, ...local].concat(ownToken);
   const carrier = builtFiles().find(({ contents }) => secrets.some((s) => contents.includes(s)));
   if (carrier) throw new Stopped(`The build carries a secret, in ${carrier.name}.`);
 
@@ -81,13 +86,18 @@ try {
 
   say('Loading the demo data afresh');
   await previewAnswers();
-  const reset = await fetch(`${preview}/api/demo/reset`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${seedToken}` },
+  // The version before may still answer for some seconds, and refuses this deploy's token.
+  await resetWhenTheNewVersionAnswers({
+    reset: async () => {
+      const answer = await fetch(`${preview}/api/demo/reset`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${seedToken}` },
+      });
+      return answer.status;
+    },
+  }).catch((/** @type {unknown} */ error) => {
+    throw new Stopped(error instanceof Error ? error.message : String(error));
   });
-  if (reset.status !== 204) {
-    throw new Stopped(`The preview refused to reset its demo data (status ${reset.status}).`);
-  }
   say(`\nThe preview is at ${preview} with the demo chapters Alpha and Beta.`);
   say(`Anyone can try it as a demo person at ${preview}/demo`);
 } catch (error) {

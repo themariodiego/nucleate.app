@@ -4,7 +4,7 @@ Everything a Claude Code session needs to build and test nucleate.app: the promp
 
 ## Run the app
 
-With Node 22.13 or newer and pnpm 10:
+With Node 22.18 or newer and pnpm 10:
 
 ```sh
 pnpm app:setup   # installs, writes local settings, loads the demo chapters Alpha and Beta

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import manifest from '../package.json' with { type: 'json' };
 import {
@@ -288,7 +289,7 @@ describe('the deploy of the preview (preview.yml)', () => {
     );
   });
 
-  it('runs, in order, these steps and no other: the two that are commands are the lockfile’s install and the deploy command', () => {
+  it('runs, in order, these steps and no other: the lockfile’s install, the build, and the deploy command', () => {
     const named = deploy.steps.map((step) => step.split('\n', 1)[0]?.replace(/@.*/, ''));
     expect(named).toEqual([
       'name: Is the Cloudflare token there?',
@@ -296,23 +297,35 @@ describe('the deploy of the preview (preview.yml)', () => {
       'uses: pnpm/action-setup',
       'uses: actions/setup-node',
       'name: Install what the lockfile names',
+      'name: Build the app for the preview',
       `name: ${previewWorkflow.deployStep}`,
     ]);
     // Read whole, so that a step that carries a condition or anything more is not the step here.
-    expect(deploy.steps.slice(-2)).toEqual([
+    expect(deploy.steps.slice(-3)).toEqual([
       'name: Install what the lockfile names\nrun: pnpm install --frozen-lockfile',
-      `name: ${previewWorkflow.deployStep}\nrun: pnpm deploy:preview\nenv:\n  CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}`,
+      'name: Build the app for the preview\nrun: pnpm build:preview',
+      `name: ${previewWorkflow.deployStep}\nrun: node scripts/deploy-preview.mjs\nenv:\n  CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}`,
     ]);
     expect(deploy.steps.filter((step) => /^\s*if:/m.test(step))).toEqual([]);
   });
 
-  it('hands the token to the deploy command and to no other step, and that command is the only door to Cloudflare', () => {
+  it('gives the token to nothing that installs or builds: one step gets it, the last, and that step is the deploy command and nothing around it', () => {
     const withTheSecret = deploy.steps.filter((step) => step.includes('secrets.'));
     // One step learns only whether the secret is there. One step gets it: the deploy command.
     expect(withTheSecret).toHaveLength(2);
     expect(withTheSecret[0]).toContain("TOKEN_IS_SET: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}");
     expect(withTheSecret[0]).not.toContain('CLOUDFLARE_API_TOKEN:');
-    expect(withTheSecret[1]).toMatch(new RegExp(`^name: ${previewWorkflow.deployStep}\n`));
+    expect(withTheSecret[1]).toBe(deploy.steps.at(-1));
+    // Neither the job nor the workflow hands it to every step.
+    expect(deploy.head).not.toMatch(/^env:/m);
+    expect(said.split(/^jobs:$/m)[0]).not.toMatch(/^env:/m);
+    // The step that has it starts no package manager, which would run whatever a package asks
+    // to be run around a command. It runs the project's own command, which builds nothing.
+    expect(commandOf(deploy.steps.at(-1) ?? '')).toBe('node scripts/deploy-preview.mjs');
+    expect(manifest.scripts['deploy:preview']).toBe('node scripts/deploy-preview.mjs');
+    expect(manifest.scripts['build:preview']).toBe('node scripts/build-preview.mjs');
+    const deployCommand = readFileSync(new URL('deploy-preview.mjs', import.meta.url), 'utf8');
+    expect(deployCommand).not.toMatch(/\bbuild\(|\bvite\b|pnpm install/);
     expect(said).not.toMatch(/wrangler|curl|api\.cloudflare/);
   });
 

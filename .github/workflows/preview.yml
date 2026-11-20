@@ -1,17 +1,17 @@
 # The preview (story 1.5, answer A9). When an epic branch changes, GitHub builds the app for the
-# preview and runs `pnpm deploy:preview`, which puts it on https://dk.nucleate.app and loads the
-# demo data afresh. A cloud build session cannot do this itself: docs/PREVIEW.md says why, and what
-# the product owner sets up once.
+# preview and deploys it: https://dk.nucleate.app, with the demo data loaded afresh. A cloud build
+# session cannot do this itself: docs/PREVIEW.md says why, and what the product owner sets up once.
 #
 # This workflow holds the one secret the repository has, a Cloudflare token. What keeps it close:
 # - Only a push to an epic branch of this repository, or a person with write access starting it by
 #   hand, runs it. A pull request never does, so code from a fork never meets the secret.
 # - The job that reads the secret starts for an epic branch only. On GitHub Pro the secret lives in
 #   the environment `preview`, which GitHub itself opens for branches named `epic/*` and no other.
-# - The secret reaches one step, the deploy command, which hands it to Wrangler and keeps it from
-#   the build. No other step and no action is given it.
-# - The deploy command is the only door to Cloudflare here. It refuses a build whose Worker,
-#   account, address or database is not the preview's own (scripts/lib/builds.mjs).
+# - The secret is given to one step, the last. What installs and what builds are steps before it
+#   that are never given it: a build runs the code of every package the app is made with.
+# - That last step is the deploy command, started with Node and no package manager around it. It
+#   is the only door to Cloudflare here, builds nothing, and refuses a build whose Worker, account,
+#   address, database or chapter stores are not the preview's own (scripts/lib/builds.mjs).
 name: Preview
 
 on:
@@ -67,11 +67,15 @@ jobs:
       - name: Install what the lockfile names
         run: pnpm install --frozen-lockfile
 
-      # Builds for the preview, refuses a build that is not the preview's own or that carries a
-      # secret, brings the preview's directory up to date, deploys, and loads the demo data afresh.
-      # It prints the preview's address when the preview answers there with the new demo data.
+      # No secret here: this step runs the build tools and every package the app is made with.
+      - name: Build the app for the preview
+        run: pnpm build:preview
+
+      # The one step with the token. It refuses a build that is not the preview's own or that
+      # carries a secret, brings the preview's directory up to date, deploys, and loads the demo
+      # data afresh. It prints the preview's address when the preview answers with the new data.
       - name: Deploy the preview
-        run: pnpm deploy:preview
+        run: node scripts/deploy-preview.mjs
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
 

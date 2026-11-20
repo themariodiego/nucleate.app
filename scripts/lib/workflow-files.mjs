@@ -6,7 +6,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 
 const folder = new URL('../../.github/workflows/', import.meta.url);
 
-/** The workflow that deploys the preview, and its step that runs `pnpm deploy:preview`. */
+/** The workflow that deploys the preview, and its step that runs the deploy command with the token. */
 export const previewWorkflow = { file: 'preview.yml', deployStep: 'Deploy the preview' };
 
 /**

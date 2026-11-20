@@ -4,7 +4,7 @@ import { createServer } from 'node:net';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { appAnswers } from './dev-server.mjs';
-import { account, preview } from './published.mjs';
+import { account, preview, previewDirectory } from './published.mjs';
 
 const web = new URL('../../apps/web/', import.meta.url);
 /** Where a build of the app is written: the web app's files in `client`, the Worker in `nucleate_app`. */
@@ -104,21 +104,52 @@ export function builtFiles() {
 }
 
 /**
- * @typedef {object} BuiltConfig the parts of a built Worker's configuration that say where it would go
+ * @typedef {object} BuiltConfig the parts of a built Worker's configuration that say where it would go and what it could reach
  * @property {string} [name]
  * @property {string} [account_id]
  * @property {string} [targetEnvironment] the Cloudflare environment the build was made for
  * @property {Record<string, unknown>} [vars]
  * @property {{ pattern: string }[]} [routes]
  * @property {boolean} [workers_dev]
- * @property {{ database_name: string }[]} [d1_databases]
+ * @property {{ binding?: string, database_name?: string, database_id?: string }[]} [d1_databases]
+ * @property {{ bindings?: Record<string, unknown>[] }} [durable_objects]
  */
+
+/**
+ * Everything a build for the preview is known to say about itself. The first lines are what the
+ * refusal below reads, one by one. The rest is what Wrangler writes into every build and what
+ * binds nothing: how the Worker is built, served and named.
+ */
+const known = new Set([
+  ...['name', 'account_id', 'targetEnvironment', 'vars', 'routes', 'workers_dev'],
+  ...['d1_databases', 'durable_objects'],
+  ...['configPath', 'userConfigPath', 'topLevelName', 'definedEnvironments', 'send_metrics'],
+  ...['compatibility_date', 'jsx_factory', 'jsx_fragment', 'rules', 'main', 'no_bundle'],
+  ...[
+    'assets',
+    'preview_urls',
+    'secrets',
+    'exports',
+    'upload_source_maps',
+    'python_modules',
+    'dev',
+  ],
+]);
+
+/** Whether a value of a configuration holds nothing: no value, or lists and groups of nothing. */
+const holdsNothing = (/** @type {unknown} */ value) =>
+  value === undefined ||
+  value === null ||
+  (typeof value === 'object' && Object.values(value).every(holdsNothing));
 
 /**
  * Why a build must not be deployed to the preview, or `undefined` if it may. Wrangler refuses a
  * build made for another environment, but not one made for none: it would send that one wherever
- * its top level says. So `pnpm deploy:preview` asks here first. Everything a preview build names
- * must be the preview's own: its environment, its one address, and storage that carries its name.
+ * its top level says. So the deploy command asks here first. Everything a preview build names must
+ * be the preview's own: its environment, its one address, its one database by its id, and chapter
+ * stores of its own Worker. And it may say nothing that a build for the preview is not known to
+ * say: a binding of a kind that is not looked at here, a bucket or a queue or another Worker,
+ * could reach what is not the preview's.
  * @param {BuiltConfig} config
  */
 export function refusalToDeployToPreview(config) {
@@ -133,7 +164,21 @@ export function refusalToDeployToPreview(config) {
   if (config.account_id !== account) return `it names the account "${config.account_id}"`;
   if (addresses.length !== 1 || addresses[0] !== host || config.workers_dev !== false)
     return `it would answer at ${addresses.join(', ') || 'no address of its own'}${config.workers_dev === false ? '' : ' and at a workers.dev address'}, not at ${host} alone`;
-  const notOwn = databases.find(({ database_name: database }) => !database.endsWith('-preview'));
-  if (notOwn) return `its database "${notOwn.database_name}" is not the preview’s own`;
+  const [directory] = databases;
+  if (databases.length !== 1 || !directory)
+    return `it binds ${databases.length} databases, not the preview’s one directory`;
+  if (directory.binding !== 'DIRECTORY' || directory.database_name !== previewDirectory.name)
+    return `its database "${directory.database_name}" is not the preview’s own`;
+  if (directory.database_id !== previewDirectory.id)
+    return `its database "${directory.database_name}" has the id "${directory.database_id}", which is not the preview’s own`;
+  // A chapter store that named another Worker (`script_name`) would be that Worker's storage.
+  const stores = JSON.stringify(config.durable_objects?.bindings ?? []);
+  if (stores !== JSON.stringify([{ name: 'CHAPTER', class_name: 'ChapterStore' }]))
+    return `its chapter stores are not the preview’s own: ${stores}`;
+  const [unknown] = Object.entries(config)
+    .filter(([key, value]) => !known.has(key) && !holdsNothing(value))
+    .map(([key]) => key);
+  if (unknown)
+    return `it has "${unknown}", which a build for the preview is not known to have. A binding of a kind this command does not know could reach what is not the preview’s. If the preview needs it, name it in scripts/lib/builds.mjs`;
   return undefined;
 }

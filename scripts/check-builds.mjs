@@ -1,6 +1,6 @@
 // Part of pnpm check: what is for the local app and the preview only stays out of every other
-// build, no build can go to an environment it was not made for, and a build's pages can be drawn
-// under the headers they are served with.
+// build, no build can go to an environment it was not made for, and a build is served with its
+// headers, under which its pages can be drawn.
 //
 // The components page, the demo page and the Worker's demo routes are for the local app and the
 // preview (scripts/lib/build-switches.mjs). A build for no named environment, as a production
@@ -13,6 +13,8 @@
 // real build is made, so that the build this check leaves behind, and the note that tells a deploy
 // which build to send, are the real one's whenever the check ends, and however.
 import { chromium } from '@playwright/test';
+// The one list of headers, read as Node reads a TypeScript file that has no types in it (22.18 on).
+import { apiHeaders, notIndexed, pageHeaders } from '../packages/shared/src/headers.ts';
 import {
   build,
   builtConfig,
@@ -47,15 +49,47 @@ function marksInBuild() {
 }
 
 /**
- * Opens pages of the build in a browser, served as Cloudflare would serve them, and answers with
- * everything their content security policy refused. The logo and the orb's grain are pictures
+ * What a build for the preview is not served with, of the headers it must carry: every header of
+ * the one list, on a page, on an address that only the app knows, and on an answer of the API. A
+ * policy that refuses nothing proves little by itself: no policy at all refuses nothing too.
+ * @param {string} origin where the build is served
+ */
+async function headersNotServedAt(origin) {
+  const [ofAPage, ofAnAnswer] = [
+    { ...pageHeaders, ...notIndexed },
+    { ...apiHeaders, ...notIndexed },
+  ];
+  /** @type {string[]} */
+  const missing = [];
+  for (const [path, wanted] of /** @type {const} */ ([
+    ['/', ofAPage],
+    ['/demo', ofAPage],
+    ['/api/health', ofAnAnswer],
+  ])) {
+    const answer = await fetch(`${origin}${path}`);
+    for (const [name, value] of Object.entries(wanted)) {
+      const sent = answer.headers.get(name);
+      if (sent === value) continue;
+      missing.push(
+        `${path} is served ${sent === null ? 'without' : 'with another'} ${name}${sent === null ? '' : `: ${sent}`}`,
+      );
+    }
+  }
+  return missing;
+}
+
+/**
+ * Serves the build as Cloudflare would serve it and answers with what is wrong there: a header a
+ * page or an answer is not served with (`unserved`), and everything the pages' content security
+ * policy refused when a browser drew them (`refused`). The logo and the orb's grain are pictures
  * carried in the page: a policy that refused those would leave an empty band where the logo is.
  * @param {string[]} paths
  */
-async function refusedByThePolicy(paths) {
+async function servedUnderItsHeaders(paths) {
   const served = await serveBuild('preview');
   const browser = await chromium.launch();
   try {
+    const unserved = await headersNotServedAt(served.origin);
     const page = await browser.newPage();
     /** @type {string[]} */
     const refused = [];
@@ -77,7 +111,7 @@ async function refusedByThePolicy(paths) {
       (/** @type {HTMLImageElement} */ image) => image.naturalWidth,
     );
     if (drawn === 0) refused.push('the logo is not drawn');
-    return refused;
+    return { unserved, refused };
   } finally {
     await browser.close();
     await served.stop();
@@ -110,9 +144,9 @@ if (elsewhere.ok || !elsewhere.output.includes('does not match the target enviro
   say('wrong', `Wrangler did not refuse a build for the preview to another environment`);
 }
 
-for (const what of await refusedByThePolicy(['/', '/demo', '/components'])) {
-  say('refused', `the content security policy of the pages: ${what}`);
-}
+const { unserved, refused } = await servedUnderItsHeaders(['/', '/demo', '/components']);
+for (const what of unserved) say('wrong', `a build for the preview: ${what}`);
+for (const what of refused) say('refused', `the content security policy of the pages: ${what}`);
 
 // The real build, in the control's place.
 build();
@@ -144,6 +178,6 @@ if (!process.exitCode) {
   );
   say(
     'ok',
-    'its pages draw the logo and the orb under their content security policy, which refused nothing',
+    'its pages and its API are served with every one of their headers, and the pages draw the logo and the orb under their content security policy, which refused nothing',
   );
 }
