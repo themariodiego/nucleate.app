@@ -53,7 +53,7 @@ How it is done: while the test runs, the film keeps the pictures the browser dra
 
 `e2e/support/video.ts` reads a video file back: its size and length (`probe`), what it says along its top edge and for how long (`scenesOf`), how tall the letters of a caption are (`captionLettersOf`), and single frames (`frameOf`). Story 1.3's first criterion is proven with these, from the file a real run saved.
 
-A test that starts a run of its own, as that one does with `pnpm e2e e2e/smoke.spec.ts`, gives the run a folder of its own through `E2E_OUTPUT` (`runTests` in `e2e/support/inner-run.ts`). Without it the inner run clears the results of the run it was started from. A test that exists only for such a run, to be filmed and have its video read or to fail on purpose, is tagged `inner` from the same file: `test(title, inner, …)`. A run that a person or the workflow starts leaves it out, so no later story's loop spends time on it.
+A test that starts a run of its own, as that one does with `pnpm e2e e2e/smoke.spec.ts`, gives the run a folder of its own through `E2E_OUTPUT` (`runTests` in `e2e/support/inner-run.ts`). Without it the inner run clears the results of the run it was started from. A test that exists only for such a run, to be filmed and have its video read or to fail on purpose, is tagged `inner` from the same file: `test(title, inner, …)`. A run that a person or the workflow starts leaves it out, so no later story's loop spends time on it. A test named for an acceptance criterion, `AC<n>: …`, never carries the tag: it would not run and nothing would be red. `scripts/criteria-run.test.mjs` asks Playwright which tests an ordinary run holds, and fails when one named so is left out.
 
 ### Criteria that are not about the app
 
