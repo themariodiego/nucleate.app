@@ -1,7 +1,8 @@
 /**
  * The pages of the evidence gallery: an index of stories, and a page for each story that lists its
  * acceptance criteria, each with the video that proves it. Plain pages with no script, written for
- * a phone held upright, where the product owner watches them.
+ * a phone held upright, where the product owner watches them. The headers they are served with are
+ * the gallery function's (apps/gallery/_worker.js).
  */
 
 /**
@@ -70,6 +71,15 @@ ${links.join('\n')}
   );
 }
 
+/** What the gallery shows at an address that has nothing: a line that says so, and the way back. */
+export const missingPage = () =>
+  page(
+    'Nothing here · nucleate.app',
+    `      <h1>Nothing here</h1>
+      <p class="soft">This address has no story and no video. A story appears here once its videos are published.</p>
+      <p><a href="/">All stories</a></p>`,
+  );
+
 /**
  * A story's page: its criteria in the story's order, each with its video, or a line that says
  * there is none yet. A video plays in the page, with the browser's own controls.
@@ -130,12 +140,4 @@ video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-
   :root { --radius-card: 32px; }
   .card { padding: 32px; }
 }
-`;
-
-/** The headers of every page and file of the gallery: nothing but its own files, and not to be indexed. */
-export const headers = `/*
-  X-Robots-Tag: noindex, nofollow
-  X-Content-Type-Options: nosniff
-  Referrer-Policy: strict-origin-when-cross-origin
-  Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
 `;

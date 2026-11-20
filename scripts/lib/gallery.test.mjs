@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { folderOf, headers, indexPage, storyPage } from './gallery.mjs';
+import { folderOf, indexPage, missingPage, storyPage } from './gallery.mjs';
 
 /** @type {import('./gallery.mjs').PublishedStory} */
 const story = {
@@ -52,13 +52,14 @@ test('the index links each story to its page and says how many criteria are on v
   expect(folderOf('NA-17')).toBe('na-17');
 });
 
-test('every page asks not to be indexed, and the gallery’s headers allow its own files and nothing else', () => {
-  for (const page of [indexPage([story]), storyPage(story)]) {
+test('every page asks not to be indexed, and has nothing in it that is not the gallery’s own', () => {
+  for (const page of [indexPage([story]), storyPage(story), missingPage()]) {
     expect(page).toContain('<meta name="robots" content="noindex, nofollow" />');
     expect(page).not.toMatch(/<script|style=|https?:/);
   }
-  expect(headers).toContain('X-Robots-Tag: noindex, nofollow');
-  expect(headers).toContain(
-    "default-src 'none'; style-src 'self'; img-src 'self'; media-src 'self'",
-  );
+});
+
+test('an address with nothing says so and leads back to the stories', () => {
+  expect(missingPage()).toContain('<h1>Nothing here</h1>');
+  expect(missingPage()).toContain('<a href="/">All stories</a>');
 });

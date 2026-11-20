@@ -5,19 +5,26 @@
 //
 // It takes the recordings from the results of the last run (`test-results/results.json`): for each
 // story's spec, the MP4 of every passed test named `AC<n>: …`. A test that is not named for a
-// criterion has no place on a story's page. The gallery is built in `evidence/gallery/`, which git
-// ignores. A gallery is published whole, so the stories published before are kept: from that
-// folder, or, on a machine that has never published, fetched back from the gallery itself.
+// criterion has no place on a story's page. So the videos in the gallery are the files QA judged.
+//
+// The gallery is a bucket and one function that reads it (scripts/lib/gallery-home.mjs). This
+// command sends a story's files to the bucket and writes every page anew; the stories published
+// before are the ones the bucket's own list names, and their videos stay where they are. It can
+// send nowhere but to that bucket (scripts/lib/gallery-store.mjs), and it deletes nothing.
+//
+//   pnpm evidence:publish NA-13     sends a story again from `evidence/gallery/`, where an
+//                                   earlier run on this machine placed it, without a new recording
 import './lib/through-proxy.mjs';
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { folderOf, headers, indexPage, storyPage, styles } from './lib/gallery.mjs';
+import { makeHome } from './lib/gallery-home.mjs';
+import { put, read } from './lib/gallery-store.mjs';
+import { folderOf, indexPage, missingPage, storyPage, styles } from './lib/gallery.mjs';
 import { readSettings } from './lib/local-settings.mjs';
-import { account, gallery, galleryProject } from './lib/published.mjs';
+import { gallery } from './lib/published.mjs';
 import { storyOf } from './lib/stories.mjs';
-import { wrangler } from './lib/wrangler.mjs';
 
 /** @typedef {import('./lib/gallery.mjs').PublishedStory} PublishedStory */
 
@@ -63,29 +70,27 @@ function recorded() {
   return found;
 }
 
+/** The files of a story that are not its page: each criterion's video and the still picture shown before it. */
+const filesOf = (/** @type {PublishedStory} */ { key, criteria }) =>
+  criteria.flatMap(({ video }) =>
+    video ? [`${folderOf(key)}/${video.file}`, `${folderOf(key)}/${video.poster}`] : [],
+  );
+
 /**
- * The stories the gallery already shows: what this machine published before, or else what the
- * gallery itself says it holds, with their videos fetched back.
- * @returns {Promise<PublishedStory[]>}
+ * A story that an earlier run on this machine placed in the gallery's folder, to be sent again.
+ * @param {string} key
  */
-async function publishedBefore() {
-  if (existsSync(inGallery('gallery.json'))) {
-    return /** @type {PublishedStory[]} */ (readJson(inGallery('gallery.json')));
+function placedBefore(key) {
+  const placed = existsSync(inGallery('gallery.json'))
+    ? /** @type {PublishedStory[]} */ (readJson(inGallery('gallery.json')))
+    : [];
+  const story = placed.find((one) => one.key === key);
+  if (!story || !filesOf(story).every((file) => existsSync(inGallery(file)))) {
+    throw new Error(
+      `This machine holds no recording of ${key} in evidence/gallery/. Record it first.`,
+    );
   }
-  const listed = await fetch(`${gallery}/gallery.json`).catch(() => undefined);
-  if (!listed?.ok) return [];
-  /** @type {unknown} */
-  const held = await listed.json();
-  const stories = /** @type {PublishedStory[]} */ (held);
-  for (const { key, criteria } of stories) {
-    for (const file of criteria.flatMap(({ video }) => (video ? [video.file, video.poster] : []))) {
-      const fetched = await fetch(`${gallery}/${folderOf(key)}/${file}`);
-      if (!fetched.ok) throw new Error(`The gallery lists ${key}'s ${file} and does not have it.`);
-      mkdirSync(inGallery(folderOf(key)), { recursive: true });
-      writeFileSync(inGallery(folderOf(key), file), Buffer.from(await fetched.arrayBuffer()));
-    }
-  }
-  return stories;
+  return story;
 }
 
 /**
@@ -115,26 +120,36 @@ const inBacklogOrder = (/** @type {PublishedStory} */ one, /** @type {PublishedS
   one.number.localeCompare(other.number, 'en', { numeric: true });
 
 const now = recorded();
-if (now.size === 0) {
+const again = process.argv.slice(2).map((key) => key.toUpperCase());
+if (now.size === 0 && again.length === 0) {
   process.stderr.write(
     'The last run recorded no criterion of any story. Record one first: `pnpm e2e:evidence e2e/<key>.spec.ts`.\n',
   );
   process.exit(1);
 }
-const kept = (await publishedBefore()).filter(({ key }) => !now.has(key));
-const stories = [...kept, ...[...now].map(([key, videos]) => place(key, videos))].sort(
+const sent = [
+  ...again.filter((key) => !now.has(key)).map(placedBefore),
+  ...[...now].map(([key, videos]) => place(key, videos)),
+];
+
+await makeHome(say);
+/** @type {unknown} */
+const listed = JSON.parse((await read('gallery.json')) ?? '[]');
+const kept = /** @type {PublishedStory[]} */ (listed);
+const stories = [...kept.filter(({ key }) => !sent.some((one) => one.key === key)), ...sent].sort(
   inBacklogOrder,
 );
 
 /** @type {Record<string, string>} */
 const pages = {
   'index.html': indexPage(stories),
+  '404.html': missingPage(),
   'styles.css': styles,
-  _headers: headers,
-  'gallery.json': JSON.stringify(stories, null, 2),
   ...Object.fromEntries(
     stories.map((story) => [`${folderOf(story.key)}/index.html`, storyPage(story)]),
   ),
+  // The list goes last: it never names a story whose page and videos are not there yet.
+  'gallery.json': JSON.stringify(stories, null, 2),
 };
 // Nothing secret is published: a page that carried a secret of this machine would stop here.
 const secrets = Object.entries(readSettings()).flatMap(([name, value]) =>
@@ -148,26 +163,29 @@ for (const [name, contents] of Object.entries(pages)) {
   writeFileSync(inGallery(name), contents);
 }
 copyFileSync(join(repository, 'brand/nucleate/nucleate-logo-black.png'), inGallery('logo.png'));
-for (const { key, criteria } of stories) {
+
+say(`Publishing to ${gallery}`);
+for (const story of sent) {
+  for (const file of filesOf(story)) await put(file, new Uint8Array(readFileSync(inGallery(file))));
+  const { key, criteria } = story;
   say(
     `${key}: ${criteria.filter(({ video }) => video).length} of ${criteria.length} criteria on video`,
   );
 }
+await put('logo.png', new Uint8Array(readFileSync(inGallery('logo.png'))));
+for (const [name, contents] of Object.entries(pages)) await put(name, contents);
 
-say(`Publishing ${stories.length} stories to ${gallery}`);
-process.env.CLOUDFLARE_ACCOUNT_ID ??= account;
-const deploy = ['pages', 'deploy', folder, '--project-name', galleryProject, '--branch', 'main'];
-const published = wrangler([...deploy, '--commit-dirty=true'], { quiet: true });
-if (!published.ok) {
-  process.stderr.write(
-    `${published.output.trim()}\n\nNot published. What Wrangler said is above.\n`,
-  );
-  process.exit(1);
-}
-// The board's page links each story to its videos from now on.
-for (const key of now.keys()) {
+// Published means a visitor gets it: the gallery itself is asked for each story that was sent.
+for (const { key } of sent) {
   const link = `${gallery}/${folderOf(key)}/`;
+  const shown = await fetch(link);
+  if (!shown.ok || !(await shown.text()).includes(key)) {
+    throw new Error(
+      `${link} does not show ${key} (status ${shown.status}), though its files were sent.`,
+    );
+  }
+  // The board's page links the story to its videos from now on.
   execFileSync('node', ['scripts/board.mjs', 'gallery', key, '--url', link], { cwd: repository });
   say(`${key}: ${link}`);
 }
-say(`\nThe gallery is at ${gallery}`);
+say(`\nThe gallery is at ${gallery} and shows ${stories.map(({ key }) => key).join(', ')}.`);
