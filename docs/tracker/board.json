@@ -686,13 +686,26 @@
       "story": "1.4",
       "title": "Check every pull request",
       "parent": "NA-1",
-      "status": "New",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-1-stories.md#story-14-check-every-pull-request",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-11-20T06:12",
+      "updates": 2,
+      "comments": [
+        {
+          "at": "2026-11-20T06:12",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-11-20T06:12",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from 3c83582."
+        }
+      ]
     },
     {
       "key": "NA-17",
