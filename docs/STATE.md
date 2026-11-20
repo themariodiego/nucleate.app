@@ -5,7 +5,7 @@ The orchestrator keeps this page true. It is the first thing a new session reads
 **Updated:** 2026-11-20 by the orchestrator
 **Phase:** 1, Epic 1. Phase 0 is done: the plan is `docs/PLAN.md` and the product owner said go.
 **Current epic:** 1 Foundations, on `epic/1-foundations`
-**Current story:** NA-16 (story 1.4), with a builder. Then NA-17, NA-18 in that order
+**Current stories:** NA-16 (story 1.4), In Progress after the first review returned it (1 of 2): two must-fix items in the test for criterion 2. Its checks are green on GitHub. NA-17 (story 1.5) is In Progress on `story/na-17`: the gallery is live, the preview waits for its first deploy. **The newest state page is the one on `story/na-17`**; this branch's copy is older in everything but this line, and the two are joined when story 1.4 is through. Then NA-18
 **Waiting for acceptance:** NA-13, NA-14 and NA-15 (stories 1.1 to 1.3). Their videos went to the product owner as MP4. The videos of 1.1 and 1.2 were made before captions were sized for a phone; the gallery of story 1.5 records them anew. They are accepted with the epic's pull request, [themariodiego/nucleate.app#1](https://github.com/themariodiego/nucleate.app/pull/1)
 
 ## Needs a human
