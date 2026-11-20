@@ -119,9 +119,9 @@ Every shell command is logged to `.claude/logs/bash.log`.
 
 The hooks hold for sessions started in this repository. Protection on GitHub holds for everybody: with it, a change pushed straight to `main` is refused, and a pull request can be merged only when its checks have passed.
 
-GitHub protects a private repository only on a paid plan, which for a personal account is GitHub Pro. On the Free plan the settings below cannot be switched on. Until they are, a push to `main` is refused by the hooks of a build session and by nothing else.
+`main` has been protected since 20 November 2026, by a branch ruleset named "Protect main". GitHub protects a private repository only on a paid plan, which for a personal account is GitHub Pro. If the plan ever goes back to Free, the rules stop holding, and a push to `main` is again refused by the hooks of a build session and by nothing else.
 
-When the plan allows it: in the repository's **Settings**, under **Rules**, then **Rulesets**, create a branch ruleset with:
+The ruleset is in the repository's **Settings**, under **Rules**, then **Rulesets**. These are its settings, and what to choose if it ever has to be made again:
 
 - Enforcement status: **Active**
 - Bypass list: nobody
@@ -137,7 +137,9 @@ It is a ruleset and not classic branch protection because anyone who can read th
 pnpm protection
 ```
 
-It asks GitHub and reports each of the four rules as on or off. It ends with code 0 when all four are on, 1 when not, and 2 when GitHub could not be asked.
+It asks GitHub and reports each of the four rules as on or off. It ends with code 0 when all four are on, 1 when not, and 2 when GitHub could not be asked. A rule counts only while the ruleset is active: GitHub leaves out the rules of one that is not. The script does not see the bypass list, which GitHub shows only to someone who may change the ruleset, so look at that one yourself.
+
+The ruleset on GitHub also has **Restrict creations** switched on. It changes nothing while `main` exists, and the script does not ask for it.
 
 ## If something goes wrong
 

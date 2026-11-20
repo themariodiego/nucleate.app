@@ -332,7 +332,11 @@ function hookAnswers(command: string): string {
   return `${answer.permissionDecision}: ${answer.permissionDecisionReason}`;
 }
 
-test('AC3: a change pushed straight to main is refused by the hook of every build session. GitHub itself refuses it only where main can be protected', async ({
+// The rules that each refuse one way of changing main with a push: a new commit, a commit put in
+// the place of another, and the branch taken away.
+const refusesAPush = ['pull_request', 'non_fast_forward', 'deletion'];
+
+test('AC3: a change pushed straight to main is refused, by GitHub’s rules and by the hook of a build session', async ({
   page,
 }) => {
   await openEvidencePage(page, 'A push straight to main');
@@ -341,26 +345,24 @@ test('AC3: a change pushed straight to main is refused by the hook of every buil
     const answer = await readGitHub('/rules/branches/main');
     const read = protectionOf(answer);
     expect(read.state, read.why).not.toBe('unknown');
+    // GitHub lists a rule here only while its ruleset is active.
     const rules = read.on.length > 0 ? read.on.join('\n') : 'No rule applies to main.';
     await show(page, 'GitHub answers', read.why ? `${answer.status}: ${read.why}` : rules);
     return read;
   });
 
-  if (protection.on.includes('pull_request')) {
-    await test.step('GitHub refuses it: main takes a change only through a pull request', async () => {
-      await caption(page, 'The rule “Require a pull request before merging” applies to main.');
-    });
-  } else {
-    await test.step('GitHub does not refuse it, and on this plan cannot: that part is not proven', async () => {
-      // The product owner chose to stay on the plan (answer A3). On a plan that does protect, this
-      // fails until protection is switched on: then the criterion can be met and is not.
-      expect(
-        protection.state,
-        'main can be protected and is not. README.md, “Protect main”, lists the steps.',
-      ).toBe('not offered');
-      await caption(page, 'On GitHub’s side nothing refuses a push to main today.');
-    });
-  }
+  await test.step('GitHub refuses it: a commit without a pull request, a force push and a deletion', async () => {
+    const rules = settings.filter(({ rule }) => refusesAPush.includes(rule));
+    const off = rules.filter(({ rule }) => !protection.on.includes(rule));
+    expect(
+      off.map(({ setting }) => setting),
+      `GitHub does not refuse every push straight to main: these settings are off. ` +
+        `${protection.why}\nREADME.md, “Protect main”, lists the steps.`,
+    ).toEqual([]);
+    const applying = rules.map(({ setting }) => setting).join('\n');
+    await show(page, 'So on main these settings are switched on', applying);
+    await caption(page, 'Main takes a change only through a pull request.');
+  });
 
   await test.step('In a build session the hook refuses a push to main, and lets a story branch through', async () => {
     const answers = ['git push origin main', 'git push origin HEAD:main'].map(hookAnswers);
