@@ -124,6 +124,20 @@ async function refusalsOn(page: Page): Promise<string[]> {
   return refused;
 }
 
+/**
+ * Whether the preview answers at its address as nucleate.app. A test of the preview asks this
+ * first and, where it does not, fails in one sentence instead of on whatever it tried next.
+ */
+async function expectThePreviewToAnswer(request: APIRequestContext) {
+  const health = await request.get(`${preview}/api/health`).catch(() => undefined);
+  const said = (health?.ok() ? await health.json().catch(() => undefined) : undefined) as
+    { app?: string } | undefined;
+  expect(
+    said?.app,
+    `${preview} does not answer as nucleate.app: nothing has deployed the preview there yet.`,
+  ).toBe('nucleate.app');
+}
+
 test('AC1: the epic’s pull request links to a preview of the app that holds demo data only', async ({
   page,
   request,
@@ -132,7 +146,12 @@ test('AC1: the epic’s pull request links to a preview of the app that holds de
   await openEvidencePage(page, 'The epic’s pull request and the preview');
   await test.step('The epic’s pull request on GitHub names the preview', async () => {
     // Soft: without the link the criterion is not met, and the preview is still worth showing.
-    expect.soft(await linesOfThePullRequest(preview), 'the pull request').toContain(preview);
+    expect
+      .soft(
+        await linesOfThePullRequest(preview),
+        `The epic’s pull request does not name ${preview} yet.`,
+      )
+      .toContain(preview);
   });
 
   await test.step('GitHub deployed it: the preview is what an epic branch last held', async () => {
@@ -144,6 +163,7 @@ test('AC1: the epic’s pull request links to a preview of the app that holds de
 
   const refused = await refusalsOn(page);
   await test.step('The preview answers there: the sign-in screen with the Nucleate logo', async () => {
+    await expectThePreviewToAnswer(request);
     await page.goto(preview);
     await expect(page.getByRole('heading', { name: 'Sign in to your chapter' })).toBeVisible();
     // The logo is a picture carried in the page. The page's headers must let it be drawn.
@@ -239,6 +259,7 @@ test('The preview keeps shut what must be shut, and says so in its headers', asy
   };
 
   await test.step('Without the seed token nothing resets, and nothing lists what it holds', async () => {
+    await expectThePreviewToAnswer(request);
     const guessed = { Authorization: `Bearer ${'0'.repeat(64)}` };
     expect((await ask('POST', '/api/demo/reset')).status()).toBe(401);
     expect((await ask('POST', '/api/demo/reset', guessed)).status()).toBe(401);
@@ -281,7 +302,12 @@ test('AC2: each story’s evidence videos can be watched on a phone from a link 
 }, testInfo) => {
   await openEvidencePage(page, 'The epic’s pull request and the evidence gallery');
   await test.step('The epic’s pull request on GitHub names the gallery', async () => {
-    expect.soft(await linesOfThePullRequest(gallery), 'the pull request').toContain(gallery);
+    expect
+      .soft(
+        await linesOfThePullRequest(gallery),
+        `The epic’s pull request does not name ${gallery} yet.`,
+      )
+      .toContain(gallery);
   });
   const refused = await refusalsOn(page);
 

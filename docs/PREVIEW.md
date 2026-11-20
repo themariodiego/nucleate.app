@@ -13,7 +13,7 @@ Both hold demo data and recordings of it, and nothing real. Both ask search engi
 
 A build session cannot deploy the app. Cloudflare takes a Worker's pages in two steps, and the second must carry a short-lived token of Cloudflare's own in the place where a session's proxy writes the account's token. So the product owner chose that GitHub deploys (answer A9 in `docs/handoff/questions.md`).
 
-The workflow is named **Preview**. It runs when a branch named `epic/…` is pushed, and when a person starts it by hand. It installs what the lockfile names, and runs `pnpm deploy:preview`, which builds for the preview, refuses a build that is not the preview's own or that carries a secret, brings the preview's directory up to date, deploys, and loads the demo data afresh. When it is green, the preview shows that branch. The epic's pull request then shows the deployment, with a button to open it.
+The workflow is named **Preview**. It runs when a branch named `epic/…` is pushed, and when a person starts it by hand. It installs what the lockfile names, and runs `pnpm deploy:preview`, which builds for the preview, refuses a build that is not the preview's own or that carries a secret, brings the preview's directory up to date, deploys, and loads the demo data afresh. When it is green, the preview shows that branch, and GitHub lists the deployment, with its address, on the epic's pull request.
 
 One deploy runs at a time. A push that arrives while one is under way waits, and of several waiting only the newest is kept.
 
