@@ -4,6 +4,7 @@ import { refusalToDeployToPreview } from './builds.mjs';
 /** What a build for the preview writes down about itself. */
 const forPreview = {
   name: 'nucleate-app-preview',
+  account_id: 'e38e3f368f8ecc7f86e754703d5d1c44',
   targetEnvironment: 'preview',
   vars: { ENVIRONMENT: 'preview' },
   routes: [{ pattern: 'dk.nucleate.app', custom_domain: true }],
@@ -24,6 +25,7 @@ test.each([
   ['that calls itself local', { ...forPreview, vars: { ENVIRONMENT: 'local' } }, '"local"'],
   ['that says no environment', { ...forPreview, vars: {} }, 'undefined'],
   ['with another Worker’s name', { ...forPreview, name: 'nucleate-app' }, '"nucleate-app"'],
+  ['for another account', { ...forPreview, account_id: 'local-only-never-deployed' }, 'account'],
   ['with no address', { ...forPreview, routes: [] }, 'no address of its own'],
   [
     'with a second address',

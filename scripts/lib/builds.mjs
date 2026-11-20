@@ -4,7 +4,7 @@ import { createServer } from 'node:net';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { appAnswers } from './dev-server.mjs';
-import { preview } from './published.mjs';
+import { account, preview } from './published.mjs';
 
 const web = new URL('../../apps/web/', import.meta.url);
 /** Where a build of the app is written: the web app's files in `client`, the Worker in `nucleate_app`. */
@@ -95,6 +95,7 @@ export function builtFiles() {
 /**
  * @typedef {object} BuiltConfig the parts of a built Worker's configuration that say where it would go
  * @property {string} [name]
+ * @property {string} [account_id]
  * @property {string} [targetEnvironment] the Cloudflare environment the build was made for
  * @property {Record<string, unknown>} [vars]
  * @property {{ pattern: string }[]} [routes]
@@ -118,6 +119,7 @@ export function refusalToDeployToPreview(config) {
   if (vars.ENVIRONMENT !== 'preview')
     return `it says its environment is ${JSON.stringify(vars.ENVIRONMENT)}, not "preview"`;
   if (name !== 'nucleate-app-preview') return `its Worker is named "${name}"`;
+  if (config.account_id !== account) return `it names the account "${config.account_id}"`;
   if (addresses.length !== 1 || addresses[0] !== host || config.workers_dev !== false)
     return `it would answer at ${addresses.join(', ') || 'no address of its own'}${config.workers_dev === false ? '' : ' and at a workers.dev address'}, not at ${host} alone`;
   const notOwn = databases.find(({ database_name: database }) => !database.endsWith('-preview'));

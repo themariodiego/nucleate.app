@@ -7,6 +7,7 @@ import { copyWithDemoBoard } from '../scripts/lib/demo-board.mjs';
 import { gallery, preview } from '../scripts/lib/published.mjs';
 import { phone } from '../scripts/lib/screens.mjs';
 import { storyOf } from '../scripts/lib/stories.mjs';
+import { expectNoAccessibilityViolations } from './support/accessibility';
 import { caption, hold, openEvidencePage, run, show, test as base } from './support/evidence';
 import { misfits } from './support/measure';
 import { probe } from './support/video';
@@ -175,6 +176,37 @@ test('AC1: the epic’s pull request links to a preview of the app that holds de
     expect(refused).toEqual([]);
   });
 });
+
+// The same page as on the preview, in the app on this machine, where every run can reach it.
+test(
+  'The demo page: one press signs a visitor in as a demo person',
+  { tag: '@phone' },
+  async ({ page }) => {
+    await test.step('The sign-in screen leads to the demo page', async () => {
+      await page.goto('/');
+      await page.getByRole('link', { name: 'Try it with demo data' }).click();
+      await expect(page).toHaveURL('/demo');
+      await expect(page.getByRole('heading', { name: 'Try it with demo data' })).toBeVisible();
+    });
+
+    await test.step('It offers the ten people of the demo data, chapter by chapter', async () => {
+      for (const chapter of ['Alpha', 'Beta']) {
+        const people = page.getByRole('region', { name: chapter }).getByRole('button');
+        await expect(people).toHaveCount(5);
+      }
+      expect(await misfits(page)).toEqual([]);
+      await expectNoAccessibilityViolations(page);
+    });
+
+    await test.step('One press on a person, and their chapter’s home opens', async () => {
+      await page.getByRole('button', { name: 'Bodil Sample, lead' }).click();
+      await expect(page).toHaveURL('/beta/home');
+      await expect(
+        page.getByText('You are signed in as Bodil Sample, a lead of Beta.'),
+      ).toBeVisible();
+    });
+  },
+);
 
 test('The preview keeps shut what must be shut, and says so in its headers', async ({
   page,

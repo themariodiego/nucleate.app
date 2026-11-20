@@ -1,0 +1,141 @@
+/**
+ * The pages of the evidence gallery: an index of stories, and a page for each story that lists its
+ * acceptance criteria, each with the video that proves it. Plain pages with no script, written for
+ * a phone held upright, where the product owner watches them.
+ */
+
+/**
+ * @typedef {object} Criterion one acceptance criterion of a story, in the product owner's words
+ * @property {string} text
+ * @property {{ file: string, poster: string, test: string } | undefined} [video] the recording of
+ *   the test named for it, and a still picture to show before it plays. Paths are the story's own.
+ * @typedef {object} PublishedStory
+ * @property {string} key the work item, such as `NA-17`
+ * @property {string} number
+ * @property {string} title
+ * @property {Criterion[]} criteria
+ */
+
+/** @param {string} text */
+const escaped = (text) =>
+  text.replace(/[&<>"]/g, (sign) => `&${{ '&': 'amp', '<': 'lt', '>': 'gt', '"': 'quot' }[sign]};`);
+
+/** The folder of a story's page and videos in the gallery, and so its address there: `na-17`. */
+export const folderOf = (/** @type {string} */ key) => key.toLowerCase();
+
+/** @param {string} title @param {string} body */
+const page = (title, body) => `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>${escaped(title)}</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main>
+      <img class="logo" src="/logo.png" alt="Nucleate" width="727" height="101" />
+${body}
+    </main>
+  </body>
+</html>
+`;
+
+/** How many of a story's criteria have a video, said as the index says it. */
+const onVideo = (/** @type {Criterion[]} */ criteria) =>
+  `${criteria.filter(({ video }) => video).length} of ${criteria.length} criteria on video`;
+
+/**
+ * The gallery's first page: every published story, in the order of the backlog.
+ * @param {PublishedStory[]} stories
+ */
+export function indexPage(stories) {
+  const links = stories.map(
+    ({ key, number, title, criteria }) => `        <li>
+          <a class="card" href="/${folderOf(key)}/">
+            <span class="soft">${escaped(key)}</span>
+            <span class="title">${escaped(number)} ${escaped(title)}</span>
+            <span class="soft">${onVideo(criteria)}</span>
+          </a>
+        </li>`,
+  );
+  return page(
+    'Evidence · nucleate.app',
+    `      <h1>Evidence</h1>
+      <p class="soft">A video for each acceptance criterion of each story, recorded from the tests that prove it. Everything in them is demo data.</p>
+      <ul>
+${links.join('\n')}
+      </ul>`,
+  );
+}
+
+/**
+ * A story's page: its criteria in the story's order, each with its video, or a line that says
+ * there is none yet. A video plays in the page, with the browser's own controls.
+ * @param {PublishedStory} story
+ */
+export function storyPage({ key, number, title, criteria }) {
+  const items = criteria.map(({ text, video }, at) => {
+    const shown = video
+      ? `<video controls playsinline preload="none" poster="${escaped(video.poster)}" width="1280" height="720" aria-label="Video of criterion ${at + 1}">
+            <source src="${escaped(video.file)}" type="video/mp4" />
+          </video>`
+      : '<p class="soft">No video yet.</p>';
+    return `        <li class="card">
+          <p>${escaped(text)}</p>
+          ${shown}
+        </li>`;
+  });
+  return page(
+    `${key} · ${number} ${title}`,
+    `      <p><a href="/">All stories</a></p>
+      <h1><span class="soft">${escaped(key)}</span> ${escaped(number)} ${escaped(title)}</h1>
+      <ol>
+${items.join('\n')}
+      </ol>`,
+  );
+}
+
+// The look is the app's: the values are the tokens of docs/DESIGN.md, section 3, by their names.
+export const styles = `:root {
+  --canvas: #f9fafc;
+  --surface: #ffffff;
+  --ink: #000000;
+  --ink-soft: #5b616e;
+  --radius-card: 24px;
+  --radius-field: 16px;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.03), 0 24px 60px rgba(16, 24, 40, 0.06);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--canvas); color: var(--ink); font: 17px/1.2 Roobert, Arial, Helvetica, sans-serif; }
+main { display: grid; gap: 16px; max-width: 720px; margin: 0 auto; padding: 0 16px 96px; }
+/* The logotype brings its own clear space: its height on every side. */
+.logo { display: block; width: auto; height: 32px; margin: 32px auto; }
+h1 { margin: 0; font-size: 32px; font-weight: 400; line-height: 1.1; overflow-wrap: anywhere; }
+p { margin: 0; }
+.soft { color: var(--ink-soft); font-size: 15px; }
+h1 .soft { display: block; padding-bottom: 8px; }
+ul, ol { display: grid; gap: 16px; margin: 8px 0 0; padding: 0; list-style: none; }
+ol { counter-reset: criterion; }
+.card { display: grid; gap: 12px; padding: 20px; border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-card); }
+ol .card::before { counter-increment: criterion; content: 'Criterion ' counter(criterion); color: var(--ink-soft); font-size: 15px; }
+a { color: var(--ink); }
+a.card { text-decoration: none; }
+a .title { font-size: 20px; line-height: 1.1; }
+p > a { display: inline-flex; align-items: center; min-height: 44px; }
+a:focus-visible, video:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: var(--radius-field); background: var(--ink); }
+@media (min-width: 480px) {
+  :root { --radius-card: 32px; }
+  .card { padding: 32px; }
+}
+`;
+
+/** The headers of every page and file of the gallery: nothing but its own files, and not to be indexed. */
+export const headers = `/*
+  X-Robots-Tag: noindex, nofollow
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+`;
