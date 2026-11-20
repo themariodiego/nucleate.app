@@ -47,14 +47,23 @@ Under each epic's heading the page says first, in bold, which of its stories wai
 Commit `docs/tracker/board.json` and `docs/tracker/board.md` together with the work they describe.
 
 ## Acceptance from GitHub
-`.github/workflows/acceptance.yml` runs `scripts/acceptance.mjs` when the product owner merges an epic's pull request, and when he comments `send back NA-<number>: <reason>` on one. The script acts for a person, so it runs on GitHub only. Anywhere else it works only on a demo board whose `origin` is a folder of the same machine, which is what its tests and the workflow's rehearsal make; in a checkout of the real repository it refuses.
+**After you merge an epic's pull request, two presses are left.** GitHub answers on the pull request you merged with a comment that has a link.
+
+1. Press the link, **Open its pull request**, and then **Create pull request**.
+2. When its check is green, press **Merge pull request**.
+
+From then on the board on `main` says Done. Until both are pressed it still shows the stories as waiting, and nothing merges by itself. The same two presses follow a story that is returned after its epic was merged.
+
+That is all the product owner does. The rest of this section is for whoever builds or repairs this: how it works, and what to press in the less usual cases.
+
+**How it works.** `.github/workflows/acceptance.yml` runs `scripts/acceptance.mjs` when the product owner merges an epic's pull request, and when he comments `send back NA-<number>: <reason>` on one. The script acts for a person, so it runs on GitHub only. Anywhere else it works only on a demo board whose `origin` is a folder of the same machine, which is what its tests and the workflow's rehearsal make; in a checkout of the real repository it refuses.
 
 **A merge accepts.** Every story of the epic that waits for acceptance moves to Done under the name of whoever merged. `main` takes nothing but a pull request that a person opens (answers A10 and A11 in `docs/handoff/questions.md`), so the job does not push to `main`, opens no pull request and merges nothing:
 
 1. It takes the newest `main`, changes the board there with the board's own commands, and writes one commit that holds `docs/tracker/` alone to a branch of its own, `accept/epic-<number>`.
-2. It says what it did in a comment on the pull request that was merged, and in the run's summary: which stories, under whose name, on which branch, and a link.
-3. The product owner presses the link, which opens GitHub's "Open a pull request" page for that branch with the title and text filled in, and presses **Create pull request**. A pull request that a person opens starts the checks.
-4. When the check is green he presses **Merge pull request**. From then on the board on `main` says Done.
+2. It says in a comment on the pull request that was merged, and in the run's summary, that two presses are left, with the link, and then which stories it marked, under whose name and on which branch.
+
+The link opens GitHub's "Open a pull request" page for that branch with the title and text filled in. A pull request that a person opens starts the checks, which is why the first press is a person's.
 
 It accepts from one branch only: the epic's own, in this repository, whose name is `epic/<number>-<the epic's title in small letters and dashes>`, as the epic's heading links in `docs/epics/`. A pull request from `epic/1-anything-else` fails the run and accepts nothing. A test fails on an epic branch of any other name, so that nobody finds this out at the merge.
 
