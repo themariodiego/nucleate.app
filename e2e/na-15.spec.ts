@@ -364,6 +364,19 @@ test('While the app asks who is signed in, it shows the logo, and nothing moves 
     await expect(waiting).toBeHidden();
     await expect(page.getByLabel('Email')).toBeEditable();
   });
+
+  await test.step('The empty card has no field to reach: Enter in the field, once it is there, is answered', async () => {
+    const held = await holdBack(page, session);
+    await page.goto('/');
+    await expect(waiting).toBeVisible();
+    // Reaching for the field waits until there is one. A field that is there unseen would take
+    // the keyboard to nowhere, and the press after it would be lost (story 1.2's short window).
+    const reached = page.getByLabel('Email').focus();
+    await held.answer();
+    await reached;
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('status').getByText('Nothing was sent.')).toBeVisible();
+  });
 });
 
 test('pnpm look saves a picture of a screen at phone and at desktop size, signed in as a demo person', async ({
