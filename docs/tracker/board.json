@@ -841,12 +841,12 @@
       "story": "1.5",
       "title": "Watch the evidence and accept from my phone",
       "parent": "NA-1",
-      "status": "In QA",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-1-stories.md#story-15-watch-the-evidence-and-accept-from-my-phone",
       "criteria": 5,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-20T20:20",
-      "updates": 17,
+      "updated": "2026-11-20T20:41",
+      "updates": 24,
       "comments": [
         {
           "at": "2026-11-20T09:21",
@@ -949,8 +949,101 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In QA. Third review: approved by both reviewers, no must-fix. The must-fix of the second review is fixed: each failure toast of the demo page shows whole at 320 to 430 wide. All eight items of the take list are done, each with its test. The orchestrator ran typecheck, lint, 333 unit tests, the whole-product check and the browser suite (47 of 47) green on e30fa78. Should-fix, carried: a real run of the acceptance job should count only when its name is the run own actor (before criteria 4 and 5 are recorded again); the toast \"Not in the demo data. Reload.\" is two fragments. Order for this story: it is merged into the epic branch before QA, because only that push deploys the preview that criterion 1 needs. Criteria 4 and 5 are judged as answer A14 says: shown on a demo board, named as not proven before the merge of Epic 1, not marked passed, and that does not return the story."
+        },
+        {
+          "at": "2026-11-20T20:40",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — PR links to a demo-data preview: the recording could not reach dk.nucleate.app from this machine (not proven): fail",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "fail",
+              "label": "PR links to a demo-data preview: the recording could not reach dk.nucleate.app from this machine (not proven)",
+              "path": "evidence/NA-17/ac1.webm",
+              "bytes": 407259
+            }
+          ]
+        },
+        {
+          "at": "2026-11-20T20:40",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Evidence videos watchable on a phone from the PR link: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Evidence videos watchable on a phone from the PR link",
+              "path": "evidence/NA-17/ac2.webm",
+              "bytes": 740069
+            }
+          ]
+        },
+        {
+          "at": "2026-11-20T20:40",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Board page shows every story's status and evidence, and changes with a move: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Board page shows every story's status and evidence, and changes with a move",
+              "path": "evidence/NA-17/ac3.webm",
+              "bytes": 456986
+            }
+          ]
+        },
+        {
+          "at": "2026-11-20T20:40",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — Merge marks stories Done: not proven before the merge of Epic 1 (answer A14): fail",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "fail",
+              "label": "Merge marks stories Done: not proven before the merge of Epic 1 (answer A14)",
+              "path": "evidence/NA-17/ac4.webm",
+              "bytes": 477294
+            }
+          ]
+        },
+        {
+          "at": "2026-11-20T20:40",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC5 — A returned comment returns a story: not proven before the merge of Epic 1 (answer A14): fail",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 5,
+              "result": "fail",
+              "label": "A returned comment returns a story: not proven before the merge of Epic 1 (answer A14)",
+              "path": "evidence/NA-17/ac5.webm",
+              "bytes": 558061
+            }
+          ]
+        },
+        {
+          "at": "2026-11-20T20:41",
+          "author": "AI QA",
+          "role": "QA",
+          "body": "QA of NA-17, three recordings of e2e/na-17.spec.ts (run 1 and 2 because AC1 broke on the network, run 3 the same as run 2). Each run: 7 of 10 tests passed (the 5 non-criterion tests, AC2, AC3), 3 failed (AC1, AC4, AC5). Results below are from the last run.\n\nAC1 FAIL. Video: test-results/na-17-AC1-the-epic’s-pull--28e1f-p-that-holds-demo-data-only-evidence/video.mp4. Error: \"https://dk.nucleate.app does not answer as nucleate.app: no deploy has put the preview there, or this machine cannot reach it.\" (e2e/na-17.spec.ts:227, step \"The preview answers at its address\"). Run 1 failed at a later step with page.goto net::ERR_TUNNEL_CONNECTION_FAILED at https://dk.nucleate.app/components. Meanwhile curl from this session answered 200 on /api/health ({\"app\":\"nucleate.app\"}), /demo and /components, five of five times. So the cause looks like the test's own route to the preview from this cloud session (proxy tunnel), not the preview, but that is not proven. The frames at 390 wide show the pull request's text with the preview line and the run link (Deploy the preview: success), then the local app's demo page: the preview itself is never opened on video, so the moment that proves the criterion is not on screen.\nAC2 PASS. mp4 64 s. On a phone-sized screen the live gallery lists the stories, NA-13..16 pages show each criterion with its video, a press on play plays an H.264 1280x720 MP4; readable for many seconds.\nAC3 PASS. mp4 25 s. The board page has a row per story with status (NA-13..16 In Acceptance with watch links, NA-17 In QA), every link answers 200, and a move on a demo board (NA-6 New to In Progress) changes its row.\nAC4 NOT PROVEN before the merge of Epic 1 (answer A14). Failed with exactly \"Only a rehearsal has run ... Run 8, a rehearsal started by a push on epic/1-foundations\". Video: .../na-17-AC4-merging-an-epic’-95f65-tance-to-Done-under-my-name-evidence/video.mp4 (23 s). It shows, on a demo board, NA-3 and NA-4 waiting, the step moving them to Done under the name demo-owner on branch accept/epic-1, and then the sentence. It does not show a real merge on GitHub.\nAC5 NOT PROVEN before the merge of Epic 1 (answer A14). Failed with exactly the same sentence (\"a comment on an epic’s pull request\"). Video: .../na-17-AC5-a-comment-send-b-40b5f--In-Progress-with-my-reason-evidence/video.mp4 (30 s). On a demo board it shows a non-command changing nothing, a comment without a reason failing, NA-3 returned to In Progress with the reason as its last comment, and NA-5 (not waiting) refused; then the sentence. No real comment on the real pull request.\n\nFrames: evidence/NA-17/frames/. Gallery (AC2 and AC3 published): https://nucleate-app-evidence.pages.dev/na-17/ (opens, 200).\nMoved back to In Progress only because of AC1, which is not recorded. AC4 and AC5 did not cause the return. To record again: pnpm seed, then pnpm e2e:evidence e2e/na-17.spec.ts (a machine whose browser reaches dk.nucleate.app)."
+        },
+        {
+          "at": "2026-11-20T20:41",
+          "author": "AI QA",
+          "role": "AI QA",
+          "body": "In QA -> In Progress. AC1 not recorded: the recording could not reach https://dk.nucleate.app (error: https://dk.nucleate.app does not answer as nucleate.app: no deploy has put the preview there, or this machine cannot reach it; run 1: net::ERR_TUNNEL_CONNECTION_FAILED at /components), so the preview is never opened on video. curl from the same session reaches it. To do: record AC1 again from a machine whose browser reaches the preview. AC4 and AC5 are not proven before the merge (A14) and are not the reason for this return."
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-17/"
     },
     {
       "key": "NA-18",
