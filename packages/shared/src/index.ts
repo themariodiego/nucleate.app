@@ -2,6 +2,10 @@ import { z } from 'zod';
 
 export { apiHeaders, notIndexed, pageHeaders } from './headers';
 
+// zod makes a faster parser by evaluating a string, where that is allowed, and finds out by trying.
+// The pages' content security policy does not allow it and reports every try, so zod is told not to.
+z.config({ jitless: true });
+
 /** The roles a person can hold in a chapter. */
 export const roles = ['lead', 'coordinator', 'member'] as const;
 

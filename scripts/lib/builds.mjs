@@ -1,7 +1,9 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync, rmSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { appAnswers } from './dev-server.mjs';
 import { preview } from './published.mjs';
 
 const web = new URL('../../apps/web/', import.meta.url);
@@ -25,6 +27,48 @@ export function build(cloudflareEnv) {
     encoding: 'utf8',
   });
   if (built.status !== 0) throw new Error(`The build failed.\n${built.stdout}${built.stderr}`);
+}
+
+/** @returns {Promise<number>} a port of this machine that nothing is listening on */
+const freePort = () =>
+  new Promise((resolve) => {
+    const probe = createServer().listen(0, () => {
+      const { port } = /** @type {import('node:net').AddressInfo} */ (probe.address());
+      probe.close(() => {
+        resolve(port);
+      });
+    });
+  });
+
+/**
+ * Serves the build that is there on an address of this machine, as Cloudflare would serve it: the
+ * Worker, the pages and the pages' headers. `stop` ends it.
+ * @param {string} [cloudflareEnv] the Cloudflare environment the build was made for
+ */
+export async function serveBuild(cloudflareEnv) {
+  const port = await freePort();
+  const origin = `http://localhost:${port}`;
+  const env = { ...process.env, ...(cloudflareEnv && { CLOUDFLARE_ENV: cloudflareEnv }) };
+  const child = spawn('pnpm', ['exec', 'vite', 'preview', '--port', String(port), '--strictPort'], {
+    cwd: fileURLToPath(web),
+    env,
+    detached: true, // its own process group, so that stop reaches the Workers runtime too
+    stdio: 'ignore',
+  });
+  const exited = new Promise((resolve) => child.once('exit', resolve));
+  const stop = async () => {
+    if (child.pid && child.exitCode === null) process.kill(-child.pid);
+    await exited;
+  };
+  const deadline = Date.now() + 60_000;
+  while (!(await appAnswers(origin))) {
+    if (child.exitCode !== null || Date.now() > deadline) {
+      await stop();
+      throw new Error(`The build did not come up at ${origin}.`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  return { origin, stop };
 }
 
 /**
