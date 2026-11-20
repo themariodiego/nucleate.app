@@ -28,7 +28,7 @@ Prepared 19 November 2026 for Mario Alzamora Fernández, Nucleate Denmark.
    unzip ~/Downloads/nucleate-app-build-kit.zip -d .
    git add -A && git commit -m "Add the build kit" && git push -u origin main
    ```
-3. **Protect `main`** in the repository's settings: require a pull request, require status checks once they exist, and do not allow force pushes. This is what makes "only you accept" true on GitHub's side.
+3. **Protect `main`** in the repository's settings: require a pull request, require status checks once they exist, and do not allow force pushes. This is what makes "only you accept" true on GitHub's side. The settings are listed under "Protect `main`" below.
 4. **Check your tools:** Node 22 or newer, pnpm 10 or newer, the GitHub CLI signed in (`gh auth status`), and Claude Code up to date.
 5. **Start the session** from the repository's top folder:
    ```sh
@@ -113,6 +113,30 @@ scripts/board.mjs        the board
 - edit the hooks or the settings themselves
 
 Every shell command is logged to `.claude/logs/bash.log`.
+
+## Protect `main`
+
+The hooks hold for sessions started in this repository. Protection on GitHub holds for everybody: with it, a change pushed straight to `main` is refused, and a pull request can be merged only when its checks have passed.
+
+GitHub protects a private repository only on a paid plan, which for a personal account is GitHub Pro. On the Free plan the settings below cannot be switched on. Until they are, a push to `main` is refused by the hooks of a build session and by nothing else.
+
+When the plan allows it: in the repository's **Settings**, under **Rules**, then **Rulesets**, create a branch ruleset with:
+
+- Enforcement status: **Active**
+- Bypass list: nobody
+- Target branches: **Include default branch**
+- **Restrict deletions**
+- **Require a pull request before merging**, with 0 required approvals. You are the only person here, and nobody can approve a pull request of their own
+- **Require status checks to pass**, with the check `Checks`. That is the job of `.github/workflows/checks.yml`, which runs lint, types, the unit and worker tests, the database check, the backlog check and the browser tests on every pull request
+- **Block force pushes**
+
+It is a ruleset and not classic branch protection because anyone who can read the repository can read which rules apply to a branch, so a script can say whether they are on:
+
+```sh
+pnpm protection
+```
+
+It asks GitHub and reports each of the four rules as on or off. It ends with code 0 when all four are on, 1 when not, and 2 when GitHub could not be asked.
 
 ## If something goes wrong
 

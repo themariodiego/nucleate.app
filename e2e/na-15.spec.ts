@@ -422,9 +422,9 @@ test('An evidence page is a page of its own: what the screen before it had under
   await expect(page.getByRole('heading', { name: 'An evidence page, opened' })).toBeVisible();
 });
 
-// The test under this one is run by the one after it, as a recording. In a fast run it proves
-// nothing: there the trace takes pictures too, the browser is already handing them over when a film
-// asks for them, and it refuses nothing.
+// The test under this one is run by the one after it, as a recording, and by no other run: it is
+// tagged `inner`. In a fast run it would prove nothing: there the trace takes pictures too, the
+// browser is already handing them over when a film asks for them, and it refuses nothing.
 const setOff = 'A page is filmed though it was on its way to another document when filming started';
 test(setOff, inner, async ({ browser }, testInfo) => {
   // The browser refuses to start handing over pictures of a page that is between two documents,
@@ -464,9 +464,9 @@ test('A recording films a page that was between two documents when filming start
   ]);
 });
 
-// The three tests under this are filmed by the one after them, which reads their videos. They come
-// from a `test` with a fixture of its own, as a later story's spec will: the captions and the pace
-// have to come with it.
+// The three tests under this are filmed by the one after them, which reads their videos, and are
+// left out of every other run (`inner`). They come from a `test` with a fixture of its own, as a
+// later story's spec will: the captions and the pace have to come with it.
 const filmed = test.extend<{ signedOutIn: (width: number) => Promise<void> }>({
   signedOutIn: async ({ page }, use) => {
     await use(async (width) => {

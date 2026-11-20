@@ -2,7 +2,13 @@
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
-import { appOrigin, exampleFile, readSettings, settingsFile } from './lib/local-settings.mjs';
+import {
+  appOrigin,
+  exampleFile,
+  readSettings,
+  settingsFile,
+  settingsToWrite,
+} from './lib/local-settings.mjs';
 
 /** @param {string} title @param {string} [command] */
 function step(title, command = '') {
@@ -23,12 +29,10 @@ try {
   step('Installing packages', 'pnpm install');
 
   step('Writing local settings');
-  // Every name in the example file gets a value: the one already there, a fresh secret, or the default.
-  const existing = readSettings();
-  const lines = Object.entries(readSettings(exampleFile)).map(([name, fallback]) => {
-    const fresh = /_(SECRET|TOKEN)$/.test(name) ? randomBytes(32).toString('hex') : fallback;
-    return `${name}=${existing[name] ?? fresh ?? ''}`;
-  });
+  const settings = settingsToWrite(readSettings(exampleFile), readSettings(), () =>
+    randomBytes(32).toString('hex'),
+  );
+  const lines = Object.entries(settings).map(([name, value]) => `${name}=${value}`);
   writeFileSync(settingsFile, `# Written by pnpm app:setup. Never commit.\n${lines.join('\n')}\n`);
 
   step('Preparing the local directory database', 'pnpm --filter @nucleate/worker db:migrate');

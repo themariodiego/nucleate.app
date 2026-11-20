@@ -21,7 +21,9 @@
     "e2e": "playwright test --project=verify --project=phone",
     "e2e:evidence": "playwright test --project=evidence",
     "look": "node scripts/look.mjs",
-    "check": "node scripts/board.mjs check && pnpm build && node scripts/check-bundle.mjs && node scripts/check-local-only.mjs"
+    "db:check": "node scripts/check-migrations.mjs",
+    "protection": "node scripts/protection.mjs",
+    "check": "node scripts/board.mjs check && pnpm db:check && pnpm build && node scripts/check-bundle.mjs && node scripts/check-local-only.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",

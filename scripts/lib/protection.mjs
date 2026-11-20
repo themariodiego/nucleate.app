@@ -59,8 +59,15 @@ export function protectionOf(answer) {
   if (status === 403 && /upgrade to github/i.test(String(said))) {
     return { state: 'not offered', on: [], why: String(said) };
   }
-  return { state: 'unknown', on: [], why: refusal('the rules that apply to the branch', answer) };
+  return notKnown(refusal('the rules that apply to the branch', answer));
 }
+
+/**
+ * GitHub did not say, or could not be asked.
+ * @param {string} why
+ * @returns {Protection}
+ */
+export const notKnown = (why) => ({ state: 'unknown', on: [], why });
 
 /** The exit code of `pnpm protection`: 0 when all is on, 1 when not, 2 when GitHub did not say. */
 export const exitCodeOf = (/** @type {Protection} */ { state }) =>
