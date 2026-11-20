@@ -11,6 +11,8 @@ function Words() {
     <div className="grid gap-8">
       <h1 className="text-title sm:text-title-lg">{text.signIn.title}</h1>
       <p className="text-body-sm text-ink-soft">{text.signIn.notSwitchedOn}</p>
+      {/* Until sign-in links exist, the demo page is the way in. Not in a production build. */}
+      {__LOCAL_OR_PREVIEW__ && <DemoLink />}
     </div>
   );
 }
@@ -63,8 +65,6 @@ export function SignInScreen({ waiting = false }: { waiting?: boolean }) {
         <Words />
         <Field label={text.signIn.email} type="email" name="email" autoComplete="email" />
         <Button type="submit">{text.signIn.send}</Button>
-        {/* Until sign-in links exist, the demo page is the way in. Not in a production build. */}
-        {__LOCAL_OR_PREVIEW__ && <DemoLink />}
       </form>
     </Centred>
   );
