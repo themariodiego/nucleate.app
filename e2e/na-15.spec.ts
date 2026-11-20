@@ -73,16 +73,15 @@ test('AC1: pnpm e2e runs the smoke test quickly, and pnpm e2e:evidence plays it 
       return { video, title: recorded.title, steps: recorded.steps };
     });
 
-  await test.step('The video is 1280 by 720, and longer than the fast run by a rest on every step', async () => {
+  await test.step('The video is 1280 by 720, and long enough for a title card and a rest on every step', async () => {
     const { width, height, seconds } = await probe(played.video);
     expect({ width, height }).toEqual({ width: 1280, height: 720 });
     // Human pace is what a recording adds: three seconds or more of title card, and two or more on
-    // each step. A busy machine slows both runs alike, so they are compared by that difference,
-    // and not by how many times longer one is, or by a number of seconds the fast one must beat.
+    // each step. The video is held to that by itself, and the next step reads each rest from its
+    // frames. It is not compared with how long the fast run took: that is another run, and a busy
+    // machine slows the two by different amounts.
     const rests = 3 + 2 * played.steps.length;
-    expect(seconds - fast, 'Seconds the video is longer than the fast run took').toBeGreaterThan(
-      rests,
-    );
+    expect(seconds, 'Seconds of video').toBeGreaterThanOrEqual(rests);
     await show(
       page,
       'The video file, read with ffprobe',
