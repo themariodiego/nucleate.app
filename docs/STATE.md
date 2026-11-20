@@ -12,6 +12,7 @@ The orchestrator keeps this page true. It is the first thing a new session reads
 
 Things only a person can do. Newest first. Remove a line when it is done.
 
+- [ ] **Blocks story 1.4.** GitHub does not start the checks: "The job was not started because recent account payments have failed or your spending limit needs to be increased." Seen on 20 November 2026 on the first run of [themariodiego/nucleate.app#2](https://github.com/themariodiego/nucleate.app/pull/2). In GitHub: your picture, Settings, Billing and licensing. Either a payment failed, or the month's included Actions minutes are used up and the budget for Actions is zero. Until it is settled, criteria 1 and 2 of story 1.4 cannot be proven.
 - [ ] During story 1.6: add the preview connector in Claude and say what `who_am_i` answers. Steps: `docs/PLAN.md`, section 8, step 8.
 - [ ] When you have it: `Nucleate-brand-kit.zip` from the HQ shared drive into `brand/nucleate/`, through GitHub's "Upload files". Until then the app icon is the black rounded square from the design guide.
 - [ ] Ask HQ whether the Roobert licence covers a web app. Until then the app uses Arial, the brand's fallback.
