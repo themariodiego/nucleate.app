@@ -298,10 +298,8 @@ test('AC2: when a check fails its log can be opened, and for a browser test the 
     // The folder of a failed test lies at the top of the artifact. Deeper lie the runs that tests
     // started themselves, one of which fails on purpose in every run.
     const trace = files.find((file) => /^[^/]+\/trace\.zip$/.test(file)) ?? '';
-    const screenshot =
-      files.find(
-        (file) => file.startsWith(dirname(trace)) && /\/test-failed-\d+\.png$/.test(file),
-      ) ?? '';
+    const beside = `${dirname(trace)}/test-failed-`;
+    const screenshot = files.find((file) => file.startsWith(beside) && file.endsWith('.png')) ?? '';
     expect(trace, 'The trace of a failed test, in the artifact').not.toBe('');
     expect(screenshot, 'The screenshot of the same test, in the artifact').not.toBe('');
     await show(
@@ -388,8 +386,13 @@ test('AC4: the repository guide lists the protection settings for main, and a sc
       expect(section, 'The section “Protect main” of README.md').toContain(setting);
       if (check) expect(section, `The check that “${setting}” names`).toContain(`\`${check}\``);
     }
-    const listed = section.split('\n').filter((line) => line.startsWith('- '));
-    await show(page, 'README.md, “Protect main”', listed.join('\n'));
+    // Each point of the list up to its first full stop, without the marks of its formatting: the
+    // whole list is longer than a screen of the video.
+    const listed = section
+      .split('\n')
+      .filter((line) => line.startsWith('- '))
+      .map((line) => line.replace(/[*`]/g, '').replace(/\. .*$/, ''));
+    await show(page, 'README.md, “Protect main”, lists', listed.join('\n'));
   });
 
   await test.step('pnpm protection asks GitHub and reports each setting as on or off', async () => {
@@ -402,7 +405,8 @@ test('AC4: the repository guide lists the protection settings for main, and a sc
     expect(protection.state, protection.why).not.toBe('unknown');
     expect(output).toContain(report('main', protection));
     expect(exitCode, 'Exit code: 0 when all is on, 1 when not').toBe(exitCodeOf(protection));
-    const verdict = report('main', protection).trim().split('\n\n').at(-1) ?? '';
-    await show(page, 'Its last words', verdict);
+    // Its verdict ends the output above. Its lines for the settings have left the screen by then.
+    const lines = output.split('\n').filter((line) => /^ {2}(on |off) {2}/.test(line));
+    await show(page, 'Each setting, as it reported it', lines.join('\n'));
   });
 });
