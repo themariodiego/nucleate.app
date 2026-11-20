@@ -119,7 +119,11 @@ test('AC1: the components page shows buttons, cards, chips, inputs, big numbers,
 }) => {
   await test.step('Open the components page', async () => {
     await openWithClockStopped(page, componentsPage);
-    await expect(page.getByRole('heading', { level: 1, name: 'Components' })).toBeVisible();
+    // Broken on purpose, on a branch that is never merged: story 1.4 needs one real failed run of
+    // the browser tests, to open its log, its screenshot and its trace (NA-16, criterion 2).
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'A heading the components page does not have' }),
+    ).toBeVisible();
     // The product first, with the orb at the top, and the tokens it is made of after.
     const blocks = await page.getByRole('heading', { level: 2 }).allInnerTexts();
     expect(blocks).toEqual([
