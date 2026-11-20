@@ -102,19 +102,21 @@ export function openingLink({ repository, into, from, title, body }) {
 }
 
 /**
- * What the product owner is told when the board's change waits on a branch of its own: what it
- * holds, and the two presses that bring it to the main branch.
- * @param {{ wrote: string, link: string, into: string, on?: string | undefined }} followUp `on`
- *   is the branch of an acceptance that still waits, when this change was built on top of it
+ * What the product owner is told when the board's change waits on a branch of its own. It is read
+ * on a phone, and many stop at the bold first line: so that line says what is left to press, then
+ * come the two presses, and only then what was done and why it waits.
+ * @param {{ wrote: string, link: string, into: string, on?: string | undefined }} followUp `wrote`
+ *   is what was done, as `wroteLine` says it; `on` is the branch of an acceptance that still
+ *   waits, when this change was built on top of it
  */
 export const followUpWords = ({ wrote, link, into, on }) =>
   [
-    `**${wrote}**`,
-    '',
-    `\`${into}\` takes nothing but a pull request that you open, so the board’s change waits on that branch:`,
+    `**Two presses are left: the board’s change is not on \`${into}\` yet.**`,
     '',
     `1. [Open its pull request](${link}) and press **Create pull request**.`,
-    `2. When its check is green, press **Merge pull request**. From then on the board on \`${into}\` says so too.`,
+    '2. When its check is green, press **Merge pull request**.',
+    '',
+    `${wrote} After the second press the board on \`${into}\` says so too: \`${into}\` takes nothing but a pull request that you open.`,
     ...(on
       ? [
           '',

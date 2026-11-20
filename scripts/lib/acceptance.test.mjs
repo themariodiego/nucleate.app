@@ -195,8 +195,47 @@ test('the product owner is told what waits and given one link that opens its pul
   expect(link).toBe(
     'https://github.example/demo/nucleate.app/compare/main...accept/epic-1?quick_pull=1&title=Accept+the+stories+of+Epic+1&body=NA-3+%26+NA-4+are+Done.',
   );
-  const words = followUpWords({ wrote: 'Epic 1: NA-3 is Done.', link, into: 'main' });
-  expect(words.split('\n')[0]).toBe('**Epic 1: NA-3 is Done.**');
-  expect(words).toContain(`1. [Open its pull request](${link}) and press **Create pull request**.`);
-  expect(words).toContain('2. When its check is green, press **Merge pull request**.');
+  const wrote = 'Epic 1: NA-3 is Done under the name of demo-owner, on the branch accept/epic-1.';
+  const words = followUpWords({ wrote, link, into: 'main' });
+  // First what is left to press, then the two presses, then what was done and why it waits.
+  expect(words.split('\n')).toEqual([
+    '**Two presses are left: the board’s change is not on `main` yet.**',
+    '',
+    `1. [Open its pull request](${link}) and press **Create pull request**.`,
+    '2. When its check is green, press **Merge pull request**.',
+    '',
+    `${wrote} After the second press the board on \`main\` says so too: \`main\` takes nothing but a pull request that you open.`,
+  ]);
+});
+
+test('a reader who stops at the bold first line does not believe he is finished', () => {
+  const said = { link: 'https://github.example/demo/nucleate.app/compare/main...x', into: 'main' };
+  for (const wrote of [
+    wroteLine({ epic: 1, keys: ['NA-3', 'NA-4'] }, 'demo-owner', 'accept/epic-1'),
+    wroteLine({ key: 'NA-3' }, 'demo-owner', 'return/na-3'),
+  ]) {
+    const [first = '', ...rest] = followUpWords({ ...said, wrote }).split('\n');
+    // The one bold line of the words is the first, and it says what is left, not what is done.
+    expect(first).toMatch(/^\*\*Two presses are left: .* not on `main` yet\.\*\*$/);
+    expect(first).not.toMatch(/\bDone\b|is back In Progress/);
+    expect(rest.filter((line) => line.startsWith('**'))).toEqual([]);
+    // What was done comes after the two presses.
+    expect(rest.findIndex((line) => line.startsWith(wrote))).toBeGreaterThan(
+      rest.findIndex((line) => line.startsWith('2. ')),
+    );
+  }
+});
+
+test('a return that is built on an acceptance that still waits says so last', () => {
+  const words = followUpWords({
+    wrote: wroteLine({ key: 'NA-3' }, 'demo-owner', 'return/na-3'),
+    link: 'https://github.example/demo/nucleate.app/compare/main...return/na-3',
+    into: 'main',
+    on: 'accept/epic-1',
+  });
+
+  expect(words.split('\n').slice(-2)).toEqual([
+    '',
+    'It is built on the branch accept/epic-1, which still waits: this one pull request brings both.',
+  ]);
 });

@@ -156,10 +156,15 @@ describe('a merge of an epic’s pull request', () => {
     const wrote =
       'Epic 1: NA-3 and NA-4 are Done under the name of demo-owner, on the branch accept/epic-1.';
     expect(ran.stdout).toContain(wrote);
-    expect(told()).toContain(`**${wrote}**`);
-    expect(told()).toContain(
-      `[Open its pull request](${repository}/compare/main...accept/epic-1?quick_pull=1&title=Accept+the+stories+of+Epic+1&`,
+    // What is posted on the pull request starts with what is left to press, and what was done
+    // comes after the two presses: nobody who stops at the first line believes he is finished.
+    const [first, , one, two, , done] = told().split('\n');
+    expect(first).toBe('**Two presses are left: the board’s change is not on `main` yet.**');
+    expect(one).toContain(
+      `1. [Open its pull request](${repository}/compare/main...accept/epic-1?quick_pull=1&title=Accept+the+stories+of+Epic+1&`,
     );
+    expect(two).toBe('2. When its check is green, press **Merge pull request**.');
+    expect(done).toContain(wrote);
     // Off GitHub nothing is written as a note on a job.
     expect(ran.stdout).not.toContain('::notice');
   });
@@ -356,8 +361,11 @@ describe('a comment that returns a story', () => {
     expect(lastCommentOn('NA-3', 'return/na-3')?.body).toContain('The door sticks.');
     expect(tipOf('main')).toBe(main);
     expect(columns('epic/1-first-things')).toEqual(untouched);
+    expect(told().split('\n')[0]).toBe(
+      '**Two presses are left: the board’s change is not on `main` yet.**',
+    );
     expect(told()).toContain(
-      '**NA-3 is back In Progress, as demo-owner asked, on the branch return/na-3.**',
+      '\nNA-3 is back In Progress, as demo-owner asked, on the branch return/na-3. After the second press',
     );
     expect(told()).toContain(
       `${repository}/compare/main...return/na-3?quick_pull=1&title=Return+NA-3`,
