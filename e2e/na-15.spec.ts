@@ -2,7 +2,6 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { expect, type Page, type Route } from '@playwright/test';
-import type { JSONReport } from '@playwright/test/reporter';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { desktop, frame, phone } from '../scripts/lib/screens.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
@@ -16,6 +15,7 @@ import {
   type DemoPerson,
 } from './support/evidence';
 import { Film } from './support/film';
+import { inner, runTests } from './support/inner-run';
 import { misfits } from './support/measure';
 import { smoke } from './support/smoke';
 import { captionLettersOf, frameOf, probe, scenesOf } from './support/video';
@@ -25,30 +25,8 @@ const repository = join(import.meta.dirname, '..');
 // No test here leans on another, and two of them run the smoke test with the project's own commands.
 test.describe.configure({ mode: 'parallel', timeout: 120_000 });
 
-/**
- * Runs tests with one of the project's commands, as a builder would, and reads what the run wrote
- * down about them: one entry for each test on each size of screen it ran on.
- */
-async function runTests(
-  page: Page,
-  script: 'e2e' | 'e2e:evidence',
-  output: string,
-  ...which: string[]
-) {
-  const command = ['pnpm', script, ...which] as const;
-  // The run gets a folder of its own, or it would clear the results of the run this test is part of.
-  const { exitCode } = await run(page, command, { env: { E2E_OUTPUT: output } });
-  expect(exitCode, command.join(' ')).toBe(0);
-  const report = JSON.parse(await readFile(join(output, 'results.json'), 'utf8')) as JSONReport;
-  return report.suites
-    .flatMap((file) => file.specs)
-    .flatMap(({ title, tests }) => tests.map((test) => ({ title, ...test })))
-    .flatMap(({ title, projectName, results }) =>
-      results.slice(0, 1).map((result) => ({ title, project: projectName, ...result })),
-    );
-}
 const runSmoke = (page: Page, script: 'e2e' | 'e2e:evidence', output: string) =>
-  runTests(page, script, output, 'e2e/smoke.spec.ts');
+  runTests(page, script, output, ['e2e/smoke.spec.ts']);
 
 test('AC1: pnpm e2e runs the smoke test quickly, and pnpm e2e:evidence plays it at human pace into a 1280 by 720 video with a title card and a caption for each step', async ({
   page,
@@ -448,7 +426,7 @@ test('An evidence page is a page of its own: what the screen before it had under
 // nothing: there the trace takes pictures too, the browser is already handing them over when a film
 // asks for them, and it refuses nothing.
 const setOff = 'A page is filmed though it was on its way to another document when filming started';
-test(setOff, async ({ browser }, testInfo) => {
+test(setOff, inner, async ({ browser }, testInfo) => {
   // The browser refuses to start handing over pictures of a page that is between two documents,
   // and nobody is told: the film then never gets a picture, whatever the page goes on to show.
   // (The recording of criterion 3 opens an evidence page as its first act, and once had no video.)
@@ -480,7 +458,7 @@ test('A recording films a page that was between two documents when filming start
 }, testInfo) => {
   await openEvidencePage(page, 'Filming a page that is on its way to another document');
   const which = ['e2e/na-15.spec.ts', '--grep', setOff];
-  const tests = await runTests(page, 'e2e:evidence', testInfo.outputPath('set-off'), ...which);
+  const tests = await runTests(page, 'e2e:evidence', testInfo.outputPath('set-off'), which);
   expect(tests.map(({ title, project, status }) => ({ title, project, status }))).toEqual([
     { title: setOff, project: 'evidence', status: 'passed' },
   ]);
@@ -499,7 +477,7 @@ const filmed = test.extend<{ signedOutIn: (width: number) => Promise<void> }>({
   },
 });
 const twoWindows = 'The sign-in screen in a narrow window and in a wide one';
-filmed(twoWindows, async ({ signedOutIn }, testInfo) => {
+filmed(twoWindows, inner, async ({ signedOutIn }, testInfo) => {
   const time = testInfo.timeout;
   for (const width of [360, 1280]) {
     await filmed.step(`Signed out, in a window ${width} pixels wide`, () => signedOutIn(width));
@@ -508,7 +486,7 @@ filmed(twoWindows, async ({ signedOutIn }, testInfo) => {
   testInfo.annotations.push({ type: 'time added', description: `${testInfo.timeout - time}` });
 });
 const noStep = 'The sign-in screen, in a test with no step';
-filmed(noStep, async ({ page, signedOutIn }) => {
+filmed(noStep, inner, async ({ page, signedOutIn }) => {
   await signedOutIn(1280);
   // A picture of something taller than the window, as a test that reads colours takes. The browser
   // makes the window taller for the moment it takes, and a film must not show that moment.
@@ -516,7 +494,7 @@ filmed(noStep, async ({ page, signedOutIn }) => {
   await page.getByRole('main').screenshot();
 });
 const pageInStep = 'A caption of three words, and an evidence page opened inside a step';
-filmed(pageInStep, async ({ page, signedOutIn }) => {
+filmed(pageInStep, inner, async ({ page, signedOutIn }) => {
   await signedOutIn(1280);
   await caption(page, 'Three words only.');
   // Opening an evidence page writes the whole document anew. The step's caption must outlive that.
@@ -534,7 +512,7 @@ test('A caption is as tall in the video of a narrow window as of a wide one, tal
     await test.step('pnpm e2e:evidence films three tests: two windows, no step, and an evidence page opened inside a step', async () => {
       const titles = [twoWindows, noStep, pageInStep];
       const which = ['e2e/na-15.spec.ts', '--grep', titles.join('|')];
-      const tests = await runTests(page, 'e2e:evidence', testInfo.outputPath('filmed'), ...which);
+      const tests = await runTests(page, 'e2e:evidence', testInfo.outputPath('filmed'), which);
       expect(tests.map(({ title, project, status }) => ({ title, project, status }))).toEqual(
         titles.map((title) => ({ title, project: 'evidence', status: 'passed' })),
       );
