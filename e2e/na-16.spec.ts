@@ -25,7 +25,7 @@ import {
 } from '../scripts/lib/failed-run.mjs';
 import { FileStoreNotReached, readGitHub, refusal } from '../scripts/lib/github.mjs';
 import { exitCodeOf, protectionOf, report, settings } from '../scripts/lib/protection.mjs';
-import { caption, hold, openEvidencePage, run, show, showPicture, test } from './support/evidence';
+import { caption, openEvidencePage, run, show, showPicture, test } from './support/evidence';
 import { inner, runTests } from './support/inner-run';
 
 const exec = promisify(execFile);
@@ -262,7 +262,6 @@ test('AC2: when a check fails its log can be opened, and for a browser test the 
     await test.step('What that shows of GitHub, and what it does not', async () => {
       const verdict = verdictOn(found, Boolean(thisRun));
       await show(page, 'On GitHub', verdict.said);
-      await hold(page); // several sentences: twice the time of a line
       tell(`AC2 on GitHub: ${verdict.said}`);
       if (verdict.fails) throw new Error(verdict.fails);
     });
