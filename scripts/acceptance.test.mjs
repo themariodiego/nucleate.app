@@ -1,12 +1,16 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { chmodSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { demoCheckout } from './lib/demo-board.mjs';
 
 // The demo board: of Epic 1, NA-3 and NA-4 wait for acceptance, NA-5 is in QA and NA-6 is new.
 // NA-7 waits too, and belongs to Epic 2. It lies in a checkout whose `origin` is a stand-in for
 // GitHub in a folder of this machine, with the branch `main` and the branches of both epics.
+// Each test starts git and Node some dozens of times, and one waits two seconds between two
+// pushes. On a machine with two busy processors that is seconds, not the five a test gets.
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
+
 /** @type {ReturnType<typeof demoCheckout>} */
 let demo;
 beforeEach(() => {
