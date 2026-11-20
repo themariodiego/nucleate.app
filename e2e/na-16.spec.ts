@@ -261,6 +261,27 @@ function traceAndScreenshot(paths: string[], top = '') {
   return { trace, screenshot };
 }
 
+/** How the second test says, in a run's output, that it opened the artifact of a failed run. */
+const openedSays = ({ run_number }: Run) =>
+  `AC2 opened on GitHub the log of run ${run_number} and its artifact, which holds `;
+
+/**
+ * The newest passed run on GitHub in which the second test opened the artifact of this failed run,
+ * with what its log says the artifact holds. Nothing, when none of the last three has yet.
+ */
+async function openedInARun(failedRun: Run) {
+  const says = openedSays(failedRun);
+  for (const run of (await runsOfTheChecks('status=success')).slice(0, 3)) {
+    for (const job of await jobsOf(run)) {
+      const what = `the log of run ${run.run_number}`;
+      const log = await fromGitHub<string>(what, `/actions/jobs/${job.id}/logs`);
+      const [, holds] = log.split(says, 2);
+      if (holds) return { run, job, holds: holds.split('\n', 1)[0]?.trim() ?? '' };
+    }
+  }
+  return undefined;
+}
+
 /** An address on GitHub without the name of the account, which no video shows. */
 const withoutAccount = (address: string) =>
   address.replace(/github\.com\/[^/]+\//, 'github.com/…/');
@@ -331,7 +352,7 @@ test('AC2: when a check fails its log can be opened, and for a browser test the 
     await show(page, 'The log names what the test left', `${left.screenshot}\n${left.trace}`);
   });
 
-  await test.step('Its artifact holds the screenshot and the trace of the failed test', async () => {
+  await test.step('Open its artifact, for the screenshot and the trace of the failed test', async () => {
     const run = `run ${failedRun.run_number}`;
     const size = `${Math.ceil(artifact.size_in_bytes / 1024)} KB`;
     const kept = `The artifact “${artifact.name}” of ${run}, ${size}, kept until ${artifact.expires_at.slice(0, 10)}`;
@@ -350,19 +371,25 @@ test('AC2: when a check fails its log can be opened, and for a browser test the 
         'The screenshot, from the artifact',
         await unzip('-p', zip, screenshot),
       );
-      tell(`AC2 opened on GitHub the log of ${run} and its artifact: ${trace}, ${screenshot}.`);
+      tell(`${openedSays(failedRun)}${trace} and ${screenshot}`);
     } catch (error) {
       // A builder's cloud session may reach GitHub and not the store GitHub keeps the file in. That
       // is no fault of the checks, and it is said where it is not missed. On GitHub's machine, in
       // every run of the workflow, nothing excuses it: there the file is opened or the test fails.
       if (thisRun || !(error instanceof FileStoreNotReached)) throw error;
       const notOpened = `this machine’s network does not reach ${error.store}, where GitHub keeps the file`;
-      await show(
-        page,
-        kept,
-        `Not opened here: ${notOpened}. In a run on GitHub, this test opens it and finds both files.`,
+      await show(page, kept, `Not opened here: ${notOpened}.`);
+      // What this machine cannot open, a run of the workflow has opened or will: read what it said.
+      const elsewhere = await openedInARun(failedRun);
+      const there = elsewhere
+        ? `Run ${elsewhere.run.run_number} on GitHub opened it, and its log says it holds`
+        : 'No run on GitHub has opened it yet. The next run of the checks does';
+      await show(page, there, elsewhere?.holds.replace(' and ', '\n') ?? 'Nothing to show today.');
+      if (elsewhere) await show(page, 'That log', withoutAccount(elsewhere.job.html_url));
+      tell(
+        `AC2 opened on GitHub the log of ${run}. It did not open its artifact: ${notOpened}. ` +
+          `${there}${elsewhere ? ` ${elsewhere.holds}` : ''}.`,
       );
-      tell(`AC2 opened on GitHub the log of ${run}. It did not open its artifact: ${notOpened}.`);
     } finally {
       // Left in the results folder, the file would be part of this run's own artifact.
       await rm(zip, { force: true });
@@ -402,7 +429,8 @@ test('AC3: a change pushed straight to main is refused, by GitHub’s rules and 
     expect(read.state, read.why).not.toBe('unknown');
     // GitHub lists a rule here only while its ruleset is active.
     const rules = read.on.length > 0 ? read.on.join('\n') : 'No rule applies to main.';
-    await show(page, 'GitHub answers', read.why ? `${answer.status}: ${read.why}` : rules);
+    const answers = read.why ? `${answer.status}: ${read.why}` : rules;
+    await show(page, 'GitHub answers with the rules that apply', answers);
     return read;
   });
 
