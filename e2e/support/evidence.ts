@@ -167,7 +167,7 @@ export const test = captioned(
 // ten lines. The room at its top is for a caption strip of three lines. The colours are the design
 // guide's canvas, surface, ink and the edge of a control.
 const style = `
-  body { margin: 208px 32px 32px; background: #F9FAFC; color: #000; font: 44px/1.2 Roobert, Arial, Helvetica, sans-serif; }
+  body { margin: 184px 32px 32px; background: #F9FAFC; color: #000; font: 44px/1.2 Roobert, Arial, Helvetica, sans-serif; }
   h1, h2 { margin: 0; font: inherit; overflow-wrap: anywhere; }
   h2 { margin: 48px 0 16px; }
   pre, img { box-sizing: border-box; border: 2px solid #878D9A; border-radius: 16px; background: #FFF; scroll-margin-bottom: 32px; }

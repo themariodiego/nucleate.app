@@ -45,7 +45,7 @@ export type Edge = 'top' | 'bottom';
 export function captionStrip(words: string, edge: Edge): string {
   return (
     `${page}<body style="margin:0;">` +
-    `<p style="${type}${blackWithWhite}position:fixed;${edge}:0;left:0;right:0;margin:0;padding:16px 32px;font-size:44px;line-height:1.2;">${escaped(words)}</p>`
+    `<p style="${type}${blackWithWhite}position:fixed;${edge}:0;left:0;right:0;margin:0;padding:12px 32px;font-size:44px;line-height:1.1;">${escaped(words)}</p>`
   );
 }
 
