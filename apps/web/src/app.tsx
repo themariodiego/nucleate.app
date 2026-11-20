@@ -14,11 +14,11 @@ function Start() {
   if (session.state === 'refused' && session.refusal === 'failed') {
     return <CouldNotLoad retry={session.retry} />;
   }
-  // Nothing stands in for the moment the answer takes, or the way to the chapter: the canvas alone.
-  if (session.state === 'loading' || chapter) return null;
-  // Signed out. A signed-in person who is in no chapter would land here too: nobody can be that
-  // before invitations exist (Epic 2), and the story that makes it possible gives it a screen.
-  return <SignInScreen />;
+  // Signed out, the sign-in screen. While the answer is on its way, and on the way to the chapter,
+  // it waits: the logo and an empty card. A signed-in person who is in no chapter would get the
+  // sign-in screen too: nobody can be that before invitations exist (Epic 2), and the story that
+  // makes it possible gives it a screen.
+  return <SignInScreen waiting={session.state === 'loading' || Boolean(chapter)} />;
 }
 
 /** What an address shows: `/<chapter>/home` is that chapter's home, and everything else is the way in. */

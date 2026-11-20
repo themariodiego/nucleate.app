@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, type Route } from '@playwright/test';
 import type { JSONReport } from '@playwright/test/reporter';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { desktop, frame, phone } from '../scripts/lib/screens.mjs';
@@ -216,40 +216,140 @@ test(
   smoke,
 );
 
-test('The home screen fits a phone and a desktop, passes the accessibility check, and says so when it cannot load', async ({
+// The four widths the standards name, each with the height of a screen that wide.
+const windows = [
+  { width: 360, height: 800 },
+  phone.viewport,
+  { width: 768, height: 1024 },
+  desktop.viewport,
+];
+
+/** Where the logo and the card stand in the window: what must not move when an answer arrives. */
+const placed = (page: Page) =>
+  Promise.all(
+    [
+      page.getByRole('img', { name: 'Nucleate' }),
+      page.getByRole('main').locator('> :last-child'),
+    ].map((part) => part.boundingBox()),
+  );
+
+/**
+ * Keeps the answers to a request back, so that a screen stays as it is while it waits. `answer`
+ * lets them through and `fail` loses them, as a dropped connection would.
+ */
+async function holdBack(page: Page, path: string) {
+  const waiting: Route[] = [];
+  let holding = true;
+  await page.route(path, (route) => (holding ? void waiting.push(route) : route.continue()));
+  const end = async (each: (route: Route) => Promise<void>) => {
+    holding = false;
+    await Promise.all(waiting.map(each));
+    await page.unroute(path);
+  };
+  return {
+    answer: () => end((route) => route.continue()),
+    fail: () => end((route) => route.abort()),
+  };
+}
+
+test('The home screen fits a phone and a desktop, keeps its place while it loads, passes the accessibility check, and says so when it cannot load', async ({
   page,
   as,
 }) => {
   await as('beta.coordinator');
-  for (const { width, height } of [phone.viewport, desktop.viewport]) {
-    await test.step(`In a window of ${width} by ${height}`, async () => {
+  const me = '**/api/c/beta/me';
+  const signedInAs = page.getByText('You are signed in as Bjarke Sample, a coordinator of Beta.');
+  const waiting = page.locator('main[aria-busy="true"]');
+
+  for (const { width, height } of windows) {
+    await test.step(`In a window ${width} pixels wide the home screen fits, and stands where its skeleton stood`, async () => {
       await page.setViewportSize({ width, height });
+      const answers = await holdBack(page, me);
       await page.goto('/beta/home');
-      await expect(
-        page.getByText('You are signed in as Bjarke Sample, a coordinator of Beta.'),
-      ).toBeVisible();
+      await expect(waiting).toBeVisible();
+      const skeleton = await placed(page);
+      await answers.answer();
+      await expect(signedInAs).toBeVisible();
+      expect(
+        await placed(page),
+        'The logo and the card, against where the skeleton had them',
+      ).toEqual(skeleton);
       expect(await misfits(page), 'Nothing sticks out sideways or is cut off').toEqual([]);
       await expectNoAccessibilityViolations(page);
     });
   }
 
-  await test.step('While the answer is on its way the card keeps its place, and when none comes it offers another try', async () => {
-    const held: (() => Promise<void>)[] = [];
-    await page.route('**/api/c/beta/me', (route) => void held.push(() => route.abort()));
-    await page.reload();
-    await expect(page.getByRole('main')).toHaveAttribute('aria-busy', 'true');
-    for (const fail of held) await fail();
+  const answers =
+    await test.step('While the answer is on its way, the card shows the shape of what is coming', async () => {
+      const held = await holdBack(page, me);
+      await page.reload();
+      await expect(waiting).toBeVisible();
+      await expect(signedInAs).toBeHidden();
+      await expectNoAccessibilityViolations(page);
+      return held;
+    });
+
+  await test.step('When no answer comes, the screen says so and offers another try', async () => {
+    await answers.fail();
     await expect(page.getByText('This screen could not be loaded.')).toBeVisible();
+    await expect(waiting).toBeHidden();
     await expectNoAccessibilityViolations(page);
-    await page.unroute('**/api/c/beta/me');
+  });
+
+  await test.step('Try again asks once more, and the home screen is there', async () => {
     await page.getByRole('button', { name: 'Try again' }).click();
     await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible();
+    await expect(signedInAs).toBeVisible();
   });
 
   await test.step('The home screen of a chapter this person is not in is not there', async () => {
     await page.goto('/alpha/home');
     await expect(page.getByText('There is no chapter here for you.')).toBeVisible();
     await expect(page.getByText('Alpha')).toHaveCount(0);
+  });
+});
+
+test('While the app asks who is signed in, it shows the logo, and nothing moves when the answer comes', async ({
+  page,
+}) => {
+  const session = '**/api/session';
+  const waiting = page.locator('main[aria-busy="true"]');
+  const signIn = page.getByRole('heading', { name: 'Sign in to your chapter' });
+
+  await test.step('At 360, 390, 768 and 1440 pixels wide, the sign-in screen stands where the logo and the empty card stood', async () => {
+    for (const window of windows) {
+      await page.setViewportSize(window);
+      const answers = await holdBack(page, session);
+      await page.goto('/');
+      await expect(waiting).toBeVisible();
+      await expect(page.getByRole('img', { name: 'Nucleate' })).toBeVisible();
+      const before = await placed(page);
+      await answers.answer();
+      await expect(signIn).toBeVisible();
+      expect(await placed(page), `The logo and the card at ${window.width} pixels wide`).toEqual(
+        before,
+      );
+    }
+  });
+
+  const answers =
+    await test.step('While it is not known who is signed in: the logo, and a card with nothing in it yet', async () => {
+      await page.setViewportSize(frame);
+      const held = await holdBack(page, session);
+      await page.goto('/');
+      await expect(waiting).toBeVisible();
+      await expect(page.getByRole('img', { name: 'Nucleate' })).toBeVisible();
+      await expect(signIn).toBeHidden();
+      await expect(page.getByLabel('Email')).toBeHidden();
+      await expectNoAccessibilityViolations(page);
+      return held;
+    });
+
+  await test.step('Nobody is: the sign-in screen', async () => {
+    await answers.answer();
+    await expect(signIn).toBeVisible();
+    await expect(waiting).toBeHidden();
+    await expect(page.getByLabel('Email')).toBeEditable();
   });
 });
 

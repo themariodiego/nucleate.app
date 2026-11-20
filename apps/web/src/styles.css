@@ -134,6 +134,14 @@
   scale: 0.98;
 }
 
+/*
+ * Room for two lines of the type it is set on. A sentence that takes one line or two then takes the
+ * same room, and so does the skeleton that stands for it: nothing under it moves when it arrives.
+ */
+@utility min-h-two-lines {
+  min-height: 2lh;
+}
+
 @layer base {
   /* The canvas is the page itself: the first paint and the edge a phone shows on overscroll. */
   html {

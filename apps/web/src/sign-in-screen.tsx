@@ -4,19 +4,26 @@ import { Centred } from './ui/centred';
 import { Field } from './ui/field';
 import { useToast } from './ui/toast';
 
-/** Signing in arrives with story 2.1. Until then the form answers honestly and sends nothing. */
-export function SignInScreen() {
+/**
+ * Signing in arrives with story 2.1. Until then the form answers honestly and sends nothing.
+ *
+ * `waiting` is the moment before it is known whether anyone is signed in. The screen then holds its
+ * place without showing itself: the logo, and its card with nothing in it yet. So nothing moves
+ * when the answer comes, and nobody is shown a form that may not be theirs to fill in.
+ */
+export function SignInScreen({ waiting = false }: { waiting?: boolean }) {
   const showToast = useToast();
 
   return (
-    <Centred>
+    <Centred busy={waiting}>
       <form
         noValidate
+        inert={waiting}
         onSubmit={(event) => {
           event.preventDefault();
           showToast({ message: text.signIn.nothingSent });
         }}
-        className="grid gap-24"
+        className={`grid gap-24 ${waiting ? 'invisible' : ''}`}
       >
         <div className="grid gap-8">
           <h1 className="text-title sm:text-title-lg">{text.signIn.title}</h1>

@@ -11,7 +11,7 @@ function Notice({
   children,
   action,
 }: {
-  title: string;
+  title: ReactNode;
   children: ReactNode;
   action: ReactNode;
 }) {
@@ -23,6 +23,19 @@ function Notice({
       </div>
       {action}
     </div>
+  );
+}
+
+/**
+ * Words that are on their way, as a grey bar along each line they will take. The words are the
+ * screen's own, in their own type, so the bars take exactly their room. Nobody reads them here: they
+ * are invisible, and a skeleton is hidden from screen readers.
+ */
+function Bar({ children }: { children: string }) {
+  return (
+    <span className="rounded-field bg-line box-decoration-clone">
+      <span className="invisible">{children}</span>
+    </span>
   );
 }
 
@@ -74,14 +87,17 @@ export function HomeScreen({ chapter }: { chapter: string }) {
   if (me.state === 'loading' || signedOut) {
     return (
       <Centred busy>
-        {/* Shaped like what is coming, so that nothing jumps when it arrives. */}
-        <div aria-hidden className="grid gap-24">
-          <div className="grid gap-8">
-            <div className="h-32 w-1/3 rounded-field bg-line" />
-            <div className="h-24 rounded-field bg-line" />
-            <div className="h-16 w-2/3 rounded-field bg-line" />
-          </div>
-          <div className="h-control rounded-control bg-line" />
+        {/* The screen itself, with a bar for each line of its words: nothing moves when they arrive. */}
+        <div aria-hidden>
+          <Notice
+            title={<Bar>{text.home.title}</Bar>}
+            action={<div className="h-control rounded-control bg-line" />}
+          >
+            <p className="min-h-two-lines rounded-field bg-line text-body" />
+            <p className="text-body-sm">
+              <Bar>{text.home.toCome}</Bar>
+            </p>
+          </Notice>
         </div>
       </Centred>
     );
@@ -106,7 +122,8 @@ export function HomeScreen({ chapter }: { chapter: string }) {
   return (
     <Centred>
       <Notice title={text.home.title} action={<SignOut />}>
-        <p className="text-body">
+        {/* Two lines are kept for the sentence, which is how many most names give it on any screen. */}
+        <p className="min-h-two-lines text-body">
           {text.home.signedInAs(member.name, text.role[member.role], me.data.chapter.name)}
         </p>
         <p className="text-body-sm text-ink-soft">{text.home.toCome}</p>
