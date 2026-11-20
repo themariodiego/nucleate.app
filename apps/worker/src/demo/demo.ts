@@ -12,8 +12,11 @@ import { demoChapters } from './demo-data';
 
 /**
  * Wipes the directory and the demo chapters' stores, then loads Alpha and Beta again. Everything is
- * swapped in one step, and a demo person keeps their ids and their session, so a test that is
- * signed in while another resets the data notices nothing.
+ * swapped in one step, and a demo person keeps their ids.
+ *
+ * In the local app a demo person keeps their session too, so a test that is signed in while
+ * another resets the data notices nothing. Anywhere else, which is the preview, a reset ends every
+ * session: the demo door makes one for whoever asks, and none of them outlives a deploy.
  */
 export async function resetDemoData(env: Env, now: Date): Promise<void> {
   const directory = openDirectory(env);
@@ -21,11 +24,13 @@ export async function resetDemoData(env: Env, now: Date): Promise<void> {
     chapter.people.map(({ userId, email }) => ({ userId, email, chapterId: chapter.id })),
   );
   const demoUsers = people.map(({ userId }) => userId);
+  const sessionsToEnd =
+    env.ENVIRONMENT === 'local' ? notInArray(sessions.userId, demoUsers) : undefined;
   await directory.batch([
     // A batch is one transaction. Its foreign keys are checked at its end, so the sessions of demo
     // people can point at rows that are deleted and written again on the way.
     directory.run(sql`PRAGMA defer_foreign_keys = on`),
-    directory.delete(sessions).where(notInArray(sessions.userId, demoUsers)),
+    directory.delete(sessions).where(sessionsToEnd),
     directory.delete(memberships),
     directory.delete(users),
     directory.delete(chapters),

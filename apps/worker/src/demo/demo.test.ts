@@ -197,6 +197,38 @@ it('resets and signs in on the preview, and has no route there that reads', asyn
   expect(await statuses({ ...named('preview'), CHAPTER })).toEqual([404, 404, 204, 200, 204]);
 });
 
+/** Signs a browser in through the demo door of a running app, resets its data, and asks whether the browser is still signed in. */
+async function signedInAfterAReset(running: Env) {
+  const ask = (path: string, init?: RequestInit) =>
+    worker.fetch(new Request(`${origin}${path}`, init), running);
+  const reset = () => ask('/api/demo/reset', { method: 'POST', headers: seedToken });
+  await reset();
+  const opened = await ask('/api/demo/session/alpha.lead', { method: 'POST', headers: ownPage });
+  const [cookie = ''] = (opened.headers.get('Set-Cookie') ?? '').split(';');
+  expect((await ask('/api/session', { headers: { Cookie: cookie } })).status).toBe(200);
+  await reset();
+  const { results } = await env.DIRECTORY.prepare('SELECT * FROM sessions').all();
+  return {
+    status: (await ask('/api/session', { headers: { Cookie: cookie } })).status,
+    sessions: results.length,
+  };
+}
+
+it('ends every session when the preview is reset: nobody who went in before a deploy is still in after it', async () => {
+  // The demo door makes a session for whoever asks, so on the preview they do not pile up
+  // beyond one deploy. The local runtime has no jurisdictions: its own stores stand in.
+  const CHAPTER = { jurisdiction: () => env.CHAPTER } as unknown as Env['CHAPTER'];
+
+  expect(await signedInAfterAReset({ ...named('preview'), CHAPTER })).toEqual({
+    status: 401,
+    sessions: 0,
+  });
+});
+
+it('keeps a demo person signed in through a reset of the local app, which the tests share', async () => {
+  expect(await signedInAfterAReset(env)).toMatchObject({ status: 200 });
+});
+
 it.each(['', 'short', 'a'.repeat(31)])(
   'opens nothing that asks for the seed token while the token is %j',
   async (SEED_TOKEN) => {
