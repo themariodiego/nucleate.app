@@ -74,6 +74,20 @@ export function checkVideoTools(encoders, ffprobe) {
 }
 
 /**
+ * Story 1.4's browser test opens two zip files with the `unzip` command: the trace a failed test
+ * leaves, and the artifact a failed run keeps on GitHub.
+ * @param {boolean} found whether the `unzip` command exists
+ * @returns {Check}
+ */
+export function checkUnzip(found) {
+  return {
+    ok: found,
+    what: 'unzip, which opens the trace of a failed browser test',
+    fix: 'Install unzip: `apt install unzip` on Debian or Ubuntu. A Mac comes with it.',
+  };
+}
+
+/**
  * The report a person reads: one line per check, with the fix under anything missing.
  * @param {Check[]} checks
  */
