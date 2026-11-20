@@ -6,6 +6,7 @@ import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { desktop, frame, phone } from '../scripts/lib/screens.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import {
+  caption,
   openEvidencePage,
   run,
   show,
@@ -408,7 +409,7 @@ test('pnpm look saves a picture of a screen at phone and at desktop size, signed
   });
 });
 
-// The two tests under this are filmed by the one after them, which reads their videos. They come
+// The three tests under this are filmed by the one after them, which reads their videos. They come
 // from a `test` with a fixture of its own, as a later story's spec will: the captions and the pace
 // have to come with it.
 const filmed = test.extend<{ signedOutIn: (width: number) => Promise<void> }>({
@@ -434,6 +435,15 @@ filmed(noStep, async ({ page, signedOutIn }) => {
   await page.setViewportSize({ width: 1280, height: 360 });
   await page.getByRole('main').screenshot();
 });
+const pageInStep = 'A caption of three words, and an evidence page opened inside a step';
+filmed(pageInStep, async ({ page, signedOutIn }) => {
+  await signedOutIn(1280);
+  await caption(page, 'Three words only.');
+  // Opening an evidence page writes the whole document anew. The step's caption must outlive that.
+  await filmed.step('This step has started, and now opens an evidence page', () =>
+    openEvidencePage(page, 'A page opened by a step that had already started'),
+  );
+});
 
 test('A caption is as tall in the video of a narrow window as of a wide one, tall enough to read on a phone, and no video is without one', async ({
   page,
@@ -441,17 +451,18 @@ test('A caption is as tall in the video of a narrow window as of a wide one, tal
   await openEvidencePage(page, 'The captions of a video');
 
   const videos =
-    await test.step('pnpm e2e:evidence films two tests: one in two windows, 360 and 1280 pixels wide, and one with no step', async () => {
-      const which = ['e2e/na-15.spec.ts', '--grep', `${twoWindows}|${noStep}`];
+    await test.step('pnpm e2e:evidence films three tests: one in two windows, 360 and 1280 pixels wide, one with no step, and one that opens an evidence page inside a step', async () => {
+      const titles = [twoWindows, noStep, pageInStep];
+      const which = ['e2e/na-15.spec.ts', '--grep', titles.join('|')];
       const tests = await runTests(page, 'e2e:evidence', testInfo.outputPath('filmed'), ...which);
       expect(tests.map(({ title, project, status }) => ({ title, project, status }))).toEqual(
-        [twoWindows, noStep].map((title) => ({ title, project: 'evidence', status: 'passed' })),
+        titles.map((title) => ({ title, project: 'evidence', status: 'passed' })),
       );
-      const [windows, wordless] = tests.map(
+      const [windows, wordless, inStep] = tests.map(
         ({ attachments }) => attachments.find(({ name }) => name === 'video')?.path,
       );
-      if (!windows || !wordless) throw new Error('The run did not save two videos.');
-      return { windows, wordless };
+      if (!windows || !wordless || !inStep) throw new Error('The run did not save three videos.');
+      return { windows, wordless, inStep };
     });
   const video = videos.windows;
 
@@ -496,6 +507,26 @@ test('A caption is as tall in the video of a narrow window as of a wide one, tal
       page,
       `${from} seconds in: “${noStep}”`,
       await frameOf(videos.wordless, from),
+    );
+  });
+
+  await test.step('A caption of three words stays three seconds, and a step keeps its caption over an evidence page it opens itself', async () => {
+    const scenes = await scenesOf(videos.inStep);
+    expect(scenes.map(({ shows }) => shows)).toEqual(['title card', 'caption', 'caption']);
+    const [, threeWords, overPage] = scenes;
+    // Read four times a second, so three seconds are seen as eleven readings or more: 2.75 seconds.
+    expect(threeWords?.seconds, 'Seconds the caption of three words stays').toBeGreaterThanOrEqual(
+      2.75,
+    );
+    expect(
+      overPage?.seconds,
+      'Seconds the caption of the step stays, over the page the step opened',
+    ).toBeGreaterThanOrEqual(2);
+    const from = (overPage?.from ?? 0) + 1;
+    await showPicture(
+      page,
+      `${from} seconds in: the caption over the page`,
+      await frameOf(videos.inStep, from),
     );
   });
 
