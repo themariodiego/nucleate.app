@@ -845,8 +845,8 @@
       "source": "docs/stories/nucleate-app-epic-1-stories.md#story-15-watch-the-evidence-and-accept-from-my-phone",
       "criteria": 5,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-20T20:41",
-      "updates": 24,
+      "updated": "2026-11-20T20:45",
+      "updates": 25,
       "comments": [
         {
           "at": "2026-11-20T09:21",
@@ -1041,6 +1041,12 @@
           "author": "AI QA",
           "role": "AI QA",
           "body": "In QA -> In Progress. AC1 not recorded: the recording could not reach https://dk.nucleate.app (error: https://dk.nucleate.app does not answer as nucleate.app: no deploy has put the preview there, or this machine cannot reach it; run 1: net::ERR_TUNNEL_CONNECTION_FAILED at /components), so the preview is never opened on video. curl from the same session reaches it. To do: record AC1 again from a machine whose browser reaches the preview. AC4 and AC5 are not proven before the merge (A14) and are not the reason for this return."
+        },
+        {
+          "at": "2026-11-20T20:45",
+          "author": "Claude",
+          "role": "QA",
+          "body": "Needs a person. This is the story's third return, one more than the two a story is allowed, so the orchestrator stops and asks the product owner.\n\nWhat the orchestrator found after QA's return, by trying it:\n- The preview can be reached from this machine: Playwright's request context and a Chromium page each answered 200 twelve times running on /api/health, /demo and /components. QA's three failures at the first step and at \"tunnel connection failed\" were the network of that moment, not the story.\n- Recorded alone afterwards, criterion 1 goes through every step on the real preview (the sign-in screen, the ten demo people and nobody else, one press and the preview is open as a demo lead of Alpha, the door shut to anyone else) and fails at the last line of the last step, e2e/na-17.spec.ts:340: \"The pages' content security policy refused nothing\".\n- The cause is outside the commit: Cloudflare adds its Web Analytics script to every HTML page of a proxied address of the zone (automatic setup, on by default): `<script type=\"module\" src=\"https://static.cloudflareinsights.com/beacon.min.js/…\">` before `</body>`. The app's policy refuses it, as it should, and the test counts the refusal. The app works; the script never runs.\n- Cloudflare's documentation gives two ways to stop it (developers.cloudflare.com/web-analytics/get-started and /faq): the dashboard, Web Analytics, Manage site, Disable; or a page sent with `Cache-Control: public, no-transform`, which Cloudflare may not alter.\n\nTo do, once the product owner has chosen: either he switches the setting off and QA records again with no change to the code, or a builder makes the app send its pages so that nothing can be added to them, with a test, then review and QA."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-17/"
