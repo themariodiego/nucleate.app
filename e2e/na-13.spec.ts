@@ -51,6 +51,13 @@ test('AC1: after app:setup and dev on a fresh clone, the sign-in screen shows th
   });
 });
 
+/** What the doctor said about one thing that is missing: its line, and the fix under it. */
+function saidAbout(output: string, what: string): string {
+  const lines = output.split('\n').map((line) => line.trim());
+  const at = lines.findIndex((line) => line.startsWith('missing') && line.includes(what));
+  return lines.slice(at, at + 2).join('\n');
+}
+
 test('AC2: app:doctor says in plain words what is missing and how to fix it', async ({
   page,
 }, testInfo) => {
@@ -73,6 +80,8 @@ test('AC2: app:doctor says in plain words what is missing and how to fix it', as
     expect(exitCode).toBe(1);
     expect(output).toMatch(/missing +Chromium, the browser the tests run in/);
     expect(output).toContain('Fix: Run `pnpm exec playwright install chromium`.');
+    // The doctor's answer is longer than a screen of the video: the two lines this step is about.
+    await show(page, 'About the browser, it said', saidAbout(output, 'Chromium'));
   });
 
   await test.step('Without pnpm, it names pnpm and the command that installs it', async () => {
@@ -85,6 +94,7 @@ test('AC2: app:doctor says in plain words what is missing and how to fix it', as
     expect(exitCode).toBe(1);
     expect(output).toMatch(/missing +pnpm 10 or newer \(this machine has none\)/);
     expect(output).toMatch(/Fix: Run `npm install --global pnpm@[\d.]+`\./);
+    await show(page, 'About pnpm, it said', saidAbout(output, 'pnpm'));
   });
 });
 
