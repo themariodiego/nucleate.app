@@ -1,6 +1,7 @@
 import { meSchema, sessionSchema } from '@nucleate/shared';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { clock } from '../clock';
 import worker from '../index';
 
 const seedToken = { Authorization: `Bearer ${env.SEED_TOKEN}` };
@@ -83,6 +84,34 @@ it('keeps the session in a cookie that scripts cannot read, and stores only its 
   }
 });
 
+it('refuses a cookie that cannot be a session without asking the directory', async () => {
+  const asked = vi.spyOn(env.DIRECTORY, 'prepare');
+
+  const notOurs = ['x', 'f'.repeat(63), 'f'.repeat(65), 'F'.repeat(64), 'g'.repeat(64)];
+  for (const made of notOurs) {
+    const refused = await ask('/api/session', { headers: { Cookie: `__Host-session=${made}` } });
+    expect(refused.status, made).toBe(401);
+    expect(refused.headers.get('Set-Cookie'), made).toMatch(/^__Host-session=; Max-Age=0; /);
+    const signedOut = await ask('/api/session', {
+      method: 'DELETE',
+      headers: { Cookie: `__Host-session=${made}` },
+    });
+    expect(signedOut.status, made).toBe(204);
+  }
+  expect(asked).not.toHaveBeenCalled();
+});
+
+it('asks the directory once about a cookie that could be a session and is none, and deletes nothing', async () => {
+  await signIn('alpha.lead');
+  const asked = vi.spyOn(env.DIRECTORY, 'prepare');
+
+  const headers = { Cookie: `__Host-session=${'f'.repeat(64)}` };
+  expect((await ask('/api/session', { headers })).status).toBe(401);
+
+  expect(asked.mock.calls.map(([statement]) => statement.split(' ', 1).join())).toEqual(['select']);
+  expect(await sessionRows()).toHaveLength(1);
+});
+
 it('ends the session on sign-out, so that a copy of the cookie is worth nothing', async () => {
   const { headers } = await signIn('alpha.lead');
 
@@ -102,6 +131,25 @@ it('refuses a session past its thirty days, and forgets it', async () => {
   const refused = await ask('/api/c/alpha/me', { headers });
   expect(refused.status).toBe(401);
   expect(refused.headers.get('Set-Cookie')).toMatch(/^__Host-session=; Max-Age=0; /);
+  expect(await sessionRows()).toEqual([]);
+});
+
+it('reads the time from the server’s one clock: a session is good a moment before its thirty days are over, and gone a moment after', async () => {
+  const { headers } = await signIn('alpha.lead');
+  const signedInAt = Date.now();
+  const thirtyDays = 30 * 24 * 60 * 60 * 1000;
+  const time = vi.spyOn(clock, 'now');
+
+  time.mockReturnValue(new Date(signedInAt + 60_000));
+  expect((await ask('/api/session', { headers })).status).toBe(200);
+  // Not used for thirty days, less two minutes. Being used now gives it thirty more.
+  time.mockReturnValue(new Date(signedInAt + thirtyDays - 120_000));
+  expect((await ask('/api/session', { headers })).status).toBe(200);
+  time.mockReturnValue(new Date(signedInAt + 2 * thirtyDays - 180_000));
+  expect((await ask('/api/session', { headers })).status).toBe(200);
+  // Then not used for thirty days and a minute.
+  time.mockReturnValue(new Date(signedInAt + 3 * thirtyDays - 120_000));
+  expect((await ask('/api/session', { headers })).status).toBe(401);
   expect(await sessionRows()).toEqual([]);
 });
 

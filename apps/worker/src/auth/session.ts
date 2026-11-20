@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import type { Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { createMiddleware } from 'hono/factory';
+import { clock } from '../clock';
 import { openDirectory } from '../directory/directory';
 import { sessions } from '../directory/schema';
 
@@ -24,12 +25,19 @@ async function hashOf(id: string): Promise<string> {
 }
 
 /**
+ * Whether what a cookie carries has the form of a session id: 64 hex digits, as `startSession`
+ * makes them. Anything else is not a session, and the directory is not asked about it.
+ */
+const hasFormOfId = (sent: string | undefined): sent is string =>
+  sent !== undefined && /^[0-9a-f]{64}$/.test(sent);
+
+/**
  * Signs this browser in as a user. Every way in ends here: the email link of story 2.1, and the
  * demo door of local and preview builds. There is no other way to be signed in.
  */
 export async function startSession(c: Context<{ Bindings: Env }>, userId: string): Promise<void> {
   const id = hex(crypto.getRandomValues(new Uint8Array(32)));
-  const now = Date.now();
+  const now = clock.now().getTime();
   await openDirectory(c.env)
     .insert(sessions)
     .values({
@@ -44,7 +52,7 @@ export async function startSession(c: Context<{ Bindings: Env }>, userId: string
 /** Signs this browser out. The session is deleted, so a copy of its cookie is worth nothing. */
 export async function endSession(c: Context<{ Bindings: Env }>): Promise<void> {
   const id = getCookie(c, name, kept.prefix);
-  if (id) {
+  if (hasFormOfId(id)) {
     await openDirectory(c.env)
       .delete(sessions)
       .where(eq(sessions.idHash, await hashOf(id)));
@@ -56,22 +64,29 @@ export async function endSession(c: Context<{ Bindings: Env }>): Promise<void> {
 export const signedIn = createMiddleware<{ Bindings: Env; Variables: { userId: string } }>(
   async (c, next) => {
     const id = getCookie(c, name, kept.prefix);
-    if (!id) return c.body(null, 401);
+    if (id === undefined) return c.body(null, 401);
+    // A cookie that is no live session is not kept in the browser either.
+    const refuse = () => {
+      deleteCookie(c, name, kept);
+      return c.body(null, 401);
+    };
+    if (!hasFormOfId(id)) return refuse();
     const directory = openDirectory(c.env);
     const mine = eq(sessions.idHash, await hashOf(id));
     const session = await directory.select().from(sessions).where(mine).get();
-    const left = (session?.expiresAt.getTime() ?? 0) - Date.now();
-    if (!session || left <= 0) {
-      // Run out, signed out elsewhere or made up: nothing is kept of it, here or in the browser.
+    // Signed out elsewhere, or made up: there is nothing in the directory to delete.
+    if (!session) return refuse();
+    const now = clock.now().getTime();
+    const left = session.expiresAt.getTime() - now;
+    if (left <= 0) {
       await directory.delete(sessions).where(mine);
-      deleteCookie(c, name, kept);
-      return c.body(null, 401);
+      return refuse();
     }
     // Used, so it lives thirty days from now. Written at most once a day: most requests write nothing.
     if (left < lifetime - day) {
       await directory
         .update(sessions)
-        .set({ expiresAt: new Date(Date.now() + lifetime) })
+        .set({ expiresAt: new Date(now + lifetime) })
         .where(mine);
       setCookie(c, name, id, { ...kept, maxAge: lifetime / 1000 });
     }

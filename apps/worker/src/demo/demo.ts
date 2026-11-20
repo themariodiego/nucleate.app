@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 import { bearerAuth } from 'hono/bearer-auth';
 import { startSession } from '../auth/session';
 import { chapterStore } from '../chapter/chapter-store';
+import { clock } from '../clock';
 import { openDirectory } from '../directory/directory';
 import { chapters, memberships, sessions, users } from '../directory/schema';
 import { demoChapters } from './demo-data';
@@ -82,7 +83,7 @@ export const demo = new Hono<{ Bindings: Env }>()
     return bearerAuth<{ Bindings: Env }>({ token: c.env.SEED_TOKEN })(c, next);
   })
   .post('/reset', async (c) => {
-    await resetDemoData(c.env, new Date());
+    await resetDemoData(c.env, clock.now());
     return c.body(null, 204);
   })
   // The demo door: a session for a demo person, such as `alpha.lead`, with no password and no email.
