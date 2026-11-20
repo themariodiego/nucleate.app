@@ -62,6 +62,8 @@ test('AC2: app:doctor says in plain words what is missing and how to fix it', as
     expect(output).toMatch(/ok +Node/);
     expect(output).toMatch(/ok +pnpm/);
     expect(output).toMatch(/ok +Chromium/);
+    expect(output).toMatch(/ok +ffmpeg/);
+    expect(output).toMatch(/ok +ffprobe/);
     expect(output).toContain('Everything this project needs is here.');
   });
 
