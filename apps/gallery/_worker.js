@@ -16,6 +16,9 @@ const always = {
   'Accept-Ranges': 'bytes',
 };
 
+/** No file of the gallery has a longer address: `/na-123/ac12.mp4` is sixteen letters. */
+const longestAddress = 200;
+
 /**
  * The parts of Cloudflare's R2 that the gallery reads with.
  * @typedef {{ offset?: number, length?: number, suffix?: number }} Piece which bytes of a file
@@ -74,9 +77,14 @@ export default {
       return plain(405, 'The gallery is for reading.', { Allow: 'GET, HEAD' });
     }
     const { pathname } = new URL(request.url);
-    // Every file of the gallery is named in small letters, digits, dots and dashes.
-    if (!/^[a-z0-9._/-]+$/.test(pathname)) return nothingAt(bucket);
-    // A story's page names its videos beside itself, so its address must end in a slash.
+    // Every file of the gallery is named in small letters, digits, dots and dashes, in folders that
+    // each have a name. An address with an empty part (`//example.com/x`) is no file's, and must
+    // never be sent on with a slash added: a browser would read that as an address on another site.
+    // Nor is one longer than a file's name can be, which the bucket would refuse with an error.
+    const named = /^[a-z0-9._/-]+$/.test(pathname) && !pathname.includes('//');
+    if (!named || pathname.length > longestAddress) return nothingAt(bucket);
+    // A story's page names its videos beside itself, so its address must end in a slash. What is
+    // sent on is a path of this site: it starts with one slash and has no two in a row.
     if (/\/[^/.]+$/.test(pathname)) return plain(308, 'Moved.', { Location: `${pathname}/` });
     const key = pathname.slice(1) + (pathname.endsWith('/') ? 'index.html' : '');
 

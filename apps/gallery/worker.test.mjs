@@ -150,6 +150,25 @@ test('an address with no file answers 404 with the gallery’s own page, and odd
   }
 });
 
+test('an address with an empty part leads nowhere: the gallery never sends a visitor to another site', async () => {
+  // A browser reads `//example.com/x/` in a Location as an address on another site.
+  // And a backslash at its start as a second slash.
+  const odd = ['//example.com/x', '//example.com', '/\\example.com', '/na-3//x', '//', '///na-3'];
+  for (const address of odd) {
+    const { answer, asked } = await ask(address);
+    expect(answer.status, address).toBe(404);
+    expect(answer.headers.get('Location'), address).toBeNull();
+    expect(asked, address).toEqual(['404.html']);
+  }
+});
+
+test('an address longer than any file’s name is not asked of the bucket', async () => {
+  const { answer, asked } = await ask(`/${'a'.repeat(2000)}/`);
+
+  expect(answer.status).toBe(404);
+  expect(asked).toEqual(['404.html']);
+});
+
 test('before anything is published, every address says so in a line', async () => {
   const { answer } = await ask('/', {}, bucketWith({}));
 
