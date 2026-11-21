@@ -104,6 +104,29 @@ export function intrudersWithin(element: Locator, clearance: number): Promise<st
   );
 }
 
+/**
+ * The drawing an image carries in its own address (`data:image/svg+xml`), as the text the browser
+ * draws it from. An image that is fetched, or that is a bitmap, carries none.
+ */
+export async function drawingCarriedBy(image: Locator): Promise<string> {
+  const address = (await image.getAttribute('src')) ?? '';
+  const [, base64, carried] = /^data:image\/svg\+xml(;base64)?,(.*)$/s.exec(address) ?? [];
+  if (carried === undefined) {
+    throw new Error(`The image carries no drawing. Its address begins: ${address.slice(0, 40)}`);
+  }
+  return base64 ? Buffer.from(carried, 'base64').toString() : decodeURIComponent(carried);
+}
+
+/**
+ * A drawing's size and the outline of its one path, with every run of space as one space: how a
+ * drawing is written between its numbers changes nothing of what it draws.
+ */
+export function shapeOf(drawing: string) {
+  const said = (word: string) =>
+    new RegExp(`\\s${word}=(["'])([^"']*)\\1`).exec(drawing)?.[2]?.replace(/\s+/g, ' ').trim();
+  return { viewBox: said('viewBox'), outline: said('d') };
+}
+
 /** The colour behind an element: the fill of the nearest thing under it that has one. */
 export function backdropOf(element: Locator): Promise<number[]> {
   return element.evaluate((target) => {

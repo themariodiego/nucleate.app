@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { expect, type Locator, type Page } from '@playwright/test';
+import { brandDrawing } from '../scripts/lib/brand-drawing.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import { caption, captionBriefly, hold, openEvidencePage, run } from './support/evidence';
 import { test } from './support/fresh-clone';
@@ -8,11 +9,13 @@ import {
   backdropOf,
   coloursUsed,
   contrast,
+  drawingCarriedBy,
   focusRingOf,
   fontsDrawn,
   intrudersWithin,
   misfits,
   pixelsOf,
+  shapeOf,
 } from './support/measure';
 
 // Each test opens its own page and none leans on another, so they run side by side. The recording
@@ -386,6 +389,9 @@ test('AC1: the components page shows buttons, cards, chips, inputs, big numbers,
   });
 });
 
+/** The brand's logotype for light backgrounds, as its vector file has it. */
+const logotype = brandDrawing('Nucleate-Logotype-RGB-Positive.svg', 'black');
+
 /** Draws the clear space a logotype must have, so that a viewer sees what was measured. */
 async function outlineClearSpace(logo: Locator) {
   await logo.evaluate((image) => {
@@ -438,9 +444,21 @@ test('AC2: the logo is black on a light background, with clear space of at least
       const backdrop = await backdropOf(logo);
       expect([channels(brand.lightGrey), channels(brand.white)]).toContainEqual(backdrop);
 
+      // The brand's own drawing, and not a picture of one: the page carries the outline of the
+      // brand's vector file, number for number. So it is sharp at any size and on any screen.
+      expect(shapeOf(await drawingCarriedBy(logo)), 'The drawing the page carries').toEqual(
+        shapeOf(logotype.file),
+      );
+
       // Clear space: nothing else within the logotype's own height, on any side.
       const box = await logo.boundingBox();
       if (!box) throw new Error('The logotype has no box.');
+      // Never stretched: 32 pixels high, and as wide as the brand's file is for that height.
+      expect(box.height, 'The height of the logotype').toBe(32);
+      expect(box.width / box.height, 'Its width for its height').toBeCloseTo(
+        logotype.width / logotype.height,
+        2,
+      );
       expect(await intrudersWithin(logo, box.height), 'Inside the clear space').toEqual([]);
 
       await outlineClearSpace(logo);
