@@ -10,12 +10,19 @@
 // handed to Cloudflare as a secret with the build and used once, for the reset. It is written
 // nowhere but a file outside the repository that is gone when this command ends, and is never
 // printed. Nobody holds it afterwards. The next deploy makes a new one.
+//
+// The demo door's code is the other way round (answer A18): it is kept from deploy to deploy, so
+// that a device types it once. It is read from the preview's own settings, or made where there is
+// none, and handed back as a plain variable, which is what the product owner can read in the
+// Cloudflare dashboard. It is on Wrangler's command line and in no file, and is never printed.
 import './lib/through-proxy.mjs';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildFolder, builtConfig, builtFiles, refusalToDeployToPreview } from './lib/builds.mjs';
+import { cloudflare, resultOf } from './lib/cloudflare.mjs';
+import { codeForTheDoor, demoCodeName, withoutValues } from './lib/demo-code.mjs';
 import { appAnswers } from './lib/dev-server.mjs';
 import { readSettings } from './lib/local-settings.mjs';
 import { resetWhenTheNewVersionAnswers } from './lib/preview-reset.mjs';
@@ -54,15 +61,23 @@ try {
     throw new Stopped('There is no build to deploy. `pnpm build:preview` makes one.');
   }
   say('Reading what the build says of itself');
-  const refusal = refusalToDeployToPreview(builtConfig());
+  const config = builtConfig();
+  const refusal = refusalToDeployToPreview(config);
   if (refusal) throw new Stopped(`This build does not go to the preview: ${refusal}.`);
+  const door = await codeForTheDoor(async () =>
+    resultOf(
+      await cloudflare(`/workers/scripts/${config.name}/settings`),
+      'Reading the preview’s settings',
+    ),
+  );
+  say(door.said);
   // The build copies the local settings beside the Worker, for a local run of the build. They are
   // not sent, and they are not left lying in what is.
   rmSync(new URL('nucleate_app/.dev.vars', buildFolder), { force: true });
   // Nor does a build go out with a secret in it: this deploy's, this machine's, or Cloudflare's.
   const ownToken = process.env.CLOUDFLARE_API_TOKEN ?? [];
   const local = Object.entries(readSettings()).flatMap(secretValues);
-  const secrets = [seedToken, ...local].concat(ownToken);
+  const secrets = [seedToken, door.code, ...local].concat(ownToken);
   const carrier = builtFiles().find(({ contents }) => secrets.some((s) => contents.includes(s)));
   if (carrier) throw new Stopped(`The build carries a secret, in ${carrier.name}.`);
 
@@ -76,12 +91,14 @@ try {
   say('Deploying to the preview');
   const secretsFile = join(scratch, 'secrets.json');
   writeFileSync(secretsFile, JSON.stringify({ SEED_TOKEN: seedToken }), { mode: 0o600 });
-  const deployed = wrangler(
-    ['deploy', '--env', 'preview', '--cwd', '../web', '--secrets-file', secretsFile],
-    { quiet: true },
-  );
-  // Wrangler names secrets and never their values. Should that change, it is not passed on.
-  say(deployed.output.replaceAll(seedToken, '[the seed token]').trim());
+  const handed = ['--secrets-file', secretsFile, '--var', `${demoCodeName}:${door.code}`];
+  const deployed = wrangler(['deploy', '--env', 'preview', '--cwd', '../web', ...handed], {
+    quiet: true,
+  });
+  // Wrangler names secrets, and a variable from its command line, and never their values. Should
+  // that change, they are not passed on.
+  const unread = { 'the seed token': seedToken, 'the demo door’s code': door.code };
+  say(withoutValues(deployed.output, unread).trim());
   if (!deployed.ok) throw new Stopped('The deploy failed. What Wrangler said is above.');
 
   say('Loading the demo data afresh');
@@ -99,7 +116,9 @@ try {
     throw new Stopped(error instanceof Error ? error.message : String(error));
   });
   say(`\nThe preview is at ${preview} with the demo chapters Alpha and Beta.`);
-  say(`Anyone can try it as a demo person at ${preview}/demo`);
+  say(`${preview}/demo asks each device once for the demo door’s code. It is in the Cloudflare`);
+  say(`dashboard and nowhere else: the Worker ${config.name}, Settings, Variables and Secrets,`);
+  say(`${demoCodeName}. docs/PREVIEW.md, section 1, has the steps.`);
 } catch (error) {
   if (!(error instanceof Stopped)) throw error;
   process.stderr.write(`\nStopped. ${error.message}\n`);
