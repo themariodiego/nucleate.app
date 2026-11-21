@@ -2,6 +2,43 @@
 
 The newest review is first.
 
+## Fourth review: approve
+
+**Verdict: approve** (21 November 2026). No must-fix. A review of one fix, made on a round the product owner allowed beyond the limit (answer A15), after QA's return.
+
+What QA and the orchestrator found on the real preview: Cloudflare adds its Web Analytics script to every HTML page it proxies for the zone, the app's content security policy refuses it, and the recording of criterion 1 fails at "The pages' content security policy refused nothing". The fix: the app sends its HTML pages with `no-transform` in `Cache-Control`, which Cloudflare's documentation says stops the proxy from altering them.
+
+Change set: `git diff a54084d..d0f5711`, eleven files and the board, 305 lines added and 35 removed. Reviewed by a new `code-reviewer`, who read only and did not see the builder's notes. No screen changed, so no design review. The orchestrator ran on `d0f5711`: `pnpm typecheck`, `pnpm lint`, `pnpm test` (339 tests), `pnpm check` and `pnpm e2e` (47 of 47), all passing. Whether Cloudflare honours the header for a page that a Worker's static assets serve is proven only by the deploy that follows the merge; the result is in the ticket and in `docs/STATE.md`.
+
+### The six points asked
+
+1. **`no-transform` is on every page and only on pages.** `packages/shared/src/headers.ts:32` (page) and `:40` (file); `apps/web/vite.config.ts:32-39` writes two rules into the build's `_headers`: `/*` with the page's value, then `/assets/*`, which removes the header and sets the file's own. The reviewer read the rule syntax, the limits and the order in which rules are applied in the installed Wrangler and miniflare: right. The API goes to the Worker first and gets no such rule.
+2. **Each new test would fail without the fix.** `scripts/check-builds.mjs:110-123` compares every header by value for five page addresses and every built file, and holds that `no-transform` is on a page and nowhere else.
+3. **The assertion that the policy refused nothing is unchanged** (`e2e/na-17.spec.ts:341`), and nothing filters Cloudflare's script out of it.
+4. **The new reading of the preview** (`e2e/na-17.spec.ts:603-615`, `scripts/lib/outside.mjs:91-138`) names each added script and the page's `Cache-Control`, stays green in a fast run and fails a recording.
+5. **Nothing else changed.** No test weakened, skipped or deleted. One edge, rated low: an address under `/assets/` that is no file's gets the page under a file's header, without `no-transform`; the policy still refuses anything added.
+6. **The documents are true**, but for one stale count, which the orchestrator corrected with this review (`docs/PREVIEW.md`: eight of ten tests, four of the demo page).
+
+### Criteria to tests
+
+AC1 to AC5 as in the third review; no line of them was removed or changed.
+
+### Should-fix
+
+1. `scripts/lib/outside.mjs:124-126`. A script counts as the app's own whenever it comes from the page's own host, so one that Cloudflare adds from `/cdn-cgi/` would read as the app's. Right: own means under `/assets/`, with a test.
+2. `e2e/na-17.spec.ts:603-615`, `docs/PREVIEW.md:115`. Nothing reads, on the preview, what a script is served with. If the deployed asset code applied the two rules otherwise, the 322 KB script would carry `no-transform` and go out uncompressed, and no test would show it. The orchestrator reads it by hand after this deploy.
+
+### Nits
+
+- `docs/PREVIEW.md:115` states as fact what is a condition. `docs/SECURITY_PRIVACY.md:54` does not name the `/assets/` edge.
+- `packages/shared/src/headers.ts:12-13`: "every file" is not true of a request with `Authorization` or `Range`. `:46`: `forbidsChange` has no test of its own. `index.ts:3` exports what nothing imports by the package's name.
+- `scripts/lib/outside.mjs:94`: `\bsrc` also matches `data-src=`.
+- `e2e/na-17.spec.ts:608`: only `/` is asked for as a browser asks; one deep link would show the fallback page too.
+
+### Not checked by the reviewer
+
+It ran nothing and could not open Cloudflare's documentation. That the asset code Cloudflare runs applies the rules as the installed miniflare does, and that `no-transform` stops the injection, are for the deploy to show.
+
 ## Third review: approve
 
 **Verdict: approve** (20 November 2026). No must-fix. The second review's must-fix is fixed: each of the demo page's three failure toasts shows whole at 320, 360, 390, 430 and 1440 wide, next step included.

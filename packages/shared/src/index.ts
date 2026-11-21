@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export { apiHeaders, notIndexed, pageHeaders } from './headers';
+export { apiHeaders, fileHeaders, forbidsChange, notIndexed, pageHeaders } from './headers';
 
 // zod makes a faster parser by evaluating a string, where that is allowed, and finds out by trying.
 // The pages' content security policy does not allow it and reports every try, so zod is told not to.

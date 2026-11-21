@@ -3,6 +3,7 @@ import { GitHubNotReached } from './github.mjs';
 import {
   actOnGitHub,
   lookedAtWithin,
+  pageAsItArrived,
   pullRequestNaming,
   stepOnGitHub,
   verdictOn,
@@ -485,5 +486,79 @@ describe('how long a check may look at what is outside its commit', () => {
     await pause(60);
     process.off('unhandledRejection', note);
     expect(unhandled).toEqual([]);
+  });
+});
+
+describe('whether a page arrived as the app sent it', () => {
+  const at = `${preview}/`;
+  // The preview's first page as a browser was sent it on 21 November 2026. The last line of its
+  // body is Cloudflare's, with its numbers and the site's token taken out: the app did not send it.
+  const cloudflares = `<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/v0" integrity="sha512-demo" data-cf-beacon='{"version":"2024.11.0","token":"demo","r":1,"spa":2}' crossorigin="anonymous"></script>`;
+  /** @param {string} added what stands in the page after the app's own last line */
+  const page = (added = '') => `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>nucleate.app</title>
+    <script type="module" crossorigin src="/assets/index-CjjugyrF.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-Z107Vd5E.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  ${added}</body>
+</html>`;
+  const asked = `${at}, asked for as a browser asks,`;
+  const kept = 'public, max-age=0, must-revalidate';
+
+  it('shows the page’s own script, and what the page was sent with, when nothing was added', () => {
+    expect(pageAsItArrived({ at, html: page(), cacheControl: `${kept}, no-transform` })).toEqual({
+      at,
+      shows: `${asked} holds no script but its own: /assets/index-CjjugyrF.js. It was sent with Cache-Control: ${kept}, no-transform.`,
+    });
+  });
+
+  it('is missing when a script from another origin was added, and says that the page did not forbid it', () => {
+    expect(pageAsItArrived({ at, html: page(cloudflares), cacheControl: kept })).toEqual({
+      at,
+      missing: `${asked} holds what the app did not send: a script from https://static.cloudflareinsights.com. It was sent with Cache-Control: ${kept}, which does not forbid changing a page on the way: what is deployed there does not say no-transform yet.`,
+    });
+  });
+
+  it('says so when the page forbade it and was changed all the same: the word alone is then not enough', () => {
+    expect(
+      pageAsItArrived({ at, html: page(cloudflares), cacheControl: `${kept}, No-Transform` }),
+    ).toEqual({
+      at,
+      missing: `${asked} holds what the app did not send: a script from https://static.cloudflareinsights.com. It was sent with Cache-Control: ${kept}, No-Transform, which forbids changing a page on the way, and it was changed all the same.`,
+    });
+  });
+
+  it('takes a script by where it is loaded from, however its address is written', () => {
+    const own = `<script src='${preview}/assets/more.js'></script><script src=/assets/bare.js></script>`;
+    expect(pageAsItArrived({ at, html: page(own), cacheControl: kept })).toEqual({
+      at,
+      shows: `${asked} holds no script but its own: /assets/index-CjjugyrF.js, /assets/more.js, /assets/bare.js. It was sent with Cache-Control: ${kept}.`,
+    });
+    const elsewhere = '<SCRIPT async SRC="//static.cloudflareinsights.com/beacon.min.js"></SCRIPT>';
+    expect(pageAsItArrived({ at, html: page(elsewhere), cacheControl: kept })).toEqual({
+      at,
+      missing: `${asked} holds what the app did not send: a script from https://static.cloudflareinsights.com. It was sent with Cache-Control: ${kept}, which does not forbid changing a page on the way: what is deployed there does not say no-transform yet.`,
+    });
+  });
+
+  it('is missing when a script is written into the page: the app writes none, so it was added', () => {
+    const written = '<script>window.added = true</script>';
+    expect(pageAsItArrived({ at, html: page(written), cacheControl: undefined })).toEqual({
+      at,
+      missing: `${asked} holds what the app did not send: a script written into the page. It was sent without a Cache-Control, which does not forbid changing a page on the way: what is deployed there does not say no-transform yet.`,
+    });
+  });
+
+  it('is missing when the page holds no script at all: a check that reads nothing proves nothing', () => {
+    const html = '<!doctype html><title>Not found</title><p>Nothing here.</p>';
+    expect(pageAsItArrived({ at, html, cacheControl: 'no-store' })).toEqual({
+      at,
+      missing: `${asked} holds no script at all: it is not a page of the app, or this check no longer knows how to read one.`,
+    });
   });
 });
