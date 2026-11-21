@@ -174,6 +174,10 @@ describe('what a brand drawing may not hold: each is refused, and named', () => 
     [{ outline: '' }, 'no outline'],
     [{ outline: '<path class="st0"/>' }, 'a <path> with no outline'],
     [
+      { outline: `<path d="M0,0${'h1e1'.repeat(20)}"/>` },
+      'd="M0,0h1e1h1e1h1e1h1e1h1e1h1e1h1e1h1e1h1e1…" on its <path>',
+    ],
+    [
       { outline: '<path class="st9" d="M0,0z"/>' },
       'an outline of the class st9, which its styles have no rule for',
     ],

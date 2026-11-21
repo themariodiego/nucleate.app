@@ -35,7 +35,7 @@ const name = /^[A-Za-z][\w-]*$/;
 /** The four spaces of XML. Any other, a no-break space or a byte order mark, is text to a browser. */
 const space = String.raw`[ \t\r\n]`;
 
-/** What the `<svg>` of a brand drawing may say, and the one form each value has. None of it draws. */
+/** What the `<svg>` of a brand drawing may say, and the one form each value has: its size, and words that change nothing of what is drawn. */
 const ofTheFrame = {
   version: /^1\.1$/,
   id: name,
@@ -118,7 +118,9 @@ export function drawingIn(file, called = 'The brand’s file') {
     for (const [, word = '', value = ''] of words.matchAll(/([^ \t\r\n=]+)="([^"]*)"/g)) {
       if (found.has(word)) refuse(`holds ${word} twice on its <${element}>`);
       const allowed = Object.hasOwn(list, word) ? list[word]?.exec(value) : null;
-      found.set(word, allowed ?? refuse(`holds ${word}="${value}" on its <${element}>`));
+      // An outline is some thousand letters: enough of a value is shown to find it by.
+      const shown = value.length > 40 ? `${value.slice(0, 40)}…` : value;
+      found.set(word, allowed ?? refuse(`holds ${word}="${shown}" on its <${element}>`));
     }
     return found;
   }
