@@ -492,6 +492,52 @@ test(
   },
 );
 
+test('The screen says what became of a load or an answer that failed', async ({ page, as }) => {
+  await as('beta.coordinator');
+  const client = connectorClient('Claude (a test client)');
+  const consent = await client.askToConnect();
+  const answers = '**/api/c/beta/connector/consent';
+  /** Answers the member's next answer in the server's place, once the screen has been loaded. */
+  const answerWith = (status: number) =>
+    page.route(answers, (route) =>
+      route.request().method() === 'POST' ? route.fulfill({ status }) : route.fallback(),
+    );
+
+  await test.step('The server cannot be reached: the screen says so, and loads when asked again', async () => {
+    await page.route('**/api/session', (route) => route.abort());
+    await page.goto(consent.href);
+    await expect(page.getByText('This screen could not be loaded.')).toBeVisible();
+    await page.unroute('**/api/session');
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(allow(page)).toBeVisible();
+  });
+
+  await test.step('The server fails on the answer: nothing was sent, and the screen is still there', async () => {
+    await answerWith(500);
+    await allow(page).click();
+    await expect(page.getByText('Nothing was sent. Try again.')).toBeVisible();
+    await expect(allow(page)).toBeEnabled();
+    await page.unroute(answers);
+  });
+
+  await test.step('The screen was open too long: it says that the request cannot be used', async () => {
+    await answerWith(400);
+    await allow(page).click();
+    await expect(page.getByRole('heading', { name: 'This request cannot be used' })).toBeVisible();
+    await expect(allow(page)).toHaveCount(0);
+    await page.unroute(answers);
+  });
+
+  await test.step('Signed out since the screen was opened: it asks to sign in, and approves nothing', async () => {
+    await page.goto(consent.href);
+    await expect(allow(page)).toBeVisible();
+    expect((await page.request.delete('/api/session')).status()).toBe(204);
+    await allow(page).click();
+    await expect(page.getByRole('heading', { name: 'Sign in to connect' })).toBeVisible();
+    await expect(client.connect()).rejects.toBeInstanceOf(UnauthorizedError);
+  });
+});
+
 test('A request the app cannot use is said so on the screen, and the browser is sent nowhere', async ({
   page,
   as,

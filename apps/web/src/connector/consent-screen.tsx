@@ -23,7 +23,7 @@ async function requestToConnect() {
 }
 
 /** What the app that asks will be able to see, line by line: the same lines while they load. */
-function WhatItSees({ label }: { label: string }) {
+function WhatItSees() {
   const seen = [
     { icon: User, what: text.connector.yourName },
     { icon: Users, what: text.connector.yourChapter },
@@ -31,7 +31,7 @@ function WhatItSees({ label }: { label: string }) {
   return (
     <div className="grid gap-12">
       <h2 id="it-will-see" className="text-body-sm text-ink-soft">
-        {label}
+        {text.connector.willSee}
       </h2>
       <ul aria-labelledby="it-will-see" className="grid gap-8">
         {seen.map(({ icon, what }) => (
@@ -58,7 +58,7 @@ function Waiting() {
           <p className="min-h-two-lines rounded-field bg-line text-body" />
         </div>
         <div className="invisible">
-          <WhatItSees label={text.connector.willSee} />
+          <WhatItSees />
         </div>
         <p className="min-h-two-lines rounded-field bg-line text-body-sm" />
         <div className="grid gap-8">
@@ -139,8 +139,11 @@ export function ConsentScreen() {
       },
       (error: unknown) => {
         setAnswering(undefined);
+        const refusal = refusalOf(error);
         // Open too long, or answered already in another window: this screen has nothing left to ask.
-        if (refusalOf(error) === 'unusable') setSpent(true);
+        if (refusal === 'unusable') setSpent(true);
+        // Signed out since the screen was opened: it asks again, and says so.
+        else if (refusal === 'signed-out') asked.retry();
         else showToast({ message: text.connector.notSent });
       },
     );
@@ -156,7 +159,7 @@ export function ConsentScreen() {
             {text.home.signedInAs(member.name, text.role[member.role], chapter.name)}
           </p>
         </div>
-        <WhatItSees label={text.connector.willSee} />
+        <WhatItSees />
         {/* Two lines are kept for it, as while it loads. A warning is not set in the softer grey. */}
         <p
           className={`min-h-two-lines text-body-sm wrap-anywhere ${client.onThisDevice ? 'text-ink' : 'text-ink-soft'}`}

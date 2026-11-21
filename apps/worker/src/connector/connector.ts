@@ -28,6 +28,7 @@ export const scope = 'identity';
 
 /** Where the hosted Claude apps take the browser back to (claude.com/docs/connectors/building/authentication). */
 const claudeCallback = 'https://claude.ai/api/mcp/auth_callback';
+/** The names by which a browser reaches the device it runs on. */
 const thisDevice = ['localhost', '127.0.0.1', '[::1]'];
 
 /**
