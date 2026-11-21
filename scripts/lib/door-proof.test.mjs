@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { doorOpened, doorOpenedIn, proveTheDoorOpens } from './door-proof.mjs';
+import { doorOpened, doorOpenedIn, proveTheDoorOpens, resetAndLook } from './door-proof.mjs';
 
 const origin = 'https://preview.example';
 const code = 'k7mq-x2vd-9hpn';
@@ -34,6 +34,9 @@ function standIn({ fault } = {}) {
       status,
       headers: cookie ? { 'Set-Cookie': `${cookie}; Path=/; HttpOnly; Secure` } : {},
     });
+  // The version before, whose door was open to everybody, may answer the first requests.
+  let before = fault === 'the version before answers twice' ? 2 : 0;
+  const openToAll = () => fault === 'the door is open to everybody' || before-- > 0;
   /** @type {typeof fetch} */
   const fetchIt = (input, init = {}) => {
     const headers = new Headers(init.headers);
@@ -47,13 +50,17 @@ function standIn({ fault } = {}) {
     const signedIn = cookie !== null && sessions.has(cookie);
     /** @type {Record<string, () => Response>} */
     const routes = {
+      'POST /api/demo/reset': () => answer(204),
+      'POST /api/demo/reset?connector=forget': () => answer(204),
       'POST /api/demo/code': () =>
         fromOwnPage && body === JSON.stringify(code) && fault !== 'the code is refused'
-          ? answer(204, undefined, proof)
+          ? answer(204, undefined, fault === 'no proof is handed over' ? undefined : proof)
           : answer(fromOwnPage ? 401 : 403),
-      'GET /api/demo/people': () => (cookie === proof ? answer(200, people) : answer(401)),
+      'GET /api/demo/people': () =>
+        cookie === proof || openToAll() ? answer(200, people) : answer(401),
       'POST /api/demo/session/alpha.lead': () => {
-        if (!fromOwnPage || cookie !== proof) return answer(fromOwnPage ? 401 : 403);
+        const shut = !fromOwnPage || cookie !== proof || fault === 'the lead is refused';
+        if (shut) return answer(fromOwnPage ? 401 : 403);
         sessions.add(session);
         return answer(204, undefined, session);
       },
@@ -88,6 +95,7 @@ test('the deploy goes in with the code: the ten demo people and nobody else, a s
   );
   expect(doorOpenedIn(said)).toBe(true);
   expect(preview.asked.map(({ method, path }) => `${method} ${path}`)).toEqual([
+    'GET /api/demo/people',
     'POST /api/demo/code',
     'GET /api/demo/people',
     'POST /api/demo/session/alpha.lead',
@@ -106,13 +114,38 @@ test('the code is sent to the door’s own route and is in nothing else: no addr
 
   const said = await proveTheDoorOpens(preview.fetch, origin, code);
 
-  const [typed, ...rest] = preview.asked;
+  // First it asks as a stranger does, with no cookie, and must be told nobody's name.
+  const [asAStranger, typed, ...others] = preview.asked;
+  expect(asAStranger).toMatchObject({ path: '/api/demo/people', cookie: null });
   expect(typed).toMatchObject({ path: '/api/demo/code', body: JSON.stringify(code) });
+  const rest = [asAStranger, ...others];
   expect(JSON.stringify(rest)).not.toContain(code);
   expect(said).not.toContain(code);
 });
 
+test('the look asks again while the version before still answers, as the reset before it does', async () => {
+  const preview = standIn({ fault: 'the version before answers twice' });
+  let waited = 0;
+
+  const said = await proveTheDoorOpens(preview.fetch, origin, code, () => {
+    waited += 1;
+    return Promise.resolve();
+  });
+
+  expect(doorOpenedIn(said)).toBe(true);
+  expect(waited).toBe(2);
+});
+
 test.each([
+  [
+    'the door is open to everybody',
+    'The preview names its demo people to a browser that has not typed the code: GET /api/demo/people answered 200, not 401.',
+  ],
+  [
+    'no proof is handed over',
+    'The preview did not take the code this deploy handed it: POST /api/demo/code answered 204 without a proof.',
+  ],
+  ['the lead is refused', 'The preview’s door answered 401, not 204, for alpha.lead.'],
   [
     'the code is refused',
     'The preview did not take the code this deploy handed it: POST /api/demo/code answered 401, not 204.',
@@ -136,7 +169,7 @@ test.each([
 ])('a preview where %s fails the deploy, in words that hold no code', async (fault, why) => {
   const preview = standIn({ fault });
 
-  const failed = await proveTheDoorOpens(preview.fetch, origin, code).then(
+  const failed = await proveTheDoorOpens(preview.fetch, origin, code, () => Promise.resolve()).then(
     () => 'It passed.',
     (/** @type {unknown} */ error) => (error instanceof Error ? error.message : String(error)),
   );
@@ -144,7 +177,7 @@ test.each([
   expect(failed).toBe(why);
   expect(failed).not.toContain(code);
   // Whatever went wrong after the sign-in, the deploy asked to be signed out.
-  const signedIn = preview.asked.some(({ path }) => path === '/api/demo/session/alpha.lead');
+  const signedIn = preview.asked.some(({ cookie }) => cookie?.startsWith('__Host-session='));
   const signedOut = preview.asked.some(
     ({ method, path }) => `${method} ${path}` === 'DELETE /api/session',
   );
@@ -155,4 +188,56 @@ test('only the deploy’s own line says that the door opened', () => {
   expect(doorOpened).toBe('The demo door opened with its code');
   expect(doorOpenedIn('The demo door keeps its code.')).toBe(false);
   expect(doorOpenedIn(`A step said: ${doorOpened}: everything.`)).toBe(false);
+});
+
+// What a deploy does once the new version is sent: the reset, the look, and the line it leaves.
+const tail = (/** @type {object} */ made, /** @type {boolean} */ fresh, onGitHub = true) => {
+  const preview = standIn(made);
+  /** @type {string[]} */
+  const said = [];
+  const door = { code, fresh, said: 'The demo door has a new code: the preview had none.' };
+  const ended = resetAndLook({
+    fetch: preview.fetch,
+    say: (words) => said.push(words),
+    origin,
+    seedToken: 'the-seed-token-of-this-deploy',
+    door,
+    onGitHub,
+    wait: () => Promise.resolve(),
+  });
+  return { preview, said, ended };
+};
+
+test('after a deploy that kept the code: the reset as it is, the look, and on GitHub the line as a note on the job', async () => {
+  const { preview, said, ended } = tail({}, false);
+  await ended;
+
+  expect(preview.asked[0]).toMatchObject({ method: 'POST', path: '/api/demo/reset' });
+  expect(said).toEqual([
+    'Loading the demo data afresh',
+    'Going in through the demo door with its code',
+    `::notice title=The demo door::${doorOpened}: the ten demo people and nobody else, a sign-in as a lead of Alpha and out again, and 404 for a name that is not in the demo data.`,
+  ]);
+  // On a builder's machine the same line is said plainly.
+  const here = tail({}, false, false);
+  await here.ended;
+  expect(doorOpenedIn(here.said.at(-1) ?? '')).toBe(true);
+});
+
+test('after a deploy that made a new code: the reset is asked to forget the connector, and GitHub shows a warning that says why', async () => {
+  const { preview, said, ended } = tail({}, true);
+  await ended;
+
+  expect(preview.asked[0]?.path).toBe('/api/demo/reset?connector=forget');
+  expect(said[1]).toBe(
+    '::warning title=The demo door has a new code::The demo door has a new code: the preview had none. Every device types the new code once, and the Claude connector is added again: what it kept was forgotten.',
+  );
+  expect(said.at(-1)).toMatch(/^::notice title=The demo door::/);
+});
+
+test('a look that does not find what must be there fails the deploy, and leaves no line that says the door opened', async () => {
+  const { said, ended } = tail({ fault: 'an eleventh person' }, false);
+
+  await expect(ended).rejects.toThrow('The preview offers 11 people');
+  expect(said.filter((line) => line.includes(doorOpened))).toEqual([]);
 });

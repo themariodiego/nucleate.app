@@ -326,12 +326,6 @@ describe('the deploy of the preview (preview.yml)', () => {
     expect(manifest.scripts['build:preview']).toBe('node scripts/build-preview.mjs');
     const deployCommand = readFileSync(new URL('deploy-preview.mjs', import.meta.url), 'utf8');
     expect(deployCommand).not.toMatch(/\bbuild\(|\bvite\b|pnpm install/);
-    // And it is that command which goes in through the demo door with the code, and leaves on
-    // the job the line that story 1.5's first criterion reads (question Q45).
-    expect(deployCommand).toContain('await proveTheDoorOpens(fetch, preview, door.code)');
-    expect(deployCommand).toContain('`::notice title=The demo door::${opened}`');
-    // With a new code it asks the new version, through the reset, to forget the connector's records.
-    expect(deployCommand).toContain("/api/demo/reset${door.fresh ? '?connector=forget' : ''}");
     expect(said).not.toMatch(/wrangler|curl|api\.cloudflare/);
   });
 

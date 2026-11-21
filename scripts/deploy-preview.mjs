@@ -33,10 +33,9 @@ import {
   deployOfThePreview,
   withoutValues,
 } from './lib/demo-code.mjs';
-import { proveTheDoorOpens } from './lib/door-proof.mjs';
+import { resetAndLook } from './lib/door-proof.mjs';
 import { appAnswers } from './lib/dev-server.mjs';
 import { readSettings } from './lib/local-settings.mjs';
-import { resetWhenTheNewVersionAnswers } from './lib/preview-reset.mjs';
 import { preview } from './lib/published.mjs';
 import { wrangler } from './lib/wrangler.mjs';
 
@@ -83,11 +82,7 @@ try {
   );
   say(door.said);
   // What must never be read in anything this command prints, each under the name shown for it.
-  const unread = {
-    'the seed token': seedToken,
-    'the demo door’s code': door.code,
-    'what stood in the code’s place': door.replaced,
-  };
+  const unread = { 'the seed token': seedToken, 'the demo door’s code': door.code };
   // The build copies the local settings beside the Worker, for a local run of the build. They are
   // not sent, and they are not left lying in what is.
   rmSync(new URL('nucleate_app/.dev.vars', buildFolder), { force: true });
@@ -113,40 +108,20 @@ try {
   });
   // Wrangler names a secret, and a variable from its command line, without its value. It can
   // print the preview's settings as they stood, plain variables with their values, where they
-  // were changed in the dashboard. So every value is blanked, as it is and as JSON writes it.
+  // were changed in the dashboard: so both values are blanked. What stood in a code's place and
+  // was none is not: it never opened anything, and the door takes no code but a deploy's own.
   say(withoutValues(deployed.output, unread).trim());
   if (!deployed.ok) throw new Stopped('The deploy failed. What Wrangler said is above.');
 
-  say('Loading the demo data afresh');
   await previewAnswers();
-  // The version before may still answer for some seconds, and refuses this deploy's token.
-  await resetWhenTheNewVersionAnswers({
-    reset: async () => {
-      // With a new code, what the Claude connector kept goes too. The new version does that as
-      // it first answers, so nothing approved while the version before still stood outlives it.
-      const answer = await fetch(
-        `${preview}/api/demo/reset${door.fresh ? '?connector=forget' : ''}`,
-        {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${seedToken}` },
-        },
-      );
-      return answer.status;
-    },
-  }).catch((/** @type {unknown} */ error) => {
-    throw new Stopped(error instanceof Error ? error.message : String(error));
-  });
-  if (door.fresh) say('With the new code, what the Claude connector kept was forgotten.');
-
-  say('Going in through the demo door with its code');
-  const opened = await proveTheDoorOpens(fetch, preview, door.code).catch(
+  // The reset, the look through the demo door with the code, and the line that says what it found.
+  const onGitHub = Boolean(process.env.GITHUB_ACTIONS);
+  await resetAndLook({ fetch, say, origin: preview, seedToken, door, onGitHub }).catch(
     (/** @type {unknown} */ error) => {
       const why = error instanceof Error ? error.message : String(error);
       throw new Stopped(withoutValues(why, unread));
     },
   );
-  // On GitHub the line is left on the job as well, where story 1.5's first criterion reads it.
-  say(process.env.GITHUB_ACTIONS ? `::notice title=The demo door::${opened}` : opened);
   say(`\nThe preview is at ${preview} with the demo chapters Alpha and Beta.`);
   say(`${preview}/demo asks each device once for the demo door’s code. It is in the Cloudflare`);
   say(`dashboard and nowhere else: the Worker ${config.name}, Settings, Variables and Secrets,`);

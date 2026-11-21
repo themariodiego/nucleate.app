@@ -40,8 +40,8 @@ function writtenIn(settings) {
  * kept, so that a device types it once and not after every deploy. A new one is made where the
  * preview has none, where what it has is not a code a deploy makes (somebody wrote it by hand, and
  * the door would take none of it), and where its settings cannot be read: whatever goes wrong, the
- * door is not left open. `fresh` says a new one was made, and `replaced` is what stood there
- * before, which is said nowhere: it is for blanking wherever the preview's settings are printed.
+ * door is not left open. `fresh` says a new one was made. What it replaced is said nowhere and
+ * kept nowhere: it was no code of the form, so it never opened anything.
  * @param {() => Promise<unknown>} readSettings asks Cloudflare for the preview Worker's settings
  */
 export async function codeForTheDoor(readSettings) {
@@ -53,15 +53,13 @@ export async function codeForTheDoor(readSettings) {
     }),
   );
   if (read.written !== undefined && isDoorCode(read.written)) {
-    const said = 'The demo door keeps its code.';
-    return { code: read.written, fresh: false, said, replaced: undefined };
+    return { code: read.written, fresh: false, said: 'The demo door keeps its code.' };
   }
   const why =
     read.written === undefined
       ? read.why
       : 'the preview’s was not one a deploy makes, and is replaced.';
-  const said = `The demo door has a new code: ${why}`;
-  return { code: newDemoCode(), fresh: true, said, replaced: read.written };
+  return { code: newDemoCode(), fresh: true, said: `The demo door has a new code: ${why}` };
 }
 
 /**
@@ -77,14 +75,9 @@ export const deployOfThePreview = (code, ...more) => [
 ];
 
 /**
- * What a command said, with each value that must not be read replaced by its name in brackets:
- * as the value is, and as JSON writes it, which is how Wrangler prints a Worker's settings.
- * @param {string} said @param {Record<string, string | undefined>} values each value under the name to show for it
+ * What a command said, with each value that must not be read replaced by its name in brackets.
+ * A code and a seed token are letters, digits and hyphens, which nothing writes otherwise.
+ * @param {string} said @param {Record<string, string>} values each value under the name to show for it
  */
 export const withoutValues = (said, values) =>
-  Object.entries(values).reduce((text, [name, value]) => {
-    if (!value) return text;
-    return text
-      .replaceAll(JSON.stringify(value).slice(1, -1), `[${name}]`)
-      .replaceAll(value, `[${name}]`);
-  }, said);
+  Object.entries(values).reduce((text, [name, value]) => text.replaceAll(value, `[${name}]`), said);

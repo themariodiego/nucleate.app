@@ -111,7 +111,9 @@ it('takes any number of tries, writes nothing to the directory for a wrong one, 
   }
   for (const write of written) expect(write).not.toHaveBeenCalled();
 
+  // The right code is what the directory is written for: so the spies above do see a write.
   expect((await type(code)).status).toBe(204);
+  expect(written[1]).toHaveBeenCalledOnce();
 });
 
 it('keeps a browser’s proof through a deploy, and ends it when the code changes or a year has passed', async () => {

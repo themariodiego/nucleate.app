@@ -23,7 +23,6 @@ test('a deploy keeps the code the preview has, so that a device types it once', 
     code: 'k7mq-x2vd-9hpn',
     fresh: false,
     said: 'The demo door keeps its code.',
-    replaced: undefined,
   });
 });
 
@@ -32,6 +31,9 @@ test.each([
   ['a secret, which has no text to read', settings({ name: 'DEMO_CODE', type: 'secret_text' })],
   ['the code under another name', settings({ ...kept, name: 'SEED_TOKEN' })],
   ['nothing that can be read as settings', { bindings: 'none' }],
+  ['a binding that is nothing', settings(null)],
+  ['settings that are empty', {}],
+  ['settings that are nothing', null],
   ['no settings at all', undefined],
 ])('a deploy makes a new code where the preview has %s', async (_, answered) => {
   const door = await doorWith(answered);
@@ -55,11 +57,10 @@ test.each([
     const door = await doorWith(settings({ ...kept, text }));
 
     expect(door.code).toMatch(aNewCode);
-    expect(door).toMatchObject({
+    expect(door).toEqual({
+      code: door.code,
       fresh: true,
       said: 'The demo door has a new code: the preview’s was not one a deploy makes, and is replaced.',
-      // Kept for one thing: so that it is blanked wherever Wrangler prints the preview's settings.
-      replaced: text,
     });
   },
 );
@@ -83,22 +84,11 @@ test('the code is handed to Wrangler as a variable on its command line, beside w
   ]);
 });
 
-test('what a deploy prints names a value and never shows one, as it is or as JSON writes it', () => {
-  const byHand = '12 "quoted" \\';
-  const said = [
-    'env.DEMO_CODE ("k7mq-x2vd-9hpn")',
-    'env.SEED_TOKEN 0123abcd, twice: 0123abcd',
-    `-  "DEMO_CODE": ${JSON.stringify(byHand)}`,
-    `as it is: ${byHand}`,
-  ].join('\n');
+test('what a deploy prints names a value and never shows one', () => {
+  const said = 'env.DEMO_CODE ("k7mq-x2vd-9hpn")\nenv.SEED_TOKEN 0123abcd, twice: 0123abcd';
   const values = { 'the demo door’s code': 'k7mq-x2vd-9hpn', 'the seed token': '0123abcd' };
 
-  expect(withoutValues(said, { ...values, 'the code before': byHand, nothing: undefined })).toBe(
-    [
-      'env.DEMO_CODE ("[the demo door’s code]")',
-      'env.SEED_TOKEN [the seed token], twice: [the seed token]',
-      '-  "DEMO_CODE": "[the code before]"',
-      'as it is: [the code before]',
-    ].join('\n'),
+  expect(withoutValues(said, values)).toBe(
+    'env.DEMO_CODE ("[the demo door’s code]")\nenv.SEED_TOKEN [the seed token], twice: [the seed token]',
   );
 });
