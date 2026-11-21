@@ -650,13 +650,13 @@ function storyWithVideos(key: string, which?: Iterable<number>): Shown {
 }
 
 /**
- * The criteria a finished story may lack a passed video of. One story has any, by the product
- * owner's own answer (A14 in docs/handoff/questions.md): this one. Nothing can prove its criteria
- * 4 and 5 before he merges Epic 1, so it waits for acceptance with the two named as not proven,
- * and QA does not mark them passed. Once they are recorded as passed, after the merge, the board
- * says so and nothing is excused here.
+ * The criteria a finished story may lack a passed video of. One story has one, by the product
+ * owner's own answers (A14 and question Q42 in docs/handoff/questions.md): this one. Its criterion
+ * 4 was recorded as passed after he merged Epic 1. Nothing can prove criterion 5 before his first
+ * real comment that returns a story, so the story is accepted with that one named as not proven.
+ * Once it is recorded as passed, the board says so, and this line and its case below go.
  */
-const notProvenBeforeTheMerge: Record<string, number[] | undefined> = { 'NA-17': [4, 5] };
+const notProvenBeforeTheMerge: Record<string, number[] | undefined> = { 'NA-17': [5] };
 
 /**
  * A story as its page in the gallery must show it, by what a board says of the story: a video for
@@ -1069,15 +1069,16 @@ test('What is asked of a story’s page in the gallery fails on a page that is w
     }
   });
 
-  await test.step('This story alone may wait with its criteria 4 and 5 not passed, and with no other', () => {
-    // Answer A14: nothing can prove the two before the product owner merges Epic 1.
+  await test.step('This story alone may wait with its criterion 5 not passed, and with no other', () => {
+    // Answer A14: nothing can prove it before the product owner returns a story with a comment.
     const waiting = asTheBoardHas(
-      onABoard('NA-17', 'In Acceptance', 'pass', 'pass', 'pass', 'fail', 'fail'),
+      onABoard('NA-17', 'Done', 'pass', 'pass', 'pass', 'pass', 'fail'),
     );
-    expect(waiting.onVideo).toEqual([true, true, true, false, false]);
-    expect(
-      refusalOf(onABoard('NA-17', 'In Acceptance', 'pass', 'pass', 'fail', 'fail', 'fail')),
-    ).toBe('NA-17 is In Acceptance on the board: every criterion passed, each with a video');
+    expect(waiting.onVideo).toEqual([true, true, true, true, false]);
+    // Criterion 4 was recorded as passed after the merge of Epic 1, and is excused no longer.
+    expect(refusalOf(onABoard('NA-17', 'Done', 'pass', 'pass', 'pass', 'fail', 'fail'))).toBe(
+      'NA-17 is Done on the board: every criterion passed, each with a video',
+    );
   });
 });
 
