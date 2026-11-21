@@ -30,16 +30,17 @@ const share = 0.74;
 
 /**
  * The icon as a drawing: the symbol of a file like the brand's, in the middle of a white disc.
- * A file with more than one outline, or with an outline that has a colour of its own, is not the
- * one this is for: taking its outline alone would change what the brand drew.
+ * A file that draws anything but one outline, or whose outline has a colour of its own, is not
+ * the one this is for: taking its outline alone would change what the brand drew.
  * @param {string} symbol the brand's file, as text
  */
 export function iconFrom(symbol) {
   const [, width, height] = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(symbol) ?? [];
   if (!width || !height) throw new Error('The symbol’s file does not say how large it is.');
-  const outlines = symbol.match(/<path\b[^>]*>/g) ?? [];
-  const [outline = ''] = outlines;
-  if (outlines.length !== 1 || !/^<path d="[^"]+"\/>$/.test(outline)) {
+  // Everything the file is made of but its frame and its (unused) list of styles.
+  const drawn = symbol.match(/<(?!svg\b|style\b)[a-z][^>]*>/gi) ?? [];
+  const [outline = ''] = drawn;
+  if (drawn.length !== 1 || !/^<path d="[^"]+"\/>$/.test(outline)) {
     throw new Error('The symbol’s file is not one outline with no colour of its own.');
   }
   // An even side, so that the disc's middle is a whole number.

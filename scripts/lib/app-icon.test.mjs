@@ -33,6 +33,7 @@ describe('the icon, composed from the brand’s symbol', () => {
     const [box, path] = ['<svg viewBox="0 0 10 4">', '<path d="M0,0h10v4z"/>'];
     expect(iconFrom(`${box}${path}</svg>`)).toContain(path);
     expect(() => iconFrom(`${box}${path}${path}</svg>`)).toThrow(/one outline/);
+    expect(() => iconFrom(`${box}${path}<circle r="2"/></svg>`)).toThrow(/one outline/);
     expect(() => iconFrom(`${box}<path class="st0" d="M0,0h10v4z"/></svg>`)).toThrow(/one outline/);
     expect(() => iconFrom(`<svg>${path}</svg>`)).toThrow(/how large/);
   });
