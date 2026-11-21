@@ -312,3 +312,9 @@ Minor questions, settled under A8. Each keeps its full text, because the builder
 **Options:** A leave connections alone on a deploy / B a deploy ends the approvals and keeps the registrations, so Claude asks you to connect again but need not be set up again.
 **Meanwhile:** A. B is a few lines in the reset of the demo data.
 **Settled:** A for now, on 21 November 2026. A deploy leaves connections alone, so the product owner need not connect Claude again after each one. The security review adds: everyone who goes in as the same demo person shares that person's approvals. If Q32 is answered by closing the demo door, the connector's records are cleared then.
+
+### Q39 · NA-18 · 2026-11-21
+**Question:** When an app on your own computer asks to connect (Claude Code is one), the consent screen says "Its access is sent to an app on this device." It does not show the address behind those words, `localhost` or `127.0.0.1`. The MCP specification says a server "MUST clearly display the redirect URI hostname". Should the screen show the address as well?
+**Why it matters:** The rule exists so that a person can see where their access goes. For Claude the screen shows it: "Claude, at claude.ai". For a computer's own address the words say what the address means, and the address itself tells most members nothing; the first review asked for no address a member will not know. A reader who holds the screen to the letter of the specification will find the hostname missing in this one case.
+**Options:** A as built: the words alone / B the words, with the address after them in the softer grey, for those who know it.
+**Meanwhile:** A. B is one sentence in the text catalogue and one field the route hands the screen again. To be settled before Epic 11 builds on the connector.

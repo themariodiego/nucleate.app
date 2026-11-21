@@ -42,8 +42,9 @@ export const sessions = sqliteTable('sessions', {
 
 /**
  * What the connector's OAuth library keeps: the clients that registered, each member's approval,
- * the tokens it gave out, and the consent pages that are open. The library writes every record
- * itself, under a key of its own, and holds no token, code or secret in it: only their hashes, and
+ * the tokens it gave out, and the consent pages that are open. The library writes these itself,
+ * each under a key of its own; the app adds one, whom an open consent page was opened for
+ * (connector/consent.ts). No record holds a token, a code or a secret: only their hashes, and
  * what an approval is for, encrypted with a key that the token alone unwraps. An approval's record
  * names the member and the chapter by their ids, and nothing a person could read.
  */
