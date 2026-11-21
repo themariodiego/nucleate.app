@@ -49,7 +49,7 @@ import {
   tell,
   test,
 } from './support/evidence';
-import { misfits } from './support/measure';
+import { linesOf, misfits } from './support/measure';
 import { probe } from './support/video';
 
 // The story's note says `staging.nucleate.app`. The preview is at `dk.nucleate.app` (question Q21).
@@ -483,6 +483,15 @@ test(
     /** What is wrong with a try, as it is said aloud: an alert is read out when it is drawn. */
     const said = page.getByRole('alert');
     const card = page.getByRole('main').locator('> :last-child');
+    const logo = page.getByRole('img', { name: 'Nucleate' });
+    /** Where the logo and the card stand: what must not move when a screen's content arrives. */
+    const standing = async () => [await logo.boundingBox(), await card.boundingBox()];
+    const hint = 'DEMO_CODE, like xxxx-xxxx-xxxx';
+    /** The presses on a person that reached the server. */
+    const signIns: string[] = [];
+    page.on('request', (asked) => {
+      if (asked.url().includes('/api/demo/session/')) signIns.push(asked.url());
+    });
     const notTheCode = 'That is not the code. Check it and try again.';
     const sent: unknown[] = [];
     /** An answer that is held back until it is told to arrive. */
@@ -512,11 +521,11 @@ test(
       await expect(page.getByRole('main')).toHaveAttribute('aria-busy', 'true');
       // Not the people's page in grey, which a browser without the code never gets.
       await expect(page.getByText('Choose who to be.')).toHaveCount(0);
-      const waiting = await card.boundingBox();
+      const waiting = await standing();
       firstAnswer.arrive();
       await expect(field).toBeVisible();
       // The card had the form's size already: nothing moved when the form came.
-      expect(await card.boundingBox()).toEqual(waiting);
+      expect(await standing()).toEqual(waiting);
     });
 
     await test.step('No code yet: it names nobody and asks for the code', async () => {
@@ -525,10 +534,9 @@ test(
         'href',
         '/',
       );
-      // What a code looks like and where it is kept, and a key on a phone that says it sends.
-      await expect(field).toHaveAccessibleDescription(
-        'Three groups of four, as in the Cloudflare dashboard.',
-      );
+      // What a code looks like and what it is called where it is kept, and a key on a phone
+      // that says it sends.
+      await expect(field).toHaveAccessibleDescription(hint);
       await expect(field).toHaveAttribute('enterkeyhint', 'go');
       await expectNoAccessibilityViolations(page);
     });
@@ -538,6 +546,13 @@ test(
       await open.click();
       await expect(said).toHaveText('Enter the code first.');
       await expect(field).toBeFocused();
+      // Asked again with nothing typed, it is said again: the alert is a new one each time.
+      await said.evaluate((alert) => {
+        alert.setAttribute('data-heard', '');
+      });
+      await field.press('Enter');
+      await expect(said).not.toHaveAttribute('data-heard');
+      await expect(said).toHaveText('Enter the code first.');
       expect(sent).toEqual([]);
     });
 
@@ -584,19 +599,21 @@ test(
 
     await test.step('The right code, sent once: the people of the demo data', async () => {
       const narrow = await buttonAt();
+      const where = await open.boundingBox();
       const taken = held();
       await answerWith(204, taken.until);
       // From here the app on this machine answers, as the preview does for a browser with a proof.
       await page.unroute(people);
       sent.length = 0;
-      // Typed as a phone may leave it: a capital, and a space where a hyphen belongs.
-      await field.fill(' K7mq-x2vd 9hpn ');
+      // Typed as a person may leave it: a capital, a space where a hyphen belongs, and the
+      // letters o and l, which no code holds, for the digits 0 and 1.
+      await field.fill(' K7mq-xOvd 9hpl ');
       await open.click();
       await expect(open).toHaveAttribute('aria-busy', 'true');
       // What was wrong with the try before is not said of this one, and the button has not moved.
-      await expect(field).toHaveAccessibleDescription(
-        'Three groups of four, as in the Cloudflare dashboard.',
-      );
+      // The hint is back, on one line even here, at 320.
+      await expect(field).toHaveAccessibleDescription(hint);
+      expect(await linesOf(page.getByText(hint))).toEqual([hint]);
       expect(await buttonAt()).toBe(narrow);
       // A press and Enter while the code is on its way send nothing more. The press is forced:
       // Playwright would wait for a busy button, and a person need not.
@@ -604,11 +621,34 @@ test(
       await field.press('Enter');
       taken.arrive();
       await expect(page.getByRole('heading', { name: 'Alpha' })).toBeVisible();
-      expect(sent).toEqual(['k7mq-x2vd-9hpn']);
-      // The keyboard is on the new screen's heading, not on nothing.
-      await expect(page.getByRole('heading', { name: 'Try it with demo data' })).toBeFocused();
+      // The keyboard is on the new screen, where the app puts it when a screen is replaced:
+      // on its main content, with the ring, from where Tab goes to the first person.
+      await expect(page.getByRole('main')).toBeFocused();
+      // A second press where the button stood, as a thumb makes it, lands on a person now. It
+      // signs nobody in: for a moment after they are drawn, the people take no press.
+      await page.mouse.click((where?.x ?? 0) + 40, (where?.y ?? 0) + 20);
+      await page.mouse.click((where?.x ?? 0) + 40, (where?.y ?? 0) + 20);
+      await expect(page).toHaveURL('/demo');
+      expect(signIns).toEqual([]);
+      expect(sent).toEqual(['k7mq-x0vd-9hp1']);
       await expect(page.getByRole('link', { name: 'Back to sign-in' })).toBeVisible();
       expect(await misfits(page)).toEqual([]);
+    });
+
+    await test.step('Opened again, this browser is drawn the people’s room at once', async () => {
+      // It has typed the code, so the people follow: their page in grey, and nothing moves.
+      const again = held();
+      await page.route(people, async (route) => {
+        await again.until;
+        await route.continue();
+      });
+      await page.reload();
+      await expect(page.getByRole('main')).toHaveAttribute('aria-busy', 'true');
+      const waiting = await standing();
+      again.arrive();
+      await expect(page.getByRole('heading', { name: 'Alpha' })).toBeVisible();
+      expect(await standing()).toEqual(waiting);
+      await page.unroute(people);
     });
 
     await test.step('The code has changed since: a press on a name leads back to the field', async () => {

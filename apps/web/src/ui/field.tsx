@@ -19,6 +19,8 @@ interface FieldProps extends Omit<
   hint?: string;
   /** A sentence that says what is wrong and what to do. It takes the hint's place, and is read out when it is drawn. */
   error?: string | undefined;
+  /** Which error this is, as whoever shows it counts them: with a new number the same sentence is read out again. */
+  errorNumber?: number;
   /**
    * Keeps the room of two lines under the input on a phone, where a sentence may take one line or
    * two: nothing under the field moves when the hint and an error take each other's place.
@@ -27,7 +29,7 @@ interface FieldProps extends Omit<
 }
 
 /** One line of typed text with its label, and its hint or its error under it. */
-export function Field({ label, hint, error, steady = false, ...rest }: FieldProps) {
+export function Field({ label, hint, error, errorNumber, steady = false, ...rest }: FieldProps) {
   const id = useId();
   const note = error ?? hint;
   const room = steady ? 'max-sm:min-h-two-lines' : '';
@@ -43,11 +45,12 @@ export function Field({ label, hint, error, steady = false, ...rest }: FieldProp
         className={`${shape} ${error ? edges.wrong : edges.fine}`}
         {...rest}
       />
-      {/* An error is an alert, and a line of its own each time it is drawn (its key): a screen
-          reader says it then, wherever the keyboard is, and says it again for the next try. */}
+      {/* An error is an alert: a screen reader says it when its line is drawn, wherever the
+          keyboard is. The line is a new one whenever the error or its number changes (its key),
+          and not otherwise: the same sentence under the same number is said once. */}
       {error ? (
         <p
-          key="error"
+          key={`${error} ${errorNumber}`}
           id={`${id}-note`}
           role="alert"
           className={`text-body-sm text-red-ink ${room}`}

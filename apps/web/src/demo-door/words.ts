@@ -14,9 +14,9 @@ export const words = {
   shut: 'This is a preview, closed to visitors. Enter its code once, and this device stays open.',
   code: {
     label: 'Code',
-    // What a code looks like, and where the one person who has it finds it. Two lines at most on
-    // the narrowest phone, like every sentence that can take its place: the field keeps that room.
-    hint: 'Three groups of four, as in the Cloudflare dashboard.',
+    // What a code looks like, and what it is called in the Cloudflare dashboard, where the one
+    // person who has it finds it. One line on the narrowest phone, 320 wide: about 35 letters.
+    hint: 'DEMO_CODE, like xxxx-xxxx-xxxx',
     open: 'Open the preview',
     none: 'Enter the code first.',
     wrong: 'That is not the code. Check it and try again.',

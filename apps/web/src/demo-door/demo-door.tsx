@@ -29,35 +29,38 @@ function whyShut(error: unknown) {
   return refusalOf(error) === 'signed-out' ? words.code.wrong : words.failed;
 }
 
-/**
- * The page's title and the sentence under it. With `takesKeyboard` the title takes the keyboard
- * when it is drawn: the screen before this one is gone, and the keyboard is never left on nothing.
- * A title is no control, so it shows no ring, and Tab goes on from it into the screen.
- */
-function Words({
-  intro = words.intro,
-  takesKeyboard = false,
-}: {
-  intro?: string;
-  takesKeyboard?: boolean;
-}) {
-  const title = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    if (takesKeyboard) title.current?.focus();
-  }, [takesKeyboard]);
+function Words({ intro = words.intro }: { intro?: string }) {
   return (
     <div className="grid gap-8">
-      <h1
-        ref={title}
-        tabIndex={takesKeyboard ? -1 : undefined}
-        className="text-title outline-none sm:text-title-lg"
-      >
-        {words.title}
-      </h1>
+      <h1 className="text-title sm:text-title-lg">{words.title}</h1>
       <p className="text-body-sm text-ink-soft">{intro}</p>
     </div>
   );
 }
+
+// Whether this browser was last shown the people: a mark of its own, which says nothing of the
+// code. With it the page draws the people's room while it waits, and without it the form's, so
+// that nothing moves when the answer comes, for a browser that has typed the code and for one
+// that has not. A browser that keeps no marks gets the form's room.
+const mark = 'demo-door';
+const sawThePeople = () => {
+  try {
+    return localStorage.getItem(mark) === 'people';
+  } catch {
+    return false;
+  }
+};
+const remember = (people: boolean) => {
+  try {
+    if (people) localStorage.setItem(mark, 'people');
+    else localStorage.removeItem(mark);
+  } catch {
+    // Nothing is kept, and the page only moves once more as it opens.
+  }
+};
+
+/** How long the people take no press after they are drawn where the code's form stood, in milliseconds. */
+const settling = 700;
 
 /**
  * The room the code's form takes, with nothing in it: what the card holds while it is not yet
@@ -94,23 +97,27 @@ function RoomForTheForm() {
 function CodeForm({ onOpened, changed }: { onOpened: () => void; changed: boolean }) {
   const [typed, setTyped] = useState('');
   const [sending, setSending] = useState(false);
-  // An object of its own for each refusal, so that the same sentence twice is two refusals.
-  const [refused, setRefused] = useState<{ why: string } | undefined>(
-    changed ? { why: words.code.changed } : undefined,
+  // Each refusal has its number, so that the same sentence twice is two refusals, said twice.
+  const [refused, setRefused] = useState<{ why: string; number: number } | undefined>(
+    changed ? { why: words.code.changed, number: 0 } : undefined,
   );
+  const refusals = useRef(0);
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (refused) giveKeyboardTo(field.current);
   }, [refused]);
   const refuse = (why: string) => {
     setSending(false);
-    setRefused({ why });
+    refusals.current += 1;
+    setRefused({ why, number: refusals.current });
   };
   const send = () => {
     if (sending) return;
-    // A code is small letters and digits in groups of four. A phone's keyboard may have made a
-    // capital, and a person a space where a hyphen belongs, or none: the form forgives all three.
-    const symbols = typed.toLowerCase().replace(/[^0-9a-z]/g, '');
+    // A code is small letters and digits in groups of four, and has no o, i or l. A phone's
+    // keyboard may have made a capital, and a person a space where a hyphen belongs, or none, or
+    // one of those letters for the digit it looks like: the form forgives each.
+    const letters = typed.toLowerCase().replace(/[^0-9a-z]/g, '');
+    const symbols = letters.replace(/o/g, '0').replace(/[il]/g, '1');
     const code = symbols.replace(/(.{4})(?=.)/g, '$1-');
     if (!code) {
       refuse(words.code.none);
@@ -137,6 +144,7 @@ function CodeForm({ onOpened, changed }: { onOpened: () => void; changed: boolea
         label={words.code.label}
         hint={words.code.hint}
         error={refused?.why}
+        {...(refused && { errorNumber: refused.number })}
         steady
         name="code"
         autoComplete="off"
@@ -171,7 +179,19 @@ export default function DemoDoor() {
   // just typed the code, or that a press was refused because the code has changed since.
   const [door, setDoor] = useState<'unknown' | 'opened' | 'changed'>('unknown');
   const showToast = useToast();
+  // A second press where the form's button stood must not sign anybody in: the people take no
+  // press until a moment after they are drawn in the form's place.
+  const pressFrom = useRef(0);
+  const drawn = chapters.state === 'ready';
+  useEffect(() => {
+    if (chapters.state !== 'loading') remember(drawn);
+    if (!drawn || door !== 'opened') return;
+    pressFrom.current = performance.now() + settling;
+    // The form is gone, and the keyboard with it: it goes to the screen that took its place.
+    giveKeyboardTo(null);
+  }, [chapters.state, drawn, door]);
   const enter = (person: string) => {
+    if (performance.now() < pressFrom.current) return;
     setEntering(person);
     signInAs(person).then(
       // The way in takes a signed-in person on to their chapter.
@@ -181,6 +201,8 @@ export default function DemoDoor() {
       (error: unknown) => {
         setEntering(undefined);
         if (navigator.onLine && refusalOf(error) === 'signed-out') {
+          // The form follows, so its room is what the card keeps meanwhile.
+          remember(false);
           setDoor('changed');
           chapters.retry();
         } else showToast({ message: whyNot(error) });
@@ -190,6 +212,8 @@ export default function DemoDoor() {
 
   if (chapters.state === 'refused' && chapters.refusal === 'signed-out') {
     const opened = () => {
+      pressFrom.current = Infinity;
+      remember(true);
       setDoor('opened');
       chapters.retry();
     };
@@ -200,7 +224,7 @@ export default function DemoDoor() {
     );
   }
   if (chapters.state === 'refused') return <CouldNotLoad retry={chapters.retry} />;
-  if (chapters.state === 'loading' && door !== 'opened') {
+  if (chapters.state === 'loading' && !sawThePeople()) {
     return (
       <Centred busy>
         <RoomForTheForm />
@@ -208,7 +232,7 @@ export default function DemoDoor() {
     );
   }
   if (chapters.state === 'loading') {
-    // The code was taken, so the people follow: their page in grey, with the room they take.
+    // This browser has typed the code, so the people follow: their page in grey, with their room.
     return (
       <Centred busy>
         <div aria-hidden className="grid gap-24">
@@ -231,7 +255,7 @@ export default function DemoDoor() {
   return (
     <Centred>
       <div className="grid gap-24">
-        <Words takesKeyboard={door === 'opened'} />
+        <Words />
         {chapters.data.map(({ slug, name, people }) => (
           <section key={slug} aria-labelledby={`demo-${slug}`} className="grid gap-8">
             <h2 id={`demo-${slug}`} className="flex h-control-dense items-center text-title-sm">

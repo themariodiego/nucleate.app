@@ -219,6 +219,8 @@ export default function ComponentsPage() {
                 type="email"
                 defaultValue={words.inputs.emailTyped}
                 error={words.inputs.emailError}
+                // Keeps two lines under the input on a phone, whichever sentence stands there.
+                steady
               />
               <Field
                 label={words.inputs.chapter}
