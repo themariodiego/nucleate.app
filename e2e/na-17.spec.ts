@@ -12,6 +12,7 @@ import { appOrigin } from '../scripts/lib/local-settings.mjs';
 import {
   actOnGitHub,
   lookedAtWithin,
+  pageAsItArrived,
   patience,
   pullRequestNaming,
   type Reading,
@@ -521,6 +522,11 @@ function strangerAt(request: APIRequestContext, app: string) {
 /** A token nobody was given: sixty-four zeros. */
 const guessed = { Authorization: `Bearer ${'0'.repeat(64)}` };
 const elsewhere = { Origin: 'https://elsewhere.example' };
+/**
+ * What a browser says it takes when it opens a page. Cloudflare writes its script into a page only
+ * for a request that says so: asked for without it, a page arrives as the app sent it.
+ */
+const asABrowser = { Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' };
 
 test('The preview keeps shut what must be shut, and says so in its headers', async ({
   page,
@@ -592,6 +598,21 @@ test('The preview keeps shut what must be shut, and says so in its headers', asy
       },
     ],
   ]);
+  // Looked at by itself, whatever the headers were: a page that says `no-transform` and holds
+  // Cloudflare's script all the same is the one thing no run on this machine can rule out.
+  await outside(
+    page,
+    'A page of the preview, asked for as a browser asks, holds no script but the app’s own: nothing was added on its way',
+    async () => {
+      await expectThePreviewToAnswer(request);
+      const aPage = await ask('GET', '/', asABrowser);
+      return pageAsItArrived({
+        at: aPage.url(),
+        html: await aPage.text(),
+        cacheControl: aPage.headers()['cache-control'],
+      });
+    },
+  );
 });
 
 /** A story as the gallery shows it: its criteria in the product owner's words. */

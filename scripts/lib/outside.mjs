@@ -11,6 +11,9 @@
 //
 // GitHub is read through a reader that is handed in: `readGitHub` of github.mjs in a browser test,
 // recorded answers in a unit test (outside.test.mjs).
+
+// By its file: Node is not handed the package's TypeScript by the package's name.
+import { forbidsChange } from '../../packages/shared/src/headers.ts';
 import { epicOf, wroteIn } from './acceptance.mjs';
 import { listIn } from './checks-runs.mjs';
 import { GitHubNotReached, refusal } from './github.mjs';
@@ -77,6 +80,61 @@ export async function lookedAtWithin(look, left) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * The scripts of a page as it was sent: each with where it is loaded from, or nothing for one that
+ * is written into the page itself.
+ * @param {string} html @param {string} at the address the page was asked for at
+ * @returns {(URL | undefined)[]}
+ */
+function scriptsIn(html, at) {
+  return [...html.matchAll(/<script\b([^>]*)>/gi)].map(([, said = '']) => {
+    const [, double, single, bare] =
+      /\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(said) ?? [];
+    const src = double ?? single ?? bare;
+    return src === undefined ? undefined : new URL(src, at);
+  });
+}
+
+/**
+ * Whether a page of the preview arrived as the app sent it. The app's page holds scripts from its
+ * own address and none that is written into it, so any other script was added on the way: by
+ * Cloudflare, which stands before every address of the domain and writes its Web Analytics script
+ * into a page unless the page forbids it with `no-transform` in its `Cache-Control`.
+ *
+ * Cloudflare adds to a page only for a request that says it takes HTML, as a browser's does. Asked
+ * for without that, the page arrives as the app sent it and this reading sees nothing (tried on
+ * 21 November 2026). The reading says what the page was sent with, so that one line tells apart a
+ * deploy that does not say the word yet from a page that said it and was changed all the same.
+ * @param {{ at: string, html: string, cacheControl: string | undefined }} page as it arrived at the address it was asked for at
+ * @returns {Reading}
+ */
+export function pageAsItArrived({ at, html, cacheControl }) {
+  const asked = `${at}, asked for as a browser asks,`;
+  const scripts = scriptsIn(html, at);
+  if (scripts.length === 0) {
+    return {
+      at,
+      missing: `${asked} holds no script at all: it is not a page of the app, or this check no longer knows how to read one.`,
+    };
+  }
+  const { origin } = new URL(at);
+  const sent = cacheControl ? `with Cache-Control: ${cacheControl}` : 'without a Cache-Control';
+  const added = scripts
+    .filter((from) => from?.origin !== origin)
+    .map((from) => (from ? `a script from ${from.origin}` : 'a script written into the page'));
+  if (added.length === 0) {
+    const own = scripts.map((from) => from?.pathname).join(', ');
+    return { at, shows: `${asked} holds no script but its own: ${own}. It was sent ${sent}.` };
+  }
+  const whether = forbidsChange(cacheControl)
+    ? 'which forbids changing a page on the way, and it was changed all the same'
+    : 'which does not forbid changing a page on the way: what is deployed there does not say no-transform yet';
+  return {
+    at,
+    missing: `${asked} holds what the app did not send: ${added.join(', ')}. It was sent ${sent}, ${whether}.`,
+  };
 }
 
 /**
