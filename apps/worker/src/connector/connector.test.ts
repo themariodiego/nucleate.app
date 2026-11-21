@@ -110,8 +110,15 @@ async function approvedBy(person: string, redirectUri?: string) {
   return { ...client, session, handle: shown.handle, continueAt, code, tokens };
 }
 
-/** One request to the connector, as an MCP client of the 2025 revisions sends it. */
-const call = (token: string | undefined, at = connector, headers: Record<string, string> = {}) =>
+const whoAmI = { method: 'tools/call', params: { name: 'who_am_i', arguments: {} } };
+
+/** One request to the connector, as an MCP client of the 2025 revisions sends it: who_am_i, unless another is named. */
+const call = (
+  token: string | undefined,
+  at = connector,
+  headers: Record<string, string> = {},
+  request: { method: string; params: object } = whoAmI,
+) =>
   askAt(at, {
     method: 'POST',
     headers: {
@@ -120,21 +127,19 @@ const call = (token: string | undefined, at = connector, headers: Record<string,
       ...(token !== undefined && { Authorization: `Bearer ${token}` }),
       ...headers,
     },
-    body: JSON.stringify({
-      jsonrpc: '2.0',
-      id: 1,
-      method: 'tools/call',
-      params: { name: 'who_am_i', arguments: {} },
-    }),
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, ...request }),
   });
 
-/** What who_am_i said, from the answer of the connector, which is one event of a stream or plain JSON. */
-async function saidBy(answered: Response) {
+/** The result in an answer of the connector, which is one event of a stream or plain JSON. */
+async function resultOf(answered: Response) {
   const body = await answered.text();
   const [, data = body] = /^data: (.*)$/m.exec(body) ?? [];
-  const { result } = JSON.parse(data) as { result?: { structuredContent?: unknown } };
-  return whoAmISchema.parse(result?.structuredContent);
+  return (JSON.parse(data) as { result?: Record<string, unknown> }).result;
 }
+
+/** What who_am_i said, from the answer of the connector. */
+const saidBy = async (answered: Response) =>
+  whoAmISchema.parse((await resultOf(answered))?.structuredContent);
 
 beforeEach(async () => {
   await env.DIRECTORY.exec('DELETE FROM connector_records');
@@ -176,6 +181,29 @@ it('tells a client that a member approved who the member is, from that member’
   expect(answered.status).toBe(200);
   expect(await saidBy(answered)).toEqual({ name: 'Alma Example', chapter: 'Alpha' });
   expect(reached.mock.calls).toEqual([['demo-alpha']]);
+});
+
+it('names the app’s own address and icon to a client, at the origin the connector was asked at', async () => {
+  const { tokens } = await approvedBy('alpha.member1');
+
+  // The handshake of the 2025 revisions, in which a server says what it is.
+  const answered = await call(tokens.access_token, connector, undefined, {
+    method: 'initialize',
+    params: {
+      protocolVersion: '2025-06-18',
+      capabilities: {},
+      clientInfo: { name: 'a test client', version: '1' },
+    },
+  });
+
+  expect(answered.status).toBe(200);
+  // A client is asked by the protocol to take an icon from its server's own origin and no other.
+  expect((await resultOf(answered))?.serverInfo).toEqual({
+    name: 'nucleate.app',
+    version: '1',
+    websiteUrl: origin,
+    icons: [{ src: `${origin}/icon.png`, mimeType: 'image/png', sizes: ['192x192'] }],
+  });
 });
 
 it('says nothing of the other chapter, whatever the client sends along', async () => {

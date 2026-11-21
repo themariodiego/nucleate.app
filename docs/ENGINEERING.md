@@ -59,7 +59,7 @@ The builder of story 1.1 creates these and keeps them working. Everyone else rel
 | Command | Does |
 | --- | --- |
 | `pnpm app:setup` | Installs, generates local settings and loads demo data. Safe to run again |
-| `pnpm app:doctor` | Says what is missing on this machine and how to fix it: Node, pnpm, the packages, Chromium, `ffmpeg` and `ffprobe` for the videos, and `unzip` for the trace of a failed browser test. Without pnpm: `node scripts/doctor.mjs` |
+| `pnpm app:doctor` | Says what is missing on this machine and how to fix it: Node, pnpm, the packages, Chromium, `ffmpeg` and `ffprobe` for the videos and for the test of the app's icon, and `unzip` for the trace of a failed browser test. Without pnpm: `node scripts/doctor.mjs` |
 | `pnpm dev` | The whole app on one local address, with hot reload |
 | `pnpm seed` | Resets the demo chapters Alpha and Beta, through the running app or one it starts for the moment |
 | `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm test:related <files>` | The checks of the factory loop |

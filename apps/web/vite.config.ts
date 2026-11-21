@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs';
 import { cloudflare } from '@cloudflare/vite-plugin';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
@@ -19,6 +20,9 @@ process.env.CLOUDFLARE_CF_FETCH_ENABLED ??= 'false';
  * in then takes a file's in their place: `! name` removes what the first rule set, and Cloudflare
  * reads the rules in this order. An address in that folder that is no file's is the one place
  * where the page would be answered under a file's headers; the app leads nobody there.
+ *
+ * The files that stand beside the page at addresses of their own, the icons in `public`, take a
+ * file's headers too, each by its name: a rule for a folder would not reach them.
  */
 const headersOfPages = (
   ofAPage: Record<string, string>,
@@ -29,13 +33,15 @@ const headersOfPages = (
   generateBundle() {
     const set = (headers: Record<string, string>) =>
       Object.entries(headers).map(([name, value]) => `  ${name}: ${value}`);
+    const { build, publicDir } = this.environment.config;
+    const files = [`/${build.assetsDir}/*`, ...readdirSync(publicDir).map((name) => `/${name}`)];
     const rules = [
       ['/*', ...set(ofAPage)],
-      [
-        `/${this.environment.config.build.assetsDir}/*`,
+      ...files.map((address) => [
+        address,
         ...Object.keys(ofAFile).map((name) => `  ! ${name}`),
         ...set(ofAFile),
-      ],
+      ]),
     ];
     const source = rules.map((rule) => `${rule.join('\n')}\n`).join('\n');
     this.emitFile({ type: 'asset', fileName: '_headers', source });

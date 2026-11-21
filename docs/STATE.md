@@ -23,7 +23,7 @@ Things only a person can do. Newest first. Remove a line when it is done.
 - [ ] Story 1.5: `send back NA-<number>: <reason>` works only once `.github/workflows/acceptance.yml` is on `main`: GitHub starts a workflow for a comment from the default branch alone. So on Epic 1's own pull request a comment changes nothing. Until Epic 1 is merged, say in the conversation which story to return and why; the session moves it back as QA with your reason quoted.
 - [ ] During story 1.6, after the connector is deployed (the session says when): add the preview connector in Claude and say what `who_am_i` answers. The steps are in `docs/spikes/na-18-connector.md`, section "What the product owner saw in Claude"; the address is `https://dk.nucleate.app/mcp`.
 - [ ] Story 1.6, question Q37: which assistants may connect to the connector. Claude and the member's own device only, for now. Asked before Epic 11.
-- [ ] When you have it: `Nucleate-brand-kit.zip` from the HQ shared drive into `brand/nucleate/`, through GitHub's "Upload files". Until then the app icon is the black rounded square from the design guide.
+- [ ] When you have it: `Nucleate-brand-kit.zip` from the HQ shared drive into `brand/nucleate/`, through GitHub's "Upload files". Until then the app icon is the symbol cut from the logo's own file, on a white disc (`docs/DESIGN.md`, section 10), and is sharp up to about 230 pixels.
 - [ ] Ask HQ whether the Roobert licence covers a web app. Until then the app uses Arial, the brand's fallback.
 - [ ] Optional: report to Playwright that its video recorder keeps the frame that arrived last, not the one taken last. The session does not, because nothing leaves the repository on its own. The project no longer uses that recorder (decision S16).
 

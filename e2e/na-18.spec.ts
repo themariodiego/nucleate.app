@@ -1144,3 +1144,76 @@ test('A request the app cannot use is said so on the screen, and the browser is 
     await expect(hostile.askToConnect()).rejects.toThrow();
   });
 });
+
+test('The app has an icon of its own: where every client asks for one, linked from the page, and named by the connector', async ({
+  page,
+  as,
+  request,
+}) => {
+  /** The size a browser draws the image at an address in. An address that is no image's draws nothing. */
+  const drawnAt = (address: string) =>
+    page.evaluate(async (src) => {
+      const image = new Image();
+      image.src = src;
+      await image.decode();
+      return [image.naturalWidth, image.naturalHeight];
+    }, address);
+  /** What answers at an address: its kind, and its first bytes, by which a file says what it is. */
+  const servedAt = async (address: string) => {
+    const answered = await request.get(address);
+    const kind = answered.headers()['content-type'] ?? '';
+    return {
+      status: answered.status(),
+      kind,
+      begins: (await answered.body()).toString('latin1', 0, 4),
+    };
+  };
+  const png = '\x89PNG';
+
+  await test.step('/favicon.ico, which is asked for without reading the page, is an icon and not the page', async () => {
+    const icon = await servedAt('/favicon.ico');
+    expect(icon.status).toBe(200);
+    expect(icon.kind).toMatch(/^image\/(x-icon|vnd\.microsoft\.icon)$/);
+    expect(icon.begins).toBe('\x00\x00\x01\x00');
+  });
+
+  await test.step('The page links two icons of the app’s own address, and the browser draws each as a square', async () => {
+    await page.goto('/');
+    const linked = await page.locator('link[rel="icon"]').evaluateAll((links) =>
+      links.map((link) => ({
+        at: (link as HTMLLinkElement).href,
+        sizes: link.getAttribute('sizes'),
+      })),
+    );
+    expect(linked).toEqual([
+      { at: `${origin}/favicon.ico`, sizes: '16x16 32x32 48x48' },
+      { at: `${origin}/icon.png`, sizes: '192x192' },
+    ]);
+    for (const { at, sizes } of linked) {
+      const [width = 0, height = 0] = await drawnAt(at);
+      expect(sizes?.split(' '), at).toContain(`${String(width)}x${String(height)}`);
+    }
+    expect(await servedAt('/icon.png')).toEqual({ status: 200, kind: 'image/png', begins: png });
+  });
+
+  await test.step('The connector names the same icon to a client, at its own address, and an image answers there', async () => {
+    const client = connectorClient('Claude (a test client)');
+    const connected = await approved(page, as, 'beta.coordinator', client);
+    const itself = connected.getServerVersion();
+    expect(itself).toMatchObject({
+      name: 'nucleate.app',
+      websiteUrl: origin,
+      icons: [{ src: `${origin}/icon.png`, mimeType: 'image/png', sizes: ['192x192'] }],
+    });
+    await connected.close();
+    // The browser is at the client's own page; the icon is drawn from a page of the app. It is
+    // fetched as the protocol asks of a client, without the member's access, and held to being
+    // what it is said to be.
+    await page.goto('/');
+    for (const { src, sizes } of itself?.icons ?? []) {
+      expect(await servedAt(src), src).toEqual({ status: 200, kind: 'image/png', begins: png });
+      const [width = 0, height = 0] = await drawnAt(src);
+      expect(sizes, src).toEqual([`${String(width)}x${String(height)}`]);
+    }
+  });
+});
