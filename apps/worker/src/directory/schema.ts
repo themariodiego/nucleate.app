@@ -39,3 +39,19 @@ export const sessions = sqliteTable('sessions', {
   expiresAt: integer({ mode: 'timestamp_ms' }).notNull(),
   createdAt,
 });
+
+/**
+ * What the connector's OAuth library keeps: the clients that registered, each member's approval,
+ * the tokens it gave out, and the consent pages that are open. The library writes every record
+ * itself, under a key of its own, and holds no token, code or secret in it: only their hashes, and
+ * what an approval is for, encrypted with a key that the token alone unwraps. An approval's record
+ * names the member and the chapter by their ids, and nothing a person could read.
+ */
+export const connectorRecords = sqliteTable('connector_records', {
+  key: text().primaryKey(),
+  value: text().notNull(),
+  /** What the library keeps beside a record to find it by, as JSON. */
+  metadata: text(),
+  /** When the record ends. A record that never ends has none. */
+  expiresAt: integer({ mode: 'timestamp_ms' }),
+});
