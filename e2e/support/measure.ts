@@ -291,6 +291,29 @@ export function pixelsThatDiffer(page: Page, one: Buffer, other: Buffer): Promis
   );
 }
 
+/**
+ * The lines an element's words are drawn on, from the top: each line as its words. This is where
+ * the browser broke the text in this window, which no style says.
+ */
+export function linesOf(element: Locator): Promise<string[]> {
+  return element.evaluate((target) => {
+    const lines = new Map<number, string[]>();
+    const range = document.createRange();
+    const walker = document.createTreeWalker(target, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      for (const word of (node.textContent ?? '').matchAll(/\S+/g)) {
+        range.setStart(node, word.index);
+        range.setEnd(node, word.index + word[0].length);
+        const top = Math.round(range.getBoundingClientRect().top);
+        lines.set(top, [...(lines.get(top) ?? []), word[0]]);
+      }
+    }
+    return Array.from(lines)
+      .sort(([above], [below]) => above - below)
+      .map(([, words]) => words.join(' '));
+  });
+}
+
 /** What sticks out of the window sideways, or is cut off by its own box. Empty when the screen fits. */
 export function misfits(page: Page): Promise<string[]> {
   return page.evaluate(() => {

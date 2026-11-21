@@ -960,7 +960,7 @@ test('The screen says what became of a load or an answer that failed', async ({ 
   await test.step('The server cannot be reached: the screen says so, and loads when asked again', async () => {
     await page.route('**/api/session', (route) => route.abort());
     await page.goto(consent.href);
-    await expect(page.getByText('This screen could not be loaded.')).toBeVisible();
+    await expect(page.getByText('This screen could not be loaded', { exact: true })).toBeVisible();
     await page.unroute('**/api/session');
     await page.getByRole('button', { name: 'Try again' }).click();
     await expect(allow(page)).toBeVisible();
@@ -1225,7 +1225,8 @@ test('The app has an icon of its own, the brand’s symbol on a white disc: wher
   await page.goto('/');
   await expect(page.getByRole('img', { name: 'Nucleate' })).toBeVisible();
 
-  await test.step('The page links the icon as a drawing, and as a file of small pictures for a browser that takes no drawing', async () => {
+  // One line: the sign-in screen is behind this, and a caption of two lines would cut its logotype.
+  await test.step('The page links the icon, as a drawing and as small pictures', async () => {
     const linked = await page.locator('link[rel="icon"]').evaluateAll((links) =>
       links.map((link) => ({
         at: (link as HTMLLinkElement).href,

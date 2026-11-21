@@ -22,7 +22,7 @@ Three things feed it:
 
 **Typeface.** Roobert Regular, from Displaay. It is a paid typeface: the font files go in `brand/nucleate/fonts/` only once the organisation confirms a web licence, and they are never committed to a public repository. Fallback: Arial Regular. Font stack: `"Roobert", Arial, Helvetica, sans-serif`. Build and test with the fallback so the app looks right either way.
 
-The app looks for exactly one file, `brand/nucleate/fonts/Roobert-Regular.woff2`, when it is built or started (`apps/web/src/brand-font.ts`). With the file, the build carries the font and text is set in Roobert. Without it, the build knows nothing of Roobert, asks the network for nothing and text is set in Arial. The components page says which of the two a build is.
+The app looks for exactly one file, `brand/nucleate/fonts/Roobert-Regular.woff2`, when it is built or started (`apps/web/src/brand-font.ts`). With the file, the build carries the font and text is set in Roobert. Without it, the build knows nothing of Roobert, asks the network for nothing and text is set in Arial. The components page says which of the two a build is. Story 1.2 holds both: its third criterion on the app as `pnpm dev` serves it, and a test beside it on a build made in a clone and served under the pages' headers, where the font is fetched from the app's own address, which is all the pages' policy allows.
 
 **Line height.** The guidelines set headlines at 1.0 and body copy at 1.2.
 
@@ -100,7 +100,7 @@ The names below are the real ones, as `apps/web/src/styles.css` defines them: a 
 
 In this guide the short names stand for these: `--ink` is `--color-ink`, `--line-strong` is `--color-line-strong`, `--fast` is `--transition-duration-fast`, `--ease` is `--ease-brand`.
 
-**Type scale.** Display 64 and 44 (line height 1.0, tracking -0.02em), title 32, 24 and 20 (1.1), body 17 and 15, caption 13. One weight, Regular, as the brand uses. Emphasis comes from size and colour, not from bold.
+**Type scale.** Display 64 and 44 (line height 1.0, tracking -0.02em), title 32, 24 and 20 (1.1), body 17 and 15, caption 13. One weight, Regular, as the brand uses. Emphasis comes from size and colour, not from bold. A heading breaks into lines of about one length, so that a title of two lines never leaves one word alone on the second: every heading is balanced (`text-wrap: balance`), set once for `h1` to `h6` in the base styles of `apps/web/src/styles.css` and on no screen by itself.
 
 **Spacing.** Cards have 32 pixels of padding on desktop and 20 on a phone. Gaps between cards are 16 or 24. A page column is at most 720 pixels wide for reading and 1120 for the board.
 
@@ -159,6 +159,7 @@ Things fade and rise 8 pixels as they appear (`--base`). Cards moving between co
 ## 7. Writing
 
 - Plain English. Short sentences. Sentence case everywhere, including buttons and headings.
+- A heading is a title, not a sentence: it never ends with a full stop ("This screen could not be loaded"). The sentences under it end with one.
 - Say what will happen: "Claim task", "Send for review", "Ask for changes". Never "Submit" or "OK" on its own.
 - Speak to the person: "You hold three tasks. Finish or give one back to claim another."
 - Errors say what happened and what to do next. Never blame, never apologise twice.

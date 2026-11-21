@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import type { Edge } from './captions';
 
 const exec = promisify(execFile);
 
@@ -24,20 +25,23 @@ export async function probe(file: string) {
   };
 }
 
-/** What a recording says along its top edge for a while: when it starts, and how long it is on screen. */
+/** What a recording says along one of its edges for a while: when it starts, and how long it is on screen. */
 export interface Scene {
   shows: 'title card' | 'caption';
   from: number;
   seconds: number;
 }
 
-// The top 48 rows of a 1280 by 720 frame, which lie inside a caption strip of any length, at half
-// size and four times a second.
+// The 48 rows of a 1280 by 720 frame along an edge, which lie inside a caption strip of any length
+// along that edge, at half size and four times a second.
 const band = { width: 640, height: 24, perSecond: 4 };
-const cut = `fps=${band.perSecond},crop=iw:${2 * band.height}:0:0,scale=${band.width}:${band.height},format=gray`;
+const cut = (edge: Edge) =>
+  `fps=${band.perSecond},crop=iw:${2 * band.height}:0:${edge === 'top' ? '0' : `ih-${2 * band.height}`},` +
+  `scale=${band.width}:${band.height},format=gray`;
 
 /**
- * Reads from the frames of a recording what it says along its top edge, as a viewer would see it.
+ * Reads from the frames of a recording what it says along an edge, the top unless the bottom is
+ * named, as a viewer would see it.
  * The title card and the caption strip are the two black things a film is cut with: a band that is
  * black from side to side with white letters in it is a caption, one that is black alone is the
  * title card, and other letters are another caption. Anything else says nothing and belongs to no
@@ -45,10 +49,10 @@ const cut = `fps=${band.perSecond},crop=iw:${2 * band.height}:0:0,scale=${band.w
  * It tells sentences apart, not spellings: the same strip differs by a few pixels in a thousand
  * from frame to frame, two sentences by thirty or more, and the line is drawn at ten.
  */
-export async function scenesOf(file: string): Promise<Scene[]> {
+export async function scenesOf(file: string, edge: Edge = 'top'): Promise<Scene[]> {
   const { stdout } = await exec(
     'ffmpeg',
-    ['-v', 'error', '-i', file, '-vf', cut, '-f', 'rawvideo', '-'],
+    ['-v', 'error', '-i', file, '-vf', cut(edge), '-f', 'rawvideo', '-'],
     { encoding: 'buffer', maxBuffer: 256 * 1024 * 1024 },
   );
   const size = band.width * band.height;

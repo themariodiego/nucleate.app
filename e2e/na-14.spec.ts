@@ -1,11 +1,13 @@
 import { existsSync } from 'node:fs';
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page, type Response } from '@playwright/test';
 import { brandDrawing } from '../scripts/lib/brand-drawing.mjs';
+import { builtFiles, serveBuild } from '../scripts/lib/builds.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
-import { caption, captionBriefly, hold, openEvidencePage, run } from './support/evidence';
+import { connectorClient } from './support/connector-client';
+import { caption, captionBriefly, hold, openEvidencePage, run, show } from './support/evidence';
 import { test } from './support/fresh-clone';
 import {
   asRgb,
@@ -17,6 +19,7 @@ import {
   fontsDrawn,
   inkOf,
   intrudersWithin,
+  linesOf,
   misfits,
   pixelsOf,
   shapeOf,
@@ -465,27 +468,58 @@ test('AC2: the logo is black on a light background, with clear space of at least
   await check({ ...signIn, name: 'The sign-in screen, a phone on its side' }, 844, 390);
 });
 
+// Roobert is a paid typeface and is not in the repository. An openly licensed font, as unlike
+// Arial as can be, stands in for it under Roobert's file name, in a clone that is thrown away.
+const standIn = { family: 'Courier Prime', package: '@fontsource/courier-prime' };
+const standInFile = fileURLToPath(
+  new URL(
+    `../node_modules/${standIn.package}/files/courier-prime-latin-400-normal.woff2`,
+    import.meta.url,
+  ),
+);
+const fontFolder = 'brand/nucleate/fonts';
+/** The one file the app looks for, when it is built or started (apps/web/src/brand-font.ts). */
+const fontFile = `${fontFolder}/Roobert-Regular.woff2`;
+const fontStack = 'Roobert, Arial, Helvetica, sans-serif';
+
+/** The fonts a page has loaded under Roobert's name, and the font stack it asks for. */
+const fontsAsked = (page: Page) =>
+  page.evaluate(async () => {
+    await document.fonts.ready;
+    const faces = Array.from(document.fonts).filter((face) => face.family.includes('Roobert'));
+    return {
+      stack: getComputedStyle(document.body).fontFamily,
+      roobert: faces.map((face) => face.status),
+    };
+  });
+
+/** What this machine draws when a page asks for Arial alone. */
+async function arialOnThisMachine(page: Page) {
+  await page.evaluate(() => {
+    const probe = document.createElement('p');
+    probe.id = 'arial-probe';
+    probe.style.fontFamily = 'Arial';
+    probe.textContent = 'Arial';
+    document.body.append(probe);
+  });
+  const [arial] = await fontsDrawn(page, '#arial-probe');
+  await page.locator('#arial-probe').evaluate((probe) => {
+    probe.remove();
+  });
+  return arial;
+}
+
 test('AC3: text is set in Roobert when the font files are present, and in Arial when they are not', async ({
   page,
   freshClone,
 }) => {
   test.setTimeout(240_000);
-  // Roobert is a paid typeface and is not in the repository. An openly licensed font, as unlike
-  // Arial as can be, stands in for it under Roobert's file name, in a clone that is thrown away.
-  //
   // What this proves: with a font file where Roobert belongs, the app carries it and every text is
   // drawn with the font in that file; without one, nothing of Roobert is asked for and every text
   // is drawn with the font the machine uses for Arial. What it cannot prove: how Roobert itself
   // looks, since the file is a stand-in, and how Arial itself looks on a machine that has none
-  // (a cloud machine draws Liberation Sans in its place, and the recording says so).
-  const standIn = { family: 'Courier Prime', package: '@fontsource/courier-prime' };
-  const standInFile = fileURLToPath(
-    new URL(
-      `../node_modules/${standIn.package}/files/courier-prime-latin-400-normal.woff2`,
-      import.meta.url,
-    ),
-  );
-  const fontFolder = 'brand/nucleate/fonts';
+  // (a cloud machine draws Liberation Sans in its place, and the recording says so). This is the
+  // app as `pnpm dev` serves it; the test after this one asks the same of a build.
 
   await openEvidencePage(page, 'A fresh clone, which has no font files');
   const clone = await test.step('Clone the repository into an empty folder', freshClone);
@@ -495,39 +529,13 @@ test('AC3: text is set in Roobert when the font files are present, and in Arial 
     expect(listed.output).not.toMatch(/woff|ttf|otf/i);
   });
 
-  /** The fonts loaded under Roobert's name, and the font stack the page asks for. */
-  const asked = () =>
-    page.evaluate(async () => {
-      await document.fonts.ready;
-      const faces = Array.from(document.fonts).filter((face) => face.family.includes('Roobert'));
-      return {
-        stack: getComputedStyle(document.body).fontFamily,
-        roobert: faces.map((face) => face.status),
-      };
-    });
-  /** What this machine draws when a page asks for Arial alone. */
-  const arialHere = async () => {
-    await page.evaluate(() => {
-      const probe = document.createElement('p');
-      probe.id = 'arial-probe';
-      probe.style.fontFamily = 'Arial';
-      probe.textContent = 'Arial';
-      document.body.append(probe);
-    });
-    const [arial] = await fontsDrawn(page, '#arial-probe');
-    await page.locator('#arial-probe').evaluate((probe) => {
-      probe.remove();
-    });
-    return arial;
-  };
-
   await test.step('Without the font files, every text on the page is drawn in Arial', async () => {
     const origin = await clone.startApp();
     await page.goto(origin + componentsPage);
     await expect(page.getByRole('heading', { level: 1, name: 'Components' })).toBeVisible();
 
-    expect(await asked()).toEqual({ stack: 'Roobert, Arial, Helvetica, sans-serif', roobert: [] });
-    const arial = await arialHere();
+    expect(await fontsAsked(page)).toEqual({ stack: fontStack, roobert: [] });
+    const arial = await arialOnThisMachine(page);
     expect(arial?.fromThePage, 'Arial comes from the machine').toBe(false);
     expect(await fontsDrawn(page), 'One font draws all the text: the machine’s Arial').toEqual([
       arial,
@@ -550,8 +558,7 @@ test('AC3: text is set in Roobert when the font files are present, and in Arial 
     await openEvidencePage(page, `A font file in ${fontFolder}`);
     const env = { cwd: clone.cwd };
     expect((await run(page, ['mkdir', '-p', fontFolder], env)).exitCode).toBe(0);
-    const target = `${fontFolder}/Roobert-Regular.woff2`;
-    expect((await run(page, ['cp', standInFile, target], env)).exitCode).toBe(0);
+    expect((await run(page, ['cp', standInFile, fontFile], env)).exitCode).toBe(0);
   });
 
   await test.step('With the font file, every text on the page is drawn in that font', async () => {
@@ -559,10 +566,7 @@ test('AC3: text is set in Roobert when the font files are present, and in Arial 
     await page.goto(origin + componentsPage);
     await expect(page.getByRole('heading', { level: 1, name: 'Components' })).toBeVisible();
 
-    expect(await asked()).toEqual({
-      stack: 'Roobert, Arial, Helvetica, sans-serif',
-      roobert: ['loaded'],
-    });
+    expect(await fontsAsked(page)).toEqual({ stack: fontStack, roobert: ['loaded'] });
     expect(await fontsDrawn(page), 'One font draws all the text: the one in the file').toEqual([
       { family: standIn.family, fromThePage: true },
     ]);
@@ -576,6 +580,137 @@ test('AC3: text is set in Roobert when the font files are present, and in Arial 
         `(here ${standIn.family}, standing in for Roobert, which is not in the repository).`,
       'bottom',
     );
+  });
+});
+
+test('A build carries the font file that is there and draws every text with it, and a build without one carries no font and names none', async ({
+  page,
+  freshClone,
+}) => {
+  test.setTimeout(240_000);
+  // The font criterion on the path that ships: a build, made as GitHub makes the preview's
+  // (.github/workflows/preview.yml) in a clone that is thrown away, and served as Cloudflare
+  // serves it, under the pages' own headers. The app names its font from its script, with the
+  // address the build gave the file (apps/web/src/brand-font.ts): no stylesheet holds a rule for
+  // it, so "names" is read from every file of the build and from what the page asks the server.
+  const aFont = /\.(woff2?|ttf|otf)\b|Roobert-Regular/i;
+  await openEvidencePage(page, 'A fresh clone, built as GitHub builds the preview');
+  const clone =
+    await test.step('Clone the repository and install what the lockfile names', async () => {
+      const made = await freshClone();
+      expect((await run(page, ['pnpm', 'install', '--frozen-lockfile'], made)).exitCode).toBe(0);
+      return made;
+    });
+
+  /** Builds the clone as it stands, and answers with the build's font files and the files that name one. */
+  const build = async () => {
+    expect((await run(page, ['pnpm', 'build:preview'], clone)).exitCode).toBe(0);
+    const files = builtFiles(clone.cwd);
+    expect(files.length, 'Files of the build').toBeGreaterThan(4);
+    return {
+      fonts: files.filter(({ name }) => aFont.test(name)).map(({ name }) => name),
+      naming: files.filter(({ contents }) => aFont.test(contents)).map(({ name }) => name),
+    };
+  };
+  /** Serves the clone's build, opens its components page, and answers with the fonts the page asked the server for. */
+  const draw = async (look: (fetched: string[]) => Promise<void>) => {
+    const served = await serveBuild('preview', clone.cwd);
+    try {
+      const fetched: string[] = [];
+      const note = (answer: Response) => {
+        if (answer.request().resourceType() !== 'font') return;
+        const kind = answer.headers()['content-type'] ?? 'no type';
+        fetched.push(`${new URL(answer.url()).pathname}: ${answer.status()}, ${kind}`);
+      };
+      page.on('response', note);
+      await page.goto(served.origin + componentsPage);
+      await expect(page.getByRole('heading', { level: 1, name: 'Components' })).toBeVisible();
+      await look(fetched);
+      // Left before the build stops being served: a page left open would ask for it again.
+      await openEvidencePage(page, 'The build, served as Cloudflare serves it');
+      page.off('response', note);
+    } finally {
+      await served.stop();
+    }
+  };
+
+  await test.step('Built without a font file: the build carries no font, and none of its files names one', async () => {
+    const built = await build();
+    expect(built).toEqual({ fonts: [], naming: [] });
+    await show(page, 'Font files in the build, and files of it that name one', 'none, and none');
+  });
+
+  await test.step('Served, that build asks for no font and draws every text in Arial', async () => {
+    await draw(async (fetched) => {
+      expect(await fontsAsked(page)).toEqual({ stack: fontStack, roobert: [] });
+      const arial = await arialOnThisMachine(page);
+      expect(arial?.fromThePage, 'Arial comes from the machine').toBe(false);
+      expect(await fontsDrawn(page), 'One font draws all the text: the machine’s Arial').toEqual([
+        arial,
+      ]);
+      expect(fetched, 'Fonts the page asked the server for').toEqual([]);
+      const typeface = page.getByRole('region', { name: 'Type' });
+      await expect(typeface.getByText('Arial, the fallback')).toBeVisible();
+      await bringToTop(typeface);
+      await caption(
+        page,
+        `A build without a font file: no font is fetched, and all text is drawn in ${arial?.family}, the machine’s font for Arial.`,
+        'bottom',
+      );
+    });
+  });
+
+  const carried =
+    await test.step('Built with a font file where Roobert belongs: the build carries that file, and its script names it', async () => {
+      const env = { cwd: clone.cwd };
+      expect((await run(page, ['mkdir', '-p', fontFolder], env)).exitCode).toBe(0);
+      expect((await run(page, ['cp', standInFile, fontFile], env)).exitCode).toBe(0);
+      const built = await build();
+      expect(built.fonts, 'Font files in the build').toHaveLength(1);
+      const [font = ''] = built.fonts;
+      expect(font).toMatch(/^client\/assets\/Roobert-Regular-[\w-]+\.woff2$/);
+      // The file itself, byte for byte: a file of that name that held anything else would be no font.
+      const inTheBuild = await readFile(join(clone.cwd, 'apps/web/dist', font));
+      expect(inTheBuild.equals(await readFile(standInFile)), 'The file as it was put there').toBe(
+        true,
+      );
+      // Named by the app's script, at the address the build gave the file, and by nothing else.
+      expect(built.naming).toHaveLength(1);
+      expect(built.naming[0]).toMatch(/^client\/assets\/index-[\w-]+\.js$/);
+      const script = await readFile(
+        join(clone.cwd, 'apps/web/dist', built.naming[0] ?? ''),
+        'utf8',
+      );
+      const address = font.replace(/^client/, '');
+      expect(script, 'The script names the file by its address').toContain(address);
+      await show(
+        page,
+        'The font file in the build, named by the script',
+        `${font}\n${built.naming[0]}`,
+      );
+      return address;
+    });
+
+  await test.step('Served, that build fetches the file and draws every text with the font in it', async () => {
+    await draw(async (fetched) => {
+      expect(await fontsAsked(page)).toEqual({ stack: fontStack, roobert: ['loaded'] });
+      expect(await fontsDrawn(page), 'One font draws all the text: the one in the file').toEqual([
+        { family: standIn.family, fromThePage: true },
+      ]);
+      // Under the pages' content security policy, which lets a page take a font from the app alone.
+      expect(fetched, 'Fonts the page asked the server for').toEqual([
+        `${carried}: 200, font/woff2`,
+      ]);
+      const typeface = page.getByRole('region', { name: 'Type' });
+      await expect(typeface.getByText('Roobert', { exact: true })).toBeVisible();
+      await bringToTop(typeface);
+      await caption(
+        page,
+        `A build with ${fontFile}: the page fetches the file, and all text is drawn with the font in it ` +
+          `(here ${standIn.family}, standing in for Roobert, which is not in the repository).`,
+        'bottom',
+      );
+    });
   });
 });
 
@@ -903,9 +1038,11 @@ test('The sign-in screen is built from the same components and answers a press w
       const answer = page.getByRole('status').getByText('Nothing was sent.');
       await expect(answer).toBeVisible();
       await expect(answer).toBeInViewport({ ratio: 1 });
+      // Along the top, in one line: the toast is at the bottom, and in the window on its side a
+      // caption of two lines would cut the logotype.
       await caption(
         page,
-        `${width} by ${height}: the answer to a press is a toast, inside the window.`,
+        `${width} by ${height}: the answer is a toast, inside the window.`,
         'top',
       );
 
@@ -928,6 +1065,73 @@ test('The sign-in screen is built from the same components and answers a press w
       await page.goto('/');
       await expect(button).toBeVisible();
       await expectNoAccessibilityViolations(page);
+    });
+  }
+});
+
+test('Every screen’s heading breaks into lines of about one length, and none ends with a full stop', async ({
+  page,
+  as,
+}) => {
+  // A heading is a title, not a sentence, and a title of two lines is two lines of words: never a
+  // line and one word left over (docs/DESIGN.md, sections 3 and 7). Every screen that is one card
+  // is opened here, in the order a visitor could meet them: signed out first, then as a member.
+  const consent = (await connectorClient('Claude (a test client)').askToConnect()).href;
+  const session = '**/api/session';
+  const screens: [name: string, heading: string, open: () => Promise<unknown>][] = [
+    ['The sign-in screen', 'Sign in to your chapter', () => page.goto('/')],
+    ['The demo page', 'Try it with demo data', () => page.goto('/demo')],
+    [
+      'A request to connect, signed out',
+      'An app asks to connect to nucleate.app',
+      () => page.goto(consent),
+    ],
+    [
+      'A screen that could not be loaded',
+      'This screen could not be loaded',
+      async () => {
+        await page.route(session, (route) => route.abort());
+        await page.goto('/');
+      },
+    ],
+    [
+      'Home',
+      'Home',
+      async () => {
+        await page.unroute(session);
+        await as('alpha.member1');
+        await page.goto('/alpha/home');
+      },
+    ],
+    [
+      'The home of a chapter I am not in',
+      'There is no chapter here for you',
+      () => page.goto('/beta/home'),
+    ],
+    ['A request to connect', 'An app asks to see who you are', () => page.goto(consent)],
+    ['A request that cannot be used', 'This request cannot be used', () => page.goto('/authorize')],
+  ];
+  // From the narrowest phone to a desk: the card is as wide as it gets from 472 pixels on.
+  const widths = [320, 360, 390, 430, 1440];
+
+  for (const [name, words, open] of screens) {
+    await test.step(`${name}: “${words}”`, async () => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await open();
+      const heading = page.getByRole('heading', { level: 1 });
+      await expect(heading, 'The heading, word for word').toHaveText(words);
+      await expect(heading, 'How the heading is told to break').toHaveCSS(
+        'text-wrap-style',
+        'balance',
+      );
+      for (const width of widths) {
+        await page.setViewportSize({ width, height: 844 });
+        const lines = await linesOf(heading);
+        const alone = lines.length > 1 ? lines.filter((line) => !line.includes(' ')) : [];
+        expect(alone, `${width} wide, “${lines.join(' / ')}”: words alone on a line`).toEqual([]);
+      }
+      await page.setViewportSize({ width: 390, height: 844 });
+      await hold(page);
     });
   }
 });
@@ -1196,7 +1400,9 @@ test.describe('The toast and the keyboard', () => {
     };
     for (const { width, height } of sizes) {
       for (const press of ['a click', 'Enter on the button', 'Enter in the field'] as const) {
-        await test.step(`${width} by ${height}, ${press}`, async () => {
+        // Two lines of caption: in the smallest window the toast is at the bottom and the logotype
+        // at the top, and a strip of one line would cut the logotype where two cover it whole.
+        await test.step(`${width} by ${height}, ${press}: the toast stands clear of what raised it`, async () => {
           await page.setViewportSize({ width, height });
           await openWithClockStopped(page, '/');
           const button = page.getByRole('button', { name: 'Email me a sign-in link' });

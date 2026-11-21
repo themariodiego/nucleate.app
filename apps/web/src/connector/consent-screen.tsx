@@ -52,6 +52,7 @@ function Waiting() {
     <Centred busy tall>
       <div aria-hidden className="grid gap-24">
         <div className="grid gap-8">
+          {/* It stands for the heading and is none, so it is told itself to break as a heading does. */}
           <p className="text-title text-balance sm:text-title-lg">
             <Bar>{text.connector.title}</Bar>
           </p>
@@ -176,7 +177,7 @@ export function ConsentScreen() {
     <Centred tall>
       <div className="grid gap-24">
         <div className="grid gap-8">
-          <h1 className="text-title text-balance sm:text-title-lg">{text.connector.title}</h1>
+          <h1 className="text-title sm:text-title-lg">{text.connector.title}</h1>
           <p className="min-h-two-lines text-body">
             {text.home.signedInAs(member.name, text.role[member.role], chapter.name)}
           </p>

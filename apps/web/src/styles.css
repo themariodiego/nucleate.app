@@ -169,6 +169,19 @@
     line-height: var(--text-body--line-height);
   }
 
+  /*
+   * A heading breaks into lines of about one length, on every screen: a title of two lines is two
+   * lines of words, never a line with one word left over under it.
+   */
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    text-wrap: balance;
+  }
+
   /* A phone gets the tighter card: a smaller corner and less space inside, at one width. */
   @media (width < 480px) {
     :root {

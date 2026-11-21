@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
 import { stripVTControlCharacters } from 'node:util';
 import {
   test as base,
@@ -11,7 +12,7 @@ import {
 } from '@playwright/test';
 import { signInAs } from '../../scripts/lib/demo-sign-in.mjs';
 import { readingTime, type Edge } from './captions';
-import { Film } from './film';
+import { cuts, Film, rowsInFrame } from './film';
 
 /**
  * Whether a test is being recorded: it runs in the `evidence` project, where each page is filmed.
@@ -39,6 +40,42 @@ let films = new Map<Page, Promise<Film>>();
 const rested = new WeakMap<Film, { picture: Buffer; said: number }>();
 
 /**
+ * A caption never cuts the Nucleate logotype: a strip that covers a part of it leaves a logotype
+ * drawn wrong, in a video that somebody judges a story by. So where a film rests, the strip is
+ * held against every logotype its page shows: the app's own, the gallery's, a title card's. Both
+ * are measured in the frame, which is where the strip lies. A logotype that is under the strip
+ * whole is not shown at all, as anything else under a strip, and that is no fault.
+ *
+ * A test that fails here says its caption in fewer words, which makes the strip a line shorter,
+ * or lays it along the bottom of the frame (the edge that `caption` takes).
+ */
+async function expectNoCaptionCutsTheLogotype(page: Page, film: Film): Promise<void> {
+  const window = page.viewportSize();
+  if (!window) return;
+  const logotypes = await page
+    .getByRole('img', { name: 'Nucleate', exact: true })
+    .evaluateAll((pictures) =>
+      pictures.map((picture) => {
+        const { top, bottom } = picture.getBoundingClientRect();
+        return { top, bottom };
+      }),
+    );
+  const shown = logotypes
+    .map((logotype) => rowsInFrame(window, logotype))
+    .filter((rows) => rows !== undefined);
+  if (shown.length === 0) return;
+  const strip = await film.strip(base.info().title);
+  expect(
+    shown
+      .filter((logotype) => cuts(strip, logotype))
+      .map(({ top, bottom }) => ({ top: Math.round(top), bottom: Math.round(bottom) })),
+    `The caption cuts the Nucleate logotype: its strip takes rows ${Math.round(strip.top)} to ` +
+      `${Math.round(strip.bottom)} of the frame. Say it in fewer words, or lay it along the bottom. ` +
+      'The rows of the logotype',
+  ).toEqual([]);
+}
+
+/**
  * In the recording, rests on what was just shown for `pause` milliseconds.
  *
  * Waiting alone does not do that. The browser hands over a picture for each change it draws, and
@@ -52,6 +89,7 @@ const rested = new WeakMap<Film, { picture: Buffer; said: number }>();
 async function rest(page: Page, pause: number): Promise<void> {
   const film = await films.get(page);
   if (!film || page.isClosed()) return;
+  await expectNoCaptionCutsTheLogotype(page, film);
   const redraw = () => page.screenshot({ caret: 'initial' }); // changes nothing on the page
   await redraw();
   const drawn = Date.now(); // everything shown before this call is on screen by now
@@ -121,6 +159,32 @@ export async function caption(page: Page, words: string, edge?: Edge): Promise<v
 export async function captionBriefly(page: Page, words: string, edge?: Edge): Promise<void> {
   (await films.get(page))?.say(words, edge);
   await restInTest(page, readingTime(words, 1200));
+}
+
+/**
+ * In the recording, says over a long wait what is being waited for, and every five seconds how
+ * long it has been: a page that stands still for half a minute reads as a video that has stopped.
+ * The count is the clock's, so nothing is shown as done that is not. When the wait is over the
+ * caption is `after`, which is the step's own name where the wait is all of a step.
+ */
+export async function captionWhile<Result>(
+  page: Page,
+  { during, after }: { during: string; after: string },
+  waited: Promise<Result>,
+): Promise<Result> {
+  const film = await films.get(page);
+  if (!film) return waited;
+  const from = Date.now();
+  const over = waited.then(
+    () => true,
+    () => true,
+  );
+  film.say(during);
+  while (!(await Promise.race([over, wait(5000, false, { ref: false })]))) {
+    film.say(`${during} ${Math.round((Date.now() - from) / 1000)} seconds so far.`);
+  }
+  film.say(after);
+  return waited;
 }
 
 /**

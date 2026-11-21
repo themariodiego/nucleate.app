@@ -25,7 +25,8 @@ export async function smoke({
     test.info().annotations.push({ type: 'window', description: window });
   });
 
-  await test.step('Signed out, the address of a home screen shows only the sign-in screen', async () => {
+  // One line each, where the sign-in screen is shown: a caption of two lines would cut its logotype.
+  await test.step('Signed out, /alpha/home shows only the sign-in screen', async () => {
     await page.goto('/alpha/home');
     await expect(signIn).toBeVisible();
     await expect(home).toBeHidden();
@@ -47,7 +48,7 @@ export async function smoke({
     await test.info().attach('home', { path: picture });
   });
 
-  await test.step('Signed out again with the Sign out button, the sign-in screen is back', async () => {
+  await test.step('A press on Sign out, and the sign-in screen is back', async () => {
     await page.getByRole('button', { name: 'Sign out' }).click();
     await expect(signIn).toBeVisible();
     await expect(home).toBeHidden();
