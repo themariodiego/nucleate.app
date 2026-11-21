@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
 import { stripVTControlCharacters } from 'node:util';
 import {
   test as base,
@@ -158,6 +159,32 @@ export async function caption(page: Page, words: string, edge?: Edge): Promise<v
 export async function captionBriefly(page: Page, words: string, edge?: Edge): Promise<void> {
   (await films.get(page))?.say(words, edge);
   await restInTest(page, readingTime(words, 1200));
+}
+
+/**
+ * In the recording, says over a long wait what is being waited for, and every five seconds how
+ * long it has been: a page that stands still for half a minute reads as a video that has stopped.
+ * The count is the clock's, so nothing is shown as done that is not. When the wait is over the
+ * caption is `after`, which is the step's own name where the wait is all of a step.
+ */
+export async function captionWhile<Result>(
+  page: Page,
+  { during, after }: { during: string; after: string },
+  waited: Promise<Result>,
+): Promise<Result> {
+  const film = await films.get(page);
+  if (!film) return waited;
+  const from = Date.now();
+  const over = waited.then(
+    () => true,
+    () => true,
+  );
+  film.say(during);
+  while (!(await Promise.race([over, wait(5000, false, { ref: false })]))) {
+    film.say(`${during} ${Math.round((Date.now() - from) / 1000)} seconds so far.`);
+  }
+  film.say(after);
+  return waited;
 }
 
 /**
