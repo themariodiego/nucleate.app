@@ -1299,8 +1299,8 @@
       "source": "docs/stories/nucleate-app-epic-1-stories.md#story-16-connect-claude-to-a-first-tool",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-21T13:14",
-      "updates": 15,
+      "updated": "2026-11-21T13:29",
+      "updates": 16,
       "comments": [
         {
           "at": "2026-11-21T08:45",
@@ -1391,6 +1391,12 @@
           "author": "Claude",
           "role": "QA",
           "body": "The product owner's choice after the third review (answer A17 in docs/handoff/questions.md): **drop the name.** The consent screen no longer shows the name an app gives itself. One small round, then a narrow review. The third review is docs/reviews/na-18-review.md, \"Third review\"; this list replaces its must-fix.\n\nMust:\n1. The consent screen (`/authorize`) says only what is checked: that an app asks, as whom the member answers, what the app will see, and where its access is sent. The line \"It calls itself …\" goes, and so does \"It does not give a name.\", with their words in apps/web/src/text.ts and their room in the waiting state. The screen is the same, word for word and pixel for pixel, whatever a client called itself, for both destinations.\n2. Nothing a client wrote at registration reaches the browser: the answer of the consent API (and `consentSchema` in packages/shared) carries no name. A test of the Worker holds that; a browser test at 320 and 390 wide, default and with forced colours, registers a forged name, an honest one and none, and holds that the screen's text is exactly the catalogue's words and that no word of the name is anywhere in the page.\n3. The tests that held how a name is drawn go with the line they tested, and are replaced by the tests of items 1 and 2: say in the hand-over which went and what stands in for each. No criterion's test gets weaker: AC1 still reads the screen word for word. Both answers stay whole in the first screenful at 320 by 568 (there is now more room; do not spend it).\n\nKeep as it is, to keep this round small:\n4. The name rule at registration (`isAppName`, packages/shared/src/app-name.ts) and its tests stay: stored names stay clean for the day a list of connected apps shows them (Epic 11). `appNameShown` stays with its tests if the repository's rules allow a function only tests use (docs/ENGINEERING.md); if they do not, it goes with its tests and the hand-over says so. The shared Tag and its block on the components page stay (Epic 3 needs it); nothing in the product uses it for now.\n\nTake, a line each, in files this round already opens:\n5. packages/shared/src/app-name.test.ts:326: the private-use character U+E000 back in the case, written as an escape. Any raw invisible character left in a test this round keeps: as an escape.\n6. Documents made true: docs/DESIGN.md section 5 and docs/SECURITY_PRIVACY.md (the name is not shown, and why; \"every mark that looks like a quotation mark\" is not so: letters and marks that draw like one pass), docs/ARCHITECTURE.md, docs/spikes/na-18-connector.md (the rule's sentence, the honest names refused, and the product owner's steps where the consent screen's words changed).\n\nLook, and take only if it is a few lines (first to cut; otherwise write what you found in the hand-over):\n7. Each view of the consent screen leaves a ten-minute cookie of the OAuth library's (apps/worker/src/connector/consent.ts:45-47); after about 37 views in one browser the local server answered 431 to everything. Find the cookie's name and path and whether the library offers one cookie per browser or a way to clear the older ones.\n\nCarried by the orchestrator to docs/STATE.md: the Tag's edge with forced colours (Epic 3), a name shown again (Epic 11), the 320 by 568 fit with longer member names (Epic 2), and the rest of the third review's should-fix and nits.\n\nChecked by the orchestrator on 919b089: typecheck, lint, 380 unit tests, the whole-product check and the browser suite (65 of 65) pass."
+        },
+        {
+          "at": "2026-11-21T13:29",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started the round of answer A17 from a37d4b2: that commit is the base the reviewer diffs against."
         }
       ]
     },
