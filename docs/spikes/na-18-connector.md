@@ -2,7 +2,7 @@
 
 This is the spike for item 8 of `docs/ARCHITECTURE.md`, section 10: a remote MCP server with OAuth on the app's own Worker, added to Claude as a custom connector by a person. Written on 21 November 2026 by the builder of story 1.6.
 
-It was built as the smallest thing that is real: one tool, `who_am_i`, behind the app's own sign-in and its own consent screen. Everything below under "What worked" is held by a test. What only a person can show, that Claude itself gets through, is the section "What the product owner saw in Claude", which is not written yet.
+It was built as the smallest thing that is real: one tool, `who_am_i`, behind the app's own sign-in and its own consent screen. Everything below under "What worked" is held by a test. What only a person can show, that Claude itself gets through, is the section "What the product owner saw in Claude": he tried it the same day, and it holds what he reported.
 
 ## What worked
 
@@ -29,6 +29,7 @@ Nothing failed outright. These are the places where the plan, the documentation 
 - **Whether a browser page may call the connector.** The specification says a server must refuse an `Origin` it does not know; Claude's pages for builders warn that too strict a check refuses Anthropic's own requests, and do not say which origin those carry. The connector accepts a request with no `Origin`, and one from the app's own address, from `claude.ai` or from the member's own device. If Claude's servers send another, the connector answers 403 and the product owner's first step fails: see the questions below.
 - **The redirect address's host is said in words, not shown, for an app on the device.** The specification's security considerations say an authorization server "MUST clearly display the redirect URI hostname during authorization", and Claude's page repeats it. For Claude the screen shows it: "Claude, at claude.ai". For an app on the member's own device the hostname is `localhost` or `127.0.0.1`, which tells a member nothing; the screen says "an app on this device", which is what that hostname means, with the warning the specification recommends for it. Question Q39 asks whether that is how it should stay.
 - **The consent screen does not name the app.** The protocol's page on security best practices asks that the consent page of an MCP proxy server "Clearly identify the requesting MCP client by name". A proxy server there is one that signs people in through a third party's authorization server with one client id of its own; this connector signs people in itself, so the sentence is not about it. It is written down because a later reader will meet it. A name that anybody can register identifies nobody, the screen says where the access is sent, which is checked, and a name returns when it can be a verified one (Epic 11; Client ID Metadata Documents tie a client to a domain).
+- **Claude drew an icon that is not ours.** When the product owner added the connector, Claude showed a gradient heart beside it. Found on 21 November 2026: the preview served no icon at all (`/favicon.ico`, like every address that is no file's, answered with the app's own page), the page linked none, and the connector said nothing of an icon to its client. Claude's pages for builders do not say where the icon of a custom connector comes from; the one icon they speak of is the one a directory listing is submitted with. So where the heart comes from is not known. The bare domain, `nucleate.app`, whose site is not this repository's, could not be reached from the build's machine to look at its icon.
 - **Context7 answered with its monthly limit (429)**, so every page was read at its vendor's own address. One support article that older notes pointed to (`support.claude.com`, article 11503834) is gone; its content is now at `claude.com/docs/connectors/building`.
 - **Not built here, and where it comes.** Limits on how often the registration and token endpoints may be asked: with the one rate limiter that sign-in brings (story 2.1), before any build that is not the preview answers at these addresses. A screen to see and withdraw approvals, a choice of chapter for a person in two, tools beyond the first, and a permission for each: Epic 11.
 
@@ -57,7 +58,7 @@ The address must not change once members have added it: Claude keeps a connector
 
 ## The steps a person takes in Claude
 
-As Claude's own pages describe them on 21 November 2026, for a Free, Pro or Max plan, where a member adds a custom connector to their own account. On a Team or Enterprise plan an owner adds it once in Organization settings, Connectors, and each member then presses Connect. Nobody has followed these against the preview yet.
+As Claude's own pages describe them on 21 November 2026, for a Free, Pro or Max plan, where a member adds a custom connector to their own account. On a Team or Enterprise plan an owner adds it once in Organization settings, Connectors, and each member then presses Connect. The product owner followed them against the preview on 21 November 2026, as they stand here: the last section says what he saw.
 
 1. In Claude, open the Connectors directory (`https://claude.ai/customize/connectors`).
 2. Select **Add**, then **Add custom connector**.
@@ -71,18 +72,24 @@ As Claude's own pages describe them on 21 November 2026, for a Free, Pro or Max 
 
 ## What the product owner saw in Claude
 
-Nobody has tried this in Claude yet. The connector reaches the preview when this story is merged into the epic's branch and GitHub has deployed it. Then the product owner follows the nine steps above, once, and what he saw is written here in place of this paragraph. Until then the story's fourth criterion is not whole: the steps above are what Claude's documentation says, not what a person had to do.
+The product owner tried it on 21 November 2026, in Claude on the web (`claude.ai`), against the preview. He followed the nine steps above as they are written and met no error at any of them. In his words: "I tried on Web, did all the steps, then asked in claude.ai chat. No errors as far as I can tell."
 
-What his answer must settle:
+In a chat he asked: "Use my plugin connector nucleate.app (preview) and tell me: Who am I in Nucleate?" Claude showed the line "Used nucleate.app (preview): Who am I" and answered: "In Nucleate, you're Asta Example, a member of the Alpha chapter." The tool gives a name and a chapter and no role, so "a member" is Claude's own word: Asta Example is a lead.
 
-1. **The plan and the place.** Which Claude plan, and where: the web, the desktop app or the phone.
-2. **Step 4.** Which options Claude marked as Detected, and what it chose for the OAuth client.
-3. **Step 6.** Whether the browser that Claude opened showed our screen, and whether the way through the demo page came back to the consent screen. On a phone this is the one to watch: the app's own browser may not be the one a person is signed in with.
-4. **Step 7.** Whether the line above the two buttons said "Its access is sent to Claude, at claude.ai.", and that nothing on the screen was a name for the app.
-5. **Step 8.** Whether the tool is listed, and with which name and description.
-6. **Step 9.** What Claude answered, in its own words, and whether it asked before it used the tool.
-7. **Anything that failed.** At which step, and Claude's message word for word, with its reference if it shows one (it starts with `ofid_`). A failure at step 5, before any browser has opened, points at discovery, at the `Origin` check above, or at registration, which Claude does there: the connector refuses an address it does not take, a registration of more than 4096 bytes, and a name that is not made as the rule under "What worked" says (a name with an emoji or a symbol in it, for one). "Authorization with the MCP server failed" after step 7 points at the trade of the code.
-8. **Later, without doing anything.** Whether Claude still answers the next day, and after the next deploy of the preview, without connecting again.
+The orchestrator of the build saw one thing more that day. The connector he had added in Claude was also there in his Claude Code cloud session, without a second approval, and `who_am_i` answered `{"name":"Asta Example","chapter":"Alpha"}` there.
+
+His one complaint: in Claude the connector's icon is a gradient heart that is not ours. "It should be the Nucleate Logo (without the text, just the icon)." What was found, and what was done about it, is under "What did not work": "Claude drew an icon that is not ours".
+
+His try, held against the eight things it was to settle. "Not reported" means that he did not say, and that nobody has guessed:
+
+1. **The plan and the place.** The web, at `claude.ai`. The plan: not reported. Nothing was reported of the desktop app or the phone.
+2. **Step 4.** Not reported: neither which options Claude marked as Detected, nor what it chose for the OAuth client.
+3. **Step 6.** Not reported in particular, and no error. One thing follows from the answer he got: an approval was given as Asta Example, because Claude answered as her, and a token comes from nowhere but Allow access on the consent screen.
+4. **Step 7.** Not reported: he did not say what the screen's lines were.
+5. **Step 8.** Not reported for the connector's page. In the chat, Claude named the tool by its title, "Who am I".
+6. **Step 9.** Claude's answer is above, word for word. Whether it asked before it used the tool: not reported.
+7. **Anything that failed.** Nothing: "No errors as far as I can tell." The icon is the one thing that was not as it should be.
+8. **Later, without doing anything.** Not reported: he tried and reported on the same day. Whether Claude still answers the next day, and after the next deploy of the preview, without connecting again, is still to be seen. The deploy that brings the icon is the first such deploy.
 
 ## What was read
 
