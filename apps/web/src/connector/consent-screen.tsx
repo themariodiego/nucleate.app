@@ -62,7 +62,7 @@ function Waiting() {
         </div>
         {/* The room of the sentence for Claude. The sentence for an app on the device takes the
             same lines at a desk's width, where such an app runs, and one more at a few widths of a phone. */}
-        <p className="text-body-sm text-pretty">
+        <p className="text-body text-pretty">
           <Bar>{text.connector.sentTo.claude}</Bar>
         </p>
         <div className="grid gap-8">
@@ -182,8 +182,9 @@ export function ConsentScreen() {
           </p>
         </div>
         <WhatItSees />
-        {/* What is known of the app, and what to hold the answer to: never in the softer grey. */}
-        <p className="text-body-sm text-pretty text-ink">{text.connector.sentTo[client.sendsTo]}</p>
+        {/* What is known of the app, and what to hold the answer to: at the size of the screen's
+            other sentences, and never in the softer grey. */}
+        <p className="text-body text-pretty text-ink">{text.connector.sentTo[client.sendsTo]}</p>
         <div className="grid gap-8">
           {/* One answer at a time: while one is on its way, the other is switched off. */}
           <Button

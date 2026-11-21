@@ -61,7 +61,7 @@ The method does not change. These are the adjustments.
 | Looking at the app before a preview exists | Where your Claude app has a preview pane, I can show you the locally running app in it. Otherwise screenshots |
 | Secrets | Never in the conversation and never in a file. When a key is needed I open a secure form. You paste it there. I never see it |
 | The reference images | They are not in git, so later sessions will not have them. I have written what they show in the appendix of this file. If you would rather keep the images themselves in the private repository, tell me |
-| The brand kit and fonts | `brand/` is closed to agents by a hook. You add the brand kit yourself through GitHub, when you have it. Until then the app icon is the black rounded square the design guide describes, and text is Arial |
+| The brand kit and fonts | `brand/` is closed to agents by a hook. You add the brand kit yourself through GitHub, when you have it. The symbol's vector file is there, and the app icon is made from it as the design guide describes; until the rest arrives, text is Arial |
 
 ## 3. The nine things to prove, against current documentation
 
@@ -286,7 +286,7 @@ Asked in the conversation as options to click. Recorded here with my recommendat
 | 5 | Usage. Four fresh stages for each of 72 stories is the expensive way to build, on purpose | Measure Epic 1 and tell you real numbers at its gate. The comparison after Epic 2. Stop rules as in the kit |
 | 6 | The first tests of hibernating sockets may not run in the normal test run | Tried first in story 1.1. A separate serial run is documented and acceptable |
 | 7 | The connector depends on Claude's behaviour, which we do not control: approval settings, plan rules, a fixed address | Our own check on every call. Honest wording on the consent screen. A stable address before you add it |
-| 8 | The look cannot be judged fully here: no Roobert, no brand symbol, Liberation Sans in screenshots | Build to the tokens and the fallback, as the design guide says. You see the real fonts on the preview. The brand kit and licence are on your list |
+| 8 | The look cannot be judged fully here: no Roobert, and Liberation Sans in screenshots (the brand's symbol arrived on 21 November 2026) | Build to the tokens and the fallback, as the design guide says. You see the real fonts on the preview. The brand kit and licence are on your list |
 | 9 | The preview is on the public internet with demo sign-in | Demo data only, reset on every deploy. Demo sign-in opens only from a link that carries a key, which is in the pull request |
 | 10 | Tools are newer than the tools around them: TypeScript 7, Drizzle 1.0, the newest Playwright | Stay one step back where the newest is not supported everywhere. Each such choice is in section 5 with its reason |
 | 11 | Recording "Done" after a merge means a workflow writes the board to `main` | Simple while `main` is unprotected: the workflow commits the board change itself, under your name as the person who merged. If you protect `main` later, this step needs a second look |

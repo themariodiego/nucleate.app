@@ -22,9 +22,10 @@ export const text = {
   },
   // A role as it stands in a sentence about one person.
   role: { lead: 'a lead', coordinator: 'a coordinator', member: 'a member' },
-  // Where an app such as Claude sends a person to approve its access. Every word of that screen is
-  // here and is the product's own: it says only what is checked. The name an app gives itself is
-  // checked by nobody, so the screen has no words for one (docs/DESIGN.md, section 5).
+  // Where an app such as Claude sends a person to approve its access. That screen's words are here,
+  // but for two of `home`'s: who is signed in, and the way to one's chapter. Every one is the
+  // product's own: the screen says only what is checked. The name an app gives itself is checked
+  // by nobody, so the screen has no words for one (docs/DESIGN.md, section 5).
   connector: {
     title: 'An app asks to see who you are',
     willSee: 'It will be able to see',

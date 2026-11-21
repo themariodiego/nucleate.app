@@ -142,7 +142,7 @@ function connectorAt(origin: string) {
         ]);
         if (strangerPage) return strangerPage;
         if (!ctx.auth.scope.includes(scope)) return insufficientScope(ctx.auth, [scope]);
-        return createMcpHandler(() => connectorServer(env, ctx.props)).fetch(request);
+        return createMcpHandler(() => connectorServer(env, origin, ctx.props)).fetch(request);
       },
     },
   });

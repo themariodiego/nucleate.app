@@ -59,9 +59,10 @@ export const destinations = ['claude', 'this-device'] as const;
  * sent back with. Or, for a request that cannot be shown and whose client must be told so, where
  * to send the browser on.
  *
- * Nothing the app says of itself when it registers is here, and its name least of all: it is a
- * stranger's words, which nobody has checked. The Worker hands none out, and one that arrived all
- * the same is not read.
+ * Of what the app says of itself when it registers, one thing is here: the address the browser
+ * is sent on to, which is one that may be sent access and which no screen draws. Nothing else is,
+ * and its name least of all: it is a stranger's words, which nobody has checked. The Worker hands
+ * none out, and one that arrived all the same is not read.
  */
 export const consentSchema = z.union([
   z.object({

@@ -227,7 +227,7 @@ test('AC1: signed in as a demo member, I approve the access on a screen that say
     // The screen from its top, with the logo: the caption moves out of its way.
     await caption(
       page,
-      'The app’s own screen: who asks, as whom I answer, what it will see',
+      'The app’s own screen: that an app asks, as whom I answer, what it will see',
       'bottom',
     );
   });
@@ -637,7 +637,7 @@ test(
         // Nor in the type: each line is set in the size it has on any phone.
         await expect(page.getByRole('heading', { level: 1 })).toHaveCSS('font-size', '24px');
         await expect(page.getByText(/^You are signed in as /)).toHaveCSS('font-size', '17px');
-        await expect(page.getByText(sentTo[to])).toHaveCSS('font-size', '15px');
+        await expect(page.getByText(sentTo[to])).toHaveCSS('font-size', '17px');
         // Nor in the words: the screen says all of them here, as in any window.
         expect(await linesOn(page)).toEqual(
           screenSays('Aksel Example, a coordinator of Alpha', to),
@@ -1142,5 +1142,183 @@ test('A request the app cannot use is said so on the screen, and the browser is 
       redirectUri: 'https://collector.example/callback',
     });
     await expect(hostile.askToConnect()).rejects.toThrow();
+  });
+});
+
+/**
+ * Pictures as the browser draws them into a square of `side` pixels each: four bytes a pixel, row
+ * by row. They cross from the page as text, a letter for a byte, which is quick for a million.
+ */
+async function drawnBy(page: Page, side: number, ...addresses: string[]) {
+  const drawn = await page.evaluate(
+    ([across, ...sources]) =>
+      Promise.all(
+        sources.map(async (src) => {
+          const image = new Image();
+          image.src = src;
+          await image.decode();
+          const context = new OffscreenCanvas(across, across).getContext('2d');
+          if (!context) throw new Error('The browser gave no canvas to draw on.');
+          context.drawImage(image, 0, 0, across, across);
+          const { data } = context.getImageData(0, 0, across, across);
+          let text = '';
+          for (let at = 0; at < data.length; at += 4096) {
+            text += String.fromCharCode(...data.subarray(at, at + 4096));
+          }
+          return text;
+        }),
+      ),
+    [side, ...addresses] as const,
+  );
+  return drawn.map((text) => Buffer.from(text, 'latin1'));
+}
+
+/**
+ * The share of the pixels in which two pictures, drawn at one size, are plainly not the same. An
+ * edge that two ways of drawing smooth a shade apart is the same edge.
+ */
+async function shareThatDiffers(page: Page, side: number, one: string, other: string) {
+  const [first = Buffer.alloc(0), second = Buffer.alloc(0)] = await drawnBy(page, side, one, other);
+  let differing = 0;
+  for (let at = 0; at < first.length; at += 4) {
+    const apart = [0, 1, 2, 3].some(
+      (part) => Math.abs((first[at + part] ?? 0) - (second[at + part] ?? 0)) > 64,
+    );
+    if (apart) differing += 1;
+  }
+  return differing / (side * side);
+}
+
+/**
+ * How much of two pictures may differ for them to be one picture: half a pixel in a hundred. The
+ * bitmaps as made differ from the drawing in under one in ten thousand; a symbol drawn at 70% of
+ * the disc in place of 74% differs in three in a hundred.
+ */
+const sameWithin = 0.005;
+
+/** The pictures an icon file holds, each as an address a browser can draw from, with the size it is listed at. */
+function heldIn(ico: Buffer) {
+  return Array.from({ length: ico.readUInt16LE(4) }, (_, index) => {
+    const entry = ico.subarray(6 + 16 * index, 22 + 16 * index);
+    const bytes = ico.subarray(
+      entry.readUInt32LE(12),
+      entry.readUInt32LE(12) + entry.readUInt32LE(8),
+    );
+    return { side: entry[0] ?? 0, address: `data:image/png;base64,${bytes.toString('base64')}` };
+  });
+}
+
+test('The app has an icon of its own, the brand’s symbol on a white disc: where every client asks for one, linked from the page, and named by the connector', async ({
+  page,
+  as,
+  request,
+}) => {
+  /** What answers at an address: its kind, and its first bytes, by which a file says what it is. */
+  const servedAt = async (address: string) => {
+    const answered = await request.get(address);
+    const kind = answered.headers()['content-type'] ?? '';
+    const body = await answered.body();
+    return { status: answered.status(), kind, begins: body.toString('latin1', 0, 4), body };
+  };
+  const [png, ico] = ['\x89PNG', '\x00\x00\x01\x00'];
+  // Signed out, the way in stays where it is: a page of the app to draw pictures from.
+  await page.goto('/');
+  await expect(page.getByRole('img', { name: 'Nucleate' })).toBeVisible();
+
+  await test.step('The page links the icon as a drawing, and as a file of small pictures for a browser that takes no drawing', async () => {
+    const linked = await page.locator('link[rel="icon"]').evaluateAll((links) =>
+      links.map((link) => ({
+        at: (link as HTMLLinkElement).href,
+        kind: link.getAttribute('type'),
+        sizes: link.getAttribute('sizes'),
+      })),
+    );
+    expect(linked).toEqual([
+      { at: `${origin}/favicon.ico`, kind: null, sizes: '16x16 32x32 48x48' },
+      { at: `${origin}/icon.svg`, kind: 'image/svg+xml', sizes: 'any' },
+    ]);
+    expect(await servedAt('/icon.svg')).toMatchObject({
+      status: 200,
+      kind: 'image/svg+xml',
+      begins: '<svg',
+    });
+  });
+
+  await test.step('The drawing is a white disc as wide as the icon, with the symbol in black in its middle at about 74% of its width, and nothing outside the disc', async () => {
+    const side = 278;
+    const [pixels = Buffer.alloc(0)] = await drawnBy(page, side, '/icon.svg');
+    const pixel = (x: number, y: number) =>
+      Array.from(pixels.subarray((y * side + x) * 4, (y * side + x) * 4 + 4));
+    expect(pixel(0, 0)[3], 'A corner is not drawn').toBe(0);
+    expect(pixel(side / 2, 2), 'The disc reaches the edge, in white').toEqual([255, 255, 255, 255]);
+    expect(pixel(side / 2, side / 2), 'The symbol is black where it crosses the middle').toEqual([
+      0, 0, 0, 255,
+    ]);
+    let [disc, coloured] = [0, 0];
+    const ink = { left: side, top: side, right: -1, bottom: -1 };
+    for (let y = 0; y < side; y += 1) {
+      for (let x = 0; x < side; x += 1) {
+        const [red = 0, green = 0, blue = 0, drawn = 0] = pixel(x, y);
+        disc += drawn / 255;
+        if (Math.max(red, green, blue) - Math.min(red, green, blue) > 2) coloured += 1;
+        if (drawn < 128 || red > 127) continue;
+        [ink.left, ink.right] = [Math.min(ink.left, x), Math.max(ink.right, x)];
+        [ink.top, ink.bottom] = [Math.min(ink.top, y), Math.max(ink.bottom, y)];
+      }
+    }
+    expect(coloured, 'Pixels with a colour: it is black and white alone').toBe(0);
+    expect(disc / (Math.PI * (side / 2) ** 2)).toBeCloseTo(1, 2);
+    const share = (ink.right - ink.left + 1) / side;
+    expect(share).toBeGreaterThan(0.72);
+    expect(share).toBeLessThan(0.76);
+    // As much room left of the symbol as right of it, and above it as below it.
+    expect(Math.abs(ink.left - (side - 1 - ink.right))).toBeLessThanOrEqual(1);
+    expect(Math.abs(ink.top - (side - 1 - ink.bottom))).toBeLessThanOrEqual(1);
+  });
+
+  await test.step('/favicon.ico, which is asked for without reading the page, is an icon and not the page: the same picture at 16, 32 and 48 pixels', async () => {
+    const icon = await servedAt('/favicon.ico');
+    expect(icon).toMatchObject({ status: 200, begins: ico });
+    expect(icon.kind).toMatch(/^image\/(x-icon|vnd\.microsoft\.icon)$/);
+    const held = heldIn(icon.body);
+    expect(held.map(({ side }) => side)).toEqual([16, 32, 48]);
+    for (const { side, address } of held) {
+      const differs = await shareThatDiffers(page, side, address, '/icon.svg');
+      expect(differs, `at ${String(side)} pixels`).toBeLessThan(sameWithin);
+    }
+  });
+
+  await test.step('The connector names the icon to a client as a picture every client can draw, at its own address, and it is the same picture', async () => {
+    const client = connectorClient('Claude (a test client)');
+    // Every demo person has a test of this file already. Bjarke Sample's other test withdraws
+    // nothing, and one approval more of his is in nobody's way.
+    const connected = await approved(page, as, 'beta.coordinator', client);
+    const itself = connected.getServerVersion();
+    expect(itself).toMatchObject({
+      name: 'nucleate.app',
+      websiteUrl: origin,
+      icons: [{ src: `${origin}/icon.png`, mimeType: 'image/png', sizes: ['512x512'] }],
+    });
+    await connected.close();
+    // The browser is at the client's own page; the icon is drawn from a page of the app, once the
+    // way in has led the member home. It is fetched as the protocol asks of a client, without
+    // the member's access, and held to being what it is said to be.
+    await page.goto('/');
+    await expect(page).toHaveURL('/beta/home');
+    expect(await servedAt('/icon.png')).toMatchObject({
+      status: 200,
+      kind: 'image/png',
+      begins: png,
+    });
+    const [width, height] = await page.evaluate(async (src) => {
+      const image = new Image();
+      image.src = src;
+      await image.decode();
+      return [image.naturalWidth, image.naturalHeight];
+    }, `${origin}/icon.png`);
+    expect([width, height]).toEqual([512, 512]);
+    expect(await shareThatDiffers(page, 512, `${origin}/icon.png`, '/icon.svg')).toBeLessThan(
+      sameWithin,
+    );
   });
 });

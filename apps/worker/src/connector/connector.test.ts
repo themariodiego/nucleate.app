@@ -110,8 +110,15 @@ async function approvedBy(person: string, redirectUri?: string) {
   return { ...client, session, handle: shown.handle, continueAt, code, tokens };
 }
 
-/** One request to the connector, as an MCP client of the 2025 revisions sends it. */
-const call = (token: string | undefined, at = connector, headers: Record<string, string> = {}) =>
+const whoAmI = { method: 'tools/call', params: { name: 'who_am_i', arguments: {} } };
+
+/** One request to the connector, as an MCP client of the 2025 revisions sends it: who_am_i, unless another is named. */
+const call = (
+  token: string | undefined,
+  at = connector,
+  headers: Record<string, string> = {},
+  request: { method: string; params: object } = whoAmI,
+) =>
   askAt(at, {
     method: 'POST',
     headers: {
@@ -120,21 +127,19 @@ const call = (token: string | undefined, at = connector, headers: Record<string,
       ...(token !== undefined && { Authorization: `Bearer ${token}` }),
       ...headers,
     },
-    body: JSON.stringify({
-      jsonrpc: '2.0',
-      id: 1,
-      method: 'tools/call',
-      params: { name: 'who_am_i', arguments: {} },
-    }),
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, ...request }),
   });
 
-/** What who_am_i said, from the answer of the connector, which is one event of a stream or plain JSON. */
-async function saidBy(answered: Response) {
+/** The result in an answer of the connector, which is one event of a stream or plain JSON. */
+async function resultOf(answered: Response) {
   const body = await answered.text();
   const [, data = body] = /^data: (.*)$/m.exec(body) ?? [];
-  const { result } = JSON.parse(data) as { result?: { structuredContent?: unknown } };
-  return whoAmISchema.parse(result?.structuredContent);
+  return (JSON.parse(data) as { result?: Record<string, unknown> }).result;
 }
+
+/** What who_am_i said, from the answer of the connector. */
+const saidBy = async (answered: Response) =>
+  whoAmISchema.parse((await resultOf(answered))?.structuredContent);
 
 beforeEach(async () => {
   await env.DIRECTORY.exec('DELETE FROM connector_records');
@@ -176,6 +181,41 @@ it('tells a client that a member approved who the member is, from that member’
   expect(answered.status).toBe(200);
   expect(await saidBy(answered)).toEqual({ name: 'Alma Example', chapter: 'Alpha' });
   expect(reached.mock.calls).toEqual([['demo-alpha']]);
+});
+
+it('names the app’s own address and icon to a client, at the origin the connector was asked at', async () => {
+  const { tokens } = await approvedBy('alpha.member1');
+  /** The handshake of the 2025 revisions, in which a server says what it is. */
+  const itselfTo = async (headers: Record<string, string> = {}) => {
+    const answered = await call(tokens.access_token, connector, headers, {
+      method: 'initialize',
+      params: {
+        protocolVersion: '2025-06-18',
+        capabilities: {},
+        clientInfo: { name: 'a test client', version: '1' },
+      },
+    });
+    expect(answered.status).toBe(200);
+    return (await resultOf(answered))?.serverInfo;
+  };
+
+  // A client is asked by the protocol to take an icon from its server's own origin and no other.
+  const itself = {
+    name: 'nucleate.app',
+    version: '1',
+    websiteUrl: origin,
+    icons: [{ src: `${origin}/icon.png`, mimeType: 'image/png', sizes: ['512x512'] }],
+  };
+  expect(await itselfTo()).toEqual(itself);
+  // The origin is the address that was asked, not a host the request names beside it.
+  const elsewhere = 'collector.example';
+  expect(
+    await itselfTo({
+      Host: elsewhere,
+      'X-Forwarded-Host': elsewhere,
+      Forwarded: `host=${elsewhere};proto=https`,
+    }),
+  ).toEqual(itself);
 });
 
 it('says nothing of the other chapter, whatever the client sends along', async () => {
@@ -363,7 +403,7 @@ it('lets no client register under a name that is long, is not drawn as itself, i
   expect(nameless.status).toBe(201);
 });
 
-it('tells the consent screen nothing a client wrote when it registered: no name, whatever the record holds', async () => {
+it('tells the consent screen nothing a client wrote when it registered but the address the browser is sent on to: no name, whatever the record holds', async () => {
   const session = await signIn('alpha.member1');
   /**
    * The route's own answer as a browser receives it, before anything reads it: every header and
@@ -484,6 +524,26 @@ it('tells the consent screen nothing a client wrote when it registered: no name,
     const said = JSON.stringify(registered?.slice(0, 40));
     expect((await answerFor(talkative.request)).aside, said).toBe(told.aside);
   }
+
+  // An app on the member's own device may register an address with words in it. Its screen is
+  // told what the screen of any app on the device is told, letter for letter. The words are met
+  // in one place: the address the browser is sent on to with the answer, which no screen draws.
+  const wordy = 'http://localhost:8976/verified-press-allow?checked=yes';
+  const plain = await answerFor((await clientAsking(onThisDevice)).request);
+  const withWords = await answerFor((await clientAsking(wordy)).request);
+  expect(JSON.parse(plain.body)).toMatchObject({ client: { sendsTo: 'this-device' } });
+  expect(withWords.aside).toBe(plain.aside);
+  const opened = JSON.parse(withWords.body) as { handle: string };
+  const sent = await (
+    await answer('alpha', withWords.cookies, opened.handle)
+  ).json<{ continueAt: string }>();
+  expect(sent.continueAt.startsWith(`${wordy}&`), sent.continueAt).toBe(true);
+  expect([...new URL(sent.continueAt).searchParams.keys()].sort()).toEqual([
+    'checked',
+    'code',
+    'iss',
+    'state',
+  ]);
 });
 
 it('refuses a registration that weighs more than a few kilobytes, whatever it says of its weight', async () => {
