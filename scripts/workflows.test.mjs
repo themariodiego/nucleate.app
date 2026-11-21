@@ -331,6 +331,8 @@ describe('the deploy of the preview (preview.yml)', () => {
     // the job the line that story 1.5's first criterion reads (question Q45).
     expect(deployCommand).toContain('await proveTheDoorOpens(fetch, preview, door.code)');
     expect(deployCommand).toContain('`::notice title=The demo door::${opened}`');
+    // With a new code it asks the new version, through the reset, to forget the connector's records.
+    expect(deployCommand).toContain("/api/demo/reset${door.fresh ? '?connector=forget' : ''}");
     expect(said).not.toMatch(/wrangler|curl|api\.cloudflare/);
   });
 
