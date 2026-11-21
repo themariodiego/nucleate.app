@@ -5,14 +5,13 @@ The orchestrator keeps this page true. It is the first thing a new session reads
 **Updated:** 2026-11-21 by the orchestrator
 **Phase:** 1, Epic 1. Phase 0 is done: the plan is `docs/PLAN.md` and the product owner said go.
 **Current epic:** 1 Foundations, on `epic/1-foundations`
-**Current stories:** NA-17 (story 1.5) is In Progress and **needs a person** again: QA returned it after the round of answer A15. The Cloudflare script is fixed and proven: criterion 1 is on video on the real preview at https://dk.nucleate.app, and criterion 3 passes. Criteria 4 and 5 stand as answer A14 says. Criterion 2 fails because its own test demands a passed video for every criterion of every published story, which this story's own page cannot have before Epic 1 is merged. The product owner was asked in the conversation. Then NA-18 (story 1.6), which needs the preview
+**Current stories:** NA-17 (story 1.5) is In Progress with a builder, on a second round the product owner allowed beyond the limit (answer A16): the test of criterion 2 is to ask of a story's gallery page exactly what is published for it. The Cloudflare script is fixed and proven (A15): criterion 1 is on video on the real preview at https://dk.nucleate.app, and criterion 3 passes. Criteria 4 and 5 stand as answer A14 says. After the fix: review, merge into the epic branch, one recording by QA. Then NA-18 (story 1.6), which needs the preview
 **Waiting for acceptance:** NA-13, NA-14, NA-15 and NA-16 (stories 1.1 to 1.4), merged into `epic/1-foundations`, whose checks are green. Their videos went to the product owner as MP4 and are in the gallery. They are accepted with the epic's pull request, [themariodiego/nucleate.app#1](https://github.com/themariodiego/nucleate.app/pull/1)
 
 ## Needs a human
 
 Things only a person can do. Newest first. Remove a line when it is done.
 
-- [ ] **Story 1.5 is stopped for you again (asked in the conversation, 21 November).** The test of criterion 2 asks that every criterion of a published story has a passed video. This story's own page cannot: criteria 4 and 5 have none before you merge Epic 1 (answer A14). The gallery is right, the test asks too much. One more builder round would make the test ask exactly what is published. The detail is in the ticket's newest comment.
 - [ ] **Story 1.5, after you merge Epic 1 (answer A14):** criteria 4 and 5 reach you named as not proven before the merge. Your merge and the follow-up pull request are the proof. A session then records the two again; a red Acceptance run returns the story.
 - [ ] **Story 1.5, each time you merge an epic's pull request:** GitHub marks its waiting stories Done on a branch `accept/epic-<number>` and comments on the pull request you merged, with a link. Press the link, press Create pull request, and when its check is green press Merge pull request. Until then the board on `main` still shows those stories as waiting. Nothing merges by itself (answers A10 and A11). The less usual cases are in `docs/tracker/README.md`, under "Acceptance from GitHub".
 - [ ] Story 1.5, question Q33: whether production gets a Cloudflare account of its own. The token in GitHub and the session's token reach everything in the account they are for. Decide before Epic 12.
@@ -42,6 +41,7 @@ One line per story or event, newest first: date, key, what happened, rounds, sen
 
 | Date | Key | What happened | Rounds | Send-backs |
 | --- | --- | --- | --- | --- |
+| 2026-11-21 | Product owner | Answer A16: one more round, on the test of criterion 2 | | |
 | 2026-11-21 | NA-17 | QA, second pass, one recording: criterion 1 passes on the real preview, criterion 3 passes, 4 and 5 stand as A14 says. Criterion 2 fails: its test demands a passed video for every criterion of this story's own gallery page. Returned: needs a person. Asked the product owner | | 4 |
 | 2026-11-21 | NA-17 | Merged into the epic branch and deployed by GitHub, green. The fix works: a page of the preview, asked for as a browser asks, holds the app's own script alone, with `no-transform`; its script keeps its own header and goes out compressed | | |
 | 2026-11-21 | NA-17 | Fix by a fresh builder: pages are sent with `no-transform`, the build check compares every page's and file's caching header, and a new reading says whether a page of the preview holds a script the app did not send. Fourth review, code only: approved. Every check green (339 unit tests, 47 of 47 in the browser). In QA | 2 | 3 |
