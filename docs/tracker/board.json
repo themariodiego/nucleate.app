@@ -845,8 +845,8 @@
       "source": "docs/stories/nucleate-app-epic-1-stories.md#story-15-watch-the-evidence-and-accept-from-my-phone",
       "criteria": 5,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-21T07:36",
-      "updates": 36,
+      "updated": "2026-11-21T07:37",
+      "updates": 37,
       "comments": [
         {
           "at": "2026-11-20T09:21",
@@ -1163,6 +1163,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Progress. To do: criterion 2 fails. Test step 'NA-17: a page with each of its 5 criteria and the video that proves it': expect(listitem.first()).toContainText('Passed') received 'Each epic's pull request shows a link ... No video yet.' The NA-17 page of the gallery cannot show 5 passed videos while criteria 4 and 5 stay not proven (answer A14); decide what that step asks of the story's own page. Criteria 1 and 3 passed; 4 and 5 not proven before the merge of Epic 1 (A14), no other failure. See the AI QA comment."
+        },
+        {
+          "at": "2026-11-21T07:37",
+          "author": "Claude",
+          "role": "QA",
+          "body": "Needs a person: QA returned the story again, after the round the product owner allowed for the Cloudflare script (answer A15). That fault is fixed and proven: the recording of criterion 1 passes on the real preview. This return has another cause, and the orchestrator read the test to confirm QA's finding.\n\nThe fault is in the test of criterion 2, not in the gallery. `expectTheStoryPage` (e2e/na-17.spec.ts:665-697) demands of every published story's page that each of its criteria says \"Passed\" and has a video (lines 682-692). The gallery itself shows \"No video yet\" for a criterion without a passed video, by design. For this story's own page the demand cannot be met before Epic 1 is merged: criteria 4 and 5 have no passed video until then (answer A14), and criterion 2 has none while it is being recorded. The first QA pass did not meet this because the story had no page yet; publishing its two passed videos made the page, and from then on the test fails. It would fail the same way when criteria 4 and 5 are recorded again after the merge.\n\nTo do, once the product owner has said to go on: a builder makes the test ask of a story's page exactly what is published for that story, criterion by criterion: where a passed video is published, \"Passed\" with its video, as now; where none is, \"No video yet\" and no video. What is published must be read from somewhere other than the page being judged, so that the assertion cannot pass on anything. Stories whose every criterion is published (NA-13 to NA-16) are still demanded in full. Then a review of that change and one recording.\n\nState of the evidence from this pass: criterion 1 passed (the real preview on video), criterion 3 passed, criteria 4 and 5 not proven before the merge (A14), criterion 2 failed for the reason above. The gallery's page of this story now shows 1 and 3."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-17/"
