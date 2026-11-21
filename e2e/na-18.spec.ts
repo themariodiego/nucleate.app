@@ -1,0 +1,512 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { UnauthorizedError, type Client } from '@modelcontextprotocol/client';
+import { expect, type APIRequestContext, type Page } from '@playwright/test';
+import { demoPeopleSchema } from '@nucleate/shared';
+import { appOrigin } from '../scripts/lib/local-settings.mjs';
+import { lookedAtWithin, patience, verdictOn, type Reading } from '../scripts/lib/outside.mjs';
+import { preview } from '../scripts/lib/published.mjs';
+import { expectNoAccessibilityViolations } from './support/accessibility';
+import { atTheClient, connector, connectorClient } from './support/connector-client';
+import {
+  hold,
+  isRecorded,
+  openEvidencePage,
+  show,
+  tell,
+  test,
+  type DemoPerson,
+} from './support/evidence';
+import { focusRingOf, misfits } from './support/measure';
+
+// A person adds the connector in Claude: no test can. So the first three criteria are proven with a
+// real MCP client, the SDK's own, against the app on this machine, as the story's note asks: it is
+// given the connector's address and nothing else, as Claude is. What only the product owner can
+// show, that Claude itself gets through, is the last section of the spike note, and the fourth
+// test says in every run whether that section has been written (docs/TEST_STRATEGY.md, section 6).
+
+const origin = appOrigin();
+const repository = join(import.meta.dirname, '..');
+const note = 'docs/spikes/na-18-connector.md';
+/** What the note says in its last section until the product owner has tried the connector in Claude. */
+const nobodyHasTried = 'Nobody has tried this in Claude yet.';
+
+// No test here leans on another, and each has a demo person of its own: an approval that one test
+// withdraws is nobody else's.
+test.describe.configure({ mode: 'parallel', timeout: 60_000 });
+
+type As = (person: DemoPerson) => Promise<void>;
+type ConnectorClient = ReturnType<typeof connectorClient>;
+
+const allow = (page: Page) => page.getByRole('button', { name: 'Allow access' });
+const refuse = (page: Page) => page.getByRole('button', { name: 'Don’t allow' });
+
+/** The whole way in: the client asks, the person approves on the app's screen, the client connects. */
+async function approved(page: Page, as: As, person: DemoPerson, client: ConnectorClient) {
+  const consent = await client.askToConnect();
+  await as(person);
+  const cameBackTo = await atTheClient(page, async () => {
+    await page.goto(consent.href);
+    await allow(page).click();
+  });
+  await client.takeAnswer(cameBackTo);
+  return client.connect();
+}
+
+/** Everything a connected client can read of the server, as text: what it says of itself, its tools, and one answer. */
+async function everythingReadBy(client: Client, answer: unknown) {
+  return JSON.stringify([
+    client.getServerVersion(),
+    client.getInstructions(),
+    await client.listTools(),
+    answer,
+  ]);
+}
+
+/** The names by which a chapter of the demo data could show up: its own, its address, and its people's. */
+async function namesOf(request: APIRequestContext, chapter: 'alpha' | 'beta') {
+  const chapters = demoPeopleSchema.parse(await (await request.get('/api/demo/people')).json());
+  const { slug, name, people } = chapters.find((one) => one.slug === chapter) ?? {};
+  if (!slug || !name || !people) throw new Error(`The demo data has no chapter ${chapter}.`);
+  return [slug, name, ...people.flatMap((one) => [one.name, one.person])];
+}
+
+/** One request to the connector as a client sends it, with whatever access it is given. */
+function callWhoAmI(request: APIRequestContext, at: string, headers: Record<string, string> = {}) {
+  return request.post(at, {
+    headers: { Accept: 'application/json, text/event-stream', ...headers },
+    data: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'who_am_i' } },
+    timeout: 10_000,
+  });
+}
+
+/** How the protocol says a connector refuses: 401, and where a client finds out how to ask for access. */
+async function refusalAt(request: APIRequestContext, at: string, headers?: Record<string, string>) {
+  const refused = await callWhoAmI(request, at, headers);
+  const challenge = refused.headers()['www-authenticate'] ?? '';
+  const [, metadata] = /resource_metadata="([^"]+)"/.exec(challenge) ?? [];
+  return { status: refused.status(), challenge, metadata, body: await refused.text() };
+}
+
+/**
+ * Looks at something outside this commit, as story 1.5's tests do, by the same rule
+ * (scripts/lib/outside.mjs): a fast run says what is there and what is not, and fails for neither;
+ * a recording is the proof of the criterion and fails where the real thing is missing.
+ */
+function outside(page: Page, what: string, look: () => Promise<Reading>) {
+  const recording = isRecorded(test.info());
+  return test.step(what, async () => {
+    const reading = await lookedAtWithin(look, recording ? undefined : patience).then(
+      (read): Reading => read ?? { missing: 'Nothing was read.' },
+      (error: unknown): Reading => {
+        if (recording) throw error;
+        return {
+          missing: (error instanceof Error ? error.message : String(error)).split('\n')[0] ?? '',
+        };
+      },
+    );
+    const { said, fails } = verdictOn(what, reading, recording);
+    const criterion = /^AC\d+/.exec(test.info().title)?.[0] ?? test.info().title;
+    tell(`${criterion}, outside this commit. ${said}`, 'outside this commit');
+    await show(page, reading.at ?? 'Outside this commit', said);
+    expect.soft(fails, fails).toBeUndefined();
+  });
+}
+
+test('AC1: signed in as a demo member, I approve the access on a screen that says what it is', async ({
+  page,
+  as,
+}) => {
+  const client = connectorClient('Claude (a test client)');
+
+  const consent =
+    await test.step('A client with no access asks to connect, and is sent to the app’s own screen', async () => {
+      const sentTo = await client.askToConnect();
+      expect(`${sentTo.origin}${sentTo.pathname}`).toBe(`${origin}/authorize`);
+      return sentTo;
+    });
+
+  await test.step('Signed in as Alma Example of Alpha, the screen says what the client will see and do', async () => {
+    await as('alpha.member1');
+    await page.goto(consent.href);
+    await expect(
+      page.getByRole('heading', { name: 'Claude (a test client) asks to see who you are' }),
+    ).toBeVisible();
+    await expect(
+      page.getByText('You are signed in as Alma Example, a member of Alpha.'),
+    ).toBeVisible();
+    const seen = page.getByRole('list', { name: 'It will be able to see' }).getByRole('listitem');
+    await expect(seen).toHaveText(['Your name', 'Your chapter']);
+    await expect(
+      page.getByText('It cannot see anything else, and it cannot change anything.'),
+    ).toBeVisible();
+  });
+
+  await test.step('It says where the access goes, and offers to allow it or not', async () => {
+    // The client of this test is on this machine. Claude's access goes to claude.ai, which the
+    // screen then names: apps/worker/src/connector/consent.test.ts.
+    await expect(
+      page.getByText(
+        'Its access is sent to an app on this device, at 127.0.0.1. Allow only if you started connecting from it just now.',
+      ),
+    ).toBeVisible();
+    await expect(allow(page)).toBeVisible();
+    await expect(refuse(page)).toBeVisible();
+    await expect(page.getByText(/Beta|Sample/)).toHaveCount(0);
+    expect(await misfits(page), 'Nothing sticks out sideways or is cut off').toEqual([]);
+    await expectNoAccessibilityViolations(page);
+  });
+
+  await test.step('Allow access: the app sends the browser back to the client, with a code for it', async () => {
+    const cameBackTo = await atTheClient(page, () => allow(page).click());
+    await client.takeAnswer(cameBackTo);
+  });
+
+  await test.step('The client is let in: it connects, and finds the tool', async () => {
+    const connected = await client.connect();
+    const { tools } = await connected.listTools();
+    expect(tools.map(({ name }) => name)).toEqual(['who_am_i']);
+    await openEvidencePage(page, 'What the client reads, now that it was approved');
+    await show(page, 'The tools of the connector', tools.map(({ name }) => name).join('\n'));
+    await connected.close();
+  });
+});
+
+test('AC2: who_am_i answers with my demo name and chapter, and nothing from the other chapter', async ({
+  page,
+  as,
+  request,
+}) => {
+  const client = connectorClient('Claude (a test client)');
+  const connected =
+    await test.step('Anton Example of Alpha approves a client, and the client connects', () =>
+      approved(page, as, 'alpha.member2', client));
+  await openEvidencePage(page, 'who_am_i, asked by a client that Anton Example of Alpha approved');
+
+  const answer =
+    await test.step('The client asks who_am_i: Anton Example, of the chapter Alpha', async () => {
+      const said = await connected.callTool({ name: 'who_am_i' });
+      expect(said.isError).toBeFalsy();
+      expect(said.structuredContent).toEqual({ name: 'Anton Example', chapter: 'Alpha' });
+      expect(said.content).toEqual([
+        { type: 'text', text: 'You are Anton Example, in the chapter Alpha.' },
+      ]);
+      await show(page, 'who_am_i answered', JSON.stringify(said.structuredContent, null, 2));
+      return said;
+    });
+
+  await test.step('The tool only reads, and takes nothing from the client', async () => {
+    const { tools } = await connected.listTools();
+    const [tool] = tools;
+    expect(tools).toHaveLength(1);
+    expect(tool?.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false });
+    expect(tool?.inputSchema.properties ?? {}).toEqual({});
+  });
+
+  await test.step('Nothing of Beta is in anything the client can read', async () => {
+    const read = await everythingReadBy(connected, answer);
+    for (const name of await namesOf(request, 'beta')) {
+      expect(read.toLowerCase(), `“${name}” is of Beta`).not.toContain(name.toLowerCase());
+    }
+  });
+
+  await test.step('Asking for Beta changes nothing: the client chooses no chapter', async () => {
+    const asked = await connected.callTool({
+      name: 'who_am_i',
+      arguments: { chapter: 'beta', slug: 'beta', userId: 'demo-beta.lead' },
+    });
+    const beta = await namesOf(request, 'beta');
+    const said = JSON.stringify(asked).toLowerCase();
+    for (const name of beta) expect(said, `“${name}” is of Beta`).not.toContain(name.toLowerCase());
+    // The same question at an address that names Beta: the same answer, or none.
+    const token = { Authorization: `Bearer ${client.accessToken()}` };
+    const elsewhere = await (await callWhoAmI(request, `${connector}?chapter=beta`, token)).text();
+    for (const name of beta) expect(elsewhere.toLowerCase()).not.toContain(name.toLowerCase());
+  });
+
+  await test.step('The client’s token opens nothing else: it is no session of the app', async () => {
+    const token = client.accessToken() ?? '';
+    const tried: string[] = [];
+    for (const path of ['/api/session', '/api/c/alpha/me', '/api/c/beta/me']) {
+      for (const headers of [
+        { Authorization: `Bearer ${token}` },
+        { Cookie: `__Host-session=${token}` },
+      ]) {
+        const answered = await request.get(path, { headers });
+        expect(answered.status(), `${path} with ${Object.keys(headers).join()}`).toBe(401);
+      }
+      tried.push(`GET ${path}  401`);
+    }
+    await show(page, 'The same token, shown to the app’s own routes', tried.join('\n'));
+    await connected.close();
+  });
+
+  await test.step('A member of Beta gets Beta, and nothing of Alpha', async () => {
+    // And in the other way of speaking the protocol, that of the revision of 28 July 2026.
+    const ofBeta = connectorClient('Claude (a test client)', { era: 'modern' });
+    const connectedForBeta = await approved(page, as, 'beta.member2', ofBeta);
+    const said = await connectedForBeta.callTool({ name: 'who_am_i' });
+    expect(said.structuredContent).toEqual({ name: 'Bente Sample', chapter: 'Beta' });
+    const read = await everythingReadBy(connectedForBeta, said);
+    for (const name of await namesOf(request, 'alpha')) {
+      expect(read.toLowerCase(), `“${name}” is of Alpha`).not.toContain(name.toLowerCase());
+    }
+    await openEvidencePage(page, 'who_am_i, asked by a client that Bente Sample of Beta approved');
+    await show(page, 'who_am_i answered', JSON.stringify(said.structuredContent, null, 2));
+    await connectedForBeta.close();
+  });
+});
+
+test('AC3: without approval, the tool refuses', async ({ page, as, request }) => {
+  await openEvidencePage(page, 'who_am_i, asked without approval');
+
+  await test.step('With no access, the connector refuses: 401, and where to ask for access', async () => {
+    const refused = await refusalAt(request, connector);
+    expect(refused.status).toBe(401);
+    expect(refused.challenge).toMatch(/^Bearer /);
+    expect(refused.metadata).toBe(`${origin}/.well-known/oauth-protected-resource/mcp`);
+    expect(refused.body).not.toContain('Example');
+    await show(page, `POST ${connector}`, `401\nWWW-Authenticate: ${refused.challenge}`);
+
+    // What the refusal points to says which connector this is, and who gives access to it.
+    const resource: unknown = await (await request.get(refused.metadata ?? '')).json();
+    expect(resource).toMatchObject({ resource: connector, authorization_servers: [origin] });
+    const server: unknown = await (
+      await request.get(`${origin}/.well-known/oauth-authorization-server`)
+    ).json();
+    expect(server).toMatchObject({
+      issuer: origin,
+      authorization_endpoint: `${origin}/authorize`,
+      code_challenge_methods_supported: ['S256'],
+    });
+  });
+
+  await test.step('A token that nobody was given is refused the same way', async () => {
+    const madeUp = `demo-alpha.lead:${'a'.repeat(16)}:${'b'.repeat(32)}`;
+    for (const token of ['made-up', madeUp]) {
+      const refused = await refusalAt(request, connector, { Authorization: `Bearer ${token}` });
+      expect(refused.status, token).toBe(401);
+      expect(refused.challenge, token).toContain('invalid_token');
+      expect(refused.body, token).not.toContain('Example');
+    }
+  });
+
+  const refusing = connectorClient('Claude (a test client)');
+  await test.step('Don’t allow: the client is told no, and gets no access', async () => {
+    const consent = await refusing.askToConnect();
+    await as('alpha.coordinator');
+    const cameBackTo = await atTheClient(page, async () => {
+      await page.goto(consent.href);
+      await refuse(page).click();
+    });
+    const answer = new URL(cameBackTo).searchParams;
+    expect(answer.get('error')).toBe('access_denied');
+    expect(answer.get('code')).toBeNull();
+    expect(refusing.accessToken()).toBeUndefined();
+    await expect(refusing.connect()).rejects.toBeInstanceOf(UnauthorizedError);
+  });
+
+  await test.step('An approval that is withdrawn stops at once: the client that was let in is refused', async () => {
+    const client = connectorClient('Claude (a test client)');
+    const connected = await approved(page, as, 'alpha.member3', client);
+    const before = await connected.callTool({ name: 'who_am_i' });
+    expect(before.structuredContent).toEqual({ name: 'Agnes Example', chapter: 'Alpha' });
+    const token = { Authorization: `Bearer ${client.accessToken()}` };
+
+    const withdrawn = await page.request.delete('/api/c/alpha/connector/approvals', {
+      headers: { Origin: origin },
+    });
+    expect(withdrawn.status()).toBe(204);
+
+    const refused = await refusalAt(request, connector, token);
+    expect(refused.status).toBe(401);
+    // The client cannot renew what was withdrawn either: it is sent back to ask the person.
+    await expect(connected.callTool({ name: 'who_am_i' })).rejects.toBeInstanceOf(
+      UnauthorizedError,
+    );
+    await openEvidencePage(page, 'who_am_i, asked after Agnes Example withdrew her approval');
+    await show(page, `POST ${connector}`, `401\nWWW-Authenticate: ${refused.challenge}`);
+  });
+
+  // The connector a person adds in Claude is the preview's, which GitHub deploys from the epic's
+  // branch: it has this story's connector once the story is merged there.
+  await outside(
+    page,
+    'The preview’s connector refuses the same way, at its own address',
+    async () => {
+      const at = `${preview}/mcp`;
+      const refused = await refusalAt(request, at);
+      const expected = `${preview}/.well-known/oauth-protected-resource/mcp`;
+      if (refused.status !== 401 || refused.metadata !== expected) {
+        return {
+          at,
+          missing: `It answered ${refused.status} and named ${refused.metadata ?? 'no place to ask for access'}: the preview does not have this story’s connector yet, or it is not as it is here.`,
+        };
+      }
+      const resource: unknown = await (await request.get(expected, { timeout: 10_000 })).json();
+      expect(resource).toMatchObject({ resource: at, authorization_servers: [preview] });
+      return { at, shows: `POST ${at} answered 401, and names ${expected}, which names ${at}.` };
+    },
+  );
+});
+
+test('AC4: the spike note records what worked, what did not, the steps in Claude and where the connector runs', async ({
+  page,
+}) => {
+  const written = await readFile(join(repository, note), 'utf8');
+  /** A section of the note: what stands under its heading, up to the next. */
+  const section = (heading: string) => {
+    const [, body] = written.split(`\n## ${heading}\n`);
+    return body?.split('\n## ')[0]?.trim() ?? '';
+  };
+  await openEvidencePage(page, note);
+
+  await test.step('The note says what worked and what did not', async () => {
+    for (const heading of ['What worked', 'What did not work']) {
+      expect(section(heading).length, heading).toBeGreaterThan(200);
+      await show(page, heading, `${section(heading).slice(0, 280)}…`);
+    }
+  });
+
+  await test.step('It says where the connector runs, and what was read to build it, with the day', async () => {
+    const where = section('Where the connector runs');
+    expect(where).toContain(`${preview}/mcp`);
+    expect(where).toContain('/authorize');
+    await show(page, 'Where the connector runs', `${where.slice(0, 280)}…`);
+    expect(section('What was read')).toMatch(/modelcontextprotocol\.io[\s\S]*November 2026/);
+  });
+
+  await test.step('It gives the steps a person takes in Claude, with the address to paste', async () => {
+    const steps = section('The steps a person takes in Claude');
+    expect(steps).toContain(`${preview}/mcp`);
+    expect(steps).toContain('Add custom connector');
+    expect(steps).toContain('who_am_i');
+    await show(page, 'The steps a person takes in Claude', `${steps.slice(0, 400)}…`);
+  });
+
+  // The steps a person "had to take" are known when a person has taken them. Until then the
+  // section says so, and this test says so too: it is not proven, and a recording does not pass.
+  await outside(page, 'The product owner tried it in Claude, and the note says what he saw', () => {
+    const saw = section('What the product owner saw in Claude');
+    expect(
+      saw.length,
+      'The section is there, with the steps to try or with what was seen',
+    ).toBeGreaterThan(200);
+    return Promise.resolve(
+      saw.includes(nobodyHasTried)
+        ? {
+            missing: `${note} still says: “${nobodyHasTried}” The criterion is whole when that section holds what the product owner saw.`,
+          }
+        : { shows: `${saw.slice(0, 400)}…` },
+    );
+  });
+});
+
+test('Signed out, the screen leads through sign-in and back to itself', async ({ page }) => {
+  const client = connectorClient('Claude (a test client)');
+  const consent = await client.askToConnect();
+
+  await test.step('Signed out, the screen asks nothing but to sign in, and says nothing of anyone', async () => {
+    await page.goto(consent.href);
+    await expect(page.getByRole('heading', { name: 'Sign in to connect' })).toBeVisible();
+    await expect(allow(page)).toHaveCount(0);
+    await expect(page.getByText(/Example|Sample|Alpha|Beta/)).toHaveCount(0);
+    await expectNoAccessibilityViolations(page);
+  });
+
+  await test.step('Sign in, here through the demo page, and the screen is back with the request', async () => {
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('link', { name: 'Try it with demo data' }).click();
+    await page.getByRole('button', { name: 'Birk Sample, member' }).click();
+    await expect(page).toHaveURL(consent.href);
+    await expect(
+      page.getByText('You are signed in as Birk Sample, a member of Beta.'),
+    ).toBeVisible();
+  });
+
+  await test.step('Allow access, and the client that asked before the sign-in is let in', async () => {
+    const cameBackTo = await atTheClient(page, () => allow(page).click());
+    await client.takeAnswer(cameBackTo);
+    const connected = await client.connect();
+    const said = await connected.callTool({ name: 'who_am_i' });
+    expect(said.structuredContent).toEqual({ name: 'Birk Sample', chapter: 'Beta' });
+    await connected.close();
+  });
+
+  await test.step('The way in leads home again: the request is not kept', async () => {
+    await page.goto('/');
+    await expect(page).toHaveURL('/beta/home');
+  });
+});
+
+test(
+  'The consent screen fits a phone from 320 to 430 wide, and the keyboard reaches both answers',
+  { tag: '@phone' },
+  async ({ page, as }) => {
+    const client = connectorClient('Claude (a test client)');
+    const consent = await client.askToConnect();
+    await as('beta.member3');
+
+    for (const width of [320, 390, 430]) {
+      await test.step(`${width} wide: nothing sticks out or is cut off, and both buttons can be pressed`, async () => {
+        await page.setViewportSize({ width, height: 740 });
+        await page.goto(consent.href);
+        await expect(allow(page)).toBeVisible();
+        expect(await misfits(page)).toEqual([]);
+        for (const button of [allow(page), refuse(page)]) {
+          const box = await button.boundingBox();
+          expect(box?.height, 'A control is at least 44 high').toBeGreaterThanOrEqual(44);
+        }
+        await expectNoAccessibilityViolations(page);
+        await hold(page);
+      });
+    }
+
+    await test.step('Tab goes to Allow access and then to Don’t allow, each with its whole ring', async () => {
+      await page.keyboard.press('Tab');
+      await expect(allow(page)).toBeFocused();
+      expect(await focusRingOf(allow(page))).toMatchObject({ line: '2px solid', uncut: true });
+      await page.keyboard.press('Tab');
+      await expect(refuse(page)).toBeFocused();
+      expect(await focusRingOf(refuse(page))).toMatchObject({ line: '2px solid', uncut: true });
+    });
+
+    await test.step('Enter on Don’t allow answers the client: no', async () => {
+      const cameBackTo = await atTheClient(page, () => page.keyboard.press('Enter'));
+      expect(new URL(cameBackTo).searchParams.get('error')).toBe('access_denied');
+    });
+  },
+);
+
+test('A request the app cannot use is said so on the screen, and the browser is sent nowhere', async ({
+  page,
+  as,
+}) => {
+  await as('alpha.lead');
+  const client = connectorClient('Claude (a test client)');
+  const consent = await client.askToConnect();
+
+  await test.step('A client nobody registered: the screen says the request cannot be used', async () => {
+    const unknown = new URL(consent);
+    unknown.searchParams.set('client_id', 'nobody-registered-this');
+    await page.goto(unknown.href);
+    await expect(page.getByRole('heading', { name: 'This request cannot be used' })).toBeVisible();
+    await expect(allow(page)).toHaveCount(0);
+    await expectNoAccessibilityViolations(page);
+  });
+
+  await test.step('A registered client that names another address to send the access to: the same', async () => {
+    const elsewhere = new URL(consent);
+    elsewhere.searchParams.set('redirect_uri', 'https://collector.example/callback');
+    await page.goto(elsewhere.href);
+    await expect(page.getByRole('heading', { name: 'This request cannot be used' })).toBeVisible();
+    await expect(page).toHaveURL(elsewhere.href);
+  });
+
+  await test.step('A client that sends access anywhere but to Claude or this device cannot register', async () => {
+    const hostile = connectorClient('Claude', {
+      redirectUri: 'https://collector.example/callback',
+    });
+    await expect(hostile.askToConnect()).rejects.toThrow();
+  });
+});

@@ -1,0 +1,157 @@
+import { randomUUID } from 'node:crypto';
+import {
+  Client,
+  StreamableHTTPClientTransport,
+  UnauthorizedError,
+  type OAuthClientInformationContext,
+  type OAuthClientInformationMixed,
+  type OAuthClientMetadata,
+  type OAuthClientProvider,
+  type OAuthDiscoveryState,
+  type OAuthTokens,
+} from '@modelcontextprotocol/client';
+import type { Page } from '@playwright/test';
+import { appOrigin } from '../../scripts/lib/local-settings.mjs';
+
+/**
+ * Where the app sends the browser back to when the person has decided: an address of this machine,
+ * as a client that runs on a person's own computer has. Nothing listens there. The test's browser
+ * is handed a page of the client's own in its place (`atTheClient`).
+ */
+export const callback = 'http://127.0.0.1:8976/callback';
+
+/** The connector of the app under test: the one address a person gives to their MCP client. */
+export const connector = `${appOrigin()}/mcp`;
+
+/**
+ * What an MCP client keeps of its sign-in, in memory, as the SDK asks a client to keep it: its
+ * registration with the authorization server, its tokens, and the two values that tie the
+ * browser's return to the request it set out with.
+ */
+class Kept implements OAuthClientProvider {
+  readonly redirectUrl = callback;
+  readonly clientMetadata: OAuthClientMetadata;
+  /** Where the SDK last sent the person to approve. */
+  sentTo: URL | undefined;
+  expectedState: string | undefined;
+  #registrations = new Map<string, OAuthClientInformationMixed>();
+  #tokens: OAuthTokens | undefined;
+  #verifier: string | undefined;
+  #discovery: OAuthDiscoveryState | undefined;
+
+  constructor(name: string, redirectUri: string) {
+    this.clientMetadata = {
+      client_name: name,
+      redirect_uris: [redirectUri],
+      application_type: 'native',
+    };
+  }
+
+  clientInformation(context?: OAuthClientInformationContext) {
+    return context ? this.#registrations.get(context.issuer) : undefined;
+  }
+  saveClientInformation(
+    registration: OAuthClientInformationMixed,
+    context?: OAuthClientInformationContext,
+  ) {
+    if (context) this.#registrations.set(context.issuer, registration);
+  }
+  tokens() {
+    return this.#tokens;
+  }
+  saveTokens(tokens: OAuthTokens) {
+    this.#tokens = tokens;
+  }
+  state() {
+    this.expectedState = randomUUID();
+    return this.expectedState;
+  }
+  saveDiscoveryState(state: OAuthDiscoveryState) {
+    this.#discovery = state;
+  }
+  discoveryState() {
+    return this.#discovery;
+  }
+  redirectToAuthorization(url: URL) {
+    this.sentTo = url;
+  }
+  saveCodeVerifier(verifier: string) {
+    this.#verifier = verifier;
+  }
+  codeVerifier() {
+    if (!this.#verifier) throw new Error('The client set out without a code verifier.');
+    return this.#verifier;
+  }
+}
+
+/**
+ * A real MCP client, the SDK's own, as Claude is one. Given the connector's address and nothing
+ * else, it finds the authorization server from the connector's refusal, registers itself there,
+ * and asks the person to approve in a browser.
+ *
+ * `era` is the protocol it speaks: `legacy` opens with the handshake of the 2025 revisions, and
+ * `modern` sends each request whole, as the revision of 28 July 2026 has it.
+ */
+export function connectorClient(
+  name: string,
+  {
+    era = 'legacy',
+    redirectUri = callback,
+  }: { era?: 'legacy' | 'modern'; redirectUri?: string } = {},
+) {
+  const kept = new Kept(name, redirectUri);
+  const transport = () =>
+    new StreamableHTTPClientTransport(new URL(connector), { authProvider: kept });
+  const connect = async () => {
+    const client = new Client(
+      { name, version: '1.0.0' },
+      era === 'modern' ? { versionNegotiation: { mode: 'auto' } } : {},
+    );
+    await client.connect(transport());
+    return client;
+  };
+  return {
+    /** The access token the client holds, as it would send it. Undefined before an approval. */
+    accessToken: () => kept.tokens()?.access_token,
+    /** Connects with the access the client holds. Rejects with `UnauthorizedError` when it has none that the connector takes. */
+    connect,
+    /** Tries to connect without access, and answers with where the person is sent to approve. */
+    async askToConnect(): Promise<URL> {
+      kept.sentTo = undefined;
+      await connect().then(
+        () => {
+          throw new Error('The connector let in a client that nobody approved.');
+        },
+        (error: unknown) => {
+          if (!(error instanceof UnauthorizedError)) throw error;
+        },
+      );
+      if (!kept.sentTo) throw new Error('The client was refused without being told where to ask.');
+      return kept.sentTo;
+    },
+    /** Takes what the browser came back with: the code, which it trades for its tokens. */
+    async takeAnswer(cameBackTo: string): Promise<void> {
+      const answer = new URL(cameBackTo).searchParams;
+      if (answer.get('state') !== kept.expectedState) {
+        throw new Error('The browser came back with a state the client did not set out with.');
+      }
+      await transport().finishAuth(answer);
+    },
+  };
+}
+
+/**
+ * Stands in for the client's own page: the address the app sends the browser back to. Answers with
+ * the address the browser arrived at, which carries what the app said.
+ */
+export async function atTheClient(page: Page, decide: () => Promise<void>): Promise<string> {
+  await page.route(`${callback}*`, (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: '<!doctype html><title>Back at the client</title><p>Back at the client.</p>',
+    }),
+  );
+  await decide();
+  await page.waitForURL((url) => url.href.startsWith(callback));
+  return page.url();
+}
