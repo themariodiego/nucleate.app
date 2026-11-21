@@ -65,3 +65,53 @@ A session cannot deploy. Whoever reads the first Preview run after this is merge
 - The steps of `e2e/na-17.spec.ts` on the real preview pass; they cannot before that deploy.
 
 The design reviewer had no real phone and no screen reader: what a reader hears is read from focus events, roles and the accessibility tree.
+
+## Second review: sent back once more, for one small must-fix
+
+**21 November 2026.** The builder took all four must-fix and all eight should-fix in `f59d400..dc4c831`. The round roughly doubled the change: 1,943 lines added against `07be0dd`, about 1,500 of them code and tests, most of it the deploy's look through the door (question Q45), its stand-in and the reading from GitHub. The orchestrator ran on `dc4c831`: `pnpm typecheck`, `pnpm lint`, `pnpm test` (535 tests in 32 files), `pnpm check` (five lines "ok", the new one "Wrangler takes the demo door's code as a deploy hands it over, names DEMO_CODE and prints no value") and `pnpm e2e` (71 of 71), all passing. A new code reviewer, who saw neither the builder's notes nor the first reviewer's, read the whole change and the round as new code.
+
+### The first review's items
+
+All twelve are taken, each held by a test the reviewer read as failing without its fix: the error as an alert by Enter and by the button, focus on the field or the heading (`e2e/na-17.spec.ts:540-628`); `POST /code` in `everyRoute` (`apps/worker/src/demo/demo.test.ts:175-199`); the deploy's look (`scripts/lib/door-proof.test.mjs`, `scripts/lib/outside.test.mjs:233-324`); the dry run of the hand-over (`scripts/check-builds.mjs:195-205`); no limit, thirty wrong tries without a write (`apps/worker/src/demo/door-code.test.ts:105`, `:141`); a code of another form replaced and blanked (`scripts/lib/demo-code.test.mjs`); the connector forgotten once more after the new version answers (`door-code.test.ts:160`); the empty card, "The code has changed", the button standing still, the forgiving field (`na-17.spec.ts:514-628`). Should-fix 8 was taken in `docs/TEST_STRATEGY.md`; the gate's own skill, which agents of a build do not edit, was changed by the orchestrator in this round (`.claude/skills/epic-gate/SKILL.md`, step 5).
+
+### Asked, and no finding
+
+- **The lock.** The door opens for the exact text of a `DEMO_CODE` that has the form, or for a proof whose hash with the current code is kept and under a year old. A wrong try writes nothing. Every environment but the local one is 404 or asks.
+- **`POST /api/demo/reset?connector=forget`** is behind the same environments and seed token as the reset, is 404 in production, and deletes the connector's records in the reset's own batch and nothing more. Only the deploy that made the token can call it.
+- **Leaks.** The look's messages carry statuses and names, never the code, a proof or a session, and are blanked again before they are printed. The notice is a constant sentence. The look signs out, also when it fails.
+- **No test was skipped.** The tests removed are those of the limit (Q44).
+- **The migration**, rewritten in place: its snapshot differs from 0003 by `demo_devices` alone and matches the schema.
+
+### Must-fix
+
+1. **The reader of the deploy's line can show an older deploy's line as the newest deploy's** (`scripts/lib/outside.mjs:258-262`, `:292-293`). When GitHub refuses or fails the listing of a run's jobs, `stepOfJob` answers nothing, and the caller reads that as "did not reach the step" and goes on to the run before. One failed answer for the newest run, and criterion 1 of story 1.5 passes on a deploy that is no longer the preview's. Right: a listing that is not a list ends the search as missing, in GitHub's words, with a case in `outside.test.mjs`; the same for a refused read of the notes (`:263-267`), which today says "left no word".
+
+### Should-fix, to be taken in the same round
+
+1. **The deploy's look never asks as a stranger** (`scripts/lib/door-proof.mjs:43`), so it passes on a preview whose door is open to everybody. Before the code is typed, `GET /api/demo/people` without a cookie must answer 401, with one more fault in the stand-in.
+2. **The reading is bound to no branch** (`outside.mjs:283-294`). A run of the workflow from any branch whose copy has a job and step of those names is taken. Take only a run whose branch begins `epic/`, with a case, and make `docs/TEST_STRATEGY.md:156` say what is bound.
+3. **The deploy's tail is held by three substrings of its source** (`scripts/deploy-preview.mjs:123-149`, `scripts/workflows.test.mjs:332-335`): that a failed look fails the deploy, that the notice is written only after it, that a new code asks the reset to forget the connector. Right: the tail (reset, look, line) as one function in `scripts/lib/` that takes `fetch` and `say`, tried against the stand-in.
+4. **The look does not ask again** (`door-proof.mjs:43-48`), while the reset before it is retried for two minutes because the version before may still answer. Retry the first request briefly.
+5. **Criterion 1 lost one more thing than Q45 names**: at `07be0dd` the recording drew the people's page and Alpha's home on the preview under the headers as served, and held that the policy refused nothing there. No signed-in screen is drawn under the served headers anywhere now. Said in the row of `docs/TEST_STRATEGY.md` and in Q45's record; drawing one in `pnpm check` is carried to story 2.1, whose screens are the first that need it.
+6. **The documents claim more than the code does** (`docs/ARCHITECTURE.md:88`, `docs/PREVIEW.md:61`): a code of the form typed into the dashboard by hand, such as `0000-0000-0000`, opens the door and is kept. They say that only the form is checked, and that a code written by hand is as weak as it was made.
+7. **After the code is deleted in the dashboard**, the sessions and approvals of whoever had the old one live until the next deploy's reset. `docs/PREVIEW.md` says to start the deploy at once, and why.
+8. **A new code is said in a log line only**, though it asks every device again and forgets the connector. On GitHub it is a `::warning`, so the run's page shows why.
+9. **The components page shows no field with the new `steady` prop** (`apps/web/src/components-page/components-page.tsx:216-227`).
+
+### Nits
+
+- `apps/web/src/ui/field.tsx:46-50`: the key is constant, so two refusals with nothing sent between are said once; the comment says otherwise.
+- `door-code.test.ts:107-112`: assert that the directory was written for the right code, so "writes nothing" cannot pass empty.
+- `door-proof.test.mjs`: no case for the lead refused, or for 204 without a cookie.
+- `demo-code.test.mjs`: the cases of a settings answer that is `null`, `{}` or has a null binding are gone.
+- `demo-code.mjs:84-90`: a replaced value of one character blanks every such character in Wrangler's output.
+- The grouping in fours is written twice more beside the shared form (`demo-code.mjs:20`, `demo-door.tsx:114`).
+- Size: it should have been three changes (the lock; the deploy's look and its reader; the form's screen). What could go: `doorOpenedOnGitHub` folded into `stepOnGitHub`, and the blanking of a replaced value's JSON form.
+
+### Unproven until the first real deploy, added to the list above
+
+- Node's `fetch` on GitHub's machine sends the `Origin` and `Cookie` the look sets, and the real Worker answers in the shapes the stand-in assumes. The stand-in and the look are by one hand.
+- GitHub turns the `::notice` line into a note on the job that the test's token may read.
+- The deploy command now imports a TypeScript file (`scripts/lib/demo-code.mjs:2`) and needs Node 22.18 or later on GitHub's machine.
+- The reset with `?connector=forget` on the real preview.
+- What Wrangler writes to its own log file on a failed deploy.
