@@ -115,3 +115,19 @@ All twelve are taken, each held by a test the reviewer read as failing without i
 - The deploy command now imports a TypeScript file (`scripts/lib/demo-code.mjs:2`) and needs Node 22.18 or later on GitHub's machine.
 - The reset with `?connector=forget` on the real preview.
 - What Wrangler writes to its own log file on a failed deploy.
+
+### The design reviewer's second look: approve
+
+A new design reviewer drove the local app at `dc4c831` as the preview would answer it, at 320, 390 and 1440, at 13 widths for the button's place, at 568 by 320, with forced colours and with reduced motion. No real phone and no screen reader: "said" means an alert drawn, read from the page's changes, its focus events and the accessibility tree.
+
+**The first review's design items are fixed as a person meets them.** By Enter and by the button the error is a new alert each try, with focus on the field. After the right code focus is on the title; after a refused press the alert says "The code has changed. Enter the new one." with focus on the field. The empty card has exactly the form's room, so nothing shifts as the form arrives. The button's top is the same pixel in all 13 states of the form at each size. Capitals, missing hyphens, spaces, dashes, quotation marks and a full stop all send the same code.
+
+**Should-fix, to be taken in the same round**
+
+1. **With the door open the page now jumps where it did not before**, which is the local app and every device that has typed the code: the product owner's phone on each visit after the first. The empty card is the form's size; then the people come, the logo moves from 158 to 32 and the card grows from 384 to 852 at 390. Measured shift 0.147 at 390. Right: the browser remembers that it last saw the people (a mark that says nothing of the code) and draws their skeleton then, or the empty card starts at the top so the logo never moves (`apps/web/src/demo-door/demo-door.tsx:203-209`).
+2. **A second press where "Open the preview" stood signs the person in as a demo member.** When the people arrive, one person's button is exactly under the finger; a second press 350 ms after the first signed in. Right: the people's buttons take no press for a moment after they are drawn in the form's place, or nothing pressable lands where the button was.
+3. **After the right code the keyboard is on the title and nothing shows it** (`demo-door.tsx:50-54`). The app's other place that gives the keyboard to something that is no control, `main` through `giveKeyboardTo`, draws the ring. One way: the title shows the ring while the keyboard is in use, or `docs/DESIGN.md`, section 8, says a title given the keyboard shows none.
+4. **The hint is two lines from 320 to 412 where the guide gives a field one, in words that say half** (`apps/web/src/demo-door/words.ts:19`). "Three groups of four, as in the Cloudflare dashboard." does not say four of what, nor what to look for there. Right: one line at 320 (about 35 letters) that shows the shape and names the variable, `DEMO_CODE`.
+5. **The guide and the components page did not follow the shared `Field`.** The components page shows no field with `steady`; `docs/DESIGN.md`, section 4, does not say that an error is read out as an alert or that a field can keep two lines of room on a phone.
+
+**Nits.** Enter twice on an empty field says its error once, because the error's key is constant (`apps/web/src/ui/field.tsx:46-52`). The components page now speaks as it opens. From 480 wide nothing keeps the room under the field; with Roobert the hint may wrap. A typed o, i or l, which no code holds, is not read as 0 or 1. `---` is answered "Enter the code first." Unproven without a phone: after a refusal sent by a tap, an iPhone may not raise its keyboard for focus set from script.
