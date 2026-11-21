@@ -190,20 +190,30 @@ it.each(['production', 'staging', '', undefined])(
   },
 );
 
-it('resets and signs in on the preview, and has no route there that reads', async () => {
+it('resets on the preview, has no route there that reads, and names and signs in nobody who has not typed the code', async () => {
   // The local runtime has no jurisdictions, so the EU's stores are stood in for by its own.
   const CHAPTER = { jurisdiction: () => env.CHAPTER } as unknown as Env['CHAPTER'];
 
-  expect(await statuses({ ...named('preview'), CHAPTER })).toEqual([404, 404, 204, 200, 204]);
+  // The door's code has tests of its own: door-code.test.ts.
+  expect(await statuses({ ...named('preview'), CHAPTER })).toEqual([404, 404, 204, 401, 401]);
 });
 
-/** Signs a browser in through the demo door of a running app, resets its data, and asks whether the browser is still signed in. */
+/**
+ * Signs a browser in through the demo door of a running app, resets its data, and asks whether the
+ * browser is still signed in. Where the app has a code for its door, the browser types it first.
+ */
 async function signedInAfterAReset(running: Env) {
   const ask = (path: string, init?: RequestInit) =>
     worker.fetch(new Request(`${origin}${path}`, init), running);
   const reset = () => ask('/api/demo/reset', { method: 'POST', headers: seedToken });
   await reset();
-  const opened = await ask('/api/demo/session/alpha.lead', { method: 'POST', headers: ownPage });
+  const code = { method: 'POST', headers: ownPage, body: JSON.stringify(running.DEMO_CODE) };
+  const typed = running.DEMO_CODE ? await ask('/api/demo/code', code) : undefined;
+  const [proof = ''] = (typed?.headers.get('Set-Cookie') ?? '').split(';');
+  const opened = await ask('/api/demo/session/alpha.lead', {
+    method: 'POST',
+    headers: { ...ownPage, Cookie: proof },
+  });
   const [cookie = ''] = (opened.headers.get('Set-Cookie') ?? '').split(';');
   expect((await ask('/api/session', { headers: { Cookie: cookie } })).status).toBe(200);
   await reset();
@@ -219,10 +229,8 @@ it('ends every session when the preview is reset: nobody who went in before a de
   // beyond one deploy. The local runtime has no jurisdictions: its own stores stand in.
   const CHAPTER = { jurisdiction: () => env.CHAPTER } as unknown as Env['CHAPTER'];
 
-  expect(await signedInAfterAReset({ ...named('preview'), CHAPTER })).toEqual({
-    status: 401,
-    sessions: 0,
-  });
+  const preview = { ...named('preview'), CHAPTER, DEMO_CODE: 'k7mq-x2vd-9hpn' };
+  expect(await signedInAfterAReset(preview)).toEqual({ status: 401, sessions: 0 });
 });
 
 it('keeps a demo person signed in through a reset of the local app, which the tests share', async () => {
