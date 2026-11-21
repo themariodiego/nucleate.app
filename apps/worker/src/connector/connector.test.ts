@@ -279,6 +279,46 @@ it('lets nothing register that would send a member’s access anywhere but to Cl
   }
 });
 
+it('refuses a registration that weighs more than a few kilobytes, whatever it says of its weight', async () => {
+  const limit = 4096;
+  /** A registration of exactly `weight` bytes, which is right in everything else. */
+  const weighing = (weight: number) => {
+    const client = { client_name: 'Claude', redirect_uris: [onThisDevice], software_id: '' };
+    const filling = 'x'.repeat(weight - JSON.stringify(client).length);
+    return JSON.stringify({ ...client, software_id: filling });
+  };
+  const heavy = weighing(limit + 1);
+  const piecewise = () =>
+    new Blob([heavy.slice(0, 1000), heavy.slice(1000)]).stream() as ReadableStream<Uint8Array>;
+
+  for (const [said, body, headers] of [
+    ['its true weight', heavy, { 'Content-Length': String(heavy.length) }],
+    ['nothing of its weight', piecewise(), {}],
+    ['less than it weighs', piecewise(), { 'Content-Length': '120' }],
+  ] as const) {
+    const refused = await ask('/oauth/register', {
+      method: 'POST',
+      headers: { ...json, ...headers },
+      body,
+    });
+    expect(refused.status, said).toBe(413);
+    expect(await refused.json(), said).toEqual({
+      error: 'invalid_request',
+      error_description: `A registration weighs at most ${limit} bytes.`,
+    });
+    expect(refused.headers.get('Cache-Control'), said).toBe('no-store');
+  }
+  expect(await records()).toEqual([]);
+
+  // What weighs no more is registered as before.
+  const light = await ask('/oauth/register', {
+    method: 'POST',
+    headers: json,
+    body: weighing(limit),
+  });
+  expect(light.status).toBe(201);
+});
+
 it('shows no consent screen for a request that names another address than the client registered', async () => {
   const client = await clientAsking(claude);
   const session = await signIn('alpha.lead');

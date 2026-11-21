@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, gte, isNull, lt, lte, or } from 'drizzle-orm';
 import { clock } from '../clock';
 import { openDirectory } from '../directory/directory';
 import { connectorRecords as records } from '../directory/schema';
@@ -17,6 +17,20 @@ interface Kept {
 const pageSize = 1000;
 
 /**
+ * The first key after every key that starts with `prefix`, in the order the directory keeps keys
+ * in, which is by the numbers of their letters. None when no key comes after them.
+ */
+function afterAll(prefix: string): string | undefined {
+  const letters = Array.from(prefix);
+  // Nothing comes after the last letter there is: the letter before it is the one to move on from.
+  while (letters.at(-1) === '\u{10FFFF}') letters.pop();
+  const last = letters.pop()?.codePointAt(0);
+  if (last === undefined) return undefined;
+  // U+D800 to U+DFFF are halves of letters, and no letter themselves.
+  return letters.join('') + String.fromCodePoint(last === 0xd7ff ? 0xe000 : last + 1);
+}
+
+/**
  * Where the connector's OAuth library keeps its records: in the directory.
  *
  * The library was written for Cloudflare's KV, and asks for it as `OAUTH_KV`. This is the part of
@@ -26,6 +40,9 @@ const pageSize = 1000;
  * that was withdrawn, is gone for the very next request. KV may take a minute.
  *
  * A record that has ended is never answered with, and is deleted when the next one is written.
+ * Nothing here reads the whole table: a record is found by its key, a listing by the range of keys
+ * its prefix spans, and what has ended by the index on `expires_at`. Anybody can register a client,
+ * so the table can be made long by a stranger.
  */
 export function connectorRecords(env: Env) {
   const directory = openDirectory(env);
@@ -64,12 +81,20 @@ export function connectorRecords(env: Env) {
 
     /** The records whose key starts with `prefix`, in the order of their keys, a page at a time. */
     async list({ prefix = '', limit = pageSize, cursor = '' } = {}) {
-      // By the letters themselves, capitals apart: one member's records are never listed for another.
-      const starts = sql`substr(${records.key}, 1, length(${prefix})) = ${prefix}`;
+      // The range of keys the prefix spans, from where the page before ended. Keys are compared by
+      // the letters themselves, capitals apart: one member's records are never listed for another.
+      const end = afterAll(prefix);
       const found = await directory
         .select()
         .from(records)
-        .where(and(starts, gt(records.key, cursor), alive()))
+        .where(
+          and(
+            gte(records.key, prefix),
+            gt(records.key, cursor),
+            end === undefined ? undefined : lt(records.key, end),
+            alive(),
+          ),
+        )
         .orderBy(asc(records.key))
         .limit(limit + 1);
       const page = found.slice(0, limit);

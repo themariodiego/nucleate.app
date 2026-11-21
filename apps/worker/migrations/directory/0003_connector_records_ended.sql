@@ -1,0 +1,1 @@
+CREATE INDEX `connector_records_expires_at` ON `connector_records` (`expires_at`);

@@ -42,6 +42,35 @@ export function mayBeSentAccess(redirectUri: string): boolean {
   return address?.protocol === 'http:' && thisDevice.includes(address.hostname);
 }
 
+/** Where a client registers itself. */
+const registration = '/oauth/register';
+/**
+ * The most a registration may weigh, in bytes. What a client says of itself is some hundreds: the
+ * SDK's own client sends under two hundred. Anybody can register, and the library by itself keeps
+ * whatever weighs up to a megabyte.
+ */
+const heaviestRegistration = 4096;
+
+/**
+ * The request with its body read, or none when the body weighs more than `limit` bytes. It is
+ * then read no further than that, whatever the request says of its own weight.
+ */
+async function readUpTo(limit: number, request: Request): Promise<Request | undefined> {
+  if (!request.body) return request;
+  if (Number(request.headers.get('Content-Length')) > limit) return undefined;
+  const read: Uint8Array[] = [];
+  let weight = 0;
+  // A body arrives as bytes, a piece at a time, which the runtime's types leave open. Leaving the
+  // loop lets go of the rest of it.
+  for await (const piece of request.body as ReadableStream<unknown>) {
+    if (!(piece instanceof Uint8Array)) return undefined;
+    weight += piece.byteLength;
+    if (weight > limit) return undefined;
+    read.push(piece);
+  }
+  return new Request(request, { body: new Blob(read) });
+}
+
 /** The library is handed its records as the binding it asks for by name. */
 const storeOf = (env: Env) => ({ OAUTH_KV: connectorRecords(env) });
 type Store = ReturnType<typeof storeOf>;
@@ -60,7 +89,7 @@ function connectorAt(origin: string) {
     issuer: origin,
     resources: [resource],
     scopesSupported: [scope],
-    clientRegistrationEndpoint: '/oauth/register',
+    clientRegistrationEndpoint: registration,
     clientRegistrationCallback: ({ clientMetadata: { redirect_uris: asked } }) => {
       const addresses: unknown[] = Array.isArray(asked) ? asked : [];
       const allowed = addresses.every((one) => typeof one === 'string' && mayBeSentAccess(one));
@@ -122,13 +151,20 @@ export const connectorAddresses = ['/mcp', '/oauth/*', '/.well-known/*'];
  */
 export const connector = new Hono<{ Bindings: Env }>()
   .use(servedIn('local', 'preview'))
-  .all('*', (c) => {
+  .all('*', async (c) => {
     const { pathname, origin } = new URL(c.req.url);
+    // A registration is weighed before the library reads any of it.
+    const asked =
+      pathname === registration ? await readUpTo(heaviestRegistration, c.req.raw) : c.req.raw;
+    if (!asked) {
+      const tooHeavy = `A registration weighs at most ${heaviestRegistration} bytes.`;
+      return c.json({ error: 'invalid_request', error_description: tooHeavy }, 413);
+    }
     const { authorizationServer, mcp } = connectorAt(origin);
     // Hono types the context by the part of it that Hono uses. It is the runtime's own, whole.
     const context = c.executionCtx as ExecutionContext;
     // The MCP server answers at its own address, and says where its authorization server is.
     return pathname === '/mcp' || pathname.startsWith('/.well-known/oauth-protected-resource')
-      ? mcp.fetch(c.req.raw, c.env, context)
-      : authorizationServer.fetch(c.req.raw, storeOf(c.env), context);
+      ? mcp.fetch(asked, c.env, context)
+      : authorizationServer.fetch(asked, storeOf(c.env), context);
   });

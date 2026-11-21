@@ -16,6 +16,30 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** How the directory goes about each statement that `act` sends it: its own plan, in its own words. */
+async function plansOf(act: () => Promise<unknown>) {
+  const sent: { statement: string; values: unknown[] }[] = [];
+  const prepare = env.DIRECTORY.prepare.bind(env.DIRECTORY);
+  const watched = vi.spyOn(env.DIRECTORY, 'prepare').mockImplementation((statement) => {
+    const prepared = prepare(statement);
+    const bind = prepared.bind.bind(prepared);
+    prepared.bind = (...values) => {
+      sent.push({ statement, values });
+      return bind(...values);
+    };
+    return prepared;
+  });
+  await act();
+  watched.mockRestore();
+  const plans: string[] = [];
+  for (const { statement, values } of sent) {
+    const plan = env.DIRECTORY.prepare(`EXPLAIN QUERY PLAN ${statement}`).bind(...values);
+    const steps = (await plan.all<{ detail: string }>()).results;
+    plans.push(steps.map(({ detail }) => detail).join('; '));
+  }
+  return plans;
+}
+
 it('answers with what was last written under a key, as text or as what the text says', async () => {
   expect(await records.get('client:a')).toBeNull();
 
@@ -94,4 +118,57 @@ it('lists a page at a time, each from where the one before ended', async () => {
   expect(second.keys).toEqual([{ name: 'token:3' }, { name: 'token:4' }]);
   const last = await records.list({ prefix: 'token:', limit: 2, cursor: second.cursor });
   expect(last).toEqual({ keys: [{ name: 'token:5' }], list_complete: true });
+});
+
+it('lists a page at a time while records are deleted under it, and misses none that stay', async () => {
+  for (const at of [1, 2, 3, 4, 5, 6, 7]) await records.put(`grant:anna:${at}`, '1');
+  await records.put('grant:annabel:1', '1');
+
+  // As a withdrawal reads: a page, then each of its records deleted, then the next page.
+  const seen: string[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await records.list({ prefix: 'grant:anna:', limit: 3, ...(cursor && { cursor }) });
+    for (const { name } of page.keys) {
+      seen.push(name);
+      await records.delete(name);
+    }
+    // And one that the listing has not reached yet goes meanwhile, by somebody else's doing.
+    await records.delete('grant:anna:5');
+    cursor = page.cursor;
+  } while (cursor);
+
+  expect(seen).toEqual([1, 2, 3, 4, 6, 7].map((at) => `grant:anna:${at}`));
+  expect(await rows()).toEqual([{ key: 'grant:annabel:1' }]);
+});
+
+it('lists the records under a prefix whatever the prefix ends with: the last letter there is, too', async () => {
+  const last = '\u{10FFFF}';
+  const keys = ['a', `a${last}`, `a${last}b`, 'a\uFFFF', 'b', last, `${last}z`];
+  for (const key of keys) await records.put(key, '1');
+  const names = async (prefix: string) =>
+    (await records.list({ prefix })).keys.map(({ name }) => name);
+
+  expect(await names('a')).toEqual(['a', 'a\uFFFF', `a${last}`, `a${last}b`]);
+  expect(await names(`a${last}`)).toEqual([`a${last}`, `a${last}b`]);
+  expect(await names(last)).toEqual([last, `${last}z`]);
+  expect(await names('')).toHaveLength(keys.length);
+});
+
+it('reads a listing by the range of its keys, and finds what has ended by an index: never by reading the whole table', async () => {
+  await records.put('grant:anna:1', '1', { expirationTtl: 60 });
+
+  const listing = await plansOf(() =>
+    records.list({ prefix: 'grant:anna:', cursor: 'grant:anna:0' }),
+  );
+  expect(listing).toHaveLength(1);
+  expect(listing[0]).toMatch(/^SEARCH connector_records USING .*\(key>\? AND key<\?\)$/);
+
+  const writing = await plansOf(() => records.put('grant:anna:2', '1'));
+  expect(writing).toHaveLength(2);
+  // The first of the two statements forgets the records that have ended.
+  expect(writing[0]).toMatch(
+    /^SEARCH connector_records USING .*INDEX connector_records_expires_at \(expires_at<\?\)$/,
+  );
+  for (const plan of [...listing, ...writing]) expect(plan).not.toContain('SCAN');
 });
