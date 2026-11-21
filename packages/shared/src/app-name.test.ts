@@ -44,7 +44,7 @@ it('takes the names honest apps give themselves, in the scripts people write in'
     'x'.repeat(longestAppName),
     // Counted in characters, not in the halves some are stored as.
     storedInHalves.repeat(longestAppName),
-    // Plain spaces are not counted against a name: they are shown as one.
+    // Plain spaces may stand anywhere in a name: at its ends, and two in a row.
     '  Claude  Code ',
   ]) {
     expect(isAppName(name), JSON.stringify(name)).toBe(true);

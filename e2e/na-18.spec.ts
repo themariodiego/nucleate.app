@@ -227,7 +227,7 @@ test('AC1: signed in as a demo member, I approve the access on a screen that say
     // The screen from its top, with the logo: the caption moves out of its way.
     await caption(
       page,
-      'The app’s own screen: who asks, as whom I answer, what it will see',
+      'The app’s own screen: that an app asks, as whom I answer, what it will see',
       'bottom',
     );
   });

@@ -363,7 +363,7 @@ it('lets no client register under a name that is long, is not drawn as itself, i
   expect(nameless.status).toBe(201);
 });
 
-it('tells the consent screen nothing a client wrote when it registered: no name, whatever the record holds', async () => {
+it('tells the consent screen nothing a client wrote when it registered but the address the browser is sent on to: no name, whatever the record holds', async () => {
   const session = await signIn('alpha.member1');
   /**
    * The route's own answer as a browser receives it, before anything reads it: every header and
@@ -484,6 +484,26 @@ it('tells the consent screen nothing a client wrote when it registered: no name,
     const said = JSON.stringify(registered?.slice(0, 40));
     expect((await answerFor(talkative.request)).aside, said).toBe(told.aside);
   }
+
+  // An app on the member's own device may register an address with words in it. Its screen is
+  // told what the screen of any app on the device is told, letter for letter. The words are met
+  // in one place: the address the browser is sent on to with the answer, which no screen draws.
+  const wordy = 'http://localhost:8976/verified-press-allow?checked=yes';
+  const plain = await answerFor((await clientAsking(onThisDevice)).request);
+  const withWords = await answerFor((await clientAsking(wordy)).request);
+  expect(JSON.parse(plain.body)).toMatchObject({ client: { sendsTo: 'this-device' } });
+  expect(withWords.aside).toBe(plain.aside);
+  const opened = JSON.parse(withWords.body) as { handle: string };
+  const sent = await (
+    await answer('alpha', withWords.cookies, opened.handle)
+  ).json<{ continueAt: string }>();
+  expect(sent.continueAt.startsWith(`${wordy}&`), sent.continueAt).toBe(true);
+  expect([...new URL(sent.continueAt).searchParams.keys()].sort()).toEqual([
+    'checked',
+    'code',
+    'iss',
+    'state',
+  ]);
 });
 
 it('refuses a registration that weighs more than a few kilobytes, whatever it says of its weight', async () => {
