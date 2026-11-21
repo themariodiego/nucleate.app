@@ -131,3 +131,41 @@ A new design reviewer drove the local app at `dc4c831` as the preview would answ
 5. **The guide and the components page did not follow the shared `Field`.** The components page shows no field with `steady`; `docs/DESIGN.md`, section 4, does not say that an error is read out as an alert or that a field can keep two lines of room on a phone.
 
 **Nits.** Enter twice on an empty field says its error once, because the error's key is constant (`apps/web/src/ui/field.tsx:46-52`). The components page now speaks as it opens. From 480 wide nothing keeps the room under the field; with Roobert the hint may wrap. A typed o, i or l, which no code holds, is not read as 0 or 1. `---` is answered "Enter the code first." Unproven without a phone: after a refusal sent by a tap, an iPhone may not raise its keyboard for focus set from script.
+
+## Third review, of the second round alone: four tests are missing
+
+**21 November 2026.** The builder took the must-fix and the should-fix items of the second review in `2eb465c..06dc58b`. The orchestrator ran on `06dc58b`: `pnpm typecheck`, `pnpm lint`, `pnpm test` (546 tests in 32 files), `pnpm check` (five lines "ok") and `pnpm e2e` (71 of 71), all passing, and read the must-fix's diff. A new code reviewer read `git diff dc4c831..06dc58b` and nothing else.
+
+**What it found right.** Nothing is wrong in the product's code. The lock is right, no proof is lost and no code leaks.
+
+- The must-fix is fixed: a jobs listing that is refused or is not a list, and a refused read of the notes, end the search as missing at the newest run's address (`scripts/lib/outside.mjs:214-223`), and the case at `scripts/lib/outside.test.mjs:300-314` fails on the old logic in both halves. The other caller of `stepOnGitHub` proves what it did.
+- A failed look fails the deploy, and the notice is written only after the look returned (`scripts/lib/door-proof.mjs:163-164`). No code, proof or session reaches a message, the notice or the warning.
+- The mark in the browser's storage is the constant `people` and holds nothing of the code; a stale one shows constants of the bundle and is cleared by the door's 401. The 700 ms are tied to having just typed the code, with no timer. A typed o, i or l is read only in what is sent.
+- The documents the round touched say what the code does.
+
+### Must-fix: four behaviours of the round without a test that fails without them
+
+1. **The retry of the code's own request** (`scripts/lib/door-proof.mjs:65-66`). With the retry cut to the stranger's question alone, every case passes: the stand-in's version before is only ever the open one. Right: a fault where the version before answers the stranger 401 and the code 401 twice, then takes it; the pass and the number of waits asserted.
+2. **That the deploy command makes the look at all** (`scripts/deploy-preview.mjs:116-124`). The three substring tests went, and what replaced them tries the function, not its call: the lines can be deleted and `pnpm test` passes. Right: the call held in the commit, by one assertion on the command's source or by moving the catch into a function that is tried.
+3. **A typed i read as 1** (`apps/web/src/demo-door/demo-door.tsx:120`). The test types o and l only.
+4. **A browser that keeps no marks gets the form's room** (`demo-door.tsx:46-60`). Without the two guards a refusing browser throws as it draws, and no test notices. Right: a step whose storage throws, which gets the form and then the people.
+
+### Should-fix, taken with them
+
+- The round removed all blanking of a value that stood in the code's place, where the nit named its JSON form only. It opens nothing; but what a person typed there by hand can be read in the run's log. Blank it as it is (`scripts/lib/demo-code.mjs:82-83`, `scripts/deploy-preview.mjs:109-113`).
+- The stand-in's reset takes any request, so nothing holds that the seed token is sent, and to the reset alone (`scripts/lib/door-proof.test.mjs:53-54`).
+- Up to five answers of 200 to a stranger are forgiven on every deploy, and the stranger's question is never asked after the code is taken. One more ask as a stranger at the end makes the newest version's answer the last word (`door-proof.mjs:61-69`).
+- The test of the second press asserts nothing about what is under the point, so a changed layout passes empty (`e2e/na-17.spec.ts:629-632`).
+
+### Carried, not fixed now
+
+- The two presses of that test must land within 700 ms of real time, so a very slow run fails it for the machine and not for the page.
+- A 500 to the stranger is reported as "names its demo people" (`door-proof.mjs:70-73`).
+- "Loading the demo data afresh" is said after the wait of up to five minutes, where `docs/PREVIEW.md:134` files that wait under the line.
+- Cloudflare's words go into a workflow command unescaped (`door-proof.mjs:159-160`).
+- The door's line is found by the step's name in any job, and the first page of notes alone is read (`outside.mjs:217`, `:220`).
+- `docs/DESIGN.md:119` and `:130`: "again for the next error" holds only with a new sentence or number; a page may draw the room it remembers.
+- Any refusal, offline or a 500 among them, clears the mark; a press in the 700 ms is dropped with no sign.
+- When the settings cannot be read, the live code is unknown to the deploy and so never blanked, as before this round. It shows only if Wrangler prints it and then fails.
+
+**The orchestrator's decision.** This is a third return, one more than a story is allowed (`docs/ORCHESTRATION.md`, section 6). The change is not a story, nothing can be built past it (answer A18: the door is shut before story 2.1 lets anybody write), and what is asked is tests for code that three reviews found right. So the builder makes one short pass for these items alone, and the orchestrator reads it, runs the checks and breaks each of the four behaviours to see its test fail. No fourth review.
