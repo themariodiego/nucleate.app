@@ -841,12 +841,12 @@
       "story": "1.5",
       "title": "Watch the evidence and accept from my phone",
       "parent": "NA-1",
-      "status": "In QA",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-1-stories.md#story-15-watch-the-evidence-and-accept-from-my-phone",
       "criteria": 5,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-21T07:28",
-      "updates": 29,
+      "updated": "2026-11-21T07:36",
+      "updates": 36,
       "comments": [
         {
           "at": "2026-11-20T09:21",
@@ -1071,6 +1071,98 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In QA. Fourth review, of the one fix (answer A15): approved by a fresh code reviewer, no must-fix. Pages are sent with no-transform and files are not; the build check compares both by value; the assertion that the policy refused nothing is unchanged. The orchestrator ran typecheck, lint, 339 unit tests, the whole-product check and the browser suite (47 of 47) green on d0f5711. Should-fix, carried: a script counts as the app own only under /assets/; the look at the preview should also read what a script is served with. Next: merged into the epic branch, GitHub deploys, the orchestrator reads the preview, then QA records. Criteria 4 and 5 as answer A14 says."
+        },
+        {
+          "at": "2026-11-21T07:35",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Real preview: sign-in, demo people, one press opens as a demo lead: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Real preview: sign-in, demo people, one press opens as a demo lead",
+              "path": "evidence/NA-17/ac1.webm",
+              "bytes": 776405
+            }
+          ]
+        },
+        {
+          "at": "2026-11-21T07:35",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Gallery page for NA-17 lists criterion 1 as No video yet: fail",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "fail",
+              "label": "Gallery page for NA-17 lists criterion 1 as No video yet",
+              "path": "evidence/NA-17/ac2.webm",
+              "bytes": 709331
+            }
+          ]
+        },
+        {
+          "at": "2026-11-21T07:35",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Board page: row per story with status and links; a move changes it: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Board page: row per story with status and links; a move changes it",
+              "path": "evidence/NA-17/ac3.webm",
+              "bytes": 443614
+            }
+          ]
+        },
+        {
+          "at": "2026-11-21T07:35",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — Not proven before the merge of Epic 1 (answer A14): demo-board rehearsal only: fail",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "fail",
+              "label": "Not proven before the merge of Epic 1 (answer A14): demo-board rehearsal only",
+              "path": "evidence/NA-17/ac4.webm",
+              "bytes": 433665
+            }
+          ]
+        },
+        {
+          "at": "2026-11-21T07:35",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC5 — Not proven before the merge of Epic 1 (answer A14): demo-board rehearsal only: fail",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 5,
+              "result": "fail",
+              "label": "Not proven before the merge of Epic 1 (answer A14): demo-board rehearsal only",
+              "path": "evidence/NA-17/ac5.webm",
+              "bytes": 568953
+            }
+          ]
+        },
+        {
+          "at": "2026-11-21T07:36",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "Second QA pass, one recording (the preview answered /api/health first; no connection error). Preview deploy checked: no-transform on the page, one script. Videos: /home/user/nucleate.app/evidence/NA-17/ac1.mp4 .. ac5.mp4. Frames: evidence/NA-17/frames/pass2/ (contact_ac1..5.png).\n\nAC1 PASS. Real preview: its sign-in screen with the logo, the demo people (Example/Sample), one press on Asta Example, lead, and Home saying \"signed in as Asta Example, a lead of Alpha\", then /components with the orb; each on screen 4+ seconds; no refusals by the policy. The caption naming localhost in the middle is the test's separate local-app step.\nAC2 FAIL. Test failed at step \"NA-17: a page with each of its 5 criteria and the video that proves it\": expected listitem to contain \"Passed\", received \"Each epic's pull request shows a link to a preview of the app that holds demo data only. No video yet.\" The frames end on that page: NA-13 to NA-16 pages are complete, the NA-17 page had no video for criterion 1 (published before this run). Note for the builder: this step wants all 5 criteria of NA-17 itself to show a passed video, which cannot hold while criteria 4 and 5 are not passed (answer A14). After my publish just now the page holds criteria 1 and 3 as Passed, and 2, 4, 5 still without. The test for the story's own page needs a decision.\nAC3 PASS. Board page rows for every story with status and links; links to the gallery all answer 200; a move of NA-6 on a demo board changes its row New to In Progress. Readable 6+ seconds.\nAC4 NOT PROVEN before the merge of Epic 1 (answer A14); not passed. Video showed on a demo board: NA-3 and NA-4 Done under demo-owner on a branch accept/epic-1, NA-5/NA-6 untouched, and the closing step failed with \"Only a rehearsal has run\" (run 8 on GitHub). It did not show a real merge of the pull request. No other failure.\nAC5 NOT PROVEN before the merge of Epic 1 (answer A14); not passed. Video showed on a demo board: \"send back NA-3: ...\" returns NA-3 with the reason as last comment, a malformed or reasonless comment changes nothing, a story not In Acceptance is refused, then ended with \"Only a rehearsal has run\". It did not show a real comment on the pull request. No other failure.\nOther 7 tests of the spec passed (the 4 demo-page tests, the shut-door headers test, AC1, AC3).\nGallery: https://nucleate-app-evidence.pages.dev/na-17/ (criteria 1 and 3).\nRecord again: pnpm seed; pnpm e2e:evidence e2e/na-17.spec.ts"
+        },
+        {
+          "at": "2026-11-21T07:36",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Progress. To do: criterion 2 fails. Test step 'NA-17: a page with each of its 5 criteria and the video that proves it': expect(listitem.first()).toContainText('Passed') received 'Each epic's pull request shows a link ... No video yet.' The NA-17 page of the gallery cannot show 5 passed videos while criteria 4 and 5 stay not proven (answer A14); decide what that step asks of the story's own page. Criteria 1 and 3 passed; 4 and 5 not proven before the merge of Epic 1 (A14), no other failure. See the AI QA comment."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-17/"
