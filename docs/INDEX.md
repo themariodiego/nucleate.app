@@ -22,7 +22,7 @@ Start here. Read the document that answers your question, not all of them. Keep 
 | `docs/DESIGN.md` | Brand rules, tokens, components, screens, wording, accessibility |
 | `docs/TEST_STRATEGY.md` | Which test goes where, how browser tests are written, demo data |
 | `docs/SECURITY_PRIVACY.md` | Threats, privacy rules, what always gets a security review, what the Cloudflare token in GitHub can do |
-| `docs/PREVIEW.md` | How the preview and the evidence gallery are published, what the product owner sets up in GitHub and Cloudflare once, what exists in the Cloudflare account |
+| `docs/PREVIEW.md` | How the preview and the evidence gallery are published, what the product owner sets up in GitHub and Cloudflare once, where he reads the code that opens the preview's demo page, what exists in the Cloudflare account |
 
 ## How the work is run
 

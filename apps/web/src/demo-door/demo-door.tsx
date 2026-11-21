@@ -15,17 +15,19 @@ const demoPeople = async () => demoPeopleSchema.parse(await (await ask('/api/dem
 const signInAs = (person: string) => ask(`/api/demo/session/${person}`, 'POST');
 const sendCode = (code: string) => ask('/api/demo/code', 'POST', code);
 
-/** Why the server did not do what was asked of it, in the words that fit what went wrong. */
+/** Why a press on a person did not sign anyone in, in the words that fit what went wrong. */
 function whyNot(error: unknown) {
   // A browser that is offline cannot be told anything by the server: say that, and not that it failed.
   if (!navigator.onLine) return words.offline;
-  const said = {
-    'not-found': words.noSuchPerson,
-    'signed-out': words.code.wrong,
-    'too-often': words.code.tooMany,
-  };
+  return refusalOf(error) === 'not-found' ? words.noSuchPerson : words.failed;
+}
+
+/** Why a typed code opened nothing, in the words that fit what went wrong. */
+function whyShut(error: unknown) {
+  if (!navigator.onLine) return words.offline;
   const refusal = refusalOf(error);
-  return refusal in said ? said[refusal as keyof typeof said] : words.failed;
+  if (refusal === 'signed-out') return words.code.wrong;
+  return refusal === 'too-often' ? words.code.tooMany : words.failed;
 }
 
 function Words({ intro = words.intro }: { intro?: string }) {
@@ -63,7 +65,7 @@ function CodeForm({ onOpened }: { onOpened: () => void }) {
     setWrong(undefined);
     setSending(true);
     sendCode(code).then(onOpened, (error: unknown) => {
-      refuse(whyNot(error));
+      refuse(whyShut(error));
     });
   };
   return (
@@ -119,7 +121,9 @@ export default function DemoDoor() {
       },
       (error: unknown) => {
         setEntering(undefined);
-        showToast({ message: whyNot(error) });
+        // The door's code has changed since this page named its people: back to the field.
+        if (navigator.onLine && refusalOf(error) === 'signed-out') chapters.retry();
+        else showToast({ message: whyNot(error) });
       },
     );
   };

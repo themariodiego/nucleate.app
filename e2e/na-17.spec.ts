@@ -548,6 +548,16 @@ test(
       await expect(page.getByRole('link', { name: 'Back to sign-in' })).toBeVisible();
       expect(await misfits(page)).toEqual([]);
     });
+
+    await test.step('The code has changed since: a press on a name leads back to the field', async () => {
+      for (const address of [people, '**/api/demo/session/**']) {
+        await page.route(address, (route) => route.fulfill({ status: 401 }));
+      }
+      await page.getByRole('button', { name: 'Asta Example, lead' }).click();
+      await expect(field).toBeVisible();
+      // And no toast says that something failed: nothing did.
+      await expect(page.getByRole('status')).toBeEmpty();
+    });
   },
 );
 
