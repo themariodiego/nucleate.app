@@ -1295,13 +1295,26 @@
       "story": "1.6",
       "title": "Connect Claude to a first tool",
       "parent": "NA-1",
-      "status": "New",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-1-stories.md#story-16-connect-claude-to-a-first-tool",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-11-21T08:45",
+      "updates": 2,
+      "comments": [
+        {
+          "at": "2026-11-21T08:45",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-11-21T08:45",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from 8974f89."
+        }
+      ]
     },
     {
       "key": "NA-2",
