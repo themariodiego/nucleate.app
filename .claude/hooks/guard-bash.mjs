@@ -50,7 +50,9 @@ const rules = [
   [/\bgit\s+branch\s+-D\s+(main|master)\b/, 'deleting a protected branch.'],
   [/\bgh\s+pr\s+merge\b/, 'merging a pull request is acceptance, and acceptance belongs to a person. Leave the pull request open and report it.'],
   [/\bgh\s+pr\s+review\b[^|;&]*--approve\b/, 'approving a pull request is a person\'s decision.'],
-  [/\bgh\s+issue\s+(close|delete)\b/, 'closing or deleting issues is a person\'s decision.'],
+  [/\bgh\s+issue\s+(close|delete)\b/, 'closing or deleting issues is a person\'s decision.'],  [/\bgh\s+(pr|issue)\s+comment\b/, 'a comment on a pull request can accept or return a story, and that belongs to a person.'],
+  [/\bnode\b[^|;&]*\bscripts\/acceptance\.mjs\b/, 'the acceptance script marks stories Done or returns them. It runs on GitHub when a person merges or comments, never in a session.'],
+  [/\b(GITHUB_ACTIONS|ACCEPTANCE_(EVENT|BY|BRANCH))=/, 'setting these makes a script believe it runs on GitHub for a person. A session never does.'],
 
   // --- The board: only a person accepts or sends back as product owner ---
   [/board\.mjs\b[^|;&]*\b(accept|send-back)\b/, 'acceptance and send-backs on the board are for a person. Stop at In Acceptance.'],

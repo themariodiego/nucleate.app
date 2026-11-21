@@ -1,8 +1,23 @@
 # nucleate.app build kit
 
-Everything a Claude Code session needs to build and test nucleate.app: the prompt to start from, the product documents, the backlog, and the harness from the Claude Code workshop (skills, subagents, hooks, a board). There is no app code yet. The session writes it.
+Everything a Claude Code session needs to build and test nucleate.app: the prompt to start from, the product documents, the backlog, and the harness from the Claude Code workshop (skills, subagents, hooks, a board). The session writes the app, story by story.
+
+## Run the app
+
+With Node 22.18 or newer and pnpm 10:
+
+```sh
+pnpm app:setup   # installs, writes local settings, loads the demo chapters Alpha and Beta
+pnpm dev         # the app and its API on http://localhost:5173
+```
+
+The building blocks of the interface, in the Nucleate look, are on one page: http://localhost:5173/components.
+
+If something is missing, `pnpm app:doctor` says what and how to fix it. The other commands are in `docs/ENGINEERING.md`, section 6.
 
 Prepared 19 November 2026 for Mario Alzamora Fernández, Nucleate Denmark.
+
+**Since the kit was written:** the build runs in Claude Code cloud sessions, not on a Mac. Where this page says "your Mac" or "your terminal", `docs/ORCHESTRATION.md`, section 11, says what happens instead. The five steps below were done differently and are finished: the plan is `docs/PLAN.md`.
 
 ## Start in five steps
 
@@ -13,8 +28,8 @@ Prepared 19 November 2026 for Mario Alzamora Fernández, Nucleate Denmark.
    unzip ~/Downloads/nucleate-app-build-kit.zip -d .
    git add -A && git commit -m "Add the build kit" && git push -u origin main
    ```
-3. **Protect `main`** in the repository's settings: require a pull request, require status checks once they exist, and do not allow force pushes. This is what makes "only you accept" true on GitHub's side.
-4. **Check your tools:** Node 20 or newer, pnpm 9 or newer, the GitHub CLI signed in (`gh auth status`), and Claude Code up to date.
+3. **Protect `main`** in the repository's settings: require a pull request, require status checks once they exist, and do not allow force pushes. This is what makes "only you accept" true on GitHub's side. The settings are listed under "Protect `main`" below.
+4. **Check your tools:** Node 22 or newer, pnpm 10 or newer, the GitHub CLI signed in (`gh auth status`), and Claude Code up to date.
 5. **Start the session** from the repository's top folder:
    ```sh
    claude --permission-mode plan
@@ -32,13 +47,28 @@ The session reads everything, checks your machine, writes `docs/PLAN.md` and sto
 | --- | --- |
 | After the plan | Read the two-minute summary, answer the questions, say go |
 | During an epic | Nothing, unless `docs/STATE.md` lists something under "Needs a human" |
-| At each epic's pull request | Open it on your phone. Try the preview, watch the videos. Merge to accept, or comment `send back NA-<number>: <reason>` |
+| At each epic's pull request | Open it on your phone. Try the preview, watch the videos. Merge to accept, or comment `send back NA-<number>: <reason>` to return one story |
+| After you merge | GitHub answers on the pull request with a link. Open it, press **Create pull request** and, when its check is green, **Merge pull request** |
 | When asked a question | Pick an option |
 
-Until story 1.5 has built the preview and the phone flow, the videos are in `evidence/<KEY>/` on your Mac, and you accept a story yourself with:
+**Where to look.** Each epic's pull request names both addresses.
+
+- The preview, with demo data only: https://dk.nucleate.app. Press "Try it with demo data" and choose a person. It shows the newest epic branch, and exists from the first deploy on, which is the merge of story 1.5 into its epic branch.
+- The evidence videos, a page for each story: https://nucleate-app-evidence.pages.dev.
+- The board, with a "watch" link for every story that has videos, and under each epic what waits for you: `docs/tracker/board.md`.
+
+**What a merge does.** Merge an epic's pull request with a merge commit, and GitHub marks every story of that epic that waits for acceptance Done under your name. `main` takes nothing but a pull request that you open, so that change to the board waits on a branch of its own, `accept/epic-<number>`, and GitHub says so in a comment on the pull request you merged, with a link. Press the link, press **Create pull request**, and when its check is green, **Merge pull request**. Two presses for each epic, and nothing merges by itself. Until you have, the board on `main` still shows those stories as waiting.
+
+**What a comment does.** `send back NA-14: the reason`, as a comment of its own on the epic's pull request, returns that story to In Progress with your reason as the builder's to-do list, and GitHub answers on the pull request. While the pull request is open there is nothing more to do. On one you have merged already, the return waits on a branch `return/na-14`, with a link, as an acceptance does. A comment that starts with "send back" and is not the whole command returns nothing: the run fails, and GitHub's message about it says why.
+
+**Not yet on Epic 1's pull request.** GitHub starts a workflow for a comment only from the copy on `main`, and `main` gets this workflow with the merge of Epic 1. Until then a `send back` comment on Epic 1's pull request does nothing at all, and nothing tells you so: tell the session what to return instead. The merge of Epic 1 is the first time GitHub runs the accepting job for real. GitHub's documentation says it runs from the merged work, so it should; nothing before that merge can try it.
+
+`docs/tracker/README.md`, under "Acceptance from GitHub", says what happens in the less usual cases and what to press when something goes wrong.
+
+You can always accept a story yourself, without GitHub:
 
 ```sh
-node scripts/board.mjs accept NA-13 --author "Mario"
+node scripts/board.mjs accept NA-13 --author "Your name"
 ```
 
 Type it in your own terminal, or in Claude Code with `!` in front. The session cannot run it for you. That is on purpose.
@@ -49,7 +79,7 @@ To change a story, an epic or the PRD yourself with Claude's help, start that se
 
 The session tells you when, with exact steps. Roughly:
 
-- A Cloudflare API token limited to the preview environment, and `staging.nucleate.app` (Epic 1).
+- A Cloudflare account, an API token for the preview, and the DNS move that lets `dk.nucleate.app` point at it (Epic 1).
 - The current brand kit from the HQ shared drive, unzipped into `brand/nucleate/` (Epic 1).
 - An email provider key for the preview (Epic 2).
 - You, adding the preview connector in Claude (story 1.6), and later an owner of the Claude plan adding the real one (Epic 11).
@@ -78,6 +108,7 @@ docs/
   design-refs/           your three reference images (kept out of git)
 brand/nucleate/          the Nucleate logo, black and white
 scripts/board.mjs        the board
+.github/workflows/       what GitHub runs: the checks, the deploy of the preview, acceptance
 .claude/
   settings.json          model, effort, permissions, hooks
   skills/                implement, implement-story, review-pr, qa-evidence, epic-gate
@@ -98,6 +129,32 @@ scripts/board.mjs        the board
 - edit the hooks or the settings themselves
 
 Every shell command is logged to `.claude/logs/bash.log`.
+
+## Protect `main`
+
+The hooks hold for sessions started in this repository. Protection on GitHub holds for everybody: with it, a change pushed straight to `main` is refused, and a pull request can be merged only when its checks have passed.
+
+`main` has been protected since 20 November 2026, by a branch ruleset named "Protect main". GitHub protects a private repository only on a paid plan, which for a personal account is GitHub Pro. If the plan ever goes back to Free, the rules stop holding, and a push to `main` is again refused by the hooks of a build session and by nothing else.
+
+The ruleset is in the repository's **Settings**, under **Rules**, then **Rulesets**. These are its settings, and what to choose if it ever has to be made again:
+
+- Enforcement status: **Active**
+- Bypass list: nobody
+- Target branches: **Include default branch**
+- **Restrict deletions**
+- **Require a pull request before merging**, with 0 required approvals. You are the only person here, and nobody can approve a pull request of their own
+- **Require status checks to pass**, with the check `Checks`. That is the job of `.github/workflows/checks.yml`, which runs lint, types, the unit and worker tests, the database check, the backlog check and the browser tests on every pull request
+- **Block force pushes**
+
+It is a ruleset and not classic branch protection because anyone who can read the repository can read which rules apply to a branch, so a script can say whether they are on:
+
+```sh
+pnpm protection
+```
+
+It asks GitHub and reports each of the four rules as on or off. It ends with code 0 when all four are on, 1 when not, and 2 when GitHub could not be asked. A rule counts only while the ruleset is active: GitHub leaves out the rules of one that is not. The script does not see the bypass list, which GitHub shows only to someone who may change the ruleset, and says so under its verdict: look at that list yourself, on the ruleset's page.
+
+The ruleset on GitHub also has **Restrict creations** switched on. It changes nothing while `main` exists, and the script does not ask for it.
 
 ## If something goes wrong
 

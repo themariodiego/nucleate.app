@@ -1,0 +1,96 @@
+# The preview (story 1.5, answer A9). When an epic branch changes, GitHub builds the app for the
+# preview and deploys it: https://dk.nucleate.app, with the demo data loaded afresh. A cloud build
+# session cannot do this itself: docs/PREVIEW.md says why, and what the product owner sets up once.
+#
+# This workflow holds the one secret the repository has, a Cloudflare token. What keeps it close:
+# - Only a push to an epic branch of this repository, or a person with write access starting it by
+#   hand, runs it. A pull request never does, so code from a fork never meets the secret.
+# - The job that reads the secret starts for an epic branch only. On GitHub Pro the secret lives in
+#   the environment `preview`, which GitHub itself opens for branches named `epic/*` and no other.
+# - The secret is given to one step, the last. What installs and what builds are steps before it
+#   that are never given it: a build runs the code of every package the app is made with.
+# - That last step is the deploy command, started with Node and no package manager around it. It
+#   is the only door to Cloudflare here, builds nothing, and refuses a build whose Worker, account,
+#   address, database or chapter stores are not the preview's own (scripts/lib/builds.mjs).
+name: Preview
+
+on:
+  push:
+    branches: ['epic/**']
+  # By hand: Actions, Preview, Run workflow, and choose an epic branch.
+  workflow_dispatch:
+
+# GitHub's own token may read the code and nothing else.
+permissions:
+  contents: read
+
+# One deploy at a time, and the newest wins: a deploy that is under way is left to finish, since
+# half a deploy would leave the preview without its demo data, and of those waiting behind it only
+# the newest is kept.
+concurrency:
+  group: preview
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy the preview
+    if: startsWith(github.ref, 'refs/heads/epic/')
+    # The system a builder's cloud session has.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment:
+      name: preview
+      url: https://dk.nucleate.app
+    steps:
+      # Only whether the secret is there reaches this step, never the secret.
+      - name: Is the Cloudflare token there?
+        env:
+          TOKEN_IS_SET: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+        run: |
+          if [ "$TOKEN_IS_SET" != "true" ]; then
+            echo "::error::Nothing was deployed. GitHub holds no secret named CLOUDFLARE_API_TOKEN that this branch may use. docs/PREVIEW.md says how the product owner adds it."
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # GitHub's token is not left in the checkout for the steps that follow.
+          persist-credentials: false
+      # The pnpm that package.json names.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          # No cache is read in a job that holds a secret: what it installs comes from the
+          # registry, checked against the lockfile.
+          package-manager-cache: false
+      - name: Install what the lockfile names
+        run: pnpm install --frozen-lockfile
+
+      # No secret here: this step runs the build tools and every package the app is made with.
+      - name: Build the app for the preview
+        run: pnpm build:preview
+
+      # The one step with the token. It refuses a build that is not the preview's own or that
+      # carries a secret, brings the preview's directory up to date, deploys, and loads the demo
+      # data afresh. It prints the preview's address when the preview answers with the new data.
+      - name: Deploy the preview
+        run: node scripts/deploy-preview.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
+  # Started by hand on a branch that is not an epic branch. The job above did not start, so the
+  # secret was never read. This one says why, in a run that fails, so nobody takes it for a deploy.
+  not-an-epic-branch:
+    name: Not an epic branch
+    if: ${{ !startsWith(github.ref, 'refs/heads/epic/') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Nothing is deployed from this branch
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          echo "::error::Nothing was deployed. The preview shows an epic branch, and $BRANCH is not one: its name does not begin with epic/."
+          exit 1

@@ -42,5 +42,5 @@ What is not done, and where it is tracked.
 Anything only a person can do before or after accepting.
 
 ## To accept or send back
-- Accept the epic: merge this pull request with a merge commit.
+- Accept the epic: merge this pull request with a merge commit. GitHub then comments here with a link: press it, press Create pull request and, when its check is green, Merge pull request. That brings the board's change to `main`.
 - Send one story back: comment `send back NA-<number>: <reason>`.

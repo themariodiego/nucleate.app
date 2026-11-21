@@ -1,0 +1,168 @@
+# Acceptance from a phone (story 1.5). The product owner accepts an epic by merging its pull
+# request, and returns one story with a comment on it: `send back NA-<number>: <reason>`. GitHub
+# then changes the board in his name, with the board's own commands (scripts/acceptance.mjs).
+#
+# Where the change is written (answers A10 and A11):
+# - After a merge the board's truth is on the main branch, which takes nothing but a pull request
+#   that a person opens. So the change goes to a branch of its own, `accept/epic-1` or, for a story
+#   returned after the merge, `return/na-14`. Nothing here opens a pull request or merges one. The
+#   job says on the epic's pull request what waits, with the link that opens the pull request.
+# - A story returned while the epic's pull request is open is written to the epic's own branch.
+# Neither kind of branch starts a deploy: a push with GitHub's own token starts no workflow.
+#
+# Everything an event carries reaches a step through `env`, never inside a command: a comment is
+# whatever somebody typed. Each action is named by the commit its release tag stands for.
+name: Acceptance
+
+on:
+  # A merge: this runs from the branch the pull request was merged into, with the merged work.
+  pull_request:
+    types: [closed]
+  # A comment: GitHub starts this only once this file is on the default branch.
+  issue_comment:
+    types: [created]
+  # A rehearsal of both steps whenever they change, on a demo board that is thrown away.
+  push:
+    branches: ['epic/**', 'story/**']
+    paths:
+      - .github/workflows/acceptance.yml
+      - scripts/acceptance.mjs
+      - scripts/demo-checkout.mjs
+      - scripts/lib/acceptance.mjs
+      - scripts/lib/demo-board.mjs
+      - scripts/board.mjs
+
+permissions:
+  contents: read
+
+jobs:
+  accept:
+    name: A merge accepts
+    # Only the one branch of an epic, in this repository, merged into the main branch. The step
+    # checks the branch's whole name against the board.
+    if: >-
+      github.event_name == 'pull_request' && github.event.pull_request.merged == true &&
+      github.event.pull_request.base.ref == github.event.repository.default_branch &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      startsWith(github.event.pull_request.head.ref, 'epic/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # One change to the board at a time, and none is dropped: each waits its turn. The group is
+    # the two jobs that write, so nothing else that starts this workflow can take a turn.
+    concurrency:
+      group: acceptance
+      queue: max
+    # To write the branch, and to say on the pull request where it is.
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - name: A merge accepts the stories of its epic
+        run: node scripts/acceptance.mjs
+        env:
+          ACCEPTANCE_EVENT: merge
+          ACCEPTANCE_BRANCH: ${{ github.event.pull_request.head.ref }}
+          ACCEPTANCE_STATE: merged
+          ACCEPTANCE_OWN: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+          ACCEPTANCE_BY: ${{ github.event.pull_request.merged_by.login || github.actor }}
+          ACCEPTANCE_MAIN: ${{ github.event.repository.default_branch }}
+          ACCEPTANCE_AT: ${{ github.server_url }}/${{ github.repository }}
+          ACCEPTANCE_REPORT: ${{ runner.temp }}/acceptance.md
+      - name: Say on the pull request what waits, and where
+        run: gh pr comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/acceptance.md"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+
+  send-back:
+    name: A comment returns
+    # Only the repository's owner returns a story, and only on a pull request. A comment that
+    # starts as the command does and is not the command fails the run, so nobody believes it worked.
+    if: >-
+      github.event_name == 'issue_comment' && github.event.issue.pull_request &&
+      github.event.comment.author_association == 'OWNER' &&
+      startsWith(github.event.comment.body, 'send back')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    concurrency:
+      group: acceptance
+      queue: max
+    # To write the branch, and to say on the pull request what was done.
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Find the pull request’s branch, and whether it is open or merged
+        id: pull-request
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" \
+            --jq '"branch=\(.head.ref)\nstate=\(if .merged then "merged" else .state end)\nown=\(.head.repo.full_name == .base.repo.full_name)"' \
+            >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.issue.number }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - name: A comment returns one story
+        run: node scripts/acceptance.mjs
+        env:
+          ACCEPTANCE_EVENT: comment
+          ACCEPTANCE_BRANCH: ${{ steps.pull-request.outputs.branch }}
+          ACCEPTANCE_STATE: ${{ steps.pull-request.outputs.state }}
+          ACCEPTANCE_OWN: ${{ steps.pull-request.outputs.own }}
+          ACCEPTANCE_BY: ${{ github.event.comment.user.login }}
+          ACCEPTANCE_COMMENT: ${{ github.event.comment.body }}
+          ACCEPTANCE_MAIN: ${{ github.event.repository.default_branch }}
+          ACCEPTANCE_AT: ${{ github.server_url }}/${{ github.repository }}
+          ACCEPTANCE_REPORT: ${{ runner.temp }}/acceptance.md
+      - name: Say on the pull request what was done
+        run: gh pr comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/acceptance.md"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.issue.number }}
+
+  # The same two steps on GitHub's machine, where no merge and no comment can be tried: on a demo
+  # board in a checkout that the job makes, whose `origin` is a folder of the same machine. It
+  # proves the steps there. It does not prove that GitHub starts them, lets them write a branch, or
+  # posts what they say: only a real merge and a real comment do.
+  rehearsal:
+    name: A rehearsal
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      ACCEPTANCE_BRANCH: epic/1-first-things
+      ACCEPTANCE_OWN: 'true'
+      ACCEPTANCE_BY: a-rehearsal
+      ACCEPTANCE_MAIN: main
+      ACCEPTANCE_AT: https://github.example/a-rehearsal/a-demo-board
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # A rehearsal writes nowhere: GitHub's token is not left in its checkout.
+          persist-credentials: false
+      - name: Make a demo board, with a stand-in for GitHub beside it
+        id: demo
+        run: |
+          echo "## A rehearsal on a demo board. Nothing below touched the real board, or GitHub." >> "$GITHUB_STEP_SUMMARY"
+          node scripts/demo-checkout.mjs >> "$GITHUB_OUTPUT"
+      - name: A merge accepts the stories of its epic
+        run: node scripts/acceptance.mjs
+        working-directory: ${{ steps.demo.outputs.checkout }}
+        env:
+          ACCEPTANCE_EVENT: merge
+          ACCEPTANCE_STATE: merged
+      - name: A comment returns one story
+        run: node scripts/acceptance.mjs
+        working-directory: ${{ steps.demo.outputs.checkout }}
+        env:
+          ACCEPTANCE_EVENT: comment
+          ACCEPTANCE_STATE: open
+          ACCEPTANCE_COMMENT: 'send back NA-3: A rehearsal. Nothing is written anywhere but to the stand-in.'
+      - name: Show what the stand-in holds now, which goes with this machine
+        run: git log --all --decorate --format='%d %an, %s'
+        working-directory: ${{ steps.demo.outputs.origin }}

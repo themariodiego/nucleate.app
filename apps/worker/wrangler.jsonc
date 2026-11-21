@@ -1,0 +1,57 @@
+// The top level is what `pnpm dev` and the tests run. It names nothing real and says no environment:
+// `ENVIRONMENT` is `local` only where the dev server and the tests say so themselves
+// (apps/web/vite.config.ts, vitest.config.ts), which a deploy cannot carry. A deploy ships one of
+// the environments under `env`, chosen when the app is built: docs/ARCHITECTURE.md, section 11.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "nucleate-app",
+  // Not an account: a deploy of the top level, by whatever slip, has nowhere to go.
+  "account_id": "local-only-never-deployed",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-19",
+  // Wrangler commands run on a builder's machine must not report usage to Cloudflare.
+  "send_metrics": false,
+  "assets": {
+    "not_found_handling": "single-page-application",
+    // The API, and the Claude connector: its MCP server and the OAuth endpoints a client finds it by.
+    // Its consent screen, `/authorize`, is a page of the web app.
+    "run_worker_first": ["/api/*", "/mcp", "/oauth/*", "/.well-known/*"],
+  },
+  "secrets": { "required": ["SEED_TOKEN"] },
+  "d1_databases": [
+    {
+      "binding": "DIRECTORY",
+      "database_name": "nucleate-directory",
+      "database_id": "local",
+      "migrations_dir": "migrations/directory",
+    },
+  ],
+  "durable_objects": { "bindings": [{ "name": "CHAPTER", "class_name": "ChapterStore" }] },
+  "exports": { "ChapterStore": { "type": "durable-object", "storage": "sqlite" } },
+  "env": {
+    // The preview at dk.nucleate.app: demo data only, reset on each deploy by `pnpm deploy:preview`.
+    // Everything it stores is its own and carries its name: this Worker with its chapter stores,
+    // and this directory, created in the EU jurisdiction. Nothing here is production's, and there
+    // is no production section: a person adds it, with its own names, in Epic 12.
+    "preview": {
+      "name": "nucleate-app-preview",
+      "account_id": "e38e3f368f8ecc7f86e754703d5d1c44",
+      "routes": [{ "pattern": "dk.nucleate.app", "custom_domain": true }],
+      // One address only: no workers.dev address and no address per version.
+      "workers_dev": false,
+      "preview_urls": false,
+      "vars": { "ENVIRONMENT": "preview" },
+      // Set by each deploy from a value made for it, never from the repository.
+      "secrets": { "required": ["SEED_TOKEN"] },
+      "d1_databases": [
+        {
+          "binding": "DIRECTORY",
+          "database_name": "nucleate-directory-preview",
+          "database_id": "463e3982-7113-42c7-93f9-f8ea9338654f",
+          "migrations_dir": "migrations/directory",
+        },
+      ],
+      "durable_objects": { "bindings": [{ "name": "CHAPTER", "class_name": "ChapterStore" }] },
+    },
+  },
+}

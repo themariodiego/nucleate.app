@@ -1,0 +1,47 @@
+{
+  "name": "nucleate-app",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "app:setup": "node scripts/setup.mjs",
+    "app:doctor": "node scripts/doctor.mjs",
+    "dev": "pnpm --filter @nucleate/web dev",
+    "build": "pnpm --filter @nucleate/web build",
+    "seed": "node scripts/seed.mjs",
+    "postinstall": "pnpm types",
+    "types": "pnpm --filter @nucleate/worker types",
+    "typecheck": "pnpm types && tsc -p . && tsc -p apps/worker",
+    "lint": "eslint . && prettier --check .",
+    "test": "vitest run",
+    "test:related": "vitest related --run",
+    "e2e": "playwright test --project=verify --project=phone",
+    "e2e:evidence": "playwright test --project=evidence",
+    "look": "node scripts/look.mjs",
+    "db:check": "node scripts/check-migrations.mjs",
+    "protection": "node scripts/protection.mjs",
+    "check:backlog": "node scripts/board.mjs check",
+    "check:budgets": "node scripts/check-builds.mjs && node scripts/check-bundle.mjs",
+    "check": "pnpm check:backlog && pnpm db:check && pnpm check:budgets",
+    "build:preview": "node scripts/build-preview.mjs",
+    "deploy:preview": "node scripts/deploy-preview.mjs",
+    "evidence:publish": "node scripts/publish-evidence.mjs"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.0",
+    "@eslint/js": "10.0.1",
+    "@fontsource/courier-prime": "5.3.0",
+    "@modelcontextprotocol/client": "2.4.0",
+    "@nucleate/shared": "workspace:*",
+    "@playwright/test": "1.63.0",
+    "@types/node": "22.20.5",
+    "eslint": "10.15.0",
+    "prettier": "3.10.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.73.0",
+    "vitest": "5.1.1"
+  }
+}

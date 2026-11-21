@@ -18,9 +18,11 @@ Three things feed it:
 
 ## 2. Brand rules (from the guidelines)
 
-**Logotype.** Use the files in `brand/nucleate/`. Black on light backgrounds, white on dark. Clear space on every side at least the height of the logotype. Never recolour, rotate, stretch, add effects, redraw, or place it on a busy or low-contrast background. The symbol can stand alone as the app icon, favicon or avatar, but not next to the full logotype.
+**Logotype.** Use the brand's vector files in `brand/nucleate/`, as they are: `Nucleate-Logotype-RGB-Positive.svg`, black, on light backgrounds, and `Nucleate-Logotype-RGB-Negative.svg`, white, on dark. A vector file is sharp at every size and on every screen. The two PNG files beside them are no longer used. Clear space on every side at least the height of the logotype. Never recolour, rotate, stretch, add effects, redraw, or place it on a busy or low-contrast background. The symbol can stand alone as the app icon, favicon or avatar, but not next to the full logotype.
 
 **Typeface.** Roobert Regular, from Displaay. It is a paid typeface: the font files go in `brand/nucleate/fonts/` only once the organisation confirms a web licence, and they are never committed to a public repository. Fallback: Arial Regular. Font stack: `"Roobert", Arial, Helvetica, sans-serif`. Build and test with the fallback so the app looks right either way.
+
+The app looks for exactly one file, `brand/nucleate/fonts/Roobert-Regular.woff2`, when it is built or started (`apps/web/src/brand-font.ts`). With the file, the build carries the font and text is set in Roobert. Without it, the build knows nothing of Roobert, asks the network for nothing and text is set in Arial. The components page says which of the two a build is. Story 1.2 holds both: its third criterion on the app as `pnpm dev` serves it, and a test beside it on a build made in a clone and served under the pages' headers, where the font is fetched from the app's own address, which is all the pages' policy allows.
 
 **Line height.** The guidelines set headlines at 1.0 and body copy at 1.2.
 
@@ -48,7 +50,7 @@ Complementary colours, made for graphs and tables. We also use the light ones as
 | Yellow | `#FFEFC2` | `#EC8200` |
 | Red | `#FFE4E2` | `#B20237` |
 
-**Numbers.** The brand sets large key figures in the typeface Autonoma, in green, purple, red, yellow or blue on light or black backgrounds. If the organisation supplies Autonoma, use it for the big figures (XP, hours, place on the board). Otherwise use Roobert at a large size.
+**Numbers.** The brand sets large key figures in the typeface Automa, in green, purple, red, yellow or blue on light or black backgrounds. If the organisation supplies Automa, use it for the big figures (XP, hours, place on the board). Otherwise use Roobert at a large size.
 
 **Icons.** The brand draws icons on a 5 by 5 grid from the same idea as the symbol. Until that set is supplied, use one line-icon set (Lucide) at 1.5 pixel stroke, black or the secondary text colour. Never mix icon sets.
 
@@ -58,21 +60,25 @@ Complementary colours, made for graphs and tables. We also use the light ones as
 
 Define these once as CSS variables and Tailwind theme values. Components use tokens only. A raw hex value in a component is a review finding.
 
+The names below are the real ones, as `apps/web/src/styles.css` defines them: a colour `--color-ink` is the utilities `bg-ink`, `text-ink` and `border-ink`.
+
 ```css
-:root {
+@theme {
   /* colour */
-  --canvas: #F9FAFC;
-  --surface: #FFFFFF;
-  --line: #E5E7EA;
-  --ink: #000000;
-  --ink-soft: #5B616E;        /* secondary text: 6.2:1 on white */
-  --accent: #13D6B0;
-  --accent-ink: #045456;      /* green as text or icon: 8.7:1 on white */
-  --accent-tint: #A6FBE3;
-  --blue: #38C7E8;   --blue-tint: #AFF2FB;   --blue-ink: #043E66;
-  --purple: #918AE1; --purple-tint: #E3DEFF; --purple-ink: #463473;
-  --yellow: #FFC162; --yellow-tint: #FFEFC2; --yellow-ink: #EC8200;
-  --red: #FC827F;    --red-tint: #FFE4E2;    --red-ink: #B20237;
+  --color-canvas: #F9FAFC;
+  --color-surface: #FFFFFF;
+  --color-line: #E5E7EA;
+  --color-line-strong: #878D9A;     /* the edge of a control: 3.3:1 on white, 3.2:1 on the canvas */
+  --color-ink: #000000;
+  --color-ink-hover: #2A2D33;       /* a black control under the pointer: white on it is 13.8:1 */
+  --color-ink-soft: #5B616E;        /* secondary text: 6.2:1 on white, 5.0:1 on --color-line */
+  --color-accent: #13D6B0;
+  --color-accent-ink: #045456;      /* green as text or icon: 8.7:1 on white */
+  --color-accent-tint: #A6FBE3;
+  --color-blue: #38C7E8;   --color-blue-tint: #AFF2FB;   --color-blue-ink: #043E66;
+  --color-purple: #918AE1; --color-purple-tint: #E3DEFF; --color-purple-ink: #463473;
+  --color-yellow: #FFC162; --color-yellow-tint: #FFEFC2; --color-yellow-ink: #EC8200;  /* not for text on light: see section 8 */
+  --color-red: #FC827F;    --color-red-tint: #FFE4E2;    --color-red-ink: #B20237;
 
   /* shape */
   --radius-card: 32px;        /* 24px below 480px wide */
@@ -80,36 +86,62 @@ Define these once as CSS variables and Tailwind theme values. Components use tok
   --radius-field: 16px;
   --shadow-card: 0 1px 2px rgba(0,0,0,.03), 0 24px 60px rgba(16,24,40,.06);
 
-  /* space: 4, 8, 12, 16, 24, 32, 48, 64, 96 */
-  /* type: 13, 15, 17, 20, 24, 32, 44, 64 */
+  /* space, --spacing-4 to --spacing-96: 4, 8, 12, 16, 24, 32, 48, 64, 96 */
+  /* type, --text-caption to --text-display-lg: 13, 15, 17, 20, 24, 32, 44, 64 */
+  /* sizes with a name: --spacing-control is 52, --spacing-control-dense 44; --spacing-card is 32, 20 on a phone */
+  /* columns: --container-form 440, --container-reading 720, --container-board 1120 */
+  /* widths: --breakpoint-sm 480, below which is a phone; --breakpoint-lg 1024, from which a page may use two columns */
 
   /* motion */
-  --ease: cubic-bezier(.2,.8,.2,1);
-  --fast: 150ms; --base: 250ms; --slow: 400ms;
+  --ease-brand: cubic-bezier(.2,.8,.2,1);
+  --transition-duration-fast: 150ms; --transition-duration-base: 250ms; --transition-duration-slow: 400ms;
 }
 ```
 
-**Type scale.** Display 64 and 44 (line height 1.0, tracking -0.02em), title 32 and 24 (1.1), body 17 and 15, caption 13. One weight, Regular, as the brand uses. Emphasis comes from size and colour, not from bold.
+In this guide the short names stand for these: `--ink` is `--color-ink`, `--line-strong` is `--color-line-strong`, `--fast` is `--transition-duration-fast`, `--ease` is `--ease-brand`.
+
+**Type scale.** Display 64 and 44 (line height 1.0, tracking -0.02em), title 32, 24 and 20 (1.1), body 17 and 15, caption 13. One weight, Regular, as the brand uses. Emphasis comes from size and colour, not from bold. A heading breaks into lines of about one length, so that a title of two lines never leaves one word alone on the second: every heading is balanced (`text-wrap: balance`), set once for `h1` to `h6` in the base styles of `apps/web/src/styles.css` and on no screen by itself.
 
 **Spacing.** Cards have 32 pixels of padding on desktop and 20 on a phone. Gaps between cards are 16 or 24. A page column is at most 720 pixels wide for reading and 1120 for the board.
 
+**In the code.** The tokens live in `apps/web/src/styles.css` and nowhere else. Tailwind's own theme is switched off there, so the only named utilities that exist are the tokens': `bg-canvas`, `text-ink-soft`, `text-display`, `rounded-card`, `shadow-card`. That closes one door. The other is a value written in brackets, which still compiles: after a utility's name (`p-[13px]`, `bg-[#123456]`) or as a property written out whole (`[padding:13px]`), with or without a mark of importance (`!p-[13px]`). `pnpm lint` refuses each of these anywhere in `apps/web/src/` (`eslint.config.js`). A variant may have brackets (`aria-[busy=true]:`), because it says when and not what. The rule reads the code as it is written: a class name put together from pieces while the app runs is not seen by it, so do not build one. A step of space is named by its pixels (`p-16`, `gap-24`), and there is no step in between: `p-5` is not a class. The named sizes are `h-control`, `h-control-dense`, `p-card`, `max-w-form`, `max-w-reading` and `max-w-board`. The card's corner and the space inside it change together, at 480 pixels. The components page shows every token and every component: `/components` in the local app and the preview.
+
 ## 4. Components
 
-- **Button.** A pill, 52 pixels high (44 in dense rows). Primary: black with white text. Secondary: white with a grey border and black text. Quiet: text only. One primary button per screen. Pressed state scales to 0.98.
+- **Button.** A pill, 52 pixels high (44 in dense rows). Primary: black with white text. Secondary: white with a `--line-strong` border and black text. Quiet: text only. One primary button per screen. Pressed state scales to 0.98. While its action is under way a button shows a spinner in place of its label, keeps its width, and keeps still: it answers neither the pointer nor a further press.
 - **Card.** White, `--radius-card`, `--shadow-card`, no border. Cards never nest more than once.
-- **Chip.** A white pill with a line icon and a label, for filters and tags. Selected: black with white text.
-- **Stat.** A large figure with a small label under it, as in the reference ("7 days", "15 min/day"). The figure is black, or a brand colour for one highlighted number. The label is `--ink-soft`.
-- **Orb.** The app's one flourish. A soft sphere built from two or three blurred radial gradients in brand colours, with fine grain, breathing slowly (6 second cycle, scale 1 to 1.04). Drawn in CSS or SVG so it stays sharp and small. Variants: green and blue for focus, purple for rank, yellow for events. Still when reduced motion is on.
+- **Chip.** A white pill with a `--line-strong` border, a line icon and a label, 44 pixels high, that switches a filter on or off. Selected: black with white text.
+- **Tag.** A label that cannot be pressed, such as the team on a board card. No screen of the product uses one yet: the components page shows it, and the board card is its first use (Epic 3). Its words in `--ink` on the quiet fill, `--line`: a pill one line of body type high (15 pixels of type, 26 of pill), with no border and no icon. It has one look, because it is no control and never takes the keyboard. A tag is always one line: a label too long for the room the tag is given is cut with an ellipsis inside the tag, so that nothing of a label is ever drawn outside its tag. The label keeps its own direction of writing. A chip is a control and is never used as a label, because it would be read out as a button that is not pressed.
+- **Stat.** A large figure with a small label under it, as in the reference ("7 days", "15 min/day"). The figure is black, or the dark partner of a brand colour for one highlighted number (section 8 says why not the brand colour itself). The label is `--ink-soft`.
+- **Logo.** One component, `Logo`, the only place the logotype's file is imported: the brand's vector file for light backgrounds, drawn as a picture. It is 32 pixels high, which makes the file's 870 by 122 a box 228 pixels wide; at 32 the letters are 31.5 high, because the file carries one unit of its own space. It carries its own clear space, 32 pixels on every side, so nothing can be set closer to it than the brand allows. It is centred above what it introduces, because a logotype aligned with a column of text would need that column to stand its own height away from the edge. One screen is drawn without it in a short window: see Consent in section 5.
+- **Orb.** The app's one flourish. A soft sphere that glows: two or three radial gradients in brand colours with a light at its heart, fine grain over it, and no hard rim. It fades into a faint glow of its own colour that reaches past it and drifts to one side. It breathes slowly (6 second cycle, scale 1 to 1.04, the glow coming and going with it). Drawn in CSS so it stays sharp and small. On the session screen it is half as wide as its card. Variants: green and blue for focus, purple for rank, yellow for events. Still when reduced motion is on.
 - **Backdrop.** One or two very faint, large blurred spheres behind the canvas at the top of main screens. Never behind text.
-- **Field.** 52 pixels high, `--radius-field`, grey border, black text, label always visible above. Errors in `--red-ink` with a sentence that says what to do.
+- **Field.** 52 pixels high, `--radius-field`, a `--line-strong` border, black text, label always visible above, one line of help in `--ink-soft` under it. Errors in `--red-ink`, on the border and in a sentence that says what to do, which takes the help's place.
 - **Navigation.** Desktop: a slim rail on the left with icon and label, the symbol at the top, the person's avatar and place on the board at the bottom. Phone: a bottom bar with Home, Board, a centred Start button, Rank and More.
 - **Sheet and dialog.** Rise from the bottom on a phone, centred on desktop, `--radius-card`, with the canvas dimmed 30%.
-- **Toast.** A black pill at the bottom, one line, gone after four seconds, with Undo where an action can be undone.
+- **Toast.** A black pill at the bottom, one line, with Undo where an action can be undone. One at a time: a new toast takes the place of the one on screen. Undo is in the brand green, 11 to 1 on black. A white line around the pill keeps its shape when it comes up over something black. What does not fit the line is cut off, so its words are written to fit the narrowest phone: at 320 pixels wide a toast without Undo has 240 pixels for them, about thirty letters.
+  - **Time.** It fades away after four seconds. The four seconds run only while somebody can be reading it and nobody is on it: they stop while the window is not the one in use, while the pointer is on the toast and while the keyboard is on it, and they start again whole.
+  - **Room.** A toast does not cover the control that raised it. The page keeps whatever the keyboard is on 96 pixels clear of the window's bottom edge, and moves a control clear if a toast would come up over it. A screen leaves 96 pixels free under its last content, so that there is room to move.
+  - **Keyboard.** Tab is the browser's and a toast never takes it. One key, F8, moves the keyboard to Undo from anywhere on the screen, because nobody can tab across a page in four seconds. While the keyboard is in use, a toast names the key beside Undo, and a screen reader hears it with the message ("Task given back. Press F8 for Undo"). On Undo, Enter undoes and Escape dismisses the toast; Tab and Shift+Tab move on as from any control, and the toast leaves four seconds later. However a toast leaves while the keyboard is on it, the keyboard goes back to where it came from. If that place is gone, it goes to the screen's main content, never to nothing. A key press that something else on the screen has handled is left alone.
 - **Empty state.** A small still cluster of spheres, one line on what will appear here, and one button for the first step.
-- **Board card.** Title, team chip, size, due date and the holder's avatar. Nothing else.
+- **Board card.** Title, team tag, size, due date and the holder's avatar. Nothing else.
 - **Feed item.** Avatar, name, what they did in one line, when, then cheer and comment. Session items show length and XP as two small stats.
 
-Every component has default, hover, focus, pressed, disabled and loading states. Loading uses skeletons shaped like the content. Spinners are only for buttons.
+Every component has default, hover, focus, pressed, disabled and loading states. Loading uses skeletons shaped like the content. Spinners are only for buttons. A skeleton takes exactly the room of what replaces it, so that nothing moves when the content arrives: it is the screen's own layout with a grey bar along each line of its words, and a sentence whose length is not known yet keeps the same lines before and after (`apps/web/src/home-screen.tsx` is the first). Where it is not yet known which screen follows, as on the way in while the app asks who is signed in, the logo stands with an empty card.
+
+How the states look, the same on every control:
+
+| State | Black controls (primary button, selected chip) | White controls (secondary and quiet button, chip) | Field |
+| --- | --- | --- | --- |
+| Hover | Fill `--ink-hover` | Fill `--line` | Border `--ink-soft` |
+| Focus | The ring of section 8 | The ring | The ring, and the border turns `--ink`, under the pointer too. A field with an error keeps its `--red-ink` border in every state |
+| Pressed | Fill `--ink-soft`, and the scale to 0.98 where motion is welcome | Fill `--line` and border `--ink`, and the scale | |
+| Disabled | Fill `--line`, text `--ink-soft` (5.0 to 1) | Border `--line`, text `--ink-soft` (6.2 to 1) | Fill `--canvas`, border `--line`, text `--ink-soft` (5.9 to 1) |
+| Under way | The look at rest with a spinner. No hover, no press | The same | |
+
+A press always changes the fill as well as the scale, so that it answers when reduced motion has switched the scale off, and from the keyboard, where no hover comes first. A link in a line of text is `--ink` and underlined: under the pointer the underline goes, a press turns it `--ink-soft`, and its focus is the ring. A whole card that is a link, as in the evidence gallery, has no edge at rest but its shadow; under the pointer it gets the edge of a control, `--line-strong`, and a press gives it the fill `--line` and the edge `--ink`, as a white control. A control that is switched off keeps text that can be read, and a chip that is switched off still shows whether it was selected.
+
+Built so far: button, card, chip, stat, orb, field, toast and logo (story 1.2) and the tag (story 1.6), in `apps/web/src/ui/`. The backdrop, the empty state, skeletons and the rest arrive with the first story that needs them.
 
 ## 5. Screens
 
@@ -117,6 +149,7 @@ Every component has default, hover, focus, pressed, disabled and loading states.
 - **Board.** Four columns on desktop, one at a time on a phone with the column names as a segmented control.
 - **Task.** A reading layout: title, why it matters, what done looks like (set apart on a tinted card), then activity. The main button changes with the state: Claim, Submit, Approve.
 - **Session.** A single card in the middle of an empty canvas: the orb, what I am working on, the time, Pause and End. This is the calmest screen in the app. Follow `docs/design-refs/ref-2-session-screen.jpg` closely for structure.
+- **Consent** (`/authorize`). Where an app such as Claude sends a person to approve its access. One card, like the sign-in screen: that an app asks, as whom the person answers, a short list of what the app will be able to see, one sentence on what it cannot do, and where its access is sent, then Allow access as the one primary button and Don't allow under it. The screen says only what is checked, and every word on it is the product's own. What an app calls itself is checked by nobody, and anybody can register a name, so the screen shows none and is told none (answer A17). Three ways of marking a name as the app's own claim were built and each left a name a way to pass for the screen's own words: as the heading, between quotation marks, and alone in a tag, whose fill a contrast theme does not draw and a screen reader does not announce. So the screen is the same, word for word and pixel for pixel, whatever the app called itself. A name comes back when it is a verified one (Epic 11), and is then marked as the app's by more than a fill. The line on where its access is sent stands right above the two answers, in `--ink` at the body size like the screen's other sentences, and is the last thing read before the answer: it is the one thing the screen says of the app. It names the place in words a member knows, "Claude, at claude.ai" or "an app on this device", never an address of the device, and tells the member to allow only if they started connecting there themselves just now. Both answers are on screen with what was read, without scrolling, down to a window of 320 by 568 pixels: in a window under 664 pixels high the screen gives the logo's block to the card and begins 16 pixels from the top (`tall` on `Centred`, the variant `short:` in `apps/web/src/styles.css`). The type and the buttons keep their size at every size of window.
 - **Rank.** The week's top ten as a list of rows, a quiet gap, then my row with my neighbours. The top three get a brand-colour figure. No red, no arrows down, no last place.
 
 ## 6. Motion
@@ -126,6 +159,7 @@ Things fade and rise 8 pixels as they appear (`--base`). Cards moving between co
 ## 7. Writing
 
 - Plain English. Short sentences. Sentence case everywhere, including buttons and headings.
+- A heading is a title, not a sentence: it never ends with a full stop ("This screen could not be loaded"). The sentences under it end with one.
 - Say what will happen: "Claim task", "Send for review", "Ask for changes". Never "Submit" or "OK" on its own.
 - Speak to the person: "You hold three tasks. Finish or give one back to claim another."
 - Errors say what happened and what to do next. Never blame, never apologise twice.
@@ -133,7 +167,7 @@ Things fade and rise 8 pixels as they appear (`--base`). Cards moving between co
 - Encourage, never shame. A missed week resets a streak without comment.
 - No exclamation marks, no emoji in the interface, no jargon ("leverage", "synergy", "crush it").
 - Dates as "Thu 19 Nov", times in the person's own time zone, relative times up to a week ("3 h ago").
-- All text lives in one catalogue file so it can be reviewed in one place and translated later.
+- All text of the product lives in one catalogue file, `apps/web/src/text.ts`, so it can be reviewed in one place and translated later. The components page and the demo page (`/demo`, where a visitor to the local app or the preview chooses a demo person to be) are not part of the product: their words live beside them and are left out of production with them.
 
 ## 8. Accessibility
 
@@ -141,7 +175,9 @@ WCAG 2.2 AA is the floor.
 
 - Body text is `--ink` or `--ink-soft`. Nothing lighter carries meaning.
 - The brand green, blue, yellow and red are too light for text on white (between 1.6 and 2.4 to 1). Use them as fills with black text on top (black on green is 11 to 1), or use the dark partner for text and icons.
-- Every control is reachable by keyboard, with a 2 pixel black focus ring offset by 2 pixels.
+- The dark yellow is the exception among the dark partners: `--yellow-ink` reaches 2.7 to 1 on white and 2.4 to 1 on its own tint, which is not enough for text of any size. Yellow is a fill with black text on it, never text on a light background (question Q27).
+- Every control is reachable by keyboard, with a 2 pixel black focus ring offset by 2 pixels. On a black surface, such as a toast, the ring is white and inside the control's edge, so that all of it is on the black. When the keyboard brings a control into view, the page leaves 32 pixels above it, so the ring is never cut by the window's edge, and 96 below it, which is the room a toast takes.
+- The edge that shows where a control is reaches 3 to 1 against what is behind it: fields, secondary buttons and chips have a `--line-strong` border.
 - Tap targets are at least 44 by 44 pixels.
 - Colour never carries meaning alone: states also have an icon or a word.
 - The orb and backdrops are decoration and hidden from screen readers.
@@ -151,17 +187,22 @@ WCAG 2.2 AA is the floor.
 - **The references use a serif for headlines. We use Roobert**, because the brand has one typeface. Large Roobert at line height 1.0 gives the same quiet confidence.
 - **Body line height.** The brand's 1.2 is for short copy. Long text in the app (playbooks, task descriptions) uses 1.5 so it can be read comfortably. Labels and short lines keep 1.2.
 - **Pale grey text** in the references becomes `--ink-soft`, for contrast.
+- **The borders of controls are darker than the brand grey.** The edge that shows where a control is must reach 3 to 1 against its background, and the brand grey reaches 1.2 to 1. Fields, secondary buttons and chips use `--line-strong` (questions Q25 and Q28). Cards, dividers and quiet fills keep `--line`.
 - **Pastel rainbow spheres** in the references become spheres in the Nucleate colours and their light tints.
 - **Light theme only** in this build. A dark theme can follow; the tokens are named to allow it.
 
 ## 10. Assets
 
-In the kit: `brand/nucleate/nucleate-logo-black.png` and `nucleate-logo-white.png`, from the organisation's shared drive.
+In the kit, in `brand/nucleate/`: four vector files, which the product owner added on 21 November 2026. They are the logotype and the symbol, each in black for light backgrounds (`Nucleate-Logotype-RGB-Positive.svg`, `Nucleate-Symbol-RGB-Positive.svg`) and in white for dark ones (the same names with `Negative`). Each file is one outline. The logotype's is 870 by 122 and the symbol's 206 by 122, and each keeps one unit of its own space around the outline. Two PNG files of the logotype from the organisation's shared drive, `nucleate-logo-black.png` and `nucleate-logo-white.png`, are still in the folder and are no longer used.
+
+**Where the logotype is drawn.** Three places, each from a vector file as it is, and each as a picture (an `<img>`): a browser draws a picture's file shut off from the page, so nothing in it can run or fetch anything, and it is never written into a page as markup. The app draws the black one, carried in its script (`apps/web/src/ui/logo.tsx`). The title card of an evidence video draws the white one on black (`e2e/support/captions.ts`). The evidence gallery draws the black one, published as `logo.svg` (`scripts/lib/gallery.mjs`).
+
+**A script reads a brand file through one reader,** `scripts/lib/brand-drawing.mjs`: the icon's script, the films, the gallery and the app's build. It lists what such a file may hold, which is what the four files hold: the XML declaration, comments, one `<svg>` that says its size and a few things that draw nothing, at most one `<style>` whose rules each fill one class with black or white, and one `<path>` with its outline and at most such a class. A file with anything else is refused with a message that names what was met, because it could change what a browser draws, or fetch or run something. It also says which ink a file draws in, and a script that asks for the other is refused. The app takes its file as it is, so its build reads the logotype through the reader first, before anything is built or served (`apps/web/vite.config.ts`): with a file the reader refuses, or the white one in the black one's place, the build stops and names the file, and no build is left to deploy. That holds for the preview too, which GitHub builds and deploys from an epic branch without running a test. `pnpm test` reads all four files through it. A new kind of file from the brand is read by a person, who adds to the list what it needs.
 
 Still needed from a person (listed in `docs/STATE.md` under "Needs a human"):
 
-1. The current brand kit (`Nucleate-brand-kit.zip` in the HQ shared drive, dated October 2026): vector logo, the symbol on its own, and any newer rules. If it differs from this guide, the brand kit wins: say so in `docs/handoff/questions.md`.
+1. The current brand kit (`Nucleate-brand-kit.zip` in the HQ shared drive, dated October 2026): any newer rules. The logotype and the symbol are no longer waited for: they arrived as vector files on 21 November 2026 (above and below). If it differs from this guide, the brand kit wins: say so in `docs/handoff/questions.md`.
 2. Roobert web font files and confirmation that the licence covers this app.
-3. Autonoma, if the organisation has it.
+3. Automa, the typeface for large numbers, if the organisation has it.
 
-Until the symbol arrives as a vector file, the app icon is a plain black rounded square with the wordmark's first letter. Never redraw the symbol by hand.
+The symbol arrived as a vector file on 21 November 2026: `brand/nucleate/Nucleate-Symbol-RGB-Positive.svg`, one outline in black. **The app icon** is that symbol in black, in the middle of a white disc as wide as the icon, at about 74% of the disc's width, with nothing drawn outside the disc. It is the mirror of nucleate.org's own icon, which is the symbol in white on a black disc, and it is the product owner's decision of the same day. One look serves everywhere, as the page's icon and as the icon the Claude connector names: on a dark tab bar the disc carries the symbol, and on a light one the disc is not seen and the symbol stands alone. `node scripts/app-icon.mjs` makes it (`scripts/lib/app-icon.mjs`): the symbol's outline is taken from the brand's file as it is, moved into the middle of the disc, and never redrawn, recoloured or stretched: what is made larger or smaller is the drawing as a whole. It writes three files into `apps/web/public/`: `icon.svg`, the drawing, which the page links for browsers that take one; `favicon.ico`, the same picture at 16, 32 and 48 pixels, for those that do not and for whatever asks at that address unasked; and `icon.png`, at 512 pixels, which the connector names, because the protocol requires its clients to draw PNG and only recommends SVG. A test holds the drawing to what the script composes from the brand's file, and a browser test holds each bitmap to the drawing. The install icon of Epic 12 can be made from the same file, in that story. Never redraw the symbol by hand.

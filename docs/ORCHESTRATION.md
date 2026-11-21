@@ -38,7 +38,7 @@ Anything sent back goes to In Progress with a reason, and the reason is the buil
 
 1. `/implement --epic N` checks the backlog, creates the epic branch and takes each story through build, review and QA.
 2. When all its stories are In Acceptance, `/epic-gate N` runs the whole-product checks, deploys the preview, publishes the evidence gallery and opens one pull request from the epic branch to `main`.
-3. The product owner opens the pull request on a phone, tries the preview, watches the videos, and either merges (accept) or comments `send back NA-<number>: <reason>`.
+3. The product owner opens the pull request on a phone, tries the preview, watches the videos, and either merges (accept) or comments `send back NA-<number>: <reason>`. After a merge GitHub writes the board's change to a branch `accept/epic-<n>` and says so on the pull request; he opens that branch's pull request from the link and merges it when its check is green (`docs/tracker/README.md`, "Acceptance from GitHub").
 4. The orchestrator carries on with the next epic meanwhile, and stops when two epics are waiting.
 
 Acceptance is per epic because the product owner chose that: twelve decisions instead of seventy-two, each with a preview and videos.
@@ -46,7 +46,8 @@ Acceptance is per epic because the product owner chose that: twelve decisions in
 ## 4. Branches
 
 - `main`: only what the product owner has accepted. Protected. Nobody pushes to it.
-- `epic/<n>-<name>`: one per epic, from the newest epic branch that is accepted or waiting.
+- `epic/<n>-<name>`: one per epic, from the newest epic branch that is accepted or waiting. The name is the epic's title in small letters and dashes, as its heading links in `docs/epics/`: `epic/1-foundations`, `epic/2-chapters-people-and-access`. A merge accepts from that one branch alone, and a unit test fails on an epic branch of any other name (`scripts/lib/acceptance.mjs`).
+- `accept/epic-<n>` and `return/<key>`: written by the acceptance workflow after an epic's pull request is merged. Each holds the newest `main` and the board's change, and waits for the product owner to open and merge its pull request. Nobody builds on them.
 - `story/<key>`: one per story, from the tip of its epic branch, merged back into it with a merge commit when the story reaches In Acceptance.
 - The product owner merges epic pull requests in order, with a merge commit, not a squash, so later epics stay cleanly based.
 - If a story is sent back after later work has started: fix it on its story branch, merge into its epic branch, then merge that epic branch forward.
@@ -104,7 +105,7 @@ If usage limits stop a run, nothing is lost. The board and `docs/STATE.md` say w
 
 | Milestone | Epics | What the product owner can do at the end | People steps along the way |
 | --- | --- | --- | --- |
-| M0 Foundations | 1 | Run the app, see the look, watch a first evidence video, add the connector to Claude | Cloudflare account and preview token, `staging.nucleate.app`, branch protection, the brand kit, add the connector in Claude |
+| M0 Foundations | 1 | Run the app, see the look, watch a first evidence video, add the connector to Claude | Cloudflare account and preview token, the DNS move for `dk.nucleate.app`, the brand kit, add the connector in Claude |
 | M1 Chapters and people | 2 | Sign in as demo people, invite, set up a profile and teams | An email provider key for the preview |
 | M2 Task board | 3 | Run a task from published to approved | |
 | M3 Home and playbooks | 4, 5 | Follow the chapter through the feed; read and write playbooks; onboard | |
@@ -123,3 +124,21 @@ After M8 the app is ready for a four-week pilot with Nucleate Denmark. Other cha
 - **Review includes a design reviewer.** The product owner's bar is how the app feels, so someone has to look.
 - **An epic gate** adds whole-product checks, a preview and a security pass before the product owner is asked to accept.
 - **Acceptance is merging the epic's pull request.** No agent can merge: a hook refuses it.
+
+## 11. In a cloud session
+
+The build runs in Claude Code cloud sessions (decision B7). The machine is temporary and is thrown away when the session goes quiet. These rules are added to the ones above.
+
+- **Push after every stage.** The story branch, the board files and `docs/STATE.md`. Nothing worth keeping lives only on the machine.
+- **Branches.** The product owner allows build sessions to push `epic/*`, `story/*` and `chore/*` branches (19 November 2026). The `claude/...` branch a session is given is not used for the build.
+- **The epic's pull request** is opened as a draft when the epic branch is first pushed, so that the checks run and the product owner can follow. `/epic-gate` writes the gate report into it and marks it ready. The session watches the pull request, so a `send back` comment or a failed check arrives without anyone having to say so. Story branches get no pull request: they are merged into the epic branch.
+- **GitHub** is reached through the session's GitHub tools. The `gh` command has no sign-in there.
+- **Evidence videos** are also saved as MP4, which plays on any phone. After a QA pass they are published to the gallery with `pnpm evidence:publish`, which puts the story's link on the board page.
+- **Acceptance** is the merge of the epic's pull request, and one more pull request that the product owner opens from a link and merges, which brings the board's change to `main`. Nobody needs a terminal. After it, bring `main` into the epic branch that is being built on, so that its board knows what was accepted or returned.
+- **Documentation.** The fetch tool cannot reach vendor sites from a cloud machine, and the Context7 tool server is not connected. Use `curl` instead. Cloudflare's pages have a Markdown copy at `<page address>/index.md`. Context7 answers at `https://context7.com/api/v1/<owner>/<repository>?type=txt&topic=<words>&tokens=3000`, for example `honojs/hono`. The sites that can be reached are those of the stack in `docs/PLAN.md`, section 5.
+- **Browsers.** Only Chromium is installed, at the version Playwright is pinned to. Never run Playwright's install command. The phone project is Chromium at phone size. The two browser tool servers in `.mcp.json` look for an installed Chrome and do not start on a cloud machine. `pnpm look` (story 1.3) takes the screenshots instead.
+- **Fonts.** Arial is not installed. Liberation Sans stands in, with the same letter widths.
+- **Publishing.** A cloud session cannot upload files to Cloudflare: Wrangler sends a Worker's pages with a short-lived upload token as the `Authorization` header, and the session's proxy replaces that header with the account's token on every request to Cloudflare's API. So the preview is deployed by GitHub when an epic branch changes (`.github/workflows/preview.yml`, answer A9), and `pnpm deploy:preview` stops at the upload when run here. The evidence gallery needs no such upload: `pnpm evidence:publish` works from a session. `docs/PREVIEW.md` says how both work and what the product owner sets up once.
+- **Secrets** are entered by the product owner in a secure form the session opens. Never in the conversation and never in a file.
+- **A fresh session per epic** is started by the product owner in the `nucleate-app` environment with `Read docs/STATE.md and carry on.`
+- **Held stories.** 4.3 is built after Epic 8 and 4.5 after Epic 6 (decision S3). `/epic-gate 4` lists them as held and does not wait for them.

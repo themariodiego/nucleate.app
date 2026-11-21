@@ -1,0 +1,9 @@
+# Generated
+pnpm-lock.yaml
+**/migrations
+docs/tracker
+# Documents are written by hand and by the product owner; the kit's own files are not ours to reformat
+*.md
+.claude
+.mcp.json
+scripts/board.mjs

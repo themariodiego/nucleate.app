@@ -14,4 +14,340 @@ The product owner answers in this file or in the conversation. An answered quest
 **Meanwhile:** what was built or assumed, and how hard it is to change.
 -->
 
+These wait for the product owner. Each is asked in the conversation, as options to click, when its epic comes near: Q11 before Epic 6, and Q18, Q20 and Q22 before Epic 12. Q19 needs an answer from HQ. Q32 should be answered before the first story that lets a signed-in person store anything (Epic 2). Q33 before production gets a home (Epic 12). Q34 is answered (A10 and A11). Q35 is answered (A14). Q37 is from story 1.6, the Claude connector: which assistants may connect. It has a choice made meanwhile, does not block trying the connector in Claude, and is asked before Epic 11 builds on it. Q36 and Q38 (story 1.6), and Q42 and Q43 (the pass before the gate of Epic 1), were minor and are settled below.
+
+### Q11 · NA-47 · 2026-11-19
+**Question:** A budget above "the chapter's limit" needs a second lead. No story sets that limit, and budgets need a currency. What are they?
+**Why it matters:** Without a limit the rule cannot work, and a chapter with one lead can never pass it.
+**Options:** A both become chapter settings, starting with Danish kroner and a limit you name / B a fixed limit in the code.
+**Meanwhile:** Nothing built yet. I would choose A. Needed before Epic 6.
+
+### Q18 · NA-75 · 2026-11-19
+**Question:** Install on Windows, Mac, Android and iPhone can be proven here only in Chromium. Are the four real devices part of your walk-through?
+**Why it matters:** A cloud machine has no iPhone.
+**Options:** A yes, in story 12.10 / B someone tests each device before 12.1 is accepted.
+**Meanwhile:** Nothing built yet. I would choose A.
+
+### Q19 · NA-78 · 2026-11-19
+**Question:** The privacy page must say who is responsible for members' data. It should also say "stored in the EU", not "never leaves the EU", and that the email provider (Resend) keeps its account data in the United States. Who is responsible?
+**Why it matters:** Open item 2 in `DECISIONS.md`. Only HQ can settle it.
+**Options:** none: this needs an answer from HQ.
+**Meanwhile:** Nothing built yet. Needed in Epic 12.
+
+### Q20 · NA-79 · 2026-11-19
+**Question:** The setup guide has two paths. The session can follow the shared-deployment path from nothing. The own-deployment path needs a person with a new Cloudflare account. Who follows it?
+**Why it matters:** "Done" for the whole build says the guide has been followed from nothing.
+**Options:** A you, once, in Epic 12 / B only the shared path is tested.
+**Meanwhile:** Nothing built yet.
+
+### Q22 · Epic 12 · 2026-11-19
+**Question:** `dk.nucleate.app` is the preview for now, with demo data. Which address do real members use in the pilot?
+**Why it matters:** If it is `dk.nucleate.app`, the preview moves and the connector is added again. A Cloudflare token cannot be limited to one Worker, so preview and production under one domain share an account.
+**Options:** A `dk.nucleate.app` for the pilot, and the preview moves to another address / B `nucleate.app` for real members, and `dk` stays the preview.
+**Meanwhile:** Nothing depends on it before Epic 12. The security review of story 1.3 adds a reason to settle it then: for a browser, `dk.nucleate.app` and `link-dk.nucleate.app` are the same site as `nucleate.app`, so a page on either could make a signed-in member's browser send requests to the app. The app closes that itself from story 2.1 on, by refusing any write whose origin is not its own. Keeping the preview and real members on different domains would be a second lock. Until real members exist there is no risk, so the preview stays at `dk.nucleate.app` as the product owner asked.
+
+### Q32 · NA-17 · 2026-11-20
+**Question:** On the preview, anyone who opens `dk.nucleate.app/demo` can go in as a demo person, with no code and no link that carries one. Should a stranger be able to?
+**Why it matters:** You must be able to try the preview from your phone, and a secret you would have to carry would sit in a link, a message or this conversation. Today nothing is lost by an open door: the preview holds the two invented chapters only, a signed-in person can read their own demo name and nothing more, the data starts afresh with each deploy, and search engines are asked not to list it. From Epic 2 on a signed-in person can write, and later upload a photo. A stranger could then leave words or pictures on an address under your domain until the next deploy.
+**Options:** A keep it open while it holds demo data only / B a code you read in the Cloudflare dashboard and type once on each device: the deploy would store it there and nowhere else / C Cloudflare Access in front of the preview, which sends a one-time code to your email. It is the usual way to close a preview, needs Zero Trust switched on in your account and a permission the token does not have, and needs an exception for the Claude connector of story 1.6.
+**Meanwhile:** A. The door answers only a request from the preview's own page, so no other site can sign a visitor in, and it opens for demo people only. What wipes the data still asks for a seed token, which is made for one deploy and kept nowhere. Changing to B is one check in the door and one field on the demo page.
+
+**Added with story 1.6, 21 November 2026:** from the merge of the Claude connector on, two things on the preview do outlive a deploy and can come from a stranger: an app's registration with the connector, which lasts ninety days and holds the name the app gave itself (kept, and since answer A17 shown on no screen), and an approval given as a demo person, which lasts thirty days. Neither holds anything but demo names. Closing the door (B or C) should clear both.
+
+### Q33 · NA-17, Epic 12 · 2026-11-20
+**Question:** Should production live in a Cloudflare account of its own, apart from the account that holds the preview and the gallery?
+**Why it matters:** Cloudflare limits an API token to an account, not to one Worker or one database. The token GitHub holds to deploy the preview, and the one the build sessions use, can replace any Worker and read or change any D1 database in the account they are for. Today that account holds demo data only. If production's Worker and directory are created in the same account, anything that reaches an epic branch, and every build session, could reach real members' data, whatever the workflow and the hooks say. `docs/SECURITY_PRIVACY.md`, section 6, has the detail.
+**Options:** A a second Cloudflare account for production, whose token no session and no workflow of this repository ever holds; a person deploys there, as `docs/ARCHITECTURE.md`, section 11, already says / B one account, and the two tokens are revoked for good before the first real chapter is created, so that the preview stops being deployed by GitHub from then on / C one account and the tokens stay, accepting that risk.
+**Meanwhile:** Nothing is built that decides it: there is no production section in the Worker's configuration and no production resource in the account. I would choose A. It costs a second free account and moving the zone's production records there, or a second zone setup, which is worth planning before Epic 12 rather than in it.
+
+### Q37 · NA-18 · 2026-11-21
+**Question:** The connector lets a member's access be sent to Claude (`claude.ai`) and to an app on the member's own device, such as Claude Code, and to nothing else. Should other assistants be able to connect?
+**Why it matters:** With any address allowed, a member could be talked into approving an app that sends their access to another site, and the consent screen would be the only guard. With Claude alone, ChatGPT, Cursor on the web or a tool of a member's own cannot use the connector.
+**Options:** A Claude and the member's own device only / B a list you extend, one named assistant at a time / C any address, with a plain warning on the consent screen.
+**Meanwhile:** A, as decision S22. B is one more line in one function (`mayBeSentAccess`).
+
 ## Answered
+
+### A1 · Phase 0 · 2026-11-19
+**Question:** The repository had no `main`. Who creates it?
+**Answer:** "You create it." The session created `main` once, through GitHub. Since then nothing reaches `main` except by a pull request the product owner merges.
+
+### A2 · NA-17 · 2026-11-19
+**Question:** When does `dk.nucleate.app` move to Cloudflare?
+**Answer:** "Start now, move DNS soon." Epic 1 starts on Cloudflare's free address. The product owner moves the DNS before story 1.5.
+
+### A3 · NA-16 · 2026-11-19
+**Question:** GitHub Pro, to protect `main` on a private repository?
+**Answer:** "Stay on Free." `main` is not protected on GitHub's side. In story 1.4, "a change pushed straight to the main branch is refused" is reported as not provable on GitHub, and the script reports protection as off, with the reason.
+**Added by the build session on 20 November 2026, not the product owner's words:** the product owner moved the account to GitHub Pro and protected `main` with a ruleset named "Protect main": a pull request is required, with no approval; the check `Checks` must pass; deletions and force pushes are blocked; nobody may bypass. So in story 1.4 the criterion is now proven on GitHub's side: its test reads the rules that apply to `main` and fails if one that refuses a push is off, and `pnpm protection` reports all four rules as on.
+
+### A4 · NA-38, NA-40 and others · 2026-11-19
+**Question:** How to handle stories that need things from later epics?
+**Answer:** "Small slices, two built later." Small real slices where needed (Q4 to Q8 above say which). 4.3 is built after Epic 8 and 4.5 after Epic 6. They keep their numbers, and Epic 4 is accepted without them. The orchestrator also builds 2.7 straight after 2.1, and 2.6 before 2.5.
+
+### A5 · every epic · 2026-11-19
+**Question:** The product owner wrote "remember to merge to main as you go along". The rules say only a person merges an epic's pull request, because that merge is the acceptance. How should epics reach `main`?
+**Answer:** "I tap Merge myself." Nothing changes. The session merges each story into its epic branch. The product owner merges each epic's pull request after trying the preview and watching the videos. The next epic builds on the unmerged branch, so nothing waits.
+
+### A6 · NA-55, NA-57 (was Q9) · 2026-11-19
+**Question:** `docs/GAMIFICATION.md` and the stories disagree on the milestones, on which sessions count toward a streak, and on XP for a fast review and a first playbook. Which is right?
+**Answer:** "Follow the XP guide." Six milestones, with "first review". Only a focus session of 25 minutes or more counts toward a streak. A fast review earns 5 XP and a first playbook 20 XP. The 5 XP for a review is built in Epic 3.
+
+### A7 · NA-31 (was Q12) · 2026-11-19
+**Question:** "I can see who will review it." Who reviews a task?
+**Answer:** "The team's coordinator." If the team has no coordinator, or the coordinator did the work, it is the person who published the task. Failing that, any lead. Every task shows one name.
+
+### A8 · every epic · 2026-11-19
+**Question:** How should questions reach the product owner?
+**Answer:** "Give me all the questions as options I can choose from by clicking, with your recommended option on top. If it's minor, I trust your judgement and you don't need to ask." So a question is asked, as options in the conversation, when it changes what members see or do in a way that is costly to undo, when it costs the product owner time or money, or when only he or HQ can know the answer. Everything else the orchestrator settles and lists below.
+
+### A9 · NA-17 (was Q31) · 2026-11-20
+**Question:** A cloud session cannot put files on Cloudflare: the session's proxy replaces the `Authorization` header that Cloudflare's upload step needs for its own short-lived token. From where should the preview and the evidence gallery be published?
+**Answer:** "GitHub deploys it." A workflow in the repository deploys the preview when an epic branch changes, with a Cloudflare token the product owner adds to GitHub once. It needs GitHub's billing settled. The orchestrator settled one detail under A8: the videos in the gallery are the files QA judged, not a second recording made on GitHub's machine, so the session puts them into storage that takes the account's token directly (R2), and GitHub deploys the pages that show them.
+
+### A10 · NA-17 with NA-16 (was Q34) · 2026-11-20
+**Question:** When an epic's pull request is merged, the acceptance job marks its stories Done by pushing the board straight to `main`. Since story 1.4 `main` takes nothing but a pull request whose check is green, and nobody may bypass. How should the board get to `main` after a merge?
+**Answer:** "A small follow-up pull request." After the merge the job opens a pull request "Accept the stories of Epic N" that holds only the board's change, and it is merged once the checks are green, without the product owner having to act. `main` still takes nothing but checked pull requests, with no exception to the ruleset. It costs one more run of the checks per epic, and the board shows Done some minutes after the merge.
+
+### A11 · NA-17 · 2026-11-20
+**Question:** A follow-up pull request that merges by itself needs two repository-wide settings (auto-merge, and letting workflows open pull requests), after which any workflow file could open a pull request into `main` and have it merged once its own checks pass. How should the follow-up pull request of A10 be opened and merged?
+**Answer:** "I open and merge it." After the merge the job prepares a branch that holds only the board's change. The product owner opens the pull request from it and merges it when the checks are green. Two taps per epic, no new setting, and nothing reaches `main` except by his hand. This refines A10, which said it would be merged without him having to act.
+
+### A12 · NA-17 · 2026-11-20
+**Question:** The Cloudflare token in GitHub can, with its permissions, put a Worker in front of any address of `nucleate.app`, the live link hub among them. The deploy command refuses any address but `dk.nucleate.app`, and the session's own token has the same reach. Accept it, or give the preview a Cloudflare account of its own?
+**Answer:** "Accept it for now, written down." The token stays as it is for Epic 1. `docs/SECURITY_PRIVACY.md` says plainly what it can reach. Production gets an account of its own before real members exist (Q33).
+
+### A13 · every epic · 2026-11-20
+**Question:** A build session's GitHub tools act as the product owner's account, with owner rights, and the guards refuse a merge only when it is typed as a shell command. Should sessions be locked out of the tools that merge, approve and comment?
+**Answer:** "Yes, give me the lines." The product owner adds them himself, because agents may not change the settings or the hooks: deny rules in `.claude/settings.json` for the GitHub tools that merge, approve, comment or write files, and lines in `.claude/hooks/guard-bash.mjs` that refuse running the acceptance script. Until he has, this is a rule that sessions follow and not a lock.
+
+### A14 · NA-17 (was Q35) · 2026-11-20
+**Question:** Criteria 4 and 5 of story 1.5 cannot be shown working on video before Epic 1 is merged, and story 1.5 is part of Epic 1: the first real merge of an epic is that one, and GitHub starts a workflow for a comment only from the copy on `main`. How should the story reach the product owner for acceptance?
+**Answer:** "Accept with the two named." Story 1.5 goes to acceptance with criteria 4 and 5 shown on a demo board and in GitHub's rehearsal, and named in the ticket and in the gate report as not proven before the merge. QA judges what those two recordings do show and does not mark them passed; for this story alone, that does not send it back. The product owner's merge of Epic 1 and the follow-up pull request are then watched as the proof, the two recordings are made again afterwards, and a red run returns the story.
+
+### A15 · NA-17 · 2026-11-21
+**Question:** QA returned story 1.5 a third time, one more than a story is allowed. The cause: Cloudflare adds its Web Analytics script to every page of the preview (automatic setup, on by default for the zone), the app's content security policy refuses it, and the test of criterion 1 counts the refusal. Switch the setting off in Cloudflare, fix it in the app, or both?
+**Answer:** "Fix it in the app." One more builder round than the limit allows: the app sends its pages so that Cloudflare may not add anything to them, with a test, then a review and QA again. The setting in Cloudflare stays as it is, so the test on the preview is what proves the fix.
+
+### A16 · NA-17 · 2026-11-21
+**Question:** QA returned story 1.5 again after the round of A15. The Cloudflare fix is proven, but the test of criterion 2 demands a passed video for every criterion of every published story, and this story's own gallery page cannot have that before Epic 1 is merged (criteria 4 and 5, answer A14). One more round on the test, park the story and build 1.6 first, or stop?
+**Answer:** "One more round on the test." A builder makes the test ask exactly what is published for a story: a passed video where one is, "No video yet" where none is, and the finished stories still in full. Then a review and one recording.
+
+### A17 · NA-18 · 2026-11-21
+**Question:** Story 1.6 was returned a third time, so it stopped for the product owner. As drawn, the consent screen is right: the name an app gives itself sits in a box of its own. But the box is a fill alone: a contrast theme does not draw it and a screen reader hears no boundary, so there a name can still read as the screen's own words. Drop the name from the screen, keep the name and fix the box, or go on as it is?
+**Answer:** "Drop the name." The consent screen says only what is checked: that an app asks, what it will see, and where its access is sent. Nothing a stranger wrote at registration reaches the screen. One small round and a narrow review. The name can come back in Epic 11, once names are verified.
+
+## Settled by the orchestrator
+
+Minor questions, settled under A8. Each keeps its full text, because the builders of later stories read it. The product owner reopens any of them by saying so.
+
+### Q1 · NA-13, NA-17, NA-25, NA-39, NA-42, NA-60, NA-67, NA-76, NA-78 · 2026-11-19
+**Question:** These stories cannot be built in 600 changed lines. Do you want to split them, or shall each be built as one ticket in ordered commits?
+**Why it matters:** The size limit is what keeps a review readable. A split is yours to make, because the stories are yours.
+**Options:** A you split them, along the lines in `docs/PLAN.md`, section 7 / B one ticket each, built as ordered commits that the reviewer reads one by one.
+**Meanwhile:** B. Lockfiles and generated files do not count. A story that passes about 900 hand-written lines stops and asks. Easy to change for any story not yet started.
+**Settled:** B. One ticket each, in ordered commits that are read one by one. A builder no longer stops for size: it gives the line count at hand-over, and scope that the criteria do not name is cut first.
+
+### Q2 · NA-13 · 2026-11-19
+**Question:** Story 1.1 shows the sign-in screen, but signing in by email link is story 2.1. What should the form do in between?
+**Why it matters:** A button that does nothing is a half feature. A button that pretends to send a link would be a lie.
+**Options:** A the screen shows the logo, one line and the form, and says plainly that sign-in links are not switched on yet / B the screen shows only the logo and one line until 2.1.
+**Meanwhile:** A. Replaced in story 2.1. Trivial to change.
+**Settled:** A. Replaced in story 2.1.
+
+### Q3 · NA-13, NA-15, NA-16, NA-17, NA-79, NA-84 · 2026-11-19
+**Question:** About fifteen criteria are about a terminal or GitHub, not the app: `pnpm app:doctor`, the checks on a pull request, a merge that marks stories Done. How should they be proven on video?
+**Why it matters:** A browser test cannot film a terminal, and no agent may merge or comment as you.
+**Options:** A the test runs the real command or reads the real state and shows the real output on a plain page, which is filmed; where even that is impossible the evidence is a link to the real thing / B these criteria are proven by a log, without video.
+**Meanwhile:** A. The first real proof that a merge marks stories Done is your merge of Epic 1.
+**Settled:** A.
+
+### Q4 · NA-20 · 2026-11-19
+**Question:** Story 2.2 says a new chapter starts with a welcome playbook, an onboarding checklist and three example tasks. Tasks arrive in Epic 3 and playbooks and onboarding in Epic 5. Is it fine to prove this in steps?
+**Why it matters:** In Epic 2 there is no screen that could show them.
+**Options:** A define the starter content in 2.2, store what exists, and add a test in Epics 3 and 5 that a new chapter shows its part on screen / B hold 2.2 until Epic 5.
+**Meanwhile:** A.
+**Settled:** A, as A4 already says.
+
+### Q5 · NA-32 · 2026-11-19
+**Question:** Approving a task (3.5) gives XP and puts the result in the feed. XP screens are Epic 8 and the feed is Epic 4. Is a small feed on Home in Epic 3 fine?
+**Why it matters:** Otherwise the criterion cannot be seen in a browser in Epic 3.
+**Options:** A write the XP entry and the feed item in 3.5, show the XP on the task, and show a small real feed on Home that story 4.1 completes / B prove it without a screen until Epic 4.
+**Meanwhile:** A.
+**Settled:** A, as A4 already says.
+
+### Q6 · NA-30, NA-33, NA-34 · 2026-11-19
+**Question:** Assigning, mentioning and nudging all say someone "is told" or "is notified". Notifications are story 4.4. Is a plain list in Epic 3 fine?
+**Why it matters:** The criteria need something a person can see.
+**Options:** A a plain notifications list arrives in Epic 3, and 4.4 adds the bell, emails, the digest and the settings / B move 4.4 before Epic 3.
+**Meanwhile:** A.
+**Settled:** A, as A4 already says.
+
+### Q7 · NA-28 · 2026-11-19
+**Question:** Story 3.1 links a playbook to a task. Playbooks are Epic 5.
+**Why it matters:** The link needs something to point at.
+**Options:** A the link field works against the starter playbook from 2.2, and reading comes in Epic 5 / B the link field waits for Epic 5.
+**Meanwhile:** A.
+**Settled:** A, as A4 already says.
+
+### Q8 · NA-36 · 2026-11-19
+**Question:** The feed (4.1) lists shared sessions and published events, which are made in Epics 7 and 6.
+**Why it matters:** In Epic 4 nothing creates those items.
+**Options:** A the feed shows every kind from the start, proven with demo items, and the stories that create them come later / B those kinds are added to the feed by their own epics.
+**Meanwhile:** A.
+**Settled:** A, as A4 already says.
+
+### Q10 · Epic 6 (NA-45 to NA-50) · 2026-11-19
+**Question:** No criterion covers editing a draft event and publishing it, or creating an event without a proposal. Nothing reaches "upcoming" without that. Where should it go?
+**Why it matters:** Stories 6.1 and 6.4 depend on published events.
+**Options:** A editing and publishing become part of 6.3, and a lead can create a draft directly / B you add a story.
+**Meanwhile:** Nothing built yet. I would choose A. Needed before Epic 6.
+**Settled:** A. Editing and publishing are part of 6.3, and a lead can create a draft directly.
+
+### Q13 · NA-25 · 2026-11-19
+**Question:** Story 2.7 names seven places. Where do People, Teams, Settings and the leads' pages live?
+**Why it matters:** They need a home that does not crowd the rail.
+**Options:** A behind the avatar on a computer and in the More sheet on a phone / B an eighth place called Chapter.
+**Meanwhile:** Nothing built yet. I would choose A. Needed in Epic 2.
+**Settled:** A.
+
+### Q14 · NA-67 · 2026-11-19
+**Question:** "Members outside the partnerships team cannot open Partners." Teams are made by each chapter. Which team is it?
+**Why it matters:** Partner contacts are personal data.
+**Options:** A a lead chooses which team may open Partners; until then, leads only / B a team named exactly "Partnerships".
+**Meanwhile:** Nothing built yet. I would choose A. Needed in Epic 10.
+**Settled:** A. Until a lead has chosen a team, only leads open Partners.
+
+### Q15 · NA-67, NA-73 · 2026-11-19
+**Question:** "A spreadsheet file." Is CSV enough?
+**Why it matters:** Reading Excel files needs a large library.
+**Options:** A CSV, which Airtable, Google Sheets and Excel all export / B CSV and Excel.
+**Meanwhile:** Nothing built yet. I would choose A.
+**Settled:** A. CSV only.
+
+### Q16 · NA-44 · 2026-11-19
+**Question:** A lead can change the onboarding steps (5.4), and steps tick themselves (5.3). A step a lead invents cannot tick itself.
+**Why it matters:** It decides how a custom step is finished.
+**Options:** A the built-in steps tick themselves and the member ticks custom ones by hand / B leads can only reorder and remove the built-in steps.
+**Meanwhile:** Nothing built yet. I would choose A.
+**Settled:** A.
+
+### Q17 · NA-70, NA-71 · 2026-11-19
+**Question:** "Claude does it only when I agree" is Claude's own setting; a member can choose "Always allow". And only a link that opens the Claude desktop app with a prompt is documented, not one for the web. How strict should the app be?
+**Why it matters:** The app cannot promise what Claude controls.
+**Options:** A mark tools as read-only or not, which sets Claude's default, and say honestly on the consent screen that Claude asks / B the app itself insists on a second step for claim, comment and submit.
+**Meanwhile:** Nothing built yet. Needed in Epic 11. For the button I would copy the prompt and open Claude, and use the desktop link where it works.
+**Settled:** A. The button copies the prompt and opens Claude, and uses the desktop link where it works.
+
+### Q21 · NA-17, NA-84 · 2026-11-19
+**Question:** The note in story 1.5 says `staging.nucleate.app` and story 12.10 says "the staging site". The address is now `dk.nucleate.app`.
+**Why it matters:** Only the wording of two stories.
+**Options:** A read "staging" as the preview at `dk.nucleate.app` / B you edit the two stories.
+**Meanwhile:** A.
+**Settled:** A.
+
+### Q23 · NA-13 · 2026-11-19
+**Question:** Story 1.1 names `pnpm setup` and `pnpm doctor`. Both are pnpm's own built-in commands, so a project script with either name never runs: `pnpm setup` changes the person's shell settings instead, and `pnpm doctor` checks pnpm itself. What should the two commands be called?
+**Why it matters:** "One command to run the app" must not do something else when typed as written.
+**Options:** A `pnpm app:setup` and `pnpm app:doctor`, which cannot collide / B keep the names and type `pnpm run setup` and `pnpm run doctor`, with the risk that someone leaves out `run`.
+**Meanwhile:** A. The tests for criteria 1 and 2 of story 1.1 use those names, and every document that names the commands is updated. Renaming later is a one-line change and a search.
+**Settled:** A. `pnpm app:setup` and `pnpm app:doctor`.
+
+### Q24 · NA-13 · 2026-11-19
+**Question:** Story 1.1 passed the 900 hand-written lines of Q1 after four of its six parts: 1,123 lines so far (1,097 of code, configuration and tests, 26 of documents). Built and pushed on `story/na-13`: the workspace, the Worker with its stores and demo data, the sign-in screen, and the commands. Not built: the browser tests that prove its four criteria (about 300 lines), and the hot-reload test and the five spike notes (about 140 lines). How should the rest be cut?
+**Why it matters:** The story cannot reach review without its browser tests, and with them it is about 1,400 lines, or about 1,550 with everything.
+**Options:** A one ticket: NA-13 gets both remaining parts and is reviewed commit by commit at about 1,550 lines / B NA-13 gets only the browser tests and their two commands and goes to review at about 1,400 lines, and a new small story takes the hot-reload test and the spike notes / C you cut it differently.
+**Meanwhile:** The builder stopped, as Q1 says, with nothing half-built, and recommended B. The orchestrator then chose A, trimmed, so that the build does not wait: a new story is the product owner's to add, and every later story stands on this one. NA-13 stays one ticket. It gets the browser tests and the spike notes, which are documents. The permanent hot-reload test is dropped: hot reload is a convenience of the tool, not behaviour of the app, and a test that edits source files in a fresh clone would slow every later round. It is proven once by hand, and the spike note says exactly how. The story goes to review at about 1,400 lines, read commit by commit. If you prefer B, say so and the notes move to a story you add.
+**Settled:** A, trimmed, as described. Story 1.1 is In Acceptance.
+
+### Q25 · NA-13, NA-14 · 2026-11-19
+**Question:** The design guide gives a field a grey border (`--line`, `#E5E7EA`) on a white card. That is 1.2 to 1. WCAG 2.2 AA, which the same guide calls the floor, asks 3 to 1 for the edge that shows where a field is. Which wins?
+**Why it matters:** The sign-in screen has the first field. Story 1.2 builds the field everyone else uses.
+**Options:** A keep the grey border, since the label above and the field's size also show where it is / B a darker border for fields, as a new token.
+**Meanwhile:** B, chosen by the orchestrator. Accessibility is a must-have for every story (NF3), and decision G4 already puts contrast above the look of the references. Fields get a new token, `--line-strong` (`#878D9A`, 3.3 to 1 on white and 3.2 to 1 on the canvas). Cards, dividers and quiet fills keep `--line`. `docs/DESIGN.md` says so in sections 3, 4 and 9. One token to change if you prefer A; you will see the field on the components page in story 1.2.
+**Settled:** B. Accessibility is a requirement of every story (NF3). The field is on the components page for the product owner to see.
+
+### Q26 · NA-13, NA-17 · 2026-11-19
+**Question:** Three demo routes touch chapter data without a membership check. `POST /api/demo/reset` wipes the directory and loads Alpha and Beta again, and reaches both chapters' stores in one request. `GET /api/demo/chapters` lists the chapters from the directory. `GET /api/demo/chapters/:slug/roster` reads one chapter's people. Rule 1 of `CLAUDE.md` says "each chapter on its own" never has an exception, and this is one. Should these routes exist at all in a production build, and how may the preview use them from story 1.5?
+**Why it matters:** The reset deletes every user, chapter and membership in the directory. Where real chapters live, one setting and one token would be all that stands in front of it. And story 1.5 puts the reset on a public address, because the preview's demo data is reset on each deploy.
+**Options:** A the routes stay in the one Worker for every environment and are guarded when a request arrives: the environment must be on a list (`local` today, `preview` from story 1.5) and the caller must send the seed token. Production carries the code and answers 404 / B the routes are left out of the production build, so the code that walks over chapters does not exist where real chapters are. Local and preview builds keep them, guarded as in A. This costs a build switch and a check that the production bundle does not contain them / C no such routes anywhere. Not possible today: a chapter's store can only be reached from inside the Worker, so demo data cannot be loaded from outside it.
+**Meanwhile:** A, for `local` only. The guard: 404 unless `ENVIRONMENT` is `local` and a seed token is set, 401 unless the caller sends that token. Worker tests prove this for all three routes (`apps/worker/src/demo/demo.test.ts`). The roster read reaches one chapter per request, and a test counts the stores it reaches, so the reset is the only code that reaches more than one. `docs/ARCHITECTURE.md`, section 4, names the exception and its conditions. Rule 1 of `CLAUDE.md` is unchanged, because its wording is yours. I would choose B before any real chapter exists (Epic 12): then the rule has no exception in production. The routes are one module mounted in one line, so moving from A to B is small. Story 1.5 has to decide four things: whether `preview` joins the list of A or gets the build switch of B; how the seed token becomes a real secret, set in Cloudflare and never in the repository, since the preview's address is public; whether the preview needs the two read routes at all, or only the reset; and how it is proven that production answers 404 or does not contain the routes. The demo sign-in helper of story 1.3 exists "only in local and preview builds" too, and should get the same answer. Two more points for story 1.5, from the second review: `apps/worker/wrangler.jsonc` says `ENVIRONMENT` is `local` at the top level, which is what a deploy without an environment would ship, so once any deploy target exists `local` must come from somewhere a deploy cannot carry, with a test; and a Playwright trace kept on failure records the seed token the spec sends, which matters once CI uploads traces and the preview has a real token.
+**Settled:** B, together with Q29: the demo routes are left out of the production build, so in production rule 1 has no exception. Local and preview builds keep them, guarded by the environment and the seed token. Story 1.3 built the switch for the Worker too. Story 1.5 settles the four points and the two notes above.
+**Story 1.5 settled them so** (`docs/ARCHITECTURE.md`, sections 4 and 11): `preview` joins the list of environments for the reset and the demo sign-in, and only for those. The seed token of the preview is made by each deploy, 32 random bytes, handed to Cloudflare as a secret with the build and kept nowhere else; a token shorter than 32 characters opens nothing. The preview has neither of the two routes that read. The demo sign-in asks for no token and answers only the app's own page, which is open question Q32. That a production build has none of it is proven by `pnpm check`, which also proves the opposite on a build for the preview. `local` is said by the dev server and the tests alone, so no deploy can carry it. Specs no longer send the seed token to sign in, so a trace does not hold it; the preview's token is never on a machine after its deploy.
+
+### Q27 · NA-14 · 2026-11-19
+**Question:** The design guide says the dark partner of each brand colour is for text on its light tint. For yellow that does not hold: the dark yellow (`#EC8200`) reaches 2.7 to 1 on white and 2.4 to 1 on the light yellow. WCAG asks 4.5 to 1 for text and 3 to 1 for large text. The other four dark partners reach 5.9 to 1 or more. What should yellow text be?
+**Why it matters:** Events are yellow in the guide (the events orb). The first screen that wants a yellow word or a yellow figure on a light background has no colour that can be read.
+**Options:** A yellow is never text on a light background: it is a fill with black text on it (black on yellow is 13 to 1) / B a darker yellow for text, as a new token, for example `#8F4F00`, which reaches 5.6 to 1 on the tint / C ask the brand team for one.
+**Meanwhile:** A. The token keeps the brand's value, the guide says in sections 3 and 8 that it is not for text on light, and the big numbers have no yellow tone. The components page shows the swatch.
+**Settled:** A. Yellow is a fill with black text on it, never text on a light background. Asking the brand team for a text yellow stays open to the product owner.
+
+### Q28 · NA-14 · 2026-11-19
+**Question:** Three things in the look were added to make every state of a control visible and readable. They are small, and they are yours to judge on the components page. (1) Secondary buttons and chips get the darker border of fields (`--line-strong`), where the guide says "a grey border" and "a white pill": on a white card the brand grey is 1.2 to 1 and a white pill has no edge at all. This extends the choice of Q25. (2) One new grey, `--ink-hover` (`#2A2D33`), for a black button or a selected chip under the pointer: black has nowhere darker to go. (3) Undo in a toast is written in the brand green on black (11 to 1), and the toast has a thin white line around it so that it keeps its shape over a black button. Do you want them?
+**Why it matters:** Every later screen is built from these components, so the borders and the hover colour will be everywhere.
+**Options:** A keep all three / B the brand grey for the borders of buttons and chips, as Q25's option A would also do for fields, accepting 1.2 to 1 / C other values, which are one token each.
+**Meanwhile:** A. `docs/DESIGN.md`, sections 3, 4, 8 and 9, says so. Each is one line in `apps/web/src/styles.css` or one class in a component.
+**Settled:** A. All three are on the components page for the product owner to see.
+
+### Q29 · NA-14, NA-17 · 2026-11-19
+**Question:** The components page must not be reachable in production. It is now left out when the web app is built, by a switch that is on only for the local app and for a build whose environment is named `preview`. Should the demo routes and the demo sign-in helper of Q26 follow the same switch?
+**Why it matters:** Q26 asks whether code meant for local and preview should exist in a production build at all. For the web app there is now one way to leave such code out, with a check that proves it. Two ways of doing the same thing would be a fault.
+**Options:** A yes: one switch, one meaning ("local and preview only"), used by the web app and, in story 1.5, by the Worker's demo module / B no: the Worker keeps guarding when a request arrives, as today.
+**Meanwhile:** The switch covers the components page only (`scripts/lib/build-switches.mjs`, `docs/ARCHITECTURE.md`, section 11). It fails closed: a build that names no environment, or any environment but `preview`, has no page, and `pnpm check` proves that for the plain build. Story 1.5 must name its environment `preview` or change the switch, and decide A or B together with Q26.
+**Settled:** A. One switch with one meaning, "local and preview only", for the web app and, since story 1.3, for the demo module of the Worker.
+
+### Q30 · NA-14 · 2026-11-19
+**Question:** When Roobert's licence is settled, a person puts one file in the repository's folder on the machine that builds the app: `brand/nucleate/fonts/Roobert-Regular.woff2`. The app then carries it. Two things could not be settled without the real file: whether the name and format are the ones Displaay delivers, and how text should behave while the font is still arriving.
+**Why it matters:** While the font loads, text is shown in Arial and then changes to Roobert, which keeps it readable at once but can move lines a little. The other way, text stays invisible until the font is there. Which is better depends on how different Roobert's widths are from Arial's, and on the budget for layout shift (under 0.05).
+**Options:** A as built: Arial first, then Roobert / B hold the text back for the font, up to three seconds / C decide with the real file, by measuring.
+**Meanwhile:** A, which is one word in `apps/web/src/brand-font.ts`. The test for the font criterion uses an openly licensed font under Roobert's file name in a clone that is thrown away, so it proves the mechanism and not how Roobert itself looks. Note that the preview and production builds are made by the session or by CI, so the file also has to reach those machines without entering the repository: that is for story 1.5 and the licence to settle.
+**Settled:** A for now. When the real file is there, the choice is made again by measuring how far lines move.
+
+### Q36 · NA-18 · 2026-11-21
+**Question:** The plan said the connector's OAuth library keeps its records in Cloudflare KV, and that every tool call also checks the chapter store because KV may take a minute to forget (decision S10). The builder kept them in the directory database instead. Do you agree?
+**Why it matters:** The directory is stored in the EU and KV cannot promise that. In the directory a withdrawn approval is gone for the very next request. KV would also have needed a namespace created in your Cloudflare account and one more permission on the token GitHub holds, before the preview could deploy again. The price: the library was written for KV, and is handed the four calls it makes on its store over a table of ours, so each upgrade of the library must be read for a new call.
+**Options:** A keep it in the directory / B move to KV as planned: you add the permission "Workers KV Storage: Edit" to GitHub's token, a namespace is created, and the second check in the chapter store is built.
+**Meanwhile:** A, as decision S20. Moving to B is one line where the library is handed its store, the binding and the check; approvals given until then would have to be given again.
+**Settled:** A, on 21 November 2026. The records stay in the directory, in the EU. The security review of story 1.6 read the adapter and found expiry, prefix and deletion right; what it asks for (an index, a listing by range, a withdrawal that cannot be undone) is asked of either store.
+
+### Q38 · NA-18 · 2026-11-21
+**Question:** A deploy of the preview loads the demo data afresh and signs everybody out. It does not disconnect Claude: an approval that a demo person gave stays good until it runs out, thirty days after it was given. Should a deploy end those too?
+**Why it matters:** If it did, you would have to remove the connector in Claude and add it again after every deploy, because Claude's registration would be gone with it. As it is, somebody who went in as a demo person and approved keeps reading that demo person's name and chapter across deploys. That is demo data, and the demo page gives it to anyone in any case (question Q32).
+**Options:** A leave connections alone on a deploy / B a deploy ends the approvals and keeps the registrations, so Claude asks you to connect again but need not be set up again.
+**Meanwhile:** A. B is a few lines in the reset of the demo data.
+**Settled:** A for now, on 21 November 2026. A deploy leaves connections alone, so the product owner need not connect Claude again after each one. The security review adds: everyone who goes in as the same demo person shares that person's approvals. If Q32 is answered by closing the demo door, the connector's records are cleared then.
+
+### Q39 · NA-18 · 2026-11-21
+**Question:** When an app on your own computer asks to connect (Claude Code is one), the consent screen says "Its access is sent to an app on this device." It does not show the address behind those words, `localhost` or `127.0.0.1`. The MCP specification says a server "MUST clearly display the redirect URI hostname". Should the screen show the address as well?
+**Why it matters:** The rule exists so that a person can see where their access goes. For Claude the screen shows it: "Claude, at claude.ai". For a computer's own address the words say what the address means, and the address itself tells most members nothing; the first review asked for no address a member will not know. A reader who holds the screen to the letter of the specification will find the hostname missing in this one case.
+**Options:** A as built: the words alone / B the words, with the address after them in the softer grey, for those who know it.
+**Meanwhile:** A. B is one sentence in the text catalogue and one field the route hands the screen again. To be settled before Epic 11 builds on the connector.
+**Settled:** A, on 21 November 2026: the words alone. The design reviewer of the second review found them right for a member: an address such as 127.0.0.1 with a port cannot tell one local app from another. For Claude the screen shows the host, claude.ai. The specification's sentence is noted in the spike note; if a later reading of it or a review by Anthropic asks for the address, option B is one sentence and one field.
+
+### Q40 · `docs/DESIGN.md` · 2026-11-21
+**Question:** The design guide called the brand's typeface for large numbers "Autonoma". The product owner's Branding Wiki calls it "Automa". Which is it?
+**Why it matters:** It is the name somebody will ask HQ for, and the name of the font a later story sets the big figures in (Epic 8).
+**Options:** A Automa, as the wiki says / B Autonoma, as the guide said.
+**Meanwhile:** A.
+**Settled:** A, on 21 November 2026. The guide follows the wiki: `docs/DESIGN.md`, sections 2 and 10, say Automa. The product owner was told, and can say if the wiki is the one that is wrong.
+
+### Q41 · the logotype from the brand's vector files · 2026-11-21
+**Question:** The brand's vector file keeps one unit of its own space around the logotype's outline, and is 870 by 122. The PNG used until now was cut to the outline, and was 727 by 101. Drawn 32 pixels high, the vector's box is 228.2 pixels wide where the PNG's was 230.3, and its letters are 31.5 pixels high where they were 32. Is the box of the file the logotype's size, or its outline?
+**Why it matters:** The goal of the change was that nothing about the logotype's size moves. Its height, its place and its clear space did not; its width moved by two pixels and its letters by half a pixel. On the title card of a video, 44 pixels high, it is 313.8 wide where it was 316.7.
+**Options:** A the file's box is the logotype: 32 pixels high (44 on a title card), as the design guide and the tests say / B draw the file 32.5 high so that the letters are 32, and change the guide and three tests to that.
+**Meanwhile:** A. The file is used as it is and the clear space is measured from its box, so it is never less than the brand asks. B is one size in three places.
+**Settled:** A, on 21 November 2026. The file's own box is the measure: 32 pixels high, and 44 on a title card. The guide says to use the file as it is, the clear space measured from the box is never less than the brand asks, and the half pixel cannot be seen. `docs/DESIGN.md`, section 4, says that the letters are 31.5 high at 32.
+
+### Q42 · NA-17, the pass before the gate of Epic 1 · 2026-11-21
+**Question:** The gallery test now holds in full every published story the board has In Acceptance or Done, as the fifth review of story 1.5 asked. Story 1.5 is itself In Acceptance with criteria 4 and 5 not passed, by answer A14. Taken to the letter, the new rule would turn `pnpm e2e` red on every commit until Epic 1 is merged and the two are recorded again. May the test excuse those two criteria by name?
+**Why it matters:** Without the excuse the check every pull request must pass fails for something the product owner decided. With it, one line of the spec names a story and two criteria, which is what the review wanted to be rid of for the first four stories.
+**Options:** A excuse criteria 4 and 5 of NA-17, named in the spec with the answer that allows it, until the board says they passed / B hold only stories that are Done in full, and those In Acceptance as far as the board says.
+**Meanwhile:** A (`notProvenBeforeTheMerge` in `e2e/na-17.spec.ts`). A story that waits for acceptance is still held in full, this one in its first three criteria. Once criteria 4 and 5 are recorded as passed after the merge, the line excuses nothing and can be removed; removing it is one line and one case of the test beside it.
+**Settled:** A, on 21 November 2026. The excuse names what answer A14 already decided, and it ends by itself: once criteria 4 and 5 of story 1.5 are recorded as passed after the merge of Epic 1, the session that records them removes the line.
+
+### Q43 · the evidence films, the pass before the gate of Epic 1 · 2026-11-21
+**Question:** The gate's design pass asked that a caption never lie over the logotype. One fast run measured every caption of every film where the film rests: 64 lie over a logotype. Eleven cut it in part, as in the film of story 1.5's first criterion. The other 53 cover it whole, on pages whose logotype is at the very top: the demo page, the gallery, the components page, the consent screen on a phone. Is a logotype that is wholly under a caption a fault too?
+**Why it matters:** A logotype cut by a strip is a logotype drawn wrong. One that is under the strip whole is not shown at all, like anything else under a strip. Moving those 53 captions to the bottom would lay them over what the film proves on several screens: the two answers of the consent screen, a toast, the lower half of the list of demo people.
+**Options:** A a caption may not cut a logotype; one that covers it whole only hides it / B no caption lies over a logotype at all: those films get their captions along the bottom, and the tests whose proof is at the bottom get fewer words or another window.
+**Meanwhile:** A. A recording fails where a caption cuts a logotype (`expectNoCaptionCutsTheLogotype` in `e2e/support/evidence.ts`), and the eleven are fixed. B is one condition less in `cuts` (`e2e/support/film.ts`) and then about fifty captions to move, each with a look at what the bottom of its screen holds.
+**Settled:** A, on 21 November 2026. A logotype cut by a caption is drawn wrong and a recording now fails on it; one that is under the caption whole is simply not in that frame, and moving those captions would cover what the films prove. The product owner is asked at the gate whether the films read well enough on a phone, and can reopen this with that.

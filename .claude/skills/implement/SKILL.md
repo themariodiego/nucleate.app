@@ -24,7 +24,7 @@ Tell each one the run is **unattended**. What a stage hands over is on the board
 ## Step 0: preflight (once per run)
 1. Check that `implement-story`, `review-pr` and `qa-evidence` exist and can be run, and that the `builder`, `code-reviewer`, `design-reviewer` and `qa` subagents are listed. If one is missing, stop and say which.
 2. Run the backlog check in `reference/handoff-check.md`. A **failure** stops the run: list every failure and change nothing. **Warnings** are listed and the run goes on.
-3. `pnpm doctor` passes and the local app starts. From Epic 1 story 1.1 onward this is a hard requirement; before it exists, say so and go on.
+3. `pnpm app:doctor` passes and the local app starts. From Epic 1 story 1.1 onward this is a hard requirement; before it exists, say so and go on.
 4. Read `docs/STATE.md` and `docs/handoff/questions.md`. If the product owner answered a question or sent a story back, that comes first.
 
 ## Step 1: pick the stories
@@ -35,8 +35,9 @@ Tell each one the run is **unattended**. What a stage hands over is on the board
 Epics run in order. Do not start an epic while **two** earlier epics are still waiting for acceptance: stop and tell the product owner what is waiting for them.
 
 ## Step 2: branches
-- The epic branch is `epic/<n>-<short-name>`, created from the newest epic branch that is accepted or waiting for acceptance (or from `main` for Epic 1).
+- The epic branch is `epic/<n>-<the epic's title in small letters and dashes>`, exactly as the epic's heading links in `docs/epics/` (Epic 1 Foundations is `epic/1-foundations`). The acceptance workflow accepts from that one name only, and a test turns the checks red for an epic branch of any other name (`docs/tracker/README.md`, "Acceptance from GitHub"). It is created from the newest epic branch that is accepted or waiting for acceptance (or from `main` for Epic 1).
 - Each story gets `story/<key>` from the tip of its epic branch. When a story reaches In Acceptance, merge its branch into the epic branch with a merge commit and push the epic branch.
+- In a cloud session (`docs/ORCHESTRATION.md`, section 11): push the story branch with the board files after every stage, not only at the end, and open the epic's pull request as a draft when the epic branch is first pushed. Watch that pull request.
 - Nothing is ever pushed to `main`, and you never merge a pull request. A hook refuses both.
 
 ## Step 3: run each story
@@ -46,6 +47,7 @@ builder: /implement-story <KEY>   → In Review    (or stopped: leave it, report
 you:     /review-pr <KEY>         → In QA        (or back to In Progress: a send-back)
 qa:      /qa-evidence <KEY>       → In Acceptance (or back to In Progress: a send-back)
 ```
+- **Evidence before the gallery exists:** when QA passes a story and `pnpm evidence:publish` is not there yet, send the product owner that story's videos as MP4. They are not in git and do not outlive the machine.
 - **Send-back:** when review or QA sends a story back to In Progress, run the builder again. It reads the latest comments as its to-do list. Then run review and QA again. Allow **2 send-back cycles** per story. After that, leave the story In Progress, comment `Needs a person`, add it to `docs/STATE.md` under "Needs a human", and move on.
 - Check the board after each stage: the next stage runs only if the ticket is in the column it expects. Exit code 9 from the board means a person moved it: leave it and report.
 - Stories build on each other. Never start the next one while the current one is mid-stage.
