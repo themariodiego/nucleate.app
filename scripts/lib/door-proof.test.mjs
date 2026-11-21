@@ -3,6 +3,7 @@ import { doorOpened, doorOpenedIn, proveTheDoorOpens, resetAndLook } from './doo
 
 const origin = 'https://preview.example';
 const code = 'k7mq-x2vd-9hpn';
+const seedToken = 'the-seed-token-of-this-deploy';
 const chapter = (/** @type {string} */ name, /** @type {string} */ family) => ({
   slug: name.toLowerCase(),
   name,
@@ -22,7 +23,7 @@ function standIn({ fault } = {}) {
   const proof = '__Host-demo-door=proof-of-this-deploy';
   const session = '__Host-session=session-of-this-deploy';
   const sessions = new Set();
-  /** @type {{ path: string, method: string, origin: string | null, cookie: string | null, body: string | null }[]} */
+  /** @type {{ path: string, method: string, origin: string | null, cookie: string | null, body: string | null, token: string | null }[]} */
   const asked = [];
   const people = [chapter('Alpha', 'Example'), chapter('Beta', 'Sample')];
   if (fault === 'an eleventh person') {
@@ -36,7 +37,13 @@ function standIn({ fault } = {}) {
     });
   // The version before, whose door was open to everybody, may answer the first requests.
   let before = fault === 'the version before answers twice' ? 2 : 0;
-  const openToAll = () => fault === 'the door is open to everybody' || before-- > 0;
+  // Or the version before, with another code, refuses this deploy's code at first.
+  let refusals = fault === 'the version before refuses the code twice' ? 2 : 0;
+  let taken = false;
+  const openToAll = () =>
+    fault === 'the door is open to everybody' ||
+    (taken && fault === 'the door opens to everybody once the code is taken') ||
+    before-- > 0;
   /** @type {typeof fetch} */
   const fetchIt = (input, init = {}) => {
     const headers = new Headers(init.headers);
@@ -44,18 +51,22 @@ function standIn({ fault } = {}) {
     const method = init.method ?? 'GET';
     const cookie = headers.get('Cookie');
     const body = typeof init.body === 'string' ? init.body : null;
-    asked.push({ path, method, origin: headers.get('Origin'), cookie, body });
+    const token = headers.get('Authorization');
+    asked.push({ path, method, origin: headers.get('Origin'), cookie, body, token });
+    const reset = () => answer(token === `Bearer ${seedToken}` ? 204 : 401);
     const route = `${method} ${path}`;
     const fromOwnPage = headers.get('Origin') === origin;
     const signedIn = cookie !== null && sessions.has(cookie);
     /** @type {Record<string, () => Response>} */
     const routes = {
-      'POST /api/demo/reset': () => answer(204),
-      'POST /api/demo/reset?connector=forget': () => answer(204),
-      'POST /api/demo/code': () =>
-        fromOwnPage && body === JSON.stringify(code) && fault !== 'the code is refused'
-          ? answer(204, undefined, fault === 'no proof is handed over' ? undefined : proof)
-          : answer(fromOwnPage ? 401 : 403),
+      'POST /api/demo/reset': reset,
+      'POST /api/demo/reset?connector=forget': reset,
+      'POST /api/demo/code': () => {
+        const right = fromOwnPage && body === JSON.stringify(code) && refusals-- <= 0;
+        if (!right || fault === 'the code is refused') return answer(fromOwnPage ? 401 : 403);
+        taken = true;
+        return answer(204, undefined, fault === 'no proof is handed over' ? undefined : proof);
+      },
       'GET /api/demo/people': () =>
         cookie === proof || openToAll() ? answer(200, people) : answer(401),
       'POST /api/demo/session/alpha.lead': () => {
@@ -103,6 +114,7 @@ test('the deploy goes in with the code: the ten demo people and nobody else, a s
     'POST /api/demo/session/somebody.real',
     'DELETE /api/session',
     'GET /api/session',
+    'GET /api/demo/people',
   ]);
   // Asked as the preview's own page asks, and it leaves nobody signed in.
   for (const { origin: from } of preview.asked) expect(from).toBe(origin);
@@ -115,8 +127,10 @@ test('the code is sent to the door’s own route and is in nothing else: no addr
   const said = await proveTheDoorOpens(preview.fetch, origin, code);
 
   // First it asks as a stranger does, with no cookie, and must be told nobody's name.
+  // And once more at the end, so that the newest version's answer to a stranger is the last word.
   const [asAStranger, typed, ...others] = preview.asked;
   expect(asAStranger).toMatchObject({ path: '/api/demo/people', cookie: null });
+  expect(preview.asked.at(-1)).toEqual(asAStranger);
   expect(typed).toMatchObject({ path: '/api/demo/code', body: JSON.stringify(code) });
   const rest = [asAStranger, ...others];
   expect(JSON.stringify(rest)).not.toContain(code);
@@ -136,9 +150,26 @@ test('the look asks again while the version before still answers, as the reset b
   expect(waited).toBe(2);
 });
 
+test('the look types the code again while the version before, which has another code, still refuses it', async () => {
+  const preview = standIn({ fault: 'the version before refuses the code twice' });
+  let waited = 0;
+
+  const said = await proveTheDoorOpens(preview.fetch, origin, code, () => {
+    waited += 1;
+    return Promise.resolve();
+  });
+
+  expect(doorOpenedIn(said)).toBe(true);
+  expect(waited).toBe(2);
+});
+
 test.each([
   [
     'the door is open to everybody',
+    'The preview names its demo people to a browser that has not typed the code: GET /api/demo/people answered 200, not 401.',
+  ],
+  [
+    'the door opens to everybody once the code is taken',
     'The preview names its demo people to a browser that has not typed the code: GET /api/demo/people answered 200, not 401.',
   ],
   [
@@ -200,7 +231,7 @@ const tail = (/** @type {object} */ made, /** @type {boolean} */ fresh, onGitHub
     fetch: preview.fetch,
     say: (words) => said.push(words),
     origin,
-    seedToken: 'the-seed-token-of-this-deploy',
+    seedToken,
     door,
     onGitHub,
     wait: () => Promise.resolve(),
@@ -212,7 +243,10 @@ test('after a deploy that kept the code: the reset as it is, the look, and on Gi
   const { preview, said, ended } = tail({}, false);
   await ended;
 
-  expect(preview.asked[0]).toMatchObject({ method: 'POST', path: '/api/demo/reset' });
+  // The seed token goes to the reset, which takes no request without it, and to nothing else.
+  const [reset, ...look] = preview.asked;
+  expect(reset).toMatchObject({ path: '/api/demo/reset', token: `Bearer ${seedToken}` });
+  expect(look.map(({ token }) => token)).toEqual(look.map(() => null));
   expect(said).toEqual([
     'Loading the demo data afresh',
     'Going in through the demo door with its code',

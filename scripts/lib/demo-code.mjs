@@ -40,8 +40,9 @@ function writtenIn(settings) {
  * kept, so that a device types it once and not after every deploy. A new one is made where the
  * preview has none, where what it has is not a code a deploy makes (somebody wrote it by hand, and
  * the door would take none of it), and where its settings cannot be read: whatever goes wrong, the
- * door is not left open. `fresh` says a new one was made. What it replaced is said nowhere and
- * kept nowhere: it was no code of the form, so it never opened anything.
+ * door is not left open. `fresh` says a new one was made. `replaced` is what stood in the code's
+ * place and was none: it never opened anything, but a person typed it, so it is said nowhere and
+ * is blanked from whatever the deploy prints.
  * @param {() => Promise<unknown>} readSettings asks Cloudflare for the preview Worker's settings
  */
 export async function codeForTheDoor(readSettings) {
@@ -59,7 +60,8 @@ export async function codeForTheDoor(readSettings) {
     read.written === undefined
       ? read.why
       : 'the preview’s was not one a deploy makes, and is replaced.';
-  return { code: newDemoCode(), fresh: true, said: `The demo door has a new code: ${why}` };
+  const said = `The demo door has a new code: ${why}`;
+  return { code: newDemoCode(), fresh: true, said, replaced: read.written };
 }
 
 /**
@@ -76,8 +78,12 @@ export const deployOfThePreview = (code, ...more) => [
 
 /**
  * What a command said, with each value that must not be read replaced by its name in brackets.
- * A code and a seed token are letters, digits and hyphens, which nothing writes otherwise.
- * @param {string} said @param {Record<string, string>} values each value under the name to show for it
+ * A code and a seed token are letters, digits and hyphens, which nothing writes otherwise. A
+ * value there is none of is passed over.
+ * @param {string} said @param {Record<string, string | undefined>} values each value under the name to show for it
  */
 export const withoutValues = (said, values) =>
-  Object.entries(values).reduce((text, [name, value]) => text.replaceAll(value, `[${name}]`), said);
+  Object.entries(values).reduce(
+    (text, [name, value]) => (value ? text.replaceAll(value, `[${name}]`) : text),
+    said,
+  );

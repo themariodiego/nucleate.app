@@ -61,6 +61,8 @@ test.each([
       code: door.code,
       fresh: true,
       said: 'The demo door has a new code: the preview’s was not one a deploy makes, and is replaced.',
+      // It opens nothing, but a person typed it: it is kept to be blanked from what is printed.
+      replaced: text,
     });
   },
 );
@@ -85,10 +87,12 @@ test('the code is handed to Wrangler as a variable on its command line, beside w
 });
 
 test('what a deploy prints names a value and never shows one', () => {
-  const said = 'env.DEMO_CODE ("k7mq-x2vd-9hpn")\nenv.SEED_TOKEN 0123abcd, twice: 0123abcd';
+  const said =
+    'env.DEMO_CODE ("k7mq-x2vd-9hpn")\nenv.SEED_TOKEN 0123abcd, twice: 0123abcd\n- a code made by hand';
   const values = { 'the demo door’s code': 'k7mq-x2vd-9hpn', 'the seed token': '0123abcd' };
+  const before = { 'what stood in the code’s place': 'a code made by hand', nothing: undefined };
 
-  expect(withoutValues(said, values)).toBe(
-    'env.DEMO_CODE ("[the demo door’s code]")\nenv.SEED_TOKEN [the seed token], twice: [the seed token]',
+  expect(withoutValues(said, { ...values, ...before })).toBe(
+    'env.DEMO_CODE ("[the demo door’s code]")\nenv.SEED_TOKEN [the seed token], twice: [the seed token]\n- [what stood in the code’s place]',
   );
 });

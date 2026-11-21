@@ -67,11 +67,12 @@ export async function proveTheDoorOpens(fetchIt, origin, code, wait = () => paus
     await wait();
     stranger = await ask('GET', '/api/demo/people');
   }
-  if (!typed) {
-    throw new Error(
-      `The preview names its demo people to a browser that has not typed the code: GET /api/demo/people answered ${stranger.status}, not 401.`,
+  /** @param {number} status what a browser that has not typed the code was answered */
+  const named = (status) =>
+    new Error(
+      `The preview names its demo people to a browser that has not typed the code: GET /api/demo/people answered ${status}, not 401.`,
     );
-  }
+  if (!typed) throw named(stranger.status);
   if (typed.status !== 204 || !typed.cookie) {
     const how = typed.status === 204 ? '204 without a proof' : `${typed.status}, not 204`;
     throw new Error(
@@ -122,6 +123,10 @@ export async function proveTheDoorOpens(fetchIt, origin, code, wait = () => paus
       `The deploy signed out of the preview and its session still answers: GET /api/session answered ${after.status}, not 401.`,
     );
   }
+  // Asked once more as a stranger: the newest version's answer is the last word, whatever the
+  // version before said while the first requests were made again.
+  const atLast = await ask('GET', '/api/demo/people');
+  if (atLast.status !== 401) throw named(atLast.status);
   return `${doorOpened}: the ten demo people and nobody else, a sign-in as a lead of Alpha and out again, and 404 for a name that is not in the demo data.`;
 }
 

@@ -606,8 +606,8 @@ test(
       await page.unroute(people);
       sent.length = 0;
       // Typed as a person may leave it: a capital, a space where a hyphen belongs, and the
-      // letters o and l, which no code holds, for the digits 0 and 1.
-      await field.fill(' K7mq-xOvd 9hpl ');
+      // letters o, i and l, which no code holds, for the digits 0 and 1.
+      await field.fill(' K7mq-xOvd ihpl ');
       await open.click();
       await expect(open).toHaveAttribute('aria-busy', 'true');
       // What was wrong with the try before is not said of this one, and the button has not moved.
@@ -626,11 +626,17 @@ test(
       await expect(page.getByRole('main')).toBeFocused();
       // A second press where the button stood, as a thumb makes it, lands on a person now. It
       // signs nobody in: for a moment after they are drawn, the people take no press.
-      await page.mouse.click((where?.x ?? 0) + 40, (where?.y ?? 0) + 20);
-      await page.mouse.click((where?.x ?? 0) + 40, (where?.y ?? 0) + 20);
+      const point = { x: (where?.x ?? 0) + 40, y: (where?.y ?? 0) + 20 };
+      const under = await page.evaluate(
+        ({ x, y }) => document.elementFromPoint(x, y)?.closest('button')?.textContent,
+        point,
+      );
+      expect(under, 'a person’s button is where the form’s button stood').toMatch(/Example|Sample/);
+      await page.mouse.click(point.x, point.y);
+      await page.mouse.click(point.x, point.y);
       await expect(page).toHaveURL('/demo');
       expect(signIns).toEqual([]);
-      expect(sent).toEqual(['k7mq-x0vd-9hp1']);
+      expect(sent).toEqual(['k7mq-x0vd-1hp1']);
       await expect(page.getByRole('link', { name: 'Back to sign-in' })).toBeVisible();
       expect(await misfits(page)).toEqual([]);
     });
@@ -664,6 +670,38 @@ test(
     });
   },
 );
+
+test('The demo page opens in a browser that keeps nothing for it: the form’s room, then the people', async ({
+  page,
+}) => {
+  // Some browsers refuse a page its storage. The page then cannot know that it last showed the
+  // people, and must not fail for it.
+  const faults: string[] = [];
+  page.on('pageerror', (fault) => faults.push(fault.message));
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', {
+      get: () => {
+        throw new DOMException('Storage is refused.', 'SecurityError');
+      },
+    });
+  });
+  const card = page.getByRole('main').locator('> :last-child');
+  let arrive: (() => void) | undefined;
+  await page.route('**/api/demo/people', async (route) => {
+    await new Promise<void>((resolve) => (arrive = resolve));
+    await route.continue();
+  });
+
+  await page.goto('/demo');
+  await expect(page.getByRole('main')).toHaveAttribute('aria-busy', 'true');
+  const waiting = (await card.boundingBox())?.height ?? 0;
+  arrive?.();
+  await expect(page.getByRole('heading', { name: 'Alpha' })).toBeVisible();
+
+  // The empty card was the form's, which is the shorter one, and nothing threw on the way.
+  expect(waiting).toBeLessThan(((await card.boundingBox())?.height ?? 0) / 2);
+  expect(faults).toEqual([]);
+});
 
 /**
  * How wide a sentence of the page would be drawn in full, against the room its own box gives it. A

@@ -82,7 +82,11 @@ try {
   );
   say(door.said);
   // What must never be read in anything this command prints, each under the name shown for it.
-  const unread = { 'the seed token': seedToken, 'the demo door’s code': door.code };
+  const unread = {
+    'the seed token': seedToken,
+    'the demo door’s code': door.code,
+    'what stood in the code’s place': door.replaced,
+  };
   // The build copies the local settings beside the Worker, for a local run of the build. They are
   // not sent, and they are not left lying in what is.
   rmSync(new URL('nucleate_app/.dev.vars', buildFolder), { force: true });
@@ -108,8 +112,8 @@ try {
   });
   // Wrangler names a secret, and a variable from its command line, without its value. It can
   // print the preview's settings as they stood, plain variables with their values, where they
-  // were changed in the dashboard: so both values are blanked. What stood in a code's place and
-  // was none is not: it never opened anything, and the door takes no code but a deploy's own.
+  // were changed in the dashboard: so every value is blanked, and with them what stood in the
+  // code's place and was none. That opens nothing, but a person typed it.
   say(withoutValues(deployed.output, unread).trim());
   if (!deployed.ok) throw new Stopped('The deploy failed. What Wrangler said is above.');
 
