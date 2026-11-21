@@ -5,8 +5,8 @@ The orchestrator keeps this page true. It is the first thing a new session reads
 **Updated:** 2026-11-21 by the orchestrator
 **Phase:** 1, Epic 1. Phase 0 is done: the plan is `docs/PLAN.md` and the product owner said go.
 **Current epic:** 1 Foundations, on `epic/1-foundations`
-**Current stories:** NA-17 (story 1.5) is In QA after its fifth review, of one change to the test of criterion 2 (answer A16): it now asks of a story's gallery page exactly what the board says is published. The Cloudflare script is fixed and proven (A15). The preview is live at https://dk.nucleate.app. Criteria 4 and 5 stand as answer A14 says. Then NA-18 (story 1.6), which needs the preview
-**Waiting for acceptance:** NA-13, NA-14, NA-15 and NA-16 (stories 1.1 to 1.4), merged into `epic/1-foundations`, whose checks are green. Their videos went to the product owner as MP4 and are in the gallery. They are accepted with the epic's pull request, [themariodiego/nucleate.app#1](https://github.com/themariodiego/nucleate.app/pull/1)
+**Current stories:** NA-18 (story 1.6, connect Claude to a first tool) is next, on `story/na-18` from the epic branch. It needs the preview, which is live at https://dk.nucleate.app, and one step by the product owner: adding the preview connector in Claude
+**Waiting for acceptance:** NA-13 to NA-17 (stories 1.1 to 1.5), merged into `epic/1-foundations`. Their videos are in the gallery, https://nucleate-app-evidence.pages.dev, and went to the product owner as MP4. Story 1.5 waits with criteria 4 and 5 named as not proven before the merge (answer A14): their videos show the steps on a demo board and end with "Only a rehearsal has run". They are accepted with the epic's pull request, [themariodiego/nucleate.app#1](https://github.com/themariodiego/nucleate.app/pull/1)
 
 ## Needs a human
 
@@ -41,6 +41,7 @@ One line per story or event, newest first: date, key, what happened, rounds, sen
 
 | Date | Key | What happened | Rounds | Send-backs |
 | --- | --- | --- | --- | --- |
+| 2026-11-21 | NA-17 | QA, third pass, one recording: criteria 1, 2 and 3 pass (the real preview and the real gallery on video, read at a phone's width), 4 and 5 named as not proven before the merge (A14). In Acceptance. Merged into the epic branch, videos published and sent | 14 in all | 4 in all, two of them on rounds the product owner allowed |
 | 2026-11-21 | NA-17 | Fix by a fresh builder: the test of criterion 2 asks of a story's gallery page what the board says is published, and a new test holds that it refuses a wrong page. Fifth review, code only: approved. Every check green (342 unit tests, 48 of 48 in the browser). In QA | 2 | 4 |
 | 2026-11-21 | Product owner | Answer A16: one more round, on the test of criterion 2 | | |
 | 2026-11-21 | NA-17 | QA, second pass, one recording: criterion 1 passes on the real preview, criterion 3 passes, 4 and 5 stand as A14 says. Criterion 2 fails: its test demands a passed video for every criterion of this story's own gallery page. Returned: needs a person. Asked the product owner | | 4 |
