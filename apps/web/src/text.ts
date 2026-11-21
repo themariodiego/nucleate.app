@@ -22,10 +22,9 @@ export const text = {
   },
   // A role as it stands in a sentence about one person.
   role: { lead: 'a lead', coordinator: 'a coordinator', member: 'a member' },
-  // Where an app such as Claude sends a person to approve its access. The heading is the product's
-  // own words and nothing else. The name an app gives itself is checked by nobody, so it is shown
-  // as the app's own claim: after these words, alone in a tag, and nothing of the screen after it.
-  // No quotation mark and no full stop here: a name could imitate either, and go on in our voice.
+  // Where an app such as Claude sends a person to approve its access. Every word of that screen is
+  // here and is the product's own: it says only what is checked. The name an app gives itself is
+  // checked by nobody, so the screen has no words for one (docs/DESIGN.md, section 5).
   connector: {
     title: 'An app asks to see who you are',
     willSee: 'It will be able to see',
