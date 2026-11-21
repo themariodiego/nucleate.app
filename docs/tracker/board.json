@@ -1295,12 +1295,12 @@
       "story": "1.6",
       "title": "Connect Claude to a first tool",
       "parent": "NA-1",
-      "status": "In Review",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-1-stories.md#story-16-connect-claude-to-a-first-tool",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-21T13:51",
-      "updates": 18,
+      "updated": "2026-11-21T14:20",
+      "updates": 19,
       "comments": [
         {
           "at": "2026-11-21T08:45",
@@ -1409,6 +1409,12 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-21T14:20",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Fourth review: approved, no must-fix (docs/reviews/na-18-review.md, \"Fourth review\"). The consent screen shows no name and is told nothing a client says of itself; every client gives the same screen, byte for byte. Checked by the orchestrator on a01c15d: typecheck, lint, 379 unit tests, the whole-product check and the browser suite (63 of 63) pass, and the two new tests fail when the name is put back.\n\nBefore QA records: the story is merged into the epic branch so that the connector is deployed, the product owner adds it in Claude, and a builder writes the note's section \"What the product owner saw in Claude\" (criterion 4), taking with it the review's four should-fix items: two sentences that say \"nothing\" where it is \"nothing but the address the browser is sent on to\", one test with a device address that has words in it, and the access line at the body size."
         }
       ]
     },

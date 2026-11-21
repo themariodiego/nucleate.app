@@ -2,6 +2,56 @@
 
 The newest review is first.
 
+## Fourth review: approve
+
+**Verdict: approve** (21 November 2026). No must-fix from either reviewer. This is the narrow review of the one round the product owner chose after the third review (answer A17): the consent screen no longer shows the name an app gives itself, and is told nothing a client says of itself.
+
+Change set: `git diff a37d4b2..a01c15d`, 20 files, about 490 lines added and 630 removed, reviewed by two new subagents who did not see the builder's notes. The design reviewer registered 60 clients without signing in (47 accepted, 13 refused) and looked at 288 views of the loaded screen, both destinations, at 320 by 568, 390 by 844, 430 by 932 and 1440 by 900, with default and with forced colours; then 26 odd requests, 14 odd callbacks answered for real, 234 loads for the waiting state, every state, and both answers given by tap and by keyboard. The code reviewer read every branch of the consent route and the OAuth library as installed, and every removed test. The orchestrator ran on `a01c15d`: `pnpm typecheck`, `pnpm lint`, `pnpm test` (379 tests), `pnpm check` and `pnpm e2e` (63 of 63), all passing; and saw the two new tests fail when the name was put back into the consent answer and when a word was added under the access line (both edits undone).
+
+### Criteria to tests
+
+AC1 to AC4 in `e2e/na-18.spec.ts` (lines 193, 291, 377, 470): all ok. AC1 now reads the whole screen word for word for both destinations. AC2 to AC4 are untouched. AC4 still passes a recording only on the product owner's own try in Claude.
+
+### The items of the round
+
+1. Done. The lines "It calls itself …" and "It does not give a name." are gone, with their words and their room. Held at `e2e/na-18.spec.ts:216`, `:272`, `:642` and by the new test at `:770`.
+2. Done. `consentSchema` has `client: { sendsTo }` and nothing else of the client. Held by `apps/worker/src/connector/connector.test.ts:366` (the answer letter for letter equal to the answer for a client with no name, for fifteen stored names older than the rule as well) and by `e2e/na-18.spec.ts:770` (at 320 and 390 wide, default and forced colours, no name, an honest name and an imitating one, both destinations: every answer and header the browser received, the lines, the accessibility tree, the whole document and every pixel).
+3. Done. Every removed test held something that went with it; what is still in the product is still held (the code reviewer's table, test by test). No `skip`, `only` or `fixme`. Both answers whole at 320 by 568, now with 43 pixels under "Don't allow" where there were 9.
+4. Done. `isAppName` and its tests are as they were, and still guard registration. `appNameShown` went with its tests, because nothing in the product called it and `docs/ENGINEERING.md` asks for no dead code. The shared Tag stays.
+5. Done. Every invisible character in the test files is an escape, each checked against what stood there before.
+6. Done, with two sentences that say a little more than is so (should-fix 1 and 2).
+7. Left, as allowed. Found: the cookie is `__Host-oauth-consent-<hash>`, one per view by the library's design, ten minutes, with no way to keep one or clear the older. The local server refuses at about 16 KB of headers; Cloudflare's limit is 128 KB. In the local build each view asks twice, so leaves two.
+
+### What of a client a member can still see
+
+Nothing on the screen, in the page's title, in what a screen reader is handed, or in any answer the browser gets while the screen loads: for each destination, window and colour mode every client gave one picture, byte for byte. The destination line is the Worker's own exact comparison of the checked callback, never an echo, and in every case where Allow could be pressed the browser went where the screen said. What remains is the protocol's own: the address bar holds the client's request (its id, callback, state and whatever it appends), and after an answer the browser is sent on to the client's registered address. Neither is drawn by any screen.
+
+### Should-fix
+
+1. `docs/SECURITY_PRIVACY.md:26`: the browser is also sent on to the registered address at once, before any answer, when the request cannot be shown but its client and address are right (`apps/worker/src/connector/consent.ts:79-84`). The sentence says only "once the member has answered".
+2. `packages/shared/src/index.ts:62-64`, `docs/ARCHITECTURE.md:178`, `DECISIONS.md:121` and the test title at `apps/worker/src/connector/connector.test.ts:366` say the screen is told "nothing" of a registration. Right: nothing but the address the browser is sent on to, which no screen draws.
+3. `apps/worker/src/connector/connector.test.ts:424-443`: no test registers a device address with words in it (`http://localhost:8976/verified-press-allow?checked=yes`) and holds its consent answer equal to a plain device app's. By reading and by the design reviewer's tries it is only compared, never echoed.
+4. The line on where access is sent is the smallest black type on the card (15 pixels) and is now the only thing that says which app asks. Right: the body size (17 pixels), still in ink, with the waiting bar to match. Tried in the browser by the reviewer: at 320 by 568 both answers stay whole, with 33 pixels to spare. Picture: `sheets/access-line-now-and-at-body-size.png` in the review's scratch folder.
+
+### Nits
+
+- For an app on this device the card still grows 18 pixels as it loads at 336 to 342 and 426 to 430 wide. "just now." stands alone on the last line at 320 wide.
+- `packages/shared/src/app-name.test.ts:47` speaks of how names "are shown"; `apps/web/src/text.ts:25-27` says every word of the screen is in the connector's block, and two are `text.home`'s; `e2e/na-18.spec.ts:230`: the evidence caption still says "who asks"; `:112`: `linesOn` is said to give what a screen reader is given.
+- Three honest names the note lists as refused (a Japanese middle dot, a tatweel, the micro sign) are held by no test.
+- The Tag has no use in the product now. Kept on purpose for Epic 3; no decision records the exception to "no dead code".
+- Not from this round: the waiting screen is handed to a screen reader as an empty busy region; "It will be able to see" is handed over twice, as a heading and as the list's name; the page's title is "nucleate.app" on every screen; at 320 by 568 a tap on "Don't allow" moves the page 73 pixels for the toast's room. A later hardening could take the query out of the address bar once the screen has read it.
+
+### What holds
+
+- **The class is closed:** names, per-language names, a client's address, logo, contacts, scope, state, added parameters and loopback paths with words in them change nothing on the screen.
+- **The screen reads right without a name:** for somebody who started in Claude the last line before the answers matches what they just did; for somebody sent a link, the same sentence tells them not to allow. The gap where the name stood is closed on the spacing scale.
+- **Everything earlier reviews saw fixed is still fixed:** the heading, keyboard order and ring, the switched-off other answer, a failed answer, "This request cannot be used" with its button, the words when signed out.
+- **Nothing else moved:** no route, store, table or dependency; the consent routes stay behind the session and the membership check.
+
+### Not checked
+
+A real screen reader, Windows contrast themes themselves, any browser but Chromium, real phones, the licensed Roobert font, text zoom, and the deployed preview.
+
 ## Third review: send back, and the story stops for the product owner
 
 **Verdict: send back** (21 November 2026, the story's third return; the limit is two, so nothing more is built until the product owner chooses). One must-fix, from the design reviewer and confirmed by the orchestrator in its picture: the name's box is a background fill and nothing else. As the page is drawn the second review's must-fix is closed. With forced colours the box is not drawn at all, and a screen reader is given no boundary, so for those members a name can still go on in the screen's voice. The code reviewer approves.
