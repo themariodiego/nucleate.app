@@ -269,6 +269,29 @@ async function expectTheDoorShutToOthers(page: Page, app: string) {
   );
 }
 
+/**
+ * From a page of the preview: without the door's code its door opens for nobody, a demo lead no
+ * more than a name that is not in the demo data (answer A18).
+ */
+async function expectTheDoorShutWithoutTheCode(page: Page, app: string) {
+  const door = `${app}/api/demo/session`;
+  const answers = await page.evaluate(
+    (address) =>
+      Promise.all(
+        ['alpha.lead', 'somebody.real'].map(
+          async (person) => (await fetch(`${address}/${person}`, { method: 'POST' })).status,
+        ),
+      ),
+    door,
+  );
+  expect(answers).toEqual([401, 401]);
+  await caption(
+    page,
+    `POST ${door}/alpha.lead from the preview’s own page, no code: 401`,
+    'bottom',
+  );
+}
+
 test('AC1: the epic’s pull request links to a preview of the app that holds demo data only', async ({
   page,
   request,
@@ -326,29 +349,24 @@ test('AC1: the epic’s pull request links to a preview of the app that holds de
         return undefined;
       },
     ],
+    // Since answer A18 a stranger, which a recording is, goes no further on the preview than this:
+    // the code is in the Cloudflare dashboard and nowhere else. That the page behind the code
+    // offers the demo people alone is shown above, on this commit's app, and by the product
+    // owner's own press on the preview.
     [
-      'It offers the people of the demo data, and nobody else, to try it as',
+      'Its demo page names nobody: it asks for the code first',
       async () => {
         await page.getByRole('link', { name: 'Try it with demo data' }).click();
-        await expectTheDemoPeopleAlone(page, preview);
+        await expect(page).toHaveURL(`${preview}/demo`);
+        await expect(page.getByRole('textbox', { name: 'Code' })).toBeVisible();
+        await expect(page.getByRole('main').getByRole('button')).toHaveCount(1);
         return undefined;
       },
     ],
     [
-      'One press, and the preview is open as a demo lead of Alpha',
+      'Without the code its door opens for nobody, a demo lead included',
       async () => {
-        await page.getByRole('button', { name: 'Asta Example, lead' }).click();
-        await expect(page).toHaveURL(`${preview}/alpha/home`);
-        await expect(
-          page.getByText('You are signed in as Asta Example, a lead of Alpha.'),
-        ).toBeVisible();
-        return undefined;
-      },
-    ],
-    [
-      'Its door opens for nobody who is not in the demo data',
-      async () => {
-        await expectTheDoorShutToOthers(page, preview);
+        await expectTheDoorShutWithoutTheCode(page, preview);
         return undefined;
       },
     ],
@@ -444,6 +462,94 @@ test('The demo page says what went wrong in words that fit it', async ({ page, c
     await expect(page).toHaveURL('/alpha/home');
   });
 });
+
+// On the preview the demo page asks for the door's code first (answer A18). The app on this machine
+// asks for none, so here the page is handed the preview's answers: 401 until the code is right.
+// That the Worker gives those answers, and to whom, is held by apps/worker/src/demo/door-code.test.ts.
+test(
+  'The demo page asks for the code where the door has one, and says what is wrong with a try',
+  { tag: '@phone' },
+  async ({ page, context }) => {
+    const [people, code] = ['**/api/demo/people', '**/api/demo/code'];
+    const field = page.getByRole('textbox', { name: 'Code' });
+    const open = page.getByRole('button', { name: 'Open the preview' });
+    const sent: unknown[] = [];
+    /** From now on a typed code is noted and answered with this status, once `until` is over. */
+    const answerWith = (status: number, until?: Promise<unknown>) =>
+      page.route(code, async (route) => {
+        sent.push(route.request().postDataJSON());
+        await until;
+        await route.fulfill({ status });
+      });
+    await page.route(people, (route) => route.fulfill({ status: 401 }));
+    await answerWith(401);
+
+    await test.step('No code yet: it names nobody and asks for the code', async () => {
+      await page.goto('/demo');
+      await expect(field).toBeVisible();
+      await expect(page.getByRole('main').getByRole('button')).toHaveCount(1);
+      await expect(page.getByRole('link', { name: 'Back to sign-in' })).toHaveAttribute(
+        'href',
+        '/',
+      );
+      await expectNoAccessibilityViolations(page);
+    });
+
+    await test.step('Nothing typed: it says so, and sends nothing', async () => {
+      await open.click();
+      await expect(field).toHaveAccessibleDescription('Enter the code first.');
+      expect(sent).toEqual([]);
+    });
+
+    const refusals = [
+      [401, 'A wrong code', 'That is not the code. Check it and try again.'],
+      [500, 'The server fails', 'The server failed. Try again.'],
+      [0, 'Offline', 'Offline. Connect, then try again.'],
+      [429, 'Too many tries', 'Too many tries. Wait ten minutes, then try again.'],
+    ] as const;
+    for (const [status, what, sentence] of refusals) {
+      await test.step(`${what}: it says what to do, on the field`, async () => {
+        await (status ? answerWith(status) : context.setOffline(true));
+        await field.fill('k7mq-x2vd-9hpm');
+        await field.press('Enter');
+        // In red under the field, read out with it, and the keyboard is back on the field.
+        await expect(field).toHaveAccessibleDescription(sentence);
+        await expect(field).toHaveAttribute('aria-invalid', 'true');
+        await expect(field).toBeFocused();
+        await context.setOffline(false);
+      });
+    }
+
+    await test.step('On the narrowest phone, 320 wide, all of it is in the window', async () => {
+      // With the longest of the sentences under the field.
+      await page.setViewportSize({ width: 320, height: phone.viewport.height });
+      expect(await misfits(page)).toEqual([]);
+      await expectNoAccessibilityViolations(page);
+    });
+
+    await test.step('The right code, sent once: the people of the demo data', async () => {
+      const answer: { arrives?: () => void } = {};
+      await answerWith(204, new Promise<void>((resolve) => (answer.arrives = resolve)));
+      // From here the app on this machine answers, as the preview does for a browser with a proof.
+      await page.unroute(people);
+      sent.length = 0;
+      await field.fill(' k7mq-x2vd-9hpn ');
+      await open.click();
+      await expect(open).toHaveAttribute('aria-busy', 'true');
+      // What was wrong with the try before is not said of this one.
+      await expect(field).toHaveAccessibleDescription('It is kept in the Cloudflare dashboard.');
+      // A press and Enter while the code is on its way send nothing more. The press is forced:
+      // Playwright would wait for a busy button, and a person need not.
+      await open.click({ force: true });
+      await field.press('Enter');
+      answer.arrives?.();
+      await expect(page.getByRole('heading', { name: 'Alpha' })).toBeVisible();
+      expect(sent).toEqual(['k7mq-x2vd-9hpn']);
+      await expect(page.getByRole('link', { name: 'Back to sign-in' })).toBeVisible();
+      expect(await misfits(page)).toEqual([]);
+    });
+  },
+);
 
 /**
  * How wide a sentence of the page would be drawn in full, against the room its own box gives it. A
@@ -589,6 +695,13 @@ test('The preview keeps shut what must be shut, and says so in its headers', asy
         // The door answers the preview's own page only.
         expect((await ask('POST', '/api/demo/session/alpha.lead')).status()).toBe(403);
         expect((await ask('POST', '/api/demo/session/alpha.lead', elsewhere)).status()).toBe(403);
+        // And a caller that says it is that page, as any program can, is asked for the door's
+        // code, and is not told who the demo people are (answer A18).
+        const asItsOwnPage = { Origin: preview };
+        expect((await ask('POST', '/api/demo/session/alpha.lead', asItsOwnPage)).status()).toBe(
+          401,
+        );
+        expect((await ask('GET', '/api/demo/people')).status()).toBe(401);
         expect((await ask('GET', '/api/session')).status()).toBe(401);
         await show(page, preview, answers.join('\n'));
         return undefined;

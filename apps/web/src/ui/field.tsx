@@ -18,7 +18,7 @@ interface FieldProps extends Omit<
   /** One line of help under the input. */
   hint?: string;
   /** A sentence that says what is wrong and what to do. It takes the hint's place. */
-  error?: string;
+  error?: string | undefined;
 }
 
 /** One line of typed text with its label, and its hint or its error under it. */
