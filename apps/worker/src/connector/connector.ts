@@ -99,7 +99,9 @@ function connectorAt(origin: string) {
       if (!addresses.every((one) => typeof one === 'string' && mayBeSentAccess(one))) {
         return { description: 'Access is sent to Claude or to an app on the member’s own device.' };
       }
-      // The name is shown to the member who is asked: in whichever language the client gives it.
+      // No screen shows a client's name today, and no answer to a browser holds one. It is kept,
+      // and so held to the rule in whichever language the client gives it: what is stored stays
+      // fit for the day a screen shows names again.
       const names = Object.entries(clientMetadata).flatMap(([key, name]) =>
         /^client_name(#|$)/.test(key) ? [name] : [],
       );

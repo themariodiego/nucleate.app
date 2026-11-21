@@ -1,10 +1,5 @@
 import { AuthorizationError, type AuthRequest } from '@cloudflare/workers-oauth-provider';
-import {
-  appNameShown,
-  consentDecisionSchema,
-  type Consent,
-  type ConsentAnswer,
-} from '@nucleate/shared';
+import { consentDecisionSchema, type Consent, type ConsentAnswer } from '@nucleate/shared';
 import { Hono, type Context } from 'hono';
 import type { InChapter } from '../api/api';
 import { fromOwnPage } from '../auth/own-page';
@@ -96,12 +91,11 @@ export const consent = new Hono<InChapter>()
     await shownTo(c, handle).keep();
     keepCookies(c, headers);
     const { slug, name } = c.var.chapter;
-    // Where a client gave no name the library puts its id, which is nothing to show a member.
-    const itsOwnName = client.clientName === client.clientId ? undefined : client.clientName;
     return c.json<Consent>({
+      // What is told of the client is what was checked: where its access goes. Nothing it wrote
+      // when it registered is handed to the browser, its name least of all: anybody can register
+      // one, and nobody checks it.
       client: {
-        // A registration may be older than the rules for names: what is shown is cleaned by them.
-        name: appNameShown(itsOwnName),
         // Called Claude's only if it is Claude's own address, exactly. Nothing else gets this far
         // but the member's own device (`mayBeSentAccess`, above).
         sendsTo: client.redirectUri === claudeCallback ? 'claude' : 'this-device',

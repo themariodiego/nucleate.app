@@ -1,14 +1,16 @@
 // The name an app gives itself when it registers with the connector. Anybody can register, without
-// signing in, and nobody checks the name: it is a stranger's words, on the way to the screen where
-// a member grants access. So a name is held to rules when it is registered, and cleaned by the
-// same rules where it is shown, because a registration may be older than the rules.
+// signing in, and nobody checks the name: it is a stranger's words. So no screen shows it, and the
+// Worker hands it to no browser: the consent screen says only what is checked (docs/DESIGN.md,
+// section 5). A name is still held to a rule when it is registered, so that what is stored is fit
+// for the day a screen shows names again (a list of connected apps, Epic 11).
 //
 // A name is letters, the marks that belong to them, digits, plain spaces and a short list of plain
-// punctuation, and it holds at least one letter or digit. Everything else is left out: symbols,
-// pictographs and emoji, every mark that looks like a quotation mark, and whatever is not drawn or
-// changes how other words are drawn. The rule is a list of what a name may hold, because a list of
-// what it may not hold always misses one. It does not have to carry the screen on its own: the
-// screen sets a name in a box of its own, whose edges no character can draw.
+// punctuation, and it holds at least one letter or digit. Everything else is refused: symbols,
+// pictographs and emoji, the quotation marks and the punctuation that looks like them, and whatever
+// is not drawn or changes how other words are drawn. The rule is a list of what a name may hold,
+// because a list of what it may not hold always misses one. It cannot carry a screen on its own
+// all the same: a few letters and marks that it lets through are drawn much like a quotation mark
+// (ᐦ and ꞌ are two), so a screen that shows a name has to mark it as the app's own claim itself.
 
 /** The most characters a name may have. */
 export const longestAppName = 60;
@@ -22,9 +24,6 @@ export const plainPunctuation = '.,-_()/:&+#@';
  * and below the line, and is no script's way of writing.
  */
 export const mostMarksInARow = 5;
-
-/** Line breaks, and every space that is not the plain one. */
-const breaksAndSpaces = /[\p{Z}\t\n\v\f\r\u0085]/gu;
 
 /**
  * A letter of a script people write in. Left out are the modifier letters, which are drawn as
@@ -56,17 +55,10 @@ const strayApostrophe = new RegExp(
   'gu',
 );
 const letterOrDigit = /[\p{L}\p{Nd}]/u;
-/** What a name that was too long ends in, where it is shown. */
-const cutMark = '…';
 
 /** What is of a name in a text, each character where a name may have it. */
 function kept(text: string): string {
   return (text.match(ofAName) ?? []).join('').replace(strayMark, '').replace(strayApostrophe, '');
-}
-
-/** A text as a name on one line: what is of a name, with one plain space wherever there was any space. */
-function onOneLine(text: string): string {
-  return kept(text.replace(breaksAndSpaces, ' ')).replace(/ +/g, ' ').trim();
 }
 
 /**
@@ -77,20 +69,4 @@ export function isAppName(name: string): boolean {
   return (
     Array.from(name).length <= longestAppName && kept(name) === name && letterOrDigit.test(name)
   );
-}
-
-/**
- * A name as a screen may show it: what is not of a name left out, on one line, and cut to the
- * length a name may have. None when the app gave no name, or one with nothing in it to read.
- * A name passes through here more than once, on its way out of the Worker and into the screen,
- * so what comes out goes in again unchanged: the mark of a cut is kept where a name ends in it.
- */
-export function appNameShown(name: string | undefined): string | undefined {
-  const given = name ?? '';
-  const whole = onOneLine(given);
-  const characters = Array.from(whole);
-  const fits = characters.length <= longestAppName;
-  const shown = fits ? whole : onOneLine(characters.slice(0, longestAppName).join(''));
-  if (!letterOrDigit.test(shown)) return undefined;
-  return fits && !given.endsWith(cutMark) ? shown : `${shown}${cutMark}`;
 }

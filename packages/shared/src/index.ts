@@ -1,7 +1,6 @@
 import { z } from 'zod';
-import { appNameShown } from './app-name';
 
-export { appNameShown, isAppName, longestAppName, plainPunctuation } from './app-name';
+export { isAppName, longestAppName, plainPunctuation } from './app-name';
 export { apiHeaders, fileHeaders, forbidsChange, notIndexed, pageHeaders } from './headers';
 
 // zod makes a faster parser by evaluating a string, where that is allowed, and finds out by trying.
@@ -55,21 +54,18 @@ export type ConsentAnswer = z.infer<typeof consentAnswerSchema>;
 export const destinations = ['claude', 'this-device'] as const;
 
 /**
- * What the consent screen is told of a request to connect: who asks, by the name it gives itself,
- * and where its access would be sent; who the member is, in which chapter; and the handle that the
- * member's answer is sent back with. Or, for a request that cannot be shown and whose client must
- * be told so, where to send the browser on.
+ * What the consent screen is told of a request to connect: where the access of the app that asks
+ * would be sent; who the member is, in which chapter; and the handle that the member's answer is
+ * sent back with. Or, for a request that cannot be shown and whose client must be told so, where
+ * to send the browser on.
  *
- * The name is a stranger's words. The Worker hands out none that is not fit to show, and whatever
- * is read here is cleaned once more: no screen draws a name that did not come through this. An
- * app that gives no name has none here, and is never called by its id.
+ * Nothing the app wrote when it registered is here, and its name least of all: it is a stranger's
+ * words, which nobody has checked. The Worker hands none out, and one that arrived all the same
+ * is not read.
  */
 export const consentSchema = z.union([
   z.object({
-    client: z.object({
-      name: z.string().optional().transform(appNameShown),
-      sendsTo: z.enum(destinations),
-    }),
+    client: z.object({ sendsTo: z.enum(destinations) }),
     chapter: chapterSchema,
     member: memberSchema,
     handle: z.string(),

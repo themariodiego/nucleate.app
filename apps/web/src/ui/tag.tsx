@@ -1,7 +1,7 @@
 /**
- * A label that cannot be pressed, such as the team on a board card or the name an app gives
- * itself: its words in a box of their own, on the quiet fill. It is no control and takes no
- * keyboard: what switches something on or off is a chip.
+ * A label that cannot be pressed, such as the team on a board card: its words in a box of their
+ * own, on the quiet fill. It is no control and takes no keyboard: what switches something on or
+ * off is a chip.
  *
  * A tag is one line high, whatever its label is made of. A label too long for the room the tag is
  * given is cut with an ellipsis inside the tag, so that the box ends where the label is shown to

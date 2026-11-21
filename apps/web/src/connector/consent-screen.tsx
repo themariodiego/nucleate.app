@@ -6,7 +6,6 @@ import { text } from '../text';
 import { Button } from '../ui/button';
 import { Centred } from '../ui/centred';
 import { Icon } from '../ui/icon';
-import { Tag } from '../ui/tag';
 import { useToast } from '../ui/toast';
 import { forgetRequest, keepRequest } from './pending';
 
@@ -47,27 +46,6 @@ function WhatItSees() {
   );
 }
 
-/**
- * The name the app that asks gives itself. Nobody has checked it, so it is shown as the app's own
- * claim and never as words of the screen's: after the screen's words, alone in a tag, whose edges
- * no character of a name can draw. Nothing of the screen follows the tag on its line, and no
- * quotation mark or full stop marks where the name ends: a name could imitate either. The tag
- * cuts a name that is too long for it. The name arrives cleaned (`consentSchema` in
- * packages/shared). An app that gives none is said to give none, in words that take the same room.
- */
-function ItsOwnName({ name }: { name: string | undefined }) {
-  if (name === undefined)
-    return <p className="py-4 text-body-sm text-ink-soft">{text.connector.noName}</p>;
-  return (
-    // No wider than the card, however long the name: a line that is not broken would widen it.
-    <p className="flex min-w-0 items-baseline gap-4 text-body-sm text-ink-soft">
-      {/* The space is of the sentence, for whoever hears the line read out. */}
-      <span className="shrink-0 whitespace-pre">{text.connector.callsItself} </span>
-      <Tag>{name}</Tag>
-    </p>
-  );
-}
-
 /** The screen while it is not yet known what is asked, or while the browser is on its way on: its own layout, with a bar for each line. */
 function Waiting() {
   return (
@@ -82,17 +60,11 @@ function Waiting() {
         <div className="invisible">
           <WhatItSees />
         </div>
-        <div className="grid gap-8">
-          {/* As high as the tag a name stands in. */}
-          <p className="rounded-field bg-line py-4 text-body-sm">
-            <span className="invisible">{text.connector.noName}</span>
-          </p>
-          {/* The room of the sentence for Claude. The sentence for an app on the device takes the
-              same lines at a desk's width, where such an app runs, and one more at a few widths of a phone. */}
-          <p className="text-body-sm text-pretty">
-            <Bar>{text.connector.sentTo.claude}</Bar>
-          </p>
-        </div>
+        {/* The room of the sentence for Claude. The sentence for an app on the device takes the
+            same lines at a desk's width, where such an app runs, and one more at a few widths of a phone. */}
+        <p className="text-body-sm text-pretty">
+          <Bar>{text.connector.sentTo.claude}</Bar>
+        </p>
         <div className="grid gap-8">
           <div className="h-control rounded-control bg-line" />
           <div className="h-control rounded-control bg-line" />
@@ -104,9 +76,12 @@ function Waiting() {
 
 /**
  * Where an app such as Claude sends a person to approve its access (`/authorize`). It says that
- * an app asks, as whom the person would answer, what the app will be able to see and do, what it
- * calls itself and where its access is sent; and it takes the answer. Nothing is approved before
- * the person presses Allow.
+ * an app asks, as whom the person would answer, what the app will be able to see and do, and
+ * where its access is sent; and it takes the answer. Nothing is approved before the person
+ * presses Allow.
+ *
+ * It says only what is checked. What the app calls itself is not: anybody can register a name,
+ * so the screen shows none, and is told none (docs/DESIGN.md, section 5).
  */
 export function ConsentScreen() {
   const asked = useAnswer(requestToConnect);
@@ -207,14 +182,8 @@ export function ConsentScreen() {
           </p>
         </div>
         <WhatItSees />
-        {/* What the app says of itself, and under it what is known of it: where its access goes. */}
-        <div className="grid gap-8">
-          <ItsOwnName name={client.name} />
-          {/* What is known of it, and what to hold the answer to: never in the softer grey. */}
-          <p className="text-body-sm text-pretty text-ink">
-            {text.connector.sentTo[client.sendsTo]}
-          </p>
-        </div>
+        {/* What is known of the app, and what to hold the answer to: never in the softer grey. */}
+        <p className="text-body-sm text-pretty text-ink">{text.connector.sentTo[client.sendsTo]}</p>
         <div className="grid gap-8">
           {/* One answer at a time: while one is on its way, the other is switched off. */}
           <Button

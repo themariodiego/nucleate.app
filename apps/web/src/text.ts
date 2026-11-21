@@ -28,8 +28,6 @@ export const text = {
   // No quotation mark and no full stop here: a name could imitate either, and go on in our voice.
   connector: {
     title: 'An app asks to see who you are',
-    callsItself: 'It calls itself',
-    noName: 'It does not give a name.',
     willSee: 'It will be able to see',
     yourName: 'Your name',
     yourChapter: 'Your chapter',
