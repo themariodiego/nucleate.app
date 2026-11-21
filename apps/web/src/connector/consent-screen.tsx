@@ -105,7 +105,8 @@ function Waiting() {
 /**
  * Where an app such as Claude sends a person to approve its access (`/authorize`). It says that
  * an app asks, as whom the person would answer, what the app will be able to see and do, what it
- * calls itself and where its access is sent; and it takes the answer. Nothing is approved before the person presses Allow.
+ * calls itself and where its access is sent; and it takes the answer. Nothing is approved before
+ * the person presses Allow.
  */
 export function ConsentScreen() {
   const asked = useAnswer(requestToConnect);

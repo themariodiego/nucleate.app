@@ -12,7 +12,7 @@ export function Tag({ children }: { children: string }) {
   return (
     <span
       dir="auto"
-      className="inline-block max-w-full min-w-0 truncate rounded-control bg-line px-8 py-4 align-bottom text-body-sm text-ink"
+      className="inline-block max-w-full min-w-0 truncate rounded-control bg-line px-8 py-4 text-body-sm text-ink"
     >
       {children}
     </span>

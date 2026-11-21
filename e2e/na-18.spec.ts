@@ -1018,7 +1018,13 @@ test('The tag that holds the name is a label in a box of its own: no control, an
     });
     // One line of body type, with 4 pixels above and below it.
     expect(shape).toEqual({ height: 26, pill: true, whole: true });
-    expect(contrast([0, 0, 0], [229, 231, 234]), 'Ink on the quiet fill').toBeGreaterThan(4.5);
+    const [letters = [], fill = []] = await tag.evaluate((label) => {
+      const { color, backgroundColor } = getComputedStyle(label);
+      return [color, backgroundColor].map((one) =>
+        (one.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number),
+      );
+    });
+    expect(contrast(letters, fill), 'The label against its fill').toBeGreaterThanOrEqual(4.5);
   });
 
   await test.step('It is no control: nothing to press, and the keyboard never lands on it', async () => {
