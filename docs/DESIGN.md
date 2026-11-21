@@ -149,6 +149,7 @@ Built so far (story 1.2): button, card, chip, stat, orb, field, toast and logo, 
 - **Board.** Four columns on desktop, one at a time on a phone with the column names as a segmented control.
 - **Task.** A reading layout: title, why it matters, what done looks like (set apart on a tinted card), then activity. The main button changes with the state: Claim, Submit, Approve.
 - **Session.** A single card in the middle of an empty canvas: the orb, what I am working on, the time, Pause and End. This is the calmest screen in the app. Follow `docs/design-refs/ref-2-session-screen.jpg` closely for structure.
+- **Consent** (`/authorize`). Where an app such as Claude sends a person to approve its access. One card, like the sign-in screen: who asks, as whom the person answers, a short list of what the app will be able to see, one sentence on what it cannot do, where its access is sent, then Allow access as the one primary button and Don't allow under it. The app's own name for itself is not checked by anybody, so the line on where its access is sent always stands beside it; for an app on the person's own device that line is a warning and is set in `--ink`.
 - **Rank.** The week's top ten as a list of rows, a quiet gap, then my row with my neighbours. The top three get a brand-colour figure. No red, no arrows down, no last place.
 
 ## 6. Motion

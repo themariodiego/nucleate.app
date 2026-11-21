@@ -373,7 +373,11 @@ test('AC4: the spike note records what worked, what did not, the steps in Claude
     expect(where).toContain(`${preview}/mcp`);
     expect(where).toContain('/authorize');
     await show(page, 'Where the connector runs', `${where.slice(0, 280)}…`);
-    expect(section('What was read')).toMatch(/modelcontextprotocol\.io[\s\S]*November 2026/);
+    const read = section('What was read');
+    expect(read).toMatch(/\d+ November 2026/);
+    for (const vendor of ['modelcontextprotocol.io', 'claude.com', 'developers.cloudflare.com']) {
+      expect(read, vendor).toContain(vendor);
+    }
   });
 
   await test.step('It gives the steps a person takes in Claude, with the address to paste', async () => {

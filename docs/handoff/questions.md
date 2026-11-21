@@ -14,7 +14,7 @@ The product owner answers in this file or in the conversation. An answered quest
 **Meanwhile:** what was built or assumed, and how hard it is to change.
 -->
 
-These wait for the product owner. Each is asked in the conversation, as options to click, when its epic comes near: Q11 before Epic 6, and Q18, Q20 and Q22 before Epic 12. Q19 needs an answer from HQ. Q32 should be answered before the first story that lets a signed-in person store anything (Epic 2). Q33 before production gets a home (Epic 12). Q34 is answered (A10 and A11). Q35 is answered (A14).
+These wait for the product owner. Each is asked in the conversation, as options to click, when its epic comes near: Q11 before Epic 6, and Q18, Q20 and Q22 before Epic 12. Q19 needs an answer from HQ. Q32 should be answered before the first story that lets a signed-in person store anything (Epic 2). Q33 before production gets a home (Epic 12). Q34 is answered (A10 and A11). Q35 is answered (A14). Q36, Q37 and Q38 are from story 1.6, the Claude connector: each has a choice made meanwhile, and none blocks trying the connector in Claude. They want an answer before Epic 11 builds on it.
 
 ### Q11 · NA-47 · 2026-11-19
 **Question:** A budget above "the chapter's limit" needs a second lead. No story sets that limit, and budgets need a currency. What are they?
@@ -57,6 +57,24 @@ These wait for the product owner. Each is asked in the conversation, as options 
 **Why it matters:** Cloudflare limits an API token to an account, not to one Worker or one database. The token GitHub holds to deploy the preview, and the one the build sessions use, can replace any Worker and read or change any D1 database in the account they are for. Today that account holds demo data only. If production's Worker and directory are created in the same account, anything that reaches an epic branch, and every build session, could reach real members' data, whatever the workflow and the hooks say. `docs/SECURITY_PRIVACY.md`, section 6, has the detail.
 **Options:** A a second Cloudflare account for production, whose token no session and no workflow of this repository ever holds; a person deploys there, as `docs/ARCHITECTURE.md`, section 11, already says / B one account, and the two tokens are revoked for good before the first real chapter is created, so that the preview stops being deployed by GitHub from then on / C one account and the tokens stay, accepting that risk.
 **Meanwhile:** Nothing is built that decides it: there is no production section in the Worker's configuration and no production resource in the account. I would choose A. It costs a second free account and moving the zone's production records there, or a second zone setup, which is worth planning before Epic 12 rather than in it.
+
+### Q36 · NA-18 · 2026-11-21
+**Question:** The plan said the connector's OAuth library keeps its records in Cloudflare KV, and that every tool call also checks the chapter store because KV may take a minute to forget (decision S10). The builder kept them in the directory database instead. Do you agree?
+**Why it matters:** The directory is stored in the EU and KV cannot promise that. In the directory a withdrawn approval is gone for the very next request. KV would also have needed a namespace created in your Cloudflare account and one more permission on the token GitHub holds, before the preview could deploy again. The price: the library was written for KV, and is handed the four calls it makes on its store over a table of ours, so each upgrade of the library must be read for a new call.
+**Options:** A keep it in the directory / B move to KV as planned: you add the permission "Workers KV Storage: Edit" to GitHub's token, a namespace is created, and the second check in the chapter store is built.
+**Meanwhile:** A, as decision S20. Moving to B is one line where the library is handed its store, the binding and the check; approvals given until then would have to be given again.
+
+### Q37 · NA-18 · 2026-11-21
+**Question:** The connector lets a member's access be sent to Claude (`claude.ai`) and to an app on the member's own device, such as Claude Code, and to nothing else. Should other assistants be able to connect?
+**Why it matters:** With any address allowed, a member could be talked into approving an app that sends their access to another site, and the consent screen would be the only guard. With Claude alone, ChatGPT, Cursor on the web or a tool of a member's own cannot use the connector.
+**Options:** A Claude and the member's own device only / B a list you extend, one named assistant at a time / C any address, with a plain warning on the consent screen.
+**Meanwhile:** A, as decision S22. B is one more line in one function (`mayBeSentAccess`).
+
+### Q38 · NA-18 · 2026-11-21
+**Question:** A deploy of the preview loads the demo data afresh and signs everybody out. It does not disconnect Claude: an approval that a demo person gave stays good until it runs out, thirty days after it was given. Should a deploy end those too?
+**Why it matters:** If it did, you would have to remove the connector in Claude and add it again after every deploy, because Claude's registration would be gone with it. As it is, somebody who went in as a demo person and approved keeps reading that demo person's name and chapter across deploys. That is demo data, and the demo page gives it to anyone in any case (question Q32).
+**Options:** A leave connections alone on a deploy / B a deploy ends the approvals and keeps the registrations, so Claude asks you to connect again but need not be set up again.
+**Meanwhile:** A. B is a few lines in the reset of the demo data.
 
 ## Answered
 

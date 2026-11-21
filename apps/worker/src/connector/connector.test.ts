@@ -379,11 +379,13 @@ it('gives a client that was refused nothing but the refusal', async () => {
 });
 
 it('trades a code once, for the client that asked, with the verifier it set out with', async () => {
-  // The first trade used the code up. A second gets nothing.
+  // The first trade used the code up. A second gets nothing, and ends what the first one gave:
+  // a code that turns up twice has been seen by somebody it was not meant for.
   const first = await approvedBy('alpha.lead');
   const again = await first.trade(first.code);
   expect(again.status).toBe(400);
   expect(await again.json()).toMatchObject({ error: 'invalid_grant' });
+  expect((await call(first.tokens.access_token)).status).toBe(401);
 
   const client = await clientAsking();
   const session = await signIn('alpha.coordinator');

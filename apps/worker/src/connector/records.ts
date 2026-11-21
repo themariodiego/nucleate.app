@@ -21,7 +21,7 @@ const pageSize = 1000;
  *
  * The library was written for Cloudflare's KV, and asks for it as `OAUTH_KV`. This is the part of
  * KV that it uses (`get`, `put`, `delete`, `list`), kept in a table of the directory instead
- * (decision S17, docs/spikes/na-18-connector.md). The directory is stored in the EU, which KV
+ * (decision S20, docs/spikes/na-18-connector.md). The directory is stored in the EU, which KV
  * cannot promise, and it answers with what was last written: a code that was used, or an approval
  * that was withdrawn, is gone for the very next request. KV may take a minute.
  *

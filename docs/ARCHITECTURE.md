@@ -18,7 +18,8 @@ One Worker  "nucleate-app"
    ├─ /ws           one websocket per signed-in browser tab
    ├─ /mcp, /oauth  the Claude connector (MCP server with OAuth)
    │
-   ├─ Directory database (D1)        who can sign in, and which chapters they belong to
+   ├─ Directory database (D1)        who can sign in, which chapters they belong to,
+   │                                 and what the connector's OAuth library keeps
    └─ Chapter store (Durable Object) ONE PER CHAPTER, with its own SQLite database:
                                      members, teams, tasks, feed, playbooks, events, sessions,
                                      XP, growth, partners, settings, audit history
@@ -26,7 +27,7 @@ One Worker  "nucleate-app"
                                      + its own alarms for nudges, digests and the weekly reset
 ```
 
-Supporting pieces: R2 for profile photos and exports, an email adapter for sign-in links and digests, a KV namespace that the connector's OAuth library keeps its tokens in (nothing readable goes there, see section 8), and a separate Pages project, `nucleate-app-evidence`, that hosts the evidence gallery: plain pages and videos of demo data, built by `pnpm evidence:publish` (`scripts/lib/gallery.mjs`).
+Supporting pieces: R2 for profile photos and exports, an email adapter for sign-in links and digests, and a separate Pages project, `nucleate-app-evidence`, that hosts the evidence gallery: plain pages and videos of demo data, built by `pnpm evidence:publish` (`scripts/lib/gallery.mjs`).
 
 ## 2. Why this shape
 
@@ -44,7 +45,7 @@ The alternative that was considered, one shared database with a chapter column o
 ```
 apps/web/            the React app (routes, components, tokens, text catalogue, service worker).
                      Shared components are in src/ui/, the tokens in src/styles.css, the words in src/text.ts
-apps/worker/         the Worker: api/, auth/, chapter/ (the Durable Object), demo/, directory/, mcp/, adapters/
+apps/worker/         the Worker: api/, auth/, chapter/ (the Durable Object), connector/, demo/, directory/, adapters/
 packages/shared/     types, zod schemas, the permissions module, XP rules, date helpers. No platform code
 e2e/                 Playwright specs, one per story, plus helpers and the smoke test
 scripts/             board.mjs, doctor, seed, chapter:create, evidence gallery, checks
@@ -67,7 +68,7 @@ Rules that follow:
 
 - Every route under `/api/c/:chapter` goes through the chapter middleware. `pnpm check:isolation` fails the build if one does not (story 2.9). The first such route is `GET /api/c/:chapter/me`, which tells a signed-in person who they are in one chapter. `GET /api/session` lists a person's chapters from the directory alone, and `DELETE /api/session` signs out. Worker tests walk them signed out, signed in, signed out again, expired and across chapters (`apps/worker/src/api/api.test.ts`).
 - A handler never talks to two chapters. There is no code path that takes two chapter ids. The demo reset, below, is the one exception.
-- The connector's tools go through the same middleware and the same object methods as the web app. There is no second way in.
+- The connector's tools go the same way as the web app: the chapter is looked for among the member's own with the one membership check (`chaptersOf` in `apps/worker/src/directory/memberships.ts`, which `inChapter` is made of), and then the same object method is called. There is no second way in. `who_am_i` is the first (section 8).
 
 **The one exception: the demo routes.** Demo data has to be loaded and read back before anyone can sign in, so three routes in `apps/worker/src/demo/demo.ts` touch chapter data without a membership check:
 
@@ -102,6 +103,7 @@ Only what is needed to sign someone in and route them. No chapter content.
 | `invitations` | email, chapter, hashed token, expiry. The role lives in the chapter |
 | `operators` | users who may create chapters. They get no membership from it |
 | `releases` | version, notes, published at (for What's new) |
+| `connector_records` | what the connector's OAuth library keeps, under keys of its own: registered clients, approvals, hashes of tokens and codes, open consent screens, each with the moment it ends (section 8) |
 
 ### Chapter store (SQLite inside each chapter's object)
 
@@ -120,7 +122,7 @@ Grouped by area. Every table has `id`, `created_at` and, where edits happen, `up
 | XP | `xp_ledger` (append-only), `seasons`, `milestones`, `perks`, `perk_requests` |
 | Growth | `record_lines`, `goals`, `one_on_ones`, `one_on_one_notes`, `opportunities`, `saved_opportunities` |
 | Leading | `feedback`, `partners`, `partner_contacts`, `partner_touches` |
-| Connector | `connector_grants` (which member connected Claude, when, last used) |
+| Connector | `connector_grants` (which member connected Claude, when, last used), for what a chapter shows of it: Epic 11. Whether a connection stands is asked of the directory (section 8) |
 
 Schema and migrations are written with Drizzle. Each chapter object runs pending migrations when it wakes, before serving anything. Migrations only add; a destructive change is a two-step release and needs the product owner.
 
@@ -148,7 +150,7 @@ Email link only, invite only.
 - Asking for a link always answers the same way, whether or not the email is invited.
 - Tokens are random, stored hashed, single use, valid 15 minutes.
 - The session is a random id in a cookie that is `HttpOnly`, `Secure`, `SameSite=Lax`, stored hashed, valid 30 days and renewed on use (written at most once a day). The cookie is named `__Host-session`: a browser keeps such a cookie for the exact host only, so the preview, a subdomain of production, cannot hand production a session. Signing out deletes the session, and one that has run out is deleted when it is next shown. A cookie that is not 64 hex digits cannot be a session: it is refused and cleared without the directory being asked. The session reads the time from the server's one clock (`apps/worker/src/clock.ts`).
-- Asking for links, accepting invitations and the connector's endpoints are rate-limited.
+- Asking for links, accepting invitations and the connector's endpoints are rate-limited. Not built yet: the limiter arrives with the email link (story 2.1), and the connector answers nowhere but in the local app and the preview until it has one.
 - In local and preview environments, sent emails go to an outbox the tests can read. No email leaves the machine.
 
 Built so far (story 1.3): the session itself, in `apps/worker/src/auth/session.ts`, with signing out. `startSession` is the one way to be signed in. Until the email link of story 2.1, the only door that leads to it is the demo door of section 4, which is not in a production build.
@@ -169,13 +171,19 @@ This flow is small enough to own. Write it with care and test every branch. Do n
 
 ## 8. The Claude connector
 
-- A remote MCP server on the same Worker, at `/mcp`, with OAuth so that each member approves access with their own nucleate.app sign-in. It is served by Cloudflare's stateless handler (`createMcpHandler`), so tools call the chapter stores that already exist. The OAuth endpoints come from Cloudflare's OAuth provider library. The consent screen is ours.
+Built in story 1.6 as a spike with one tool; Epic 11 builds the rest on it. What was found is in `docs/spikes/na-18-connector.md`.
+
+- **One Worker, one address.** A remote MCP server at `/mcp`, with OAuth so that each member approves access with their own nucleate.app sign-in. A person gives Claude the app's address with `/mcp` and nothing else. The address must not change once members have added it.
+- **Two libraries, each used for one thing.** The MCP server is the protocol's own SDK (`@modelcontextprotocol/server`): its stateless handler, `createMcpHandler`, builds a fresh server for each request, so tools call the chapter stores that already exist and nothing is held between requests. It answers both the 2025 handshake and the revision of 28 July 2026. The OAuth endpoints (discovery, registration, tokens, revocation) and the check of every token are Cloudflare's OAuth library (`@cloudflare/workers-oauth-provider`). `apps/worker/src/connector/connector.ts` joins the two.
+- **The consent screen is ours.** `/authorize` is a page of the web app (`apps/web/src/connector/consent-screen.tsx`). It asks `/api/c/:chapter/connector`, which is behind the session and the membership check like every chapter route (`apps/worker/src/connector/consent.ts`). It says who asks, as whom the person answers, what the app will be able to see and do, and where its access is sent. The answer is the member's own act: taken from a page of the app only, with a handle that works once, for ten minutes, in the browser the screen was opened in, and only from the member it was opened for.
+- **Who may be sent access.** Claude's own callback, `https://claude.ai/api/mcp/auth_callback`, exactly, and an app on the member's own device, which is what Claude Code is. Nothing else can register and nothing else is shown a consent screen (decision S22).
+- **A token is for one member in one chapter.** It carries both ids, encrypted, and names the `/mcp` it was approved at. For every request the directory is asked whether the approval still stands and whether the member is still in that chapter; then the tool looks the chapter up among the member's own and opens that one store. Nothing a client sends has a say in which chapter it is. That check is what makes "disconnect" and a removal work at once.
+- **What the library keeps is in the directory**, not in KV, which the library was written for: in the table `connector_records`, behind the four calls the library makes on its store (`apps/worker/src/connector/records.ts`, decision S20). The directory is stored in the EU and answers with what was last written. Tokens, codes and handles are kept as hashes only; what an approval is for is encrypted with a key that the token alone unwraps; a record names a member and a chapter by id. Nothing is logged.
+- **Where it answers.** In the local app and the preview, where there is a way to sign in. Anywhere else its addresses answer 404 (`servedIn`), until production is named there with a rate limiter in place.
+- **Withdrawing.** `DELETE /api/c/:chapter/connector/approvals` ends every approval the signed-in member gave in that chapter, from the next request on. The screen for it is Epic 11's.
 - On Free, Pro and Max plans a member adds it to their own Claude account as a custom connector. On a Team plan only an owner can add it, once for the organisation, and each member then connects.
-- The library keeps its tokens in KV, which is not EU-only and can take a minute to forget a token. So nothing readable about a member is kept there, and every tool call checks the member's row in `connector_grants` in the chapter store. That check is what makes "disconnect" work at once.
 - Whether Claude asks before a tool runs is the member's own setting in Claude. Tools are marked read-only or not, which sets Claude's default.
-- The connector's address must not change once members have added it.
-- Tools are few and written for a person's intent, not as a mirror of the API: `list_my_tasks`, `list_open_tasks`, `get_task`, `find_playbook`, `list_upcoming_events`, `get_my_record`, and with the person's agreement `claim_task`, `comment_on_task`, `submit_task`. Tool names and descriptions decide whether Claude uses them well, so they are reviewed as carefully as interface text.
-- A tool acts as the member, through the same middleware and methods as the web app.
+- Tools are few and written for a person's intent, not as a mirror of the API. `who_am_i` is the first. To come: `list_my_tasks`, `list_open_tasks`, `get_task`, `find_playbook`, `list_upcoming_events`, `get_my_record`, and with the person's agreement `claim_task`, `comment_on_task`, `submit_task`. Tool names and descriptions decide whether Claude uses them well, so they are reviewed as carefully as interface text.
 - The app does not hold anyone's Google, Slack or Gmail access. In Claude, a member already has those connectors next to this one.
 - An assistant inside the app is not part of this build. Anthropic does not let other apps offer sign-in with a Claude account, so an in-app assistant would need the chapter's own API key and a budget. The connector gives members the same help in the account they already have.
 
@@ -205,7 +213,7 @@ All nine were checked against the vendors' documentation on 19 November 2026 and
 5. One `pnpm dev` that runs the web app and the Worker together with hot reload: Vite with Cloudflare's Vite plugin. The environment is chosen when the app is built.
 6. A preview environment: how a Worker with Durable Objects gets a stable preview address, and how demo data is reset there.
 7. EU data location for the objects and the directory database (jurisdiction or location settings).
-8. The connector: MCP over HTTP with OAuth on a Worker, added to Claude as a custom connector by a person.
+8. The connector: MCP over HTTP with OAuth on a Worker, added to Claude as a custom connector by a person. Story 1.6 proved everything up to the person with a real MCP client (`docs/spikes/na-18-connector.md`). The person's own step is the note's last section.
 9. Email: which provider, and that links arrive.
 
 If 1, 3 or 4 fails, stop and propose the single-database fallback.
@@ -222,6 +230,8 @@ If 1, 3 or 4 fails, stop and propose the single-database fallback.
 Production credentials are never present in a build session. A hook refuses production commands in any case.
 
 **What is built for which environment.** The components page (`/components`, story 1.2), the demo page (`/demo`, story 1.5) and the Worker's demo routes (section 4) are for the local app and the preview only (decision S14). It is decided when the web app and the Worker are built, not by the running app: `apps/web/vite.config.ts` sets one build switch, `__LOCAL_OR_PREVIEW__`, from `scripts/lib/build-switches.mjs`, and where the switch is off their code is not in the build at all. (The Worker's package says its modules have no side effects, which is what lets the build drop the demo module with everything only it uses.) The switch is on for `pnpm dev` and for a build whose Cloudflare environment is named `preview`. It is off for everything else, named or not, so production cannot get them because a build forgot to say what it was for.
+
+The Claude connector is in every build, because it is part of the product. It answers where the Worker runs as the local app or the preview (`servedIn` in `apps/worker/src/environment.ts`), and 404 anywhere else: section 8.
 
 **One reading of the environment's name.** Cloudflare's Vite plugin takes the name from `CLOUDFLARE_ENV` in the process, or else from Vite's settings files for the build's mode. `vite.config.ts` reads it once, the same way (`loadEnv`), decides the switch from it and hands it on to the plugin through the process, which wins over any file. So the plugin and the switch cannot take one build for two environments.
 
