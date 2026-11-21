@@ -45,7 +45,7 @@ type As = (person: DemoPerson) => Promise<void>;
 type ConnectorClient = ReturnType<typeof connectorClient>;
 
 /** The heading of the consent screen for somebody who is not signed in. */
-const signedOutTitle = 'Sign in to connect';
+const signedOutTitle = 'An app asks to connect to nucleate.app';
 
 /** The colour of the screen's own words, as a browser writes it (`--color-ink`). */
 const ink = 'rgb(0, 0, 0)';
@@ -459,7 +459,11 @@ test('Signed out, the screen leads through sign-in and back to itself', async ({
 
   await test.step('Signed out, the screen asks nothing but to sign in, and says nothing of anyone', async () => {
     await page.goto(consent.href);
-    await expect(page.getByRole('heading', { name: signedOutTitle })).toBeVisible();
+    // It says why the person is here, which is that an app asked, and that signing in leads back.
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(signedOutTitle);
+    await expect(
+      page.getByText('Sign in to see what it asks. You will come back to this screen.'),
+    ).toBeVisible();
     await expect(allow(page)).toHaveCount(0);
     await expect(page.getByText(/Example|Sample|Alpha|Beta/)).toHaveCount(0);
     await expectNoAccessibilityViolations(page);

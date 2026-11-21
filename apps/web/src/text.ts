@@ -45,8 +45,9 @@ export const text = {
     refuse: 'Don’t allow',
     // A toast: one line, about thirty letters on the narrowest phone.
     notSent: 'Nothing was sent. Try again.',
-    signInFirst: 'Sign in to connect',
-    comeBack: 'Sign in to nucleate.app first. You will come back to this screen.',
+    // Signed out: why the person is here, and that signing in is not a way off this screen.
+    signInFirst: 'An app asks to connect to nucleate.app',
+    comeBack: 'Sign in to see what it asks. You will come back to this screen.',
     signIn: 'Sign in',
     unusable: 'This request cannot be used',
     startAgain:
