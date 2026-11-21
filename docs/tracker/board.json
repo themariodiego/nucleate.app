@@ -29,8 +29,8 @@
       "source": "docs/stories/nucleate-app-epic-1-stories.md#story-11-run-the-app-with-one-command",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T18:35",
-      "updates": 27,
+      "updated": "2026-11-21T19:40",
+      "updates": 32,
       "comments": [
         {
           "at": "2026-11-19T15:24",
@@ -273,6 +273,76 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-11-21T19:39",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Fresh clone: app:setup and dev show the sign-in screen with the logo: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Fresh clone: app:setup and dev show the sign-in screen with the logo",
+              "path": "evidence/NA-13/ac1.webm",
+              "bytes": 1315073
+            }
+          ]
+        },
+        {
+          "at": "2026-11-21T19:39",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — app:doctor names what is missing and how to fix it: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "app:doctor names what is missing and how to fix it",
+              "path": "evidence/NA-13/ac2.webm",
+              "bytes": 500720
+            }
+          ]
+        },
+        {
+          "at": "2026-11-21T19:39",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Demo data: Alpha and Beta, each with lead, coordinator, three members: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Demo data: Alpha and Beta, each with lead, coordinator, three members",
+              "path": "evidence/NA-13/ac3.webm",
+              "bytes": 343192
+            }
+          ]
+        },
+        {
+          "at": "2026-11-21T19:39",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — test, lint and typecheck pass on a fresh clone: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "test, lint and typecheck pass on a fresh clone",
+              "path": "evidence/NA-13/ac4.webm",
+              "bytes": 1811760
+            }
+          ]
+        },
+        {
+          "at": "2026-11-21T19:40",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence, recorded 21 November 2026 on 99536e3 from fresh demo data. All four criteria pass.\n\n- AC1 pass: a title card (white logotype on black, NA-13, the criterion), then a fresh clone, app:setup and dev run live, and the closing 6 seconds show the sign-in screen with the drawn Nucleate logo.\n- AC2 pass: pnpm app:doctor is run on a full machine (exit 0, \"Everything this project needs is here\"), without a browser (names Chromium and `pnpm exec playwright install chromium`) and without pnpm (names pnpm 10 and `npm install --global pnpm@10.28.0`), each held for several seconds.\n- AC3 pass: after pnpm seed, the roster of Alpha and Beta is read from the running app: Alpha and Beta, each with one lead, one coordinator and three members, all with \"Example\" or \"Sample\" names (demo data).\n- AC4 pass: in a fresh clone, install, then pnpm test, lint and typecheck each end on [exit code 0], each held about 4 seconds at the end.\n\nNotes: the caption bar wraps to two lines on long captions and covers the top line of the terminal text; that is cosmetic. Small text at phone width: the sign-in card's hint and \"Try it with demo data\" in AC1 are about 4 px high at 390 wide; terminal text elsewhere is readable.\n\nGallery: https://nucleate-app-evidence.pages.dev/na-13/\nRecord again: pnpm seed && pnpm e2e:evidence e2e/na-13.spec.ts"
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-13/"
@@ -287,8 +357,8 @@
       "source": "docs/stories/nucleate-app-epic-1-stories.md#story-12-see-the-nucleate-look-on-one-page",
       "criteria": 5,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T21:41",
-      "updates": 16,
+      "updated": "2026-11-21T20:06",
+      "updates": 22,
       "comments": [
         {
           "at": "2026-11-19T18:43",
@@ -435,6 +505,92 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-11-21T20:06",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — The components page shows buttons, cards, chips, inputs, big numbers, a toast and the orb: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "The components page shows buttons, cards, chips, inputs, big numbers, a toast and the orb",
+              "path": "evidence/NA-14/ac1.webm",
+              "bytes": 1097914
+            }
+          ]
+        },
+        {
+          "at": "2026-11-21T20:06",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Logo is black on light, clear space of at least its own height: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Logo is black on light, clear space of at least its own height",
+              "path": "evidence/NA-14/ac2.webm",
+              "bytes": 504313
+            }
+          ]
+        },
+        {
+          "at": "2026-11-21T20:06",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Roobert when font files present, Arial when not: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Roobert when font files present, Arial when not",
+              "path": "evidence/NA-14/ac3.webm",
+              "bytes": 2081884
+            }
+          ]
+        },
+        {
+          "at": "2026-11-21T20:06",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — Every control reached by keyboard, focus always visible: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "Every control reached by keyboard, focus always visible",
+              "path": "evidence/NA-14/ac4.webm",
+              "bytes": 583517
+            }
+          ]
+        },
+        {
+          "at": "2026-11-21T20:06",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC5 — Page looks right at 360, 768 and 1440 wide: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 5,
+              "result": "pass",
+              "label": "Page looks right at 360, 768 and 1440 wide",
+              "path": "evidence/NA-14/ac5.webm",
+              "bytes": 963361
+            }
+          ]
+        },
+        {
+          "at": "2026-11-21T20:06",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence, recorded 21 November 2026 on 99536e3 from fresh demo data. All five criteria pass.\n\nFirst recording: AC2 stopped on the recorder's own guard (\"pictures smaller than the window they show\"), not on its assertions. The whole spec was recorded again once from pnpm seed: 18 of 18 passed. The films below are from that second run.\n\n- AC1 pass: components page shown from top to bottom with a caption for each part: orb, buttons, cards, chips, inputs, big numbers, toast, 24 palette colours, axe result. Each held 2 seconds or more.\n- AC2 pass: the logotype is shown at 1280, 360, 390 and 844 by 390 with a dashed line one logo height away on every side and nothing inside it. Captions sit at the bottom and do not touch the logotype.\n- AC3 pass: Arial fallback on a fresh clone (the machine has no Arial, so Liberation Sans stands in, and the caption says so), then a font file is put in place and all text changes to it (Courier Prime standing in for Roobert, which the caption says is not in the repository).\n- AC4 pass: 15 Tab presses with a visible focus ring on each control, Space and Enter on a chip, F8 to Undo in the toast.\n- AC5 pass: the page is shown scrolled through at 360, 768 and 1440 wide, each captioned with its width.\n\nSmall text at phone width: the hint lines in the form cards and the palette hex codes are about 11 px at 360 wide; the 13 px caption text is the smallest on purpose.\n\nGallery: https://nucleate-app-evidence.pages.dev/na-14/\nRecord again: pnpm seed && pnpm e2e:evidence e2e/na-14.spec.ts"
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-14/"
@@ -449,8 +605,8 @@
       "source": "docs/stories/nucleate-app-epic-1-stories.md#story-13-prove-a-criterion-in-a-real-browser",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-20T06:09",
-      "updates": 25,
+      "updated": "2026-11-21T20:15",
+      "updates": 30,
       "comments": [
         {
           "at": "2026-11-19T21:43",
@@ -679,6 +835,76 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-11-21T20:15",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — pnpm e2e fast, pnpm e2e:evidence human pace, 1280x720 with title card and captions: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "pnpm e2e fast, pnpm e2e:evidence human pace, 1280x720 with title card and captions",
+              "path": "evidence/NA-15/ac1.webm",
+              "bytes": 1187182
+            }
+          ]
+        },
+        {
+          "at": "2026-11-21T20:15",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Test signs in as demo lead, coordinator, member with no password: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Test signs in as demo lead, coordinator, member with no password",
+              "path": "evidence/NA-15/ac2.webm",
+              "bytes": 397671
+            }
+          ]
+        },
+        {
+          "at": "2026-11-21T20:15",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Smoke test passes on a phone-sized screen: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Smoke test passes on a phone-sized screen",
+              "path": "evidence/NA-15/ac3.webm",
+              "bytes": 446514
+            }
+          ]
+        },
+        {
+          "at": "2026-11-21T20:15",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — Member reaches home screen; signed out sees only sign-in: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "Member reaches home screen; signed out sees only sign-in",
+              "path": "evidence/NA-15/ac4.webm",
+              "bytes": 188686
+            }
+          ]
+        },
+        {
+          "at": "2026-11-21T20:15",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence, recorded 21 November 2026 on 99536e3 from fresh demo data. All four criteria pass.\n\n- AC1 pass: title card (white logotype on black, NA-15, criterion), then pnpm e2e runs the smoke test in 4.5 s, pnpm e2e:evidence runs it with a caption that counts the seconds, then the real 1280 by 720, 23.0 s video is shown with its title card and one caption per step, and its MP4 copy (h264, yuv420p).\n- AC2 pass: as('alpha.lead'), as('alpha.coordinator') and as('alpha.member2') each land on the home screen as a demo person (Asta, Aksel, Anton Example); the cookie is __Host-session, httpOnly, secure, Lax, document.cookie is empty, and the door answers 404 to a stranger and 403 from another site.\n- AC3 pass: pnpm e2e runs the phone project, 2 passed, with the window the test measured itself: 390 by 844 with touch; the two saved phone pictures follow.\n- AC4 pass: signed out, the sign-in screen; /alpha/home signed out shows only the sign-in screen; signed in as a member of Alpha, the home screen; a press on Sign out brings the sign-in screen back.\n\nNotes: the AC4 file is 188 KB (a plain page, 23 s; judged from frames, it shows the whole walk). The phone pictures in AC3 are small thumbnails whose text is about 6 px high at 390 wide; the claim there is carried by the captions and the measured 390 by 844.\n\nGallery: https://nucleate-app-evidence.pages.dev/na-15/\nRecord again: pnpm seed && pnpm e2e:evidence e2e/na-15.spec.ts"
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-15/"
