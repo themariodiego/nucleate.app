@@ -286,7 +286,7 @@ test('The home screen fits a phone and a desktop, keeps its place while it loads
 
   await test.step('When no answer comes, the screen says so and offers another try', async () => {
     await answers.fail();
-    await expect(page.getByText('This screen could not be loaded.')).toBeVisible();
+    await expect(page.getByText('This screen could not be loaded', { exact: true })).toBeVisible();
     await expect(waiting).toBeHidden();
     await expectNoAccessibilityViolations(page);
   });
@@ -299,7 +299,7 @@ test('The home screen fits a phone and a desktop, keeps its place while it loads
 
   await test.step('The home screen of a chapter this person is not in is not there', async () => {
     await page.goto('/alpha/home');
-    await expect(page.getByText('There is no chapter here for you.')).toBeVisible();
+    await expect(page.getByText('There is no chapter here for you', { exact: true })).toBeVisible();
     await expect(page.getByText('Alpha')).toHaveCount(0);
   });
 });

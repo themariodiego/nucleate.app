@@ -1,4 +1,7 @@
-/** Every string a person reads, in one place, so the words can be reviewed and translated together. */
+/**
+ * Every string a person reads, in one place, so the words can be reviewed and translated together.
+ * A heading is a title and ends without a full stop; the sentences under it end with one.
+ */
 export const text = {
   logo: 'Nucleate',
   signIn: {
@@ -16,7 +19,7 @@ export const text = {
     toCome: 'Your tasks, your week and the feed will be here.',
     signOut: 'Sign out',
     stillSignedIn: 'You are still signed in. Try again.',
-    noChapterHere: 'There is no chapter here for you.',
+    noChapterHere: 'There is no chapter here for you',
     checkAddress: 'Check the address, or go to the chapter you belong to.',
     toYourChapter: 'Go to your chapter',
   },
@@ -53,7 +56,7 @@ export const text = {
       'It is incomplete, or it was opened too long ago. Go back to the app you were connecting, and start again from there.',
   },
   load: {
-    failed: 'This screen could not be loaded.',
+    failed: 'This screen could not be loaded',
     checkConnection: 'Check your connection and try again.',
     retry: 'Try again',
   },

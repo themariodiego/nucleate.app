@@ -960,7 +960,7 @@ test('The screen says what became of a load or an answer that failed', async ({ 
   await test.step('The server cannot be reached: the screen says so, and loads when asked again', async () => {
     await page.route('**/api/session', (route) => route.abort());
     await page.goto(consent.href);
-    await expect(page.getByText('This screen could not be loaded.')).toBeVisible();
+    await expect(page.getByText('This screen could not be loaded', { exact: true })).toBeVisible();
     await page.unroute('**/api/session');
     await page.getByRole('button', { name: 'Try again' }).click();
     await expect(allow(page)).toBeVisible();

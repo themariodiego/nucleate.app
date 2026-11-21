@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { brandDrawing } from '../scripts/lib/brand-drawing.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
+import { connectorClient } from './support/connector-client';
 import { caption, captionBriefly, hold, openEvidencePage, run } from './support/evidence';
 import { test } from './support/fresh-clone';
 import {
@@ -17,6 +18,7 @@ import {
   fontsDrawn,
   inkOf,
   intrudersWithin,
+  linesOf,
   misfits,
   pixelsOf,
   shapeOf,
@@ -928,6 +930,73 @@ test('The sign-in screen is built from the same components and answers a press w
       await page.goto('/');
       await expect(button).toBeVisible();
       await expectNoAccessibilityViolations(page);
+    });
+  }
+});
+
+test('Every screen’s heading breaks into lines of about one length, and none ends with a full stop', async ({
+  page,
+  as,
+}) => {
+  // A heading is a title, not a sentence, and a title of two lines is two lines of words: never a
+  // line and one word left over (docs/DESIGN.md, sections 3 and 7). Every screen that is one card
+  // is opened here, in the order a visitor could meet them: signed out first, then as a member.
+  const consent = (await connectorClient('Claude (a test client)').askToConnect()).href;
+  const session = '**/api/session';
+  const screens: [name: string, heading: string, open: () => Promise<unknown>][] = [
+    ['The sign-in screen', 'Sign in to your chapter', () => page.goto('/')],
+    ['The demo page', 'Try it with demo data', () => page.goto('/demo')],
+    [
+      'A request to connect, signed out',
+      'An app asks to connect to nucleate.app',
+      () => page.goto(consent),
+    ],
+    [
+      'A screen that could not be loaded',
+      'This screen could not be loaded',
+      async () => {
+        await page.route(session, (route) => route.abort());
+        await page.goto('/');
+      },
+    ],
+    [
+      'Home',
+      'Home',
+      async () => {
+        await page.unroute(session);
+        await as('alpha.member1');
+        await page.goto('/alpha/home');
+      },
+    ],
+    [
+      'The home of a chapter I am not in',
+      'There is no chapter here for you',
+      () => page.goto('/beta/home'),
+    ],
+    ['A request to connect', 'An app asks to see who you are', () => page.goto(consent)],
+    ['A request that cannot be used', 'This request cannot be used', () => page.goto('/authorize')],
+  ];
+  // From the narrowest phone to a desk: the card is as wide as it gets from 472 pixels on.
+  const widths = [320, 360, 390, 430, 1440];
+
+  for (const [name, words, open] of screens) {
+    await test.step(`${name}: “${words}”`, async () => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await open();
+      const heading = page.getByRole('heading', { level: 1 });
+      await expect(heading, 'The heading, word for word').toHaveText(words);
+      await expect(heading, 'How the heading is told to break').toHaveCSS(
+        'text-wrap-style',
+        'balance',
+      );
+      for (const width of widths) {
+        await page.setViewportSize({ width, height: 844 });
+        const lines = await linesOf(heading);
+        const alone = lines.length > 1 ? lines.filter((line) => !line.includes(' ')) : [];
+        expect(alone, `${width} wide, “${lines.join(' / ')}”: words alone on a line`).toEqual([]);
+      }
+      await page.setViewportSize({ width: 390, height: 844 });
+      await hold(page);
     });
   }
 });
