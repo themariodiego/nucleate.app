@@ -13,7 +13,7 @@
 // real build is made, so that the build this check leaves behind, and the note that tells a deploy
 // which build to send, are the real one's whenever the check ends, and however.
 import { chromium } from '@playwright/test';
-// The one list of headers, read as Node reads a TypeScript file that has no types in it (22.18 on).
+// The one list of headers, read as Node reads a TypeScript file: with its types left out (22.18 on).
 import {
   apiHeaders,
   fileHeaders,
