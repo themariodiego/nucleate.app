@@ -11,7 +11,13 @@ import { fromOwnPage } from '../auth/own-page';
 import { hashOf } from '../auth/session';
 import { chapterStore } from '../chapter/chapter-store';
 import { servedIn } from '../environment';
-import { connectorHelpers, mayBeSentAccess, scope, type Approval } from './connector';
+import {
+  claudeCallback,
+  connectorHelpers,
+  mayBeSentAccess,
+  scope,
+  type Approval,
+} from './connector';
 import { connectorRecords } from './records';
 
 /** A request to connect that cannot be used: the library says why, and the screen says so. */
@@ -96,8 +102,9 @@ export const consent = new Hono<InChapter>()
       client: {
         // A registration may be older than the rules for names: what is shown is cleaned by them.
         name: appNameShown(itsOwnName),
-        // Nothing gets this far but Claude's own address and the member's own device.
-        sendsTo: client.redirectIsLoopback ? 'this-device' : 'claude',
+        // Called Claude's only if it is Claude's own address, exactly. Nothing else gets this far
+        // but the member's own device (`mayBeSentAccess`, above).
+        sendsTo: client.redirectUri === claudeCallback ? 'claude' : 'this-device',
       },
       chapter: { slug, name },
       member,
