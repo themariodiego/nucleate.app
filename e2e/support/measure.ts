@@ -205,6 +205,41 @@ export async function coloursDrawnIn(
   }, picture.toString('base64'));
 }
 
+/**
+ * In how many pixels two pictures differ: none when they are one picture, pixel for pixel. Two
+ * pictures of different sizes differ in every pixel of the larger.
+ */
+export function pixelsThatDiffer(page: Page, one: Buffer, other: Buffer): Promise<number> {
+  return page.evaluate(
+    async (pngs) => {
+      const [first, second] = await Promise.all(
+        pngs.map(async (png) => {
+          const image = new Image();
+          image.src = `data:image/png;base64,${png}`;
+          await image.decode();
+          const canvas = document.createElement('canvas');
+          [canvas.width, canvas.height] = [image.width, image.height];
+          const context = canvas.getContext('2d');
+          if (!context) throw new Error('This browser has no 2D canvas.');
+          context.drawImage(image, 0, 0);
+          return context.getImageData(0, 0, image.width, image.height);
+        }),
+      );
+      if (!first || !second) throw new Error('Two pictures are compared.');
+      if (first.width !== second.width || first.height !== second.height) {
+        return Math.max(first.data.length, second.data.length) / 4;
+      }
+      let differing = 0;
+      for (let at = 0; at < first.data.length; at += 4) {
+        if ([0, 1, 2, 3].some((channel) => first.data[at + channel] !== second.data[at + channel]))
+          differing += 1;
+      }
+      return differing;
+    },
+    [one.toString('base64'), other.toString('base64')],
+  );
+}
+
 /** What sticks out of the window sideways, or is cut off by its own box. Empty when the screen fits. */
 export function misfits(page: Page): Promise<string[]> {
   return page.evaluate(() => {

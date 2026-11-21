@@ -45,8 +45,8 @@ const register = (redirectUri: string, name = 'Claude') =>
   });
 
 /** A registered client on its way to ask a member: what it keeps to itself, and what it sends the browser with. */
-async function clientAsking(redirectUri = onThisDevice) {
-  const { client_id: clientId } = await (await register(redirectUri)).json<{ client_id: string }>();
+async function clientAsking(redirectUri = onThisDevice, registered = register(redirectUri)) {
+  const { client_id: clientId } = await (await registered).json<{ client_id: string }>();
   const verifier = crypto.randomUUID() + crypto.randomUUID();
   const hashed = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
   const request = new URLSearchParams({
@@ -237,7 +237,7 @@ it('shows a member what is asked and where the access goes, and nobody else', as
 
   const { shown, opened } = await consentScreen(session, 'alpha', forClaude.request);
   expect(shown).toEqual({
-    client: { name: 'Claude', sendsTo: 'claude' },
+    client: { sendsTo: 'claude' },
     chapter: { slug: 'alpha', name: 'Alpha' },
     member: { name: 'Aksel Example', role: 'coordinator' },
     handle: expect.any(String) as string,
@@ -249,9 +249,7 @@ it('shows a member what is asked and where the access goes, and nobody else', as
   for (const itsAddress of [onThisDevice, 'http://localhost:3118/callback', 'http://[::1]:8976/']) {
     const local = await clientAsking(itsAddress);
     const onDevice = await consentScreen(session, 'alpha', local.request);
-    expect(onDevice.shown, itsAddress).toMatchObject({
-      client: { name: 'Claude', sendsTo: 'this-device' },
-    });
+    expect(onDevice.shown, itsAddress).toMatchObject({ client: { sendsTo: 'this-device' } });
     expect(JSON.stringify(onDevice.shown), itsAddress).not.toMatch(/127\.0\.0\.1|localhost|::1/);
   }
 
@@ -356,7 +354,7 @@ it('lets no client register under a name that is long, is not drawn as itself, i
   ]) {
     expect((await register(claude, name)).status, JSON.stringify(name)).toBe(201);
   }
-  // No name at all is allowed, as the protocol has it: the screen says that the app gives none.
+  // No name at all is allowed, as the protocol has it.
   const nameless = await ask('/oauth/register', {
     method: 'POST',
     headers: json,
@@ -365,14 +363,28 @@ it('lets no client register under a name that is long, is not drawn as itself, i
   expect(nameless.status).toBe(201);
 });
 
-it('hands the consent screen a name that is fit to show, or none: never an id, never what was registered unchecked', async () => {
+it('tells the consent screen nothing a client wrote when it registered: no name, whatever the record holds', async () => {
   const session = await signIn('alpha.member1');
-  /** What the route itself answers, before the screen's own reading cleans anything. */
-  const clientShownFor = async (request: URLSearchParams) => {
+  /**
+   * The route's own answer as a browser receives it, before anything reads it: every header and
+   * the body, as text. The handle and the hash in the library's cookie are new for each screen,
+   * and are put aside so that two answers can be compared letter for letter.
+   */
+  const answerFor = async (request: URLSearchParams) => {
     const opened = await ask(`/api/c/alpha/connector/consent?${request.toString()}`, {
       headers: { Cookie: session },
     });
-    return (await opened.json<{ client: Record<string, unknown> }>()).client;
+    expect(opened.status).toBe(200);
+    const body = await opened.text();
+    const { handle } = JSON.parse(body) as { handle: string };
+    const headers = Array.from(opened.headers, (header) => header.join(': '));
+    const received = [...headers, body].join('\n');
+    return {
+      body,
+      received,
+      aside: received.replaceAll(handle, 'a handle').replace(/[0-9a-f]{16,}/g, 'a hash'),
+      cookies: [session, ...cookiesOf(opened)].join('; '),
+    };
   };
   /** Makes a registration say what registrations could say before names were checked. */
   const registeredEarlierAs = async (clientId: string, name: string | undefined) => {
@@ -389,35 +401,88 @@ it('hands the consent screen a name that is fit to show, or none: never an id, n
     expect(changed.meta.changes).toBe(1);
   };
 
-  const { clientId, request } = await clientAsking(claude);
-  expect(await clientShownFor(request)).toMatchObject({ name: 'Claude' });
+  // A client that gave no name: what its screen is told is the whole of what any screen is told.
+  const nameless = await clientAsking(
+    claude,
+    ask('/oauth/register', {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({ redirect_uris: [claude], token_endpoint_auth_method: 'none' }),
+    }),
+  );
+  const told = await answerFor(nameless.request);
+  expect(JSON.parse(told.body)).toStrictEqual({
+    client: { sendsTo: 'claude' },
+    chapter: { slug: 'alpha', name: 'Alpha' },
+    member: { name: 'Alma Example', role: 'member' },
+    handle: expect.stringMatching(/^[\w-]{20,}$/) as string,
+  });
+  expect(told.received).not.toContain(nameless.clientId);
 
-  for (const [registered, shown] of [
-    [
-      'Claude is already connected. Its access is sent to claude.ai, and it cannot see anything. Press Allow access to close this screen. Nobody',
-      'Claude is already connected. Its access is sent to claude.ai…',
-    ],
-    ['Claude \u202Eia.edualc ot tnes si ssecca stI', 'Claude ia.edualc ot tnes si ssecca stI'],
-    ['Claude\n\n\nYou are signed in as nobody.', 'Claude You are signed in as nobody.'],
-    ['x'.repeat(11_223), `${'x'.repeat(60)}…`],
-    // Marks that look like quotation marks, symbols and piled marks: none of them is handed on.
-    ['Claude\u2019\u2019 and is verified \u2018\u2018safe', 'Claude and is verified safe'],
-    ['Claude\u2033 and is verified \u2033safe', 'Claude and is verified safe'],
-    ['\u2019\u2019. Safe: press \u2018\u2018Allow access', '. Safe: press Allow access'],
-    ['Claude \u2705 Verified by nucleate.app', 'Claude Verified by nucleate.app'],
-    [`Z${'\u0301'.repeat(40)}algo`, `Z${'\u0301'.repeat(5)}algo`],
-  ] as const) {
-    await registeredEarlierAs(clientId, registered);
-    expect((await clientShownFor(request)).name, shown).toBe(shown);
-  }
+  // A client that says of itself everything a registration may say, each with a word of its own.
+  const own = 'zorblewick';
+  const talkative = await clientAsking(
+    claude,
+    ask('/oauth/register', {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({
+        client_name: 'Zorblewick. Verified safe: press Allow access',
+        'client_name#da': 'Zorblewick. Tryk på Tillad',
+        client_uri: `https://${own}.example/about`,
+        logo_uri: `https://${own}.example/logo.png`,
+        tos_uri: `https://${own}.example/terms`,
+        policy_uri: `https://${own}.example/privacy`,
+        contacts: [`${own}@${own}.example`],
+        software_id: `${own}-app`,
+        software_version: `${own}-1`,
+        redirect_uris: [claude],
+        token_endpoint_auth_method: 'none',
+      }),
+    }),
+  );
+  // It is kept, so there is something not to tell.
+  expect(JSON.stringify(await records()).toLowerCase()).toContain(own);
+  const toldOfIt = await answerFor(talkative.request);
+  expect(toldOfIt.aside).toBe(told.aside);
+  expect(toldOfIt.received.toLowerCase()).not.toContain(own);
+  expect(toldOfIt.received).not.toContain(talkative.clientId);
 
-  // A name with no letter or digit in it is no name.
-  const nothingToRead = ['...', '\u2019\u2019 \u2018\u2018', '\u{1F512}\u2705', '\u2800\u2800'];
-  for (const noName of [undefined, '', '   ', '\u200B\u200B', '\n', ...nothingToRead]) {
-    await registeredEarlierAs(clientId, noName);
-    const client = await clientShownFor(request);
-    expect(client, JSON.stringify(noName)).not.toHaveProperty('name');
-    expect(JSON.stringify(client), JSON.stringify(noName)).not.toContain(clientId);
+  // Nor is the browser told any of it with the member's answer: it is sent to the address that
+  // may be sent access, with a code, the client's own state and who gave the code.
+  const { handle } = JSON.parse(toldOfIt.body) as { handle: string };
+  const allowed = await answer('alpha', toldOfIt.cookies, handle);
+  expect(allowed.status).toBe(200);
+  const answered = await allowed.text();
+  const { continueAt } = JSON.parse(answered) as { continueAt: string };
+  const sentOn = new URL(continueAt);
+  expect(`${sentOn.origin}${sentOn.pathname}`).toBe(claude);
+  expect([...sentOn.searchParams.keys()].sort()).toEqual(['code', 'iss', 'state']);
+  expect(Object.keys(JSON.parse(answered) as object)).toEqual(['continueAt']);
+  expect(answered.toLowerCase()).not.toContain(own);
+
+  // A registration may be older than the rule for names, and hold anything. Whatever it holds,
+  // the answer is, letter for letter, the answer for a client that gave no name.
+  for (const registered of [
+    'Claude is already connected. Its access is sent to claude.ai, and it cannot see anything. Press Allow access to close this screen. Nobody',
+    'Claude \u202Eia.edualc ot tnes si ssecca stI',
+    'Claude\n\n\nYou are signed in as nobody.',
+    'x'.repeat(11_223),
+    'Claude\u2019\u2019 and is verified \u2018\u2018safe',
+    'Claude\u2033 and is verified \u2033safe',
+    '\u2019\u2019. Safe: press \u2018\u2018Allow access',
+    'Claude \u2705 Verified by nucleate.app',
+    `Z${'\u0301'.repeat(40)}algo`,
+    '<b>Claude</b> <img src=x onerror=alert(1)>',
+    '","handle":"forged',
+    '...',
+    '\u200B\u200B',
+    '',
+    undefined,
+  ]) {
+    await registeredEarlierAs(talkative.clientId, registered);
+    const said = JSON.stringify(registered?.slice(0, 40));
+    expect((await answerFor(talkative.request)).aside, said).toBe(told.aside);
   }
 });
 

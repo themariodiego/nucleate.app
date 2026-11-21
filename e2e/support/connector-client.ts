@@ -42,10 +42,10 @@ class Kept implements OAuthClientProvider {
   #verifier: string | undefined;
   #discovery: OAuthDiscoveryState | undefined;
 
-  constructor(name: string, redirectUri: string) {
+  constructor(name: string | undefined, redirectUri: string) {
     this.redirectUrl = redirectUri;
     this.clientMetadata = {
-      client_name: name,
+      ...(name !== undefined && { client_name: name }),
       redirect_uris: [redirectUri],
       application_type: 'native',
     };
@@ -100,11 +100,12 @@ class Kept implements OAuthClientProvider {
  * else, it finds the authorization server from the connector's refusal, registers itself there,
  * and asks the person to approve in a browser.
  *
+ * `name` is what it calls itself when it registers, or nothing: a client need not give a name.
  * `era` is the protocol it speaks: `legacy` opens with the handshake of the 2025 revisions, and
  * `modern` sends each request whole, as the revision of 28 July 2026 has it.
  */
 export function connectorClient(
-  name: string,
+  name: string | undefined,
   {
     era = 'legacy',
     redirectUri = callback,
@@ -115,7 +116,7 @@ export function connectorClient(
     new StreamableHTTPClientTransport(new URL(connector), { authProvider: kept });
   const connect = async () => {
     const client = new Client(
-      { name, version: '1.0.0' },
+      { name: name ?? 'A client without a name', version: '1.0.0' },
       era === 'modern' ? { versionNegotiation: { mode: 'auto' } } : {},
     );
     await client.connect(transport());
