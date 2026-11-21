@@ -14,7 +14,7 @@ The product owner answers in this file or in the conversation. An answered quest
 **Meanwhile:** what was built or assumed, and how hard it is to change.
 -->
 
-These wait for the product owner. Each is asked in the conversation, as options to click, when its epic comes near: Q11 before Epic 6, and Q18, Q20 and Q22 before Epic 12. Q19 needs an answer from HQ. Q32 is answered (A18). Q33 before production gets a home (Epic 12). Q34 is answered (A10 and A11). Q35 is answered (A14). Q37 is from story 1.6, the Claude connector: which assistants may connect. It has a choice made meanwhile, does not block trying the connector in Claude, and is asked before Epic 11 builds on it. Q36 and Q38 (story 1.6), and Q42 and Q43 (the pass before the gate of Epic 1), were minor and are settled below.
+These wait for the product owner. Each is asked in the conversation, as options to click, when its epic comes near: Q11 before Epic 6, and Q18, Q20 and Q22 before Epic 12. Q19 needs an answer from HQ. Q32 is answered (A18). Q33 before production gets a home (Epic 12). Q34 is answered (A10 and A11). Q35 is answered (A14). Q37 is from story 1.6, the Claude connector: which assistants may connect. It has a choice made meanwhile, does not block trying the connector in Claude, and is asked before Epic 11 builds on it. Q36 and Q38 (story 1.6), Q42 and Q43 (the pass before the gate of Epic 1), and Q44 and Q45 (the demo door's code, before story 2.1) were minor and are settled below.
 
 ### Q11 · NA-47 · 2026-11-19
 **Question:** A budget above "the chapter's limit" needs a second lead. No story sets that limit, and budgets need a currency. What are they?
@@ -351,3 +351,17 @@ Minor questions, settled under A8. Each keeps its full text, because the builder
 **Options:** A a caption may not cut a logotype; one that covers it whole only hides it / B no caption lies over a logotype at all: those films get their captions along the bottom, and the tests whose proof is at the bottom get fewer words or another window.
 **Meanwhile:** A. A recording fails where a caption cuts a logotype (`expectNoCaptionCutsTheLogotype` in `e2e/support/evidence.ts`), and the eleven are fixed. B is one condition less in `cuts` (`e2e/support/film.ts`) and then about fifty captions to move, each with a look at what the bottom of its screen holds.
 **Settled:** A, on 21 November 2026. A logotype cut by a caption is drawn wrong and a recording now fails on it; one that is under the caption whole is simply not in that frame, and moving those captions would cover what the films prove. The product owner is asked at the gate whether the films read well enough on a phone, and can reopen this with that.
+
+### Q44 · the demo door's code (answer A18) · 2026-11-21
+**Question:** The first build of the door counted tries for everybody together: ten in ten minutes, then nobody's try is taken, the right code included. The code review found that ten requests every ten minutes from anybody keep every new device out for as long as they go on, that nothing resets it, and that each try writes to the preview's database. Should the door limit tries?
+**Why it matters:** With the limit, a stranger can keep the product owner's new phone out at a gate and spend the preview's database writes for the day. Without it, the lock is the code alone. A code a deploy makes has 60 random bits: at a thousand tries a second, guessing it takes millions of years. Only a code somebody made by hand, short or guessable, needs a limit.
+**Options:** A no limit, and the door takes only a code of the form a deploy makes, so a code made by hand opens nothing and the next deploy replaces it / B the shared limit as built, with the lockout written down / C a limit per address, which keeps strangers' addresses and gives many addresses many tries.
+**Meanwhile:** A.
+**Settled:** A, on 21 November 2026. A wrong try costs a comparison and no write, the right code always opens, and nobody can lock anybody out. To change the code, delete it in the dashboard and deploy, as before. B is the table and one check back.
+
+### Q45 · NA-17, with the demo door's code · 2026-11-21
+**Question:** Criterion 1 of story 1.5 looked at the real preview as a visitor: ten demo people and nobody else, one press that lands in Alpha as a demo lead, and 404 for somebody not in the demo data. With the door shut (answer A18) a recording is a stranger and sees a code field. Where is it now proven that the preview, behind its door, holds the demo people and signs one in?
+**Why it matters:** The story is accepted, and its test would prove less than what was accepted. A test that typed the code would need the code outside the dashboard, which A18 forbids.
+**Options:** A the deploy step, which holds the code already, types it after the reset, checks the people and one sign-in, and fails the deploy otherwise; criterion 1 reads that step on GitHub, as it already reads the deploy / B the proof is dropped, and the product owner's own first press on a name is the proof.
+**Meanwhile:** A.
+**Settled:** A, on 21 November 2026. The proof stays whole and the code stays where it is. Each deploy now proves the door from both sides: shut to a stranger (the recording) and open to the code (the deploy step). The same step is what the gate of an epic reads for a sign-in on the preview, since a session cannot type the code.
