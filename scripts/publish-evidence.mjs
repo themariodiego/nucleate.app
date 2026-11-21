@@ -28,7 +28,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeHome } from './lib/gallery-home.mjs';
 import { put, read } from './lib/gallery-store.mjs';
-import { folderOf, indexPage, missingPage, storyPage, styles } from './lib/gallery.mjs';
+import { folderOf, indexPage, logo, missingPage, storyPage, styles } from './lib/gallery.mjs';
 import { readSettings } from './lib/local-settings.mjs';
 import { gallery } from './lib/published.mjs';
 import { storyOf } from './lib/stories.mjs';
@@ -164,6 +164,8 @@ const stories = [...kept.filter(({ key }) => !sent.some((one) => one.key === key
 
 /** @type {Record<string, string>} */
 const pages = {
+  // The logotype goes first: no page is published before the picture it names is there.
+  'logo.svg': logo.file,
   'index.html': indexPage(stories),
   '404.html': missingPage(),
   'styles.css': styles,
@@ -184,7 +186,6 @@ for (const [name, contents] of Object.entries(pages)) {
   mkdirSync(dirname(inGallery(name)), { recursive: true });
   writeFileSync(inGallery(name), contents);
 }
-copyFileSync(join(repository, 'brand/nucleate/nucleate-logo-black.png'), inGallery('logo.png'));
 
 say(`Publishing to ${gallery}`);
 for (const story of sent) {
@@ -194,7 +195,6 @@ for (const story of sent) {
     `${key}: ${criteria.filter(({ video }) => video).length} of ${criteria.length} criteria on video`,
   );
 }
-await put('logo.png', new Uint8Array(readFileSync(inGallery('logo.png'))));
 for (const [name, contents] of Object.entries(pages)) await put(name, contents);
 
 // Published means a visitor gets it: the gallery itself is asked for each story that was sent.

@@ -38,6 +38,7 @@ test('a browser is told what each file is, and a file of no known kind is not se
   expect(kindOf('na-17/ac1.mp4')).toBe('video/mp4');
   expect(kindOf('na-17/ac1.jpg')).toBe('image/jpeg');
   expect(kindOf('index.html')).toBe('text/html; charset=utf-8');
+  expect(kindOf('logo.svg')).toBe('image/svg+xml');
   expect(() => kindOf('na-17/notes.txt')).toThrow('The gallery holds no files like');
   expect(() => kindOf('constructor')).toThrow('The gallery holds no files like');
 });
