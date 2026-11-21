@@ -14,7 +14,7 @@ The product owner answers in this file or in the conversation. An answered quest
 **Meanwhile:** what was built or assumed, and how hard it is to change.
 -->
 
-These wait for the product owner. Each is asked in the conversation, as options to click, when its epic comes near: Q11 before Epic 6, and Q18, Q20 and Q22 before Epic 12. Q19 needs an answer from HQ. Q32 should be answered before the first story that lets a signed-in person store anything (Epic 2). Q33 before production gets a home (Epic 12). Q34 is answered (A10 and A11). Q35 is answered (A14). Q37 is from story 1.6, the Claude connector: which assistants may connect. It has a choice made meanwhile, does not block trying the connector in Claude, and is asked before Epic 11 builds on it. Q36 and Q38 were minor and are settled below.
+These wait for the product owner. Each is asked in the conversation, as options to click, when its epic comes near: Q11 before Epic 6, and Q18, Q20 and Q22 before Epic 12. Q19 needs an answer from HQ. Q32 should be answered before the first story that lets a signed-in person store anything (Epic 2). Q33 before production gets a home (Epic 12). Q34 is answered (A10 and A11). Q35 is answered (A14). Q37 is from story 1.6, the Claude connector: which assistants may connect. It has a choice made meanwhile, does not block trying the connector in Claude, and is asked before Epic 11 builds on it. Q42 is from the pass before the gate of Epic 1, has a choice made meanwhile and blocks nothing: the orchestrator can settle it. Q36 and Q38 were minor and are settled below.
 
 ### Q11 · NA-47 · 2026-11-19
 **Question:** A budget above "the chapter's limit" needs a second lead. No story sets that limit, and budgets need a currency. What are they?
@@ -65,6 +65,12 @@ These wait for the product owner. Each is asked in the conversation, as options 
 **Why it matters:** With any address allowed, a member could be talked into approving an app that sends their access to another site, and the consent screen would be the only guard. With Claude alone, ChatGPT, Cursor on the web or a tool of a member's own cannot use the connector.
 **Options:** A Claude and the member's own device only / B a list you extend, one named assistant at a time / C any address, with a plain warning on the consent screen.
 **Meanwhile:** A, as decision S22. B is one more line in one function (`mayBeSentAccess`).
+
+### Q42 · NA-17, the pass before the gate of Epic 1 · 2026-11-21
+**Question:** The gallery test now holds in full every published story the board has In Acceptance or Done, as the fifth review of story 1.5 asked. Story 1.5 is itself In Acceptance with criteria 4 and 5 not passed, by answer A14. Taken to the letter, the new rule would turn `pnpm e2e` red on every commit until Epic 1 is merged and the two are recorded again. May the test excuse those two criteria by name?
+**Why it matters:** Without the excuse the check every pull request must pass fails for something the product owner decided. With it, one line of the spec names a story and two criteria, which is what the review wanted to be rid of for the first four stories.
+**Options:** A excuse criteria 4 and 5 of NA-17, named in the spec with the answer that allows it, until the board says they passed / B hold only stories that are Done in full, and those In Acceptance as far as the board says.
+**Meanwhile:** A (`notProvenBeforeTheMerge` in `e2e/na-17.spec.ts`). A story that waits for acceptance is still held in full, this one in its first three criteria. Once criteria 4 and 5 are recorded as passed after the merge, the line excuses nothing and can be removed; removing it is one line and one case of the test beside it.
 
 ## Answered
 

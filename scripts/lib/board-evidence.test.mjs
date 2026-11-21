@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, expect, test } from 'vitest';
-import { passedOn } from './board-evidence.mjs';
+import { lackingOn, passedOn } from './board-evidence.mjs';
 import { copyWithDemoBoard } from './demo-board.mjs';
 
 /** @param {[ac: number, result: string][]} recordings in the order QA posted them */
@@ -33,6 +33,23 @@ test('a criterion counts as its newest recording says, whatever an earlier one s
   );
 
   expect(passedOn(story)).toEqual(new Set([1, 3]));
+});
+
+test('a story that waits for acceptance, or is accepted, lacks each criterion its newest recording did not pass', () => {
+  const recorded = storyWith([1, 'pass'], [2, 'fail'], [3, 'pass'], [2, 'pass'], [3, 'fail']);
+
+  expect(lackingOn({ ...recorded, status: 'In Acceptance' }, 4)).toEqual([3, 4]);
+  expect(lackingOn({ ...recorded, status: 'Done' }, 4)).toEqual([3, 4]);
+  expect(lackingOn({ ...recorded, status: 'Done' }, 2)).toEqual([]);
+});
+
+test('a story that is not finished lacks nothing: it is held to what was recorded of it, criterion by criterion', () => {
+  const recorded = storyWith([1, 'pass'], [2, 'fail']);
+
+  for (const status of ['New', 'In Progress', 'In Review', 'In QA']) {
+    expect(lackingOn({ ...recorded, status }, 4), status).toEqual([]);
+  }
+  expect(lackingOn(recorded, 4), 'a story with no column').toEqual([]);
 });
 
 let copy = '';

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { apiHeaders, notIndexed, pageHeaders } from '@nucleate/shared';
-import { passedOn } from '../scripts/lib/board-evidence.mjs';
+import { lackingOn, passedOn } from '../scripts/lib/board-evidence.mjs';
 import { copyWithDemoBoard, demoCheckout } from '../scripts/lib/demo-board.mjs';
 import { readerUntil } from '../scripts/lib/failed-run.mjs';
 import {
@@ -643,6 +643,35 @@ function storyWithVideos(key: string, which?: Iterable<number>): Shown {
 }
 
 /**
+ * The criteria a finished story may lack a passed video of. One story has any, by the product
+ * owner's own answer (A14 in docs/handoff/questions.md): this one. Nothing can prove its criteria
+ * 4 and 5 before he merges Epic 1, so it waits for acceptance with the two named as not proven,
+ * and QA does not mark them passed. Once they are recorded as passed, after the merge, the board
+ * says so and nothing is excused here.
+ */
+const notProvenBeforeTheMerge: Record<string, number[] | undefined> = { 'NA-17': [4, 5] };
+
+/**
+ * A story as its page in the gallery must show it, by what a board says of the story: a video for
+ * each criterion that passed when QA last recorded it, and for no other.
+ *
+ * A story the board has In Acceptance or Done is held in full. QA passes a story on when every
+ * criterion has passed, so its page shows every video, and a board that has such a story with a
+ * criterion that did not pass is refused here, by the story's name, before any page is looked at.
+ * A story in any other column, such as one that was returned and recorded again with a criterion
+ * failed, is held to exactly what the board says of each criterion.
+ */
+function asTheBoardHas(story: Story): Shown {
+  const asked = storyWithVideos(story.key, passedOn(story));
+  const excused = notProvenBeforeTheMerge[story.key] ?? [];
+  expect(
+    lackingOn(story, asked.criteria.length).filter((criterion) => !excused.includes(criterion)),
+    `${story.key} is ${story.status} on the board: every criterion passed, each with a video`,
+  ).toEqual([]);
+  return asked;
+}
+
+/**
  * The stories the real board says are published, each with what is published of it: the criteria
  * that passed when QA last recorded them.
  *
@@ -658,7 +687,7 @@ function storyWithVideos(key: string, which?: Iterable<number>): Shown {
 const publishedOnTheBoard = () =>
   storiesOn(repository, [])
     .filter((story) => story.gallery)
-    .map((story) => storyWithVideos(story.key, passedOn(story)));
+    .map(asTheBoardHas);
 
 /** The address of a gallery that is nowhere: the browser is handed its pages there (`handOver`). */
 const written = 'https://gallery.invalid';
@@ -838,11 +867,9 @@ test('AC2: each story’s evidence videos can be watched on a phone from a link 
   });
 
   const refused = await refusalsOn(page);
-  // The first four stories of Epic 1 are published with every criterion on video, and are asked
-  // for in full. Whatever else the board says is published is asked for as far as the board says.
+  // A published story that the board has In Acceptance or Done is asked for in full, and one in
+  // any other column for what the board says of each criterion (`asTheBoardHas`).
   const stories = publishedOnTheBoard();
-  const inFull = stories.filter(({ onVideo }) => !onVideo.includes(false)).map(({ key }) => key);
-  expect(inFull).toEqual(expect.arrayContaining(['NA-13', 'NA-14', 'NA-15', 'NA-16']));
   // The video that is played and measured: the first of the last story visited that has one. The
   // newest story's page may show none yet for its first criterion, or for any.
   const withAVideo = visited(stories).findLast(({ onVideo }) => onVideo.includes(true));
@@ -952,7 +979,9 @@ test('What is asked of a story’s page in the gallery fails on a page that is w
   const firstThree = storyWithVideos('NA-17', [1, 2, 3]);
   const firstAndThird = storyWithVideos('NA-17', [1, 3]);
   const itPassed = 'It passed.';
-  const wrongVideos = 'NA-17: a video for each criterion that has one published, and for no other';
+  const wrongVideosOf = (key: string) =>
+    `${key}: a video for each criterion that has one published, and for no other`;
+  const wrongVideos = wrongVideosOf('NA-17');
   /**
    * Draws the story's page for what `drawn` has on video, changed by `spoilt` where a page is
    * wrong in its words, and asks of it what `asked` has. Answers with what the refusal says first.
@@ -987,6 +1016,61 @@ test('What is asked of a story’s page in the gallery fails on a page that is w
     expect(await judged(firstAndThird, firstAndThird, silent)).toBe(
       `NA-17, criterion 2: “${noVideoYet}” where it has no video`,
     );
+  });
+
+  // What is asked of a page comes from a board. These are stories as a board would have them:
+  // the real board is not read here, and not changed.
+  const onABoard = (key: string, status: string, ...results: ('pass' | 'fail')[]): Story => {
+    const { number, title } = storyOf(key);
+    const comments = results.map((result, at) => ({
+      author: 'A test',
+      role: 'AI QA',
+      body: `AC${at + 1}: ${result}`,
+      attachments: [{ ac: at + 1, result }],
+    }));
+    return { key, story: number, title, status, comments };
+  };
+  /** What the board's reading of a story is refused with, before any page of it is looked at. */
+  const refusalOf = (story: Story) => {
+    try {
+      asTheBoardHas(story);
+      return itPassed;
+    } catch (error) {
+      return firstLineOf(error);
+    }
+  };
+
+  await test.step('A story that was returned is asked for what the board says of each criterion, no more and no less', async () => {
+    // Story 1.4 as it would stand had its second criterion failed in a later recording.
+    const returned = asTheBoardHas(
+      onABoard('NA-16', 'In Progress', 'pass', 'fail', 'pass', 'pass'),
+    );
+    expect(returned.onVideo).toEqual([true, false, true, true]);
+    expect(await judged(storyWithVideos('NA-16', [1, 3, 4]), returned)).toBe(itPassed);
+    expect(await judged(storyWithVideos('NA-16'), returned)).toBe(wrongVideosOf('NA-16'));
+    expect(await judged(storyWithVideos('NA-16', [1, 4]), returned)).toBe(wrongVideosOf('NA-16'));
+  });
+
+  await test.step('A story In Acceptance or Done is held in full: one that lacks a criterion is refused by name', () => {
+    for (const status of ['In Acceptance', 'Done']) {
+      const whole = asTheBoardHas(onABoard('NA-16', status, 'pass', 'pass', 'pass', 'pass'));
+      expect(whole.onVideo).toEqual([true, true, true, true]);
+      const heldInFull = `NA-16 is ${status} on the board: every criterion passed, each with a video`;
+      expect(refusalOf(onABoard('NA-16', status, 'pass', 'fail', 'pass', 'pass'))).toBe(heldInFull);
+      // A criterion that was never recorded is lacking too.
+      expect(refusalOf(onABoard('NA-16', status, 'pass', 'pass', 'pass'))).toBe(heldInFull);
+    }
+  });
+
+  await test.step('This story alone may wait with its criteria 4 and 5 not passed, and with no other', () => {
+    // Answer A14: nothing can prove the two before the product owner merges Epic 1.
+    const waiting = asTheBoardHas(
+      onABoard('NA-17', 'In Acceptance', 'pass', 'pass', 'pass', 'fail', 'fail'),
+    );
+    expect(waiting.onVideo).toEqual([true, true, true, false, false]);
+    expect(
+      refusalOf(onABoard('NA-17', 'In Acceptance', 'pass', 'pass', 'fail', 'fail', 'fail')),
+    ).toBe('NA-17 is In Acceptance on the board: every criterion passed, each with a video');
   });
 });
 
