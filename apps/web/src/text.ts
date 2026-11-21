@@ -22,6 +22,28 @@ export const text = {
   },
   // A role as it stands in a sentence about one person.
   role: { lead: 'a lead', coordinator: 'a coordinator', member: 'a member' },
+  // Where an app such as Claude sends a person to approve its access. `client` is the name the app
+  // gives itself, which nobody has checked: the screen says where its access is sent beside it.
+  connector: {
+    title: (client: string) => `${client} asks to see who you are`,
+    willSee: 'It will be able to see',
+    yourName: 'Your name',
+    yourChapter: 'Your chapter',
+    nothingElse: 'It cannot see anything else, and it cannot change anything.',
+    sentTo: (host: string) => `Its access is sent to ${host}.`,
+    sentToThisDevice: (host: string) =>
+      `Its access is sent to an app on this device, at ${host}. Allow only if you started connecting from it just now.`,
+    allow: 'Allow access',
+    refuse: 'Don’t allow',
+    // A toast: one line, about thirty letters on the narrowest phone.
+    notSent: 'Nothing was sent. Try again.',
+    signInFirst: 'Sign in to connect',
+    comeBack: 'Sign in to nucleate.app first. You will come back to this screen.',
+    signIn: 'Sign in',
+    unusable: 'This request cannot be used',
+    startAgain:
+      'It is incomplete, or it was opened too long ago. Go back to the app you were connecting, and start again from there.',
+  },
   load: {
     failed: 'This screen could not be loaded.',
     checkConnection: 'Check your connection and try again.',

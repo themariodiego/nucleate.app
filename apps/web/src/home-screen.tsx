@@ -6,7 +6,7 @@ import { Centred } from './ui/centred';
 import { useToast } from './ui/toast';
 
 /** A title, a line or two under it, and one button: what every state of these short screens is made of. */
-function Notice({
+export function Notice({
   title,
   children,
   action,
@@ -31,7 +31,7 @@ function Notice({
  * screen's own, in their own type, so the bars take exactly their room. Nobody reads them here: they
  * are invisible, and a skeleton is hidden from screen readers.
  */
-function Bar({ children }: { children: string }) {
+export function Bar({ children }: { children: string }) {
   return (
     <span className="rounded-field bg-line box-decoration-clone">
       <span className="invisible">{children}</span>

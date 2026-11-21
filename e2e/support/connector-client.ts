@@ -31,8 +31,8 @@ export const connector = `${appOrigin()}/mcp`;
 class Kept implements OAuthClientProvider {
   readonly redirectUrl = callback;
   readonly clientMetadata: OAuthClientMetadata;
-  /** Where the SDK last sent the person to approve. */
-  sentTo: URL | undefined;
+  /** Where the SDK sent the person to approve, each time it did. */
+  readonly sentTo: URL[] = [];
   expectedState: string | undefined;
   #registrations = new Map<string, OAuthClientInformationMixed>();
   #tokens: OAuthTokens | undefined;
@@ -73,7 +73,7 @@ class Kept implements OAuthClientProvider {
     return this.#discovery;
   }
   redirectToAuthorization(url: URL) {
-    this.sentTo = url;
+    this.sentTo.push(url);
   }
   saveCodeVerifier(verifier: string) {
     this.#verifier = verifier;
@@ -81,6 +81,13 @@ class Kept implements OAuthClientProvider {
   codeVerifier() {
     if (!this.#verifier) throw new Error('The client set out without a code verifier.');
     return this.#verifier;
+  }
+  /** The server said that something the client holds is good no longer: the client lets go of it. */
+  invalidateCredentials(what: 'all' | 'client' | 'tokens' | 'verifier' | 'discovery') {
+    if (what === 'all' || what === 'tokens') this.#tokens = undefined;
+    if (what === 'all' || what === 'client') this.#registrations.clear();
+    if (what === 'all' || what === 'verifier') this.#verifier = undefined;
+    if (what === 'all' || what === 'discovery') this.#discovery = undefined;
   }
 }
 
@@ -117,7 +124,7 @@ export function connectorClient(
     connect,
     /** Tries to connect without access, and answers with where the person is sent to approve. */
     async askToConnect(): Promise<URL> {
-      kept.sentTo = undefined;
+      const sentBefore = kept.sentTo.length;
       await connect().then(
         () => {
           throw new Error('The connector let in a client that nobody approved.');
@@ -126,8 +133,9 @@ export function connectorClient(
           if (!(error instanceof UnauthorizedError)) throw error;
         },
       );
-      if (!kept.sentTo) throw new Error('The client was refused without being told where to ask.');
-      return kept.sentTo;
+      const sentTo = kept.sentTo[sentBefore];
+      if (!sentTo) throw new Error('The client was refused without being told where to ask.');
+      return sentTo;
     },
     /** Takes what the browser came back with: the code, which it trades for its tokens. */
     async takeAnswer(cameBackTo: string): Promise<void> {

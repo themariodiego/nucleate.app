@@ -189,7 +189,7 @@ test('AC2: who_am_i answers with my demo name and chapter, and nothing from the 
       expect(said.isError).toBeFalsy();
       expect(said.structuredContent).toEqual({ name: 'Anton Example', chapter: 'Alpha' });
       expect(said.content).toEqual([
-        { type: 'text', text: 'You are Anton Example, in the chapter Alpha.' },
+        { type: 'text', text: 'This is Anton Example, of the chapter Alpha.' },
       ]);
       await show(page, 'who_am_i answered', JSON.stringify(said.structuredContent, null, 2));
       return said;
