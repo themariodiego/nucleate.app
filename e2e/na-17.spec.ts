@@ -19,6 +19,7 @@ import { readGitHub, withoutAccount } from '../scripts/lib/github.mjs';
 import { appOrigin } from '../scripts/lib/local-settings.mjs';
 import {
   actOnGitHub,
+  doorOpenedOnGitHub,
   lookedAtWithin,
   pageAsItArrived,
   patience,
@@ -323,6 +324,18 @@ test('AC1: the epic’s pull request links to a preview of the app that holds de
   await outside(page, 'GitHub deployed it: the preview is what an epic branch last held', () =>
     stepOnGitHub(github(), previewWorkflow.file, previewWorkflow.deployStep),
   );
+  // Behind the preview's door no recording can look: the code is in the Cloudflare dashboard and
+  // nowhere else (answer A18). The deploy step looks, with the code it holds, and fails unless the
+  // ten demo people, a sign-in as a lead of Alpha and 404 for anybody else are there. The line it
+  // leaves on GitHub is this criterion's proof of them (question Q45). A deploy that ended well
+  // without that line, as every deploy before the door's code did, proves none of it.
+  await outside(page, 'That deploy went in with the door’s code, and found the demo people', () =>
+    doorOpenedOnGitHub(github(), {
+      workflow: previewWorkflow.file,
+      job: previewWorkflow.deployJob,
+      step: previewWorkflow.deployStep,
+    }),
+  );
 
   const here = appOrigin();
   await test.step('On this machine, the app of this commit offers the demo people, and nobody else, to try it as', async () => {
@@ -349,10 +362,8 @@ test('AC1: the epic’s pull request links to a preview of the app that holds de
         return undefined;
       },
     ],
-    // Since answer A18 a stranger, which a recording is, goes no further on the preview than this:
-    // the code is in the Cloudflare dashboard and nowhere else. That the page behind the code
-    // offers the demo people alone is shown above, on this commit's app, and by the product
-    // owner's own press on the preview.
+    // Since answer A18 a stranger, which a recording is, goes no further on the preview than this.
+    // What is behind the door there is proven above, by the deploy step's own look with the code.
     [
       'Its demo page names nobody: it asks for the code first',
       async () => {
@@ -712,6 +723,8 @@ test('The preview keeps shut what must be shut, and says so in its headers', asy
           401,
         );
         expect((await ask('GET', '/api/demo/people')).status()).toBe(401);
+        // Nor is a code taken from anything but that page: asked without saying where from.
+        expect((await ask('POST', '/api/demo/code')).status()).toBe(403);
         expect((await ask('GET', '/api/session')).status()).toBe(401);
         await show(page, preview, answers.join('\n'));
         return undefined;
