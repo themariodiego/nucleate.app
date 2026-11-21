@@ -2,17 +2,16 @@
 
 The orchestrator keeps this page true. It is the first thing a new session reads, so keep the top short.
 
-**Updated:** 2026-11-20 by the orchestrator
+**Updated:** 2026-11-21 by the orchestrator
 **Phase:** 1, Epic 1. Phase 0 is done: the plan is `docs/PLAN.md` and the product owner said go.
 **Current epic:** 1 Foundations, on `epic/1-foundations`
-**Current stories:** NA-17 (story 1.5) is In Progress and **needs a person**: QA returned it, the third return, one more than allowed. It is merged into `epic/1-foundations` and the preview is live at https://dk.nucleate.app since the first deploy (20 November). Criteria 2 and 3 pass; 4 and 5 stand as answer A14 says. Criterion 1 fails at one line: Cloudflare adds its Web Analytics script to the preview's pages, the app's policy refuses it, and the test counts that. The product owner was asked in the conversation how to go on. Then NA-18 (story 1.6), which needs the preview
+**Current stories:** NA-17 (story 1.5) is In Progress with a builder, on a round the product owner allowed beyond the limit (answer A15): the app is to send its pages so that Cloudflare may not add its Web Analytics script to them. It is merged into `epic/1-foundations` and the preview is live at https://dk.nucleate.app. Criteria 2 and 3 pass; 4 and 5 stand as answer A14 says; criterion 1 fails at that one line until the fix is deployed. After the fix: review, merge into the epic branch (which deploys), QA. Then NA-18 (story 1.6), which needs the preview
 **Waiting for acceptance:** NA-13, NA-14, NA-15 and NA-16 (stories 1.1 to 1.4), merged into `epic/1-foundations`, whose checks are green. Their videos went to the product owner as MP4 and are in the gallery. They are accepted with the epic's pull request, [themariodiego/nucleate.app#1](https://github.com/themariodiego/nucleate.app/pull/1)
 
 ## Needs a human
 
 Things only a person can do. Newest first. Remove a line when it is done.
 
-- [ ] **Story 1.5 is stopped for you (asked in the conversation, 20 November).** Cloudflare adds its Web Analytics script to every page of the preview (automatic setup, on by default for the zone). The app refuses it, and criterion 1's test counts the refusal, so its video cannot be recorded as passed. Two ways on: you switch it off (Cloudflare dashboard, Analytics & Logs, Web Analytics, `nucleate.app`, Manage site, Disable), or a builder makes the app send its pages so that Cloudflare may not add to them, which is one round more than a story is allowed. The detail is in the ticket's newest comment.
 - [ ] **Story 1.5, after you merge Epic 1 (answer A14):** criteria 4 and 5 reach you named as not proven before the merge. Your merge and the follow-up pull request are the proof. A session then records the two again; a red Acceptance run returns the story.
 - [ ] **Story 1.5, each time you merge an epic's pull request:** GitHub marks its waiting stories Done on a branch `accept/epic-<number>` and comments on the pull request you merged, with a link. Press the link, press Create pull request, and when its check is green press Merge pull request. Until then the board on `main` still shows those stories as waiting. Nothing merges by itself (answers A10 and A11). The less usual cases are in `docs/tracker/README.md`, under "Acceptance from GitHub".
 - [ ] Story 1.5, question Q33: whether production gets a Cloudflare account of its own. The token in GitHub and the session's token reach everything in the account they are for. Decide before Epic 12.
@@ -42,6 +41,7 @@ One line per story or event, newest first: date, key, what happened, rounds, sen
 
 | Date | Key | What happened | Rounds | Send-backs |
 | --- | --- | --- | --- | --- |
+| 2026-11-21 | Product owner | Answer A15: fix it in the app. One more round for story 1.5 than the limit allows | | |
 | 2026-11-20 | NA-17 | QA: criteria 2 and 3 pass, 4 and 5 stand as A14 says, criterion 1 not recorded. Returned, the third time: needs a person. The orchestrator found the cause: Cloudflare adds its Web Analytics script to the preview's pages and the app's policy refuses it. Asked the product owner | | 3 |
 | 2026-11-20 | NA-17 | Merged into the epic branch before QA. First deploy by GitHub green in a minute: the token works, the preview answers at https://dk.nucleate.app, signs in demo people only, keeps its reading demo routes shut. Checks and the rehearsal green. The preview's line added to the pull request | | |
 | 2026-11-20 | NA-17 | Fix pass by a fresh builder (the toasts' words now fit a phone, and seven small items), then a third review by two fresh reviewers: approved, no must-fix. The orchestrator ran every check green (333 unit tests, 47 of 47 in the browser). In QA | 2 | 2 |

@@ -117,6 +117,10 @@ These wait for the product owner. Each is asked in the conversation, as options 
 **Question:** Criteria 4 and 5 of story 1.5 cannot be shown working on video before Epic 1 is merged, and story 1.5 is part of Epic 1: the first real merge of an epic is that one, and GitHub starts a workflow for a comment only from the copy on `main`. How should the story reach the product owner for acceptance?
 **Answer:** "Accept with the two named." Story 1.5 goes to acceptance with criteria 4 and 5 shown on a demo board and in GitHub's rehearsal, and named in the ticket and in the gate report as not proven before the merge. QA judges what those two recordings do show and does not mark them passed; for this story alone, that does not send it back. The product owner's merge of Epic 1 and the follow-up pull request are then watched as the proof, the two recordings are made again afterwards, and a red run returns the story.
 
+### A15 · NA-17 · 2026-11-21
+**Question:** QA returned story 1.5 a third time, one more than a story is allowed. The cause: Cloudflare adds its Web Analytics script to every page of the preview (automatic setup, on by default for the zone), the app's content security policy refuses it, and the test of criterion 1 counts the refusal. Switch the setting off in Cloudflare, fix it in the app, or both?
+**Answer:** "Fix it in the app." One more builder round than the limit allows: the app sends its pages so that Cloudflare may not add anything to them, with a test, then a review and QA again. The setting in Cloudflare stays as it is, so the test on the preview is what proves the fix.
+
 ## Settled by the orchestrator
 
 Minor questions, settled under A8. Each keeps its full text, because the builders of later stories read it. The product owner reopens any of them by saying so.
