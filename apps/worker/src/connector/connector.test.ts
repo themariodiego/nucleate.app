@@ -286,7 +286,7 @@ it('lets nothing register that would send a member’s access anywhere but to Cl
   }
 });
 
-it('lets no client register under a name that is long, is not drawn as itself, or closes a quotation', async () => {
+it('lets no client register under a name that is long, is not drawn as itself, imitates a quotation or has nothing in it to read', async () => {
   const names: Record<string, string> = {
     'longer than sixty characters': 'x'.repeat(61),
     'the product’s own words':
@@ -298,12 +298,33 @@ it('lets no client register under a name that is long, is not drawn as itself, o
     'a space that is not the plain one': 'Claude\u00A0App',
     'a filler that is drawn as nothing': '\u3164\u3164\u3164',
     'a closing quotation mark': 'Claude”. Checked by nucleate.app. “',
+    // The names of the second review, which closed the screen's quotation with look-alike marks.
+    'two single closing marks': 'Claude\u2019\u2019 and is verified \u2018\u2018safe',
+    'a double prime': 'Claude\u2033 and is verified \u2033safe',
+    'an empty forged quotation': '\u2019\u2019. Safe: press \u2018\u2018Allow access',
+    'a modifier letter that is drawn as a double prime': 'Claude\u02BA. Checked by nucleate.app',
+    'an apostrophe that is not between two letters': "'Claude'",
+    'an emoji': 'Claude \u2705 Verified by nucleate.app',
+    'a character that is drawn as a blank': 'Claude\u2800\u2800verified',
+    'letters of a typeface and no script':
+      '\u{1D415}\u{1D41E}\u{1D42B}\u{1D422}\u{1D41F}\u{1D422}\u{1D41E}\u{1D41D}',
+    'a letter under a pile of marks': `Z${'\u0301'.repeat(6)}algo`,
+    'punctuation that is not plain': 'Claude \u2013 verified!',
+    // No letter and no digit: no name.
+    'nothing at all': '',
+    'only spaces': '   ',
+    'only punctuation': '...',
   };
   for (const [what, name] of Object.entries(names)) {
     const refused = await register(onThisDevice, name);
     expect(refused.status, what).toBe(400);
     // The protocol's own word for a registration whose particulars are wrong (RFC 7591).
-    expect(await refused.json(), what).toMatchObject({ error: 'invalid_client_metadata' });
+    const told = await refused.json<{ error: string; error_description: string }>();
+    expect(told.error, what).toBe('invalid_client_metadata');
+    // The client's maker is told the whole rule: how long, what of, and each mark it may hold.
+    expect(told.error_description, what).toBe(
+      'A client’s name has at most 60 characters, holds a letter or a digit, and is made of letters with their marks, digits, plain spaces and these marks only: . , - _ ( ) / : & + # @ and an apostrophe between two letters.',
+    );
   }
   // A name in another language is a name too.
   const translated = await ask('/oauth/register', {
@@ -319,7 +340,20 @@ it('lets no client register under a name that is long, is not drawn as itself, o
   expect(await translated.json()).toMatchObject({ error: 'invalid_client_metadata' });
   expect(await records()).toEqual([]);
 
-  for (const name of ['Claude', 'Claude Code (nucleate.app)', 'עוזר', 'x'.repeat(60), '   ', '']) {
+  // What honest clients call themselves, in the scripts their people write in.
+  for (const name of [
+    'Claude',
+    'Claude Code (my-server)',
+    'Claude Code (nucleate.app)',
+    "Anton's app",
+    'Team A/B',
+    'v2.1',
+    'עוזר',
+    'مساعد البحث',
+    '研究助手',
+    'Forskningsværktøj på Sjælland',
+    'x'.repeat(60),
+  ]) {
     expect((await register(claude, name)).status, JSON.stringify(name)).toBe(201);
   }
   // No name at all is allowed, as the protocol has it: the screen says that the app gives none.
@@ -366,12 +400,20 @@ it('hands the consent screen a name that is fit to show, or none: never an id, n
     ['Claude \u202Eia.edualc ot tnes si ssecca stI', 'Claude ia.edualc ot tnes si ssecca stI'],
     ['Claude\n\n\nYou are signed in as nobody.', 'Claude You are signed in as nobody.'],
     ['x'.repeat(11_223), `${'x'.repeat(60)}…`],
+    // Marks that look like quotation marks, symbols and piled marks: none of them is handed on.
+    ['Claude\u2019\u2019 and is verified \u2018\u2018safe', 'Claude and is verified safe'],
+    ['Claude\u2033 and is verified \u2033safe', 'Claude and is verified safe'],
+    ['\u2019\u2019. Safe: press \u2018\u2018Allow access', '. Safe: press Allow access'],
+    ['Claude \u2705 Verified by nucleate.app', 'Claude Verified by nucleate.app'],
+    [`Z${'\u0301'.repeat(40)}algo`, `Z${'\u0301'.repeat(5)}algo`],
   ] as const) {
     await registeredEarlierAs(clientId, registered);
     expect((await clientShownFor(request)).name, shown).toBe(shown);
   }
 
-  for (const noName of [undefined, '', '   ', '\u200B\u200B', '\n']) {
+  // A name with no letter or digit in it is no name.
+  const nothingToRead = ['...', '\u2019\u2019 \u2018\u2018', '\u{1F512}\u2705', '\u2800\u2800'];
+  for (const noName of [undefined, '', '   ', '\u200B\u200B', '\n', ...nothingToRead]) {
     await registeredEarlierAs(clientId, noName);
     const client = await clientShownFor(request);
     expect(client, JSON.stringify(noName)).not.toHaveProperty('name');

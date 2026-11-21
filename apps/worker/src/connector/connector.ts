@@ -8,7 +8,7 @@ import {
   localhostAllowedOrigins,
   originValidationResponse,
 } from '@modelcontextprotocol/server';
-import { isAppName, longestAppName } from '@nucleate/shared';
+import { isAppName, longestAppName, plainPunctuation } from '@nucleate/shared';
 import { Hono } from 'hono';
 import { chaptersOf } from '../directory/memberships';
 import { servedIn } from '../environment';
@@ -105,7 +105,7 @@ function connectorAt(origin: string) {
       );
       if (!names.every((name) => typeof name === 'string' && isAppName(name))) {
         return {
-          description: `A client’s name has at most ${longestAppName} characters, all of them letters, digits, punctuation, symbols or plain spaces, and no double quotation mark.`,
+          description: `A client’s name has at most ${longestAppName} characters, holds a letter or a digit, and is made of letters with their marks, digits, plain spaces and these marks only: ${Array.from(plainPunctuation).join(' ')} and an apostrophe between two letters.`,
         };
       }
       return;

@@ -700,7 +700,7 @@ test(
       [
         'is written as markup',
         '<b>Claude</b> <img src=x onerror=alert(1)>',
-        'It calls itself “<b>Claude</b> <img src=x onerror=alert(1)>”.',
+        'It calls itself “bClaude/b img srcx onerroralert(1)”.',
       ],
       ['is in a script written from the right', 'עוזר', 'It calls itself “עוזר”.'],
       ['is blank', '', noName],
