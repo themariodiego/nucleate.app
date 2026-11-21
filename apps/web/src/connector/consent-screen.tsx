@@ -106,6 +106,9 @@ export function ConsentScreen() {
   const asked = useAnswer(requestToConnect);
   const [answering, setAnswering] = useState<'allow' | 'refuse'>();
   const [spent, setSpent] = useState(false);
+  // An answer was given and this screen was taken away for it: the button the keyboard was on is
+  // gone, and the screen that follows is given the keyboard.
+  const [answered, setAnswered] = useState(false);
   const showToast = useToast();
   const request = asked.state === 'ready' ? asked.data : undefined;
   const signedOut =
@@ -135,6 +138,7 @@ export function ConsentScreen() {
         <Notice
           title={text.connector.signInFirst}
           action={<Button onClick={signIn}>{text.connector.signIn}</Button>}
+          takesKeyboard={answered}
         >
           <p className="text-body-sm text-ink-soft">{text.connector.comeBack}</p>
         </Notice>
@@ -145,12 +149,20 @@ export function ConsentScreen() {
     return <CouldNotLoad retry={asked.retry} />;
   }
   if (!request || !('handle' in request.consent) || spent) {
+    // Nothing can be answered here. The one way onward is the member's own chapter, which the
+    // way in leads a signed-in person to.
+    const toChapter = () => {
+      location.assign('/');
+    };
     return (
       <Centred>
-        <div className="grid gap-8">
-          <h1 className="text-title sm:text-title-lg">{text.connector.unusable}</h1>
+        <Notice
+          title={text.connector.unusable}
+          action={<Button onClick={toChapter}>{text.home.toYourChapter}</Button>}
+          takesKeyboard={answered}
+        >
           <p className="text-body-sm text-ink-soft">{text.connector.startAgain}</p>
-        </div>
+        </Notice>
       </Centred>
     );
   }
@@ -167,11 +179,15 @@ export function ConsentScreen() {
       (error: unknown) => {
         setAnswering(undefined);
         const refusal = refusalOf(error);
+        if (refusal !== 'unusable' && refusal !== 'signed-out') {
+          showToast({ message: text.connector.notSent });
+          return;
+        }
+        setAnswered(true);
         // Open too long, or answered already in another window: this screen has nothing left to ask.
         if (refusal === 'unusable') setSpent(true);
         // Signed out since the screen was opened: it asks again, and says so.
-        else if (refusal === 'signed-out') asked.retry();
-        else showToast({ message: text.connector.notSent });
+        else asked.retry();
       },
     );
   };

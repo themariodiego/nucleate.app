@@ -1,24 +1,43 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { api, useAnswer } from './api';
 import { text } from './text';
 import { Button } from './ui/button';
 import { Centred } from './ui/centred';
 import { useToast } from './ui/toast';
 
-/** A title, a line or two under it, and one button: what every state of these short screens is made of. */
+/**
+ * A title, a line or two under it, and one button: what every state of these short screens is made of.
+ *
+ * `takesKeyboard` is for a notice that takes the place of a screen while the keyboard was on a
+ * control of that screen, which is then gone: the keyboard is put on the title, from where Tab
+ * goes on to the button. Without it the keyboard would be left on the page behind everything.
+ */
 export function Notice({
   title,
   children,
   action,
+  takesKeyboard = false,
 }: {
   title: ReactNode;
   children: ReactNode;
   action: ReactNode;
+  takesKeyboard?: boolean;
 }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (takesKeyboard) heading.current?.focus();
+  }, [takesKeyboard]);
   return (
     <div className="grid gap-24">
       <div className="grid gap-8">
-        <h1 className="text-title sm:text-title-lg">{title}</h1>
+        {/* It can be given the keyboard, and is still not a stop for Tab. */}
+        <h1
+          ref={heading}
+          tabIndex={takesKeyboard ? -1 : undefined}
+          className="text-title sm:text-title-lg"
+        >
+          {title}
+        </h1>
         {children}
       </div>
       {action}

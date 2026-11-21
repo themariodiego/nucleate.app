@@ -44,6 +44,9 @@ test.describe.configure({ mode: 'parallel', timeout: 60_000 });
 type As = (person: DemoPerson) => Promise<void>;
 type ConnectorClient = ReturnType<typeof connectorClient>;
 
+/** The heading of the consent screen for somebody who is not signed in. */
+const signedOutTitle = 'Sign in to connect';
+
 /** The colour of the screen's own words, as a browser writes it (`--color-ink`). */
 const ink = 'rgb(0, 0, 0)';
 
@@ -456,7 +459,7 @@ test('Signed out, the screen leads through sign-in and back to itself', async ({
 
   await test.step('Signed out, the screen asks nothing but to sign in, and says nothing of anyone', async () => {
     await page.goto(consent.href);
-    await expect(page.getByRole('heading', { name: 'Sign in to connect' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: signedOutTitle })).toBeVisible();
     await expect(allow(page)).toHaveCount(0);
     await expect(page.getByText(/Example|Sample|Alpha|Beta/)).toHaveCount(0);
     await expectNoAccessibilityViolations(page);
@@ -700,20 +703,33 @@ test('The screen says what became of a load or an answer that failed', async ({ 
     await page.unroute(answers);
   });
 
-  await test.step('The screen was open too long: it says that the request cannot be used', async () => {
+  await test.step('The screen was open too long: it says that the request cannot be used, and the keyboard is on its heading', async () => {
     await answerWith(400);
-    await allow(page).click();
-    await expect(page.getByRole('heading', { name: 'This request cannot be used' })).toBeVisible();
+    // By the keyboard, as somebody without a pointer answers.
+    await allow(page).focus();
+    await page.keyboard.press('Enter');
+    const heading = page.getByRole('heading', { name: 'This request cannot be used' });
+    await expect(heading).toBeVisible();
     await expect(allow(page)).toHaveCount(0);
+    // The button the keyboard was on is gone. The keyboard is on the new screen's heading, never
+    // on the page behind it, and Tab goes on to the one way onward.
+    await expect(heading).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: 'Go to your chapter' })).toBeFocused();
     await page.unroute(answers);
   });
 
-  await test.step('Signed out since the screen was opened: it asks to sign in, and approves nothing', async () => {
+  await test.step('Signed out since the screen was opened: it asks to sign in, with the keyboard on its heading, and approves nothing', async () => {
     await page.goto(consent.href);
     await expect(allow(page)).toBeVisible();
     expect((await page.request.delete('/api/session')).status()).toBe(204);
-    await allow(page).click();
-    await expect(page.getByRole('heading', { name: 'Sign in to connect' })).toBeVisible();
+    await allow(page).focus();
+    await page.keyboard.press('Enter');
+    const heading = page.getByRole('heading', { level: 1 });
+    await expect(heading).toHaveText(signedOutTitle);
+    await expect(heading).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: 'Sign in' })).toBeFocused();
     await expect(client.connect()).rejects.toBeInstanceOf(UnauthorizedError);
   });
 });
@@ -813,13 +829,20 @@ test('A request the app cannot use is said so on the screen, and the browser is 
   const client = connectorClient('Claude (a test client)');
   const consent = await client.askToConnect();
 
-  await test.step('A client nobody registered: the screen says the request cannot be used', async () => {
+  await test.step('A client nobody registered: the screen says the request cannot be used, and offers one way onward', async () => {
     const unknown = new URL(consent);
     unknown.searchParams.set('client_id', 'nobody-registered-this');
     await page.goto(unknown.href);
-    await expect(page.getByRole('heading', { name: 'This request cannot be used' })).toBeVisible();
+    const heading = page.getByRole('heading', { name: 'This request cannot be used' });
+    await expect(heading).toBeVisible();
     await expect(allow(page)).toHaveCount(0);
+    // Opened like this, the screen took nobody's place: the keyboard is where a new page has it.
+    await expect(heading).not.toBeFocused();
     await expectNoAccessibilityViolations(page);
+    // One control, and it leads to the member's own chapter.
+    await expect(page.getByRole('main').locator('button, a')).toHaveCount(1);
+    await page.getByRole('button', { name: 'Go to your chapter' }).click();
+    await expect(page).toHaveURL('/alpha/home');
   });
 
   await test.step('A registered client that names another address to send the access to: the same', async () => {
