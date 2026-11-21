@@ -637,7 +637,7 @@ test(
         // Nor in the type: each line is set in the size it has on any phone.
         await expect(page.getByRole('heading', { level: 1 })).toHaveCSS('font-size', '24px');
         await expect(page.getByText(/^You are signed in as /)).toHaveCSS('font-size', '17px');
-        await expect(page.getByText(sentTo[to])).toHaveCSS('font-size', '15px');
+        await expect(page.getByText(sentTo[to])).toHaveCSS('font-size', '17px');
         // Nor in the words: the screen says all of them here, as in any window.
         expect(await linesOn(page)).toEqual(
           screenSays('Aksel Example, a coordinator of Alpha', to),
