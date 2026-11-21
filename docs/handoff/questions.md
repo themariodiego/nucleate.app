@@ -14,7 +14,7 @@ The product owner answers in this file or in the conversation. An answered quest
 **Meanwhile:** what was built or assumed, and how hard it is to change.
 -->
 
-These wait for the product owner. Each is asked in the conversation, as options to click, when its epic comes near: Q11 before Epic 6, and Q18, Q20 and Q22 before Epic 12. Q19 needs an answer from HQ. Q32 should be answered before the first story that lets a signed-in person store anything (Epic 2). Q33 before production gets a home (Epic 12). Q34 is answered (A10 and A11). Q35 is answered (A14). Q37 is from story 1.6, the Claude connector: which assistants may connect. It has a choice made meanwhile, does not block trying the connector in Claude, and is asked before Epic 11 builds on it. Q42 and Q43, from the pass before the gate of Epic 1, were minor and are settled below.
+These wait for the product owner. Each is asked in the conversation, as options to click, when its epic comes near: Q11 before Epic 6, and Q18, Q20 and Q22 before Epic 12. Q19 needs an answer from HQ. Q32 should be answered before the first story that lets a signed-in person store anything (Epic 2). Q33 before production gets a home (Epic 12). Q34 is answered (A10 and A11). Q35 is answered (A14). Q37 is from story 1.6, the Claude connector: which assistants may connect. It has a choice made meanwhile, does not block trying the connector in Claude, and is asked before Epic 11 builds on it. Q36 and Q38 (story 1.6), and Q42 and Q43 (the pass before the gate of Epic 1), were minor and are settled below.
 
 ### Q11 · NA-47 · 2026-11-19
 **Question:** A budget above "the chapter's limit" needs a second lead. No story sets that limit, and budgets need a currency. What are they?
