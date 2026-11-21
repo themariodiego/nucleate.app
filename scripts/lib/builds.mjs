@@ -2,13 +2,20 @@ import { spawn, spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { appAnswers } from './dev-server.mjs';
 import { account, preview, previewDirectory } from './published.mjs';
 
 const web = new URL('../../apps/web/', import.meta.url);
 /** Where a build of the app is written: the web app's files in `client`, the Worker in `nucleate_app`. */
 export const buildFolder = new URL('dist/', web);
+
+/**
+ * The web app of a checkout: this one's, or that of another whose folder is given, such as a clone
+ * that a test made and built with the clone's own command.
+ * @param {string} [checkout]
+ */
+const webOf = (checkout) => (checkout ? pathToFileURL(join(checkout, 'apps/web/')) : web);
 
 /**
  * What a build is told by the process that starts it. The Cloudflare environment it is for is the
@@ -55,13 +62,14 @@ const freePort = () =>
  * Serves the build that is there on an address of this machine, as Cloudflare would serve it: the
  * Worker, the pages and the pages' headers. `stop` ends it.
  * @param {string} [cloudflareEnv] the Cloudflare environment the build was made for
+ * @param {string} [checkout] the folder of another checkout, to serve the build that is there
  */
-export async function serveBuild(cloudflareEnv) {
+export async function serveBuild(cloudflareEnv, checkout) {
   const port = await freePort();
   const origin = `http://localhost:${port}`;
   const env = { ...process.env, ...(cloudflareEnv && { CLOUDFLARE_ENV: cloudflareEnv }) };
   const child = spawn('pnpm', ['exec', 'vite', 'preview', '--port', String(port), '--strictPort'], {
-    cwd: fileURLToPath(web),
+    cwd: fileURLToPath(webOf(checkout)),
     env,
     detached: true, // its own process group, so that stop reaches the Workers runtime too
     stdio: 'ignore',
@@ -94,9 +102,12 @@ export function builtConfig() {
   return /** @type {BuiltConfig} */ (config);
 }
 
-/** Every file of a build, named from the build's folder on, with what is in it. */
-export function builtFiles() {
-  const root = fileURLToPath(buildFolder);
+/**
+ * Every file of a build, named from the build's folder on, with what is in it.
+ * @param {string} [checkout] the folder of another checkout, to read the build that is there
+ */
+export function builtFiles(checkout) {
+  const root = fileURLToPath(new URL('dist/', webOf(checkout)));
   return readdirSync(root, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) => join(entry.parentPath, entry.name))

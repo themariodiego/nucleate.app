@@ -22,7 +22,7 @@ Three things feed it:
 
 **Typeface.** Roobert Regular, from Displaay. It is a paid typeface: the font files go in `brand/nucleate/fonts/` only once the organisation confirms a web licence, and they are never committed to a public repository. Fallback: Arial Regular. Font stack: `"Roobert", Arial, Helvetica, sans-serif`. Build and test with the fallback so the app looks right either way.
 
-The app looks for exactly one file, `brand/nucleate/fonts/Roobert-Regular.woff2`, when it is built or started (`apps/web/src/brand-font.ts`). With the file, the build carries the font and text is set in Roobert. Without it, the build knows nothing of Roobert, asks the network for nothing and text is set in Arial. The components page says which of the two a build is.
+The app looks for exactly one file, `brand/nucleate/fonts/Roobert-Regular.woff2`, when it is built or started (`apps/web/src/brand-font.ts`). With the file, the build carries the font and text is set in Roobert. Without it, the build knows nothing of Roobert, asks the network for nothing and text is set in Arial. The components page says which of the two a build is. Story 1.2 holds both: its third criterion on the app as `pnpm dev` serves it, and a test beside it on a build made in a clone and served under the pages' headers, where the font is fetched from the app's own address, which is all the pages' policy allows.
 
 **Line height.** The guidelines set headlines at 1.0 and body copy at 1.2.
 
