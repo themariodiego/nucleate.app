@@ -121,6 +121,10 @@ These wait for the product owner. Each is asked in the conversation, as options 
 **Question:** QA returned story 1.5 a third time, one more than a story is allowed. The cause: Cloudflare adds its Web Analytics script to every page of the preview (automatic setup, on by default for the zone), the app's content security policy refuses it, and the test of criterion 1 counts the refusal. Switch the setting off in Cloudflare, fix it in the app, or both?
 **Answer:** "Fix it in the app." One more builder round than the limit allows: the app sends its pages so that Cloudflare may not add anything to them, with a test, then a review and QA again. The setting in Cloudflare stays as it is, so the test on the preview is what proves the fix.
 
+### A16 · NA-17 · 2026-11-21
+**Question:** QA returned story 1.5 again after the round of A15. The Cloudflare fix is proven, but the test of criterion 2 demands a passed video for every criterion of every published story, and this story's own gallery page cannot have that before Epic 1 is merged (criteria 4 and 5, answer A14). One more round on the test, park the story and build 1.6 first, or stop?
+**Answer:** "One more round on the test." A builder makes the test ask exactly what is published for a story: a passed video where one is, "No video yet" where none is, and the finished stories still in full. Then a review and one recording.
+
 ## Settled by the orchestrator
 
 Minor questions, settled under A8. Each keeps its full text, because the builders of later stories read it. The product owner reopens any of them by saying so.

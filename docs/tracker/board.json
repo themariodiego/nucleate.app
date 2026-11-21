@@ -841,12 +841,12 @@
       "story": "1.5",
       "title": "Watch the evidence and accept from my phone",
       "parent": "NA-1",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-1-stories.md#story-15-watch-the-evidence-and-accept-from-my-phone",
       "criteria": 5,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-21T07:28",
-      "updates": 29,
+      "updated": "2026-11-21T08:43",
+      "updates": 48,
       "comments": [
         {
           "at": "2026-11-20T09:21",
@@ -1071,6 +1071,220 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In QA. Fourth review, of the one fix (answer A15): approved by a fresh code reviewer, no must-fix. Pages are sent with no-transform and files are not; the build check compares both by value; the assertion that the policy refused nothing is unchanged. The orchestrator ran typecheck, lint, 339 unit tests, the whole-product check and the browser suite (47 of 47) green on d0f5711. Should-fix, carried: a script counts as the app own only under /assets/; the look at the preview should also read what a script is served with. Next: merged into the epic branch, GitHub deploys, the orchestrator reads the preview, then QA records. Criteria 4 and 5 as answer A14 says."
+        },
+        {
+          "at": "2026-11-21T07:35",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Real preview: sign-in, demo people, one press opens as a demo lead: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Real preview: sign-in, demo people, one press opens as a demo lead",
+              "path": "evidence/NA-17/ac1.webm",
+              "bytes": 776405
+            }
+          ]
+        },
+        {
+          "at": "2026-11-21T07:35",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Gallery page for NA-17 lists criterion 1 as No video yet: fail",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "fail",
+              "label": "Gallery page for NA-17 lists criterion 1 as No video yet",
+              "path": "evidence/NA-17/ac2.webm",
+              "bytes": 709331
+            }
+          ]
+        },
+        {
+          "at": "2026-11-21T07:35",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Board page: row per story with status and links; a move changes it: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Board page: row per story with status and links; a move changes it",
+              "path": "evidence/NA-17/ac3.webm",
+              "bytes": 443614
+            }
+          ]
+        },
+        {
+          "at": "2026-11-21T07:35",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — Not proven before the merge of Epic 1 (answer A14): demo-board rehearsal only: fail",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "fail",
+              "label": "Not proven before the merge of Epic 1 (answer A14): demo-board rehearsal only",
+              "path": "evidence/NA-17/ac4.webm",
+              "bytes": 433665
+            }
+          ]
+        },
+        {
+          "at": "2026-11-21T07:35",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC5 — Not proven before the merge of Epic 1 (answer A14): demo-board rehearsal only: fail",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 5,
+              "result": "fail",
+              "label": "Not proven before the merge of Epic 1 (answer A14): demo-board rehearsal only",
+              "path": "evidence/NA-17/ac5.webm",
+              "bytes": 568953
+            }
+          ]
+        },
+        {
+          "at": "2026-11-21T07:36",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "Second QA pass, one recording (the preview answered /api/health first; no connection error). Preview deploy checked: no-transform on the page, one script. Videos: /home/user/nucleate.app/evidence/NA-17/ac1.mp4 .. ac5.mp4. Frames: evidence/NA-17/frames/pass2/ (contact_ac1..5.png).\n\nAC1 PASS. Real preview: its sign-in screen with the logo, the demo people (Example/Sample), one press on Asta Example, lead, and Home saying \"signed in as Asta Example, a lead of Alpha\", then /components with the orb; each on screen 4+ seconds; no refusals by the policy. The caption naming localhost in the middle is the test's separate local-app step.\nAC2 FAIL. Test failed at step \"NA-17: a page with each of its 5 criteria and the video that proves it\": expected listitem to contain \"Passed\", received \"Each epic's pull request shows a link to a preview of the app that holds demo data only. No video yet.\" The frames end on that page: NA-13 to NA-16 pages are complete, the NA-17 page had no video for criterion 1 (published before this run). Note for the builder: this step wants all 5 criteria of NA-17 itself to show a passed video, which cannot hold while criteria 4 and 5 are not passed (answer A14). After my publish just now the page holds criteria 1 and 3 as Passed, and 2, 4, 5 still without. The test for the story's own page needs a decision.\nAC3 PASS. Board page rows for every story with status and links; links to the gallery all answer 200; a move of NA-6 on a demo board changes its row New to In Progress. Readable 6+ seconds.\nAC4 NOT PROVEN before the merge of Epic 1 (answer A14); not passed. Video showed on a demo board: NA-3 and NA-4 Done under demo-owner on a branch accept/epic-1, NA-5/NA-6 untouched, and the closing step failed with \"Only a rehearsal has run\" (run 8 on GitHub). It did not show a real merge of the pull request. No other failure.\nAC5 NOT PROVEN before the merge of Epic 1 (answer A14); not passed. Video showed on a demo board: \"send back NA-3: ...\" returns NA-3 with the reason as last comment, a malformed or reasonless comment changes nothing, a story not In Acceptance is refused, then ended with \"Only a rehearsal has run\". It did not show a real comment on the pull request. No other failure.\nOther 7 tests of the spec passed (the 4 demo-page tests, the shut-door headers test, AC1, AC3).\nGallery: https://nucleate-app-evidence.pages.dev/na-17/ (criteria 1 and 3).\nRecord again: pnpm seed; pnpm e2e:evidence e2e/na-17.spec.ts"
+        },
+        {
+          "at": "2026-11-21T07:36",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Progress. To do: criterion 2 fails. Test step 'NA-17: a page with each of its 5 criteria and the video that proves it': expect(listitem.first()).toContainText('Passed') received 'Each epic's pull request shows a link ... No video yet.' The NA-17 page of the gallery cannot show 5 passed videos while criteria 4 and 5 stay not proven (answer A14); decide what that step asks of the story's own page. Criteria 1 and 3 passed; 4 and 5 not proven before the merge of Epic 1 (A14), no other failure. See the AI QA comment."
+        },
+        {
+          "at": "2026-11-21T07:37",
+          "author": "Claude",
+          "role": "QA",
+          "body": "Needs a person: QA returned the story again, after the round the product owner allowed for the Cloudflare script (answer A15). That fault is fixed and proven: the recording of criterion 1 passes on the real preview. This return has another cause, and the orchestrator read the test to confirm QA's finding.\n\nThe fault is in the test of criterion 2, not in the gallery. `expectTheStoryPage` (e2e/na-17.spec.ts:665-697) demands of every published story's page that each of its criteria says \"Passed\" and has a video (lines 682-692). The gallery itself shows \"No video yet\" for a criterion without a passed video, by design. For this story's own page the demand cannot be met before Epic 1 is merged: criteria 4 and 5 have no passed video until then (answer A14), and criterion 2 has none while it is being recorded. The first QA pass did not meet this because the story had no page yet; publishing its two passed videos made the page, and from then on the test fails. It would fail the same way when criteria 4 and 5 are recorded again after the merge.\n\nTo do, once the product owner has said to go on: a builder makes the test ask of a story's page exactly what is published for that story, criterion by criterion: where a passed video is published, \"Passed\" with its video, as now; where none is, \"No video yet\" and no video. What is published must be read from somewhere other than the page being judged, so that the assertion cannot pass on anything. Stories whose every criterion is published (NA-13 to NA-16) are still demanded in full. Then a review of that change and one recording.\n\nState of the evidence from this pass: criterion 1 passed (the real preview on video), criterion 3 passed, criteria 4 and 5 not proven before the merge (A14), criterion 2 failed for the reason above. The gallery's page of this story now shows 1 and 3."
+        },
+        {
+          "at": "2026-11-21T08:02",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from bbdde5f. The one more round answer A16 allows: the test of criterion 2 asks of a story's gallery page exactly what is published for it, criterion by criterion. Nothing else."
+        },
+        {
+          "at": "2026-11-21T08:17",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-21T08:22",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "**Hand-over of the round answer A16 allows: In Review.** Branch `story/na-17`, started from `bbdde5f`, which is the base to diff against: `git diff bbdde5f..HEAD`. Four commits of work, pushed one by one, ending at `6c8f7b9`; the commit after it holds this board change alone. One fault, and nothing else: the test of criterion 2 asked more of a story's gallery page than the gallery is made to show. The gallery's pages and `pnpm evidence:publish` write what they wrote before, letter for letter.\n\n**Where the test now learns what is published, and why there**\n\nFrom the board: a criterion of a published story has a video when the newest recording QA posted of it says pass (`passedOn` in `scripts/lib/board-evidence.mjs`, used by `publishedOnTheBoard` in the spec). Why the board, and not the other three places:\n\n- **It is true at the moment a recording runs.** QA posts each criterion's result (`board.mjs evidence`) and then publishes, and the publish sends the passed videos of that same recording. So between two recordings the board and the gallery speak of the same one, and while the next is being made both still speak of the one before. Thought through for this story: today the board says 1 and 3 passed, and the page shows 1 and 3; when QA records, criterion 2 is not there yet and the test asks for \"No video yet\"; after QA has posted and published, the board says 1, 2, 3 and the page shows them; after the merge, 4 and 5 the same.\n- **It is not the page.** It is written by QA's hand with another command, and it is in the commit, so it is the same on every machine.\n- **The gallery's list (`gallery.json`, in the bucket and beside it in `evidence/gallery/`) and its index** are written with the page, by the same command from the same story in memory. A video lost on the way is missing from all three alike: judged by them, a finished story with a missing video would pass. The copy on a machine is also gone with the machine.\n- **The files in the bucket** are not what is published: a publish deletes nothing. `na-17/ac2.mp4` answers 206 today, left from the first QA pass, while the page rightly says \"No video yet\" for criterion 2, because its last recording failed.\n- The rule \"a criterion counts as its newest recording says\" is the one the board's own page counts by. The board's script is the kit's and imports nothing of ours, so the rule stands a second time in `passedOn`, and a unit test on a demo board holds the two to one answer (`scripts/lib/board-evidence.test.mjs`).\n\n**Each changed assertion, and the test that still fails for the real fault**\n\nAll in `expectTheStoryPage` (`e2e/na-17.spec.ts`). The new test \"What is asked of a story's page in the gallery fails on a page that is wrong\" runs in every run, on pages this commit writes with the gallery's own `storyPage`, and asks for the exact line that refuses each.\n\n1. New, first, in one look at the whole page: a video for each criterion that has one published, and for no other. Fails for: a page with \"No video yet\" where a video is published (drawn with 1 and 3, asked for 1, 2, 3); a story published in full with one video missing (drawn with 1 to 3, asked for all five); a page with a video where none is published (drawn with 1 to 3, asked for 1 and 3).\n2. `toContainText('Passed')` and everything after it (controls, `playsinline`, the MP4 source, the JPEG poster and its content type): unchanged, now asked where a video is published. Fails for: a page whose video says \"Failed\". And for a missing video too: with the one look taken out, the test's second step is refused by this line instead (tried).\n3. New, where no video is published: the gallery's own words, `noVideoYet`, which `scripts/lib/gallery.mjs` now exports and writes the page with, and no `video` element. Fails for: a page with no video that does not say so. `scripts/lib/gallery.test.mjs` still asks for the words as typed, \"No video yet.\".\n4. Passes, as it must: a page with every video, asked for every one; a page with \"No video yet\" for criteria 2, 4 and 5, asked for 1 and 3.\n5. `expect(inFull).toEqual(arrayContaining(NA-13 … NA-16))` replaces the line that only asked that those four are published: they must be published with every criterion on video, by the board, so they are asked for in full by name whatever else changes.\n6. The line \"All stories\" twice moved up, unchanged: once the link at the foot is there, the list above it is whole, and the one look reads a finished page.\n7. Four mutations of the helper, each tried and caught by the new test, then undone: the one look accepting anything; the one look compared with the page itself; \"No video yet\" not asked for; \"Passed\" not asked for.\n\n**The press on play (point 4 of the brief)**\n\nThe steps \"A press on play …\" and \"A video is an MP4 …\" took the first list item of whatever page was last shown. They now take the first criterion with a published video of the last visited story that has one, on that story's page, which the step opens itself. If no visited story has one, the step says so and, in a recording, fails.\n\n**Seen failing first**\n\nWith the new test and the new local pages written and the helper as it was: the step \"The gallery's pages as this commit writes them\" and the new test both failed at `toContainText('Passed')` on a criterion with \"No video yet\", which is QA's failure on this machine. The unit test of `passedOn` failed before the module existed.\n\n**The factory loop: 2 rounds, both green in every check**\n\n- Round 1, at `f1c6c87`: typecheck pass, lint pass, related tests pass (61), the story's browser tests pass (13 of 13), `pnpm test` pass (342 in 24 files), `pnpm e2e` pass (48 of 48, 2.7 minutes), `pnpm check` pass.\n- Round 2, on the tree of the final head (`6c8f7b9` with the ticket In Review; this comment was written after it and changes no test's input): `pnpm typecheck` pass, `pnpm lint` pass, related pass (61), story pass (13 of 13), `pnpm test` pass (342 in 24 files), `pnpm e2e` pass (48 of 48, 2.7 minutes), `pnpm check` pass (backlog, database, builds, shell 101.3 KB of 180 KB).\n- The five checks are run once more on the pushed head; that result is in my last message to the orchestrator.\n- Nothing a person sees in the app or in the gallery changed. I looked at the frames of my own recording of criterion 2: the captions fit their two lines, and the local page of this story shows three videos and two \"No video yet\".\n\n**My own recording of criterion 2, against the live gallery as it stands**\n\n`pnpm seed`, then `pnpm e2e:evidence e2e/na-17.spec.ts -g \"AC2\"`, once, at `eaf5c13` with the spec's change in the working tree: passed in 1.2 minutes. It visited NA-13 (4 of 4), NA-14 (5 of 5), NA-15 (4 of 4), NA-16 (4 of 4) and NA-17 (\"the video that proves it for the 2 that passed\"), then played and measured `/na-17/ac1.mp4` (H.264, 1280 by 720, 60 seconds). Not posted as evidence and not published; the later runs of `pnpm e2e` cleared it from `test-results/`.\n\n**Decisions made without asking**\n\n- **The board as the source**, for the reasons above.\n- **A test of its own for the wrong pages, not steps of AC2.** The product owner's video of criterion 2 should not show pages that are wrong on purpose. The spec has 11 tests now; `docs/PREVIEW.md`, section 4, says nine of eleven must pass in a recording.\n- **AC2's local pages are now a story in full (NA-13) and this story with its first three criteria on video**, so every run draws a \"No video yet\" page as this commit writes it. The step's caption says so.\n- **The outside step is named for what it asks**: \"NA-17: a page with each of its 5 criteria, and the video that proves it for the 2 that passed\". QA's reports named the old words.\n- **`board.mjs` is untouched.** It is the kit's file, left out of lint and types. The rule it shares with `passedOn` is held by a test and not by an import.\n- **The two new messages on assertions** (\"NA-17, criterion 2: …\") are what the new test asks for by name, and what a failed recording will say first.\n- **Documents**: `docs/TEST_STRATEGY.md`, section 6 (the row of criterion 2 and one point on the source); `docs/PREVIEW.md` (the gallery's line in the table, one sentence in section 2, the count and one sentence in section 4).\n\n**What a person should know**\n\n- **One case in which the board and the gallery differ by design, and a recording of criterion 2 then fails and names the criterion:** QA judged a video failed by eye though its test passed. The publish sends it all the same, with \"Passed\" beside it. That is a finding about the gallery, not about this test, and it is not touched here.\n- **A publish writes a story's page from the last recording alone.** After the merge, record the whole spec before publishing, not criteria 4 and 5 alone: a publish of those two would take 1, 2 and 3 off this story's page, and the next recording of criterion 2 would fail for it, rightly. `docs/PREVIEW.md`, section 2, says it now.\n- In QA's recording, criteria 1, 2 and 3 should pass; 4 and 5 end with \"Only a rehearsal has run\", by design (answer A14).\n- Size: 6 files without the board, 299 lines added and 62 removed; about 75 of them the new module's test, and about 60 moved within the spec.\n- Nothing was deployed or published. The gallery was sent what the spec sends, and `curl` for this story's page, index, list and the first hundred bytes of its five videos. `docs/STATE.md`, the stories, the hooks, the settings and `brand/` are untouched. The local app is stopped."
+        },
+        {
+          "at": "2026-11-21T08:35",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Fifth review, of the one change to the test of criterion 2 (answer A16): approved by a fresh code reviewer, no must-fix. The test learns what is published from the board (the newest evidence entry QA posted for each criterion), asks a passed criterion for everything it asked before and an unpublished one for the gallery own words and no video, and still holds NA-13 to NA-16 in full. A new every-run test holds that the helper refuses a wrong page. The orchestrator ran typecheck, lint, 342 unit tests, the whole-product check and the browser suite (48 of 48) green on 2b4e2a7. Carried: the line that holds the four first stories in full should follow the board column. Next: QA records the whole spec once. Nine of its eleven tests must pass; criteria 4 and 5 as answer A14 says."
+        },
+        {
+          "at": "2026-11-21T08:42",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Preview link in the PR; demo sign-in opens the preview: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Preview link in the PR; demo sign-in opens the preview",
+              "path": "evidence/NA-17/ac1.webm",
+              "bytes": 781472
+            }
+          ]
+        },
+        {
+          "at": "2026-11-21T08:42",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Evidence videos on a phone from the PR link; video plays: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Evidence videos on a phone from the PR link; video plays",
+              "path": "evidence/NA-17/ac2.webm",
+              "bytes": 968525
+            }
+          ]
+        },
+        {
+          "at": "2026-11-21T08:42",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Board page lists every story; a move changes it: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Board page lists every story; a move changes it",
+              "path": "evidence/NA-17/ac3.webm",
+              "bytes": 444473
+            }
+          ]
+        },
+        {
+          "at": "2026-11-21T08:42",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — Merge marks stories Done: not proven before the merge of Epic 1 (answer A14): fail",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "fail",
+              "label": "Merge marks stories Done: not proven before the merge of Epic 1 (answer A14)",
+              "path": "evidence/NA-17/ac4.webm",
+              "bytes": 474558
+            }
+          ]
+        },
+        {
+          "at": "2026-11-21T08:42",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC5 — Returning comment returns a story: not proven before the merge of Epic 1 (answer A14): fail",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 5,
+              "result": "fail",
+              "label": "Returning comment returns a story: not proven before the merge of Epic 1 (answer A14)",
+              "path": "evidence/NA-17/ac5.webm",
+              "bytes": 557549
+            }
+          ]
+        },
+        {
+          "at": "2026-11-21T08:43",
+          "author": "AI QA",
+          "role": "AI QA",
+          "body": "QA pass 3 on head ad905e8, one recording (no connection errors; health check answered before). Test run: 9 of 11 tests passed; the two that failed are AC4 and AC5, each with only the sentence \"Only a rehearsal has run\" (expected, answer A14).\n\n1. PASS. Frames: the real preview's address, the epic's pull request text naming it, the sign-in screen, the ten demo people (\"... Example\", \"... Sample\"), one press, and the preview open as \"Asta Example, a lead of Alpha\". Captions are readable at 390 wide; the app's own small text is not, but each caption states what the screen shows. Caption bar partly covers the logo.\n2. PASS. Frames: the pull request text naming the gallery, the gallery's list and this story's page on a phone-sized screen (3 videos; criteria 4 and 5 say \"No video yet\"), then a video pressed to play and playing from near its end. The page criteria 2 shows as \"No video yet\" before publishing is the corrected test's expected state.\n3. PASS. Frames: the board page with a row per story and status, each row's gallery link answering 200, then a move (NA-6 New -> In Progress) changing its row on a demo board. Monospace text readable at 390 wide.\n4. NOT PROVEN before the merge of Epic 1 (answer A14); posted as fail with that label, not passed. The video showed, on a demo board: two stories In Acceptance, the merge step run, both Done under the name demo-owner on a branch (main untouched). It did not show GitHub running acceptance.yml on a real merge: the last step ended \"Only a rehearsal has run ... Run 8 ... proves the step on GitHub's machine, and not the criterion.\" No other error.\n5. NOT PROVEN before the merge of Epic 1 (answer A14); posted as fail with that label, not passed. The video showed, on a demo board: a non-command comment changes nothing, a command without a reason fails, \"send back NA-3: The door sticks on my phone.\" returns NA-3 to In Progress with the reason as the last ticket comment, and a story not in acceptance (NA-5) is refused. It did not show GitHub running acceptance.yml for a comment: same sentence, \"Only a rehearsal has run\". No other error.\n\nNo real name, email or GitHub login appeared in any frame. Videos: evidence/NA-17/ac1.mp4 to ac5.mp4. Frames and contact sheets: evidence/NA-17/frames/pass3/. Gallery: https://nucleate-app-evidence.pages.dev/na-17/ (criteria 1, 2, 3 passed with video, 4 and 5 \"No video yet\").\nRecord again: pnpm seed && pnpm e2e:evidence e2e/na-17.spec.ts. After the merge of Epic 1, criteria 4 and 5 are to be recorded again as the proof (A14)."
+        },
+        {
+          "at": "2026-11-21T08:43",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-17/"

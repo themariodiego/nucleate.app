@@ -2,6 +2,40 @@
 
 The newest review is first.
 
+## Fifth review: approve
+
+**Verdict: approve** (21 November 2026). No must-fix. A review of one change to a test, made on a round the product owner allowed (answer A16), after QA's second pass.
+
+What QA found: the helper `expectTheStoryPage` in `e2e/na-17.spec.ts` demanded "Passed" and a video for every criterion of every story on the gallery. The gallery shows "No video yet" for a criterion without a passed video, by design, and this story's own page cannot be whole before Epic 1 is merged (criteria 4 and 5, answer A14). The change: the test asks of a story's page exactly what the board says is published for it.
+
+Change set: `git diff bbdde5f..2b4e2a7`, six files and the board, 299 lines added and 62 removed. Reviewed by a new `code-reviewer`, who read only, with one question above all: can the changed assertion pass on a page that is wrong. The orchestrator ran on `2b4e2a7`: `pnpm typecheck`, `pnpm lint`, `pnpm test` (342 tests), `pnpm check` and `pnpm e2e` (48 of 48), all passing.
+
+### The eight points asked
+
+1. **Where the test learns what is published: the board,** not the page in disguise. A criterion has a video when the newest evidence entry QA posted for it says pass (`scripts/lib/board-evidence.mjs:18-25`). Those entries are written by QA's own command after it judged the frames; the page is written by the publish from the recording's results. The reviewer walked the sequence for this story (today; QA's recording; after its post and publish; a later recording; after the merge) and found the test passes where it should in each. It passes wrongly only where the board is wrong in the same way as the page.
+2. **A criterion that should have a video: nothing dropped.** The words, "Passed", the controls, `playsinline`, the MP4 source, the poster and its type are asked as before, and a comparison of the whole page with the board is new on top.
+3. **A criterion that should not:** the gallery's own words, imported from the gallery's source, and no video. A video where the board has no pass fails.
+4. **NA-13 to NA-16 are still held in full,** by name, in every run (`e2e/na-17.spec.ts:833-834`): stronger than before.
+5. **The new every-run test,** "What is asked of a story's page in the gallery fails on a page that is wrong" (`:931-980`), calls the same helper as the live check; no case is vacuous.
+6. **The press on play** stands on a video that exists.
+7. **Nothing else changed.** `scripts/lib/gallery.mjs` exports the words and writes the same page, letter for letter. No test skipped, deleted or weakened.
+8. **The documents are true:** nine of the spec's eleven tests must pass in a recording.
+
+### Should-fix
+
+1. `e2e/na-17.spec.ts:833-834`. The line fails wrongly, in every run, when one of the four first stories is legitimately recorded again with a failed criterion: its own builder could then not get `pnpm e2e` green. Right: hold in full those the board has In Acceptance or Done, and ask a returned one as far as the board says.
+2. After the merge of Epic 1 the whole spec must be recorded and then published, not criteria 4 and 5 alone: a publish writes a story's page from the last recording only. The orchestrator corrected the three sentences that said otherwise with this review (`docs/TEST_STRATEGY.md`, `docs/PREVIEW.md`, `docs/STATE.md`).
+
+### Nits
+
+- `e2e/na-17.spec.ts:774` cannot fail once the whole-page comparison has passed. `:785-787`: the poster may be any criterion's file. `:694-700`: the index's "n of m criteria on video" is not asked. `:822-825`: the comment says each, the line asks the first.
+- `docs/TEST_STRATEGY.md:141`: "the board and the gallery speak of the same recording" is not true of NA-13 to NA-15, whose gallery files were recorded anew without a QA post.
+- `scripts/lib/board-evidence.test.mjs:38-41`: the clean-up removes an empty path after two tests.
+
+### Not checked by the reviewer
+
+It ran nothing and could not open the live gallery. It saw the builder's hand-over comment in the board's diff and says so; every statement rests on lines it read itself.
+
 ## Fourth review: approve
 
 **Verdict: approve** (21 November 2026). No must-fix. A review of one fix, made on a round the product owner allowed beyond the limit (answer A15), after QA's return.

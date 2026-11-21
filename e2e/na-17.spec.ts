@@ -4,9 +4,10 @@ import { join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { apiHeaders, notIndexed, pageHeaders } from '@nucleate/shared';
+import { passedOn } from '../scripts/lib/board-evidence.mjs';
 import { copyWithDemoBoard, demoCheckout } from '../scripts/lib/demo-board.mjs';
 import { readerUntil } from '../scripts/lib/failed-run.mjs';
-import { folderOf, indexPage, storyPage, styles } from '../scripts/lib/gallery.mjs';
+import { folderOf, indexPage, noVideoYet, storyPage, styles } from '../scripts/lib/gallery.mjs';
 import { readGitHub, withoutAccount } from '../scripts/lib/github.mjs';
 import { appOrigin } from '../scripts/lib/local-settings.mjs';
 import {
@@ -177,7 +178,13 @@ interface Story {
   status: string;
   /** Where the story's published videos are, once `pnpm evidence:publish` has noted it. */
   gallery?: string;
-  comments?: { author: string; role: string; body: string }[];
+  /** Among them QA's: the result of a criterion each time it was recorded. */
+  comments?: {
+    author: string;
+    role: string;
+    body: string;
+    attachments?: { ac: number; result: string }[];
+  }[];
 }
 
 /** The stories as a board has them, read with the board's own command: all, or those of Epic 1. */
@@ -615,14 +622,73 @@ test('The preview keeps shut what must be shut, and says so in its headers', asy
   );
 });
 
-/** A story as the gallery shows it: its criteria in the product owner's words. */
-type Shown = ReturnType<typeof storyOf>;
+/**
+ * A story as its page in a gallery must show it: its criteria in the product owner's words, and
+ * for each whether a passed video of it is published.
+ */
+type Shown = ReturnType<typeof storyOf> & { onVideo: boolean[] };
 
-/** The stories the real board says are published, each as the product owner wrote it. */
+/** A story as the product owner wrote it, with a video published for the criteria named, or for each. */
+function storyWithVideos(key: string, which?: Iterable<number>): Shown {
+  const story = storyOf(key);
+  const named = which && new Set(which);
+  return { ...story, onVideo: story.criteria.map((_, at) => named?.has(at + 1) ?? true) };
+}
+
+/**
+ * The stories the real board says are published, each with what is published of it: the criteria
+ * that passed when QA last recorded them.
+ *
+ * That is asked of the board, and never of the gallery whose page is judged by it. QA posts each
+ * criterion's result on the board and then publishes, and `pnpm evidence:publish` sends the passed
+ * videos of that same recording: so between two recordings the board and the gallery speak of the
+ * same one, and while the next is being made, both still speak of the one before. The gallery's
+ * list and its index are written with the page, by the same command from the same story, and a
+ * video lost on the way would be missing from all three alike. Nor does a video's file in the
+ * bucket say it: one stays there after a later recording of its criterion failed, when the page
+ * rightly shows none.
+ */
 const publishedOnTheBoard = () =>
   storiesOn(repository, [])
     .filter((story) => story.gallery)
-    .map(({ key }) => storyOf(key));
+    .map((story) => storyWithVideos(story.key, passedOn(story)));
+
+/** The address of a gallery that is nowhere: the browser is handed its pages there (`handOver`). */
+const written = 'https://gallery.invalid';
+
+/** The pages of a gallery that holds these stories, as `pnpm evidence:publish` writes them, by address. */
+function pagesOf(stories: Shown[]) {
+  const held = stories.map(({ onVideo, ...story }) => ({
+    ...story,
+    criteria: story.criteria.map((text, at) => {
+      if (!onVideo[at]) return { text };
+      const [file, poster, test] = [`ac${at + 1}.mp4`, `ac${at + 1}.jpg`, `AC${at + 1}`];
+      return { text, video: { file, poster, test, recorded: '2026-11-20' } };
+    }),
+  }));
+  return new Map([
+    ['/', indexPage(held)],
+    ...held.map((story) => [`/${folderOf(story.key)}/`, storyPage(story)] as const),
+  ]);
+}
+
+/**
+ * Hands the browser a gallery's pages at `written`, with the gallery's own styles and logo:
+ * whatever `pages` holds at the moment one is asked for. That the gallery's function serves a
+ * video in the pieces a phone asks for is tried in apps/gallery/worker.test.mjs.
+ */
+async function handOver(page: Page, pages: Map<string, string>) {
+  await page.route(`${written}/**`, (route) => {
+    const { pathname } = new URL(route.request().url());
+    const html = pages.get(pathname);
+    if (html) return route.fulfill({ contentType: 'text/html', body: html });
+    if (pathname === '/styles.css') return route.fulfill({ contentType: 'text/css', body: styles });
+    if (pathname === '/logo.png') {
+      return route.fulfill({ path: join(repository, 'brand/nucleate/nucleate-logo-black.png') });
+    }
+    return route.fulfill({ status: 404 });
+  });
+}
 
 /** On a gallery's first page: a link for each story that has videos. */
 async function expectTheGalleryToList(page: Page, at: string, stories: Shown[]) {
@@ -658,29 +724,60 @@ async function expectTheLogoToBeTappable(page: Page) {
   await expect(home).toHaveAttribute('href', '/');
 }
 
+/** From a gallery's first page to a story's page, by the story's link. */
+async function openTheStoryPage(page: Page, at: string, { key, number, title }: Shown) {
+  await page.goto(at);
+  await page.getByRole('link', { name: `${key} ${number} ${title}` }).click();
+  await expect(page.getByRole('heading', { name: `${number} ${title}`, level: 1 })).toBeVisible();
+}
+
 /**
- * From a gallery's first page to a story's page: each criterion in the story's order, with a video
- * a phone plays in the page. `posterOf` asks whoever serves the gallery for a video's still picture.
+ * From a gallery's first page to a story's page: each criterion in the story's order. One that
+ * has a passed video published is shown with it, as a video a phone plays in the page. One that
+ * has none says so, and shows none. `posterOf` asks whoever serves the gallery for a video's still
+ * picture.
  */
 async function expectTheStoryPage(
   page: Page,
   at: string,
-  { key, number, title, criteria }: Shown,
+  story: Shown,
   posterOf?: (address: string) => Promise<string | undefined>,
 ) {
-  await page.goto(at);
-  await page.getByRole('link', { name: `${key} ${number} ${title}` }).click();
-  await expect(page.getByRole('heading', { name: `${number} ${title}`, level: 1 })).toBeVisible();
+  const { key, criteria, onVideo } = story;
+  await openTheStoryPage(page, at, story);
   const listed = page.getByRole('listitem');
   await expect(listed).toHaveCount(criteria.length);
+  // The way back is at the top and at the foot of a page that is some screens long on a phone.
+  // Once the one at the foot is there, the list above it is whole.
+  await expect(page.getByRole('link', { name: 'All stories' })).toHaveCount(2);
+  // Read in one look and compared whole, before anything is waited for: a page that is wrong
+  // fails at once, and what it says shows for which criteria.
+  const withVideo = await listed.evaluateAll((items) =>
+    items.map((item) => item.querySelector('video') !== null),
+  );
+  expect(
+    withVideo,
+    `${key}: a video for each criterion that has one published, and for no other`,
+  ).toEqual(onVideo);
   for (const [at, criterion] of criteria.entries()) {
     const item = listed.nth(at);
+    const video = item.locator('video');
     // A command the product owner wrote between backticks is set as a command, without them.
     await expect(item).toContainText(criterion.replaceAll('`', ''));
     await expect(item.locator('code')).toHaveCount((criterion.match(/`/g) ?? []).length / 2);
+    if (!onVideo[at]) {
+      // No passed video of it is published: the page says so in the gallery's own words.
+      await expect(
+        item,
+        `${key}, criterion ${at + 1}: “${noVideoYet}” where it has no video`,
+      ).toContainText(noVideoYet);
+      await expect(video).toHaveCount(0);
+      continue;
+    }
     // Only a test that passed is published, and the page says so beside its video.
-    await expect(item).toContainText('Passed');
-    const video = item.locator('video');
+    await expect(item, `${key}, criterion ${at + 1}: “Passed” beside its video`).toContainText(
+      'Passed',
+    );
     // What lets a phone play it in the page: its own controls, no jump to full screen, and a
     // picture to show before anything is loaded.
     await expect(video).toHaveJSProperty('controls', true);
@@ -691,8 +788,6 @@ async function expectTheStoryPage(
     if (posterOf)
       expect(await posterOf(poster), `poster of criterion ${at + 1}`).toBe('image/jpeg');
   }
-  // The way back is at the top and at the foot of a page that is some screens long on a phone.
-  await expect(page.getByRole('link', { name: 'All stories' })).toHaveCount(2);
   expect(await misfits(page)).toEqual([]);
 }
 
@@ -707,39 +802,12 @@ test('AC2: each story’s evidence videos can be watched on a phone from a link 
   );
   await page.setViewportSize(phone.viewport);
 
-  await test.step('The gallery’s pages as this commit writes them, on a phone-sized screen: each criterion with its video', async () => {
-    // The pages as `pnpm evidence:publish` writes them, for two stories with every criterion on
-    // video. They are handed to the browser here, at an address that is nowhere. That the gallery's
-    // function serves a video in the pieces a phone asks for is tried in apps/gallery/worker.test.mjs.
-    const written = 'https://gallery.invalid';
-    const stories = ['NA-13', 'NA-17'].map(storyOf);
-    const withVideos = stories.map((story) => ({
-      ...story,
-      criteria: story.criteria.map((text, at) => ({
-        text,
-        video: {
-          file: `ac${at + 1}.mp4`,
-          poster: `ac${at + 1}.jpg`,
-          test: `AC${at + 1}`,
-          recorded: '2026-11-20',
-        },
-      })),
-    }));
-    const pages = new Map([
-      ['/', indexPage(withVideos)],
-      ...withVideos.map((story) => [`/${folderOf(story.key)}/`, storyPage(story)] as const),
-    ]);
-    await page.route(`${written}/**`, (route) => {
-      const { pathname } = new URL(route.request().url());
-      const html = pages.get(pathname);
-      if (html) return route.fulfill({ contentType: 'text/html', body: html });
-      if (pathname === '/styles.css')
-        return route.fulfill({ contentType: 'text/css', body: styles });
-      if (pathname === '/logo.png') {
-        return route.fulfill({ path: join(repository, 'brand/nucleate/nucleate-logo-black.png') });
-      }
-      return route.fulfill({ status: 404 });
-    });
+  await test.step('The gallery’s pages as this commit writes them, on a phone-sized screen: each criterion with its video, or “No video yet”', async () => {
+    // The pages as `pnpm evidence:publish` writes them, for a story with every criterion on video
+    // and for one as this story is until Epic 1 is merged: its first three on video, and none yet
+    // for the two that only the merge can prove.
+    const stories = [storyWithVideos('NA-13'), storyWithVideos('NA-17', [1, 2, 3])];
+    await handOver(page, pagesOf(stories));
     await expectTheGalleryToList(page, written, stories);
     await expectTheLogoToBeTappable(page);
     // A story's card answers the pointer: it gets the edge of a control, `--line-strong`.
@@ -751,7 +819,7 @@ test('AC2: each story’s evidence videos can be watched on a phone from a link 
       await expectTheStoryPage(page, written, story);
       await expectTheLogoToBeTappable(page);
     }
-    // And each criterion says when its video was recorded.
+    // And each criterion that has a video says when it was recorded.
     await expect(page.getByRole('listitem').first()).toContainText(
       'Passed · recorded on 20 November 2026',
     );
@@ -759,11 +827,18 @@ test('AC2: each story’s evidence videos can be watched on a phone from a link 
   });
 
   const refused = await refusalsOn(page);
-  // The first four stories of Epic 1 are published, and whatever else the board says is.
+  // The first four stories of Epic 1 are published with every criterion on video, and are asked
+  // for in full. Whatever else the board says is published is asked for as far as the board says.
   const stories = publishedOnTheBoard();
-  expect(stories.map(({ key }) => key)).toEqual(
-    expect.arrayContaining(['NA-13', 'NA-14', 'NA-15', 'NA-16']),
-  );
+  const inFull = stories.filter(({ onVideo }) => !onVideo.includes(false)).map(({ key }) => key);
+  expect(inFull).toEqual(expect.arrayContaining(['NA-13', 'NA-14', 'NA-15', 'NA-16']));
+  // The video that is played and measured: the first of the last story visited that has one. The
+  // newest story's page may show none yet for its first criterion, or for any.
+  const withAVideo = visited(stories).findLast(({ onVideo }) => onVideo.includes(true));
+  const itsFirstVideo = page
+    .getByRole('listitem')
+    .nth(withAVideo?.onVideo.indexOf(true) ?? 0)
+    .locator('video');
   await outsideInTurn(page, [
     [
       'On a phone-sized screen, the gallery lists each story that has videos',
@@ -778,7 +853,7 @@ test('AC2: each story’s evidence videos can be watched on a phone from a link 
     ...visited(stories).map(
       (story) =>
         [
-          `${story.key}: a page with each of its ${story.criteria.length} criteria and the video that proves it`,
+          `${story.key}: a page with each of its ${story.criteria.length} criteria, and the video that proves it for the ${story.onVideo.filter(Boolean).length} that passed`,
           async () => {
             await expectTheStoryPage(
               page,
@@ -794,7 +869,13 @@ test('AC2: each story’s evidence videos can be watched on a phone from a link 
     [
       'A press on play, and the video plays in the page; moved near its end, it plays on from there',
       async () => {
-        const video = page.getByRole('listitem').first().locator('video');
+        if (!withAVideo) {
+          throw new Error(
+            'No story visited has a criterion that passed, by the board: no video is published to play.',
+          );
+        }
+        await openTheStoryPage(page, gallery, withAVideo);
+        const video = itsFirstVideo;
         const now = () => video.evaluate((film: HTMLVideoElement) => film.currentTime);
         await video.focus();
         await page.keyboard.press('Space');
@@ -816,7 +897,7 @@ test('AC2: each story’s evidence videos can be watched on a phone from a link 
     [
       'A video is an MP4 that every phone plays: H.264, served in pieces as a phone asks for it',
       async () => {
-        const source = page.getByRole('listitem').first().locator('source');
+        const source = itsFirstVideo.locator('source');
         const address = new URL((await source.getAttribute('src')) ?? '', page.url()).href;
         // A phone asks for a video a piece at a time, and plays nothing from a server that cannot do that.
         const piece = await request.get(address, { headers: { Range: 'bytes=0-99' } });
@@ -845,6 +926,57 @@ test('AC2: each story’s evidence videos can be watched on a phone from a link 
       },
     ],
   ]);
+});
+
+test('What is asked of a story’s page in the gallery fails on a page that is wrong', async ({
+  page,
+}) => {
+  // The test of criterion 2 asks of each story's page what the board says is published of it.
+  // Here the same is asked of pages this commit writes, and what is published is what each line
+  // says it is: a page that shows anything else must be refused, by the line that refuses it.
+  await page.setViewportSize(phone.viewport);
+  const pages = new Map<string, string>();
+  await handOver(page, pages);
+  const all = storyWithVideos('NA-17');
+  const firstThree = storyWithVideos('NA-17', [1, 2, 3]);
+  const firstAndThird = storyWithVideos('NA-17', [1, 3]);
+  const itPassed = 'It passed.';
+  const wrongVideos = 'NA-17: a video for each criterion that has one published, and for no other';
+  /**
+   * Draws the story's page for what `drawn` has on video, changed by `spoilt` where a page is
+   * wrong in its words, and asks of it what `asked` has. Answers with what the refusal says first.
+   */
+  const judged = (drawn: Shown, asked: Shown, spoilt = (html: string) => html) => {
+    for (const [address, html] of pagesOf([drawn])) pages.set(address, spoilt(html));
+    return expectTheStoryPage(page, written, asked).then(() => itPassed, firstLineOf);
+  };
+
+  await test.step('A page with every video that is published passes, and so does one that says “No video yet” where none is', async () => {
+    expect(await judged(all, all)).toBe(itPassed);
+    expect(await judged(firstAndThird, firstAndThird)).toBe(itPassed);
+  });
+
+  await test.step('A page that says “No video yet” for a criterion whose video is published fails', async () => {
+    expect(await judged(firstAndThird, firstThree)).toBe(wrongVideos);
+    // A story whose every criterion is published is asked for every one, as it always was.
+    expect(await judged(firstThree, all)).toBe(wrongVideos);
+  });
+
+  await test.step('A page that shows a video for a criterion that has none published fails', async () => {
+    expect(await judged(firstThree, firstAndThird)).toBe(wrongVideos);
+  });
+
+  await test.step('A page whose video says anything but “Passed” fails', async () => {
+    const failed = (html: string) => html.replace('<strong>Passed</strong>', 'Failed');
+    expect(await judged(all, all, failed)).toBe('NA-17, criterion 1: “Passed” beside its video');
+  });
+
+  await test.step('A page that shows no video and does not say so fails', async () => {
+    const silent = (html: string) => html.replace(noVideoYet, '');
+    expect(await judged(firstAndThird, firstAndThird, silent)).toBe(
+      `NA-17, criterion 2: “${noVideoYet}” where it has no video`,
+    );
+  });
 });
 
 test('AC3: the board page shows every story’s status and evidence links, and changes with each move', async ({
