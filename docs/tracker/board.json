@@ -841,12 +841,12 @@
       "story": "1.5",
       "title": "Watch the evidence and accept from my phone",
       "parent": "NA-1",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-1-stories.md#story-15-watch-the-evidence-and-accept-from-my-phone",
       "criteria": 5,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-21T08:35",
-      "updates": 41,
+      "updated": "2026-11-21T08:43",
+      "updates": 48,
       "comments": [
         {
           "at": "2026-11-20T09:21",
@@ -1193,6 +1193,98 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In QA. Fifth review, of the one change to the test of criterion 2 (answer A16): approved by a fresh code reviewer, no must-fix. The test learns what is published from the board (the newest evidence entry QA posted for each criterion), asks a passed criterion for everything it asked before and an unpublished one for the gallery own words and no video, and still holds NA-13 to NA-16 in full. A new every-run test holds that the helper refuses a wrong page. The orchestrator ran typecheck, lint, 342 unit tests, the whole-product check and the browser suite (48 of 48) green on 2b4e2a7. Carried: the line that holds the four first stories in full should follow the board column. Next: QA records the whole spec once. Nine of its eleven tests must pass; criteria 4 and 5 as answer A14 says."
+        },
+        {
+          "at": "2026-11-21T08:42",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Preview link in the PR; demo sign-in opens the preview: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Preview link in the PR; demo sign-in opens the preview",
+              "path": "evidence/NA-17/ac1.webm",
+              "bytes": 781472
+            }
+          ]
+        },
+        {
+          "at": "2026-11-21T08:42",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Evidence videos on a phone from the PR link; video plays: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Evidence videos on a phone from the PR link; video plays",
+              "path": "evidence/NA-17/ac2.webm",
+              "bytes": 968525
+            }
+          ]
+        },
+        {
+          "at": "2026-11-21T08:42",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Board page lists every story; a move changes it: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Board page lists every story; a move changes it",
+              "path": "evidence/NA-17/ac3.webm",
+              "bytes": 444473
+            }
+          ]
+        },
+        {
+          "at": "2026-11-21T08:42",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — Merge marks stories Done: not proven before the merge of Epic 1 (answer A14): fail",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "fail",
+              "label": "Merge marks stories Done: not proven before the merge of Epic 1 (answer A14)",
+              "path": "evidence/NA-17/ac4.webm",
+              "bytes": 474558
+            }
+          ]
+        },
+        {
+          "at": "2026-11-21T08:42",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC5 — Returning comment returns a story: not proven before the merge of Epic 1 (answer A14): fail",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 5,
+              "result": "fail",
+              "label": "Returning comment returns a story: not proven before the merge of Epic 1 (answer A14)",
+              "path": "evidence/NA-17/ac5.webm",
+              "bytes": 557549
+            }
+          ]
+        },
+        {
+          "at": "2026-11-21T08:43",
+          "author": "AI QA",
+          "role": "AI QA",
+          "body": "QA pass 3 on head ad905e8, one recording (no connection errors; health check answered before). Test run: 9 of 11 tests passed; the two that failed are AC4 and AC5, each with only the sentence \"Only a rehearsal has run\" (expected, answer A14).\n\n1. PASS. Frames: the real preview's address, the epic's pull request text naming it, the sign-in screen, the ten demo people (\"... Example\", \"... Sample\"), one press, and the preview open as \"Asta Example, a lead of Alpha\". Captions are readable at 390 wide; the app's own small text is not, but each caption states what the screen shows. Caption bar partly covers the logo.\n2. PASS. Frames: the pull request text naming the gallery, the gallery's list and this story's page on a phone-sized screen (3 videos; criteria 4 and 5 say \"No video yet\"), then a video pressed to play and playing from near its end. The page criteria 2 shows as \"No video yet\" before publishing is the corrected test's expected state.\n3. PASS. Frames: the board page with a row per story and status, each row's gallery link answering 200, then a move (NA-6 New -> In Progress) changing its row on a demo board. Monospace text readable at 390 wide.\n4. NOT PROVEN before the merge of Epic 1 (answer A14); posted as fail with that label, not passed. The video showed, on a demo board: two stories In Acceptance, the merge step run, both Done under the name demo-owner on a branch (main untouched). It did not show GitHub running acceptance.yml on a real merge: the last step ended \"Only a rehearsal has run ... Run 8 ... proves the step on GitHub's machine, and not the criterion.\" No other error.\n5. NOT PROVEN before the merge of Epic 1 (answer A14); posted as fail with that label, not passed. The video showed, on a demo board: a non-command comment changes nothing, a command without a reason fails, \"send back NA-3: The door sticks on my phone.\" returns NA-3 to In Progress with the reason as the last ticket comment, and a story not in acceptance (NA-5) is refused. It did not show GitHub running acceptance.yml for a comment: same sentence, \"Only a rehearsal has run\". No other error.\n\nNo real name, email or GitHub login appeared in any frame. Videos: evidence/NA-17/ac1.mp4 to ac5.mp4. Frames and contact sheets: evidence/NA-17/frames/pass3/. Gallery: https://nucleate-app-evidence.pages.dev/na-17/ (criteria 1, 2, 3 passed with video, 4 and 5 \"No video yet\").\nRecord again: pnpm seed && pnpm e2e:evidence e2e/na-17.spec.ts. After the merge of Epic 1, criteria 4 and 5 are to be recorded again as the proof (A14)."
+        },
+        {
+          "at": "2026-11-21T08:43",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-17/"
