@@ -133,6 +133,10 @@ These wait for the product owner. Each is asked in the conversation, as options 
 **Question:** QA returned story 1.5 again after the round of A15. The Cloudflare fix is proven, but the test of criterion 2 demands a passed video for every criterion of every published story, and this story's own gallery page cannot have that before Epic 1 is merged (criteria 4 and 5, answer A14). One more round on the test, park the story and build 1.6 first, or stop?
 **Answer:** "One more round on the test." A builder makes the test ask exactly what is published for a story: a passed video where one is, "No video yet" where none is, and the finished stories still in full. Then a review and one recording.
 
+### A17 · NA-18 · 2026-11-21
+**Question:** Story 1.6 was returned a third time, so it stopped for the product owner. As drawn, the consent screen is right: the name an app gives itself sits in a box of its own. But the box is a fill alone: a contrast theme does not draw it and a screen reader hears no boundary, so there a name can still read as the screen's own words. Drop the name from the screen, keep the name and fix the box, or go on as it is?
+**Answer:** "Drop the name." The consent screen says only what is checked: that an app asks, what it will see, and where its access is sent. Nothing a stranger wrote at registration reaches the screen. One small round and a narrow review. The name can come back in Epic 11, once names are verified.
+
 ## Settled by the orchestrator
 
 Minor questions, settled under A8. Each keeps its full text, because the builders of later stories read it. The product owner reopens any of them by saying so.
