@@ -64,6 +64,13 @@ export const words = {
     archive: 'Archive',
     pinned: 'Pinned',
   },
+  tags: {
+    title: 'Tags',
+    labels: 'Labels that cannot be pressed. One too long for its room is cut inside its own edges',
+    design: 'Design',
+    events: 'Events',
+    partnersAndGrowth: 'Partners and growth',
+  },
   inputs: {
     title: 'Inputs',
     taskTitle: 'Task title',

@@ -170,6 +170,41 @@ export async function pixelsOf(
   );
 }
 
+/**
+ * Every colour that is drawn in one part of the window, read from a picture of it and not from
+ * its styles: `rgb(255, 255, 255)` alone where nothing but a white card is drawn. The part is given
+ * as the browser measures a box, in the window's own pixels.
+ */
+export async function coloursDrawnIn(
+  page: Page,
+  part: { left: number; top: number; right: number; bottom: number },
+): Promise<string[]> {
+  const clip = {
+    x: Math.ceil(part.left),
+    y: Math.ceil(part.top),
+    width: Math.floor(part.right) - Math.ceil(part.left),
+    height: Math.floor(part.bottom) - Math.ceil(part.top),
+  };
+  if (clip.width < 1 || clip.height < 1) return [];
+  const picture = await page.screenshot({ clip, animations: 'disabled', scale: 'css' });
+  return page.evaluate(async (png) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${png}`;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    [canvas.width, canvas.height] = [image.width, image.height];
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('This browser has no 2D canvas.');
+    context.drawImage(image, 0, 0);
+    const { data } = context.getImageData(0, 0, image.width, image.height);
+    const drawn = new Set<string>();
+    for (let at = 0; at < data.length; at += 4) {
+      drawn.add(`rgb(${String(data[at])}, ${String(data[at + 1])}, ${String(data[at + 2])})`);
+    }
+    return Array.from(drawn);
+  }, picture.toString('base64'));
+}
+
 /** What sticks out of the window sideways, or is cut off by its own box. Empty when the screen fits. */
 export function misfits(page: Page): Promise<string[]> {
   return page.evaluate(() => {

@@ -24,10 +24,11 @@ export const text = {
   role: { lead: 'a lead', coordinator: 'a coordinator', member: 'a member' },
   // Where an app such as Claude sends a person to approve its access. The heading is the product's
   // own words and nothing else. The name an app gives itself is checked by nobody, so it is shown
-  // as the app's own claim: apart, between these quotation marks, beside where its access is sent.
+  // as the app's own claim: after these words, alone in a tag, and nothing of the screen after it.
+  // No quotation mark and no full stop here: a name could imitate either, and go on in our voice.
   connector: {
     title: 'An app asks to see who you are',
-    callsItself: { before: 'It calls itself “', after: '”.' },
+    callsItself: 'It calls itself',
     noName: 'It does not give a name.',
     willSee: 'It will be able to see',
     yourName: 'Your name',

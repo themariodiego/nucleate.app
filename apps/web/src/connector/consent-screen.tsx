@@ -6,6 +6,7 @@ import { text } from '../text';
 import { Button } from '../ui/button';
 import { Centred } from '../ui/centred';
 import { Icon } from '../ui/icon';
+import { Tag } from '../ui/tag';
 import { useToast } from '../ui/toast';
 import { forgetRequest, keepRequest } from './pending';
 
@@ -48,20 +49,21 @@ function WhatItSees() {
 
 /**
  * The name the app that asks gives itself. Nobody has checked it, so it is shown as the app's own
- * claim and never as words of the screen's: between quotation marks, on a line of its own that is
- * cut where the name is too long for it, and in its own direction of writing, which then changes
- * nothing around it. It arrives cleaned (`consentSchema` in packages/shared).
+ * claim and never as words of the screen's: after the screen's words, alone in a tag, whose edges
+ * no character of a name can draw. Nothing of the screen follows the tag on its line, and no
+ * quotation mark or full stop marks where the name ends: a name could imitate either. The tag
+ * cuts a name that is too long for it. The name arrives cleaned (`consentSchema` in
+ * packages/shared). An app that gives none is said to give none, in words that take the same room.
  */
 function ItsOwnName({ name }: { name: string | undefined }) {
-  const { before, after } = text.connector.callsItself;
   if (name === undefined)
-    return <p className="text-body-sm text-ink-soft">{text.connector.noName}</p>;
+    return <p className="py-4 text-body-sm text-ink-soft">{text.connector.noName}</p>;
   return (
     // No wider than the card, however long the name: a line that is not broken would widen it.
-    <p className="flex min-w-0 text-body-sm text-ink-soft">
-      <span className="shrink-0">{before}</span>
-      <bdi className="truncate">{name}</bdi>
-      <span className="shrink-0">{after}</span>
+    <p className="flex min-w-0 items-baseline gap-4 text-body-sm text-ink-soft">
+      {/* The space is of the sentence, for whoever hears the line read out. */}
+      <span className="shrink-0 whitespace-pre">{text.connector.callsItself} </span>
+      <Tag>{name}</Tag>
     </p>
   );
 }
@@ -81,7 +83,8 @@ function Waiting() {
           <WhatItSees />
         </div>
         <div className="grid gap-8">
-          <p className="rounded-field bg-line text-body-sm">
+          {/* As high as the tag a name stands in. */}
+          <p className="rounded-field bg-line py-4 text-body-sm">
             <span className="invisible">{text.connector.noName}</span>
           </p>
           {/* The room of the sentence for Claude. The sentence for an app on the device takes the
@@ -100,9 +103,9 @@ function Waiting() {
 }
 
 /**
- * Where an app such as Claude sends a person to approve its access (`/authorize`). It says who
- * asks, as whom the person would answer, what the app will be able to see and do, and where its
- * access is sent; and it takes the answer. Nothing is approved before the person presses Allow.
+ * Where an app such as Claude sends a person to approve its access (`/authorize`). It says that
+ * an app asks, as whom the person would answer, what the app will be able to see and do, what it
+ * calls itself and where its access is sent; and it takes the answer. Nothing is approved before the person presses Allow.
  */
 export function ConsentScreen() {
   const asked = useAnswer(requestToConnect);

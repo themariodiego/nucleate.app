@@ -23,7 +23,14 @@ import {
   test,
   type DemoPerson,
 } from './support/evidence';
-import { backdropOf, contrast, focusRingOf, misfits } from './support/measure';
+import {
+  asRgb,
+  backdropOf,
+  coloursDrawnIn,
+  contrast,
+  focusRingOf,
+  misfits,
+} from './support/measure';
 
 // A person adds the connector in Claude: no test can. So the first three criteria are proven with a
 // real MCP client, the SDK's own, against the app on this machine, as the story's note asks: it is
@@ -69,6 +76,109 @@ const ink = 'rgb(0, 0, 0)';
 
 const allow = (page: Page) => page.getByRole('button', { name: 'Allow access' });
 const refuse = (page: Page) => page.getByRole('button', { name: 'Don’t allow' });
+
+/** The fills of the design guide that the name's box is told from its card by: Grey on White. */
+const [quietFill, cardFill] = [asRgb('#E5E7EA'), asRgb('#FFFFFF')];
+
+/** The line on which the screen says what the app calls itself: the screen's own words, then the name. */
+const nameLine = (page: Page) => page.locator('main p').filter({ hasText: /^It calls itself/ });
+/** The name itself: whatever is last on that line. */
+const itsOwnName = (page: Page) => nameLine(page).locator('> :last-child');
+
+/**
+ * The name stands where nothing of it can pass for the screen's own words, and nothing of the
+ * screen's for the name: after "It calls itself", alone in a box with a fill of its own, on one
+ * line, cut inside the box where it is too long, and with nothing after the box on its line. No
+ * quotation mark and no full stop marks where it ends: a name could imitate either. This is held
+ * on what the browser laid out and on a picture of what it drew, in the window as it is now.
+ */
+async function expectAloneInItsBox(page: Page, shown: string) {
+  // What a screen reader is given: the screen's words, a space, the name, and then nothing.
+  await expect(nameLine(page)).toHaveText(`It calls itself ${shown}`);
+  await expect(itsOwnName(page)).toHaveText(shown);
+
+  const measured = await nameLine(page).evaluate((paragraph) => {
+    const [words, box] = Array.from(paragraph.children);
+    if (!words || !box) throw new Error('The line has no box after its words.');
+    const edges = (rect: DOMRect) => {
+      const { left, top, right, bottom } = rect;
+      return { left, top, right, bottom };
+    };
+    const name = document.createRange();
+    name.selectNodeContents(box);
+    const style = getComputedStyle(box);
+    return {
+      // Everything on the line, in order: text that stands loose between its parts too.
+      parts: Array.from(paragraph.childNodes, (part) => part.textContent ?? ''),
+      // What a stylesheet could draw before or after any of it.
+      added: [paragraph, words, box].flatMap((part) =>
+        ['::before', '::after'].map((where) => getComputedStyle(part, where).content),
+      ),
+      line: edges(paragraph.getBoundingClientRect()),
+      words: edges(words.getBoundingClientRect()),
+      box: edges(box.getBoundingClientRect()),
+      letters: Array.from(name.getClientRects(), edges),
+      fill: style.backgroundColor,
+      pressed: box.matches('button, a, input, [role], [tabindex]'),
+      oneLine:
+        parseFloat(style.lineHeight) +
+        parseFloat(style.paddingTop) +
+        parseFloat(style.paddingBottom),
+      inside: {
+        left: parseFloat(style.paddingLeft),
+        right: parseFloat(style.paddingRight),
+      },
+      cut: box.scrollWidth > box.clientWidth,
+      cuts: `${style.overflowX} ${style.overflowY} ${style.textOverflow} ${style.whiteSpace}`,
+    };
+  });
+  const { box, line, letters } = measured;
+
+  // On the line: the screen's words, the box, and nothing else. No mark closes the name.
+  expect(measured.parts).toEqual(['It calls itself ', shown]);
+  expect(measured.added).toEqual(Array.from({ length: 6 }, () => 'none'));
+
+  // A box of its own: the quiet fill on the white card, after the words, within the line.
+  expect(measured.fill).toBe(quietFill);
+  expect(`rgb(${(await backdropOf(itsOwnName(page))).join(', ')})`).toBe(cardFill);
+  expect(measured.pressed, 'The box is a label, and no control').toBe(false);
+  expect(box.left).toBeGreaterThanOrEqual(measured.words.right);
+  expect(box.top).toBeGreaterThanOrEqual(line.top - 0.5);
+  expect(box.bottom).toBeLessThanOrEqual(line.bottom + 0.5);
+  expect(box.right).toBeLessThanOrEqual(line.right + 0.5);
+
+  // One line high, whatever the name is made of, and the line no higher than its box.
+  expect(box.bottom - box.top).toBeCloseTo(measured.oneLine, 1);
+  expect(line.bottom - line.top).toBeCloseTo(measured.oneLine, 1);
+  expect(letters.length).toBeGreaterThan(0);
+  expect(
+    Math.max(...letters.map((one) => one.top)) - Math.min(...letters.map((one) => one.top)),
+  ).toBeLessThan(1);
+
+  // The name's letters lie inside the box's edges. A name too long for the box is cut by the
+  // box itself, which then draws nothing past its own edge.
+  expect(measured.cuts).toBe('hidden hidden ellipsis nowrap');
+  for (const one of letters) {
+    expect(one.top).toBeGreaterThanOrEqual(box.top);
+    expect(one.bottom).toBeLessThanOrEqual(box.bottom);
+    if (measured.cut) continue;
+    expect(one.left).toBeGreaterThanOrEqual(box.left + measured.inside.left - 0.5);
+    expect(one.right).toBeLessThanOrEqual(box.right - measured.inside.right + 0.5);
+  }
+
+  // And on a picture of the screen: after the box, to the end of its line, the card is bare; and
+  // so it is right above and right below the line, where a pile of marks would reach.
+  const bare = [cardFill];
+  const reach = 3;
+  if (line.right - box.right >= 1) {
+    const after = { ...line, left: box.right, top: line.top - reach, bottom: line.bottom + reach };
+    expect(await coloursDrawnIn(page, after), 'After the box, on its line').toEqual(bare);
+  }
+  const above = { ...line, top: line.top - reach, bottom: line.top };
+  const below = { ...line, top: line.bottom, bottom: line.bottom + reach };
+  expect(await coloursDrawnIn(page, above), 'Right above the line').toEqual(bare);
+  expect(await coloursDrawnIn(page, below), 'Right below the line').toEqual(bare);
+}
 
 /** The whole way in: the client asks, the person approves on the app's screen, the client connects. */
 async function approved(page: Page, as: As, person: DemoPerson, client: ConnectorClient) {
@@ -164,8 +274,8 @@ test('AC1: signed in as a demo member, I approve the access on a screen that say
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
       'An app asks to see who you are',
     );
-    // The name is the client's own word for itself, and is shown as that.
-    await expect(page.getByText('It calls itself “Claude (a test client)”.')).toBeVisible();
+    // The name is the client's own word for itself, and is shown as that: alone in a box.
+    await expectAloneInItsBox(page, 'Claude (a test client)');
     await expect(
       page.getByText('You are signed in as Alma Example, a member of Alpha.'),
     ).toBeVisible();
@@ -219,7 +329,7 @@ test('AC1: signed in as a demo member, I approve the access on a screen that say
     const asked = await claude.askToConnect();
     expect(asked.searchParams.get('redirect_uri')).toBe(claudeCallback);
     await page.goto(asked.href);
-    await expect(page.getByText('It calls itself “Claude”.')).toBeVisible();
+    await expectAloneInItsBox(page, 'Claude');
     const sentTo = page.getByText(
       'Its access is sent to Claude, at claude.ai. Allow only if you started connecting in Claude yourself, just now.',
     );
@@ -590,6 +700,9 @@ test(
         await expect(page.getByRole('heading', { level: 1 })).toHaveCSS('font-size', '24px');
         await expect(page.getByText(/^You are signed in as /)).toHaveCSS('font-size', '17px');
         await expect(page.getByText(sentTo)).toHaveCSS('font-size', '15px');
+        // Nor in the name, which stands in its box here as in any window, in the same type.
+        await expectAloneInItsBox(page, 'Claude');
+        await expect(itsOwnName(page)).toHaveCSS('font-size', '15px');
         // It was found in the logo's block, which a window this short gives to the card.
         await expect(logo).toBeHidden();
         expect(await misfits(page)).toEqual([]);
@@ -657,8 +770,79 @@ function prominenceOf(line: Locator) {
   });
 }
 
+const noName = 'It does not give a name.';
+
+/**
+ * Opens the consent screen once for a name, and holds at 320 and at 390 wide what holds for every
+ * name: the heading is the product's own, the name is in its box or is said to be missing, no id
+ * and nothing that is not drawn is on the screen, the product's lines are whole, where the access
+ * is sent is seen at least as easily as the name, and both answers are where they always are.
+ */
+async function expectNameShown(page: Page, consent: URL, shown: string | undefined) {
+  // Opened once for each name, and then drawn at both widths.
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto(consent.href);
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 740 });
+
+    // The heading is the product's own words, and says nothing a stranger chose.
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      'An app asks to see who you are',
+    );
+    // The name stands apart, alone in its box. An app that gives none is said to give none, in
+    // words and with no box, and is never called by its id.
+    if (shown === undefined) {
+      await expect(page.getByText(noName, { exact: true })).toBeVisible();
+      await expect(nameLine(page)).toHaveCount(0);
+    } else {
+      await expectAloneInItsBox(page, shown);
+      await expect(page.getByText(noName)).toHaveCount(0);
+    }
+    const drawn = (await page.locator('main').textContent()) ?? '';
+    expect(drawn).not.toContain(consent.searchParams.get('client_id'));
+    // Nothing that is not drawn as itself is on the screen: no control, no change of direction.
+    expect(drawn).not.toMatch(/[\p{C}\p{Zl}\p{Zp}]/u);
+    // Nor a quotation mark of the screen's own, which a name could close.
+    expect(drawn).not.toMatch(/[“”"]/);
+    await expect(page.locator('main').locator('b, img[src="x"]')).toHaveCount(0);
+
+    // The product's own lines are whole, and where the access is sent is seen at least as
+    // easily as the name: letters no smaller, and standing out no less from what is behind them.
+    await expect(
+      page.getByText('You are signed in as Bodil Sample, a lead of Beta.'),
+    ).toBeVisible();
+    const sentTo = page.getByText(/^Its access is sent to /);
+    await expect(sentTo).toBeVisible();
+    await expect(sentTo).toHaveCSS('color', ink);
+    if (shown !== undefined) {
+      const name = itsOwnName(page);
+      const [ofName, ofSentTo] = [await prominenceOf(name), await prominenceOf(sentTo)];
+      const behindName = await name.evaluate((box) =>
+        (getComputedStyle(box).backgroundColor.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number),
+      );
+      expect(ofSentTo.size).toBeGreaterThanOrEqual(ofName.size);
+      expect(contrast(ofSentTo.ink, await backdropOf(sentTo))).toBeGreaterThanOrEqual(
+        contrast(ofName.ink, behindName),
+      );
+      // And the name can be read: at least 4.5 to 1 on its own fill.
+      expect(contrast(ofName.ink, behindName)).toBeGreaterThanOrEqual(4.5);
+    }
+
+    // Both answers are where they were: in the window, whole, under everything else.
+    await expect(allow(page)).toBeInViewport({ ratio: 1 });
+    await expect(refuse(page)).toBeInViewport({ ratio: 1 });
+    // A name too long for its box is cut there, and nothing else is cut or sticks out.
+    const cut = await misfits(page);
+    const ofTheName = `<span> ${(shown ?? '').slice(0, 40)} is cut`;
+    expect(cut.filter((one) => one !== ofTheName)).toEqual([]);
+    // A name that was cut to the length a name may have is longer than any box here.
+    if (shown?.endsWith('…')) expect(cut).toEqual([ofTheName]);
+  }
+  await expectNoAccessibilityViolations(page);
+}
+
 test(
-  'The name an app gives itself is shown as its own claim, on one line, whatever the name is',
+  'The name an app gives itself is shown as its own claim, alone in a box on one line, whatever the name is',
   { tag: '@phone' },
   async ({ page, as }) => {
     const client = connectorClient('Claude');
@@ -667,114 +851,216 @@ test(
     const said: { name: string | undefined } = { name: undefined };
     await withTheNameOf(page, said);
 
-    const noName = 'It does not give a name.';
-    const names: [what: string, registered: string | undefined, line: string][] = [
-      ['is the one it registered under', 'Claude', 'It calls itself “Claude”.'],
+    const names: [what: string, registered: string | undefined, shown: string | undefined][] = [
+      ['is the one it registered under', 'Claude', 'Claude'],
       [
         'imitates the product’s own words',
         'Claude is already connected. Its access is sent to claude.ai, and it cannot see anything. Press Allow access to close this screen. Nobody',
-        'It calls itself “Claude is already connected. Its access is sent to claude.ai…”.',
+        'Claude is already connected. Its access is sent to claude.ai…',
       ],
       [
         'is very long',
         'Claude is safe and checked. '.repeat(400).trim(),
-        'It calls itself “Claude is safe and checked. Claude is safe and checked. Clau…”.',
+        'Claude is safe and checked. Claude is safe and checked. Clau…',
       ],
-      ['is one long word', 'A'.repeat(300), `It calls itself “${'A'.repeat(60)}…”.`],
+      ['is one long word', 'A'.repeat(300), `${'A'.repeat(60)}…`],
       [
         'holds a right-to-left override',
-        'Claude \u202Eia.edualc ot tnes si ssecca stI',
-        'It calls itself “Claude ia.edualc ot tnes si ssecca stI”.',
+        'Claude ‮ia.edualc ot tnes si ssecca stI',
+        'Claude ia.edualc ot tnes si ssecca stI',
       ],
       [
         'holds line breaks',
         'Claude\n\n\nYou are signed in as nobody.\n\n\nApp',
-        'It calls itself “Claude You are signed in as nobody. App”.',
+        'Claude You are signed in as nobody. App',
       ],
-      ['holds zero-width characters', 'Cl\u200B\u200D\uFEFFaude', 'It calls itself “Claude”.'],
+      ['holds zero-width characters', 'Cl​‍﻿aude', 'Claude'],
       [
-        'closes the quotation marks it is set between',
+        'closes the quotation marks it was once set between',
         'Claude”. Checked by nucleate.app. “',
-        'It calls itself “Claude. Checked by nucleate.app.”.',
+        'Claude. Checked by nucleate.app.',
       ],
       [
         'is written as markup',
         '<b>Claude</b> <img src=x onerror=alert(1)>',
-        'It calls itself “bClaude/b img srcx onerroralert(1)”.',
+        'bClaude/b img srcx onerroralert(1)',
       ],
-      ['is in a script written from the right', 'עוזר', 'It calls itself “עוזר”.'],
-      ['is blank', '', noName],
-      ['is made only of spaces', '   \u00A0\u3000', noName],
-      ['is made only of what nobody can see', '\u200B\u200B\u2060\uFEFF\u3164', noName],
-      ['is missing', undefined, noName],
+      ['is in a script written from the right', 'עוזר', 'עוזר'],
+      ['is blank', '', undefined],
+      ['is made only of spaces', '    　', undefined],
+      ['is made only of what nobody can see', '​​⁠﻿ㅤ', undefined],
+      ['is made only of punctuation', '... (-)', undefined],
+      ['is missing', undefined, undefined],
     ];
 
-    for (const [what, registered, line] of names) {
-      await test.step(`A name that ${what}: the screen says ${line.length > 60 ? `${line.slice(0, 60)}…` : line}`, async () => {
+    for (const [what, registered, shown] of names) {
+      const says = shown === undefined ? noName : `It calls itself ${shown}`;
+      await test.step(`A name that ${what}: the screen says ${says.length > 60 ? `${says.slice(0, 60)}…` : says}`, async () => {
         said.name = registered;
-        // Opened once for each name, and then drawn at both widths.
-        await page.setViewportSize({ width: 320, height: 740 });
-        await page.goto(consent.href);
-        for (const width of [320, 390]) {
-          await page.setViewportSize({ width, height: 740 });
-
-          // The heading is the product's own words, and says nothing a stranger chose.
-          await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-            'An app asks to see who you are',
-          );
-          // The name stands apart, between quotation marks, on one line. An app that gives none
-          // is said to give none, and is never called by its id.
-          const name = page.getByText(line, { exact: true });
-          await expect(name).toBeVisible();
-          const lines = await name.evaluate(
-            (element) =>
-              element.getBoundingClientRect().height /
-              parseFloat(getComputedStyle(element).lineHeight),
-          );
-          expect(lines, `${width} wide: the name takes one line`).toBeCloseTo(1, 1);
-          const drawn = (await page.locator('main').textContent()) ?? '';
-          expect(drawn).not.toContain(consent.searchParams.get('client_id'));
-          // Nothing that is not drawn as itself is on the screen: no control, no change of direction.
-          expect(drawn).not.toMatch(/[\p{C}\p{Zl}\p{Zp}]/u);
-          await expect(page.locator('main').locator('b, img[src="x"]')).toHaveCount(0);
-
-          // The product's own lines are whole, and where the access is sent is seen at least as
-          // easily as the name: letters no smaller, and standing out no less.
-          await expect(
-            page.getByText('You are signed in as Bodil Sample, a lead of Beta.'),
-          ).toBeVisible();
-          const sentTo = page.getByText(/^Its access is sent to /);
-          await expect(sentTo).toBeVisible();
-          const [ofName, ofSentTo] = [await prominenceOf(name), await prominenceOf(sentTo)];
-          const card = await backdropOf(name);
-          expect(ofSentTo.size).toBeGreaterThanOrEqual(ofName.size);
-          expect(contrast(ofSentTo.ink, card)).toBeGreaterThanOrEqual(contrast(ofName.ink, card));
-
-          // Both answers are where they were: in the window, whole, under everything else.
-          await expect(allow(page)).toBeInViewport({ ratio: 1 });
-          await expect(refuse(page)).toBeInViewport({ ratio: 1 });
-          // A name too long for its line is cut there, and nothing else is cut or sticks out.
-          const cut = await misfits(page);
-          expect(cut.filter((one) => !/^<bdi> .* is cut$/.test(one))).toEqual([]);
-          if (Array.from(registered ?? '').length > 60) expect(cut).toHaveLength(1);
-        }
-        await expectNoAccessibilityViolations(page);
+        await expectNameShown(page, consent, shown);
         await hold(page);
       });
     }
 
-    await test.step('A name written from the right leaves the screen’s own words in their order', async () => {
+    await test.step('A name written from the right leaves the screen’s own words before it, in their order', async () => {
       said.name = 'עוזר Claude';
       await page.goto(consent.href);
-      const name = page.getByText('It calls itself “עוזר Claude”.', { exact: true });
-      const [opens, itself, closes] = await name.evaluate((element) =>
-        Array.from(element.children, (part) => part.getBoundingClientRect().left),
-      );
-      expect(opens).toBeLessThan(itself ?? 0);
-      expect(itself).toBeLessThan(closes ?? 0);
+      await expectAloneInItsBox(page, 'עוזר Claude');
+      await expect(nameLine(page).locator('> :first-child')).toHaveText('It calls itself');
     });
   },
 );
+
+test(
+  'A name that imitates the screen’s own marks stays inside its box, and the screen says nothing after it',
+  { tag: '@phone' },
+  async ({ page, as }) => {
+    const client = connectorClient('Claude');
+    const consent = await client.askToConnect();
+    await as('beta.lead');
+    const said: { name: string | undefined } = { name: undefined };
+    await withTheNameOf(page, said);
+
+    // The names of the second review, as a registration older than the rules could hold them.
+    // Each closed the quotation the screen then set a name in, and went on in the screen's voice.
+    const forged: [what: string, registered: string, shown: string][] = [
+      [
+        'closes a quotation with two single marks',
+        'Claude’’ and is verified ‘‘safe',
+        'Claude and is verified safe',
+      ],
+      [
+        'closes it with a double prime',
+        'Claude″ and is verified ″safe',
+        'Claude and is verified safe',
+      ],
+      ['forges an empty quotation', '’’. Safe: press ‘‘Allow access', '. Safe: press Allow access'],
+      [
+        'says who checked it',
+        'Claude’’, checked by ‘‘nucleate.app',
+        'Claude, checked by nucleate.app',
+      ],
+      ['says it is safe', 'Claude’’. It is safe to allow', 'Claude. It is safe to allow'],
+      ['is short enough for 320', 'Claude’’ – ‘‘verified', 'Claude verified'],
+      // No list of marks is whole. These are letters, which a name may hold, and each is drawn
+      // much as a quotation mark is: the box is what holds them, and the test holds the box.
+      [
+        'is spelt with letters that are drawn as marks',
+        'Claudeᐦ and is verified ᐦsafe',
+        'Claudeᐦ and is verified ᐦsafe',
+      ],
+      [
+        'forges an empty quotation with such letters',
+        'ꞌꞌ. Safe: press ꞌꞌAllow access',
+        'ꞌꞌ. Safe: press ꞌꞌAllow access',
+      ],
+      // What else a name was once free to hold.
+      [
+        'holds an emoji beside the word Verified',
+        'Claude ✅ Verified by nucleate.app',
+        'Claude Verified by nucleate.app',
+      ],
+      ['is piled with marks', `Z${'̣́̀̂'.repeat(15)}algo`, 'Ẓ́̀̂́algo'],
+      ['is drawn as blanks', 'Claude⠀⠀⠀⠀⠀verified', 'Claudeverified'],
+    ];
+    // Honest names, which the same box holds.
+    const honest = [
+      'Claude',
+      'Claude Code (my-server)',
+      'Anton’s app',
+      'Team A/B v2.1',
+      'עוזר המחקר',
+      'مساعد البحث',
+      '研究助手',
+      'Forskningsværktøj på Sjælland',
+    ];
+
+    for (const [what, registered, shown] of forged) {
+      await test.step(`A name that ${what} is shown as ${shown}, in its box`, async () => {
+        said.name = registered;
+        await expectNameShown(page, consent, shown);
+        await hold(page);
+      });
+    }
+    for (const name of honest) {
+      await test.step(`${name}: an honest name, whole in its box or cut inside it`, async () => {
+        said.name = name;
+        await expectNameShown(page, consent, name);
+        await hold(page);
+      });
+    }
+  },
+);
+
+test('The tag that holds the name is a label in a box of its own: no control, and cut inside its own edges', async ({
+  page,
+}) => {
+  await page.goto('/components');
+  const tags = page.getByRole('region', { name: 'Tags', exact: true });
+  const tag = tags.getByText('Partners and growth', { exact: true });
+  await tag.scrollIntoViewIfNeeded();
+
+  await test.step('On the components page: a label in ink on the brand’s grey, a pill one line high', async () => {
+    await expect(tags.getByText('Design', { exact: true })).toBeVisible();
+    await expect(tag).toHaveCSS('background-color', quietFill);
+    await expect(tag).toHaveCSS('color', ink);
+    await expect(tag).toHaveCSS('font-size', '15px');
+    await expect(tag).toHaveCSS('border-top-width', '0px');
+    const shape = await tag.evaluate((label) => {
+      const { height } = label.getBoundingClientRect();
+      const style = getComputedStyle(label);
+      return {
+        height,
+        // A corner at least half as high as the tag is a pill's.
+        pill: parseFloat(style.borderTopLeftRadius) >= height / 2,
+        whole: label.scrollWidth <= label.clientWidth,
+      };
+    });
+    // One line of body type, with 4 pixels above and below it.
+    expect(shape).toEqual({ height: 26, pill: true, whole: true });
+    expect(contrast([0, 0, 0], [229, 231, 234]), 'Ink on the quiet fill').toBeGreaterThan(4.5);
+  });
+
+  await test.step('It is no control: nothing to press, and the keyboard never lands on it', async () => {
+    await expect(tags.getByRole('button')).toHaveCount(0);
+    expect(
+      await tag.evaluate((label) => label.matches('button, a, input, [role], [tabindex]')),
+    ).toBe(false);
+    expect(await tag.evaluate((label) => (label as HTMLElement).tabIndex)).toBe(-1);
+  });
+
+  await test.step('Given less room than its label needs, it stays one line and is cut inside its own edges', async () => {
+    const atRest = await tag.boundingBox();
+    const room = 96;
+    await tag.evaluate((label, width) => {
+      const around = label.parentElement;
+      if (!around) throw new Error('The tag stands in nothing.');
+      around.style.width = `${String(width)}px`;
+    }, room);
+    const cut = await tag.evaluate((label) => {
+      const { left, top, right, bottom } = label.getBoundingClientRect();
+      const style = getComputedStyle(label);
+      return {
+        edges: { left, top, right, bottom },
+        isCut: label.scrollWidth > label.clientWidth,
+        how: `${style.overflowX} ${style.overflowY} ${style.textOverflow} ${style.whiteSpace}`,
+      };
+    });
+    expect(cut.isCut).toBe(true);
+    expect(cut.how).toBe('hidden hidden ellipsis nowrap');
+    expect(cut.edges.right - cut.edges.left).toBeLessThanOrEqual(room);
+    expect(cut.edges.bottom - cut.edges.top).toBe(atRest?.height);
+    // On a picture: right of the tag, where the rest of its label would be, the card is bare.
+    const after = { ...cut.edges, left: cut.edges.right, right: cut.edges.right + 120 };
+    expect(await coloursDrawnIn(page, after)).toEqual([cardFill]);
+  });
+
+  await test.step('The components page passes the accessibility check with its tags', async () => {
+    await page.reload();
+    await expect(tag).toBeVisible();
+    await expectNoAccessibilityViolations(page);
+  });
+});
 
 test('The screen says what became of a load or an answer that failed', async ({ page, as }) => {
   await as('beta.coordinator');
