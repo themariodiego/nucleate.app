@@ -1,3 +1,6 @@
+import { existsSync } from 'node:fs';
+import { writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { brandDrawing } from '../scripts/lib/brand-drawing.mjs';
@@ -573,6 +576,50 @@ test('AC3: text is set in Roobert when the font files are present, and in Arial 
         `(here ${standIn.family}, standing in for Roobert, which is not in the repository).`,
       'bottom',
     );
+  });
+});
+
+test('A build stops at a logotype file that holds more than a brand drawing, names it, and leaves nothing to deploy', async ({
+  page,
+  freshClone,
+}) => {
+  test.setTimeout(240_000);
+  // The app takes the logotype's file as it is, and the preview is built and deployed from an epic
+  // branch without a test being run. So the build itself reads the file first. This builds as
+  // GitHub does for the preview (.github/workflows/preview.yml), in a clone that is thrown away.
+  const named = 'Nucleate-Logotype-RGB-Positive.svg';
+  await openEvidencePage(page, 'A fresh clone, built as GitHub builds the preview');
+  const clone =
+    await test.step('Clone the repository and install what the lockfile names', async () => {
+      const made = await freshClone();
+      expect((await run(page, ['pnpm', 'install', '--frozen-lockfile'], made)).exitCode).toBe(0);
+      return made;
+    });
+  const buildWith = async (file: string) => {
+    await writeFile(join(clone.cwd, 'brand/nucleate', named), file);
+    const { exitCode, output } = await run(page, ['pnpm', 'build:preview'], clone);
+    return { exitCode, output, left: existsSync(join(clone.cwd, 'apps/web/dist')) };
+  };
+
+  await test.step('With the brand’s own file, the build is made', async () => {
+    expect(await buildWith(logotype.file)).toMatchObject({ exitCode: 0, left: true });
+  });
+
+  await test.step('With a script written into the file: no build, and the file and the script are named', async () => {
+    const script = '<script>fetch("https://elsewhere.example/")</script>';
+    const built = await buildWith(logotype.file.replace('<path', `${script}\n<path`));
+    expect(built.output).toContain(`${named} holds an element, <script>.`);
+    expect(built, 'The build of a moment ago is gone too').toMatchObject({
+      exitCode: 1,
+      left: false,
+    });
+  });
+
+  await test.step('With the white logotype under the black one’s name: no build, and the file and its ink are named', async () => {
+    const white = brandDrawing('Nucleate-Logotype-RGB-Negative.svg', 'white');
+    const built = await buildWith(white.file);
+    expect(built.output).toContain(`${named} draws in white, and was asked for in black.`);
+    expect(built).toMatchObject({ exitCode: 1, left: false });
   });
 });
 

@@ -5,7 +5,8 @@
 // It is drawn as a picture, in an <img>, and never written into the page as markup. A browser
 // draws a picture's file shut off from the page: nothing in it can run, fetch anything or be
 // reached by the page's styles, and the page's content security policy has only to allow a picture
-// carried in the page (`img-src data:`, packages/shared/src/headers.ts).
+// carried in the page (`img-src data:`, packages/shared/src/headers.ts). The build reads the file
+// whole before it takes it, and stops at one that holds more than a brand drawing (vite.config.ts).
 //
 // This is the only import of the picture: a second one elsewhere would bring that request back.
 import logotype from '../../../../brand/nucleate/Nucleate-Logotype-RGB-Positive.svg?inline';
