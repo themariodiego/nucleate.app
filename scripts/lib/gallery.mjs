@@ -94,6 +94,9 @@ export const missingPage = () =>
       <p><a href="/">All stories</a></p>`,
   );
 
+/** What a story's page says of a criterion that has no passed video. */
+export const noVideoYet = 'No video yet.';
+
 /**
  * A story's page: its criteria in the story's order, each with its video, that its test passed and
  * when it was recorded, or a line that says there is no video yet. A video plays in the page, with
@@ -108,7 +111,7 @@ export function storyPage({ key, number, title, criteria }) {
           <video controls playsinline preload="none" poster="${escaped(video.poster)}" width="1280" height="720" aria-label="Video of criterion ${at + 1}">
             <source src="${escaped(video.file)}" type="video/mp4" />
           </video>`
-      : '<p class="soft">No video yet.</p>';
+      : `<p class="soft">${noVideoYet}</p>`;
     return `        <li class="card">
           <p>${worded(text)}</p>
           ${shown}
