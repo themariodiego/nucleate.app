@@ -108,6 +108,8 @@ Only what is needed to sign someone in and route them. No chapter content.
 | `operators` | users who may create chapters. They get no membership from it |
 | `releases` | version, notes, published at (for What's new) |
 | `connector_records` | what the connector's OAuth library keeps, under keys of its own: registered clients, approvals, hashes of tokens and codes, open consent screens, each with the moment it ends; and, beside each open consent screen, whom it was opened for, which the app writes itself (section 8) |
+| `tries` | how often something that must not be guessed at was tried since a moment, by everybody together. The demo door's code is the one thing counted so far (section 4) |
+| `demo_devices` | the browsers that typed the demo door's code, each as a hash of its proof and the code together, with the moment it was typed. Rows on the preview only: no other environment has a door that asks |
 
 ### Chapter store (SQLite inside each chapter's object)
 
