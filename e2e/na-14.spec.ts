@@ -12,6 +12,7 @@ import {
   drawingCarriedBy,
   focusRingOf,
   fontsDrawn,
+  inkOf,
   intrudersWithin,
   misfits,
   pixelsOf,
@@ -421,23 +422,7 @@ test('AC2: the logo is black on a light background, with clear space of at least
       await expect(logo).toBeVisible();
 
       // Black: every pixel of the picture that is not see-through is black.
-      const lightest = await logo.evaluate((image: HTMLImageElement) => {
-        const canvas = document.createElement('canvas');
-        [canvas.width, canvas.height] = [image.naturalWidth, image.naturalHeight];
-        const context = canvas.getContext('2d');
-        if (!context) throw new Error('This browser has no 2D canvas.');
-        context.drawImage(image, 0, 0);
-        const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
-        let lightest = 0;
-        let solid = 0;
-        for (let at = 0; at < data.length; at += 4) {
-          if ((data[at + 3] ?? 0) < 128) continue;
-          solid += 1;
-          lightest = Math.max(lightest, data[at] ?? 0, data[at + 1] ?? 0, data[at + 2] ?? 0);
-        }
-        if (solid === 0) throw new Error('The logotype has no pixels.');
-        return lightest;
-      });
+      const { lightest } = await inkOf(logo);
       expect(lightest, 'The lightest solid pixel of the logotype, from 0 to 255').toBeLessThan(16);
 
       // On a light background: the brand's light grey canvas or a white card.

@@ -1,14 +1,14 @@
 import { execFile } from 'node:child_process';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import type { Page } from '@playwright/test';
+import { brandDrawing } from '../../scripts/lib/brand-drawing.mjs';
 import { frame } from '../../scripts/lib/screens.mjs';
 import { captionStrip, nothing, readingTime, stage, titleCard, type Edge } from './captions';
 
 const exec = promisify(execFile);
-const logotype = join(import.meta.dirname, '../../brand/nucleate/nucleate-logo-white.png');
 
 /** A film has 25 pictures a second. A tick is one of them, counted from the first. */
 const perSecond = 25;
@@ -204,7 +204,9 @@ export class Film {
       const ticks = tickOf(cues[at + 1]?.at ?? Infinity) - tickOf(from);
       words.push({ file: await still(`caption-${at}`, captionStrip(said, edge)), ticks });
     }
-    const opening = titleCard(card.story, card.criterion, await readFile(logotype));
+    // A title card is black, so its logotype is the brand's white one: read whole before it is drawn.
+    const logotype = brandDrawing('Nucleate-Logotype-RGB-Negative.svg', 'white');
+    const opening = titleCard(card.story, card.criterion, logotype.file);
     await still('title', opening);
     await still.done();
 

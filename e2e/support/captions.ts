@@ -24,12 +24,15 @@ const escaped = (words: string) =>
  * The first picture of a film: the white logotype, the story the film belongs to, and the criterion
  * it proves. The logotype has its own height clear on every side, as the brand asks. The criterion
  * is in the larger display size, or the smaller when it is too long for that.
+ *
+ * `logotype` is the brand's vector file for dark backgrounds, as it is. The card carries it whole
+ * and draws it as a picture, so it is sharp in a frame of any size and nothing in it can run.
  */
-export function titleCard(story: string, criterion: string, logotype: Buffer): string {
+export function titleCard(story: string, criterion: string, logotype: string): string {
   const size = criterion.length > 150 ? 44 : 64;
   return (
     `${page}<body style="${type}${blackWithWhite}box-sizing:border-box;height:100vh;margin:0;padding:64px 96px;display:flex;flex-direction:column;justify-content:center;">` +
-    `<img alt="Nucleate" src="data:image/png;base64,${logotype.toString('base64')}" style="align-self:start;height:44px;">` +
+    `<img alt="Nucleate" src="data:image/svg+xml;base64,${Buffer.from(logotype).toString('base64')}" style="align-self:start;height:44px;">` +
     `<p style="margin:64px 0 16px;font-size:44px;line-height:1;">${escaped(story)}</p>` +
     `<h1 style="margin:0;font-size:${size}px;font-weight:400;line-height:1.1;letter-spacing:-0.02em;">${escaped(criterion)}</h1>`
   );

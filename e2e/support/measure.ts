@@ -127,6 +127,34 @@ export function shapeOf(drawing: string) {
   return { viewBox: said('viewBox'), outline: said('d') };
 }
 
+/**
+ * The lightest and the darkest channel of an image's pixels, from 0 to 255, leaving out those that
+ * are see-through: 0 and 0 for a picture all in black, 255 and 255 for one all in white.
+ */
+export function inkOf(image: Locator): Promise<{ lightest: number; darkest: number }> {
+  return image.evaluate((picture: HTMLImageElement) => {
+    const canvas = document.createElement('canvas');
+    [canvas.width, canvas.height] = [picture.naturalWidth, picture.naturalHeight];
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('This browser has no 2D canvas.');
+    context.drawImage(picture, 0, 0);
+    const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+    const solid: number[] = [];
+    for (let at = 0; at < data.length; at += 4) {
+      if ((data[at + 3] ?? 0) >= 128)
+        solid.push(data[at] ?? 0, data[at + 1] ?? 0, data[at + 2] ?? 0);
+    }
+    if (solid.length === 0) throw new Error('The picture has no pixels.');
+    return solid.reduce(
+      ({ lightest, darkest }, channel) => ({
+        lightest: Math.max(lightest, channel),
+        darkest: Math.min(darkest, channel),
+      }),
+      { lightest: 0, darkest: 255 },
+    );
+  });
+}
+
 /** The colour behind an element: the fill of the nearest thing under it that has one. */
 export function backdropOf(element: Locator): Promise<number[]> {
   return element.evaluate((target) => {
