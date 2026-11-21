@@ -1095,8 +1095,8 @@
       "source": "docs/stories/nucleate-app-epic-1-stories.md#story-15-watch-the-evidence-and-accept-from-my-phone",
       "criteria": 5,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-21T20:30",
-      "updates": 49,
+      "updated": "2026-11-21T21:04",
+      "updates": 55,
       "comments": [
         {
           "at": "2026-11-20T09:21",
@@ -1541,6 +1541,92 @@
           "author": "themariodiego",
           "role": "PO",
           "body": "In Acceptance -> Done. Accepted with the merge of Epic 1."
+        },
+        {
+          "at": "2026-11-21T21:04",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Preview of demo data in the PR: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Preview of demo data in the PR",
+              "path": "evidence/NA-17/ac1.webm",
+              "bytes": 816488
+            }
+          ]
+        },
+        {
+          "at": "2026-11-21T21:04",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Evidence videos watchable on a phone: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Evidence videos watchable on a phone",
+              "path": "evidence/NA-17/ac2.webm",
+              "bytes": 1133063
+            }
+          ]
+        },
+        {
+          "at": "2026-11-21T21:04",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Board page with status and links: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Board page with status and links",
+              "path": "evidence/NA-17/ac3.webm",
+              "bytes": 462709
+            }
+          ]
+        },
+        {
+          "at": "2026-11-21T21:04",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — Merge accepts the epic's stories: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "Merge accepts the epic's stories",
+              "path": "evidence/NA-17/ac4.webm",
+              "bytes": 416986
+            }
+          ]
+        },
+        {
+          "at": "2026-11-21T21:04",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC5 — Comment returns a story with my reason: fail",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 5,
+              "result": "fail",
+              "label": "Comment returns a story with my reason",
+              "path": "evidence/NA-17/ac5.webm",
+              "bytes": 570380
+            }
+          ]
+        },
+        {
+          "at": "2026-11-21T21:04",
+          "author": "AI QA",
+          "role": "QA",
+          "body": "Re-recording of the whole spec after the merge of Epic 1 (head f4f06da). The ticket stays Done.\n- AC1 pass: the PR names https://dk.nucleate.app; GitHub's run 14 (push on epic/2) deployed it; sign-in, one-press demo sign-in, closed door and components page shown.\n- AC2 pass: gallery pages on a phone-sized screen, each criterion with its video; the video plays in the page.\n- AC3 pass: board page lists NA-13 to NA-18 as Done, links answer 200, a move changes the page on a demo board.\n- AC4 pass: the demo board steps, then GitHub's run 9 (started by a pull_request on epic/1-foundations, step \"A merge accepts the stories of its epic\" success): NA-13..NA-18 Done under the name of the person who merged, on branch accept/epic-1. The film leaves the person's name out; the board on main shows each story's last comment by the product owner, \"Accepted with the merge of Epic 1\".\n- AC5 fail (not proven): film shows the steps on a demo board and \"Only a rehearsal has run\": no comment of the product owner has returned a story on GitHub.\nRecord again: pnpm seed && pnpm e2e:evidence e2e/na-17.spec.ts"
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-17/"
