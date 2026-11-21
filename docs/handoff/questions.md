@@ -14,7 +14,7 @@ The product owner answers in this file or in the conversation. An answered quest
 **Meanwhile:** what was built or assumed, and how hard it is to change.
 -->
 
-These wait for the product owner. Each is asked in the conversation, as options to click, when its epic comes near: Q11 before Epic 6, and Q18, Q20 and Q22 before Epic 12. Q19 needs an answer from HQ. Q32 should be answered before the first story that lets a signed-in person store anything (Epic 2). Q33 before production gets a home (Epic 12). Q34 is answered (A10 and A11). Q35 is answered (A14). Q37 is from story 1.6, the Claude connector: which assistants may connect. It has a choice made meanwhile, does not block trying the connector in Claude, and is asked before Epic 11 builds on it. Q36 and Q38 (story 1.6), and Q42 and Q43 (the pass before the gate of Epic 1), were minor and are settled below.
+These wait for the product owner. Each is asked in the conversation, as options to click, when its epic comes near: Q11 before Epic 6, and Q18, Q20 and Q22 before Epic 12. Q19 needs an answer from HQ. Q32 is answered (A18). Q33 before production gets a home (Epic 12). Q34 is answered (A10 and A11). Q35 is answered (A14). Q37 is from story 1.6, the Claude connector: which assistants may connect. It has a choice made meanwhile, does not block trying the connector in Claude, and is asked before Epic 11 builds on it. Q36 and Q38 (story 1.6), and Q42 and Q43 (the pass before the gate of Epic 1), were minor and are settled below.
 
 ### Q11 · NA-47 · 2026-11-19
 **Question:** A budget above "the chapter's limit" needs a second lead. No story sets that limit, and budgets need a currency. What are they?
@@ -45,14 +45,6 @@ These wait for the product owner. Each is asked in the conversation, as options 
 **Why it matters:** If it is `dk.nucleate.app`, the preview moves and the connector is added again. A Cloudflare token cannot be limited to one Worker, so preview and production under one domain share an account.
 **Options:** A `dk.nucleate.app` for the pilot, and the preview moves to another address / B `nucleate.app` for real members, and `dk` stays the preview.
 **Meanwhile:** Nothing depends on it before Epic 12. The security review of story 1.3 adds a reason to settle it then: for a browser, `dk.nucleate.app` and `link-dk.nucleate.app` are the same site as `nucleate.app`, so a page on either could make a signed-in member's browser send requests to the app. The app closes that itself from story 2.1 on, by refusing any write whose origin is not its own. Keeping the preview and real members on different domains would be a second lock. Until real members exist there is no risk, so the preview stays at `dk.nucleate.app` as the product owner asked.
-
-### Q32 · NA-17 · 2026-11-20
-**Question:** On the preview, anyone who opens `dk.nucleate.app/demo` can go in as a demo person, with no code and no link that carries one. Should a stranger be able to?
-**Why it matters:** You must be able to try the preview from your phone, and a secret you would have to carry would sit in a link, a message or this conversation. Today nothing is lost by an open door: the preview holds the two invented chapters only, a signed-in person can read their own demo name and nothing more, the data starts afresh with each deploy, and search engines are asked not to list it. From Epic 2 on a signed-in person can write, and later upload a photo. A stranger could then leave words or pictures on an address under your domain until the next deploy.
-**Options:** A keep it open while it holds demo data only / B a code you read in the Cloudflare dashboard and type once on each device: the deploy would store it there and nowhere else / C Cloudflare Access in front of the preview, which sends a one-time code to your email. It is the usual way to close a preview, needs Zero Trust switched on in your account and a permission the token does not have, and needs an exception for the Claude connector of story 1.6.
-**Meanwhile:** A. The door answers only a request from the preview's own page, so no other site can sign a visitor in, and it opens for demo people only. What wipes the data still asks for a seed token, which is made for one deploy and kept nowhere. Changing to B is one check in the door and one field on the demo page.
-
-**Added with story 1.6, 21 November 2026:** from the merge of the Claude connector on, two things on the preview do outlive a deploy and can come from a stranger: an app's registration with the connector, which lasts ninety days and holds the name the app gave itself (kept, and since answer A17 shown on no screen), and an approval given as a demo person, which lasts thirty days. Neither holds anything but demo names. Closing the door (B or C) should clear both.
 
 ### Q33 · NA-17, Epic 12 · 2026-11-20
 **Question:** Should production live in a Cloudflare account of its own, apart from the account that holds the preview and the gallery?
@@ -136,6 +128,14 @@ These wait for the product owner. Each is asked in the conversation, as options 
 ### A17 · NA-18 · 2026-11-21
 **Question:** Story 1.6 was returned a third time, so it stopped for the product owner. As drawn, the consent screen is right: the name an app gives itself sits in a box of its own. But the box is a fill alone: a contrast theme does not draw it and a screen reader hears no boundary, so there a name can still read as the screen's own words. Drop the name from the screen, keep the name and fix the box, or go on as it is?
 **Answer:** "Drop the name." The consent screen says only what is checked: that an app asks, what it will see, and where its access is sent. Nothing a stranger wrote at registration reaches the screen. One small round and a narrow review. The name can come back in Epic 11, once names are verified.
+
+### A18 · NA-17 (was Q32) · 2026-11-21
+**Question:** On the preview, anyone who opens `dk.nucleate.app/demo` can go in as a demo person. From Epic 2 on a signed-in person can write, and the gate's security pass added that a stranger's words could then reach the Claude of whoever connected as that demo person. May a stranger still go in?
+**Answer:** "A code, typed once." Each deploy stores a code in the Cloudflare dashboard and nowhere else; the product owner reads it there and types it once on each device; strangers cannot go in. Built before story 2.1 lets anybody write: one check in the door and one field on the demo page, and the connector's registrations and approvals on the preview are cleared with it.
+
+### A19 · the evidence films · 2026-11-21
+**Question:** At the gate of Epic 1: captions and title cards read well on a phone, but text inside the app is tiny when a 1280-wide film is watched at phone width. Leave the films as they are, add close-ups from Epic 2 on, or add them and record Epic 1 again?
+**Answer:** "Close-ups from Epic 2." From Epic 2 on a film zooms in on the part of the app each step is about, so that its words can be read on a phone. Built once in the films' support code before story 2.1 is recorded. Epic 1's films stay as they are.
 
 ## Settled by the orchestrator
 
