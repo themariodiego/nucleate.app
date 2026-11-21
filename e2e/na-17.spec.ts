@@ -931,8 +931,9 @@ test('AC2: each story’s evidence videos can be watched on a phone from a link 
 test('What is asked of a story’s page in the gallery fails on a page that is wrong', async ({
   page,
 }) => {
-  // The test of criterion 2 asks of each story's page what the board says is published. Here the
-  // same is asked of pages this commit writes, where page and board say different things.
+  // The test of criterion 2 asks of each story's page what the board says is published of it.
+  // Here the same is asked of pages this commit writes, and what is published is what each line
+  // says it is: a page that shows anything else must be refused, by the line that refuses it.
   await page.setViewportSize(phone.viewport);
   const pages = new Map<string, string>();
   await handOver(page, pages);
