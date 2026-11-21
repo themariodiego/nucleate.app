@@ -34,10 +34,11 @@ import { wrangler } from './lib/wrangler.mjs';
 const marks = {
   // The components page and the demo page: the names of their code, and the addresses they use.
   client: ['components-page', '/components', 'demo-door', '/api/demo'],
-  // The demo routes: the door of the demo sign-in, and the domain of the demo people's emails.
-  // Both are written in the demo module alone. (The Worker's first file names `/api/demo`, and a
-  // source map quotes that file whole, so that address would be found in a build without the routes.)
-  nucleate_app: ['/session/:person', 'nucleate.test'],
+  // The demo routes: the door of the demo sign-in, the domain of the demo people's emails, and the
+  // variable of the door's code. Each is written in the demo module alone. (The Worker's first file
+  // names `/api/demo`, and a source map quotes that file whole, so that address would be found in a
+  // build without the routes.)
+  nucleate_app: ['/session/:person', 'nucleate.test', 'DEMO_CODE'],
 };
 
 /** Each mark with the files of the build that carry it, by the file's name or by what is in it. */
