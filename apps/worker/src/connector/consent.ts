@@ -1,5 +1,10 @@
 import { AuthorizationError, type AuthRequest } from '@cloudflare/workers-oauth-provider';
-import { consentDecisionSchema, type Consent, type ConsentAnswer } from '@nucleate/shared';
+import {
+  appNameShown,
+  consentDecisionSchema,
+  type Consent,
+  type ConsentAnswer,
+} from '@nucleate/shared';
 import { Hono, type Context } from 'hono';
 import type { InChapter } from '../api/api';
 import { fromOwnPage } from '../auth/own-page';
@@ -85,9 +90,12 @@ export const consent = new Hono<InChapter>()
     await shownTo(c, handle).keep();
     keepCookies(c, headers);
     const { slug, name } = c.var.chapter;
+    // Where a client gave no name the library puts its id, which is nothing to show a member.
+    const itsOwnName = client.clientName === client.clientId ? undefined : client.clientName;
     return c.json<Consent>({
       client: {
-        name: client.clientName,
+        // A registration may be older than the rules for names: what is shown is cleaned by them.
+        name: appNameShown(itsOwnName),
         sendsTo: client.redirectHost,
         onThisDevice: client.redirectIsLoopback,
       },

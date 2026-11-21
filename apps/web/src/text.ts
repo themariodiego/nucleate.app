@@ -22,10 +22,13 @@ export const text = {
   },
   // A role as it stands in a sentence about one person.
   role: { lead: 'a lead', coordinator: 'a coordinator', member: 'a member' },
-  // Where an app such as Claude sends a person to approve its access. `client` is the name the app
-  // gives itself, which nobody has checked: the screen says where its access is sent beside it.
+  // Where an app such as Claude sends a person to approve its access. The heading is the product's
+  // own words and nothing else. The name an app gives itself is checked by nobody, so it is shown
+  // as the app's own claim: apart, between these quotation marks, beside where its access is sent.
   connector: {
-    title: (client: string) => `${client} asks to see who you are`,
+    title: 'An app asks to see who you are',
+    callsItself: { before: 'It calls itself “', after: '”.' },
+    noName: 'It does not give a name.',
     willSee: 'It will be able to see',
     yourName: 'Your name',
     yourChapter: 'Your chapter',

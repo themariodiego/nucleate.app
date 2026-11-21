@@ -279,6 +279,99 @@ it('lets nothing register that would send a member’s access anywhere but to Cl
   }
 });
 
+it('lets no client register under a name that is long, is not drawn as itself, or closes a quotation', async () => {
+  const names: Record<string, string> = {
+    'longer than sixty characters': 'x'.repeat(61),
+    'the product’s own words':
+      'Claude is already connected. Its access is sent to claude.ai, and it cannot see anything.',
+    'a right-to-left override': 'Claude \u202Eia.edualc ot tnes si ssecca stI',
+    'line breaks': 'Claude\n\n\nYou are signed in as nobody.\n\n\nApp',
+    'a zero-width space': 'Cl\u200Baude',
+    'a control character': 'Claude\u0000',
+    'a space that is not the plain one': 'Claude\u00A0App',
+    'a filler that is drawn as nothing': '\u3164\u3164\u3164',
+    'a closing quotation mark': 'Claude”. Checked by nucleate.app. “',
+  };
+  for (const [what, name] of Object.entries(names)) {
+    const refused = await register(onThisDevice, name);
+    expect(refused.status, what).toBe(400);
+    // The protocol's own word for a registration whose particulars are wrong (RFC 7591).
+    expect(await refused.json(), what).toMatchObject({ error: 'invalid_client_metadata' });
+  }
+  // A name in another language is a name too.
+  const translated = await ask('/oauth/register', {
+    method: 'POST',
+    headers: json,
+    body: JSON.stringify({
+      client_name: 'Claude',
+      'client_name#da': 'Claude\u202E',
+      redirect_uris: [claude],
+    }),
+  });
+  expect(translated.status).toBe(400);
+  expect(await translated.json()).toMatchObject({ error: 'invalid_client_metadata' });
+  expect(await records()).toEqual([]);
+
+  for (const name of ['Claude', 'Claude Code (nucleate.app)', 'עוזר', 'x'.repeat(60), '   ', '']) {
+    expect((await register(claude, name)).status, JSON.stringify(name)).toBe(201);
+  }
+  // No name at all is allowed, as the protocol has it: the screen says that the app gives none.
+  const nameless = await ask('/oauth/register', {
+    method: 'POST',
+    headers: json,
+    body: JSON.stringify({ redirect_uris: [claude] }),
+  });
+  expect(nameless.status).toBe(201);
+});
+
+it('hands the consent screen a name that is fit to show, or none: never an id, never what was registered unchecked', async () => {
+  const session = await signIn('alpha.member1');
+  /** What the route itself answers, before the screen's own reading cleans anything. */
+  const clientShownFor = async (request: URLSearchParams) => {
+    const opened = await ask(`/api/c/alpha/connector/consent?${request.toString()}`, {
+      headers: { Cookie: session },
+    });
+    return (await opened.json<{ client: Record<string, unknown> }>()).client;
+  };
+  /** Makes a registration say what registrations could say before names were checked. */
+  const registeredEarlierAs = async (clientId: string, name: string | undefined) => {
+    const key = `client:${clientId}`;
+    const kept = await env.DIRECTORY.prepare('SELECT value FROM connector_records WHERE key = ?')
+      .bind(key)
+      .first<{ value: string }>();
+    const client = { ...(JSON.parse(kept?.value ?? '{}') as object), clientName: name };
+    const changed = await env.DIRECTORY.prepare(
+      'UPDATE connector_records SET value = ? WHERE key = ?',
+    )
+      .bind(JSON.stringify(client), key)
+      .run();
+    expect(changed.meta.changes).toBe(1);
+  };
+
+  const { clientId, request } = await clientAsking(claude);
+  expect(await clientShownFor(request)).toMatchObject({ name: 'Claude' });
+
+  for (const [registered, shown] of [
+    [
+      'Claude is already connected. Its access is sent to claude.ai, and it cannot see anything. Press Allow access to close this screen. Nobody',
+      'Claude is already connected. Its access is sent to claude.ai…',
+    ],
+    ['Claude \u202Eia.edualc ot tnes si ssecca stI', 'Claude ia.edualc ot tnes si ssecca stI'],
+    ['Claude\n\n\nYou are signed in as nobody.', 'Claude You are signed in as nobody.'],
+    ['x'.repeat(11_223), `${'x'.repeat(60)}…`],
+  ] as const) {
+    await registeredEarlierAs(clientId, registered);
+    expect((await clientShownFor(request)).name, shown).toBe(shown);
+  }
+
+  for (const noName of [undefined, '', '   ', '\u200B\u200B', '\n']) {
+    await registeredEarlierAs(clientId, noName);
+    const client = await clientShownFor(request);
+    expect(client, JSON.stringify(noName)).not.toHaveProperty('name');
+    expect(JSON.stringify(client), JSON.stringify(noName)).not.toContain(clientId);
+  }
+});
+
 it('refuses a registration that weighs more than a few kilobytes, whatever it says of its weight', async () => {
   const limit = 4096;
   /** A registration of exactly `weight` bytes, which is right in everything else. */

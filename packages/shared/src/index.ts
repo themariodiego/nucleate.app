@@ -1,5 +1,7 @@
 import { z } from 'zod';
+import { appNameShown } from './app-name';
 
+export { appNameShown, isAppName, longestAppName } from './app-name';
 export { apiHeaders, fileHeaders, forbidsChange, notIndexed, pageHeaders } from './headers';
 
 // zod makes a faster parser by evaluating a string, where that is allowed, and finds out by trying.
@@ -51,10 +53,18 @@ export type ConsentAnswer = z.infer<typeof consentAnswerSchema>;
  * and where its access would be sent; who the member is, in which chapter; and the handle that the
  * member's answer is sent back with. Or, for a request that cannot be shown and whose client must
  * be told so, where to send the browser on.
+ *
+ * The name is a stranger's words. The Worker hands out none that is not fit to show, and whatever
+ * is read here is cleaned once more: no screen draws a name that did not come through this. An
+ * app that gives no name has none here, and is never called by its id.
  */
 export const consentSchema = z.union([
   z.object({
-    client: z.object({ name: z.string(), sendsTo: z.string(), onThisDevice: z.boolean() }),
+    client: z.object({
+      name: z.string().optional().transform(appNameShown),
+      sendsTo: z.string(),
+      onThisDevice: z.boolean(),
+    }),
     chapter: chapterSchema,
     member: memberSchema,
     handle: z.string(),

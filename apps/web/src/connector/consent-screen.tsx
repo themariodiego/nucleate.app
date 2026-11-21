@@ -46,6 +46,26 @@ function WhatItSees() {
   );
 }
 
+/**
+ * The name the app that asks gives itself. Nobody has checked it, so it is shown as the app's own
+ * claim and never as words of the screen's: between quotation marks, on a line of its own that is
+ * cut where the name is too long for it, and in its own direction of writing, which then changes
+ * nothing around it. It arrives cleaned (`consentSchema` in packages/shared).
+ */
+function ItsOwnName({ name }: { name: string | undefined }) {
+  const { before, after } = text.connector.callsItself;
+  if (name === undefined)
+    return <p className="text-body-sm text-ink-soft">{text.connector.noName}</p>;
+  return (
+    // No wider than the card, however long the name: a line that is not broken would widen it.
+    <p className="flex min-w-0 text-body-sm text-ink-soft">
+      <span className="shrink-0">{before}</span>
+      <bdi className="truncate">{name}</bdi>
+      <span className="shrink-0">{after}</span>
+    </p>
+  );
+}
+
 /** The screen while it is not yet known what is asked, or while the browser is on its way on: its own layout, with a bar for each line. */
 function Waiting() {
   return (
@@ -53,14 +73,19 @@ function Waiting() {
       <div aria-hidden className="grid gap-24">
         <div className="grid gap-8">
           <p className="text-title text-balance sm:text-title-lg">
-            <Bar>{text.connector.title('Claude')}</Bar>
+            <Bar>{text.connector.title}</Bar>
           </p>
           <p className="min-h-two-lines rounded-field bg-line text-body" />
         </div>
         <div className="invisible">
           <WhatItSees />
         </div>
-        <p className="min-h-two-lines rounded-field bg-line text-body-sm" />
+        <div className="grid gap-8">
+          <p className="rounded-field bg-line text-body-sm">
+            <span className="invisible">{text.connector.noName}</span>
+          </p>
+          <p className="min-h-two-lines rounded-field bg-line text-body-sm" />
+        </div>
         <div className="grid gap-8">
           <div className="h-control rounded-control bg-line" />
           <div className="h-control rounded-control bg-line" />
@@ -152,22 +177,24 @@ export function ConsentScreen() {
     <Centred>
       <div className="grid gap-24">
         <div className="grid gap-8">
-          <h1 className="text-title text-balance wrap-anywhere sm:text-title-lg">
-            {text.connector.title(client.name)}
-          </h1>
+          <h1 className="text-title text-balance sm:text-title-lg">{text.connector.title}</h1>
           <p className="min-h-two-lines text-body">
             {text.home.signedInAs(member.name, text.role[member.role], chapter.name)}
           </p>
         </div>
         <WhatItSees />
-        {/* Two lines are kept for it, as while it loads. A warning is not set in the softer grey. */}
-        <p
-          className={`min-h-two-lines text-body-sm wrap-anywhere ${client.onThisDevice ? 'text-ink' : 'text-ink-soft'}`}
-        >
-          {client.onThisDevice
-            ? text.connector.sentToThisDevice(client.sendsTo)
-            : text.connector.sentTo(client.sendsTo)}
-        </p>
+        {/* What the app says of itself, and under it what is known of it: where its access goes. */}
+        <div className="grid gap-8">
+          <ItsOwnName name={client.name} />
+          {/* Two lines are kept for it, as while it loads. A warning is not set in the softer grey. */}
+          <p
+            className={`min-h-two-lines text-body-sm wrap-anywhere ${client.onThisDevice ? 'text-ink' : 'text-ink-soft'}`}
+          >
+            {client.onThisDevice
+              ? text.connector.sentToThisDevice(client.sendsTo)
+              : text.connector.sentTo(client.sendsTo)}
+          </p>
+        </div>
         <div className="grid gap-8">
           <Button
             loading={answering === 'allow'}

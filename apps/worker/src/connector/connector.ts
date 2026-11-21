@@ -8,6 +8,7 @@ import {
   localhostAllowedOrigins,
   originValidationResponse,
 } from '@modelcontextprotocol/server';
+import { isAppName, longestAppName } from '@nucleate/shared';
 import { Hono } from 'hono';
 import { chaptersOf } from '../directory/memberships';
 import { servedIn } from '../environment';
@@ -90,11 +91,24 @@ function connectorAt(origin: string) {
     resources: [resource],
     scopesSupported: [scope],
     clientRegistrationEndpoint: registration,
-    clientRegistrationCallback: ({ clientMetadata: { redirect_uris: asked } }) => {
+    // What is refused here is answered with `invalid_client_metadata`, which is the protocol's
+    // word for a registration whose particulars are wrong, and nothing of it is kept.
+    clientRegistrationCallback: ({ clientMetadata }) => {
+      const { redirect_uris: asked } = clientMetadata;
       const addresses: unknown[] = Array.isArray(asked) ? asked : [];
-      const allowed = addresses.every((one) => typeof one === 'string' && mayBeSentAccess(one));
-      if (allowed) return;
-      return { description: 'Access is sent to Claude or to an app on the member’s own device.' };
+      if (!addresses.every((one) => typeof one === 'string' && mayBeSentAccess(one))) {
+        return { description: 'Access is sent to Claude or to an app on the member’s own device.' };
+      }
+      // The name is shown to the member who is asked: in whichever language the client gives it.
+      const names = Object.entries(clientMetadata).flatMap(([key, name]) =>
+        /^client_name(#|$)/.test(key) ? [name] : [],
+      );
+      if (!names.every((name) => typeof name === 'string' && isAppName(name))) {
+        return {
+          description: `A client’s name has at most ${longestAppName} characters, all of them letters, digits, punctuation, symbols or plain spaces, and no double quotation mark.`,
+        };
+      }
+      return;
     },
     // Nothing of a refused request is written to a log: what it says can repeat what was sent.
     onError: () => undefined,
