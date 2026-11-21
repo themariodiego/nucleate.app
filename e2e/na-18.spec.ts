@@ -34,8 +34,25 @@ import { backdropOf, contrast, focusRingOf, misfits } from './support/measure';
 const origin = appOrigin();
 const repository = join(import.meta.dirname, '..');
 const note = 'docs/spikes/na-18-connector.md';
-/** What the note says in its last section until the product owner has tried the connector in Claude. */
+/** The note's last section, which only the product owner's own try in Claude can fill. */
+const whatHeSaw = 'What the product owner saw in Claude';
+/** What that section says until he has tried. */
 const nobodyHasTried = 'Nobody has tried this in Claude yet.';
+/** What it lists until then: the questions his answer must settle. */
+const stillToSettle = 'What his answer must settle:';
+const aDay =
+  /\b\d{1,2} (January|February|March|April|May|June|July|August|September|October|November|December) 20\d\d\b/;
+
+/**
+ * How the note's last section stands. It is open while it says that nobody has tried. It is
+ * answered when that sentence and the list of open questions are both gone and it names the day
+ * of the try: taking one sentence out answers nothing. Anything else is neither, and is a note
+ * that no longer says which.
+ */
+function standingOf(section: string): 'open' | 'answered' | 'neither' {
+  if (section.includes(nobodyHasTried)) return 'open';
+  return !section.includes(stillToSettle) && aDay.test(section) ? 'answered' : 'neither';
+}
 
 // No test here leans on another, and each has a demo person of its own: an approval that one test
 // withdraws is nobody else's.
@@ -262,6 +279,7 @@ test('AC2: who_am_i answers with my demo name and chapter, and nothing from the 
       name: 'who_am_i',
       arguments: { chapter: 'beta', slug: 'beta', userId: 'demo-beta.lead' },
     });
+    expect(asked.structuredContent).toEqual({ name: 'Anton Example', chapter: 'Alpha' });
     const beta = await namesOf(request, 'beta');
     const said = JSON.stringify(asked).toLowerCase();
     for (const name of beta) expect(said, `“${name}” is of Beta`).not.toContain(name.toLowerCase());
@@ -435,22 +453,29 @@ test('AC4: the spike note records what worked, what did not, the steps in Claude
     await show(page, 'The steps a person takes in Claude', `${steps.slice(0, 400)}…`);
   });
 
-  // The steps a person "had to take" are known when a person has taken them. Until then the
-  // section says so, and this test says so too: it is not proven, and a recording does not pass.
-  await outside(page, 'The product owner tried it in Claude, and the note says what he saw', () => {
-    const saw = section('What the product owner saw in Claude');
+  // The steps a person "had to take" are known when a person has taken them. The note keeps a
+  // section for that, and every run holds it to being there and to saying how it stands: open, in
+  // its own words, or answered. A run fails for a note that lost the section, or that says neither.
+  const saw = section(whatHeSaw);
+  await test.step('It keeps a section for what the product owner saw in Claude: still open, or answered', () => {
+    expect(saw.length, `The note has the section “${whatHeSaw}”`).toBeGreaterThan(200);
     expect(
-      saw.length,
-      'The section is there, with the steps to try or with what was seen',
-    ).toBeGreaterThan(200);
-    return Promise.resolve(
-      saw.includes(nobodyHasTried)
-        ? {
-            missing: `${note} still says: “${nobodyHasTried}” The criterion is whole when that section holds what the product owner saw.`,
-          }
-        : { shows: `${saw.slice(0, 400)}…` },
-    );
+      standingOf(saw),
+      `The section says “${nobodyHasTried}”, or it holds what was seen: without that sentence, without “${stillToSettle}”, and with the day of the try`,
+    ).not.toBe('neither');
   });
+
+  // Whether it is answered is the person's part, and outside this commit until he has tried: a
+  // fast run says which it is and passes, and a recording passes only on an answer.
+  await outside(page, 'The product owner tried it in Claude, and the note says what he saw', () =>
+    Promise.resolve(
+      standingOf(saw) === 'answered'
+        ? { shows: `${saw.slice(0, 400)}…` }
+        : {
+            missing: `${note} still says: “${nobodyHasTried}” The criterion is whole when that section holds what the product owner saw.`,
+          },
+    ),
+  );
 });
 
 test('Signed out, the screen leads through sign-in and back to itself', async ({ page }) => {
