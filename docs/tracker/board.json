@@ -1295,12 +1295,12 @@
       "story": "1.6",
       "title": "Connect Claude to a first tool",
       "parent": "NA-1",
-      "status": "In Review",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-1-stories.md#story-16-connect-claude-to-a-first-tool",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-21T12:14",
-      "updates": 13,
+      "updated": "2026-11-21T13:03",
+      "updates": 14,
       "comments": [
         {
           "at": "2026-11-21T08:45",
@@ -1379,6 +1379,12 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-21T13:03",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Third review: returned (the third time; the limit is two). **Needs a person.** Nobody builds until the product owner chooses. The review is docs/reviews/na-18-review.md, \"Third review\".\n\nMust-fix:\n1. The name's box is a background fill alone (apps/web/src/ui/tag.tsx:15, apps/web/src/connector/consent-screen.tsx:63-67). With forced colours it is not drawn and the line reads in one colour \"It calls itself Claude and is verified safe\"; a screen reader is handed one paragraph with no boundary. Right: an edge the tag keeps when colours are forced, held by a browser test; the name as an element of its own whose start and end are announced, with words before it that say it is the app's own name, checked by nobody; nothing visible after the name.\n\nAs drawn, the second review's must-fix is closed (112 names tried, 736 screens). The code reviewer approves. Checked by the orchestrator on 919b089: typecheck, lint, 380 unit tests, the whole-product check and the browser suite (65 of 65) pass."
         }
       ]
     },

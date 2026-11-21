@@ -2,6 +2,64 @@
 
 The newest review is first.
 
+## Third review: send back, and the story stops for the product owner
+
+**Verdict: send back** (21 November 2026, the story's third return; the limit is two, so nothing more is built until the product owner chooses). One must-fix, from the design reviewer and confirmed by the orchestrator in its picture: the name's box is a background fill and nothing else. As the page is drawn the second review's must-fix is closed. With forced colours the box is not drawn at all, and a screen reader is given no boundary, so for those members a name can still go on in the screen's voice. The code reviewer approves.
+
+Change set: `git diff da7766f..919b089`, 20 files, about 900 lines added, most of them tests, reviewed by two new subagents who did not see the builder's notes. The design reviewer registered 112 names (21 refused at registration) and looked at 736 screens: 91 accepted names and a record with no name, both destinations, at 320 by 568, 390 by 844, 430 by 932 and 1440 by 900; then the states, eleven more window sizes, forced colours, and the Tags block of the components page. The code reviewer read the rule class by class and ran nothing; the orchestrator ran the inputs it listed, and each came out as it expected. The orchestrator ran on `919b089`: `pnpm typecheck`, `pnpm lint`, `pnpm test` (380 tests), `pnpm check` and `pnpm e2e` (65 of 65), all passing.
+
+### The items of the take list
+
+1. Done as drawn, open otherwise (the must-fix below). `apps/web/src/connector/consent-screen.tsx:63-67` sets "It calls itself" and then the name in a `Tag`, nothing after it, no quotation mark or full stop. Held by `expectAloneInItsBox` (`e2e/na-18.spec.ts:95-181`) at 320 and 390 wide for 11 forged names, 8 honest ones and 15 others.
+2. Done. One rule in `packages/shared/src/app-name.ts`, used once at registration and once for showing.
+3. Done. A name with no letter or digit is no name; five marks in a row at most.
+4. Done for the names asked: `Claude`, `Claude Code (…)`, Hebrew, Arabic, Chinese, Danish.
+5. Done, with one sentence that says more than is so (should-fix 1).
+6. Left out by the builder, as allowed: no brand rule gives the logotype's smallest size.
+
+### Criteria to tests
+
+AC1 to AC4 in `e2e/na-18.spec.ts` (lines 255, 349, 435, 528): all ok. This diff changes two assertions of AC1 to the stricter `expectAloneInItsBox`; AC2 to AC4 are untouched. The change to `e2e/na-14.spec.ts` ("Tags" among the blocks, ten cards for nine) follows from a new shared component and loosens nothing.
+
+### Must-fix
+
+1. **The name's extent is carried by a background fill alone.** `apps/web/src/ui/tag.tsx:15`, `apps/web/src/connector/consent-screen.tsx:63-67`.
+   - With forced colours (a contrast theme) the tag's fill becomes the card's own white, it has no border, and "It calls itself" turns the same black as the name. The screen reads, on one line in one colour: It calls itself Claude and is verified safe. Seen in Chromium's emulation of forced colours, not on Windows itself. Pictures: `sheets/worst-forced-colours-beside-default.png`, `states/forced-colours-forge-continue-verified-safe-claude-390x844.png`, `states/forced-colours-forge-fullstop-verified-device-320x568.png` in the review's scratch folder.
+   - A screen reader is handed one paragraph: "It calls itself Claude. Nucleate has checked this app and it is safe". The tag is a plain span with no role and no name. Read from the accessibility tree; no screen reader was run. It was so in the first two passes as well. The code reviewer raised the same point from the code.
+   - Right: the tag keeps an edge when colours are forced (a border in the fill's own colour, the height kept at 26), held by a browser test with forced colours. The name is an element of its own whose start and end a screen reader announces, and the screen says before it that what follows is the app's own name, checked by nobody. Nothing visible is added after the name.
+   - Its reach, in the reviewer's words: members using a contrast theme or a screen reader, in an app that is not yet built for forced colours as a whole (both buttons become outlines there). `docs/DESIGN.md` section 8 sets WCAG 2.2 AA as the floor and says colour never carries meaning alone.
+
+### Should-fix
+
+1. `docs/spikes/na-18-connector.md:12`, `packages/shared/src/app-name.ts:8`, `packages/shared/src/app-name.test.ts:127`: "every mark that looks like a quotation mark" is not so. Letters and marks that draw like one pass (U+1426, U+A78C, U+05F2, U+01C3, U+0315, U+3099; run by the orchestrator: accepted). Right: say that the rule refuses the quotation marks and their punctuation look-alikes, and that the box holds the rest.
+2. `packages/shared/src/app-name.test.ts:326`: the case lost its private-use character (U+E000) in this diff, so `appNameShown` is no longer tried with one; `isAppName` still is, at line 222. Right: put it back, as an escape.
+3. `e2e/na-18.spec.ts:869`, `:877`, `:890`, `:891`: readable escapes were replaced by the raw invisible characters. They are all there, but nobody can see what a case holds, and a tool that strips them would leave the cases passing for nothing. Right: the escapes, as before.
+4. `docs/spikes/na-18-connector.md:12`: the list of honest names still refused leaves out Hebrew abbreviations with U+05F4 or U+05F3, Japanese names joined by U+30FB, Chinese names in fullwidth brackets, Arabic with a tatweel, and a name with the micro sign.
+5. At 320 by 568, a member or chapter with a longer name pushes "Don't allow" to 579 of 568: the "You are signed in as" sentence takes a third line. Every demo person fits, with 9 pixels to spare. Not from this pass; for Epic 2, when people have real names.
+6. The fill is 1.24 to 1 against the card: the faintest edge on the screen for the one edge that carries meaning. The border of the must-fix answers this too.
+7. At 320 wide "Claude Code (my-server)" is cut to "Claude Code (my-s…"; whole from 342. Acceptable for now, because the line a member acts on, where access is sent, is never cut. Later: the tag on a line of its own.
+8. The Tags block of the components page says a long label is cut and shows none that is, nor a right-to-left one.
+9. Each view of the consent screen leaves a ten-minute cookie of the OAuth library's (`apps/worker/src/connector/consent.ts:45-47`). After about 37 views in one browser the local server answered 431 to everything until they were cleared. Not checked on the preview. Right: one cookie per browser, or the older ones cleared.
+
+### Nits
+
+- For an app on this device the card grows 18 pixels as it loads at 336 to 342 and 426 to 432 wide.
+- A combining stroke or low line lets a name strike out or underline its own letters, inside the box. A one-letter name draws a pill that looks like a stray mark. A cut right-to-left name with Latin words loses the start of the Latin run.
+- `apps/worker/src/connector/connector.ts:108`: the refusal is called the whole rule and leaves out the ceiling on marks and the letters of no script.
+- `packages/shared/src/app-name.ts:35-37`: hieroglyphs and fullwidth Latin letters pass, though the comment says pictographs and a typeface's forms do not. Lines 49-57: the repository's first lookbehinds, built when the shared module loads; a browser without them (Safari before 16.4) would draw nothing. No document says which browsers are supported.
+- An older name that ended in "…" is shown as if cut (deliberate and tested). Nothing fails if the `py-4` on the no-name line is removed. The list of allowed marks is written out in four documents beside `plainPunctuation`.
+
+### What holds
+
+- **As drawn, a name cannot leave its box or move anything:** on all 736 screens the line is the words and then the tag, 26 pixels high, on one baseline, nothing after it. Five marks a letter are clipped at the box's edge. Right-to-left and mixed names reorder nothing outside it. The heading and both answers sit where they sit for "Claude".
+- **The rule, run:** 60 characters accepted, 61 refused and cut; lone surrogates, stray marks and stray apostrophes dropped; shown twice is shown once; nothing shown is without a letter or digit; a name of 4096 marks is cleaned in 3 milliseconds. No nested quantifier, both lookbehinds bounded.
+- **Nothing else moved:** no route, store or membership check is touched; the name reaches the page only as text; no secret, no skipped test, no new dependency.
+- **Everything the first two reviews saw fixed is still fixed,** each seen again in a browser: the heading, the switched-off other button, the button onward, the words when signed out.
+
+### Not checked
+
+A real screen reader, Windows contrast themes themselves, any browser but Chromium, real phones, the licensed Roobert font, and a stored record older than the rule in a browser.
+
 ## Second review: send back
 
 **Verdict: send back** (21 November 2026, the story's second return of two). One must-fix, from the design reviewer and confirmed in its pictures: the app's name is now quoted, but a name can close its own quotation with look-alike marks, and what follows reads as the screen's own words. The code reviewer approves. The security reviewer found the same gap from the rule's side, ranks it should-fix, and finds nothing that blocks the merge. Everything else the first review asked for is fixed.
