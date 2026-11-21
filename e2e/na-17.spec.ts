@@ -15,11 +15,11 @@ import {
   storyPage,
   styles,
 } from '../scripts/lib/gallery.mjs';
+import { doorOpenedByTheDeploy } from '../scripts/lib/door-proof.mjs';
 import { readGitHub, withoutAccount } from '../scripts/lib/github.mjs';
 import { appOrigin } from '../scripts/lib/local-settings.mjs';
 import {
   actOnGitHub,
-  doorOpenedOnGitHub,
   lookedAtWithin,
   pageAsItArrived,
   patience,
@@ -330,11 +330,7 @@ test('AC1: the epic’s pull request links to a preview of the app that holds de
   // leaves on GitHub is this criterion's proof of them (question Q45). A deploy that ended well
   // without that line, as every deploy before the door's code did, proves none of it.
   await outside(page, 'That deploy went in with the door’s code, and found the demo people', () =>
-    doorOpenedOnGitHub(github(), {
-      workflow: previewWorkflow.file,
-      job: previewWorkflow.deployJob,
-      step: previewWorkflow.deployStep,
-    }),
+    stepOnGitHub(github(), previewWorkflow.file, previewWorkflow.deployStep, doorOpenedByTheDeploy),
   );
 
   const here = appOrigin();

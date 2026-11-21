@@ -14,6 +14,16 @@ export const doorOpened = 'The demo door opened with its code';
 /** Whether a line a step left is the deploy's own word that the door opened. @param {string} line */
 export const doorOpenedIn = (line) => line.startsWith(`${doorOpened}: `);
 
+/**
+ * What a test asks of the deploy step on GitHub beyond its success (`stepOnGitHub` in outside.mjs):
+ * that line, on a run of an epic branch, which is the only kind of branch the preview is deployed from.
+ */
+export const doorOpenedByTheDeploy = {
+  from: 'epic/',
+  says: doorOpenedIn,
+  of: 'that it went in through the demo door with the code',
+};
+
 /** A demo person's name: one word and the family name of the chapter's demo people. */
 const demoName = /^\p{L}+ (Example|Sample)$/u;
 

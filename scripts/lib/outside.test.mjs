@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { doorOpenedByTheDeploy } from './door-proof.mjs';
 import { GitHubNotReached } from './github.mjs';
 import {
   actOnGitHub,
-  doorOpenedOnGitHub,
   lookedAtWithin,
   pageAsItArrived,
   pullRequestNaming,
@@ -232,56 +232,50 @@ describe('how a step of a workflow ended on GitHub', () => {
 
 describe('whether the newest deploy of the preview went in through the demo door with its code', () => {
   // Question Q45. No test can type the code, so the deploy step does, and leaves a line on its job.
-  const deploy = { workflow: 'preview.yml', job: 'Deploy the preview', step: 'Deploy the preview' };
+  const step = 'Deploy the preview';
   const runs = '/actions/workflows/preview.yml/runs?per_page=10';
   const at = (/** @type {number} */ number) =>
     `https://github.com/demo/nucleate.app/actions/runs/${900 + number}`;
-  const run = (/** @type {number} */ number) => ({
+  const run = (/** @type {number} */ number, branch = 'epic/2-chapters-people-and-access') => ({
     id: 900 + number,
     run_number: number,
     html_url: at(number),
     event: 'push',
-    head_branch: 'epic/2-chapters-people-and-access',
+    head_branch: branch,
     conclusion: 'success',
   });
+  const jobsOf = (/** @type {number} */ number) => `/actions/runs/${900 + number}/jobs`;
+  const notesOf = (/** @type {number} */ number) => `/check-runs/${number}/annotations`;
   /** A run's one job, which reached the deploy step and ended it so. @param {number} number @param {string | null} conclusion */
   const jobOf = (number, conclusion) => ({
-    [`/actions/runs/${900 + number}/jobs`]: {
+    [jobsOf(number)]: {
       status: 200,
       body: {
         jobs: [
-          {
-            id: number,
-            name: deploy.job,
-            conclusion,
-            steps: [{ name: deploy.step, status: 'completed', conclusion }],
-          },
+          { id: number, conclusion, steps: [{ name: step, status: 'completed', conclusion }] },
         ],
       },
     },
   });
   const notes = (/** @type {number} */ number, /** @type {string[]} */ ...lines) => ({
-    [`/check-runs/${number}/annotations`]: {
-      status: 200,
-      body: lines.map((message) => ({ message })),
-    },
+    [notesOf(number)]: { status: 200, body: lines.map((message) => ({ message })) },
   });
-  const listed = (/** @type {number[]} */ ...numbers) => ({
-    [runs]: { status: 200, body: { workflow_runs: numbers.map(run) } },
+  const listed = (/** @type {ReturnType<typeof run>[]} */ ...newestFirst) => ({
+    [runs]: { status: 200, body: { workflow_runs: newestFirst } },
   });
   const opened =
     'The demo door opened with its code: the ten demo people and nobody else, a sign-in as a lead of Alpha and out again, and 404 for a name that is not in the demo data.';
   const started = (/** @type {number} */ number) =>
     `Run ${number}, started by a push on epic/2-chapters-people-and-access`;
+  /** A deploy that went in through the door, with the line it left. @param {number} number */
+  const wentIn = (number) => ({ ...jobOf(number, 'success'), ...notes(number, opened) });
+  const door = (/** @type {Record<string, Answer>} */ record) =>
+    stepOnGitHub(reader(record), 'preview.yml', step, doorOpenedByTheDeploy);
 
   it('shows the line the deploy step left on the newest run', async () => {
-    const read = reader({
-      ...listed(8),
-      ...jobOf(8, 'success'),
-      ...notes(8, 'Node.js 20 actions are deprecated.', opened),
-    });
+    const read = { ...listed(run(8)), ...jobOf(8, 'success'), ...notes(8, 'Node.js 20.', opened) };
 
-    expect(await doorOpenedOnGitHub(read, deploy)).toEqual({
+    expect(await door(read)).toEqual({
       at: at(8),
       shows: `${started(8)}. The step “Deploy the preview” ended in success, and says: “${opened}”`,
     });
@@ -290,35 +284,48 @@ describe('whether the newest deploy of the preview went in through the demo door
   it('is not proven by a deploy that says nothing of the door, however well it ended, nor by an older one that did', async () => {
     // The preview is what the newest deploy made of it. A deploy from before the door's code
     // ended in success too, and proves nothing of what is behind the door.
-    const read = reader({
-      ...listed(9, 8),
+    const read = {
+      ...listed(run(9), run(8)),
       ...jobOf(9, 'success'),
       ...notes(9, 'The demo door keeps its code.'),
-      ...jobOf(8, 'success'),
-      ...notes(8, opened),
-    });
+      ...wentIn(8),
+    };
 
-    expect(await doorOpenedOnGitHub(read, deploy)).toEqual({
+    expect(await door(read)).toEqual({
       at: at(9),
-      missing: `${started(9)}: the step “Deploy the preview” ended in success and left no word that it went in through the demo door with the code. Only a deploy that says so proves what is behind the door.`,
+      missing: `${started(9)}: the step “Deploy the preview” ended in success and left no word that it went in through the demo door with the code. Only a deploy that says so proves it.`,
     });
   });
 
-  it('is not proven by a deploy that failed, by none at all, or when GitHub is not reached', async () => {
-    const failed = reader({ ...listed(9), ...jobOf(9, 'failure'), ...notes(9, opened) });
-    expect(await doorOpenedOnGitHub(failed, deploy)).toEqual({
+  it('is not proven by an older deploy’s line when the newest run cannot be read: neither its jobs nor its notes', async () => {
+    // A listing that GitHub refuses says nothing of the run, least of all that it did not deploy.
+    const refused = { status: 502, body: { message: 'Server Error' } };
+    const older = { ...listed(run(9), run(8)), ...wentIn(8) };
+
+    expect(await door({ ...older, [jobsOf(9)]: refused })).toEqual({
       at: at(9),
-      missing: `${started(9)}: the step “Deploy the preview” ended in failure.`,
+      missing: 'GitHub failed to give the jobs of run 9 (status 502: “Server Error”).',
     });
-    expect(await doorOpenedOnGitHub(reader(listed()), deploy)).toEqual({
-      missing: 'None of the 0 newest runs of preview.yml reached the step “Deploy the preview”.',
+    expect(await door({ ...older, ...jobOf(9, 'success'), [notesOf(9)]: refused })).toEqual({
+      at: at(9),
+      missing: 'GitHub failed to give the notes of run 9 (status 502: “Server Error”).',
     });
-    expect(await doorOpenedOnGitHub(reader({}), deploy)).toEqual({
-      missing:
-        'GitHub has no run of .github/workflows/preview.yml yet: it does not know that workflow.',
+  });
+
+  it('is read from a run of an epic branch alone: the preview is deployed from no other', async () => {
+    // A branch of another name can carry a workflow with a step of this name, and say anything.
+    const read = {
+      ...listed(run(9, 'chore/says-anything'), run(8)),
+      ...wentIn(9),
+      ...jobOf(8, 'failure'),
+    };
+
+    expect(await door(read)).toEqual({
+      at: at(8),
+      missing: `${started(8)}: the step “Deploy the preview” ended in failure.`,
     });
-    expect(await doorOpenedOnGitHub(notReached, deploy)).toEqual({
-      missing: 'GitHub could not be reached (no answer).',
+    expect(await door({ ...listed(run(9, 'chore/says-anything')), ...wentIn(9) })).toEqual({
+      missing: 'None of the 1 newest runs of preview.yml reached the step “Deploy the preview”.',
     });
   });
 });
