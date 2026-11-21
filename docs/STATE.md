@@ -5,7 +5,7 @@ The orchestrator keeps this page true. It is the first thing a new session reads
 **Updated:** 2026-11-21 by the orchestrator
 **Phase:** 1, Epic 1. Phase 0 is done: the plan is `docs/PLAN.md` and the product owner said go.
 **Current epic:** 1 Foundations, on `epic/1-foundations`
-**Current stories:** NA-17 (story 1.5) is In Progress with a builder, on a round the product owner allowed beyond the limit (answer A15): the app is to send its pages so that Cloudflare may not add its Web Analytics script to them. It is merged into `epic/1-foundations` and the preview is live at https://dk.nucleate.app. Criteria 2 and 3 pass; 4 and 5 stand as answer A14 says; criterion 1 fails at that one line until the fix is deployed. After the fix: review, merge into the epic branch (which deploys), QA. Then NA-18 (story 1.6), which needs the preview
+**Current stories:** NA-17 (story 1.5) is In QA after its fourth review, of one fix (answer A15): the app sends its pages with `no-transform`, so that Cloudflare may not add its Web Analytics script to them. It is merged into `epic/1-foundations`, which deploys the preview at https://dk.nucleate.app. Criteria 4 and 5 stand as answer A14 says. Then NA-18 (story 1.6), which needs the preview
 **Waiting for acceptance:** NA-13, NA-14, NA-15 and NA-16 (stories 1.1 to 1.4), merged into `epic/1-foundations`, whose checks are green. Their videos went to the product owner as MP4 and are in the gallery. They are accepted with the epic's pull request, [themariodiego/nucleate.app#1](https://github.com/themariodiego/nucleate.app/pull/1)
 
 ## Needs a human
@@ -41,6 +41,7 @@ One line per story or event, newest first: date, key, what happened, rounds, sen
 
 | Date | Key | What happened | Rounds | Send-backs |
 | --- | --- | --- | --- | --- |
+| 2026-11-21 | NA-17 | Fix by a fresh builder: pages are sent with `no-transform`, the build check compares every page's and file's caching header, and a new reading says whether a page of the preview holds a script the app did not send. Fourth review, code only: approved. Every check green (339 unit tests, 47 of 47 in the browser). In QA | 2 | 3 |
 | 2026-11-21 | Product owner | Answer A15: fix it in the app. One more round for story 1.5 than the limit allows | | |
 | 2026-11-20 | NA-17 | QA: criteria 2 and 3 pass, 4 and 5 stand as A14 says, criterion 1 not recorded. Returned, the third time: needs a person. The orchestrator found the cause: Cloudflare adds its Web Analytics script to the preview's pages and the app's policy refuses it. Asked the product owner | | 3 |
 | 2026-11-20 | NA-17 | Merged into the epic branch before QA. First deploy by GitHub green in a minute: the token works, the preview answers at https://dk.nucleate.app, signs in demo people only, keeps its reading demo routes shut. Checks and the rehearsal green. The preview's line added to the pull request | | |
@@ -103,6 +104,7 @@ Should-fix items that a review left for a later story. Remove a line when its st
 - Before criteria 4 and 5 of story 1.5 are recorded again, after the merge of Epic 1 (second review of NA-17, code 4 and 5): the reading of GitHub looks at the 20 newest runs only, and a recording of criterion 4 passes as soon as the branch is written, before the follow-up pull request is merged. Also, from the third review: a real run counts only when the name in its line is the login GitHub gives as the run's actor.
 - Story 2.1 (NA-19) or the first story that touches the deploy, from the second review of NA-17: the build in a job of its own, apart from the job that holds the token (security 2); the acceptance step goes on with a waiting branch only if it changes `docs/tracker/` alone, and runs the default branch's copy of the board script (security 4); a limit on the demo door's sessions, with Q32 (security 5); tests of the write-back on a board whose epics are neighbours, of the retried push after a merge, and of a return that conflicts (code 1 and 2); the comment after a return says to run the job again when two follow-up branches would conflict (code 3).
 - The first story that changes the board page or the gallery, from the second review of NA-17: what waits for the product owner said in each epic's heading (design 10); a still's words clear of the player's controls (design 8); the nits.
+- Story 2.1 (NA-19) or the first story that touches the deploy, from the fourth review of NA-17: a script counts as the app's own only under `/assets/`, not anywhere on the page's host (should-fix 1); the look at the preview also reads what a script is served with (should-fix 2); the nits.
 
 ## Decisions made without asking
 
