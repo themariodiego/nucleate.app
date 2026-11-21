@@ -30,12 +30,57 @@ describe('the icon, composed from the brand’s symbol', () => {
   });
 
   it('is made of nothing but a file like the brand’s: one outline, with no colour of its own', () => {
-    const [box, path] = ['<svg viewBox="0 0 10 4">', '<path d="M0,0h10v4z"/>'];
+    const [box, path] = [
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 4">',
+      '<path d="M0,0h10v4z"/>',
+    ];
     expect(iconFrom(`${box}${path}</svg>`)).toContain(path);
     expect(() => iconFrom(`${box}${path}${path}</svg>`)).toThrow(/one outline/);
-    expect(() => iconFrom(`${box}${path}<circle r="2"/></svg>`)).toThrow(/one outline/);
-    expect(() => iconFrom(`${box}<path class="st0" d="M0,0h10v4z"/></svg>`)).toThrow(/one outline/);
-    expect(() => iconFrom(`<svg>${path}</svg>`)).toThrow(/how large/);
+    expect(() => iconFrom(`${box}${path}<circle r="2"/></svg>`)).toThrow(/<circle>/);
+    expect(() => iconFrom(`${box}<path class="st0" d="M0,0h10v4z"/></svg>`)).toThrow(/class st0/);
+    expect(() => iconFrom(`${box.replace(/ viewBox="[^"]+"/, '')}${path}</svg>`)).toThrow(
+      /how large/,
+    );
+  });
+
+  // What the icon took unread until the logotype's files were read too: each could change what a
+  // browser draws of a later upload. scripts/lib/brand-drawing.test.mjs has the whole list.
+  it.each([
+    [
+      'a rule of style for every outline',
+      '</style>',
+      'path{fill:#FF0000;}</style>',
+      'rule of style',
+    ],
+    [
+      'a colour on its frame',
+      ' viewBox=',
+      ' fill="#FF0000" viewBox=',
+      'fill="#FF0000" on its <svg>',
+    ],
+    ['a drawing inside it', '<path', '<svg viewBox="0 0 9 9"></svg><path', 'a second <svg>'],
+    [
+      'an element with a prefix',
+      '<path',
+      '<svg:rect width="206" height="122"/><path',
+      '<svg:rect>',
+    ],
+    [
+      'a stylesheet from elsewhere',
+      '<svg',
+      '<?xml-stylesheet href="a.css"?><svg',
+      '<?xml-stylesheet?>',
+    ],
+    ['a document type with entities', '<svg', '<!DOCTYPE svg [<!ENTITY a "b">]><svg', '<!DOCTYPE>'],
+  ])('is not made of a file with %s', (_, where, added, named) => {
+    const changed = brand.replace(where, added);
+    expect(changed).not.toBe(brand);
+    expect(() => iconFrom(changed)).toThrow(named);
+  });
+
+  it('is not made of the white symbol, whose outline it would turn black', () => {
+    const white = readFileSync(new URL('Nucleate-Symbol-RGB-Negative.svg', symbolFile), 'utf8');
+    expect(() => iconFrom(white)).toThrow('The symbol’s file draws in white');
   });
 });
 
