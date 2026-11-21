@@ -7,7 +7,12 @@ import { appOrigin } from '../scripts/lib/local-settings.mjs';
 import { lookedAtWithin, patience, verdictOn, type Reading } from '../scripts/lib/outside.mjs';
 import { preview } from '../scripts/lib/published.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
-import { atTheClient, connector, connectorClient } from './support/connector-client';
+import {
+  atTheClient,
+  claudeCallback,
+  connector,
+  connectorClient,
+} from './support/connector-client';
 import {
   caption,
   hold,
@@ -38,6 +43,9 @@ test.describe.configure({ mode: 'parallel', timeout: 60_000 });
 
 type As = (person: DemoPerson) => Promise<void>;
 type ConnectorClient = ReturnType<typeof connectorClient>;
+
+/** The colour of the screen's own words, as a browser writes it (`--color-ink`). */
+const ink = 'rgb(0, 0, 0)';
 
 const allow = (page: Page) => page.getByRole('button', { name: 'Allow access' });
 const refuse = (page: Page) => page.getByRole('button', { name: 'Don’t allow' });
@@ -155,13 +163,14 @@ test('AC1: signed in as a demo member, I approve the access on a screen that say
   });
 
   await test.step('It says where the access goes, and offers to allow it or not', async () => {
-    // The client of this test is on this machine. Claude's access goes to claude.ai, which the
-    // screen then names: apps/worker/src/connector/consent.test.ts.
-    await expect(
-      page.getByText(
-        'Its access is sent to an app on this device, at 127.0.0.1. Allow only if you started connecting from it just now.',
-      ),
-    ).toBeVisible();
+    // The client of this test is on this machine, as Claude Code is on a member's own. The screen
+    // says so in words a member knows, and names no address of the machine.
+    const sentTo = page.getByText(
+      'Its access is sent to an app on this device. Allow only if you started connecting in that app yourself, just now.',
+    );
+    await expect(sentTo).toBeVisible();
+    await expect(sentTo).toHaveCSS('color', ink);
+    await expect(page.getByRole('main')).not.toContainText(/127\.0\.0\.1|localhost/);
     await expect(allow(page)).toBeVisible();
     await expect(refuse(page)).toBeVisible();
     await expect(page.getByText(/Beta|Sample/)).toHaveCount(0);
@@ -181,6 +190,29 @@ test('AC1: signed in as a demo member, I approve the access on a screen that say
     await openEvidencePage(page, 'What the client reads, now that it was approved');
     await show(page, 'The tools of the connector', tools.map(({ name }) => name).join('\n'));
     await connected.close();
+  });
+
+  await test.step('For Claude itself, the screen says that the access is sent to Claude, at claude.ai', async () => {
+    // Registered as the hosted Claude apps register: with their one callback address. Nothing is
+    // answered here, and nothing is sent to claude.ai.
+    const claude = connectorClient('Claude', { redirectUri: claudeCallback });
+    const asked = await claude.askToConnect();
+    expect(asked.searchParams.get('redirect_uri')).toBe(claudeCallback);
+    await page.goto(asked.href);
+    await expect(page.getByText('It calls itself “Claude”.')).toBeVisible();
+    const sentTo = page.getByText(
+      'Its access is sent to Claude, at claude.ai. Allow only if you started connecting in Claude yourself, just now.',
+    );
+    await expect(sentTo).toBeVisible();
+    await expect(sentTo).toHaveCSS('color', ink);
+    await expect(allow(page)).toBeVisible();
+    await expect(refuse(page)).toBeVisible();
+    await expectNoAccessibilityViolations(page);
+    await caption(
+      page,
+      'The same screen for Claude: its access is sent to Claude, at claude.ai',
+      'bottom',
+    );
   });
 });
 

@@ -49,6 +49,12 @@ export const consentAnswerSchema = z.object({ continueAt: z.url({ protocol: /^ht
 export type ConsentAnswer = z.infer<typeof consentAnswerSchema>;
 
 /**
+ * The two places a member's access can be sent to: Claude's own apps on the web, and an app on
+ * the member's own device. The screen says which in words; an address would tell a member nothing.
+ */
+export const destinations = ['claude', 'this-device'] as const;
+
+/**
  * What the consent screen is told of a request to connect: who asks, by the name it gives itself,
  * and where its access would be sent; who the member is, in which chapter; and the handle that the
  * member's answer is sent back with. Or, for a request that cannot be shown and whose client must
@@ -62,8 +68,7 @@ export const consentSchema = z.union([
   z.object({
     client: z.object({
       name: z.string().optional().transform(appNameShown),
-      sendsTo: z.string(),
-      onThisDevice: z.boolean(),
+      sendsTo: z.enum(destinations),
     }),
     chapter: chapterSchema,
     member: memberSchema,

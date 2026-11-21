@@ -20,6 +20,9 @@ import { appOrigin } from '../../scripts/lib/local-settings.mjs';
  */
 export const callback = 'http://127.0.0.1:8976/callback';
 
+/** Where the hosted Claude apps take the browser back to: the one address of the web that may be sent a member's access. */
+export const claudeCallback = 'https://claude.ai/api/mcp/auth_callback';
+
 /** The connector of the app under test: the one address a person gives to their MCP client. */
 export const connector = `${appOrigin()}/mcp`;
 
@@ -29,7 +32,7 @@ export const connector = `${appOrigin()}/mcp`;
  * browser's return to the request it set out with.
  */
 class Kept implements OAuthClientProvider {
-  readonly redirectUrl = callback;
+  readonly redirectUrl: string;
   readonly clientMetadata: OAuthClientMetadata;
   /** Where the SDK sent the person to approve, each time it did. */
   readonly sentTo: URL[] = [];
@@ -40,6 +43,7 @@ class Kept implements OAuthClientProvider {
   #discovery: OAuthDiscoveryState | undefined;
 
   constructor(name: string, redirectUri: string) {
+    this.redirectUrl = redirectUri;
     this.clientMetadata = {
       client_name: name,
       redirect_uris: [redirectUri],

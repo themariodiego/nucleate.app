@@ -84,7 +84,9 @@ function Waiting() {
           <p className="rounded-field bg-line text-body-sm">
             <span className="invisible">{text.connector.noName}</span>
           </p>
-          <p className="min-h-two-lines rounded-field bg-line text-body-sm" />
+          <p className="text-body-sm">
+            <Bar>{text.connector.sentTo.claude}</Bar>
+          </p>
         </div>
         <div className="grid gap-8">
           <div className="h-control rounded-control bg-line" />
@@ -186,14 +188,8 @@ export function ConsentScreen() {
         {/* What the app says of itself, and under it what is known of it: where its access goes. */}
         <div className="grid gap-8">
           <ItsOwnName name={client.name} />
-          {/* Two lines are kept for it, as while it loads. A warning is not set in the softer grey. */}
-          <p
-            className={`min-h-two-lines text-body-sm wrap-anywhere ${client.onThisDevice ? 'text-ink' : 'text-ink-soft'}`}
-          >
-            {client.onThisDevice
-              ? text.connector.sentToThisDevice(client.sendsTo)
-              : text.connector.sentTo(client.sendsTo)}
-          </p>
+          {/* What is known of it, and what to hold the answer to: never in the softer grey. */}
+          <p className="text-body-sm text-ink">{text.connector.sentTo[client.sendsTo]}</p>
         </div>
         <div className="grid gap-8">
           <Button

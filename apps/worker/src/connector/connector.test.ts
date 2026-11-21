@@ -237,16 +237,23 @@ it('shows a member what is asked and where the access goes, and nobody else', as
 
   const { shown, opened } = await consentScreen(session, 'alpha', forClaude.request);
   expect(shown).toEqual({
-    client: { name: 'Claude', sendsTo: 'claude.ai', onThisDevice: false },
+    client: { name: 'Claude', sendsTo: 'claude' },
     chapter: { slug: 'alpha', name: 'Alpha' },
     member: { name: 'Aksel Example', role: 'coordinator' },
     handle: expect.any(String) as string,
   });
   expect(opened.headers.get('Set-Cookie')).toMatch(/^__Host-oauth-consent-.*HttpOnly/);
 
-  const local = await clientAsking(onThisDevice);
-  const onDevice = await consentScreen(session, 'alpha', local.request);
-  expect(onDevice.shown).toMatchObject({ client: { sendsTo: '127.0.0.1', onThisDevice: true } });
+  // An app on the member's own device, by whichever of its names: the screen is told that it is
+  // one, and no address, which would mean nothing to a member.
+  for (const itsAddress of [onThisDevice, 'http://localhost:3118/callback', 'http://[::1]:8976/']) {
+    const local = await clientAsking(itsAddress);
+    const onDevice = await consentScreen(session, 'alpha', local.request);
+    expect(onDevice.shown, itsAddress).toMatchObject({
+      client: { name: 'Claude', sendsTo: 'this-device' },
+    });
+    expect(JSON.stringify(onDevice.shown), itsAddress).not.toMatch(/127\.0\.0\.1|localhost|::1/);
+  }
 
   // Signed out: 401. Another chapter, or one that does not exist: the same 404.
   const signedOut = await ask(`/api/c/alpha/connector/consent?${forClaude.request.toString()}`);

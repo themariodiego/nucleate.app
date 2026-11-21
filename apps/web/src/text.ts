@@ -33,9 +33,14 @@ export const text = {
     yourName: 'Your name',
     yourChapter: 'Your chapter',
     nothingElse: 'It cannot see anything else, and it cannot change anything.',
-    sentTo: (host: string) => `Its access is sent to ${host}.`,
-    sentToThisDevice: (host: string) =>
-      `Its access is sent to an app on this device, at ${host}. Allow only if you started connecting from it just now.`,
+    // Where the access is sent is what is known of the app, and the last thing read before the
+    // answer. In words a member knows: no address of their own device, which would tell them nothing.
+    sentTo: {
+      claude:
+        'Its access is sent to Claude, at claude.ai. Allow only if you started connecting in Claude yourself, just now.',
+      'this-device':
+        'Its access is sent to an app on this device. Allow only if you started connecting in that app yourself, just now.',
+    },
     allow: 'Allow access',
     refuse: 'Don’t allow',
     // A toast: one line, about thirty letters on the narrowest phone.

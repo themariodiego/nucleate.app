@@ -96,8 +96,8 @@ export const consent = new Hono<InChapter>()
       client: {
         // A registration may be older than the rules for names: what is shown is cleaned by them.
         name: appNameShown(itsOwnName),
-        sendsTo: client.redirectHost,
-        onThisDevice: client.redirectIsLoopback,
+        // Nothing gets this far but Claude's own address and the member's own device.
+        sendsTo: client.redirectIsLoopback ? 'this-device' : 'claude',
       },
       chapter: { slug, name },
       member,
