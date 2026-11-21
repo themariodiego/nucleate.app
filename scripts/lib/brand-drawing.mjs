@@ -6,8 +6,10 @@
 // 21 November 2026 hold, and nothing else:
 //
 //   - the XML declaration, as its very first letters;
-//   - comments, which draw nothing;
-//   - one `<svg>`, which says only what `ofTheFrame` lists, each with the one form of value there;
+//   - comments of plain words, which draw nothing: the letters, digits and signs of ASCII, and
+//     none of `<`, `>`, `&` or `--`;
+//   - one `<svg>`, which says only what `ofTheFrame` lists, each with the one form of value there,
+//     and a size of more than nothing and at most `largest` a side;
 //   - at most one `<style>`, whose rules each fill one class with the brand's black or its white;
 //   - one `<path>` with its outline (`d`), and at most a class that the styles have a rule for.
 //
@@ -31,6 +33,12 @@ export const brandFolder = new URL('../../brand/nucleate/', import.meta.url);
  */
 
 const number = String.raw`\d+(?:\.\d+)?`;
+/**
+ * The most a brand drawing measures a side, in its own units: more than ten times the widest of
+ * the brand's files, which is 870. A size is written into pages, as the `width` and `height` of
+ * the gallery's logotype, so it is never nothing and never a number without end.
+ */
+const largest = 10_000;
 const name = /^[A-Za-z][\w-]*$/;
 /** The four spaces of XML. Any other, a no-break space or a byte order mark, is text to a browser. */
 const space = String.raw`[ \t\r\n]`;
@@ -64,7 +72,8 @@ const said = String.raw`((?:${space}+[^ \t\r\n=<>"'&/]+="[^"<&]*")*)${space}*`;
 const piece = new RegExp(
   [
     `${space}+`,
-    String.raw`<!--(?:(?!--)[^])*-->`,
+    // A comment: printable ASCII and the four spaces, without `&` (26), `<` (3C) and `>` (3E).
+    String.raw`<!--(?:(?!--)[\t\r\n\x20-\x25\x27-\x3B\x3D\x3F-\x7E])*-->`,
     String.raw`(?<declared><\?xml version="1\.0" encoding="utf-8"\?>)`,
     String.raw`<svg${said.replace('(', '(?<frame>')}>`,
     String.raw`<style${said.replace('(', '(?<styled>')}>(?<rules>[^<&]*)</style>`,
@@ -79,6 +88,10 @@ const rule = new RegExp(
   'y',
 );
 
+/** A value as a message shows it. An outline is some thousand letters: enough of it to find it by. */
+const shown = (/** @type {string} */ value) =>
+  value.length > 40 ? `${value.slice(0, 40)}…` : value;
+
 /**
  * What stands at the start of `rest`, in words for a person: the thing no brand drawing holds.
  * @param {string} rest
@@ -89,9 +102,20 @@ function met(rest) {
   if (target !== undefined) return `an instruction, <?${target}?>`;
   if (/^<!DOCTYPE/i.test(rest)) return 'a document type, <!DOCTYPE>';
   if (rest.startsWith('<![CDATA[')) return 'a CDATA section';
+  if (rest.startsWith('<!--')) {
+    return 'a comment that is not plain: a comment may hold the letters, digits and signs of ASCII, and none of <, >, & or --';
+  }
   const [, element] = /^<\/?([^\s/>]+)/.exec(rest) ?? [];
+  const ofADrawing = element !== undefined && ['svg', 'style', 'path'].includes(element);
+  // An entity stands for words that are written somewhere else: in text, in what an element of a
+  // drawing says, or among its rules of style.
+  const [, entity] =
+    element === undefined || ofADrawing
+      ? (/^(?:<style[^>&]*>[^<&]*|<?[^<>&]*)(&[^;\s<>"]{0,24};?)/.exec(rest) ?? [])
+      : [];
+  if (entity) return `an entity, ${entity}`;
   if (!element) return `text, ${JSON.stringify(/^[^<]{0,24}/.exec(rest)?.[0])}`;
-  return ['svg', 'style', 'path'].includes(element)
+  return ofADrawing
     ? `${element === 'svg' ? 'an' : 'a'} <${element}> that is not written as a brand drawing writes one`
     : `an element, <${element}>`;
 }
@@ -118,9 +142,7 @@ export function drawingIn(file, called = 'The brand’s file') {
     for (const [, word = '', value = ''] of words.matchAll(/([^ \t\r\n=]+)="([^"]*)"/g)) {
       if (found.has(word)) refuse(`holds ${word} twice on its <${element}>`);
       const allowed = Object.hasOwn(list, word) ? list[word]?.exec(value) : null;
-      // An outline is some thousand letters: enough of a value is shown to find it by.
-      const shown = value.length > 40 ? `${value.slice(0, 40)}…` : value;
-      found.set(word, allowed ?? refuse(`holds ${word}="${shown}" on its <${element}>`));
+      found.set(word, allowed ?? refuse(`holds ${word}="${shown(value)}" on its <${element}>`));
     }
     return found;
   }
@@ -184,8 +206,14 @@ export function drawingIn(file, called = 'The brand’s file') {
   if (!frame) refuse('has no <svg>');
   if (!ended) refuse('has no </svg> at its end');
   if (!frame.has('xmlns')) refuse('does not say that it is an SVG drawing: its <svg> has no xmlns');
-  const [, width, height] = frame.get('viewBox') ?? [];
-  if (!width || !height) refuse('does not say how large it is: its <svg> has no viewBox');
+  const [size, ...sides] =
+    frame.get('viewBox') ?? refuse('does not say how large it is: its <svg> has no viewBox');
+  const [width = 0, height = 0] = sides.map(Number);
+  if (![width, height].every((side) => side > 0 && side <= largest)) {
+    refuse(
+      `says a size no brand drawing has, viewBox="${shown(size)}": each side is more than 0 and at most ${String(largest)}`,
+    );
+  }
   const [outline = ''] = path?.get('d') ?? refuse('holds no outline');
   // An outline with no class is drawn in the black every drawing starts with: nothing a brand
   // drawing may hold reaches it, since its rules of style are for classes alone.
@@ -195,7 +223,7 @@ export function drawingIn(file, called = 'The brand’s file') {
       ? 'black'
       : (classes?.get(ofClass) ??
         refuse(`holds an outline of the class ${ofClass}, which its styles have no rule for`));
-  return { width: Number(width), height: Number(height), outline, ink };
+  return { width, height, outline, ink };
 }
 
 /**

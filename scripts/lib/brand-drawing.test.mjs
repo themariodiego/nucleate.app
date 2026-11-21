@@ -171,6 +171,17 @@ describe('what a brand drawing may not hold: each is refused, and named', () => 
       `an XML declaration that is not the brand’s: ${declared.replace('utf-8', 'utf-16').trim()}`,
     ],
     [{ outline: path + path }, 'more than one outline'],
+    [{ outline: '<path d="M0,0z" d="M1,1z"/>' }, 'd twice on its <path>'],
+    [{ outline: '<path D="M0,0z"/>' }, 'D="M0,0z" on its <path>'],
+    [{ frame: ' viewbox="0 0 10 4"' }, 'viewbox="0 0 10 4" on its <svg>'],
+    [
+      { outline: '<path d = "M0,0z"/>' },
+      'a <path> that is not written as a brand drawing writes one',
+    ],
+    [{ outline: `${path}<SVG/>` }, 'an element, <SVG>'],
+    [{ after: styled('') }, 'a <style> outside its <svg>'],
+    [{ after: '</svg>' }, 'a </svg> that ends no <svg>'],
+    [{ after: 'Nucleate' }, 'text, "Nucleate"'],
     [{ outline: '' }, 'no outline'],
     [{ outline: '<path class="st0"/>' }, 'a <path> with no outline'],
     [
@@ -181,13 +192,55 @@ describe('what a brand drawing may not hold: each is refused, and named', () => 
       { outline: '<path class="st9" d="M0,0z"/>' },
       'an outline of the class st9, which its styles have no rule for',
     ],
-    [{ outline: '<path d="&a;"/>' }, 'a <path> that is not written as a brand drawing writes one'],
+    [{ outline: '<path d="&outline;"/>' }, 'an entity, &outline;'],
+    [{ styles: styled('.st0{fill:&white;}') }, 'an entity, &white;'],
+    [{ outline: `${path}&amp;` }, 'an entity, &amp;'],
     [
       { outline: '<path d="M0,0z"></path>' },
       'a <path> that is not written as a brand drawing writes one',
     ],
   ])('%o: %s', (written, met) => {
     expect(refusalOf(written)).toBe(`The file holds ${met}.`);
+  });
+
+  // A comment is plain: the letters, digits and signs of ASCII with XML's four spaces, and none
+  // of `<`, `>`, `&` or `--`. Markup inside one is a drawing to a reader that takes the comment's
+  // end differently, and a browser draws nothing of a file with a letter XML forbids.
+  it.each([
+    ['markup after what another reader takes for its end', '<!--><script>alert(1)</script>-->'],
+    ['an element', '<!-- <svg onload="alert(1)"> -->'],
+    ['an entity', '<!-- &outline; -->'],
+    ['two dashes', '<!-- a -- b -->'],
+    ['the letter U+0000', '<!-- \u0000 -->'],
+    ['the letter U+000B', '<!-- \u000B -->'],
+    ['the letter U+FFFE', '<!-- ￾ -->'],
+    ['a letter beyond ASCII', '<!-- café -->'],
+    ['no end', '<!-- the outline'],
+  ])('a comment with %s', (_, comment) => {
+    expect(refusalOf({ outline: `${comment}\n${path}` })).toBe(
+      'The file holds a comment that is not plain: a comment may hold the letters, digits and ' +
+        'signs of ASCII, and none of <, >, & or --.',
+    );
+  });
+
+  it.each([
+    ['nothing', '0 0 0 0'],
+    ['no width', '0 0 0 4'],
+    ['no height', '0 0 10 0.0'],
+    ['a width past the largest', '0 0 10001 4'],
+    ['a height past the largest', '0 0 10 10000.5'],
+    ['a width of four hundred digits', `0 0 ${'9'.repeat(400)} 4`],
+  ])('a size of %s', (_, viewBox) => {
+    const sized = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}">${path}</svg>`;
+    const shown = viewBox.length > 40 ? `${viewBox.slice(0, 40)}…` : viewBox;
+    expect(() => drawingIn(sized, 'The file')).toThrow(
+      `The file says a size no brand drawing has, viewBox="${shown}": each side is more than 0 and at most 10000.`,
+    );
+  });
+
+  it('a size up to the largest: 10000 a side, more than ten times the brand’s widest file', () => {
+    const sized = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10000 0.5">${path}</svg>`;
+    expect(drawingIn(sized)).toMatchObject({ width: 10000, height: 0.5 });
   });
 
   const frame = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 4">';
@@ -214,6 +267,12 @@ describe('what a brand drawing may not hold: each is refused, and named', () => 
     ],
     [`${frame}${path}`, 'has no </svg> at its end'],
     [`${path}</svg>`, 'holds a <path> outside its <svg>'],
+    [`<style></style>${frame}${path}</svg>`, 'holds a <style> outside its <svg>'],
+    [`</svg>${frame}${path}</svg>`, 'holds a </svg> that ends no <svg>'],
+    [
+      `<SVG xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 4">${path}</SVG>`,
+      'holds an element, <SVG>',
+    ],
     ['', 'has no <svg>'],
   ])('%s: %s', (file, refusal) => {
     expect(() => drawingIn(file, 'The file')).toThrow(`The file ${refusal}.`);
