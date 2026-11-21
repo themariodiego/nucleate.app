@@ -25,12 +25,12 @@
       "story": "1.1",
       "title": "Run the app with one command",
       "parent": "NA-1",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-1-stories.md#story-11-run-the-app-with-one-command",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-21T19:40",
-      "updates": 32,
+      "updated": "2026-11-21T20:30",
+      "updates": 33,
       "comments": [
         {
           "at": "2026-11-19T15:24",
@@ -343,6 +343,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "QA evidence, recorded 21 November 2026 on 99536e3 from fresh demo data. All four criteria pass.\n\n- AC1 pass: a title card (white logotype on black, NA-13, the criterion), then a fresh clone, app:setup and dev run live, and the closing 6 seconds show the sign-in screen with the drawn Nucleate logo.\n- AC2 pass: pnpm app:doctor is run on a full machine (exit 0, \"Everything this project needs is here\"), without a browser (names Chromium and `pnpm exec playwright install chromium`) and without pnpm (names pnpm 10 and `npm install --global pnpm@10.28.0`), each held for several seconds.\n- AC3 pass: after pnpm seed, the roster of Alpha and Beta is read from the running app: Alpha and Beta, each with one lead, one coordinator and three members, all with \"Example\" or \"Sample\" names (demo data).\n- AC4 pass: in a fresh clone, install, then pnpm test, lint and typecheck each end on [exit code 0], each held about 4 seconds at the end.\n\nNotes: the caption bar wraps to two lines on long captions and covers the top line of the terminal text; that is cosmetic. Small text at phone width: the sign-in card's hint and \"Try it with demo data\" in AC1 are about 4 px high at 390 wide; terminal text elsewhere is readable.\n\nGallery: https://nucleate-app-evidence.pages.dev/na-13/\nRecord again: pnpm seed && pnpm e2e:evidence e2e/na-13.spec.ts"
+        },
+        {
+          "at": "2026-11-21T20:30",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 1."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-13/"
@@ -353,12 +359,12 @@
       "story": "1.2",
       "title": "See the Nucleate look on one page",
       "parent": "NA-1",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-1-stories.md#story-12-see-the-nucleate-look-on-one-page",
       "criteria": 5,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-21T20:06",
-      "updates": 22,
+      "updated": "2026-11-21T20:30",
+      "updates": 23,
       "comments": [
         {
           "at": "2026-11-19T18:43",
@@ -591,6 +597,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "QA evidence, recorded 21 November 2026 on 99536e3 from fresh demo data. All five criteria pass.\n\nFirst recording: AC2 stopped on the recorder's own guard (\"pictures smaller than the window they show\"), not on its assertions. The whole spec was recorded again once from pnpm seed: 18 of 18 passed. The films below are from that second run.\n\n- AC1 pass: components page shown from top to bottom with a caption for each part: orb, buttons, cards, chips, inputs, big numbers, toast, 24 palette colours, axe result. Each held 2 seconds or more.\n- AC2 pass: the logotype is shown at 1280, 360, 390 and 844 by 390 with a dashed line one logo height away on every side and nothing inside it. Captions sit at the bottom and do not touch the logotype.\n- AC3 pass: Arial fallback on a fresh clone (the machine has no Arial, so Liberation Sans stands in, and the caption says so), then a font file is put in place and all text changes to it (Courier Prime standing in for Roobert, which the caption says is not in the repository).\n- AC4 pass: 15 Tab presses with a visible focus ring on each control, Space and Enter on a chip, F8 to Undo in the toast.\n- AC5 pass: the page is shown scrolled through at 360, 768 and 1440 wide, each captioned with its width.\n\nSmall text at phone width: the hint lines in the form cards and the palette hex codes are about 11 px at 360 wide; the 13 px caption text is the smallest on purpose.\n\nGallery: https://nucleate-app-evidence.pages.dev/na-14/\nRecord again: pnpm seed && pnpm e2e:evidence e2e/na-14.spec.ts"
+        },
+        {
+          "at": "2026-11-21T20:30",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 1."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-14/"
@@ -601,12 +613,12 @@
       "story": "1.3",
       "title": "Prove a criterion in a real browser",
       "parent": "NA-1",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-1-stories.md#story-13-prove-a-criterion-in-a-real-browser",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-21T20:15",
-      "updates": 30,
+      "updated": "2026-11-21T20:30",
+      "updates": 31,
       "comments": [
         {
           "at": "2026-11-19T21:43",
@@ -905,6 +917,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "QA evidence, recorded 21 November 2026 on 99536e3 from fresh demo data. All four criteria pass.\n\n- AC1 pass: title card (white logotype on black, NA-15, criterion), then pnpm e2e runs the smoke test in 4.5 s, pnpm e2e:evidence runs it with a caption that counts the seconds, then the real 1280 by 720, 23.0 s video is shown with its title card and one caption per step, and its MP4 copy (h264, yuv420p).\n- AC2 pass: as('alpha.lead'), as('alpha.coordinator') and as('alpha.member2') each land on the home screen as a demo person (Asta, Aksel, Anton Example); the cookie is __Host-session, httpOnly, secure, Lax, document.cookie is empty, and the door answers 404 to a stranger and 403 from another site.\n- AC3 pass: pnpm e2e runs the phone project, 2 passed, with the window the test measured itself: 390 by 844 with touch; the two saved phone pictures follow.\n- AC4 pass: signed out, the sign-in screen; /alpha/home signed out shows only the sign-in screen; signed in as a member of Alpha, the home screen; a press on Sign out brings the sign-in screen back.\n\nNotes: the AC4 file is 188 KB (a plain page, 23 s; judged from frames, it shows the whole walk). The phone pictures in AC3 are small thumbnails whose text is about 6 px high at 390 wide; the claim there is carried by the captions and the measured 390 by 844.\n\nGallery: https://nucleate-app-evidence.pages.dev/na-15/\nRecord again: pnpm seed && pnpm e2e:evidence e2e/na-15.spec.ts"
+        },
+        {
+          "at": "2026-11-21T20:30",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 1."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-15/"
@@ -915,12 +933,12 @@
       "story": "1.4",
       "title": "Check every pull request",
       "parent": "NA-1",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-1-stories.md#story-14-check-every-pull-request",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-20T16:20",
-      "updates": 16,
+      "updated": "2026-11-21T20:30",
+      "updates": 17,
       "comments": [
         {
           "at": "2026-11-20T06:12",
@@ -1057,6 +1075,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-11-21T20:30",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 1."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-16/"
@@ -1067,12 +1091,12 @@
       "story": "1.5",
       "title": "Watch the evidence and accept from my phone",
       "parent": "NA-1",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-1-stories.md#story-15-watch-the-evidence-and-accept-from-my-phone",
       "criteria": 5,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-21T08:43",
-      "updates": 48,
+      "updated": "2026-11-21T20:30",
+      "updates": 49,
       "comments": [
         {
           "at": "2026-11-20T09:21",
@@ -1511,6 +1535,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-11-21T20:30",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 1."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-17/"
@@ -1521,12 +1551,12 @@
       "story": "1.6",
       "title": "Connect Claude to a first tool",
       "parent": "NA-1",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-1-stories.md#story-16-connect-claude-to-a-first-tool",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-21T15:47",
-      "updates": 28,
+      "updated": "2026-11-21T20:30",
+      "updates": 29,
       "comments": [
         {
           "at": "2026-11-21T08:45",
@@ -1735,6 +1765,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-11-21T20:30",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 1."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-18/"

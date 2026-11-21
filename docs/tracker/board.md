@@ -2,18 +2,16 @@
 
 What waits for you is the line in bold under its epic. Change the board with `node scripts/board.mjs`, never by hand.
 
-## Epic 1: Foundations (0/6 done)
-
-**Waiting for you: NA-13 ([watch](https://nucleate-app-evidence.pages.dev/na-13/)), NA-14 ([watch](https://nucleate-app-evidence.pages.dev/na-14/)), NA-15 ([watch](https://nucleate-app-evidence.pages.dev/na-15/)), NA-16 ([watch](https://nucleate-app-evidence.pages.dev/na-16/)), NA-17 ([watch](https://nucleate-app-evidence.pages.dev/na-17/)) and NA-18 ([watch](https://nucleate-app-evidence.pages.dev/na-18/)).** Merge this epic’s pull request to accept them, or comment `send back NA-13: your reason` on it to return one.
+## Epic 1: Foundations (6/6 done)
 
 | Key | Story | Status | Evidence |
 | --- | --- | --- | --- |
-| NA-13 | 1.1 Run the app with one command | In Acceptance | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-13/) |
-| NA-14 | 1.2 See the Nucleate look on one page | In Acceptance | 5/5 pass · [watch](https://nucleate-app-evidence.pages.dev/na-14/) |
-| NA-15 | 1.3 Prove a criterion in a real browser | In Acceptance | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-15/) |
-| NA-16 | 1.4 Check every pull request | In Acceptance | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-16/) |
-| NA-17 | 1.5 Watch the evidence and accept from my phone | In Acceptance | 3/5 pass · [watch](https://nucleate-app-evidence.pages.dev/na-17/) |
-| NA-18 | 1.6 Connect Claude to a first tool | In Acceptance | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-18/) |
+| NA-13 | 1.1 Run the app with one command | Done | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-13/) |
+| NA-14 | 1.2 See the Nucleate look on one page | Done | 5/5 pass · [watch](https://nucleate-app-evidence.pages.dev/na-14/) |
+| NA-15 | 1.3 Prove a criterion in a real browser | Done | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-15/) |
+| NA-16 | 1.4 Check every pull request | Done | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-16/) |
+| NA-17 | 1.5 Watch the evidence and accept from my phone | Done | 3/5 pass · [watch](https://nucleate-app-evidence.pages.dev/na-17/) |
+| NA-18 | 1.6 Connect Claude to a first tool | Done | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-18/) |
 
 ## Epic 2: Chapters, people and access (0/9 done)
 
