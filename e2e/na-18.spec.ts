@@ -1290,6 +1290,8 @@ test('The app has an icon of its own, the brand’s symbol on a white disc: wher
 
   await test.step('The connector names the icon to a client as a picture every client can draw, at its own address, and it is the same picture', async () => {
     const client = connectorClient('Claude (a test client)');
+    // Every demo person has a test of this file already. Bjarke Sample's other test withdraws
+    // nothing, and one approval more of his is in nobody's way.
     const connected = await approved(page, as, 'beta.coordinator', client);
     const itself = connected.getServerVersion();
     expect(itself).toMatchObject({

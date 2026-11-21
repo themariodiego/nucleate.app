@@ -55,11 +55,11 @@ The address must not change once members have added it: Claude keeps a connector
 
 **What it needs in Cloudflare.** Nothing new: no binding, no secret, no setting. Its records are one table of the directory, `connector_records`, which the deploy command creates with the directory's other migrations. The preview's directory is stored in the EU.
 
-**How long things last.** These are the library's own defaults. A code: ten minutes, used once. A consent screen: ten minutes. An access token: one hour. Its renewal: thirty days from the approval, with a new renewal token each time, and the one just used keeps working until the new one is first used; after that the member approves again. A client's registration: ninety days, renewed while it is used. A reset of the demo data leaves all of them alone, locally and on the preview, so a deploy of the preview does not disconnect anybody (question Q38).
+**How long things last.** These are the library's own defaults. A code: ten minutes, used once. A consent screen: ten minutes. An access token: one hour. Its renewal: thirty days from the approval, with a new renewal token each time, and the one just used keeps working until the new one is first used; after that the member approves again. A client's registration: ninety days, renewed while it is used. A reset of the demo data leaves all of them alone, locally and on the preview, so a deploy of the preview does not disconnect anybody (question Q38): first seen on 21 November 2026, when a connection still answered after three deploys (the last section, point 8).
 
 ## The steps a person takes in Claude
 
-As Claude's own pages describe them on 21 November 2026, for a Free, Pro or Max plan, where a member adds a custom connector to their own account. On a Team or Enterprise plan an owner adds it once in Organization settings, Connectors, and each member then presses Connect. The product owner followed them against the preview on 21 November 2026, as they stand here: the last section says what he saw.
+As Claude's own pages describe them on 21 November 2026, for a Free, Pro or Max plan, where a member adds a custom connector to their own account. On a Team or Enterprise plan an owner adds it once in Organization settings, Connectors, and each member then presses Connect. The product owner followed them against the preview on 21 November 2026, and at step 9 asked a question of his own: the last section says what he saw.
 
 1. In Claude, open the Connectors directory (`https://claude.ai/customize/connectors`).
 2. Select **Add**, then **Add custom connector**.
@@ -73,11 +73,11 @@ As Claude's own pages describe them on 21 November 2026, for a Free, Pro or Max 
 
 ## What the product owner saw in Claude
 
-The product owner tried it on 21 November 2026, in Claude on the web (`claude.ai`), against the preview. He followed the nine steps above as they are written and met no error at any of them. In his words: "I tried on Web, did all the steps, then asked in claude.ai chat. No errors as far as I can tell."
+The product owner tried it on 21 November 2026, in Claude on the web (`claude.ai`), against the preview. He followed the nine steps above and met no error at any of them; at step 9 he asked a question of his own, which is quoted below. In his words: "I tried on Web, did all the steps, then asked in claude.ai chat. No errors as far as I can tell."
 
 In a chat he asked: "Use my plugin connector nucleate.app (preview) and tell me: Who am I in Nucleate?" Claude showed the line "Used nucleate.app (preview): Who am I" and answered: "In Nucleate, you're Asta Example, a member of the Alpha chapter." The tool gives a name and a chapter and no role, so "a member" is Claude's own word: Asta Example is a lead.
 
-The orchestrator of the build saw one thing more that day. The connector he had added in Claude was also there in his Claude Code cloud session, without a second approval, and `who_am_i` answered `{"name":"Asta Example","chapter":"Alpha"}` there.
+The orchestrator of the build saw one thing more that day. The connector he had added in Claude was also there in his Claude Code cloud session, the session asked for no approval, and `who_am_i` answered `{"name":"Asta Example","chapter":"Alpha"}` there.
 
 His one complaint: in Claude the connector's icon is a gradient heart that is not ours. "It should be the Nucleate Logo (without the text, just the icon)." What was found, and what was done about it, is under "What did not work": "Claude drew an icon that is not ours".
 
@@ -90,7 +90,7 @@ His try, held against the eight things it was to settle. "Not reported" means th
 5. **Step 8.** Not reported for the connector's page. In the chat, Claude named the tool by its title, "Who am I".
 6. **Step 9.** Claude's answer is above, word for word. Whether it asked before it used the tool: not reported.
 7. **Anything that failed.** Nothing: "No errors as far as I can tell." The icon is the one thing that was not as it should be.
-8. **Later, without doing anything.** Not reported: he tried and reported on the same day. Whether Claude still answers the next day, and after the next deploy of the preview, without connecting again, is still to be seen. The deploy that brings the icon is the first such deploy.
+8. **Later, without doing anything.** Whether Claude on the web still answers after a deploy of the preview, and the next day: not reported. What the orchestrator saw: GitHub deployed the preview three more times after his try, at 14:53, 14:55 and 14:56 UTC on 21 November 2026 (the commits `1c25150`, `23d4d4a` and `14bcdd9`, which added the brand's files to the epic's branch; all three runs succeeded), and at 15:25 UTC that day the connector still answered `{"name":"Asta Example","chapter":"Alpha"}` in his Claude Code cloud session, without connecting again. So after three deploys the same connection still answered there.
 
 ## What was read
 

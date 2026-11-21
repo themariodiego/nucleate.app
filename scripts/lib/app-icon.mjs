@@ -12,7 +12,6 @@
 // the address browsers ask for unasked, and a large one for a client of the connector, which the
 // protocol only requires to draw PNG.
 import { readFileSync, writeFileSync } from 'node:fs';
-import { chromium } from '@playwright/test';
 
 /** The brand's symbol: one outline, in the file's own black. Read, never written. */
 export const symbolFile = new URL(
@@ -30,14 +29,19 @@ const share = 0.74;
 
 /**
  * The icon as a drawing: the symbol of a file like the brand's, in the middle of a white disc.
- * A file that draws anything but one outline, or whose outline has a colour of its own, is not
- * the one this is for: taking its outline alone would change what the brand drew.
+ * Two things are taken of the file: how large it says it is (`viewBox`), and the outline of its
+ * one path. A file with any other element, or with a path that carries more than its outline, is
+ * refused. Three things are dropped unread, though each could change what a browser draws of the
+ * file: its rules of style, whatever its first element says beside its size, and an element
+ * whose name is prefixed `svg:` or `style:`, which is taken for the frame or the styles. The
+ * brand's file has none that does. A list of all that such a file may hold belongs to the change
+ * that reads the logotype's own vector files.
  * @param {string} symbol the brand's file, as text
  */
 export function iconFrom(symbol) {
   const [, width, height] = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(symbol) ?? [];
   if (!width || !height) throw new Error('The symbol’s file does not say how large it is.');
-  // Everything the file is made of but its frame and its (unused) list of styles.
+  // Every element of the file but its frame and its list of styles.
   const drawn = symbol.match(/<(?!svg\b|style\b)[a-z][^>]*>/gi) ?? [];
   const [outline = ''] = drawn;
   if (drawn.length !== 1 || !/^<path d="[^"]+"\/>$/.test(outline)) {
@@ -85,6 +89,8 @@ export function icoOf(pictures) {
  */
 export async function written(folder = served) {
   const icon = iconFrom(readFileSync(symbolFile, 'utf8'));
+  // Asked for here, and not at the top: composing the drawing needs no browser.
+  const { chromium } = await import('@playwright/test');
   const browser = await chromium.launch();
   try {
     // The drawing is the whole page, so it fills a window of any size, and nothing is behind it.

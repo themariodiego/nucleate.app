@@ -185,25 +185,37 @@ it('tells a client that a member approved who the member is, from that member’
 
 it('names the app’s own address and icon to a client, at the origin the connector was asked at', async () => {
   const { tokens } = await approvedBy('alpha.member1');
+  /** The handshake of the 2025 revisions, in which a server says what it is. */
+  const itselfTo = async (headers: Record<string, string> = {}) => {
+    const answered = await call(tokens.access_token, connector, headers, {
+      method: 'initialize',
+      params: {
+        protocolVersion: '2025-06-18',
+        capabilities: {},
+        clientInfo: { name: 'a test client', version: '1' },
+      },
+    });
+    expect(answered.status).toBe(200);
+    return (await resultOf(answered))?.serverInfo;
+  };
 
-  // The handshake of the 2025 revisions, in which a server says what it is.
-  const answered = await call(tokens.access_token, connector, undefined, {
-    method: 'initialize',
-    params: {
-      protocolVersion: '2025-06-18',
-      capabilities: {},
-      clientInfo: { name: 'a test client', version: '1' },
-    },
-  });
-
-  expect(answered.status).toBe(200);
   // A client is asked by the protocol to take an icon from its server's own origin and no other.
-  expect((await resultOf(answered))?.serverInfo).toEqual({
+  const itself = {
     name: 'nucleate.app',
     version: '1',
     websiteUrl: origin,
     icons: [{ src: `${origin}/icon.png`, mimeType: 'image/png', sizes: ['512x512'] }],
-  });
+  };
+  expect(await itselfTo()).toEqual(itself);
+  // The origin is the address that was asked, not a host the request names beside it.
+  const elsewhere = 'collector.example';
+  expect(
+    await itselfTo({
+      Host: elsewhere,
+      'X-Forwarded-Host': elsewhere,
+      Forwarded: `host=${elsewhere};proto=https`,
+    }),
+  ).toEqual(itself);
 });
 
 it('says nothing of the other chapter, whatever the client sends along', async () => {

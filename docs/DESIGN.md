@@ -196,7 +196,7 @@ In the kit: `brand/nucleate/nucleate-logo-black.png` and `nucleate-logo-white.pn
 
 Still needed from a person (listed in `docs/STATE.md` under "Needs a human"):
 
-1. The current brand kit (`Nucleate-brand-kit.zip` in the HQ shared drive, dated October 2026): vector logo, the symbol on its own, and any newer rules. If it differs from this guide, the brand kit wins: say so in `docs/handoff/questions.md`.
+1. The current brand kit (`Nucleate-brand-kit.zip` in the HQ shared drive, dated October 2026): vector logo and any newer rules. The symbol on its own is no longer waited for: it arrived on 21 November 2026 (below). If it differs from this guide, the brand kit wins: say so in `docs/handoff/questions.md`.
 2. Roobert web font files and confirmation that the licence covers this app.
 3. Autonoma, if the organisation has it.
 
