@@ -4,7 +4,6 @@ import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import type { Page } from '@playwright/test';
-import { brandDrawing } from '../../scripts/lib/brand-drawing.mjs';
 import { frame } from '../../scripts/lib/screens.mjs';
 import { captionStrip, nothing, readingTime, stage, titleCard, type Edge } from './captions';
 
@@ -204,9 +203,7 @@ export class Film {
       const ticks = tickOf(cues[at + 1]?.at ?? Infinity) - tickOf(from);
       words.push({ file: await still(`caption-${at}`, captionStrip(said, edge)), ticks });
     }
-    // A title card is black, so its logotype is the brand's white one: read whole before it is drawn.
-    const logotype = brandDrawing('Nucleate-Logotype-RGB-Negative.svg', 'white');
-    const opening = titleCard(card.story, card.criterion, logotype.file);
+    const opening = titleCard(card.story, card.criterion);
     await still('title', opening);
     await still.done();
 

@@ -408,10 +408,11 @@ test('A film’s title card draws the brand’s white logotype from its vector f
   page,
 }) => {
   const logotype = brandDrawing('Nucleate-Logotype-RGB-Negative.svg', 'white');
-  // A title card is drawn for the frame of the video, on a page of its own.
+  // A title card is drawn for the frame of the video, on a page of its own. This is the card a
+  // film is cut with: it takes its logotype itself, so no film can be handed the black one.
   await page.setViewportSize(frame);
   await page.setContent(
-    titleCard('NA-15', 'AC1: a video with a title card and a caption for each step', logotype.file),
+    titleCard('NA-15', 'AC1: a video with a title card and a caption for each step'),
   );
   const logo = page.getByRole('img', { name: 'Nucleate' });
   await expect(logo).toBeVisible();
