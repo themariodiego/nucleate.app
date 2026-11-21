@@ -349,6 +349,54 @@ it('shows no consent screen for a request that names another address than the cl
   expect((await records()).filter(({ key }) => String(key).startsWith('transaction:'))).toEqual([]);
 });
 
+it('shows no consent screen for a request without a code challenge, from a client that has a secret either', async () => {
+  // The library asks a code challenge of a client without a secret, and lets one with a secret
+  // leave it out. Here nobody leaves it out.
+  const registered = await ask('/oauth/register', {
+    method: 'POST',
+    headers: json,
+    body: JSON.stringify({
+      client_name: 'Claude',
+      redirect_uris: [claude],
+      token_endpoint_auth_method: 'client_secret_post',
+    }),
+  });
+  const client = await registered.json<{ client_id: string; client_secret?: string }>();
+  expect(client.client_secret).toEqual(expect.any(String));
+  const session = await signIn('alpha.lead');
+  const request = new URLSearchParams({
+    response_type: 'code',
+    client_id: client.client_id,
+    redirect_uri: claude,
+    state: 'the-state-the-client-set-out-with',
+    resource: connector,
+    scope: 'identity',
+  });
+
+  const { shown } = await consentScreen(session, 'alpha', request);
+
+  // No screen, and the client is told at its own address, as for any request that is wrong.
+  expect(shown).not.toHaveProperty('handle');
+  const { continueAt = '' } = shown && 'continueAt' in shown ? shown : {};
+  const told = new URL(continueAt);
+  expect(`${told.origin}${told.pathname}`).toBe(claude);
+  expect(Object.fromEntries(told.searchParams)).toMatchObject({
+    error: 'invalid_request',
+    state: 'the-state-the-client-set-out-with',
+    iss: origin,
+  });
+  expect((await records()).filter(({ key }) => String(key).startsWith('transaction:'))).toEqual([]);
+
+  // With one, the same client is shown the screen.
+  request.set(
+    'code_challenge',
+    base64url(await crypto.subtle.digest('SHA-256', new Uint8Array(32))),
+  );
+  request.set('code_challenge_method', 'S256');
+  const withOne = await consentScreen(session, 'alpha', request);
+  expect(withOne.shown).toHaveProperty('handle');
+});
+
 it('takes a member’s answer from a page of the app only, in the browser that opened the screen, once', async () => {
   const client = await clientAsking();
   const session = await signIn('alpha.member2');

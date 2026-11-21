@@ -1,4 +1,4 @@
-import { AuthorizationError } from '@cloudflare/workers-oauth-provider';
+import { AuthorizationError, type AuthRequest } from '@cloudflare/workers-oauth-provider';
 import { consentDecisionSchema, type Consent, type ConsentAnswer } from '@nucleate/shared';
 import { Hono, type Context } from 'hono';
 import type { InChapter } from '../api/api';
@@ -13,6 +13,22 @@ import { connectorRecords } from './records';
 const unusable = (error: unknown) => {
   if (!(error instanceof AuthorizationError)) throw error;
   return error;
+};
+
+/**
+ * A request must carry a code challenge, whoever sends it. The library asks one of a client
+ * without a secret and lets a client with a secret leave it out; here nobody leaves it out. The
+ * request is otherwise right, so its client is told, at its own address.
+ */
+const withCodeChallenge = (request: AuthRequest) => {
+  if (request.codeChallenge) return request;
+  const { redirectUri, issuer } = request;
+  throw new AuthorizationError('invalid_request', {
+    description: 'A code challenge is required.',
+    redirectUri,
+    ...(request.state && { state: request.state }),
+    ...(issuer && { issuer }),
+  });
 };
 
 /** The library ties a consent screen to the browser it was opened in with a cookie of its own. */
@@ -53,7 +69,7 @@ export const consent = new Hono<InChapter>()
     const oauth = connectorHelpers(c.env, origin);
     // The request as the client sent the browser with it, at the address the client was told.
     const asked = new Request(`${origin}/authorize${search}`);
-    const request = await oauth.parseAuthRequest(asked).catch(unusable);
+    const request = await oauth.parseAuthRequest(asked).then(withCodeChallenge).catch(unusable);
     if (request instanceof AuthorizationError) {
       // Where the client and its address are known to be right, the client is told. Otherwise
       // the browser is sent nowhere: the screen says that the request cannot be used.
