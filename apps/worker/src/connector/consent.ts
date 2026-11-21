@@ -92,9 +92,9 @@ export const consent = new Hono<InChapter>()
     keepCookies(c, headers);
     const { slug, name } = c.var.chapter;
     return c.json<Consent>({
-      // What is told of the client is what was checked: where its access goes. Nothing it wrote
-      // when it registered is handed to the browser, its name least of all: anybody can register
-      // one, and nobody checks it.
+      // What the screen is told of the client is what was checked: where its access goes. Nothing
+      // the client says of itself when it registers is in this answer, its name least of all:
+      // anybody can register one, and nobody checks it.
       client: {
         // Called Claude's only if it is Claude's own address, exactly. Nothing else gets this far
         // but the member's own device (`mayBeSentAccess`, above).

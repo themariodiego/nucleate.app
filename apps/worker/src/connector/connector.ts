@@ -99,7 +99,7 @@ function connectorAt(origin: string) {
       if (!addresses.every((one) => typeof one === 'string' && mayBeSentAccess(one))) {
         return { description: 'Access is sent to Claude or to an app on the member’s own device.' };
       }
-      // No screen shows a client's name today, and no answer to a browser holds one. It is kept,
+      // No screen shows a client's name today, and the consent screen is told none. It is kept,
       // and so held to the rule in whichever language the client gives it: what is stored stays
       // fit for the day a screen shows names again.
       const names = Object.entries(clientMetadata).flatMap(([key, name]) =>

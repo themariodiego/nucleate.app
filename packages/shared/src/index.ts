@@ -59,9 +59,9 @@ export const destinations = ['claude', 'this-device'] as const;
  * sent back with. Or, for a request that cannot be shown and whose client must be told so, where
  * to send the browser on.
  *
- * Nothing the app wrote when it registered is here, and its name least of all: it is a stranger's
- * words, which nobody has checked. The Worker hands none out, and one that arrived all the same
- * is not read.
+ * Nothing the app says of itself when it registers is here, and its name least of all: it is a
+ * stranger's words, which nobody has checked. The Worker hands none out, and one that arrived all
+ * the same is not read.
  */
 export const consentSchema = z.union([
   z.object({

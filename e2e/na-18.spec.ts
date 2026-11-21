@@ -693,6 +693,8 @@ async function sightOf(page: Page) {
     read: await page.locator('body').ariaSnapshot(),
     /** The whole document: every element, attribute and word of it, the title too. */
     document: await page.evaluate(() => document.documentElement.outerHTML),
+    /** What sticks out of the window or is cut off. */
+    misfits: await misfits(page),
     /** A picture of the whole page. */
     picture: await page.screenshot({ fullPage: true, animations: 'disabled', scale: 'css' }),
   };
@@ -798,14 +800,15 @@ test(
           const sights = await sightsOf(page, consent);
           const answers = await given();
 
-          // Nothing the browser was given holds a word of the name: no header, and no body. What
-          // the app's own route answered names where the access is sent, and nothing else of the app.
+          // What the app's own route answered says where the access is sent, and nothing else of
+          // the app. And nothing the browser was given holds a word of the name: no header, no body.
           const told = answers.find(({ url }) => url.includes('/connector/consent?'));
-          const { client: ofTheApp, ...rest } = JSON.parse(told?.body ?? '{}') as {
-            client?: object;
-          };
-          expect(Object.keys(ofTheApp ?? {})).toEqual(['sendsTo']);
-          expect(Object.keys(rest).sort()).toEqual(['chapter', 'handle', 'member']);
+          expect(JSON.parse(told?.body ?? '{}')).toStrictEqual({
+            client: { sendsTo: to },
+            chapter: { slug: 'beta', name: 'Beta' },
+            member: { name: 'Bodil Sample', role: 'lead' },
+            handle: expect.stringMatching(/^[\w-]{20,}$/),
+          });
           for (const { url, whole } of answers) {
             const holdsIt = own !== undefined && whole.toLowerCase().includes(own);
             expect(holdsIt, `${url} holds a word of the name`).toBe(false);
@@ -816,6 +819,7 @@ test(
             // drawn or read out.
             expect(sight.lines, window).toEqual(says);
             expect(sight.read, window).toBe(readOut(to));
+            expect(sight.misfits, window).toEqual([]);
             // Nothing of the app is anywhere in the document: not its id, and no word of its name.
             const document = sight.document.toLowerCase();
             expect(document.includes(clientId.toLowerCase()), `${window}: its id`).toBe(false);
@@ -824,6 +828,8 @@ test(
 
           if (name === undefined) {
             withoutAName = sights;
+            // Every screen after this one is held to being this one, so this one is checked.
+            await expectNoAccessibilityViolations(page);
             // Forced colours are drawn: the picture with them is another picture.
             const [asDrawn, forced] = windows.slice(0, 2).map(({ window }) => sights.get(window));
             if (!asDrawn || !forced) throw new Error('The screen was not taken in at 320 wide.');

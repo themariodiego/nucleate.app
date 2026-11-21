@@ -81,7 +81,7 @@ function Waiting() {
  * presses Allow.
  *
  * It says only what is checked. What the app calls itself is not: anybody can register a name,
- * so the screen shows none, and is told none (docs/DESIGN.md, section 5).
+ * so the screen shows none and is told none (docs/DESIGN.md, section 5).
  */
 export function ConsentScreen() {
   const asked = useAnswer(requestToConnect);

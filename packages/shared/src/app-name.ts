@@ -1,8 +1,8 @@
 // The name an app gives itself when it registers with the connector. Anybody can register, without
 // signing in, and nobody checks the name: it is a stranger's words. So no screen shows it, and the
-// Worker hands it to no browser: the consent screen says only what is checked (docs/DESIGN.md,
-// section 5). A name is still held to a rule when it is registered, so that what is stored is fit
-// for the day a screen shows names again (a list of connected apps, Epic 11).
+// Worker tells it to none: the consent screen says only what is checked (docs/DESIGN.md, section
+// 5). A name is still held to a rule when it is registered, so that what is stored is fit for the
+// day a screen shows names again (a list of connected apps, Epic 11).
 //
 // A name is letters, the marks that belong to them, digits, plain spaces and a short list of plain
 // punctuation, and it holds at least one letter or digit. Everything else is refused: symbols,
