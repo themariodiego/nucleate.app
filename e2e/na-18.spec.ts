@@ -718,6 +718,93 @@ test('The screen says what became of a load or an answer that failed', async ({ 
   });
 });
 
+test('While one answer is under way, the other is switched off, and a press on it does nothing', async ({
+  page,
+  as,
+}) => {
+  await as('beta.member1');
+  const answers = '**/api/c/beta/connector/consent';
+  /** Holds the member's answer back on its way to the server, until `letGo` is called, and counts the answers sent. */
+  const holdTheAnswer = async () => {
+    const gate: { open: () => void } = { open: () => undefined };
+    const held = new Promise<void>((resolve) => {
+      gate.open = resolve;
+    });
+    const sent = { count: 0 };
+    await page.route(answers, async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      sent.count += 1;
+      await held;
+      await route.fallback();
+    });
+    const letGo = () => {
+      gate.open();
+      return Promise.resolve();
+    };
+    return { sent, letGo };
+  };
+  // As the shared button looks when it is switched off (docs/DESIGN.md, section 4).
+  const line = 'rgb(229, 231, 234)';
+  const inkSoft = 'rgb(91, 97, 110)';
+
+  await test.step('Allow access is under way: Don’t allow is switched off, and looks it', async () => {
+    const client = connectorClient('Claude');
+    const consent = await client.askToConnect();
+    await page.goto(consent.href);
+    const { sent, letGo } = await holdTheAnswer();
+    await allow(page).click();
+    await expect(allow(page)).toHaveAttribute('aria-busy', 'true');
+    await expect(refuse(page)).toBeDisabled();
+    await expect(refuse(page)).toHaveCSS('border-color', line);
+    await expect(refuse(page)).toHaveCSS('color', inkSoft);
+    await expect(refuse(page)).toHaveCSS('cursor', 'not-allowed');
+    await hold(page);
+
+    // A press on it is not an answer: by the pointer, and by the keyboard, which cannot reach it.
+    await refuse(page).click({ force: true });
+    await page.keyboard.press('Tab');
+    await expect(refuse(page)).not.toBeFocused();
+    const cameBackTo = await atTheClient(page, letGo);
+    expect(sent.count).toBe(1);
+    const answer = new URL(cameBackTo).searchParams;
+    expect(answer.get('error')).toBeNull();
+    await client.takeAnswer(cameBackTo);
+    await page.unroute(answers);
+  });
+
+  await test.step('Don’t allow is under way: Allow access is switched off, and a press on it allows nothing', async () => {
+    const client = connectorClient('Claude');
+    const consent = await client.askToConnect();
+    await page.goto(consent.href);
+    const { sent, letGo } = await holdTheAnswer();
+    await refuse(page).click();
+    await expect(refuse(page)).toHaveAttribute('aria-busy', 'true');
+    await expect(allow(page)).toBeDisabled();
+    await expect(allow(page)).toHaveCSS('background-color', line);
+    await expect(allow(page)).toHaveCSS('color', inkSoft);
+    await hold(page);
+
+    await allow(page).click({ force: true });
+    const cameBackTo = await atTheClient(page, letGo);
+    expect(sent.count).toBe(1);
+    expect(new URL(cameBackTo).searchParams.get('error')).toBe('access_denied');
+    expect(client.accessToken()).toBeUndefined();
+    await page.unroute(answers);
+  });
+
+  await test.step('An answer that fails gives both back', async () => {
+    const consent = await connectorClient('Claude').askToConnect();
+    await page.goto(consent.href);
+    await page.route(answers, (route) =>
+      route.request().method() === 'POST' ? route.fulfill({ status: 500 }) : route.fallback(),
+    );
+    await refuse(page).click();
+    await expect(page.getByText('Nothing was sent. Try again.')).toBeVisible();
+    await expect(allow(page)).toBeEnabled();
+    await expect(refuse(page)).toBeEnabled();
+  });
+});
+
 test('A request the app cannot use is said so on the screen, and the browser is sent nowhere', async ({
   page,
   as,

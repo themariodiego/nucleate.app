@@ -192,8 +192,10 @@ export function ConsentScreen() {
           <p className="text-body-sm text-ink">{text.connector.sentTo[client.sendsTo]}</p>
         </div>
         <div className="grid gap-8">
+          {/* One answer at a time: while one is on its way, the other is switched off. */}
           <Button
             loading={answering === 'allow'}
+            disabled={answering === 'refuse'}
             onClick={() => {
               answer(true);
             }}
@@ -203,6 +205,7 @@ export function ConsentScreen() {
           <Button
             variant="secondary"
             loading={answering === 'refuse'}
+            disabled={answering === 'allow'}
             onClick={() => {
               answer(false);
             }}
