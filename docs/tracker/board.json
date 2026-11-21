@@ -1295,12 +1295,12 @@
       "story": "1.6",
       "title": "Connect Claude to a first tool",
       "parent": "NA-1",
-      "status": "In Review",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-1-stories.md#story-16-connect-claude-to-a-first-tool",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-21T10:58",
-      "updates": 8,
+      "updated": "2026-11-21T11:19",
+      "updates": 10,
       "comments": [
         {
           "at": "2026-11-21T08:45",
@@ -1349,6 +1349,18 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-21T11:19",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Second review: returned, the second time of two. Must-fix 1, from the design review with pictures: the name is now quoted, but a name can close its own quotation with look-alike marks, so the screen reads: It calls itself (Claude) and is verified (safe). The name extent must be marked by something no character can draw: the name alone in a box of its own, with no word of the screen after it on that line. All ten items of the first take list are done; code review approves; security review finds no must-fix. Review: docs/reviews/na-18-review.md. The take list follows."
+        },
+        {
+          "at": "2026-11-21T11:19",
+          "author": "Claude",
+          "role": "QA",
+          "body": "Second review, the orchestrator's take list for the fix pass. The whole review is docs/reviews/na-18-review.md under \"Second review\". This is the story's second return of two: keep this pass small, and finish what is listed and nothing else. The design reviewer's pictures are in /tmp/claude-0/-home-user-nucleate-app/7ee84c10-89c1-5c56-bc9b-da61f80f70bd/scratchpad/na-18-design-2/ (start with worst-forged-verified-safe-claude-390x844.png and sheet-names-390-1.png to -4.png).\n\nMust-fix:\n1. The name's extent is marked by something no character can draw. After the words \"It calls itself\", the name stands alone in a box of its own (the Tag of the design guide, on a quiet fill, by tokens), on one line, clipped inside the box, and no word of the screen follows it on that line: no closing mark, no full stop. The quotation marks around it go, since they are what a name could imitate. A browser test at 320 and 390 wide holds, for the forged names of the review (two single marks, a double prime, an empty forged quotation) and for an honest name, that the name's text lies wholly inside the box and that nothing of the screen's own text shares its line after it. Both destinations still fit the first screenful at 320 by 568.\n\nTake now, each small, all in the one name rule (packages/shared/src/app-name.ts) and its tests:\n2. A name is letters, digits, marks that belong to letters, plain spaces and a short list of plain punctuation that names really use (decide the list, say it in the refusal's description, and test it): no pictographs, emoji, flags or other symbols; no quotation-like mark of any family, single ones included only as an apostrophe inside a word.\n3. A name with no letter or digit counts as no name, at registration (refused) and where shown (\"It does not give a name.\"). A ceiling on combining marks in a row.\n4. Check the rule against what honest clients send: `Claude`, `Claude Code (a server's name)`, and names in Hebrew, Arabic, Chinese and Danish pass, with tests. Say in the hand-over which honest names it still refuses.\n\nTake now, documents, a sentence each:\n5. docs/SECURITY_PRIVACY.md line 58: a stranger's registrations are bounded in size, not in number, and each lasts ninety days. docs/spikes/na-18-connector.md: the caveat on withdrawal that docs/ARCHITECTURE.md has; `[::1]` beside the two loopback names; the name rule as it now is; and the product owner's steps where the consent screen's words changed. docs/DESIGN.md section 5: how the name is shown.\n\nTake now, if it fits without moving anything else:\n6. In a short window the consent screen keeps a small logotype wherever it fits with its clear space, and drops it only where both answers would otherwise leave the first screenful (320 by 568 and a phone held sideways). If this cannot be done without risk to item 1 or to the 320 by 568 fit, leave it and say so: it is the first thing to cut.\n\nSettled by the orchestrator: question Q39 stays as built (the words alone for an app on this device). Carried: everything else in the review.\n\nChecked by the orchestrator on 18e92a6: typecheck, lint, 375 unit tests, the whole-product check and the browser suite pass."
         }
       ]
     },

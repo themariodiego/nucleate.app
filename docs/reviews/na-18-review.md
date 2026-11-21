@@ -2,6 +2,59 @@
 
 The newest review is first.
 
+## Second review: send back
+
+**Verdict: send back** (21 November 2026, the story's second return of two). One must-fix, from the design reviewer and confirmed in its pictures: the app's name is now quoted, but a name can close its own quotation with look-alike marks, and what follows reads as the screen's own words. The code reviewer approves. The security reviewer found the same gap from the rule's side, ranks it should-fix, and finds nothing that blocks the merge. Everything else the first review asked for is fixed.
+
+Change set: `git diff aa5e11d..18e92a6`, 28 files, about 1,490 lines added, reviewed at head `18e92a6` by three new subagents who did not see the builder's notes. The design reviewer drove the path in a browser at fourteen window sizes with 29 names an app can give itself. The security reviewer read the rule against Unicode's categories and ran the Worker's tests (72 passed). The orchestrator ran on `18e92a6`: `pnpm typecheck`, `pnpm lint`, `pnpm test` (375 tests), `pnpm check` and `pnpm e2e`, all passing (62 of 62 in the browser).
+
+### The ten items of the take list
+
+All ten are done, each with a test that would fail if it were undone (the code reviewer's reading, item by item). In short: the heading is "An app asks to see who you are" for every name; a name is judged in one module (`packages/shared/src/app-name.ts`) at registration and cleaned where shown; where access is sent is in plain words and in ink for both destinations; the other button is switched off while an answer is under way; "This request cannot be used" has a button onward and the keyboard lands on the new heading; at 320 by 568 both answers are whole; a signed-out visitor is told an app asks to connect; a registration over 4096 bytes is refused before the library reads it, an index was added by a new migration and listings read by key range; a request without a code challenge gets no screen; the note's open section is held in every run.
+
+### Criteria to tests
+
+AC1 to AC4 in `e2e/na-18.spec.ts` (lines 145, 239, 325, 418): all ok. AC2 now also asserts the answer when the other chapter is asked for.
+
+### Must-fix
+
+1. **A name can end its own quotation and go on in the screen's voice.** `packages/shared/src/app-name.ts:18-19`, `apps/web/src/connector/consent-screen.tsx:61-65`. Only the double quotation marks are refused; two single ones, a double prime and their like pass and draw as a closing mark. Registered without signing in and accepted: `Claude’’ and is verified ‘‘safe` shows as: It calls itself “Claude” and is verified “safe”. `Claude’’, checked by ‘‘nucleate.app` shows as: It calls itself “Claude”, checked by “nucleate.app”. `’’. Safe: press ‘‘Allow access` shows as: It calls itself “”. Safe: press “Allow access”. Nothing tells a member where the app's claim ends. Right: the name's extent is marked by something no character can draw, not by punctuation: the name alone in a box of its own (the Tag the design guide names, on a quiet fill) after the words "It calls itself", with no words of the screen after it on that line. Quotation-like marks may be refused as well, but a list of marks will always miss one. Pictures: `worst-forged-verified-safe-claude-390x844.png`, `worst-forged-short-for-320-claude-320x568.png`, `worst-forged-checked-by-nucleate-claude-1440x900.png`, `worst-forged-empty-quotes-claude-390x844.png` in the review's scratch folder.
+
+### Security findings
+
+Blocks the merge and the first deploy of the connector: no. All six points asked held: the name is judged, stored and shown as one string and never reaches HTML unescaped; the size limit counts the bytes read, whatever `Content-Length` says; the key range is right for every prefix the library lists by and no request scans the table; no screen and no code without an S256 challenge; `claude` is said only for Claude's callback exactly and `this-device` only for the three loopback names; and everything the first review found held still holds.
+
+What a stranger can still do, plainly: register without limit, one record of at most about 4 KB each, kept ninety days. That can fill the preview's database or spend its daily writes within minutes to hours, after which nobody can sign in to the preview until rows are deleted or the day turns. Nothing is disclosed by it. It stands until the rate limiter of story 2.1.
+
+Should-fix:
+
+- The gap in the name rule: the must-fix above. Also: characters that draw blank pass (U+2800, U+FFFC), and combining marks have no ceiling.
+- Two sentences say more than is so: `docs/SECURITY_PRIVACY.md:58` ("bounded by a registration of at most 4096 bytes" bounds each, not their number), and `docs/spikes/na-18-connector.md:18` on withdrawal, without its caveat. The note also omits `[::1]`.
+
+Notes: honest names the rule refuses (Persian and Indic names that need a joiner, emoji with a variation selector); the app's own 413 carries no CORS headers; a failed directory write is reported with its values (for S7's handler); the clean-up shares a batch with the write.
+
+### Should-fix
+
+1. Emoji and pictographs are accepted in a name: `Claude ✅ Verified by nucleate.app` puts the only colour on the screen beside the word "Verified". The guide allows no emoji in the interface. Right: a name is letters, digits, plain punctuation and plain spaces.
+2. In a window under 664 pixels high the consent screen is drawn without the logo, so nothing on the one screen that asks for a grant says nucleate.app. No brand rule is broken. Right: keep a small mark wherever one fits.
+3. Question Q39, whether to show the address for an app on this device: the design reviewer finds the words alone right for a member. Settled by the orchestrator as built.
+4. `docs/handoff/questions.md:316`: Q39 sat under the settled questions without a settlement. The orchestrator's to fix.
+5. The first review's item 15 (how long access lasts, how to take it back, "Not you? Sign out") stays open, carried to Epic 11. Item 12 (no chapter) stays carried to Epic 2.
+
+### Nits
+
+- The consent screen for an app on this device still grows 18 pixels as it loads at 430 wide. A long honest name is cut with no way to read the rest. "This request cannot be used" breaks badly at 320.
+- `apps/worker/src/connector/connector.ts:108`: the refusal's description does not name everything it refuses. `consent-screen.tsx:103`: a comment still says the screen "says who asks".
+- `apps/worker/src/connector/records.test.ts`: the paging test is a guard and could say so.
+- Size: the story is now about 4,200 added lines in 49 files.
+
+### What holds
+
+- **The heading, the buttons and the layout cannot be moved by a name:** with every accepted name the answers sit where they sit for "Claude", and nothing is wider than its window. Right-to-left names keep their own direction and reorder nothing.
+- **The honest case reads naturally:** "It calls itself “Claude”." and then, in ink, "Its access is sent to Claude, at claude.ai. Allow only if you started connecting in Claude yourself, just now."
+- **Items 8 to 11, 13 and 14 of the first review are fixed,** each seen in a browser.
+- **Nothing has the keyboard when the screen loads;** a failed answer gives both buttons back with a toast clear of them.
+
 ## First review: send back
 
 **Verdict: send back** (21 November 2026, the story's first return of two). One must-fix, from the design reviewer and confirmed in its pictures: the name an app gives itself becomes the consent screen's heading, unquoted and at any length, so a hostile app can make the screen say what it likes. The security reviewer found the same thing from its side and ranks it should-fix. The code reviewer approves. Nothing found lets a caller reach another chapter, approve for a member, or send access anywhere but Claude or the member's own device.
