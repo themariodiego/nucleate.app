@@ -2,6 +2,37 @@
 
 The newest review is first.
 
+## After the fourth review: the pass before QA records
+
+**Verdict: approve** (21 November 2026), after one correction. The product owner tried the connector in Claude on the web and it worked. One pass then wrote what he saw into the spike note (criterion 4), took the fourth review's four should-fix items, and gave the app an icon, which he asked for: the brand's symbol in black on a white disc, the mirror of nucleate.org's, made by a script from the vector file he uploaded.
+
+Change set: `git diff 7438593..be3a9b4`, without `brand/`. A new code reviewer who did not see the builder's notes read the pass at `ac3fa1d` and found no must-fix in the code, the tests, the icon's making, the serving or the connector. It returned two sentences of the note that said more than anybody saw: "without a second approval" (the orchestrator's own wording in the list) and "the deploy that brings the icon is the first such deploy" (three deploys had followed his try). Both are corrected from what was seen, in `ac3fa1d..be3a9b4`, which the orchestrator read sentence by sentence. The orchestrator ran on `be3a9b4`: `pnpm typecheck`, `pnpm lint`, `pnpm test` (387 tests), `pnpm check` and `pnpm e2e` (64 of 64), all passing, and looked at the icon from 16 to 512 pixels and at the consent screen at 320 by 568.
+
+### Criteria to tests
+
+AC1 to AC4 in `e2e/na-18.spec.ts` (lines 193, 291, 377, 470): all ok. Not a line of AC4's test changed: it now passes in a recording because the note's section holds the product owner's answer.
+
+### What the pass did
+
+1. The note says what he reported and marks the rest "not reported": his plan, what Claude marked as Detected, the consent screen's lines, whether Claude asked before it used the tool. Seen by the orchestrator and said as such: the connector was there in his Claude Code cloud session, which asked for no approval; after three more deploys of the preview the same connection still answered there.
+2. "Nothing" made exact in four places: a consent screen is told nothing of a registration but the address the browser is sent on to, which no screen draws. A device address with words in it is now tried: its consent answer is letter for letter a plain device app's.
+3. The line on where access is sent is at the body size, 17 pixels. "Don't allow" ends at 535 of 568 at the smallest phone for both destinations.
+4. The icon: `scripts/app-icon.mjs` takes the one outline of `brand/nucleate/Nucleate-Symbol-RGB-Positive.svg` as it is, moved and not scaled, onto a white disc at 74% of its width. `icon.svg`, `favicon.ico` (16, 32, 48) and `icon.png` (512) are held to the script by tests. The connector declares `websiteUrl` and `icons` at the origin it was asked at; a test holds that `Host`, `X-Forwarded-Host` and `Forwarded` cannot move it. Nothing is written into `brand/`.
+
+### Should-fix, carried
+
+- `scripts/lib/app-icon.mjs`: the script refuses a file with any other drawing element, but drops unread a style rule, attributes on the root and a prefixed element, any of which could change what a browser draws from a later upload. Today's file has none that does. An allow-list goes with the change that reads the logotype's SVG files.
+- Whether Claude shows the icon is not known until the product owner looks after the deploy. Claude's pages for builders do not say where a custom connector's icon comes from.
+
+### Nits
+
+- A bitmap passes its test with up to 0.5% of its pixels different, since the bitmaps come from whichever Chromium ran the script. `apps/web/vite.config.ts:37`: a folder inside `public` would get a headers rule that covers nothing in it; the build check would catch it. Two copies of `heldIn`. The icon test shares a demo person with another test; all ten have one.
+- About 400 of the pass's 540 lines are the icon, which is not among the story's criteria. It rode on this story because the product owner asked for it here.
+
+### Not checked
+
+Any browser but Chromium (Safari is the one that falls back to the `.ico`), what Cloudflare answers as the icons' content type on the deployed preview, and the icon as Claude draws it.
+
 ## Fourth review: approve
 
 **Verdict: approve** (21 November 2026). No must-fix from either reviewer. This is the narrow review of the one round the product owner chose after the third review (answer A17): the consent screen no longer shows the name an app gives itself, and is told nothing a client says of itself.
