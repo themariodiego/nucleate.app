@@ -1,0 +1,133 @@
+import {
+  insufficientScope,
+  OAuthAuthorizationServer,
+  OAuthResourceServer,
+} from '@cloudflare/workers-oauth-provider';
+import {
+  createMcpHandler,
+  localhostAllowedOrigins,
+  originValidationResponse,
+} from '@modelcontextprotocol/server';
+import { Hono } from 'hono';
+import { chaptersOf } from '../directory/memberships';
+import { servedIn } from '../environment';
+import { connectorRecords } from './records';
+import { connectorServer } from './tools';
+
+/**
+ * What a member's approval is for: one member, in one chapter. It travels with every token the
+ * approval leads to, encrypted, and is all a tool is told about who is asking. Ids only.
+ */
+export interface Approval {
+  userId: string;
+  chapterId: string;
+}
+
+/** The one thing an approval allows so far: to be told who the member is. */
+export const scope = 'identity';
+
+/** Where the hosted Claude apps take the browser back to (claude.com/docs/connectors/building/authentication). */
+const claudeCallback = 'https://claude.ai/api/mcp/auth_callback';
+const thisDevice = ['localhost', '127.0.0.1', '[::1]'];
+
+/**
+ * Whether an address may be sent a member's access: Claude's own, exactly, or an app on the
+ * member's own device, which is what Claude Code is. Nothing else can register, and nothing else
+ * is shown a consent screen, so a member cannot be talked into sending access to another site.
+ */
+export function mayBeSentAccess(redirectUri: string): boolean {
+  if (redirectUri === claudeCallback) return true;
+  const address = URL.parse(redirectUri);
+  return address?.protocol === 'http:' && thisDevice.includes(address.hostname);
+}
+
+/** The library is handed its records as the binding it asks for by name. */
+const storeOf = (env: Env) => ({ OAUTH_KV: connectorRecords(env) });
+type Store = ReturnType<typeof storeOf>;
+
+/**
+ * The connector at the address the app is asked at: the authorization server, which gives out
+ * tokens, and the MCP server at `/mcp`, which takes them.
+ *
+ * Both are named by the origin of the request. On Cloudflare a request reaches this Worker only at
+ * an address that is routed to it, so the origin is the app's own; a token is bound to the `/mcp`
+ * of the origin it was approved at and is good nowhere else.
+ */
+function connectorAt(origin: string) {
+  const resource = `${origin}/mcp`;
+  const authorizationServer = new OAuthAuthorizationServer<Store>({
+    issuer: origin,
+    resources: [resource],
+    scopesSupported: [scope],
+    clientRegistrationEndpoint: '/oauth/register',
+    clientRegistrationCallback: ({ clientMetadata: { redirect_uris: asked } }) => {
+      const addresses: unknown[] = Array.isArray(asked) ? asked : [];
+      const allowed = addresses.every((one) => typeof one === 'string' && mayBeSentAccess(one));
+      if (allowed) return;
+      return { description: 'Access is sent to Claude or to an app on the member’s own device.' };
+    },
+    // Nothing of a refused request is written to a log: what it says can repeat what was sent.
+    onError: () => undefined,
+  });
+
+  const mcp = new OAuthResourceServer<Env, Approval>({
+    resourceMetadata: {
+      resource,
+      authorization_servers: [origin],
+      resource_name: 'nucleate.app',
+    },
+    requiredScopes: [scope],
+    // A token is good while its approval stands and its member is still in the chapter: both are
+    // asked of the directory for every request, so a withdrawal and a removal stop it at once.
+    validateToken: (env) => async (asked, token) => {
+      const valid = await authorizationServer.validateToken<Approval>(asked, token, storeOf(env));
+      if (!valid) return null;
+      const mine = await chaptersOf(env, valid.props.userId);
+      return mine.some(({ id }) => id === valid.props.chapterId) ? valid : null;
+    },
+    handler: {
+      fetch(request, env, ctx) {
+        // The protocol asks a server to refuse a browser page that is not one it knows. The
+        // connector's callers are no pages: Claude's servers, and apps on a member's own device.
+        const strangerPage = originValidationResponse(request, [
+          new URL(origin).hostname,
+          new URL(claudeCallback).hostname,
+          ...localhostAllowedOrigins(),
+        ]);
+        if (strangerPage) return strangerPage;
+        if (!ctx.auth.scope.includes(scope)) return insufficientScope(ctx.auth, [scope]);
+        return createMcpHandler(() => connectorServer(env, ctx.props)).fetch(request);
+      },
+    },
+  });
+
+  return { authorizationServer, mcp };
+}
+
+/** The library's own helpers, for the app's consent routes: what a request is, and the member's answer to it. */
+export const connectorHelpers = (env: Env, origin: string) =>
+  connectorAt(origin).authorizationServer.getOAuthApi(storeOf(env));
+
+/** The addresses the connector answers at, beside its consent routes in the API. */
+export const connectorAddresses = ['/mcp', '/oauth/*', '/.well-known/*'];
+
+/**
+ * The Claude connector (docs/ARCHITECTURE.md, section 8): a remote MCP server at `/mcp`, and the
+ * OAuth endpoints a client finds it through and gets its tokens at. The consent screen is the
+ * app's own, at `/authorize`, and asks `/api/c/:chapter/connector` (consent.ts).
+ *
+ * It answers where the app has a way to sign in: the local app and the preview. Anywhere else
+ * these addresses answer 404, as if they did not exist.
+ */
+export const connector = new Hono<{ Bindings: Env }>()
+  .use(servedIn('local', 'preview'))
+  .all('*', (c) => {
+    const { pathname, origin } = new URL(c.req.url);
+    const { authorizationServer, mcp } = connectorAt(origin);
+    // Hono types the context by the part of it that Hono uses. It is the runtime's own, whole.
+    const context = c.executionCtx as ExecutionContext;
+    // The MCP server answers at its own address, and says where its authorization server is.
+    return pathname === '/mcp' || pathname.startsWith('/.well-known/oauth-protected-resource')
+      ? mcp.fetch(c.req.raw, c.env, context)
+      : authorizationServer.fetch(c.req.raw, storeOf(c.env), context);
+  });

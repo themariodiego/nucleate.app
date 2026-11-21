@@ -1,25 +1,15 @@
 import type { Me, Session } from '@nucleate/shared';
-import { eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import { endSession, signedIn } from '../auth/session';
 import { chapterStore } from '../chapter/chapter-store';
-import { openDirectory } from '../directory/directory';
-import { chapters, memberships } from '../directory/schema';
+import { consent } from '../connector/consent';
+import { chaptersOf, type OwnChapter } from '../directory/memberships';
 
-/** The chapters a user is a member of, from the directory. */
-function chaptersOf(env: Env, userId: string) {
-  return openDirectory(env)
-    .select({ id: chapters.id, slug: chapters.slug, name: chapters.name })
-    .from(chapters)
-    .innerJoin(memberships, eq(memberships.chapterId, chapters.id))
-    .where(eq(memberships.userId, userId))
-    .orderBy(chapters.name);
-}
-
-interface InChapter {
+/** What a route under `/api/c/:chapter` is handed: who is signed in, and the chapter, confirmed as theirs. */
+export interface InChapter {
   Bindings: Env;
-  Variables: { userId: string; chapter: Awaited<ReturnType<typeof chaptersOf>>[number] };
+  Variables: { userId: string; chapter: OwnChapter };
 }
 
 /**
@@ -36,12 +26,15 @@ const inChapter = createMiddleware<InChapter>(async (c, next) => {
   await next();
 });
 
-const chapter = new Hono<InChapter>().use(signedIn, inChapter).get('/me', async (c) => {
-  const { id, slug, name } = c.var.chapter;
-  const member = await chapterStore(c.env, id).memberOf(c.var.userId);
-  if (!member) return c.notFound();
-  return c.json<Me>({ chapter: { slug, name }, member });
-});
+const chapter = new Hono<InChapter>()
+  .use(signedIn, inChapter)
+  .get('/me', async (c) => {
+    const { id, slug, name } = c.var.chapter;
+    const member = await chapterStore(c.env, id).memberOf(c.var.userId);
+    if (!member) return c.notFound();
+    return c.json<Me>({ chapter: { slug, name }, member });
+  })
+  .route('/connector', consent);
 
 /** What a browser asks the app. Mounted at `/api`. */
 export const api = new Hono<{ Bindings: Env }>()

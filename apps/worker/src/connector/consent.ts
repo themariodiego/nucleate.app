@@ -1,0 +1,103 @@
+import { AuthorizationError } from '@cloudflare/workers-oauth-provider';
+import { consentDecisionSchema, type Consent, type ConsentAnswer } from '@nucleate/shared';
+import { Hono, type Context } from 'hono';
+import type { InChapter } from '../api/api';
+import { fromOwnPage } from '../auth/own-page';
+import { chapterStore } from '../chapter/chapter-store';
+import { servedIn } from '../environment';
+import { connectorHelpers, mayBeSentAccess, scope, type Approval } from './connector';
+
+/** A request to connect that cannot be used: the library says why, and the screen says so. */
+const unusable = (error: unknown) => {
+  if (!(error instanceof AuthorizationError)) throw error;
+  return error;
+};
+
+/** The library ties a consent screen to the browser it was opened in with a cookie of its own. */
+function keepCookies(c: Context, headers: Headers) {
+  for (const cookie of headers.getSetCookie()) c.header('Set-Cookie', cookie, { append: true });
+}
+
+/**
+ * What the consent screen (`/authorize` in the web app) asks: what a request to connect is, and
+ * then the member's answer to it. Mounted at `/api/c/:chapter/connector`, so every route here is
+ * asked by a signed-in member of that chapter and by nobody else, and an approval is for that one
+ * member in that one chapter.
+ *
+ * Approving is the member's own act: the answer is taken from a page of the app only, with a
+ * handle that works once, for ten minutes, in the browser the screen was opened in.
+ */
+export const consent = new Hono<InChapter>()
+  .use(servedIn('local', 'preview'))
+  .get('/consent', async (c) => {
+    const { origin, search } = new URL(c.req.url);
+    const oauth = connectorHelpers(c.env, origin);
+    // The request as the client sent the browser with it, at the address the client was told.
+    const asked = new Request(`${origin}/authorize${search}`);
+    const request = await oauth.parseAuthRequest(asked).catch(unusable);
+    if (request instanceof AuthorizationError) {
+      // Where the client and its address are known to be right, the client is told. Otherwise
+      // the browser is sent nowhere: the screen says that the request cannot be used.
+      const { redirectTo } = request;
+      return redirectTo ? c.json<Consent>({ continueAt: redirectTo }) : c.body(null, 400);
+    }
+    const client = await oauth.describeConsent(request);
+    if (!mayBeSentAccess(client.redirectUri)) return c.body(null, 400);
+    const member = await chapterStore(c.env, c.var.chapter.id).memberOf(c.var.userId);
+    if (!member) return c.notFound();
+    const { handle, headers } = await oauth.beginConsent(request);
+    keepCookies(c, headers);
+    const { slug, name } = c.var.chapter;
+    return c.json<Consent>({
+      client: {
+        name: client.clientName,
+        sendsTo: client.redirectHost,
+        onThisDevice: client.redirectIsLoopback,
+      },
+      chapter: { slug, name },
+      member,
+      handle,
+    });
+  })
+  .post('/consent', fromOwnPage, async (c) => {
+    const decision = consentDecisionSchema.safeParse(await c.req.json().catch(() => undefined));
+    if (!decision.success) return c.body(null, 400);
+    const { handle, allow } = decision.data;
+    const oauth = connectorHelpers(c.env, new URL(c.req.url).origin);
+    if (!allow) {
+      const refused = await oauth.denyConsent(c.req.raw, handle).catch(unusable);
+      if (refused instanceof AuthorizationError) return c.body(null, 400);
+      keepCookies(c, refused.headers);
+      return c.json<ConsentAnswer>({ continueAt: refused.redirectTo });
+    }
+    const approved = await oauth
+      .approveConsent(c.req.raw, handle, { scope: [scope] })
+      .catch(unusable);
+    if (approved instanceof AuthorizationError) return c.body(null, 400);
+    keepCookies(c, approved.headers);
+    const approval: Approval = { userId: c.var.userId, chapterId: c.var.chapter.id };
+    const { redirectTo } = await oauth.completeAuthorization({
+      request: approved.request,
+      userId: approval.userId,
+      // Readable beside the approval, to find it by when it is withdrawn. An id, and nothing else.
+      metadata: { chapterId: approval.chapterId },
+      scope: [scope],
+      props: approval,
+    });
+    return c.json<ConsentAnswer>({ continueAt: redirectTo });
+  })
+  // Withdraws what the member approved for this chapter: every client they let in is refused from
+  // the next request on. No screen leads here yet; the one that will is Epic 11's.
+  .delete('/approvals', fromOwnPage, async (c) => {
+    const oauth = connectorHelpers(c.env, new URL(c.req.url).origin);
+    let cursor: string | undefined;
+    do {
+      const page = await oauth.listUserGrants(c.var.userId, { ...(cursor && { cursor }) });
+      for (const { id, metadata } of page.items) {
+        const { chapterId } = metadata as Partial<Pick<Approval, 'chapterId'>>;
+        if (chapterId === c.var.chapter.id) await oauth.revokeGrant(id, c.var.userId);
+      }
+      cursor = page.cursor;
+    } while (cursor);
+    return c.body(null, 204);
+  });

@@ -34,3 +34,35 @@ export const demoPeopleSchema = z.array(
   chapterSchema.extend({ people: z.array(memberSchema.extend({ person: z.string() })) }),
 );
 export type DemoPeople = z.infer<typeof demoPeopleSchema>;
+
+/** What the connector's `who_am_i` tool answers: the member's name and their chapter's, and nothing else. */
+export const whoAmISchema = z.object({ name: z.string(), chapter: z.string() });
+export type WhoAmI = z.infer<typeof whoAmISchema>;
+
+/** Where the browser goes next, when the consent screen has nothing to show or the member has answered. */
+export const consentAnswerSchema = z.object({ continueAt: z.url() });
+export type ConsentAnswer = z.infer<typeof consentAnswerSchema>;
+
+/**
+ * What the consent screen is told of a request to connect: who asks, by the name it gives itself,
+ * and where its access would be sent; who the member is, in which chapter; and the handle that the
+ * member's answer is sent back with. Or, for a request that cannot be shown and whose client must
+ * be told so, where to send the browser on.
+ */
+export const consentSchema = z.union([
+  z.object({
+    client: z.object({ name: z.string(), sendsTo: z.string(), onThisDevice: z.boolean() }),
+    chapter: chapterSchema,
+    member: memberSchema,
+    handle: z.string(),
+  }),
+  consentAnswerSchema,
+]);
+export type Consent = z.infer<typeof consentSchema>;
+
+/** The member's answer on the consent screen. */
+export const consentDecisionSchema = z.object({
+  handle: z.string().min(1).max(256),
+  allow: z.boolean(),
+});
+export type ConsentDecision = z.infer<typeof consentDecisionSchema>;
