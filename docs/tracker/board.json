@@ -1295,12 +1295,12 @@
       "story": "1.6",
       "title": "Connect Claude to a first tool",
       "parent": "NA-1",
-      "status": "In Review",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-1-stories.md#story-16-connect-claude-to-a-first-tool",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-21T09:40",
-      "updates": 4,
+      "updated": "2026-11-21T10:07",
+      "updates": 6,
       "comments": [
         {
           "at": "2026-11-21T08:45",
@@ -1325,6 +1325,18 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-21T10:07",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. First review: returned, the first time of two. Must-fix 1, from the design review with pictures: the name an app gives itself is the consent screen heading, unquoted and at any length, so a hostile app can make the screen say what it likes (a name that imitates the product, 11,223 characters, a right-to-left override, no name at all). The heading must be the product own words; the name stands apart, quoted, short, cleaned, and a registration with such a name is refused. Code review approves; security review finds no must-fix and nothing that blocks the deploy. Review: docs/reviews/na-18-review.md. The take list follows."
+        },
+        {
+          "at": "2026-11-21T10:07",
+          "author": "Claude",
+          "role": "QA",
+          "body": "First review, the orchestrator's take list for the fix pass. The whole review is docs/reviews/na-18-review.md. The design reviewer's pictures are in /tmp/claude-0/-home-user-nucleate-app/7ee84c10-89c1-5c56-bc9b-da61f80f70bd/scratchpad/na-18-design-1/ (start with 30-name-imitates-words.w390.png, 30-name-very-long.w390.png, 30-name-rtl.w390.png, 30-name-missing.w390.png).\n\nMust-fix:\n1. The consent screen and the app's own name. The heading is the product's own words only. The name stands apart as the app's own claim: in quotation marks, on one line, cut to a short length, and the product's own words for an app that gives no name (never its id). A registration whose name is over about 60 characters, or holds control or direction-changing characters, is refused at registration; the screen still cleans what it shows, because records registered before this change exist. The line on where access is sent is at least as prominent as the name. Tests in a browser at phone width for: a name that imitates the product's words, a very long name, a name with a right-to-left override, a blank or missing name.\n\nTake now, each small:\n2. Where access is sent, in plain words and in ink, for both destinations, each with \"allow only if you started connecting yourself just now\" in words that fit it (design 13, security S2). One browser step that registers with Claude's callback and reads the line for claude.ai (code 2).\n3. While one answer is under way, the other button is switched off, and looks it (design 9).\n4. \"This request cannot be used\" gets one button onward, and when the screen is swapped after an answer the keyboard goes to the new screen's heading (design 10, 11).\n5. At 320 by 568 both answers are in the first screenful (design 8).\n6. Signed out at /authorize, the screen says that an app asks to connect and that signing in leads back here (design 14).\n7. Registration: refuse a body over a few kilobytes before the library reads it; an index on `expires_at` by a new additive migration; listings by key range, not by a scan (security S3, the part for now).\n8. The consent route refuses a request without a code challenge (S8).\n9. AC4's test: that the note's open section exists, holding either its marker or an answer, is asserted in every run, outside `outside`; and a recording requires more than one sentence's absence (code 3).\n10. Documents made true: docs/SECURITY_PRIVACY.md on the refresh token (S5: the one just used keeps working until its successor is used), on logging (\"nothing of a request, a token or a person\"), and that a withdrawal is not yet safe against a client that wants to stay (S1, carried); the note's step number for a registration failure; in the note, the sentence from Claude's page on the callback address, read on 21 November 2026 (the review quotes it). Nits in files you already have open, if they cost a line.\n\nCarried, not for this pass (they go to docs/STATE.md): S1 (a withdrawal that cannot be undone), S4 (a scope per tool), S5's decision and S6 to Epic 11 and Epic 2, each before a tool reads anything private; S7 and the rate limiter to story 2.1; code 4 (one MCP handler per isolate) and 5 (the withdrawal route stays, with S1 noted); design 12 (no chapter) to Epic 2, design 15 (how long access lasts, taking it back, \"Not you?\") to Epic 11; notes N1 to N6. Question Q32's text is the orchestrator's to correct.\n\nChecked by the orchestrator on 56d276b: typecheck, lint, 363 unit tests, the whole-product check and the browser suite (57 of 57) pass."
         }
       ]
     },
