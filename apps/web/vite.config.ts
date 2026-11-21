@@ -3,7 +3,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 // By its file, not by the package's name: Vite reads this configuration with Node, which is not handed the package's TypeScript.
-import { notIndexed, pageHeaders } from '../../packages/shared/src/headers';
+import { fileHeaders, notIndexed, pageHeaders } from '../../packages/shared/src/headers';
 import { isForLocalOrPreview } from '../../scripts/lib/build-switches.mjs';
 import { appOrigin } from '../../scripts/lib/local-settings.mjs';
 
@@ -13,13 +13,32 @@ process.env.CLOUDFLARE_CF_FETCH_ENABLED ??= 'false';
 /**
  * Writes the headers of the app's pages and files into the build, as the `_headers` file that
  * Cloudflare reads beside them. The Worker is not asked for a page, so it cannot set them itself.
+ *
+ * A rule names addresses, not what answers at them, and any address that is no file's answers with
+ * the page. So every address gets a page's headers, and the folder the build puts a page's files
+ * in then takes a file's in their place: `! name` removes what the first rule set, and Cloudflare
+ * reads the rules in this order. An address in that folder that is no file's is the one place
+ * where the page would be answered under a file's headers; the app leads nobody there.
  */
-const headersOfPages = (headers: Record<string, string>): Plugin => ({
+const headersOfPages = (
+  ofAPage: Record<string, string>,
+  ofAFile: Record<string, string>,
+): Plugin => ({
   name: 'nucleate:headers-of-pages',
   applyToEnvironment: (environment) => environment.name === 'client',
   generateBundle() {
-    const lines = Object.entries(headers).map(([name, value]) => `  ${name}: ${value}`);
-    this.emitFile({ type: 'asset', fileName: '_headers', source: `/*\n${lines.join('\n')}\n` });
+    const set = (headers: Record<string, string>) =>
+      Object.entries(headers).map(([name, value]) => `  ${name}: ${value}`);
+    const rules = [
+      ['/*', ...set(ofAPage)],
+      [
+        `/${this.environment.config.build.assetsDir}/*`,
+        ...Object.keys(ofAFile).map((name) => `  ! ${name}`),
+        ...set(ofAFile),
+      ],
+    ];
+    const source = rules.map((rule) => `${rule.join('\n')}\n`).join('\n');
+    this.emitFile({ type: 'asset', fileName: '_headers', source });
   },
 });
 
@@ -49,7 +68,10 @@ export default defineConfig(({ command, mode }) => {
         // `local` here, where no build and so no deploy can pick it up.
         ...(isLocalApp && { config: { vars: { ENVIRONMENT: 'local' } } }),
       }),
-      headersOfPages(forLocalOrPreview ? { ...pageHeaders, ...notIndexed } : pageHeaders),
+      headersOfPages(
+        forLocalOrPreview ? { ...pageHeaders, ...notIndexed } : pageHeaders,
+        fileHeaders,
+      ),
     ],
     define: { __LOCAL_OR_PREVIEW__: forLocalOrPreview },
     server: { port: Number(new URL(appOrigin()).port), strictPort: true },

@@ -14,7 +14,13 @@
 // which build to send, are the real one's whenever the check ends, and however.
 import { chromium } from '@playwright/test';
 // The one list of headers, read as Node reads a TypeScript file that has no types in it (22.18 on).
-import { apiHeaders, notIndexed, pageHeaders } from '../packages/shared/src/headers.ts';
+import {
+  apiHeaders,
+  fileHeaders,
+  forbidsChange,
+  notIndexed,
+  pageHeaders,
+} from '../packages/shared/src/headers.ts';
 import {
   build,
   builtConfig,
@@ -49,29 +55,70 @@ function marksInBuild() {
 }
 
 /**
- * What a build for the preview is not served with, of the headers it must carry: every header of
- * the one list, on a page, on an address that only the app knows, and on an answer of the API. A
- * policy that refuses nothing proves little by itself: no policy at all refuses nothing too.
+ * Each address of a build with the headers it must be answered with: every header of the one list.
+ * A page's, at the first address, at addresses that only the app knows, and at any other that is no
+ * file's. A file's, for each file of the build that is not the page: what a page loads. The API's,
+ * for an answer of the Worker. Only a page forbids changing it on the way (`no-transform`).
+ * @returns {{ path: string, as: 'a page' | 'a file' | 'an answer of the API', wanted: Record<string, string> }[]}
+ */
+function addressesWithTheirHeaders() {
+  const ofAPage = { ...pageHeaders, ...notIndexed };
+  const ofAFile = { ...ofAPage, ...fileHeaders };
+  const files = builtFiles()
+    .map(({ name }) => /^client(\/.+)$/.exec(name)?.[1])
+    .filter((path) => path !== undefined)
+    // The page itself, and the two files beside it that tell Cloudflare how to serve the rest.
+    .filter((path) => !['/index.html', '/_headers', '/.assetsignore'].includes(path));
+  return [
+    ...['/', '/demo', '/components', '/alpha/home', '/no/such/address'].map((path) => ({
+      path,
+      as: /** @type {const} */ ('a page'),
+      wanted: ofAPage,
+    })),
+    ...files.map((path) => ({ path, as: /** @type {const} */ ('a file'), wanted: ofAFile })),
+    {
+      path: '/api/health',
+      as: /** @type {const} */ ('an answer of the API'),
+      wanted: { ...apiHeaders, ...notIndexed },
+    },
+  ];
+}
+
+/**
+ * What a build for the preview is not served with, of the headers it must carry. A policy that
+ * refuses nothing proves little by itself: no policy at all refuses nothing too. Each address must
+ * also be answered by what it is taken for: an address that is no file's answers with the page, so
+ * a script's headers would pass unseen if its address were wrong.
  * @param {string} origin where the build is served
  */
 async function headersNotServedAt(origin) {
-  const [ofAPage, ofAnAnswer] = [
-    { ...pageHeaders, ...notIndexed },
-    { ...apiHeaders, ...notIndexed },
-  ];
+  const addresses = addressesWithTheirHeaders();
   /** @type {string[]} */
   const missing = [];
-  for (const [path, wanted] of /** @type {const} */ ([
-    ['/', ofAPage],
-    ['/demo', ofAPage],
-    ['/api/health', ofAnAnswer],
-  ])) {
+  if (!addresses.some(({ as }) => as === 'a file')) {
+    missing.push('has no file beside its page: this check no longer knows what a page loads');
+  }
+  for (const { path, as, wanted } of addresses) {
     const answer = await fetch(`${origin}${path}`);
+    const isAPage = (answer.headers.get('Content-Type') ?? '').startsWith('text/html');
+    if (isAPage !== (as === 'a page')) {
+      missing.push(
+        `${path} is ${as}, and is answered ${isAPage ? 'with the page' : 'with a file'}`,
+      );
+      continue;
+    }
     for (const [name, value] of Object.entries(wanted)) {
       const sent = answer.headers.get(name);
       if (sent === value) continue;
       missing.push(
-        `${path} is served ${sent === null ? 'without' : 'with another'} ${name}${sent === null ? '' : `: ${sent}`}`,
+        `${path}, ${as}, is served ${sent === null ? 'without' : 'with another'} ${name}${sent === null ? '' : `: ${sent}`}`,
+      );
+    }
+    // Held here whatever the list says: a page, and nothing else, forbids changing it on the way.
+    const keeping = answer.headers.get('Cache-Control');
+    if (forbidsChange(keeping) !== (as === 'a page')) {
+      missing.push(
+        `${path}, ${as}, ${as === 'a page' ? 'does not forbid' : 'forbids'} changing it on the way: Cache-Control is ${keeping ?? 'not sent'}`,
       );
     }
   }
@@ -178,6 +225,6 @@ if (!process.exitCode) {
   );
   say(
     'ok',
-    'its pages and its API are served with every one of their headers, and the pages draw the logo and the orb under their content security policy, which refused nothing',
+    'its pages, the files they load and its API are served with every one of their headers, a page alone forbids changing it on the way, and the pages draw the logo and the orb under their content security policy, which refused nothing',
   );
 }
