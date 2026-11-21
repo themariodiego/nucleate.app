@@ -9,6 +9,7 @@ import { preview } from '../scripts/lib/published.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import { atTheClient, connector, connectorClient } from './support/connector-client';
 import {
+  caption,
   hold,
   isRecorded,
   openEvidencePage,
@@ -119,10 +120,13 @@ test('AC1: signed in as a demo member, I approve the access on a screen that say
 }) => {
   const client = connectorClient('Claude (a test client)');
 
+  await openEvidencePage(page, 'A client is given the connector’s address, and nothing else');
   const consent =
     await test.step('A client with no access asks to connect, and is sent to the app’s own screen', async () => {
       const sentTo = await client.askToConnect();
       expect(`${sentTo.origin}${sentTo.pathname}`).toBe(`${origin}/authorize`);
+      await show(page, `It asked ${connector}`, 'and was refused: nobody has approved it.');
+      await show(page, 'It was told where to send the person', `${origin}/authorize`);
       return sentTo;
     });
 
@@ -140,6 +144,12 @@ test('AC1: signed in as a demo member, I approve the access on a screen that say
     await expect(
       page.getByText('It cannot see anything else, and it cannot change anything.'),
     ).toBeVisible();
+    // The screen from its top, with the logo: the caption moves out of its way.
+    await caption(
+      page,
+      'The app’s own screen: who asks, as whom I answer, what it will see',
+      'bottom',
+    );
   });
 
   await test.step('It says where the access goes, and offers to allow it or not', async () => {
@@ -505,6 +515,19 @@ test('A request the app cannot use is said so on the screen, and the browser is 
     await page.goto(elsewhere.href);
     await expect(page.getByRole('heading', { name: 'This request cannot be used' })).toBeVisible();
     await expect(page).toHaveURL(elsewhere.href);
+  });
+
+  await test.step('Somebody who signed in for such a request is not sent back to it for ever', async () => {
+    await page.context().clearCookies();
+    const unknown = new URL(consent);
+    unknown.searchParams.set('client_id', 'nobody-registered-this');
+    await page.goto(unknown.href);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('link', { name: 'Try it with demo data' }).click();
+    await page.getByRole('button', { name: 'Asta Example, lead' }).click();
+    await expect(page.getByRole('heading', { name: 'This request cannot be used' })).toBeVisible();
+    await page.goto('/');
+    await expect(page).toHaveURL('/alpha/home');
   });
 
   await test.step('A client that sends access anywhere but to Claude or this device cannot register', async () => {

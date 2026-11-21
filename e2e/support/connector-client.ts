@@ -149,15 +149,25 @@ export function connectorClient(
 }
 
 /**
+ * The client's own page, as a recording shows it: in the type of an evidence page, which a viewer
+ * can read on a phone. It says what the app sent the browser back with, and never a code itself.
+ */
+function pageOfTheClient(cameBackTo: string): string {
+  const sent = new URL(cameBackTo).searchParams;
+  const error = sent.get('error');
+  const said = error ? `error=${error}` : [...sent.keys()].join(', ');
+  return `<!doctype html><title>Back at the client</title>
+    <body style="margin: 184px 32px; background: #F9FAFC; font: 44px/1.2 Arial, Helvetica, sans-serif">
+    <p>Back at the client, on this machine.</p><p>The app sent along: ${said}</p>`;
+}
+
+/**
  * Stands in for the client's own page: the address the app sends the browser back to. Answers with
  * the address the browser arrived at, which carries what the app said.
  */
 export async function atTheClient(page: Page, decide: () => Promise<void>): Promise<string> {
   await page.route(`${callback}*`, (route) =>
-    route.fulfill({
-      contentType: 'text/html',
-      body: '<!doctype html><title>Back at the client</title><p>Back at the client.</p>',
-    }),
+    route.fulfill({ contentType: 'text/html', body: pageOfTheClient(route.request().url()) }),
   );
   await decide();
   await page.waitForURL((url) => url.href.startsWith(callback));

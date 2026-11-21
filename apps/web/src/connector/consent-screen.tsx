@@ -90,10 +90,12 @@ export function ConsentScreen() {
   useEffect(() => {
     if (sentOn) location.replace(sentOn);
   }, [sentOn]);
-  // Back from signing in, or never away: the request is in the address, and is kept nowhere else.
+  // Back from signing in, or never away: the request is in the address, and is kept nowhere else,
+  // whatever became of it. Kept on, a request that cannot be used would be the way in for good.
+  const settled = asked.state !== 'loading' && !signedOut;
   useEffect(() => {
-    if (request) forgetRequest();
-  }, [request]);
+    if (settled) forgetRequest();
+  }, [settled]);
 
   if (asked.state === 'loading' || sentOn) return <Waiting />;
   if (signedOut) {
