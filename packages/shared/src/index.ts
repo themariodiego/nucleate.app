@@ -39,8 +39,11 @@ export type DemoPeople = z.infer<typeof demoPeopleSchema>;
 export const whoAmISchema = z.object({ name: z.string(), chapter: z.string() });
 export type WhoAmI = z.infer<typeof whoAmISchema>;
 
-/** Where the browser goes next, when the consent screen has nothing to show or the member has answered. */
-export const consentAnswerSchema = z.object({ continueAt: z.url() });
+/**
+ * Where the browser goes next, when the consent screen has nothing to show or the member has
+ * answered: an address of the web, and never one that a browser would run as a script.
+ */
+export const consentAnswerSchema = z.object({ continueAt: z.url({ protocol: /^https?$/ }) });
 export type ConsentAnswer = z.infer<typeof consentAnswerSchema>;
 
 /**

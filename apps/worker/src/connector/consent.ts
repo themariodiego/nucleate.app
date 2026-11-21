@@ -3,9 +3,11 @@ import { consentDecisionSchema, type Consent, type ConsentAnswer } from '@nuclea
 import { Hono, type Context } from 'hono';
 import type { InChapter } from '../api/api';
 import { fromOwnPage } from '../auth/own-page';
+import { hashOf } from '../auth/session';
 import { chapterStore } from '../chapter/chapter-store';
 import { servedIn } from '../environment';
 import { connectorHelpers, mayBeSentAccess, scope, type Approval } from './connector';
+import { connectorRecords } from './records';
 
 /** A request to connect that cannot be used: the library says why, and the screen says so. */
 const unusable = (error: unknown) => {
@@ -16,6 +18,23 @@ const unusable = (error: unknown) => {
 /** The library ties a consent screen to the browser it was opened in with a cookie of its own. */
 function keepCookies(c: Context, headers: Headers) {
   for (const cookie of headers.getSetCookie()) c.header('Set-Cookie', cookie, { append: true });
+}
+
+/**
+ * Whom a consent screen was opened for, kept beside the library's own record of it for the ten
+ * minutes the screen lasts, under a hash of its handle. The screen says as whom the person
+ * answers, so an answer counts only from that member: not from somebody who signed in to the same
+ * browser after the screen was opened.
+ */
+function shownTo(c: Context<InChapter>, handle: string) {
+  const kept = connectorRecords(c.env);
+  const whom = `${c.var.userId} in ${c.var.chapter.id}`;
+  const key = async () => `shown-to:${await hashOf(handle)}`;
+  return {
+    keep: async () => kept.put(await key(), whom, { expirationTtl: 600 }),
+    /** Whether the screen was opened for the member who is answering now. */
+    isAnswering: async () => (await kept.get(await key())) === whom,
+  };
 }
 
 /**
@@ -38,14 +57,16 @@ export const consent = new Hono<InChapter>()
     if (request instanceof AuthorizationError) {
       // Where the client and its address are known to be right, the client is told. Otherwise
       // the browser is sent nowhere: the screen says that the request cannot be used.
-      const { redirectTo } = request;
-      return redirectTo ? c.json<Consent>({ continueAt: redirectTo }) : c.body(null, 400);
+      const { redirectTo, redirectUri } = request;
+      const tellsTheClient = redirectTo && redirectUri && mayBeSentAccess(redirectUri);
+      return tellsTheClient ? c.json<Consent>({ continueAt: redirectTo }) : c.body(null, 400);
     }
     const client = await oauth.describeConsent(request);
     if (!mayBeSentAccess(client.redirectUri)) return c.body(null, 400);
     const member = await chapterStore(c.env, c.var.chapter.id).memberOf(c.var.userId);
     if (!member) return c.notFound();
     const { handle, headers } = await oauth.beginConsent(request);
+    await shownTo(c, handle).keep();
     keepCookies(c, headers);
     const { slug, name } = c.var.chapter;
     return c.json<Consent>({
@@ -63,6 +84,7 @@ export const consent = new Hono<InChapter>()
     const decision = consentDecisionSchema.safeParse(await c.req.json().catch(() => undefined));
     if (!decision.success) return c.body(null, 400);
     const { handle, allow } = decision.data;
+    if (!(await shownTo(c, handle).isAnswering())) return c.body(null, 400);
     const oauth = connectorHelpers(c.env, new URL(c.req.url).origin);
     if (!allow) {
       const refused = await oauth.denyConsent(c.req.raw, handle).catch(unusable);

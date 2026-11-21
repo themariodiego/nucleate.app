@@ -338,6 +338,24 @@ it('takes a member’s answer from a page of the app only, in the browser that o
   expect((await answer('alpha', cookies, handle)).status).toBe(400);
 });
 
+it('takes an answer only from the member the screen was opened for', async () => {
+  const client = await clientAsking();
+  const asAlma = await signIn('alpha.member1');
+  const { shown, cookies } = await consentScreen(asAlma, 'alpha', client.request);
+  if (!shown || !('handle' in shown)) throw new Error('No consent screen was opened.');
+  expect(shown.member.name).toBe('Alma Example');
+
+  // The same browser, with the screen still open, now signed in as somebody else.
+  for (const other of ['alpha.lead', 'beta.member1']) {
+    const [chapter = ''] = other.split('.');
+    const asOther = cookies.replace(asAlma, await signIn(other));
+    expect((await answer(chapter, asOther, shown.handle)).status, other).toBe(400);
+  }
+  expect((await records()).filter(({ key }) => String(key).startsWith('grant:'))).toEqual([]);
+  // It is still Alma's to answer.
+  expect((await answer('alpha', cookies, shown.handle)).status).toBe(200);
+});
+
 it('gives a client that was refused nothing but the refusal', async () => {
   const client = await clientAsking();
   const session = await signIn('alpha.member3');
