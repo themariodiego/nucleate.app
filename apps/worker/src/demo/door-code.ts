@@ -36,7 +36,8 @@ const held = {
 } as const;
 
 /** The code the door has, where it is one of the form a deploy makes. Anything else is no code. */
-const codeOf = (env: Env) => (isDoorCode(env.DEMO_CODE) ? env.DEMO_CODE : undefined);
+const codeOf = ({ DEMO_CODE: held }: Env) =>
+  held !== undefined && isDoorCode(held) ? held : undefined;
 
 /**
  * What the directory keeps of a proof: a hash of it and of the code together. So nothing a browser

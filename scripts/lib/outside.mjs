@@ -15,6 +15,7 @@
 // By its file: Node is not handed the package's TypeScript by the package's name.
 import { forbidsChange } from '../../packages/shared/src/headers.ts';
 import { epicOf, wroteIn } from './acceptance.mjs';
+import { doorOpenedIn } from './door-proof.mjs';
 import { listIn } from './checks-runs.mjs';
 import { GitHubNotReached, refusal } from './github.mjs';
 
@@ -265,6 +266,50 @@ async function stepOfJob(read, run, job, step) {
   );
   return { conclusion: ran.conclusion, notes: notes.map(({ message }) => message) };
 }
+
+/**
+ * Whether the newest deploy of the preview went in through the demo door with its code, and what
+ * it found there (question Q45). On the preview nobody goes in without the code, which is in the
+ * Cloudflare dashboard alone, so a test cannot look behind the door: the deploy step does, fails
+ * unless it finds the ten demo people and a sign-in as a lead of Alpha, and leaves one line on its
+ * job that says so (scripts/lib/door-proof.mjs). Only that line is proof. A deploy that ended in
+ * success without it is older than the door's code, and proves nothing of what is behind the door.
+ * @param {Read} read
+ * @param {{ workflow: string, job: string, step: string }} deploy the workflow's file, and the names of the job and its step that deploy
+ * @returns {Promise<Reading>}
+ */
+export const doorOpenedOnGitHub = (read, { workflow, job, step }) =>
+  orNotReached(async () => {
+    const answer = await read(`/actions/workflows/${workflow}/runs?per_page=10`);
+    const runs = /** @type {RunWithAddress[] | undefined} */ (listIn(answer, 'workflow_runs'));
+    if (answer.status === 404) {
+      return {
+        missing: `GitHub has no run of .github/workflows/${workflow} yet: it does not know that workflow.`,
+      };
+    }
+    if (!runs) return { missing: refusal(`the runs of ${workflow}`, answer) };
+    for (const run of runs) {
+      const ran = await stepOfJob(read, run, job, step);
+      if (!ran) continue;
+      const started = `Run ${run.run_number}, started by a ${run.event} on ${run.head_branch ?? 'a fork'}`;
+      if (ran.conclusion !== 'success') {
+        const ended = ran.conclusion ? `ended in ${ran.conclusion}` : 'has not ended yet';
+        return { at: run.html_url, missing: `${started}: the step “${step}” ${ended}.` };
+      }
+      const said = ran.notes.find(doorOpenedIn);
+      if (said) {
+        const shows = `${started}. The step “${step}” ended in success, and says: “${said}”`;
+        return { at: run.html_url, shows };
+      }
+      return {
+        at: run.html_url,
+        missing: `${started}: the step “${step}” ended in success and left no word that it went in through the demo door with the code. Only a deploy that says so proves what is behind the door.`,
+      };
+    }
+    return {
+      missing: `None of the ${runs.length} newest runs of ${workflow} reached the step “${step}”.`,
+    };
+  });
 
 /**
  * One of the two acts of acceptance, as GitHub runs it.

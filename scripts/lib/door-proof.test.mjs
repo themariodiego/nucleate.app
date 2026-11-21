@@ -1,0 +1,158 @@
+import { expect, test } from 'vitest';
+import { doorOpened, doorOpenedIn, proveTheDoorOpens } from './door-proof.mjs';
+
+const origin = 'https://preview.example';
+const code = 'k7mq-x2vd-9hpn';
+const chapter = (/** @type {string} */ name, /** @type {string} */ family) => ({
+  slug: name.toLowerCase(),
+  name,
+  people: ['lead', 'coordinator', 'member1', 'member2', 'member3'].map((person, at) => ({
+    person: `${name.toLowerCase()}.${person}`,
+    name: `${'ABCDE'[at]}${name.toLowerCase()} ${family}`,
+    role: person.replace(/\d/, ''),
+  })),
+});
+
+/**
+ * A stand-in for the preview: the door's routes and the two of a session, as the Worker answers
+ * them, with what was asked of it kept. `fault` makes it wrong in one way.
+ * @param {{ fault?: string }} [made]
+ */
+function standIn({ fault } = {}) {
+  const proof = '__Host-demo-door=proof-of-this-deploy';
+  const session = '__Host-session=session-of-this-deploy';
+  const sessions = new Set();
+  /** @type {{ path: string, method: string, origin: string | null, cookie: string | null, body: string | null }[]} */
+  const asked = [];
+  const people = [chapter('Alpha', 'Example'), chapter('Beta', 'Sample')];
+  if (fault === 'an eleventh person') {
+    people[1]?.people.push({ person: 'beta.guest', name: 'Somebody Real', role: 'member' });
+  }
+  /** @param {number} status @param {unknown} [body] @param {string} [cookie] */
+  const answer = (status, body, cookie) =>
+    new Response(body === undefined ? null : JSON.stringify(body), {
+      status,
+      headers: cookie ? { 'Set-Cookie': `${cookie}; Path=/; HttpOnly; Secure` } : {},
+    });
+  /** @type {typeof fetch} */
+  const fetchIt = (input, init = {}) => {
+    const headers = new Headers(init.headers);
+    const path = typeof input === 'string' ? input.replace(origin, '') : '';
+    const method = init.method ?? 'GET';
+    const cookie = headers.get('Cookie');
+    const body = typeof init.body === 'string' ? init.body : null;
+    asked.push({ path, method, origin: headers.get('Origin'), cookie, body });
+    const route = `${method} ${path}`;
+    const fromOwnPage = headers.get('Origin') === origin;
+    const signedIn = cookie !== null && sessions.has(cookie);
+    /** @type {Record<string, () => Response>} */
+    const routes = {
+      'POST /api/demo/code': () =>
+        fromOwnPage && body === JSON.stringify(code) && fault !== 'the code is refused'
+          ? answer(204, undefined, proof)
+          : answer(fromOwnPage ? 401 : 403),
+      'GET /api/demo/people': () => (cookie === proof ? answer(200, people) : answer(401)),
+      'POST /api/demo/session/alpha.lead': () => {
+        if (!fromOwnPage || cookie !== proof) return answer(fromOwnPage ? 401 : 403);
+        sessions.add(session);
+        return answer(204, undefined, session);
+      },
+      'POST /api/demo/session/somebody.real': () =>
+        answer(fault === 'the door opens for anybody' ? 204 : 404),
+      'GET /api/c/alpha/me': () =>
+        signedIn
+          ? answer(200, {
+              chapter: { slug: 'alpha', name: 'Alpha' },
+              member: { name: 'Aalpha Example', role: fault === 'not a lead' ? 'member' : 'lead' },
+            })
+          : answer(401),
+      'DELETE /api/session': () => {
+        if (fault !== 'signing out ends nothing') sessions.delete(cookie);
+        return answer(204);
+      },
+      'GET /api/session': () =>
+        answer(signedIn ? 200 : 401, signedIn ? { chapters: [] } : undefined),
+    };
+    return Promise.resolve(routes[route]?.() ?? answer(404));
+  };
+  return { fetch: fetchIt, asked, sessions };
+}
+
+test('the deploy goes in with the code: the ten demo people and nobody else, a sign-in as a lead of Alpha, 404 for anybody else, and out again', async () => {
+  const preview = standIn();
+
+  const said = await proveTheDoorOpens(preview.fetch, origin, code);
+
+  expect(said).toBe(
+    'The demo door opened with its code: the ten demo people and nobody else, a sign-in as a lead of Alpha and out again, and 404 for a name that is not in the demo data.',
+  );
+  expect(doorOpenedIn(said)).toBe(true);
+  expect(preview.asked.map(({ method, path }) => `${method} ${path}`)).toEqual([
+    'POST /api/demo/code',
+    'GET /api/demo/people',
+    'POST /api/demo/session/alpha.lead',
+    'GET /api/c/alpha/me',
+    'POST /api/demo/session/somebody.real',
+    'DELETE /api/session',
+    'GET /api/session',
+  ]);
+  // Asked as the preview's own page asks, and it leaves nobody signed in.
+  for (const { origin: from } of preview.asked) expect(from).toBe(origin);
+  expect(preview.sessions.size).toBe(0);
+});
+
+test('the code is sent to the door’s own route and is in nothing else: no address, no header, no word of what is said', async () => {
+  const preview = standIn();
+
+  const said = await proveTheDoorOpens(preview.fetch, origin, code);
+
+  const [typed, ...rest] = preview.asked;
+  expect(typed).toMatchObject({ path: '/api/demo/code', body: JSON.stringify(code) });
+  expect(JSON.stringify(rest)).not.toContain(code);
+  expect(said).not.toContain(code);
+});
+
+test.each([
+  [
+    'the code is refused',
+    'The preview did not take the code this deploy handed it: POST /api/demo/code answered 401, not 204.',
+  ],
+  [
+    'an eleventh person',
+    'The preview offers 11 people, not the ten of the demo data, or one who is not of it: Somebody Real.',
+  ],
+  [
+    'not a lead',
+    'Signed in as alpha.lead, the preview says a member of Alpha, not a lead of Alpha.',
+  ],
+  [
+    'the door opens for anybody',
+    'The preview’s door answered 204, not 404, for somebody.real, who is not in the demo data.',
+  ],
+  [
+    'signing out ends nothing',
+    'The deploy signed out of the preview and its session still answers: GET /api/session answered 200, not 401.',
+  ],
+])('a preview where %s fails the deploy, in words that hold no code', async (fault, why) => {
+  const preview = standIn({ fault });
+
+  const failed = await proveTheDoorOpens(preview.fetch, origin, code).then(
+    () => 'It passed.',
+    (/** @type {unknown} */ error) => (error instanceof Error ? error.message : String(error)),
+  );
+
+  expect(failed).toBe(why);
+  expect(failed).not.toContain(code);
+  // Whatever went wrong after the sign-in, the deploy asked to be signed out.
+  const signedIn = preview.asked.some(({ path }) => path === '/api/demo/session/alpha.lead');
+  const signedOut = preview.asked.some(
+    ({ method, path }) => `${method} ${path}` === 'DELETE /api/session',
+  );
+  expect(signedOut).toBe(signedIn);
+});
+
+test('only the deploy’s own line says that the door opened', () => {
+  expect(doorOpened).toBe('The demo door opened with its code');
+  expect(doorOpenedIn('The demo door keeps its code.')).toBe(false);
+  expect(doorOpenedIn(`A step said: ${doorOpened}: everything.`)).toBe(false);
+});

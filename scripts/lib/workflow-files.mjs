@@ -6,8 +6,15 @@ import { readdirSync, readFileSync } from 'node:fs';
 
 const folder = new URL('../../.github/workflows/', import.meta.url);
 
-/** The workflow that deploys the preview, and its step that runs the deploy command with the token. */
-export const previewWorkflow = { file: 'preview.yml', deployStep: 'Deploy the preview' };
+/**
+ * The workflow that deploys the preview, and its step that runs the deploy command with the token.
+ * The job has the step's name: a test that reads what the step left on GitHub finds it by both.
+ */
+export const previewWorkflow = {
+  file: 'preview.yml',
+  deployJob: 'Deploy the preview',
+  deployStep: 'Deploy the preview',
+};
 
 /**
  * The workflow that accepts and returns stories. Each of the two acts is one step, which changes

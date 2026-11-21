@@ -270,7 +270,8 @@ describe('the deploy of the preview (preview.yml)', () => {
       'deploy',
       'not-an-epic-branch',
     ]);
-    expect(deploy.head).toMatch(/^name: Deploy the preview$/m);
+    // By this name a test finds the job on GitHub, and what its deploy step left there.
+    expect(deploy.head).toMatch(new RegExp(`^name: ${previewWorkflow.deployJob}$`, 'm'));
     expect(deploy.head).toMatch(/^if: startsWith\(github\.ref, 'refs\/heads\/epic\/'\)$/m);
     expect(refusal.head).toMatch(/^name: Not an epic branch$/m);
     expect(refusal.head).toMatch(

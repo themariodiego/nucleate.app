@@ -13,8 +13,13 @@
 //
 // The demo door's code is the other way round (answer A18): it is kept from deploy to deploy, so
 // that a device types it once. It is read from the preview's own settings, or made where there is
-// none, and handed back as a plain variable, which is what the product owner can read in the
-// Cloudflare dashboard. It is on Wrangler's command line and in no file, and is never printed.
+// none or what is there is not a deploy's own, and handed back as a plain variable, which is what
+// the product owner can read in the Cloudflare dashboard. It is on Wrangler's command line and in
+// no file, and is never printed. With a new code, what the Claude connector kept is forgotten.
+//
+// When the new version answers, the command goes in through the demo door with the code, as nobody
+// else can, and fails unless the demo people and a sign-in are there (question Q45,
+// scripts/lib/door-proof.mjs). It signs out again and says what it found in one line.
 import './lib/through-proxy.mjs';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -22,7 +27,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildFolder, builtConfig, builtFiles, refusalToDeployToPreview } from './lib/builds.mjs';
 import { cloudflare, resultOf } from './lib/cloudflare.mjs';
-import { codeForTheDoor, demoCodeName, withoutValues } from './lib/demo-code.mjs';
+import {
+  codeForTheDoor,
+  demoCodeName,
+  deployOfThePreview,
+  withoutValues,
+} from './lib/demo-code.mjs';
+import { proveTheDoorOpens } from './lib/door-proof.mjs';
 import { appAnswers } from './lib/dev-server.mjs';
 import { readSettings } from './lib/local-settings.mjs';
 import { resetWhenTheNewVersionAnswers } from './lib/preview-reset.mjs';
@@ -71,6 +82,12 @@ try {
     ),
   );
   say(door.said);
+  // What must never be read in anything this command prints, each under the name shown for it.
+  const unread = {
+    'the seed token': seedToken,
+    'the demo door’s code': door.code,
+    'what stood in the code’s place': door.replaced,
+  };
   // The build copies the local settings beside the Worker, for a local run of the build. They are
   // not sent, and they are not left lying in what is.
   rmSync(new URL('nucleate_app/.dev.vars', buildFolder), { force: true });
@@ -91,13 +108,12 @@ try {
   say('Deploying to the preview');
   const secretsFile = join(scratch, 'secrets.json');
   writeFileSync(secretsFile, JSON.stringify({ SEED_TOKEN: seedToken }), { mode: 0o600 });
-  const handed = ['--secrets-file', secretsFile, '--var', `${demoCodeName}:${door.code}`];
-  const deployed = wrangler(['deploy', '--env', 'preview', '--cwd', '../web', ...handed], {
+  const deployed = wrangler(deployOfThePreview(door.code, '--secrets-file', secretsFile), {
     quiet: true,
   });
-  // Wrangler names secrets, and a variable from its command line, and never their values. Should
-  // that change, they are not passed on.
-  const unread = { 'the seed token': seedToken, 'the demo door’s code': door.code };
+  // Wrangler names a secret, and a variable from its command line, without its value. It can
+  // print the preview's settings as they stood, plain variables with their values, where they
+  // were changed in the dashboard. So every value is blanked, as it is and as JSON writes it.
   say(withoutValues(deployed.output, unread).trim());
   if (!deployed.ok) throw new Stopped('The deploy failed. What Wrangler said is above.');
 
@@ -106,15 +122,31 @@ try {
   // The version before may still answer for some seconds, and refuses this deploy's token.
   await resetWhenTheNewVersionAnswers({
     reset: async () => {
-      const answer = await fetch(`${preview}/api/demo/reset`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${seedToken}` },
-      });
+      // With a new code, what the Claude connector kept goes too. The new version does that as
+      // it first answers, so nothing approved while the version before still stood outlives it.
+      const answer = await fetch(
+        `${preview}/api/demo/reset${door.fresh ? '?connector=forget' : ''}`,
+        {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${seedToken}` },
+        },
+      );
       return answer.status;
     },
   }).catch((/** @type {unknown} */ error) => {
     throw new Stopped(error instanceof Error ? error.message : String(error));
   });
+  if (door.fresh) say('With the new code, what the Claude connector kept was forgotten.');
+
+  say('Going in through the demo door with its code');
+  const opened = await proveTheDoorOpens(fetch, preview, door.code).catch(
+    (/** @type {unknown} */ error) => {
+      const why = error instanceof Error ? error.message : String(error);
+      throw new Stopped(withoutValues(why, unread));
+    },
+  );
+  // On GitHub the line is left on the job as well, where story 1.5's first criterion reads it.
+  say(process.env.GITHUB_ACTIONS ? `::notice title=The demo door::${opened}` : opened);
   say(`\nThe preview is at ${preview} with the demo chapters Alpha and Beta.`);
   say(`${preview}/demo asks each device once for the demo door’s code. It is in the Cloudflare`);
   say(`dashboard and nowhere else: the Worker ${config.name}, Settings, Variables and Secrets,`);

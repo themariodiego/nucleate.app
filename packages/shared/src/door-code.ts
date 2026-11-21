@@ -9,5 +9,4 @@ const group = `[${doorCodeSymbols}]{4}`;
 const form = new RegExp(`^${group}-${group}-${group}$`);
 
 /** Whether a text has the form of a door code: twelve of the symbols in three groups of four, as in `k7mq-x2vd-9hpn`. */
-export const isDoorCode = (text: unknown): text is string =>
-  typeof text === 'string' && form.test(text);
+export const isDoorCode = (text: string): boolean => form.test(text);

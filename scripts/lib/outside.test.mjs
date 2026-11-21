@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { GitHubNotReached } from './github.mjs';
 import {
   actOnGitHub,
+  doorOpenedOnGitHub,
   lookedAtWithin,
   pageAsItArrived,
   pullRequestNaming,
@@ -224,6 +225,99 @@ describe('how a step of a workflow ended on GitHub', () => {
         'GitHub did not let this machine read the runs of acceptance.yml (status 403: “Forbidden”).',
     });
     expect(await stepOnGitHub(notReached, 'acceptance.yml', step)).toEqual({
+      missing: 'GitHub could not be reached (no answer).',
+    });
+  });
+});
+
+describe('whether the newest deploy of the preview went in through the demo door with its code', () => {
+  // Question Q45. No test can type the code, so the deploy step does, and leaves a line on its job.
+  const deploy = { workflow: 'preview.yml', job: 'Deploy the preview', step: 'Deploy the preview' };
+  const runs = '/actions/workflows/preview.yml/runs?per_page=10';
+  const at = (/** @type {number} */ number) =>
+    `https://github.com/demo/nucleate.app/actions/runs/${900 + number}`;
+  const run = (/** @type {number} */ number) => ({
+    id: 900 + number,
+    run_number: number,
+    html_url: at(number),
+    event: 'push',
+    head_branch: 'epic/2-chapters-people-and-access',
+    conclusion: 'success',
+  });
+  /** A run's one job, which reached the deploy step and ended it so. @param {number} number @param {string | null} conclusion */
+  const jobOf = (number, conclusion) => ({
+    [`/actions/runs/${900 + number}/jobs`]: {
+      status: 200,
+      body: {
+        jobs: [
+          {
+            id: number,
+            name: deploy.job,
+            conclusion,
+            steps: [{ name: deploy.step, status: 'completed', conclusion }],
+          },
+        ],
+      },
+    },
+  });
+  const notes = (/** @type {number} */ number, /** @type {string[]} */ ...lines) => ({
+    [`/check-runs/${number}/annotations`]: {
+      status: 200,
+      body: lines.map((message) => ({ message })),
+    },
+  });
+  const listed = (/** @type {number[]} */ ...numbers) => ({
+    [runs]: { status: 200, body: { workflow_runs: numbers.map(run) } },
+  });
+  const opened =
+    'The demo door opened with its code: the ten demo people and nobody else, a sign-in as a lead of Alpha and out again, and 404 for a name that is not in the demo data.';
+  const started = (/** @type {number} */ number) =>
+    `Run ${number}, started by a push on epic/2-chapters-people-and-access`;
+
+  it('shows the line the deploy step left on the newest run', async () => {
+    const read = reader({
+      ...listed(8),
+      ...jobOf(8, 'success'),
+      ...notes(8, 'Node.js 20 actions are deprecated.', opened),
+    });
+
+    expect(await doorOpenedOnGitHub(read, deploy)).toEqual({
+      at: at(8),
+      shows: `${started(8)}. The step “Deploy the preview” ended in success, and says: “${opened}”`,
+    });
+  });
+
+  it('is not proven by a deploy that says nothing of the door, however well it ended, nor by an older one that did', async () => {
+    // The preview is what the newest deploy made of it. A deploy from before the door's code
+    // ended in success too, and proves nothing of what is behind the door.
+    const read = reader({
+      ...listed(9, 8),
+      ...jobOf(9, 'success'),
+      ...notes(9, 'The demo door keeps its code.'),
+      ...jobOf(8, 'success'),
+      ...notes(8, opened),
+    });
+
+    expect(await doorOpenedOnGitHub(read, deploy)).toEqual({
+      at: at(9),
+      missing: `${started(9)}: the step “Deploy the preview” ended in success and left no word that it went in through the demo door with the code. Only a deploy that says so proves what is behind the door.`,
+    });
+  });
+
+  it('is not proven by a deploy that failed, by none at all, or when GitHub is not reached', async () => {
+    const failed = reader({ ...listed(9), ...jobOf(9, 'failure'), ...notes(9, opened) });
+    expect(await doorOpenedOnGitHub(failed, deploy)).toEqual({
+      at: at(9),
+      missing: `${started(9)}: the step “Deploy the preview” ended in failure.`,
+    });
+    expect(await doorOpenedOnGitHub(reader(listed()), deploy)).toEqual({
+      missing: 'None of the 0 newest runs of preview.yml reached the step “Deploy the preview”.',
+    });
+    expect(await doorOpenedOnGitHub(reader({}), deploy)).toEqual({
+      missing:
+        'GitHub has no run of .github/workflows/preview.yml yet: it does not know that workflow.',
+    });
+    expect(await doorOpenedOnGitHub(notReached, deploy)).toEqual({
       missing: 'GitHub could not be reached (no answer).',
     });
   });
