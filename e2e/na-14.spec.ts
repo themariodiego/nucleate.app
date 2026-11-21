@@ -1,5 +1,9 @@
+import { existsSync } from 'node:fs';
+import { writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, type Locator, type Page } from '@playwright/test';
+import { brandDrawing } from '../scripts/lib/brand-drawing.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import { caption, captionBriefly, hold, openEvidencePage, run } from './support/evidence';
 import { test } from './support/fresh-clone';
@@ -8,11 +12,14 @@ import {
   backdropOf,
   coloursUsed,
   contrast,
+  drawingCarriedBy,
   focusRingOf,
   fontsDrawn,
+  inkOf,
   intrudersWithin,
   misfits,
   pixelsOf,
+  shapeOf,
 } from './support/measure';
 
 // Each test opens its own page and none leans on another, so they run side by side. The recording
@@ -386,6 +393,9 @@ test('AC1: the components page shows buttons, cards, chips, inputs, big numbers,
   });
 });
 
+/** The brand's logotype for light backgrounds, as its vector file has it. */
+const logotype = brandDrawing('Nucleate-Logotype-RGB-Positive.svg', 'black');
+
 /** Draws the clear space a logotype must have, so that a viewer sees what was measured. */
 async function outlineClearSpace(logo: Locator) {
   await logo.evaluate((image) => {
@@ -415,32 +425,28 @@ test('AC2: the logo is black on a light background, with clear space of at least
       await expect(logo).toBeVisible();
 
       // Black: every pixel of the picture that is not see-through is black.
-      const lightest = await logo.evaluate((image: HTMLImageElement) => {
-        const canvas = document.createElement('canvas');
-        [canvas.width, canvas.height] = [image.naturalWidth, image.naturalHeight];
-        const context = canvas.getContext('2d');
-        if (!context) throw new Error('This browser has no 2D canvas.');
-        context.drawImage(image, 0, 0);
-        const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
-        let lightest = 0;
-        let solid = 0;
-        for (let at = 0; at < data.length; at += 4) {
-          if ((data[at + 3] ?? 0) < 128) continue;
-          solid += 1;
-          lightest = Math.max(lightest, data[at] ?? 0, data[at + 1] ?? 0, data[at + 2] ?? 0);
-        }
-        if (solid === 0) throw new Error('The logotype has no pixels.');
-        return lightest;
-      });
+      const { lightest } = await inkOf(logo);
       expect(lightest, 'The lightest solid pixel of the logotype, from 0 to 255').toBeLessThan(16);
 
       // On a light background: the brand's light grey canvas or a white card.
       const backdrop = await backdropOf(logo);
       expect([channels(brand.lightGrey), channels(brand.white)]).toContainEqual(backdrop);
 
+      // The brand's own drawing, and not a picture of one: the page carries the outline of the
+      // brand's vector file, number for number. So it is sharp at any size and on any screen.
+      expect(shapeOf(await drawingCarriedBy(logo)), 'The drawing the page carries').toEqual(
+        shapeOf(logotype.file),
+      );
+
       // Clear space: nothing else within the logotype's own height, on any side.
       const box = await logo.boundingBox();
       if (!box) throw new Error('The logotype has no box.');
+      // Never stretched: 32 pixels high, and as wide as the brand's file is for that height.
+      expect(box.height, 'The height of the logotype').toBe(32);
+      expect(box.width / box.height, 'Its width for its height').toBeCloseTo(
+        logotype.width / logotype.height,
+        2,
+      );
       expect(await intrudersWithin(logo, box.height), 'Inside the clear space').toEqual([]);
 
       await outlineClearSpace(logo);
@@ -570,6 +576,50 @@ test('AC3: text is set in Roobert when the font files are present, and in Arial 
         `(here ${standIn.family}, standing in for Roobert, which is not in the repository).`,
       'bottom',
     );
+  });
+});
+
+test('A build stops at a logotype file that holds more than a brand drawing, names it, and leaves nothing to deploy', async ({
+  page,
+  freshClone,
+}) => {
+  test.setTimeout(240_000);
+  // The app takes the logotype's file as it is, and the preview is built and deployed from an epic
+  // branch without a test being run. So the build itself reads the file first. This builds as
+  // GitHub does for the preview (.github/workflows/preview.yml), in a clone that is thrown away.
+  const named = 'Nucleate-Logotype-RGB-Positive.svg';
+  await openEvidencePage(page, 'A fresh clone, built as GitHub builds the preview');
+  const clone =
+    await test.step('Clone the repository and install what the lockfile names', async () => {
+      const made = await freshClone();
+      expect((await run(page, ['pnpm', 'install', '--frozen-lockfile'], made)).exitCode).toBe(0);
+      return made;
+    });
+  const buildWith = async (file: string) => {
+    await writeFile(join(clone.cwd, 'brand/nucleate', named), file);
+    const { exitCode, output } = await run(page, ['pnpm', 'build:preview'], clone);
+    return { exitCode, output, left: existsSync(join(clone.cwd, 'apps/web/dist')) };
+  };
+
+  await test.step('With the brand’s own file, the build is made', async () => {
+    expect(await buildWith(logotype.file)).toMatchObject({ exitCode: 0, left: true });
+  });
+
+  await test.step('With a script written into the file: no build, and the file and the script are named', async () => {
+    const script = '<script>fetch("https://elsewhere.example/")</script>';
+    const built = await buildWith(logotype.file.replace('<path', `${script}\n<path`));
+    expect(built.output).toContain(`${named} holds an element, <script>.`);
+    expect(built, 'The build of a moment ago is gone too').toMatchObject({
+      exitCode: 1,
+      left: false,
+    });
+  });
+
+  await test.step('With the white logotype under the black one’s name: no build, and the file and its ink are named', async () => {
+    const white = brandDrawing('Nucleate-Logotype-RGB-Negative.svg', 'white');
+    const built = await buildWith(white.file);
+    expect(built.output).toContain(`${named} draws in white, and was asked for in black.`);
+    expect(built).toMatchObject({ exitCode: 1, left: false });
   });
 });
 

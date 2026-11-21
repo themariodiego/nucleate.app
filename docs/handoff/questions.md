@@ -323,3 +323,17 @@ Minor questions, settled under A8. Each keeps its full text, because the builder
 **Options:** A as built: the words alone / B the words, with the address after them in the softer grey, for those who know it.
 **Meanwhile:** A. B is one sentence in the text catalogue and one field the route hands the screen again. To be settled before Epic 11 builds on the connector.
 **Settled:** A, on 21 November 2026: the words alone. The design reviewer of the second review found them right for a member: an address such as 127.0.0.1 with a port cannot tell one local app from another. For Claude the screen shows the host, claude.ai. The specification's sentence is noted in the spike note; if a later reading of it or a review by Anthropic asks for the address, option B is one sentence and one field.
+
+### Q40 · `docs/DESIGN.md` · 2026-11-21
+**Question:** The design guide called the brand's typeface for large numbers "Autonoma". The product owner's Branding Wiki calls it "Automa". Which is it?
+**Why it matters:** It is the name somebody will ask HQ for, and the name of the font a later story sets the big figures in (Epic 8).
+**Options:** A Automa, as the wiki says / B Autonoma, as the guide said.
+**Meanwhile:** A.
+**Settled:** A, on 21 November 2026. The guide follows the wiki: `docs/DESIGN.md`, sections 2 and 10, say Automa. The product owner was told, and can say if the wiki is the one that is wrong.
+
+### Q41 · the logotype from the brand's vector files · 2026-11-21
+**Question:** The brand's vector file keeps one unit of its own space around the logotype's outline, and is 870 by 122. The PNG used until now was cut to the outline, and was 727 by 101. Drawn 32 pixels high, the vector's box is 228.2 pixels wide where the PNG's was 230.3, and its letters are 31.5 pixels high where they were 32. Is the box of the file the logotype's size, or its outline?
+**Why it matters:** The goal of the change was that nothing about the logotype's size moves. Its height, its place and its clear space did not; its width moved by two pixels and its letters by half a pixel. On the title card of a video, 44 pixels high, it is 313.8 wide where it was 316.7.
+**Options:** A the file's box is the logotype: 32 pixels high (44 on a title card), as the design guide and the tests say / B draw the file 32.5 high so that the letters are 32, and change the guide and three tests to that.
+**Meanwhile:** A. The file is used as it is and the clear space is measured from its box, so it is never less than the brand asks. B is one size in three places.
+**Settled:** A, on 21 November 2026. The file's own box is the measure: 32 pixels high, and 44 on a title card. The guide says to use the file as it is, the clear space measured from the box is never less than the brand asks, and the half pixel cannot be seen. `docs/DESIGN.md`, section 4, says that the letters are 31.5 high at 32.

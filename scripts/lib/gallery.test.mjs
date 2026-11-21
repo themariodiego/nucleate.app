@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { folderOf, indexPage, missingPage, storyPage, styles } from './gallery.mjs';
+import { brandFolder } from './brand-drawing.mjs';
+import { folderOf, indexPage, logo, missingPage, storyPage, styles } from './gallery.mjs';
 
 /** @type {import('./gallery.mjs').PublishedStory} */
 const story = {
@@ -105,6 +107,17 @@ test('a story’s page leads back to the stories at its foot too, and the logo l
   for (const one of [page, indexPage([story]), missingPage()]) {
     expect(one).toMatch(
       /<a class="home" href="\/"><img class="logo" [^>]* alt="Nucleate" [^>]*\/><\/a>/,
+    );
+  }
+});
+
+test('every page draws the logotype from the brand’s vector file for light backgrounds, in the file’s own proportions', () => {
+  // What is published as `logo.svg` is the brand's file as it is: sharp on any phone.
+  const brand = readFileSync(new URL('Nucleate-Logotype-RGB-Positive.svg', brandFolder), 'utf8');
+  expect(logo.file).toBe(brand);
+  for (const one of [storyPage(story), indexPage([story]), missingPage()]) {
+    expect(one).toContain(
+      '<img class="logo" src="/logo.svg" alt="Nucleate" width="870" height="122" />',
     );
   }
 });

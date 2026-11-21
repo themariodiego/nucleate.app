@@ -2,9 +2,11 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { expect, type Page, type Route } from '@playwright/test';
+import { brandDrawing } from '../scripts/lib/brand-drawing.mjs';
 import { appOrigin } from '../scripts/lib/local-settings.mjs';
 import { desktop, frame, phone } from '../scripts/lib/screens.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
+import { titleCard } from './support/captions';
 import {
   caption,
   openEvidencePage,
@@ -16,7 +18,7 @@ import {
 } from './support/evidence';
 import { Film } from './support/film';
 import { inner, runTests } from './support/inner-run';
-import { misfits } from './support/measure';
+import { drawingCarriedBy, inkOf, intrudersWithin, misfits } from './support/measure';
 import { smoke } from './support/smoke';
 import { captionLettersOf, frameOf, probe, scenesOf } from './support/video';
 
@@ -399,6 +401,40 @@ test('pnpm look saves a picture of a screen at phone and at desktop size, signed
     expect(process.cwd()).toBe(repository);
     await expect(page.locator('body')).not.toContainText(repository);
     await expect(page.locator('body')).toContainText(`> node scripts/look.mjs`);
+  });
+});
+
+test('A film’s title card draws the brand’s white logotype from its vector file, on black, with its own height clear', async ({
+  page,
+}) => {
+  const logotype = brandDrawing('Nucleate-Logotype-RGB-Negative.svg', 'white');
+  // A title card is drawn for the frame of the video, on a page of its own. This is the card a
+  // film is cut with: it takes its logotype itself, so no film can be handed the black one.
+  await page.setViewportSize(frame);
+  await page.setContent(
+    titleCard('NA-15', 'AC1: a video with a title card and a caption for each step'),
+  );
+  const logo = page.getByRole('img', { name: 'Nucleate' });
+  await expect(logo).toBeVisible();
+
+  await test.step('The card carries the brand’s file as it is, and the browser draws it in white on black', async () => {
+    expect(await drawingCarriedBy(logo), 'The drawing the card carries').toBe(logotype.file);
+    const { darkest } = await inkOf(logo);
+    expect(darkest, 'The darkest solid pixel of the logotype, from 0 to 255').toBeGreaterThan(239);
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(
+      'rgb(0, 0, 0)',
+    );
+  });
+
+  await test.step('It is 44 pixels high, not stretched, and nothing is within its own height of it', async () => {
+    const box = await logo.boundingBox();
+    if (!box) throw new Error('The logotype has no box.');
+    expect(box.height, 'The height of the logotype').toBe(44);
+    expect(box.width / box.height, 'Its width for its height').toBeCloseTo(
+      logotype.width / logotype.height,
+      2,
+    );
+    expect(await intrudersWithin(logo, box.height), 'Inside the clear space').toEqual([]);
   });
 });
 

@@ -5,6 +5,7 @@ import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 // By its file, not by the package's name: Vite reads this configuration with Node, which is not handed the package's TypeScript.
 import { fileHeaders, notIndexed, pageHeaders } from '../../packages/shared/src/headers';
+import { brandDrawing } from '../../scripts/lib/brand-drawing.mjs';
 import { isForLocalOrPreview } from '../../scripts/lib/build-switches.mjs';
 import { appOrigin } from '../../scripts/lib/local-settings.mjs';
 
@@ -49,6 +50,12 @@ const headersOfPages = (
 });
 
 export default defineConfig(({ command, mode }) => {
+  // The app carries the brand's logotype as its file is (apps/web/src/ui/logo.tsx). So the file is
+  // read whole here, before anything is built or served: one that holds more than a brand drawing,
+  // or that draws in white, stops the build with a message that names it. The preview is built and
+  // deployed without a test being run, and this is what keeps such a file from reaching it.
+  brandDrawing('Nucleate-Logotype-RGB-Positive.svg', 'black');
+
   // The Cloudflare environment the app is built for is read once, here, the way Cloudflare's plugin
   // reads it: from the process, or else from Vite's settings files for this mode. It is then handed
   // to the plugin through the process, which wins over any file. So the plugin and the build switch

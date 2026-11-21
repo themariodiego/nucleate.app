@@ -4,6 +4,14 @@
  * a phone held upright, where the product owner watches them. The headers they are served with are
  * the gallery function's (apps/gallery/_worker.js).
  */
+import { brandDrawing } from './brand-drawing.mjs';
+
+/**
+ * The logotype at the top of every page: the brand's vector file for light backgrounds, published
+ * as it is, as `logo.svg`. A page draws it as a picture, in which nothing of a file can run, and
+ * it is read whole here first: a file that holds more than a brand drawing is never published.
+ */
+export const logo = brandDrawing('Nucleate-Logotype-RGB-Positive.svg', 'black');
 
 /**
  * @typedef {object} Criterion one acceptance criterion of a story, in the product owner's words
@@ -50,7 +58,7 @@ const page = (title, body) => `<!doctype html>
   </head>
   <body>
     <main>
-      <a class="home" href="/"><img class="logo" src="/logo.png" alt="Nucleate" width="727" height="101" /></a>
+      <a class="home" href="/"><img class="logo" src="/logo.svg" alt="Nucleate" width="${logo.width}" height="${logo.height}" /></a>
 ${body}
     </main>
   </body>

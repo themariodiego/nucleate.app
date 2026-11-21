@@ -7,7 +7,14 @@ import { apiHeaders, notIndexed, pageHeaders } from '@nucleate/shared';
 import { passedOn } from '../scripts/lib/board-evidence.mjs';
 import { copyWithDemoBoard, demoCheckout } from '../scripts/lib/demo-board.mjs';
 import { readerUntil } from '../scripts/lib/failed-run.mjs';
-import { folderOf, indexPage, noVideoYet, storyPage, styles } from '../scripts/lib/gallery.mjs';
+import {
+  folderOf,
+  indexPage,
+  logo as galleryLogo,
+  noVideoYet,
+  storyPage,
+  styles,
+} from '../scripts/lib/gallery.mjs';
 import { readGitHub, withoutAccount } from '../scripts/lib/github.mjs';
 import { appOrigin } from '../scripts/lib/local-settings.mjs';
 import {
@@ -683,8 +690,8 @@ async function handOver(page: Page, pages: Map<string, string>) {
     const html = pages.get(pathname);
     if (html) return route.fulfill({ contentType: 'text/html', body: html });
     if (pathname === '/styles.css') return route.fulfill({ contentType: 'text/css', body: styles });
-    if (pathname === '/logo.png') {
-      return route.fulfill({ path: join(repository, 'brand/nucleate/nucleate-logo-black.png') });
+    if (pathname === '/logo.svg') {
+      return route.fulfill({ contentType: 'image/svg+xml', body: galleryLogo.file });
     }
     return route.fulfill({ status: 404 });
   });
@@ -704,7 +711,7 @@ async function expectTheGalleryToList(page: Page, at: string, stories: Shown[]) 
  * On a page of the gallery: the logo is a link to the first page, and a link is tapped. So its box
  * is at least 44 high and wide (docs/DESIGN.md, section 8), while the logotype and what follows it
  * stand where they stood: the logotype 32 high with its own height clear above it, and the page's
- * first words 48 under it.
+ * first words 48 under it. The picture is there: a box keeps its place without one.
  */
 async function expectTheLogoToBeTappable(page: Page) {
   const home = page.getByRole('link', { name: 'Nucleate' });
@@ -715,6 +722,10 @@ async function expectTheLogoToBeTappable(page: Page) {
     });
   const link = await box(home);
   const logo = await box(home.getByRole('img'));
+  const drawn = await home
+    .getByRole('img')
+    .evaluate((image: HTMLImageElement) => image.naturalWidth);
+  expect(drawn, 'the logotype’s picture has arrived').toBeGreaterThan(0);
   const next = await box(page.locator('main > :nth-child(2)'));
   const top = await page.evaluate(() => window.scrollY);
   expect(link.height, 'the height of the logo’s link').toBeGreaterThanOrEqual(44);

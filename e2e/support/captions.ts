@@ -10,6 +10,8 @@
  * The look is the brand's: black with white letters, in the brand's font stack. No screen of the app
  * is black from edge to edge, so a viewer never takes a card or a strip for the app.
  */
+import { brandDrawing } from '../../scripts/lib/brand-drawing.mjs';
+
 const type = 'font-family:Roobert,Arial,Helvetica,sans-serif;font-weight:400;';
 const blackWithWhite = 'background:#000;color:#fff;';
 const page = '<!doctype html><meta charset="utf-8">';
@@ -24,12 +26,18 @@ const escaped = (words: string) =>
  * The first picture of a film: the white logotype, the story the film belongs to, and the criterion
  * it proves. The logotype has its own height clear on every side, as the brand asks. The criterion
  * is in the larger display size, or the smaller when it is too long for that.
+ *
+ * The card is black, so it takes the brand's vector file for dark backgrounds itself, read whole
+ * and refused if it does not draw in white: a film cannot be cut with the black one. The card
+ * carries the file as it is and draws it as a picture, so it is sharp in a frame of any size and
+ * nothing in it can run.
  */
-export function titleCard(story: string, criterion: string, logotype: Buffer): string {
+export function titleCard(story: string, criterion: string): string {
+  const logotype = brandDrawing('Nucleate-Logotype-RGB-Negative.svg', 'white').file;
   const size = criterion.length > 150 ? 44 : 64;
   return (
     `${page}<body style="${type}${blackWithWhite}box-sizing:border-box;height:100vh;margin:0;padding:64px 96px;display:flex;flex-direction:column;justify-content:center;">` +
-    `<img alt="Nucleate" src="data:image/png;base64,${logotype.toString('base64')}" style="align-self:start;height:44px;">` +
+    `<img alt="Nucleate" src="data:image/svg+xml;base64,${Buffer.from(logotype).toString('base64')}" style="align-self:start;height:44px;">` +
     `<p style="margin:64px 0 16px;font-size:44px;line-height:1;">${escaped(story)}</p>` +
     `<h1 style="margin:0;font-size:${size}px;font-weight:400;line-height:1.1;letter-spacing:-0.02em;">${escaped(criterion)}</h1>`
   );

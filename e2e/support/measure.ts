@@ -104,6 +104,57 @@ export function intrudersWithin(element: Locator, clearance: number): Promise<st
   );
 }
 
+/**
+ * The drawing an image carries in its own address (`data:image/svg+xml`), as the text the browser
+ * draws it from. An image that is fetched, or that is a bitmap, carries none.
+ */
+export async function drawingCarriedBy(image: Locator): Promise<string> {
+  const address = (await image.getAttribute('src')) ?? '';
+  const [, base64, carried] = /^data:image\/svg\+xml(;base64)?,(.*)$/s.exec(address) ?? [];
+  if (carried === undefined) {
+    throw new Error(`The image carries no drawing. Its address begins: ${address.slice(0, 40)}`);
+  }
+  return base64 ? Buffer.from(carried, 'base64').toString() : decodeURIComponent(carried);
+}
+
+/**
+ * A drawing's size and the outline of its one path, with every run of space as one space: how a
+ * drawing is written between its numbers changes nothing of what it draws.
+ */
+export function shapeOf(drawing: string) {
+  const said = (word: string) =>
+    new RegExp(`\\s${word}=(["'])([^"']*)\\1`).exec(drawing)?.[2]?.replace(/\s+/g, ' ').trim();
+  return { viewBox: said('viewBox'), outline: said('d') };
+}
+
+/**
+ * The lightest and the darkest channel of an image's pixels, from 0 to 255, leaving out those that
+ * are see-through: 0 and 0 for a picture all in black, 255 and 255 for one all in white.
+ */
+export function inkOf(image: Locator): Promise<{ lightest: number; darkest: number }> {
+  return image.evaluate((picture: HTMLImageElement) => {
+    const canvas = document.createElement('canvas');
+    [canvas.width, canvas.height] = [picture.naturalWidth, picture.naturalHeight];
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('This browser has no 2D canvas.');
+    context.drawImage(picture, 0, 0);
+    const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+    const solid: number[] = [];
+    for (let at = 0; at < data.length; at += 4) {
+      if ((data[at + 3] ?? 0) >= 128)
+        solid.push(data[at] ?? 0, data[at + 1] ?? 0, data[at + 2] ?? 0);
+    }
+    if (solid.length === 0) throw new Error('The picture has no pixels.');
+    return solid.reduce(
+      ({ lightest, darkest }, channel) => ({
+        lightest: Math.max(lightest, channel),
+        darkest: Math.min(darkest, channel),
+      }),
+      { lightest: 0, darkest: 255 },
+    );
+  });
+}
+
 /** The colour behind an element: the fill of the nearest thing under it that has one. */
 export function backdropOf(element: Locator): Promise<number[]> {
   return element.evaluate((target) => {
