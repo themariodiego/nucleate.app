@@ -38,7 +38,7 @@ const noon = new Date('2026-11-21T12:00:00Z');
 const minutes = (count: number) => new Date(noon.getTime() + count * 60_000);
 
 beforeEach(async () => {
-  await env.DIRECTORY.exec('DELETE FROM tries; DELETE FROM demo_devices');
+  await env.DIRECTORY.exec('DELETE FROM demo_devices');
   await deploy();
 });
 afterEach(() => {
@@ -102,20 +102,15 @@ it('compares what was typed with the code in constant time, whatever its length'
   for (const [typed, held] of compared.mock.calls) expect(typed.byteLength).toBe(held.byteLength);
 });
 
-it('takes ten tries in ten minutes from everybody together, then not even the right code, and lets in a browser that has its proof all the while', async () => {
-  const time = vi.spyOn(clock, 'now').mockReturnValue(noon);
-  const proof = proofOf(await type(code));
-  for (let tried = 2; tried <= 10; tried++)
-    expect((await type('a guess')).status, `${tried}`).toBe(401);
+it('takes any number of tries, writes nothing to the directory for a wrong one, and always opens for the right code', async () => {
+  // Question Q44: no limit on tries. So nobody can keep anybody out, or spend the database's writes.
+  const written = [vi.spyOn(env.DIRECTORY, 'prepare'), vi.spyOn(env.DIRECTORY, 'batch')];
 
-  for (const typed of ['a guess', code]) {
-    const shut = await type(typed);
-    expect([shut.status, shut.headers.get('Set-Cookie')], typed).toEqual([429, null]);
+  for (let tried = 1; tried <= 30; tried++) {
+    expect((await type('k7mq-x2vd-9hpm')).status, `try ${tried}`).toBe(401);
   }
-  expect((await ask('/people', holding(proof))).status).toBe(200);
-  time.mockReturnValue(new Date(minutes(10).getTime() - 1));
-  expect((await type(code)).status).toBe(429);
-  time.mockReturnValue(minutes(10));
+  for (const write of written) expect(write).not.toHaveBeenCalled();
+
   expect((await type(code)).status).toBe(204);
 });
 
@@ -143,8 +138,17 @@ it('keeps of a proof neither what the browser sends nor the code', async () => {
   expect(devices).not.toContain(code);
 });
 
-it.each([undefined, '', 'k7mq-x2vd-9'])(
-  'opens for nobody where the code is %j: none, or one shorter than a deploy makes',
+it.each([
+  undefined,
+  '',
+  'k7mq-x2vd-9',
+  'k7mqx2vd9hpn',
+  'K7MQ-X2VD-9HPN',
+  'k7mq-x2vd-9hpl',
+  ' k7mq-x2vd-9hpn',
+  'a code made by hand',
+])(
+  'opens for nobody where the variable is %j: not a code of the form a deploy makes',
   async (DEMO_CODE) => {
     const running: Env = { ...preview, DEMO_CODE };
 
@@ -153,11 +157,27 @@ it.each([undefined, '', 'k7mq-x2vd-9'])(
   },
 );
 
+it('forgets what the connector kept when a deploy asks it to with the reset, and not otherwise', async () => {
+  // A deploy asks when it hands over a new code: the reset is the first thing the new version
+  // does, so nothing that was approved while the version before still answered outlives it.
+  const records = connectorRecords(env);
+  await records.put('grant:given-before-the-new-version-answered', '{}');
+  await deploy();
+  expect(await kept('connector_records')).toHaveLength(1);
+
+  const asked = await ask('/reset?connector=forget', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${env.SEED_TOKEN}` },
+  });
+  expect(asked.status).toBe(204);
+  expect(await kept('connector_records')).toEqual([]);
+});
+
 it('clears what the connector kept as the door closes: the migration that brings the door’s tables', async () => {
   // Answer A18. A registration made while anybody could go in is gone when this change arrives.
   const closing = env.DIRECTORY_MIGRATIONS.find(({ name }) => name.startsWith('0004_'));
   await connectorRecords(env).put('client:made-while-the-door-was-open', '{}');
-  await env.DIRECTORY.exec('DROP TABLE tries; DROP TABLE demo_devices');
+  await env.DIRECTORY.exec('DROP TABLE demo_devices');
 
   for (const query of closing?.queries ?? []) await env.DIRECTORY.prepare(query).run();
 

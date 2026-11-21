@@ -1,11 +1,12 @@
-import { and, eq, gt, lte, sql } from 'drizzle-orm';
+import { isDoorCode } from '@nucleate/shared';
+import { and, eq, gt, lte } from 'drizzle-orm';
 import type { Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { createMiddleware } from 'hono/factory';
 import { hashOf, newId } from '../auth/session';
 import { clock } from '../clock';
 import { openDirectory } from '../directory/directory';
-import { demoDevices, tries } from '../directory/schema';
+import { demoDevices } from '../directory/schema';
 
 interface Demo {
   Bindings: Env;
@@ -15,11 +16,11 @@ interface Demo {
 // door opens only for a browser that has typed the code once. A deploy hands the code over as the
 // variable `DEMO_CODE`, which the product owner reads in the Cloudflare dashboard and which is in
 // no file (scripts/deploy-preview.mjs). The right code is answered with a proof, kept in a cookie.
+//
+// Nothing limits tries (question Q44). The lock is the code: a deploy makes it of sixty random
+// bits, and the door takes no code of another form, so one that was made by hand opens nothing.
+// A wrong try costs a comparison and no write, and nobody can keep anybody else out by trying.
 
-/** A deploy makes a code of twelve letters and digits in three groups. Nothing shorter opens anything. */
-const shortestCode = 12;
-/** Everybody together may type a code ten times in ten minutes: a code is not found by trying. */
-const typing = { limit: 10, window: 10 * 60_000 };
 /** A browser keeps its proof for a year, through every deploy, and until the code changes. */
 const lifetime = 365 * 24 * 60 * 60_000;
 
@@ -34,8 +35,8 @@ const held = {
   sameSite: 'Strict',
 } as const;
 
-const codeOf = (env: Env) =>
-  env.DEMO_CODE !== undefined && env.DEMO_CODE.length >= shortestCode ? env.DEMO_CODE : undefined;
+/** The code the door has, where it is one of the form a deploy makes. Anything else is no code. */
+const codeOf = (env: Env) => (isDoorCode(env.DEMO_CODE) ? env.DEMO_CODE : undefined);
 
 /**
  * What the directory keeps of a proof: a hash of it and of the code together. So nothing a browser
@@ -54,34 +55,10 @@ async function same(typed: string, code: string): Promise<boolean> {
 }
 
 /**
- * Counts one more try at the code, and says whether it is one too many. One statement counts and
- * answers, so tries that arrive together are each counted. The count is everybody's: a stranger
- * who tries without end keeps the field shut for a browser that has no proof yet, and no other.
- */
-async function oneTooMany(env: Env): Promise<boolean> {
-  const now = clock.now().getTime();
-  const over = sql`${tries.since} <= ${now - typing.window}`;
-  const counted = await openDirectory(env)
-    .insert(tries)
-    .values({ what: 'demo-code', since: now, count: 1 })
-    .onConflictDoUpdate({
-      target: tries.what,
-      set: {
-        since: sql`CASE WHEN ${over} THEN ${now} ELSE ${tries.since} END`,
-        count: sql`CASE WHEN ${over} THEN 1 ELSE ${tries.count} + 1 END`,
-      },
-    })
-    .returning({ count: tries.count })
-    .get();
-  return counted.count > typing.limit;
-}
-
-/**
  * Takes what was typed into the demo page's field: 204 and a proof for the right code, 401 for a
- * wrong one and for none alike, and 429 for any, the right one too, once too many were tried.
+ * wrong one and for none alike. The directory is written to for the right code only.
  */
 export async function takeTheCode(c: Context<Demo>) {
-  if (await oneTooMany(c.env)) return c.body(null, 429);
   const sent: unknown = await c.req.json().catch(() => undefined);
   const code = codeOf(c.env);
   // Where no code is set the same work is done, and nothing opens.

@@ -172,6 +172,7 @@ const everyRoute = () => [
   new Request(address('/reset'), { method: 'POST', headers: seedToken }),
   new Request(address('/people')),
   new Request(address('/session/alpha.lead'), { method: 'POST', headers: ownPage }),
+  new Request(address('/code'), { method: 'POST', headers: ownPage }),
 ];
 const statuses = async (running: Env) =>
   Promise.all(everyRoute().map(async (request) => (await worker.fetch(request, running)).status));
@@ -186,7 +187,7 @@ function named(environment: string | undefined): Env {
 it.each(['production', 'staging', '', undefined])(
   'does not exist where the environment is %j',
   async (environment) => {
-    expect(await statuses(named(environment))).toEqual([404, 404, 404, 404, 404]);
+    expect(await statuses(named(environment))).toEqual([404, 404, 404, 404, 404, 404]);
   },
 );
 
@@ -195,7 +196,7 @@ it('resets on the preview, has no route there that reads, and names and signs in
   const CHAPTER = { jurisdiction: () => env.CHAPTER } as unknown as Env['CHAPTER'];
 
   // The door's code has tests of its own: door-code.test.ts.
-  expect(await statuses({ ...named('preview'), CHAPTER })).toEqual([404, 404, 204, 401, 401]);
+  expect(await statuses({ ...named('preview'), CHAPTER })).toEqual([404, 404, 204, 401, 401, 401]);
 });
 
 /**

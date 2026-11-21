@@ -8,7 +8,7 @@ import { startSession } from '../auth/session';
 import { chapterStore } from '../chapter/chapter-store';
 import { clock } from '../clock';
 import { openDirectory } from '../directory/directory';
-import { chapters, memberships, sessions, users } from '../directory/schema';
+import { chapters, connectorRecords, memberships, sessions, users } from '../directory/schema';
 import { servedIn } from '../environment';
 import { demoChapters } from './demo-data';
 import { takeTheCode, typedTheCode } from './door-code';
@@ -19,9 +19,13 @@ import { takeTheCode, typedTheCode } from './door-code';
  *
  * In the local app a demo person keeps their session too, so a test that is signed in while
  * another resets the data notices nothing. Anywhere else, which is the preview, a reset ends every
- * session: the demo door makes one for whoever asks, and none of them outlives a deploy.
+ * session: none outlives a deploy. What does is a browser's proof that it typed the door's code
+ * (door-code.ts), with which it goes in again.
+ *
+ * `forgetConnector` also ends everything the connector kept: registrations, approvals and tokens.
+ * A deploy asks for it when it hands the door a new code (question Q38, answer A18).
  */
-export async function resetDemoData(env: Env, now: Date): Promise<void> {
+export async function resetDemoData(env: Env, now: Date, forgetConnector = false): Promise<void> {
   const directory = openDirectory(env);
   const people = demoChapters.flatMap((chapter) =>
     chapter.people.map(({ userId, email }) => ({ userId, email, chapterId: chapter.id })),
@@ -34,6 +38,7 @@ export async function resetDemoData(env: Env, now: Date): Promise<void> {
     // people can point at rows that are deleted and written again on the way.
     directory.run(sql`PRAGMA defer_foreign_keys = on`),
     directory.delete(sessions).where(sessionsToEnd),
+    ...(forgetConnector ? [directory.delete(connectorRecords)] : []),
     directory.delete(memberships),
     directory.delete(users),
     directory.delete(chapters),
@@ -106,7 +111,7 @@ const withSeedToken = createMiddleware<Demo>(async (c, next) => {
 export const demo = new Hono<Demo>()
   .use(servedIn('local', 'preview'))
   .post('/reset', withSeedToken, async (c) => {
-    await resetDemoData(c.env, clock.now());
+    await resetDemoData(c.env, clock.now(), c.req.query('connector') === 'forget');
     return c.body(null, 204);
   })
   // Who the demo door opens for, from the demo data itself: no store is asked, and the directory

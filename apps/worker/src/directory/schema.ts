@@ -63,17 +63,6 @@ export const connectorRecords = sqliteTable(
 );
 
 /**
- * How often something that must not be guessed at was tried since a moment, by everybody together.
- * The demo door's code is the one thing counted so far (demo/door-code.ts).
- */
-export const tries = sqliteTable('tries', {
-  what: text().primaryKey(),
-  /** When the first try that is still counted was made, in milliseconds since 1970. */
-  since: integer().notNull(),
-  count: integer().notNull(),
-});
-
-/**
  * A browser that typed the demo door's code, on the preview. Only a hash is kept, of its proof and
  * the code together: the proof itself is in the browser's cookie alone, and a new code ends them all.
  */
