@@ -7,8 +7,8 @@ import {
 } from '@nucleate/shared';
 import { useEffect, useState } from 'react';
 
-/** Why the server did not give what was asked for: nobody is signed in (401), it is not there for this person (404), what was sent cannot be used (400), it was asked too often (429), or it could not be reached or failed. */
-export type Refusal = 'signed-out' | 'not-found' | 'unusable' | 'too-often' | 'failed';
+/** Why the server did not give what was asked for: nobody is signed in (401), it is not there for this person (404), what was sent cannot be used (400), or it could not be reached or failed. */
+export type Refusal = 'signed-out' | 'not-found' | 'unusable' | 'failed';
 
 class Refused extends Error {
   constructor(readonly refusal: Refusal) {
@@ -32,7 +32,6 @@ export async function ask(path: string, method = 'GET', body?: unknown): Promise
     400: 'unusable',
     401: 'signed-out',
     404: 'not-found',
-    429: 'too-often',
   };
   throw new Refused(refusals[response?.status ?? 0] ?? 'failed');
 }

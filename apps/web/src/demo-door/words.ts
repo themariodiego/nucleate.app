@@ -14,11 +14,13 @@ export const words = {
   shut: 'This is a preview, closed to visitors. Enter its code once, and this device stays open.',
   code: {
     label: 'Code',
-    hint: 'It is kept in the Cloudflare dashboard.',
+    // What a code looks like, and where the one person who has it finds it. Two lines at most on
+    // the narrowest phone, like every sentence that can take its place: the field keeps that room.
+    hint: 'Three groups of four, as in the Cloudflare dashboard.',
     open: 'Open the preview',
     none: 'Enter the code first.',
     wrong: 'That is not the code. Check it and try again.',
-    tooMany: 'Too many tries. Wait ten minutes, then try again.',
+    changed: 'The code has changed. Enter the new one.',
   },
   // Why a press did not sign anyone in, and what to do: each in words that fit it. They are said
   // in a toast, which is one line and cuts what does not fit: on a phone 320 wide that line holds

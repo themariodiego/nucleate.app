@@ -484,7 +484,17 @@ test(
     const [people, code] = ['**/api/demo/people', '**/api/demo/code'];
     const field = page.getByRole('textbox', { name: 'Code' });
     const open = page.getByRole('button', { name: 'Open the preview' });
+    /** What is wrong with a try, as it is said aloud: an alert is read out when it is drawn. */
+    const said = page.getByRole('alert');
+    const card = page.getByRole('main').locator('> :last-child');
+    const notTheCode = 'That is not the code. Check it and try again.';
     const sent: unknown[] = [];
+    /** An answer that is held back until it is told to arrive. */
+    const held = () => {
+      const answer: { arrives?: () => void } = {};
+      const until = new Promise<void>((resolve) => (answer.arrives = resolve));
+      return { until, arrive: () => answer.arrives?.() };
+    };
     /** From now on a typed code is noted and answered with this status, once `until` is over. */
     const answerWith = (status: number, until?: Promise<unknown>) =>
       page.route(code, async (route) => {
@@ -492,44 +502,82 @@ test(
         await until;
         await route.fulfill({ status });
       });
-    await page.route(people, (route) => route.fulfill({ status: 401 }));
+    /** How far down the button stands. The line above it changes with every state, and it must not move. */
+    const buttonAt = async () => Math.round((await open.boundingBox())?.y ?? Number.NaN);
+    const firstAnswer = held();
+    await page.route(people, async (route) => {
+      await firstAnswer.until;
+      await route.fulfill({ status: 401 });
+    });
     await answerWith(401);
 
-    await test.step('No code yet: it names nobody and asks for the code', async () => {
+    await test.step('Before it knows who asks: the logo and an empty card', async () => {
       await page.goto('/demo');
+      await expect(page.getByRole('main')).toHaveAttribute('aria-busy', 'true');
+      // Not the people's page in grey, which a browser without the code never gets.
+      await expect(page.getByText('Choose who to be.')).toHaveCount(0);
+      const waiting = await card.boundingBox();
+      firstAnswer.arrive();
       await expect(field).toBeVisible();
+      // The card had the form's size already: nothing moved when the form came.
+      expect(await card.boundingBox()).toEqual(waiting);
+    });
+
+    await test.step('No code yet: it names nobody and asks for the code', async () => {
       await expect(page.getByRole('main').getByRole('button')).toHaveCount(1);
       await expect(page.getByRole('link', { name: 'Back to sign-in' })).toHaveAttribute(
         'href',
         '/',
       );
+      // What a code looks like and where it is kept, and a key on a phone that says it sends.
+      await expect(field).toHaveAccessibleDescription(
+        'Three groups of four, as in the Cloudflare dashboard.',
+      );
+      await expect(field).toHaveAttribute('enterkeyhint', 'go');
       await expectNoAccessibilityViolations(page);
     });
+    const atRest = await buttonAt();
 
     await test.step('Nothing typed: it says so, and sends nothing', async () => {
       await open.click();
-      await expect(field).toHaveAccessibleDescription('Enter the code first.');
+      await expect(said).toHaveText('Enter the code first.');
+      await expect(field).toBeFocused();
       expect(sent).toEqual([]);
     });
 
     const refusals = [
-      [401, 'A wrong code', 'That is not the code. Check it and try again.'],
       [500, 'The server fails', 'The server failed. Try again.'],
       [0, 'Offline', 'Offline. Connect, then try again.'],
-      [429, 'Too many tries', 'Too many tries. Wait ten minutes, then try again.'],
+      [401, 'A wrong code', notTheCode],
     ] as const;
-    for (const [status, what, sentence] of refusals) {
+    for (const [at, [status, what, sentence]] of refusals.entries()) {
       await test.step(`${what}: it says what to do, on the field`, async () => {
         await (status ? answerWith(status) : context.setOffline(true));
         await field.fill('k7mq-x2vd-9hpm');
-        await field.press('Enter');
-        // In red under the field, read out with it, and the keyboard is back on the field.
+        // Sent by Enter, which is the Go key of a phone's keyboard, and by the button, in turn.
+        await (at % 2 ? open.click() : field.press('Enter'));
+        // Said aloud whichever way it was sent; in red under the field and read out with it; and
+        // the keyboard is on the field for the next try.
+        await expect(said).toHaveText(sentence);
         await expect(field).toHaveAccessibleDescription(sentence);
         await expect(field).toHaveAttribute('aria-invalid', 'true');
         await expect(field).toBeFocused();
+        expect(await buttonAt()).toBe(atRest);
         await context.setOffline(false);
       });
     }
+
+    await test.step('The same wrong code again: it is said again', async () => {
+      const again = held();
+      await answerWith(401, again.until);
+      await field.press('Enter');
+      // While a try is on its way nothing is said of the try before, so the sentence is drawn
+      // anew when the answer comes, and is read out a second time.
+      await expect(said).toHaveCount(0);
+      again.arrive();
+      await expect(said).toHaveText(notTheCode);
+      await expect(field).toBeFocused();
+    });
 
     await test.step('On the narrowest phone, 320 wide, all of it is in the window', async () => {
       // With the longest of the sentences under the field.
@@ -539,23 +587,30 @@ test(
     });
 
     await test.step('The right code, sent once: the people of the demo data', async () => {
-      const answer: { arrives?: () => void } = {};
-      await answerWith(204, new Promise<void>((resolve) => (answer.arrives = resolve)));
+      const narrow = await buttonAt();
+      const taken = held();
+      await answerWith(204, taken.until);
       // From here the app on this machine answers, as the preview does for a browser with a proof.
       await page.unroute(people);
       sent.length = 0;
-      await field.fill(' k7mq-x2vd-9hpn ');
+      // Typed as a phone may leave it: a capital, and a space where a hyphen belongs.
+      await field.fill(' K7mq-x2vd 9hpn ');
       await open.click();
       await expect(open).toHaveAttribute('aria-busy', 'true');
-      // What was wrong with the try before is not said of this one.
-      await expect(field).toHaveAccessibleDescription('It is kept in the Cloudflare dashboard.');
+      // What was wrong with the try before is not said of this one, and the button has not moved.
+      await expect(field).toHaveAccessibleDescription(
+        'Three groups of four, as in the Cloudflare dashboard.',
+      );
+      expect(await buttonAt()).toBe(narrow);
       // A press and Enter while the code is on its way send nothing more. The press is forced:
       // Playwright would wait for a busy button, and a person need not.
       await open.click({ force: true });
       await field.press('Enter');
-      answer.arrives?.();
+      taken.arrive();
       await expect(page.getByRole('heading', { name: 'Alpha' })).toBeVisible();
       expect(sent).toEqual(['k7mq-x2vd-9hpn']);
+      // The keyboard is on the new screen's heading, not on nothing.
+      await expect(page.getByRole('heading', { name: 'Try it with demo data' })).toBeFocused();
       await expect(page.getByRole('link', { name: 'Back to sign-in' })).toBeVisible();
       expect(await misfits(page)).toEqual([]);
     });
@@ -565,7 +620,9 @@ test(
         await page.route(address, (route) => route.fulfill({ status: 401 }));
       }
       await page.getByRole('button', { name: 'Asta Example, lead' }).click();
-      await expect(field).toBeVisible();
+      // It says why, where a wrong try is said, and the keyboard is in the field.
+      await expect(said).toHaveText('The code has changed. Enter the new one.');
+      await expect(field).toBeFocused();
       // And no toast says that something failed: nothing did.
       await expect(page.getByRole('status')).toBeEmpty();
     });
