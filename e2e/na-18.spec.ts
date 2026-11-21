@@ -1225,7 +1225,8 @@ test('The app has an icon of its own, the brand’s symbol on a white disc: wher
   await page.goto('/');
   await expect(page.getByRole('img', { name: 'Nucleate' })).toBeVisible();
 
-  await test.step('The page links the icon as a drawing, and as a file of small pictures for a browser that takes no drawing', async () => {
+  // One line: the sign-in screen is behind this, and a caption of two lines would cut its logotype.
+  await test.step('The page links the icon, as a drawing and as small pictures', async () => {
     const linked = await page.locator('link[rel="icon"]').evaluateAll((links) =>
       links.map((link) => ({
         at: (link as HTMLLinkElement).href,

@@ -260,7 +260,13 @@ async function expectTheDoorShutToOthers(page: Page, app: string) {
     door,
   );
   expect(answer).toBe(404);
-  await caption(page, `POST ${door} from the app’s own page: ${answer}, nobody by that name`);
+  // Along the bottom: it takes three lines of the frame, which at the top would cut the logotype
+  // of the home screen.
+  await caption(
+    page,
+    `POST ${door} from the app’s own page: ${answer}, nobody by that name`,
+    'bottom',
+  );
 }
 
 test('AC1: the epic’s pull request links to a preview of the app that holds demo data only', async ({
@@ -305,7 +311,8 @@ test('AC1: the epic’s pull request links to a preview of the app that holds de
   const refused = await refusalsOn(page);
   await outsideInTurn(page, [
     [
-      'The preview answers at its address: the sign-in screen with the Nucleate logo',
+      // One line: the logotype is what this shows, and a caption of two lines would cut it.
+      'The preview answers: the sign-in screen, with the logo',
       async () => {
         await expectThePreviewToAnswer(request);
         await page.goto(preview);

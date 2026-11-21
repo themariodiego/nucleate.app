@@ -905,9 +905,11 @@ test('The sign-in screen is built from the same components and answers a press w
       const answer = page.getByRole('status').getByText('Nothing was sent.');
       await expect(answer).toBeVisible();
       await expect(answer).toBeInViewport({ ratio: 1 });
+      // Along the top, in one line: the toast is at the bottom, and in the window on its side a
+      // caption of two lines would cut the logotype.
       await caption(
         page,
-        `${width} by ${height}: the answer to a press is a toast, inside the window.`,
+        `${width} by ${height}: the answer is a toast, inside the window.`,
         'top',
       );
 
@@ -1265,7 +1267,9 @@ test.describe('The toast and the keyboard', () => {
     };
     for (const { width, height } of sizes) {
       for (const press of ['a click', 'Enter on the button', 'Enter in the field'] as const) {
-        await test.step(`${width} by ${height}, ${press}`, async () => {
+        // Two lines of caption: in the smallest window the toast is at the bottom and the logotype
+        // at the top, and a strip of one line would cut the logotype where two cover it whole.
+        await test.step(`${width} by ${height}, ${press}: the toast stands clear of what raised it`, async () => {
           await page.setViewportSize({ width, height });
           await openWithClockStopped(page, '/');
           const button = page.getByRole('button', { name: 'Email me a sign-in link' });

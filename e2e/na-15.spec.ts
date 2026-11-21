@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
+import { stripVTControlCharacters } from 'node:util';
 import { expect, type Page, type Route } from '@playwright/test';
 import { brandDrawing } from '../scripts/lib/brand-drawing.mjs';
 import { appOrigin } from '../scripts/lib/local-settings.mjs';
@@ -311,6 +312,8 @@ test('While the app asks who is signed in, it shows the logo, and nothing moves 
   const waiting = page.locator('main[aria-busy="true"]');
   const signIn = page.getByRole('heading', { name: 'Sign in to your chapter' });
 
+  // Every caption that lies over the sign-in screen in a window of the frame's size is one line:
+  // a caption of two lines would cut its logotype.
   await test.step('At 360, 390, 768 and 1440 pixels wide, the sign-in screen stands where the logo and the empty card stood', async () => {
     for (const window of windows) {
       await page.setViewportSize(window);
@@ -328,7 +331,7 @@ test('While the app asks who is signed in, it shows the logo, and nothing moves 
   });
 
   const answers =
-    await test.step('While it is not known who is signed in: the logo, and a card with nothing in it yet', async () => {
+    await test.step('Not yet known who is signed in: the logo and an empty card', async () => {
       await page.setViewportSize(frame);
       const held = await holdBack(page, session);
       await page.goto('/');
@@ -347,12 +350,13 @@ test('While the app asks who is signed in, it shows the logo, and nothing moves 
     await expect(page.getByLabel('Email')).toBeEditable();
   });
 
-  await test.step('The empty card has no field to reach: Enter in the field, once it is there, is answered', async () => {
+  await test.step('Enter in the field, once it is there, is answered', async () => {
     const held = await holdBack(page, session);
     await page.goto('/');
     await expect(waiting).toBeVisible();
-    // Reaching for the field waits until there is one. A field that is there unseen would take
-    // the keyboard to nowhere, and the press after it would be lost (story 1.2's short window).
+    // The empty card has no field to reach. Reaching for the field waits until there is one. A
+    // field that is there unseen would take the keyboard to nowhere, and the press after it would
+    // be lost (story 1.2's short window).
     const reached = page.getByLabel('Email').focus();
     await held.answer();
     await reached;
@@ -499,6 +503,63 @@ test('A recording films a page that was between two documents when filming start
   expect(tests.map(({ title, project, status }) => ({ title, project, status }))).toEqual([
     { title: setOff, project: 'evidence', status: 'passed' },
   ]);
+});
+
+// The two tests under this are filmed by the one after them, and by no other run (`inner`). The
+// first must fail: its caption takes two lines of the frame, and the logotype of the sign-in screen
+// stands where the second line ends.
+const twoLines = 'Signed out, in a window as large as the frame, under a caption of two lines';
+const cutsTheLogotype = 'A caption of two lines along the top, over the sign-in screen';
+test(cutsTheLogotype, inner, async ({ page }) => {
+  await test.step(twoLines, async () => {
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Sign in to your chapter' })).toBeVisible();
+  });
+});
+const sparesTheLogotype = 'The same caption along the bottom, under the sign-in screen';
+test(sparesTheLogotype, inner, async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Sign in to your chapter' })).toBeVisible();
+  await caption(page, twoLines, 'bottom');
+});
+
+test('A recording stops at a caption that cuts the logotype, and takes the same words along the bottom', async ({
+  page,
+}, testInfo) => {
+  await openEvidencePage(page, 'A caption and the Nucleate logotype');
+
+  const [stopped, spared] =
+    await test.step('pnpm e2e:evidence films the sign-in screen twice, under the same two lines of caption', async () => {
+      const which = ['e2e/na-15.spec.ts', '--grep', `${cutsTheLogotype}|${sparesTheLogotype}`];
+      const output = testInfo.outputPath('logotype');
+      const tests = await runTests(page, 'e2e:evidence', output, which, 1);
+      expect(tests.map(({ title, status }) => ({ title, status }))).toEqual([
+        { title: cutsTheLogotype, status: 'failed' },
+        { title: sparesTheLogotype, status: 'passed' },
+      ]);
+      return tests;
+    });
+
+  await test.step('Along the top the caption would cut the logotype: that recording fails, and says what to do', async () => {
+    const said = stripVTControlCharacters(stopped?.error?.message ?? '');
+    expect(said).toContain(
+      'The caption cuts the Nucleate logotype: its strip takes rows 0 to 121 of the frame. ' +
+        'Say it in fewer words, or lay it along the bottom.',
+    );
+    await show(page, `“${cutsTheLogotype}” failed with`, said.split('\n', 1)[0] ?? '');
+  });
+
+  await test.step('Along the bottom the logotype is whole: read from the video, nothing lies along its top but the title card', async () => {
+    const video = spared?.attachments.find(({ name }) => name === 'video')?.path;
+    if (!video) throw new Error('The recording that passed saved no video.');
+    expect((await scenesOf(video)).map(({ shows }) => shows)).toEqual(['title card']);
+    const below = await scenesOf(video, 'bottom');
+    expect(below.map(({ shows }) => shows)).toEqual(['title card', 'caption']);
+    const [, strip] = below;
+    expect(strip?.seconds, 'Seconds the caption stays along the bottom').toBeGreaterThanOrEqual(3);
+    const from = (strip?.from ?? 0) + 1;
+    await showPicture(page, `${from} seconds in: “${twoLines}”`, await frameOf(video, from));
+  });
 });
 
 // The three tests under this are filmed by the one after them, which reads their videos, and are

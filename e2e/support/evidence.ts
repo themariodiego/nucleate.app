@@ -11,7 +11,7 @@ import {
 } from '@playwright/test';
 import { signInAs } from '../../scripts/lib/demo-sign-in.mjs';
 import { readingTime, type Edge } from './captions';
-import { Film } from './film';
+import { cuts, Film, rowsInFrame } from './film';
 
 /**
  * Whether a test is being recorded: it runs in the `evidence` project, where each page is filmed.
@@ -39,6 +39,42 @@ let films = new Map<Page, Promise<Film>>();
 const rested = new WeakMap<Film, { picture: Buffer; said: number }>();
 
 /**
+ * A caption never cuts the Nucleate logotype: a strip that covers a part of it leaves a logotype
+ * drawn wrong, in a video that somebody judges a story by. So where a film rests, the strip is
+ * held against every logotype its page shows: the app's own, the gallery's, a title card's. Both
+ * are measured in the frame, which is where the strip lies. A logotype that is under the strip
+ * whole is not shown at all, as anything else under a strip, and that is no fault.
+ *
+ * A test that fails here says its caption in fewer words, which makes the strip a line shorter,
+ * or lays it along the bottom of the frame (the edge that `caption` takes).
+ */
+async function expectNoCaptionCutsTheLogotype(page: Page, film: Film): Promise<void> {
+  const window = page.viewportSize();
+  if (!window) return;
+  const logotypes = await page
+    .getByRole('img', { name: 'Nucleate', exact: true })
+    .evaluateAll((pictures) =>
+      pictures.map((picture) => {
+        const { top, bottom } = picture.getBoundingClientRect();
+        return { top, bottom };
+      }),
+    );
+  const shown = logotypes
+    .map((logotype) => rowsInFrame(window, logotype))
+    .filter((rows) => rows !== undefined);
+  if (shown.length === 0) return;
+  const strip = await film.strip(base.info().title);
+  expect(
+    shown
+      .filter((logotype) => cuts(strip, logotype))
+      .map(({ top, bottom }) => ({ top: Math.round(top), bottom: Math.round(bottom) })),
+    `The caption cuts the Nucleate logotype: its strip takes rows ${Math.round(strip.top)} to ` +
+      `${Math.round(strip.bottom)} of the frame. Say it in fewer words, or lay it along the bottom. ` +
+      'The rows of the logotype',
+  ).toEqual([]);
+}
+
+/**
  * In the recording, rests on what was just shown for `pause` milliseconds.
  *
  * Waiting alone does not do that. The browser hands over a picture for each change it draws, and
@@ -52,6 +88,7 @@ const rested = new WeakMap<Film, { picture: Buffer; said: number }>();
 async function rest(page: Page, pause: number): Promise<void> {
   const film = await films.get(page);
   if (!film || page.isClosed()) return;
+  await expectNoCaptionCutsTheLogotype(page, film);
   const redraw = () => page.screenshot({ caret: 'initial' }); // changes nothing on the page
   await redraw();
   const drawn = Date.now(); // everything shown before this call is on screen by now

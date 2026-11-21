@@ -23,6 +23,33 @@ const fitted =
   `scale=${frame.width}:${frame.height}:force_original_aspect_ratio=decrease:flags=lanczos:eval=frame,` +
   `pad=${frame.width}:${frame.height}:(ow-iw)/2:(oh-ih)/2:${stage.replace('#', '0x')}:eval=frame`;
 
+/** Rows of the frame, counted in pixels from its top: from `top` down to `bottom`. */
+export interface Rows {
+  top: number;
+  bottom: number;
+}
+
+/**
+ * The rows of the frame that a part of a window takes once the window is fitted to the frame, as
+ * `fitted` fits it. The part is given as the browser measures it, from the window's top. Nothing
+ * for a part that is scrolled out of the window.
+ */
+export function rowsInFrame(
+  window: { width: number; height: number },
+  part: Rows,
+): Rows | undefined {
+  const fits = Math.min(frame.width / window.width, frame.height / window.height);
+  const above = (frame.height - window.height * fits) / 2;
+  const [top, bottom] = [Math.max(0, part.top), Math.min(window.height, part.bottom)];
+  return bottom > top ? { top: above + top * fits, bottom: above + bottom * fits } : undefined;
+}
+
+/** Whether a strip covers a part of something and leaves the rest of it to be seen. */
+export const cuts = (strip: Rows, thing: Rows) =>
+  thing.top < strip.bottom &&
+  thing.bottom > strip.top &&
+  !(thing.top >= strip.top && thing.bottom <= strip.bottom);
+
 /** H.264 in the form older iPhones play, with the index first so that a phone starts playing at once. */
 const forPhones = [
   ...['-c:v', 'libx264', '-profile:v', 'main', '-preset', 'veryfast', '-crf', '18'],
@@ -58,6 +85,8 @@ export class Film {
   #newest: { tick: number; data: Buffer } | undefined;
   /** Whether a picture came smaller than the window it shows, and so would be blurred in the frame. */
   #blurred = false;
+  /** The rows the strip of a caption takes, by how many captions there had been when it was measured. */
+  #strip: { said: number; rows: Rows } | undefined;
 
   private constructor(page: Page, folder: string) {
     this.#page = page;
@@ -156,6 +185,23 @@ export class Film {
   }
 
   /**
+   * The rows of the frame that the caption strip lies over now, as the film will be cut. Before
+   * anything was said the caption is the criterion, `unsaid`, as in a film with no words of its own.
+   */
+  async strip(unsaid: string): Promise<Rows> {
+    if (this.#strip?.said === this.said) return this.#strip.rows;
+    const { words, edge } = this.#cues.at(-1) ?? { words: unsaid, edge: 'top' as const };
+    const easel = await this.#browser().newPage({ viewport: frame });
+    await easel.setContent(captionStrip(words, edge));
+    const box = await easel.locator('p').boundingBox();
+    await easel.context().close();
+    if (!box) throw new Error('The browser drew no strip for this caption.');
+    const rows = { top: box.y, bottom: box.y + box.height };
+    this.#strip = { said: this.said, rows };
+    return rows;
+  }
+
+  /**
    * Ends the filming and cuts the film: `<output>.webm`, and `<output>.mp4` for phones. It opens on
    * a title card that stays for its reading time. A film in which nothing was said has the
    * criterion as its caption, so that no video is without words. Answers with the WebM, or with
@@ -234,16 +280,21 @@ export class Film {
    * its own.
    */
   async #easel() {
-    const browser = this.#page.context().browser();
-    if (!browser)
-      throw new Error('A film is cut in the browser the test ran in, and that browser is gone.');
-    const easel = await browser.newPage({ viewport: frame });
+    const easel = await this.#browser().newPage({ viewport: frame });
     const still = async (name: string, html: string) => {
       await easel.setContent(html);
       await easel.screenshot({ path: join(this.#folder, `${name}.png`), omitBackground: true });
       return `${name}.png`;
     };
     return Object.assign(still, { done: () => easel.context().close() });
+  }
+
+  /** The browser the test runs in, which also draws what a film adds: on pages of its own, never on the test's. */
+  #browser() {
+    const browser = this.#page.context().browser();
+    if (!browser)
+      throw new Error('A film is cut in the browser the test ran in, and that browser is gone.');
+    return browser;
   }
 }
 
