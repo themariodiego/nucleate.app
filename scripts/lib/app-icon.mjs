@@ -2,161 +2,109 @@
 //
 // The product owner chose its look on 21 November 2026: the mirror of nucleate.org's icon, which
 // is the brand's symbol in white on a black disc. Ours is the symbol in black on a white disc as
-// wide as the icon, with nothing drawn outside the disc, and the symbol centred at about three
-// quarters of the disc's width, as theirs is.
+// wide as the icon, with nothing drawn outside the disc, and the symbol in its middle at about
+// 74% of the disc's width, as theirs is.
 //
-// The brand kit has no file of the symbol alone yet, so the symbol is cut from the logotype's
-// file: everything drawn left of the gap before the word, and nothing else. It is not redrawn,
-// recoloured or stretched. The icon is drawn once, large, with each pixel of the symbol as a whole
-// block and the symbol centred to the pixel. Each size is then the plain average of the whole
-// blocks its pixels cover, so nothing here depends on how a library scales a picture. ffmpeg,
-// which the project has for its videos, only reads and writes the image files.
-import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+// The symbol is the brand's vector file, and its outline is taken from that file as it is: moved
+// into the middle of the disc, never redrawn, scaled or given a colour. The icon is first of all
+// a drawing, `icon.svg`, which a browser that takes one draws at any size. For everything that
+// takes no drawing, the project's own browser draws it into bitmaps: a file of small pictures at
+// the address browsers ask for unasked, and a large one for a client of the connector, which the
+// protocol only requires to draw PNG.
+import { readFileSync, writeFileSync } from 'node:fs';
+import { chromium } from '@playwright/test';
 
-/** The brand's logotype, black, with the symbol at its left. Read, never written. */
-export const logotype = new URL('../../brand/nucleate/nucleate-logo-black.png', import.meta.url);
+/** The brand's symbol: one outline, in the file's own black. Read, never written. */
+export const symbolFile = new URL(
+  '../../brand/nucleate/Nucleate-Symbol-RGB-Positive.svg',
+  import.meta.url,
+);
 /** Where the web app keeps what it serves beside its page, at fixed addresses. */
 export const served = new URL('../../apps/web/public/', import.meta.url);
 
-/** The files of the icon and the sizes each holds, in pixels: one for a page or a client to draw, one where browsers ask unasked. */
-export const files = { 'icon.png': [192], 'favicon.ico': [16, 32, 48] };
+/** The sizes of the icon's bitmaps, in pixels: the one of `icon.png`, and those `favicon.ico` holds. */
+export const sizes = { png: 512, ico: [16, 32, 48] };
 
-/** The side of the large drawing, in pixels: a whole multiple of every size. */
-export const canvas = 2304;
-/** How much of the disc's width the symbol may take. */
-const share = 3 / 4;
+/** How much of the disc's width the symbol's file takes. */
+const share = 0.74;
 
 /**
- * @typedef {{ width: number, height: number, rgba: Buffer }} Picture four bytes a pixel, row by row
- * @typedef {{ width: number, height: number, ink: Uint8Array }} Symbol how much of each pixel is drawn, 0 to 255
+ * The icon as a drawing: the symbol of a file like the brand's, in the middle of a white disc.
+ * A file with more than one outline, or with an outline that has a colour of its own, is not the
+ * one this is for: taking its outline alone would change what the brand drew.
+ * @param {string} symbol the brand's file, as text
  */
-
-/** @param {string[]} args @param {Buffer} [input] @returns {Buffer} what ffmpeg wrote to its output */
-function ffmpeg(args, input) {
-  const ran = spawnSync('ffmpeg', ['-v', 'error', ...args], { input, maxBuffer: 2 ** 28 });
-  if (ran.status !== 0) throw new Error(`ffmpeg failed: ${String(ran.error ?? ran.stderr)}`);
-  return ran.stdout;
-}
-
-/**
- * The pixels of an image file, or of one of the images an icon file holds.
- * @param {string | URL} file @param {number} [index] which image of the file, from 0 @returns {Picture}
- */
-export function pictureIn(file, index = 0) {
-  const path = file instanceof URL ? fileURLToPath(file) : file;
-  // PAM: a few lines that say the size, then the pixels as they are.
-  const pam = ffmpeg([
-    ...['-i', path, '-map', `0:v:${String(index)}`, '-frames:v', '1'],
-    ...['-c:v', 'pam', '-pix_fmt', 'rgba', '-f', 'image2pipe', '-'],
-  ]);
-  const end = pam.indexOf('ENDHDR\n') + 'ENDHDR\n'.length;
-  const said = pam.toString('latin1', 0, end);
-  const [width, height] = ['WIDTH', 'HEIGHT'].map((name) =>
-    Number(new RegExp(`^${name} (\\d+)$`, 'm').exec(said)?.[1]),
-  );
-  if (!width || !height) throw new Error(`${path} could not be read as a picture.`);
-  return { width, height, rgba: pam.subarray(end) };
-}
-
-/**
- * The symbol in the logotype: what is drawn left of the first column in which nothing is, from the
- * first row to the last. A logotype that is not drawn in black alone is not the one this is for.
- * @param {Picture} logo @returns {Symbol}
- */
-export function symbolIn({ width: across, height, rgba }) {
-  const drawnAt = (/** @type {number} */ x, /** @type {number} */ y) =>
-    rgba[(y * across + x) * 4 + 3] ?? 0;
-  const rows = Array.from({ length: height }, (_, y) => y);
-  let width = 0;
-  while (width < across && rows.some((y) => drawnAt(width, y) > 0)) width += 1;
-  const ink = new Uint8Array(width * height);
-  for (const y of rows) {
-    for (let x = 0; x < width; x += 1) {
-      const at = (y * across + x) * 4;
-      if (drawnAt(x, y) > 0 && rgba.readUIntBE(at, 3) !== 0) {
-        throw new Error('The logotype is not black: this cuts the symbol from the black file.');
-      }
-      ink[y * width + x] = drawnAt(x, y);
-    }
+export function iconFrom(symbol) {
+  const [, width, height] = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(symbol) ?? [];
+  if (!width || !height) throw new Error('The symbol’s file does not say how large it is.');
+  const outlines = symbol.match(/<path\b[^>]*>/g) ?? [];
+  const [outline = ''] = outlines;
+  if (outlines.length !== 1 || !/^<path d="[^"]+"\/>$/.test(outline)) {
+    throw new Error('The symbol’s file is not one outline with no colour of its own.');
   }
-  if (width === 0 || width === across) throw new Error('No symbol stands apart in the logotype.');
-  return { width, height, ink };
+  // An even side, so that the disc's middle is a whole number.
+  const side = 2 * Math.round(Number(width) / share / 2);
+  const [across, down] = [(side - Number(width)) / 2, (side - Number(height)) / 2];
+  const half = String(side / 2);
+  return [
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${String(side)} ${String(side)}">`,
+    `<circle cx="${half}" cy="${half}" r="${half}" fill="#FFFFFF"/>`,
+    `<g transform="translate(${String(across)} ${String(down)})">${outline}</g>`,
+    '</svg>\n',
+  ].join('\n');
 }
 
 /**
- * The icon at one size: the symbol in black, centred on a white disc as wide as the icon.
- * @param {Symbol} symbol @param {number} size the icon's side in pixels, which divides `canvas`
- * @returns {Buffer} its pixels, four bytes each
+ * An icon file (`.ico`) that holds a PNG for each size: a list of what it holds, then the
+ * pictures as they are.
+ * @param {{ size: number, png: Buffer }[]} pictures each no larger than 255 pixels
  */
-export function drawn(symbol, size) {
-  // On the large drawing each pixel of the symbol is a block of `block` by `block`. An even block
-  // on an even canvas leaves the same whole number of pixels on either side of the symbol.
-  const block = 2 * Math.floor((canvas * share) / symbol.width / 2);
-  const left = (canvas - block * symbol.width) / 2;
-  const top = (canvas - block * symbol.height) / 2;
-  const radius = canvas / 2;
-  /** How dark the large drawing is at a pixel of the disc: the symbol's ink there, on white. */
-  const inkAt = (/** @type {number} */ x, /** @type {number} */ y) => {
-    const [column, row] = [Math.floor((x - left) / block), Math.floor((y - top) / block)];
-    const inside = column >= 0 && column < symbol.width && row >= 0 && row < symbol.height;
-    return inside ? (symbol.ink[row * symbol.width + column] ?? 0) : 0;
-  };
-
-  const each = canvas / size;
-  const pixels = Buffer.alloc(size * size * 4);
-  for (let y = 0; y < size; y += 1) {
-    for (let x = 0; x < size; x += 1) {
-      // The pixels of the large drawing under this one: how many are of the disc, and their ink.
-      let [ofTheDisc, ink] = [0, 0];
-      for (let largeY = y * each; largeY < (y + 1) * each; largeY += 1) {
-        for (let largeX = x * each; largeX < (x + 1) * each; largeX += 1) {
-          if (Math.hypot(largeX + 0.5 - radius, largeY + 0.5 - radius) > radius) continue;
-          ofTheDisc += 1;
-          ink += inkAt(largeX, largeY);
-        }
-      }
-      // Outside the disc nothing is drawn, and what is not drawn is kept white: a picture that is
-      // made smaller again never gets a dark edge from it.
-      const grey = ofTheDisc === 0 ? 255 : 255 - Math.round(ink / ofTheDisc);
-      pixels.fill(grey, (y * size + x) * 4, (y * size + x) * 4 + 3);
-      pixels[(y * size + x) * 4 + 3] = Math.round((255 * ofTheDisc) / each ** 2);
-    }
-  }
-  return pixels;
+export function icoOf(pictures) {
+  const list = Buffer.alloc(6 + 16 * pictures.length);
+  list.writeUInt16LE(1, 2); // an icon, not a cursor
+  list.writeUInt16LE(pictures.length, 4);
+  let from = list.length;
+  pictures.forEach(({ size, png }, index) => {
+    const entry = list.subarray(6 + 16 * index);
+    entry.writeUInt8(size, 0);
+    entry.writeUInt8(size, 1);
+    entry.writeUInt16LE(1, 4); // one plane
+    entry.writeUInt16LE(32, 6); // of 32 bits a pixel
+    entry.writeUInt32LE(png.length, 8);
+    entry.writeUInt32LE(from, 12);
+    from += png.length;
+  });
+  return Buffer.concat([list, ...pictures.map(({ png }) => png)]);
 }
 
 /**
- * Writes the icon's files from the brand's logotype, in place of the ones that are there.
+ * Writes the icon's files from the brand's symbol, in place of the ones that are there.
  * @param {URL} [folder] where to; the web app's own folder unless another is named
- * @returns {string[]} the files written
+ * @returns {Promise<string[]>} the names of the files written
  */
-export function written(folder = served) {
-  const symbol = symbolIn(pictureIn(logotype));
-  const scratch = mkdtempSync(join(tmpdir(), 'app-icon-'));
-  /** One size as a PNG file. `-bitexact` keeps ffmpeg's own name and version out of the file. */
-  const png = (/** @type {number} */ size, /** @type {string} */ to) => {
-    const side = `${String(size)}x${String(size)}`;
-    const raw = ['-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', side, '-i', '-'];
-    ffmpeg([...raw, '-frames:v', '1', '-bitexact', '-y', to], drawn(symbol, size));
-    return to;
-  };
+export async function written(folder = served) {
+  const icon = iconFrom(readFileSync(symbolFile, 'utf8'));
+  const browser = await chromium.launch();
   try {
-    return Object.entries(files).map(([name, sizes]) => {
-      const to = fileURLToPath(new URL(name, folder));
-      const [only = 0] = sizes;
-      if (name.endsWith('.png')) return png(only, to);
-      // An icon file holds one PNG for each of its sizes, as they are.
-      const each = sizes.map((size) => png(size, join(scratch, `${String(size)}.png`)));
-      const held = each.flatMap((file) => ['-i', file]);
-      const all = each.flatMap((_, index) => ['-map', String(index)]);
-      ffmpeg([...held, ...all, '-c', 'copy', '-bitexact', '-y', to]);
-      return to;
-    });
+    // The drawing is the whole page, so it fills a window of any size, and nothing is behind it.
+    const page = await browser.newPage();
+    await page.goto(`data:image/svg+xml;base64,${Buffer.from(icon).toString('base64')}`);
+    const png = async (/** @type {number} */ size) => {
+      await page.setViewportSize({ width: size, height: size });
+      return { size, png: await page.screenshot({ omitBackground: true }) };
+    };
+    const small = [];
+    for (const size of sizes.ico) small.push(await png(size));
+    const files = {
+      'icon.svg': icon,
+      'icon.png': (await png(sizes.png)).png,
+      'favicon.ico': icoOf(small),
+    };
+    for (const [name, contents] of Object.entries(files)) {
+      writeFileSync(new URL(name, folder), contents);
+    }
+    return Object.keys(files);
   } finally {
-    rmSync(scratch, { recursive: true, force: true });
+    await browser.close();
   }
 }

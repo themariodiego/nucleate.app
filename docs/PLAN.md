@@ -61,7 +61,7 @@ The method does not change. These are the adjustments.
 | Looking at the app before a preview exists | Where your Claude app has a preview pane, I can show you the locally running app in it. Otherwise screenshots |
 | Secrets | Never in the conversation and never in a file. When a key is needed I open a secure form. You paste it there. I never see it |
 | The reference images | They are not in git, so later sessions will not have them. I have written what they show in the appendix of this file. If you would rather keep the images themselves in the private repository, tell me |
-| The brand kit and fonts | `brand/` is closed to agents by a hook. You add the brand kit yourself through GitHub, when you have it. Until then the app icon is the symbol cut from the logo's own file, as the design guide describes, and text is Arial |
+| The brand kit and fonts | `brand/` is closed to agents by a hook. You add the brand kit yourself through GitHub, when you have it. The symbol's vector file is there, and the app icon is made from it as the design guide describes; until the rest arrives, text is Arial |
 
 ## 3. The nine things to prove, against current documentation
 

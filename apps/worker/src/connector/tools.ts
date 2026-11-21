@@ -23,14 +23,15 @@ async function whoIs(env: Env, { userId, chapterId }: Approval): Promise<WhoAmI 
  *
  * It tells its client where the app is and what its icon is, both at `origin`, the address the
  * connector itself was asked at: the protocol asks a client to take an icon from its server's own
- * origin and no other. The icon is a file of the web app (`apps/web/public/icon.png`).
+ * origin and no other. The icon is a file of the web app (`apps/web/public/icon.png`): a PNG,
+ * which the protocol requires every client that draws icons to take, as it does not of a drawing.
  */
 export function connectorServer(env: Env, origin: string, approval: Approval): McpServer {
   const server = new McpServer({
     name: 'nucleate.app',
     version: '1',
     websiteUrl: origin,
-    icons: [{ src: `${origin}/icon.png`, mimeType: 'image/png', sizes: ['192x192'] }],
+    icons: [{ src: `${origin}/icon.png`, mimeType: 'image/png', sizes: ['512x512'] }],
   });
   server.registerTool(
     'who_am_i',

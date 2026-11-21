@@ -202,7 +202,7 @@ it('names the app’s own address and icon to a client, at the origin the connec
     name: 'nucleate.app',
     version: '1',
     websiteUrl: origin,
-    icons: [{ src: `${origin}/icon.png`, mimeType: 'image/png', sizes: ['192x192'] }],
+    icons: [{ src: `${origin}/icon.png`, mimeType: 'image/png', sizes: ['512x512'] }],
   });
 });
 

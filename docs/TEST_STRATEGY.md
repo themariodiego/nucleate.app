@@ -99,7 +99,7 @@ Every accepted story's spec stays in the suite and runs in the regression step o
 **The second machine.** `ubuntu-24.04`, the system a builder's cloud session has. What it does not have, the workflow installs, so that nothing is found out one failed run at a time:
 
 - Chromium whole and as a headless shell, with their system libraries (`playwright install --with-deps chromium`; the browser itself is kept between the runs of one pull request, and the first run of each pull request fetches it). One test of story 1.2 needs Chromium whole.
-- `ffmpeg` and `ffprobe` with H.264 and VP9, which `pnpm e2e` needs since story 1.3, and `pnpm test` since story 1.6: one test reads the files of the app's icon with `ffmpeg`.
+- `ffmpeg` and `ffprobe` with H.264 and VP9, which `pnpm e2e` needs since story 1.3.
 - Liberation Sans, and a check that the machine draws Arial with it. A builder's machine does, and story 1.3 measures the letters of a caption from a video: 41 pixels against a floor of 40. The font is made the same on both machines; the floor stays.
 - Fresh local settings: `pnpm app:setup` writes them in each run, with a seed token of that run's own. `pnpm app:doctor` then says in plain words if the machine still lacks something.
 
