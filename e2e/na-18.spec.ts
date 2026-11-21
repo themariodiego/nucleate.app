@@ -529,6 +529,78 @@ test(
   },
 );
 
+test(
+  'On the smallest phone both answers are whole in the first screenful, for Claude and for an app on this device',
+  { tag: '@phone' },
+  async ({ page, as }) => {
+    await as('alpha.coordinator');
+    const logo = page.getByRole('img', { name: 'Nucleate' });
+    const destinations = [
+      ['Claude', claudeCallback, 'Its access is sent to Claude, at claude.ai.'],
+      ['an app on this device', undefined, 'Its access is sent to an app on this device.'],
+    ] as const;
+
+    for (const [where, redirectUri, sentTo] of destinations) {
+      const client = connectorClient('Claude', redirectUri ? { redirectUri } : {});
+      const consent = await client.askToConnect();
+
+      await test.step(`320 by 568, for ${where}: Allow access and Don’t allow are both whole, with nothing made smaller`, async () => {
+        await page.setViewportSize({ width: 320, height: 568 });
+        await page.goto(consent.href);
+        await expect(page.getByText(sentTo)).toBeVisible();
+        // Without scrolling: the page is where it was opened.
+        expect(await page.evaluate(() => window.scrollY)).toBe(0);
+        for (const button of [allow(page), refuse(page)]) {
+          await expect(button).toBeInViewport({ ratio: 1 });
+          const box = await button.boundingBox();
+          // The room was not found in the buttons, nor in their focus ring's.
+          expect(box?.height).toBe(52);
+          expect((box?.y ?? 0) + (box?.height ?? 0) + 4).toBeLessThanOrEqual(568);
+        }
+        // Nor in the type: each line is set in the size it has on any phone.
+        await expect(page.getByRole('heading', { level: 1 })).toHaveCSS('font-size', '24px');
+        await expect(page.getByText(/^You are signed in as /)).toHaveCSS('font-size', '17px');
+        await expect(page.getByText(sentTo)).toHaveCSS('font-size', '15px');
+        // It was found in the logo's block, which a window this short gives to the card.
+        await expect(logo).toBeHidden();
+        expect(await misfits(page)).toEqual([]);
+        await expectNoAccessibilityViolations(page);
+        await hold(page);
+      });
+
+      await test.step(`390 by 664, a phone of today with its browser’s bars, for ${where}: both answers whole, under the logo`, async () => {
+        await page.setViewportSize({ width: 390, height: 664 });
+        await expect(logo).toBeVisible();
+        await expect(allow(page)).toBeInViewport({ ratio: 1 });
+        await expect(refuse(page)).toBeInViewport({ ratio: 1 });
+        expect(await misfits(page)).toEqual([]);
+      });
+    }
+
+    await test.step('The screen takes the same room while it loads: nothing moves when its words arrive', async () => {
+      await page.setViewportSize({ width: 320, height: 568 });
+      const [consent] = [await connectorClient('Claude').askToConnect()];
+      // The answer is kept back until the waiting screen has been measured.
+      const gate: { open: () => void } = { open: () => undefined };
+      const held = new Promise<void>((resolve) => {
+        gate.open = resolve;
+      });
+      await page.route(/\/connector\/consent\?/, async (route) => {
+        await held;
+        await route.fallback();
+      });
+      await page.goto(consent.href);
+      const card = page.getByRole('main').locator('> div').last();
+      await expect(page.getByRole('main')).toHaveAttribute('aria-busy', 'true');
+      await expect(logo).toBeHidden();
+      const waiting = await card.boundingBox();
+      gate.open();
+      await expect(allow(page)).toBeVisible();
+      expect(await card.boundingBox()).toEqual(waiting);
+    });
+  },
+);
+
 /**
  * Has the consent screen told, from here on, that the app which asks gave itself `said.name`:
  * anything at all, as a registration older than the rules for names may hold it. Registration

@@ -69,7 +69,7 @@ function ItsOwnName({ name }: { name: string | undefined }) {
 /** The screen while it is not yet known what is asked, or while the browser is on its way on: its own layout, with a bar for each line. */
 function Waiting() {
   return (
-    <Centred busy>
+    <Centred busy tall>
       <div aria-hidden className="grid gap-24">
         <div className="grid gap-8">
           <p className="text-title text-balance sm:text-title-lg">
@@ -84,7 +84,9 @@ function Waiting() {
           <p className="rounded-field bg-line text-body-sm">
             <span className="invisible">{text.connector.noName}</span>
           </p>
-          <p className="text-body-sm">
+          {/* The room of the sentence for Claude. The sentence for an app on the device takes the
+              same lines at a desk's width, where such an app runs, and one more at a few widths of a phone. */}
+          <p className="text-body-sm text-pretty">
             <Bar>{text.connector.sentTo.claude}</Bar>
           </p>
         </div>
@@ -192,7 +194,7 @@ export function ConsentScreen() {
     );
   };
   return (
-    <Centred>
+    <Centred tall>
       <div className="grid gap-24">
         <div className="grid gap-8">
           <h1 className="text-title text-balance sm:text-title-lg">{text.connector.title}</h1>
@@ -205,7 +207,9 @@ export function ConsentScreen() {
         <div className="grid gap-8">
           <ItsOwnName name={client.name} />
           {/* What is known of it, and what to hold the answer to: never in the softer grey. */}
-          <p className="text-body-sm text-ink">{text.connector.sentTo[client.sendsTo]}</p>
+          <p className="text-body-sm text-pretty text-ink">
+            {text.connector.sentTo[client.sendsTo]}
+          </p>
         </div>
         <div className="grid gap-8">
           {/* One answer at a time: while one is on its way, the other is switched off. */}
