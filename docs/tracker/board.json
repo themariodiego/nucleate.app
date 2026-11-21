@@ -1295,12 +1295,12 @@
       "story": "1.6",
       "title": "Connect Claude to a first tool",
       "parent": "NA-1",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-1-stories.md#story-16-connect-claude-to-a-first-tool",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-21T15:30",
-      "updates": 22,
+      "updated": "2026-11-21T15:47",
+      "updates": 28,
       "comments": [
         {
           "at": "2026-11-21T08:45",
@@ -1433,8 +1433,85 @@
           "author": "Claude",
           "role": "Developer",
           "body": "The code review's items on the pass are taken, and nothing else. Head with the code and the documents: `f3fc05a`, from `ac3fa1d`. The ticket stays In QA.\n\n**Must-fix, `docs/spikes/na-18-connector.md`**\n1. \"Without a second approval\" is gone. The note says what was seen: the connector was there in his Claude Code cloud session, the session asked for no approval, and `who_am_i` answered.\n2. Point 8 no longer says the icon's deploy is the first. It says: whether Claude on the web still answers after a deploy, and the next day, is not reported; the orchestrator saw the preview deployed three more times after his try (14:53, 14:55 and 14:56 UTC on 21 November 2026, the commits `1c25150`, `23d4d4a` and `14bcdd9`, all three runs succeeded), and at 15:25 UTC the connector still answered `{\"name\":\"Asta Example\",\"chapter\":\"Alpha\"}` in his Claude Code cloud session without connecting again. \"How long things last\", which says a deploy disconnects nobody (Q38), names this as the first time it was seen.\n- The steps and the last section say he followed the steps and asked a question of his own at step 9, which the note quotes; \"as they are written\" is gone from both.\n\n**Should-fix**\n3. `scripts/lib/app-icon.mjs`: `@playwright/test` is asked for inside `written()`, so the unit test of the composing loads no browser library. The comment on `iconFrom` says what the script does, each line tried: it takes the `viewBox` and the one path's outline; it refuses any other element and a path with more than its outline; it drops unread the rules of style, whatever the first element says beside its size, and an element prefixed `svg:` or `style:` (taken for the frame or the styles). The brand's file has none of these that draws. No allow-list was built: the comment hands it to the change that reads the logotype's vector files.\n4. `apps/worker/src/connector/connector.test.ts`, \"names the app's own address and icon to a client, at the origin the connector was asked at\": the same `initialize` with `Host`, `X-Forwarded-Host` and `Forwarded` naming `collector.example` gives the same server info. Broken on purpose once (the icon's address followed `X-Forwarded-Host`): it failed on `https://collector.example/icon.png`.\n5. `docs/DESIGN.md`, the first of the things still needed, and `docs/PLAN.md`, risk 8, no longer wait for the symbol. `e2e/na-18.spec.ts`, the icon's test: no demo person is free, all ten have a test of the file. It keeps Bjarke Sample and says why that is safe: his other test withdraws nothing and signs out its own browser only, and the one test that withdraws approvals is Agnes Example's.\n\n**Checks on `f3fc05a`**\n- `pnpm typecheck`: pass\n- `pnpm lint`: pass\n- `pnpm test`: pass, 387 tests in 28 files\n- `pnpm check`: pass (shell 104.4 KB of 180 KB)\n- `pnpm e2e e2e/na-18.spec.ts`: pass, 16 of 16. AC4 still reads the section as answered.\nThe whole browser suite was not run again on this head: the orchestrator runs it. `node scripts/app-icon.mjs` makes the three files byte for byte as they are in the repository. The local app is stopped."
+        },
+        {
+          "at": "2026-11-21T15:46",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Approve access on a screen saying what the app will see and do: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Approve access on a screen saying what the app will see and do",
+              "path": "evidence/NA-18/ac1.webm",
+              "bytes": 395426
+            }
+          ]
+        },
+        {
+          "at": "2026-11-21T15:46",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — who_am_i answers my demo name and chapter, nothing from the other chapter: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "who_am_i answers my demo name and chapter, nothing from the other chapter",
+              "path": "evidence/NA-18/ac2.webm",
+              "bytes": 363863
+            }
+          ]
+        },
+        {
+          "at": "2026-11-21T15:46",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Without approval, the tool refuses: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Without approval, the tool refuses",
+              "path": "evidence/NA-18/ac3.webm",
+              "bytes": 395003
+            }
+          ]
+        },
+        {
+          "at": "2026-11-21T15:46",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — Spike note: worked, did not, steps in Claude, where it runs: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "Spike note: worked, did not, steps in Claude, where it runs",
+              "path": "evidence/NA-18/ac4.webm",
+              "bytes": 540348
+            }
+          ]
+        },
+        {
+          "at": "2026-11-21T15:47",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA of head 35e68e4, recorded locally (pnpm seed, then pnpm e2e:evidence e2e/na-18.spec.ts; 13 of 13 passed). AC1 pass: the consent screen for Alma Example says an app asks, as whom she answers, Your name and Your chapter, cannot see or change anything else, where access is sent; Allow access and the client connects and lists who_am_i. AC2 pass: Anton Example gets name Anton Example, chapter Alpha; nothing of Beta anywhere; the token is 401 on the app's own routes; Bente Sample of Beta gets Beta only. AC3 pass: 401 with WWW-Authenticate and resource metadata, invalid token refused, access_denied, withdrawn approval refused, and the deployed preview https://dk.nucleate.app/mcp answers 401 in the video. AC4 pass: the note's sections (worked, did not, where it runs, steps in Claude with the address, product owner's answered section from 21 Nov 2026) scroll past with captions; excerpts are cut with an ellipsis. Remark for the builder, not a failure: the video is 1280x720, so at phone width (390) the consent card's body text is about 5px and hard to read; the captions and the title carry it. Videos: /home/user/nucleate.app/test-results/na-18-AC<n>-*-evidence/video.mp4; gallery https://nucleate-app-evidence.pages.dev/na-18/. Record again: pnpm seed && pnpm e2e:evidence e2e/na-18.spec.ts"
+        },
+        {
+          "at": "2026-11-21T15:47",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-18/"
     },
     {
       "key": "NA-2",
