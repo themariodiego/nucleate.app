@@ -19,8 +19,11 @@ const kept = { prefix: 'host', path: '/', httpOnly: true, secure: true, sameSite
 const hex = (bytes: Uint8Array) =>
   Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 
-/** What the directory keeps of a session's id. Nothing a browser could send is stored. */
-async function hashOf(id: string): Promise<string> {
+/**
+ * What the directory keeps of a session's id, and of anything else that opens something for
+ * whoever holds it. Nothing a browser could send is stored.
+ */
+export async function hashOf(id: string): Promise<string> {
   return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(id))));
 }
 

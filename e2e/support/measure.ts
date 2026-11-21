@@ -170,6 +170,76 @@ export async function pixelsOf(
   );
 }
 
+/**
+ * Every colour that is drawn in one part of the window, read from a picture of it and not from
+ * its styles: `rgb(255, 255, 255)` alone where nothing but a white card is drawn. The part is given
+ * as the browser measures a box, in the window's own pixels.
+ */
+export async function coloursDrawnIn(
+  page: Page,
+  part: { left: number; top: number; right: number; bottom: number },
+): Promise<string[]> {
+  const clip = {
+    x: Math.ceil(part.left),
+    y: Math.ceil(part.top),
+    width: Math.floor(part.right) - Math.ceil(part.left),
+    height: Math.floor(part.bottom) - Math.ceil(part.top),
+  };
+  if (clip.width < 1 || clip.height < 1) return [];
+  const picture = await page.screenshot({ clip, animations: 'disabled', scale: 'css' });
+  return page.evaluate(async (png) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${png}`;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    [canvas.width, canvas.height] = [image.width, image.height];
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('This browser has no 2D canvas.');
+    context.drawImage(image, 0, 0);
+    const { data } = context.getImageData(0, 0, image.width, image.height);
+    const drawn = new Set<string>();
+    for (let at = 0; at < data.length; at += 4) {
+      drawn.add(`rgb(${String(data[at])}, ${String(data[at + 1])}, ${String(data[at + 2])})`);
+    }
+    return Array.from(drawn);
+  }, picture.toString('base64'));
+}
+
+/**
+ * In how many pixels two pictures differ: none when they are one picture, pixel for pixel. Two
+ * pictures of different sizes differ in every pixel of the larger.
+ */
+export function pixelsThatDiffer(page: Page, one: Buffer, other: Buffer): Promise<number> {
+  return page.evaluate(
+    async (pngs) => {
+      const [first, second] = await Promise.all(
+        pngs.map(async (png) => {
+          const image = new Image();
+          image.src = `data:image/png;base64,${png}`;
+          await image.decode();
+          const canvas = document.createElement('canvas');
+          [canvas.width, canvas.height] = [image.width, image.height];
+          const context = canvas.getContext('2d');
+          if (!context) throw new Error('This browser has no 2D canvas.');
+          context.drawImage(image, 0, 0);
+          return context.getImageData(0, 0, image.width, image.height);
+        }),
+      );
+      if (!first || !second) throw new Error('Two pictures are compared.');
+      if (first.width !== second.width || first.height !== second.height) {
+        return Math.max(first.data.length, second.data.length) / 4;
+      }
+      let differing = 0;
+      for (let at = 0; at < first.data.length; at += 4) {
+        if ([0, 1, 2, 3].some((channel) => first.data[at + channel] !== second.data[at + channel]))
+          differing += 1;
+      }
+      return differing;
+    },
+    [one.toString('base64'), other.toString('base64')],
+  );
+}
+
 /** What sticks out of the window sideways, or is cut off by its own box. Empty when the screen fits. */
 export function misfits(page: Page): Promise<string[]> {
   return page.evaluate(() => {

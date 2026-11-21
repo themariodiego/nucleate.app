@@ -1,8 +1,14 @@
-import { meSchema, sessionSchema } from '@nucleate/shared';
+import {
+  consentAnswerSchema,
+  consentSchema,
+  meSchema,
+  sessionSchema,
+  type ConsentDecision,
+} from '@nucleate/shared';
 import { useEffect, useState } from 'react';
 
-/** Why the server did not give what was asked for: nobody is signed in (401), it is not there for this person (404), or it could not be reached or failed. */
-export type Refusal = 'signed-out' | 'not-found' | 'failed';
+/** Why the server did not give what was asked for: nobody is signed in (401), it is not there for this person (404), what was sent cannot be used (400), or it could not be reached or failed. */
+export type Refusal = 'signed-out' | 'not-found' | 'unusable' | 'failed';
 
 class Refused extends Error {
   constructor(readonly refusal: Refusal) {
@@ -14,11 +20,19 @@ class Refused extends Error {
 export const refusalOf = (error: unknown): Refusal =>
   error instanceof Refused ? error.refusal : 'failed';
 
-/** Asks the server one thing, and turns every answer but a good one into a `Refusal`. */
-export async function ask(path: string, method = 'GET'): Promise<Response> {
-  const response = await fetch(path, { method }).catch(() => undefined);
+/** Asks the server one thing, sending `body` along as JSON if there is one, and turns every answer but a good one into a `Refusal`. */
+export async function ask(path: string, method = 'GET', body?: unknown): Promise<Response> {
+  const sent = body !== undefined && {
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  };
+  const response = await fetch(path, { method, ...sent }).catch(() => undefined);
   if (response?.ok) return response;
-  const refusals: Record<number, Refusal> = { 401: 'signed-out', 404: 'not-found' };
+  const refusals: Record<number, Refusal> = {
+    400: 'unusable',
+    401: 'signed-out',
+    404: 'not-found',
+  };
   throw new Refused(refusals[response?.status ?? 0] ?? 'failed');
 }
 
@@ -34,6 +48,14 @@ export const api = {
   signOut: async () => {
     await ask('/api/session', 'DELETE');
   },
+  /** What a request to connect asks of the signed-in person in a chapter. `request` is the query the app that asks sent the browser with. */
+  consent: async (chapter: string, request: string) =>
+    consentSchema.parse(await (await ask(`/api/c/${chapter}/connector/consent${request}`)).json()),
+  /** Sends the person's answer to a request to connect, and says where the browser goes with it. */
+  answerConsent: async (chapter: string, decision: ConsentDecision) =>
+    consentAnswerSchema.parse(
+      await (await ask(`/api/c/${chapter}/connector/consent`, 'POST', decision)).json(),
+    ),
 };
 
 type Answer<T> =

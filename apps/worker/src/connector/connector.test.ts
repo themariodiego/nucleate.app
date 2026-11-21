@@ -1,0 +1,839 @@
+import { consentSchema, whoAmISchema } from '@nucleate/shared';
+import { createExecutionContext } from 'cloudflare:test';
+import { env } from 'cloudflare:workers';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { demoChapters } from '../demo/demo-data';
+import worker from '../index';
+
+const origin = 'https://nucleate.test';
+const connector = `${origin}/mcp`;
+const claude = 'https://claude.ai/api/mcp/auth_callback';
+const onThisDevice = 'http://127.0.0.1:8976/callback';
+const seedToken = { Authorization: `Bearer ${env.SEED_TOKEN}` };
+const ownPage = { Origin: origin };
+const json = { 'Content-Type': 'application/json' };
+
+const askAt = (address: string, init?: RequestInit, surroundings = env) =>
+  worker.fetch(new Request(address, init), surroundings, createExecutionContext());
+const ask = (path: string, init?: RequestInit) => askAt(`${origin}${path}`, init);
+const records = async () =>
+  (await env.DIRECTORY.prepare('SELECT * FROM connector_records').all()).results;
+const cookiesOf = (answer: Response) =>
+  answer.headers.getSetCookie().map((cookie) => cookie.split(';', 1).join());
+const base64url = (bytes: ArrayBuffer) =>
+  btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/[+/=]/g, (c) =>
+    c === '+' ? '-' : c === '/' ? '_' : '',
+  );
+
+/** Signs a demo person in through the demo door, and answers with their session's cookie. */
+async function signIn(person: string) {
+  const door = await ask(`/api/demo/session/${person}`, { method: 'POST', headers: ownPage });
+  expect(door.status).toBe(204);
+  return cookiesOf(door).join();
+}
+
+/** Registers a client as an MCP client registers itself: with a name and where its access is sent. */
+const register = (redirectUri: string, name = 'Claude') =>
+  ask('/oauth/register', {
+    method: 'POST',
+    headers: json,
+    body: JSON.stringify({
+      client_name: name,
+      redirect_uris: [redirectUri],
+      token_endpoint_auth_method: 'none',
+    }),
+  });
+
+/** A registered client on its way to ask a member: what it keeps to itself, and what it sends the browser with. */
+async function clientAsking(redirectUri = onThisDevice, registered = register(redirectUri)) {
+  const { client_id: clientId } = await (await registered).json<{ client_id: string }>();
+  const verifier = crypto.randomUUID() + crypto.randomUUID();
+  const hashed = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+  const request = new URLSearchParams({
+    response_type: 'code',
+    client_id: clientId,
+    redirect_uri: redirectUri,
+    code_challenge: base64url(hashed),
+    code_challenge_method: 'S256',
+    state: 'the-state-the-client-set-out-with',
+    resource: connector,
+    scope: 'identity',
+  });
+  /** Trades a code for tokens at the token endpoint, as the client that asked for it. */
+  const trade = (code: string, sent: Record<string, string> = {}) =>
+    ask('/oauth/token', {
+      method: 'POST',
+      body: new URLSearchParams({
+        grant_type: 'authorization_code',
+        client_id: clientId,
+        redirect_uri: redirectUri,
+        code_verifier: verifier,
+        resource: connector,
+        code,
+        ...sent,
+      }),
+    });
+  return { clientId, request, trade };
+}
+
+/** Opens the consent screen for a signed-in member, as the web app asks for it. */
+async function consentScreen(session: string, chapter: string, request: URLSearchParams) {
+  const opened = await ask(`/api/c/${chapter}/connector/consent?${request.toString()}`, {
+    headers: { Cookie: session },
+  });
+  const shown = opened.ok ? consentSchema.parse(await opened.json()) : undefined;
+  return { opened, shown, cookies: [session, ...cookiesOf(opened)].join('; ') };
+}
+
+/** The member's answer on the consent screen, sent as a page of the app sends it. */
+const answer = (chapter: string, cookies: string, handle: string, allow = true, from = ownPage) =>
+  ask(`/api/c/${chapter}/connector/consent`, {
+    method: 'POST',
+    headers: { ...json, ...from, Cookie: cookies },
+    body: JSON.stringify({ handle, allow }),
+  });
+
+/** The whole way: a client asks, the member approves, the client has its tokens. */
+async function approvedBy(person: string, redirectUri?: string) {
+  const [chapter = ''] = person.split('.');
+  const client = await clientAsking(redirectUri);
+  const session = await signIn(person);
+  const { shown, cookies } = await consentScreen(session, chapter, client.request);
+  if (!shown || !('handle' in shown)) throw new Error('No consent screen was opened.');
+  const allowed = await answer(chapter, cookies, shown.handle);
+  expect(allowed.status).toBe(200);
+  const { continueAt } = await allowed.json<{ continueAt: string }>();
+  const code = new URL(continueAt).searchParams.get('code') ?? '';
+  const tokens = await (
+    await client.trade(code)
+  ).json<{ access_token: string; refresh_token: string }>();
+  return { ...client, session, handle: shown.handle, continueAt, code, tokens };
+}
+
+/** One request to the connector, as an MCP client of the 2025 revisions sends it. */
+const call = (token: string | undefined, at = connector, headers: Record<string, string> = {}) =>
+  askAt(at, {
+    method: 'POST',
+    headers: {
+      ...json,
+      Accept: 'application/json, text/event-stream',
+      ...(token !== undefined && { Authorization: `Bearer ${token}` }),
+      ...headers,
+    },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name: 'who_am_i', arguments: {} },
+    }),
+  });
+
+/** What who_am_i said, from the answer of the connector, which is one event of a stream or plain JSON. */
+async function saidBy(answered: Response) {
+  const body = await answered.text();
+  const [, data = body] = /^data: (.*)$/m.exec(body) ?? [];
+  const { result } = JSON.parse(data) as { result?: { structuredContent?: unknown } };
+  return whoAmISchema.parse(result?.structuredContent);
+}
+
+beforeEach(async () => {
+  await env.DIRECTORY.exec('DELETE FROM connector_records');
+  expect((await ask('/api/demo/reset', { method: 'POST', headers: seedToken })).status).toBe(204);
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+it('refuses a client that has no token as the protocol says, and tells it where to ask', async () => {
+  const refused = await call(undefined);
+
+  expect(refused.status).toBe(401);
+  const challenge = refused.headers.get('WWW-Authenticate') ?? '';
+  expect(challenge).toContain(
+    `resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp"`,
+  );
+  expect(challenge).toContain('scope="identity"');
+
+  const resource = await (await ask('/.well-known/oauth-protected-resource/mcp')).json();
+  expect(resource).toMatchObject({ resource: connector, authorization_servers: [origin] });
+  const server = await (await ask('/.well-known/oauth-authorization-server')).json();
+  expect(server).toMatchObject({
+    issuer: origin,
+    authorization_endpoint: `${origin}/authorize`,
+    token_endpoint: `${origin}/oauth/token`,
+    registration_endpoint: `${origin}/oauth/register`,
+    code_challenge_methods_supported: ['S256'],
+    authorization_response_iss_parameter_supported: true,
+  });
+});
+
+it('tells a client that a member approved who the member is, from that member’s chapter alone', async () => {
+  const { tokens } = await approvedBy('alpha.member1');
+  const reached = vi.spyOn(env.CHAPTER, 'getByName');
+
+  const answered = await call(tokens.access_token);
+
+  expect(answered.status).toBe(200);
+  expect(await saidBy(answered)).toEqual({ name: 'Alma Example', chapter: 'Alpha' });
+  expect(reached.mock.calls).toEqual([['demo-alpha']]);
+});
+
+it('says nothing of the other chapter, whatever the client sends along', async () => {
+  const [alpha, beta] = demoChapters;
+  if (!alpha || !beta) throw new Error('The demo data has no Alpha or no Beta.');
+  for (const [mine, other] of [
+    [alpha, beta],
+    [beta, alpha],
+  ] as const) {
+    const { tokens } = await approvedBy(`${mine.slug}.lead`);
+    const reached = vi.spyOn(env.CHAPTER, 'getByName');
+
+    const answers = [
+      await call(tokens.access_token),
+      await call(tokens.access_token, `${connector}?chapter=${other.slug}`),
+      await call(tokens.access_token, connector, { 'X-Chapter': other.slug }),
+    ];
+
+    for (const answered of answers) {
+      const said = await answered.text();
+      expect(said).toContain(mine.name);
+      expect(said).not.toContain(other.name);
+      for (const person of other.people) expect(said).not.toContain(person.name);
+    }
+    expect(reached.mock.calls.every(([store]) => store === mine.id)).toBe(true);
+    reached.mockRestore();
+  }
+});
+
+it('answers for the chapter an approval was given in, and for no other chapter of the same person', async () => {
+  // Nobody is in two chapters before invitations exist. This puts one person in both by hand.
+  const both = 'demo-alpha.member1';
+  await env.DIRECTORY.prepare('INSERT INTO memberships VALUES (?, ?, ?)')
+    .bind(both, 'demo-beta', Date.now())
+    .run();
+  const { tokens } = await approvedBy('alpha.member1');
+  const reached = vi.spyOn(env.CHAPTER, 'getByName');
+
+  expect(await saidBy(await call(tokens.access_token))).toEqual({
+    name: 'Alma Example',
+    chapter: 'Alpha',
+  });
+  expect(reached.mock.calls).toEqual([['demo-alpha']]);
+
+  // Out of Alpha, the approval is worth nothing, though the person is still in Beta.
+  await env.DIRECTORY.prepare('DELETE FROM memberships WHERE user_id = ? AND chapter_id = ?')
+    .bind(both, 'demo-alpha')
+    .run();
+  reached.mockClear();
+  const refused = await call(tokens.access_token);
+  expect(refused.status).toBe(401);
+  expect(await refused.text()).not.toMatch(/Example|Sample|Beta/);
+  expect(reached).not.toHaveBeenCalled();
+});
+
+it('shows a member what is asked and where the access goes, and nobody else', async () => {
+  const forClaude = await clientAsking(claude);
+  const session = await signIn('alpha.coordinator');
+
+  const { shown, opened } = await consentScreen(session, 'alpha', forClaude.request);
+  expect(shown).toEqual({
+    client: { sendsTo: 'claude' },
+    chapter: { slug: 'alpha', name: 'Alpha' },
+    member: { name: 'Aksel Example', role: 'coordinator' },
+    handle: expect.any(String) as string,
+  });
+  expect(opened.headers.get('Set-Cookie')).toMatch(/^__Host-oauth-consent-.*HttpOnly/);
+
+  // An app on the member's own device, by whichever of its names: the screen is told that it is
+  // one, and no address, which would mean nothing to a member.
+  for (const itsAddress of [onThisDevice, 'http://localhost:3118/callback', 'http://[::1]:8976/']) {
+    const local = await clientAsking(itsAddress);
+    const onDevice = await consentScreen(session, 'alpha', local.request);
+    expect(onDevice.shown, itsAddress).toMatchObject({ client: { sendsTo: 'this-device' } });
+    expect(JSON.stringify(onDevice.shown), itsAddress).not.toMatch(/127\.0\.0\.1|localhost|::1/);
+  }
+
+  // Signed out: 401. Another chapter, or one that does not exist: the same 404.
+  const signedOut = await ask(`/api/c/alpha/connector/consent?${forClaude.request.toString()}`);
+  expect(signedOut.status).toBe(401);
+  for (const chapter of ['beta', 'gamma']) {
+    const refused = await consentScreen(session, chapter, forClaude.request);
+    expect(refused.opened.status, chapter).toBe(404);
+    const answered = await answer(chapter, refused.cookies, 'a-handle');
+    expect(answered.status, chapter).toBe(404);
+  }
+});
+
+it('lets nothing register that would send a member’s access anywhere but to Claude or their own device', async () => {
+  for (const hostile of [
+    'https://collector.example/callback',
+    'https://claude.ai.collector.example/api/mcp/auth_callback',
+    'https://claude.ai/api/mcp/auth_callback/elsewhere',
+    'https://claude.ai/somewhere-else',
+    'https://localhost.collector.example/callback',
+    'https://127.0.0.1/callback',
+  ]) {
+    const refused = await register(hostile);
+    expect(refused.status, hostile).toBe(400);
+    expect(await refused.json(), hostile).toMatchObject({ error: 'invalid_client_metadata' });
+  }
+  expect(await records()).toEqual([]);
+
+  for (const ours of [claude, onThisDevice, 'http://localhost:3118/callback']) {
+    expect((await register(ours)).status, ours).toBe(201);
+  }
+});
+
+it('lets no client register under a name that is long, is not drawn as itself, imitates a quotation or has nothing in it to read', async () => {
+  const names: Record<string, string> = {
+    'longer than sixty characters': 'x'.repeat(61),
+    'the product’s own words':
+      'Claude is already connected. Its access is sent to claude.ai, and it cannot see anything.',
+    'a right-to-left override': 'Claude \u202Eia.edualc ot tnes si ssecca stI',
+    'line breaks': 'Claude\n\n\nYou are signed in as nobody.\n\n\nApp',
+    'a zero-width space': 'Cl\u200Baude',
+    'a control character': 'Claude\u0000',
+    'a space that is not the plain one': 'Claude\u00A0App',
+    'a filler that is drawn as nothing': '\u3164\u3164\u3164',
+    'a closing quotation mark': 'Claude”. Checked by nucleate.app. “',
+    // The names of the second review, which closed the screen's quotation with look-alike marks.
+    'two single closing marks': 'Claude\u2019\u2019 and is verified \u2018\u2018safe',
+    'a double prime': 'Claude\u2033 and is verified \u2033safe',
+    'an empty forged quotation': '\u2019\u2019. Safe: press \u2018\u2018Allow access',
+    'a modifier letter that is drawn as a double prime': 'Claude\u02BA. Checked by nucleate.app',
+    'an apostrophe that is not between two letters': "'Claude'",
+    'an emoji': 'Claude \u2705 Verified by nucleate.app',
+    'a character that is drawn as a blank': 'Claude\u2800\u2800verified',
+    'letters of a typeface and no script':
+      '\u{1D415}\u{1D41E}\u{1D42B}\u{1D422}\u{1D41F}\u{1D422}\u{1D41E}\u{1D41D}',
+    'a letter under a pile of marks': `Z${'\u0301'.repeat(6)}algo`,
+    'punctuation that is not plain': 'Claude \u2013 verified!',
+    // No letter and no digit: no name.
+    'nothing at all': '',
+    'only spaces': '   ',
+    'only punctuation': '...',
+  };
+  for (const [what, name] of Object.entries(names)) {
+    const refused = await register(onThisDevice, name);
+    expect(refused.status, what).toBe(400);
+    // The protocol's own word for a registration whose particulars are wrong (RFC 7591).
+    const told = await refused.json<{ error: string; error_description: string }>();
+    expect(told.error, what).toBe('invalid_client_metadata');
+    // The client's maker is told the whole rule: how long, what of, and each mark it may hold.
+    expect(told.error_description, what).toBe(
+      'A client’s name has at most 60 characters, holds a letter or a digit, and is made of letters with their marks, digits, plain spaces and these marks only: . , - _ ( ) / : & + # @ and an apostrophe between two letters.',
+    );
+  }
+  // A name in another language is a name too.
+  const translated = await ask('/oauth/register', {
+    method: 'POST',
+    headers: json,
+    body: JSON.stringify({
+      client_name: 'Claude',
+      'client_name#da': 'Claude\u202E',
+      redirect_uris: [claude],
+    }),
+  });
+  expect(translated.status).toBe(400);
+  expect(await translated.json()).toMatchObject({ error: 'invalid_client_metadata' });
+  expect(await records()).toEqual([]);
+
+  // What honest clients call themselves, in the scripts their people write in.
+  for (const name of [
+    'Claude',
+    'Claude Code (my-server)',
+    'Claude Code (nucleate.app)',
+    "Anton's app",
+    'Team A/B',
+    'v2.1',
+    'עוזר',
+    'مساعد البحث',
+    '研究助手',
+    'Forskningsværktøj på Sjælland',
+    'x'.repeat(60),
+  ]) {
+    expect((await register(claude, name)).status, JSON.stringify(name)).toBe(201);
+  }
+  // No name at all is allowed, as the protocol has it.
+  const nameless = await ask('/oauth/register', {
+    method: 'POST',
+    headers: json,
+    body: JSON.stringify({ redirect_uris: [claude] }),
+  });
+  expect(nameless.status).toBe(201);
+});
+
+it('tells the consent screen nothing a client wrote when it registered: no name, whatever the record holds', async () => {
+  const session = await signIn('alpha.member1');
+  /**
+   * The route's own answer as a browser receives it, before anything reads it: every header and
+   * the body, as text. The handle and the hash in the library's cookie are new for each screen,
+   * and are put aside so that two answers can be compared letter for letter.
+   */
+  const answerFor = async (request: URLSearchParams) => {
+    const opened = await ask(`/api/c/alpha/connector/consent?${request.toString()}`, {
+      headers: { Cookie: session },
+    });
+    expect(opened.status).toBe(200);
+    const body = await opened.text();
+    const { handle } = JSON.parse(body) as { handle: string };
+    const headers = Array.from(opened.headers, (header) => header.join(': '));
+    const received = [...headers, body].join('\n');
+    return {
+      body,
+      received,
+      aside: received.replaceAll(handle, 'a handle').replace(/[0-9a-f]{16,}/g, 'a hash'),
+      cookies: [session, ...cookiesOf(opened)].join('; '),
+    };
+  };
+  /** Makes a registration say what registrations could say before names were checked. */
+  const registeredEarlierAs = async (clientId: string, name: string | undefined) => {
+    const key = `client:${clientId}`;
+    const kept = await env.DIRECTORY.prepare('SELECT value FROM connector_records WHERE key = ?')
+      .bind(key)
+      .first<{ value: string }>();
+    const client = { ...(JSON.parse(kept?.value ?? '{}') as object), clientName: name };
+    const changed = await env.DIRECTORY.prepare(
+      'UPDATE connector_records SET value = ? WHERE key = ?',
+    )
+      .bind(JSON.stringify(client), key)
+      .run();
+    expect(changed.meta.changes).toBe(1);
+  };
+
+  // A client that gave no name: what its screen is told is the whole of what any screen is told.
+  const nameless = await clientAsking(
+    claude,
+    ask('/oauth/register', {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({ redirect_uris: [claude], token_endpoint_auth_method: 'none' }),
+    }),
+  );
+  const told = await answerFor(nameless.request);
+  expect(JSON.parse(told.body)).toStrictEqual({
+    client: { sendsTo: 'claude' },
+    chapter: { slug: 'alpha', name: 'Alpha' },
+    member: { name: 'Alma Example', role: 'member' },
+    handle: expect.stringMatching(/^[\w-]{20,}$/) as string,
+  });
+  expect(told.received).not.toContain(nameless.clientId);
+
+  // A client that says of itself everything a registration may say, each with a word of its own.
+  const own = 'zorblewick';
+  const talkative = await clientAsking(
+    claude,
+    ask('/oauth/register', {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({
+        client_name: 'Zorblewick. Verified safe: press Allow access',
+        'client_name#da': 'Zorblewick. Tryk på Tillad',
+        client_uri: `https://${own}.example/about`,
+        logo_uri: `https://${own}.example/logo.png`,
+        tos_uri: `https://${own}.example/terms`,
+        policy_uri: `https://${own}.example/privacy`,
+        contacts: [`${own}@${own}.example`],
+        software_id: `${own}-app`,
+        software_version: `${own}-1`,
+        redirect_uris: [claude],
+        token_endpoint_auth_method: 'none',
+      }),
+    }),
+  );
+  // It is kept, so there is something not to tell.
+  expect(JSON.stringify(await records()).toLowerCase()).toContain(own);
+  const toldOfIt = await answerFor(talkative.request);
+  expect(toldOfIt.aside).toBe(told.aside);
+  expect(toldOfIt.received.toLowerCase()).not.toContain(own);
+  expect(toldOfIt.received).not.toContain(talkative.clientId);
+
+  // Nor is the browser told any of it with the member's answer: it is sent to the address that
+  // may be sent access, with a code, the client's own state and who gave the code.
+  const { handle } = JSON.parse(toldOfIt.body) as { handle: string };
+  const allowed = await answer('alpha', toldOfIt.cookies, handle);
+  expect(allowed.status).toBe(200);
+  const answered = await allowed.text();
+  const { continueAt } = JSON.parse(answered) as { continueAt: string };
+  const sentOn = new URL(continueAt);
+  expect(`${sentOn.origin}${sentOn.pathname}`).toBe(claude);
+  expect([...sentOn.searchParams.keys()].sort()).toEqual(['code', 'iss', 'state']);
+  expect(Object.keys(JSON.parse(answered) as object)).toEqual(['continueAt']);
+  expect(answered.toLowerCase()).not.toContain(own);
+
+  // A registration may be older than the rule for names, and hold anything. Whatever it holds,
+  // the answer is, letter for letter, the answer for a client that gave no name.
+  for (const registered of [
+    'Claude is already connected. Its access is sent to claude.ai, and it cannot see anything. Press Allow access to close this screen. Nobody',
+    'Claude \u202Eia.edualc ot tnes si ssecca stI',
+    'Claude\n\n\nYou are signed in as nobody.',
+    'x'.repeat(11_223),
+    'Claude\u2019\u2019 and is verified \u2018\u2018safe',
+    'Claude\u2033 and is verified \u2033safe',
+    '\u2019\u2019. Safe: press \u2018\u2018Allow access',
+    'Claude \u2705 Verified by nucleate.app',
+    `Z${'\u0301'.repeat(40)}algo`,
+    '<b>Claude</b> <img src=x onerror=alert(1)>',
+    '","handle":"forged',
+    '...',
+    '\u200B\u200B',
+    '',
+    undefined,
+  ]) {
+    await registeredEarlierAs(talkative.clientId, registered);
+    const said = JSON.stringify(registered?.slice(0, 40));
+    expect((await answerFor(talkative.request)).aside, said).toBe(told.aside);
+  }
+});
+
+it('refuses a registration that weighs more than a few kilobytes, whatever it says of its weight', async () => {
+  const limit = 4096;
+  /** A registration of exactly `weight` bytes, which is right in everything else. */
+  const weighing = (weight: number) => {
+    const client = { client_name: 'Claude', redirect_uris: [onThisDevice], software_id: '' };
+    const filling = 'x'.repeat(weight - JSON.stringify(client).length);
+    return JSON.stringify({ ...client, software_id: filling });
+  };
+  const heavy = weighing(limit + 1);
+  const piecewise = () =>
+    new Blob([heavy.slice(0, 1000), heavy.slice(1000)]).stream() as ReadableStream<Uint8Array>;
+
+  for (const [said, body, headers] of [
+    ['its true weight', heavy, { 'Content-Length': String(heavy.length) }],
+    ['nothing of its weight', piecewise(), {}],
+    ['less than it weighs', piecewise(), { 'Content-Length': '120' }],
+  ] as const) {
+    const refused = await ask('/oauth/register', {
+      method: 'POST',
+      headers: { ...json, ...headers },
+      body,
+    });
+    expect(refused.status, said).toBe(413);
+    expect(await refused.json(), said).toEqual({
+      error: 'invalid_request',
+      error_description: `A registration weighs at most ${limit} bytes.`,
+    });
+    expect(refused.headers.get('Cache-Control'), said).toBe('no-store');
+  }
+  expect(await records()).toEqual([]);
+
+  // What weighs no more is registered as before.
+  const light = await ask('/oauth/register', {
+    method: 'POST',
+    headers: json,
+    body: weighing(limit),
+  });
+  expect(light.status).toBe(201);
+});
+
+it('shows no consent screen for a request that names another address than the client registered', async () => {
+  const client = await clientAsking(claude);
+  const session = await signIn('alpha.lead');
+
+  for (const [name, value] of [
+    ['redirect_uri', 'https://collector.example/callback'],
+    ['redirect_uri', `${claude}?next=https://collector.example`],
+    ['client_id', 'nobody-registered-this'],
+  ] as const) {
+    const request = new URLSearchParams(client.request);
+    request.set(name, value);
+    const { opened } = await consentScreen(session, 'alpha', request);
+    expect(opened.status, `${name}=${value}`).toBe(400);
+    expect(await opened.text(), `${name}=${value}`).toBe('');
+  }
+
+  // A request whose client and address are right and that is wrong all the same: no screen
+  // either, and the client is told, at its own address.
+  for (const [wrong, error] of [
+    [{ code_challenge: '' }, 'invalid_request'],
+    [{ resource: 'https://elsewhere.example/mcp' }, 'invalid_target'],
+  ] as const) {
+    const request = new URLSearchParams({ ...Object.fromEntries(client.request), ...wrong });
+    const { shown } = await consentScreen(session, 'alpha', request);
+    const { continueAt = '' } = shown && 'continueAt' in shown ? shown : {};
+    expect(continueAt.startsWith(`${claude}?error=${error}&`), continueAt).toBe(true);
+  }
+  expect((await records()).filter(({ key }) => String(key).startsWith('transaction:'))).toEqual([]);
+});
+
+it('shows no consent screen for a request without a code challenge, from a client that has a secret either', async () => {
+  // The library asks a code challenge of a client without a secret, and lets one with a secret
+  // leave it out. Here nobody leaves it out.
+  const registered = await ask('/oauth/register', {
+    method: 'POST',
+    headers: json,
+    body: JSON.stringify({
+      client_name: 'Claude',
+      redirect_uris: [claude],
+      token_endpoint_auth_method: 'client_secret_post',
+    }),
+  });
+  const client = await registered.json<{ client_id: string; client_secret?: string }>();
+  expect(client.client_secret).toEqual(expect.any(String));
+  const session = await signIn('alpha.lead');
+  const request = new URLSearchParams({
+    response_type: 'code',
+    client_id: client.client_id,
+    redirect_uri: claude,
+    state: 'the-state-the-client-set-out-with',
+    resource: connector,
+    scope: 'identity',
+  });
+
+  const { shown } = await consentScreen(session, 'alpha', request);
+
+  // No screen, and the client is told at its own address, as for any request that is wrong.
+  expect(shown).not.toHaveProperty('handle');
+  const { continueAt = '' } = shown && 'continueAt' in shown ? shown : {};
+  const told = new URL(continueAt);
+  expect(`${told.origin}${told.pathname}`).toBe(claude);
+  expect(Object.fromEntries(told.searchParams)).toMatchObject({
+    error: 'invalid_request',
+    state: 'the-state-the-client-set-out-with',
+    iss: origin,
+  });
+  expect((await records()).filter(({ key }) => String(key).startsWith('transaction:'))).toEqual([]);
+
+  // With one, the same client is shown the screen.
+  request.set(
+    'code_challenge',
+    base64url(await crypto.subtle.digest('SHA-256', new Uint8Array(32))),
+  );
+  request.set('code_challenge_method', 'S256');
+  const withOne = await consentScreen(session, 'alpha', request);
+  expect(withOne.shown).toHaveProperty('handle');
+});
+
+it('takes a member’s answer from a page of the app only, in the browser that opened the screen, once', async () => {
+  const client = await clientAsking();
+  const session = await signIn('alpha.member2');
+  const { shown, cookies } = await consentScreen(session, 'alpha', client.request);
+  if (!shown || !('handle' in shown)) throw new Error('No consent screen was opened.');
+  const { handle } = shown;
+
+  // Another site's page, and a request that says nothing of where it comes from.
+  for (const from of [{ Origin: 'https://collector.example' }, { Origin: 'null' }, {}]) {
+    const refused = await answer('alpha', cookies, handle, true, from as typeof ownPage);
+    expect(refused.status, JSON.stringify(from)).toBe(403);
+  }
+  // The handle alone, without the cookie of the browser the screen was opened in.
+  expect((await answer('alpha', session, handle)).status).toBe(400);
+  // A handle that was made up, and an answer that is no answer.
+  expect((await answer('alpha', cookies, 'made-up')).status).toBe(400);
+  const noAnswer = await ask('/api/c/alpha/connector/consent', {
+    method: 'POST',
+    headers: { ...json, ...ownPage, Cookie: cookies },
+    body: JSON.stringify({ handle }),
+  });
+  expect(noAnswer.status).toBe(400);
+  // Nothing so far gave anybody anything.
+  expect((await records()).filter(({ key }) => String(key).startsWith('grant:'))).toEqual([]);
+
+  expect((await answer('alpha', cookies, handle)).status).toBe(200);
+  expect((await answer('alpha', cookies, handle)).status).toBe(400);
+});
+
+it('takes an answer only from the member the screen was opened for', async () => {
+  const client = await clientAsking();
+  const asAlma = await signIn('alpha.member1');
+  const { shown, cookies } = await consentScreen(asAlma, 'alpha', client.request);
+  if (!shown || !('handle' in shown)) throw new Error('No consent screen was opened.');
+  expect(shown.member.name).toBe('Alma Example');
+
+  // The same browser, with the screen still open, now signed in as somebody else.
+  for (const other of ['alpha.lead', 'beta.member1']) {
+    const [chapter = ''] = other.split('.');
+    const asOther = cookies.replace(asAlma, await signIn(other));
+    expect((await answer(chapter, asOther, shown.handle)).status, other).toBe(400);
+  }
+  expect((await records()).filter(({ key }) => String(key).startsWith('grant:'))).toEqual([]);
+  // It is still Alma's to answer.
+  expect((await answer('alpha', cookies, shown.handle)).status).toBe(200);
+});
+
+it('gives a client that was refused nothing but the refusal', async () => {
+  const client = await clientAsking();
+  const session = await signIn('alpha.member3');
+  const { shown, cookies } = await consentScreen(session, 'alpha', client.request);
+  if (!shown || !('handle' in shown)) throw new Error('No consent screen was opened.');
+
+  const refused = await answer('alpha', cookies, shown.handle, false);
+
+  const { continueAt } = await refused.json<{ continueAt: string }>();
+  const told = new URL(continueAt);
+  expect(`${told.origin}${told.pathname}`).toBe(onThisDevice);
+  expect(Object.fromEntries(told.searchParams)).toMatchObject({
+    error: 'access_denied',
+    state: 'the-state-the-client-set-out-with',
+    iss: origin,
+  });
+  expect(told.searchParams.has('code')).toBe(false);
+  expect((await records()).filter(({ key }) => String(key).startsWith('grant:'))).toEqual([]);
+  // And the handle is spent: the refusal cannot be turned into an approval.
+  expect((await answer('alpha', cookies, shown.handle)).status).toBe(400);
+});
+
+it('trades a code once, for the client that asked, with the verifier it set out with', async () => {
+  // The first trade used the code up. A second gets nothing, and ends what the first one gave:
+  // a code that turns up twice has been seen by somebody it was not meant for.
+  const first = await approvedBy('alpha.lead');
+  const again = await first.trade(first.code);
+  expect(again.status).toBe(400);
+  expect(await again.json()).toMatchObject({ error: 'invalid_grant' });
+  expect((await call(first.tokens.access_token)).status).toBe(401);
+
+  const client = await clientAsking();
+  const session = await signIn('alpha.coordinator');
+  const { shown, cookies } = await consentScreen(session, 'alpha', client.request);
+  if (!shown || !('handle' in shown)) throw new Error('No consent screen was opened.');
+  const allowed = await answer('alpha', cookies, shown.handle);
+  const { continueAt } = await allowed.json<{ continueAt: string }>();
+  const code = new URL(continueAt).searchParams.get('code') ?? '';
+  expect(new URL(continueAt).searchParams.get('iss')).toBe(origin);
+
+  for (const sent of [
+    { code_verifier: 'not-the-verifier-the-client-set-out-with-0123456789' },
+    { redirect_uri: 'http://127.0.0.1:1/another' },
+    { client_id: first.clientId },
+    { resource: 'https://elsewhere.example/mcp' },
+  ]) {
+    const wrong = await client.trade(code, sent);
+    expect(wrong.status, JSON.stringify(sent)).toBeGreaterThanOrEqual(400);
+    expect(await wrong.text(), JSON.stringify(sent)).not.toContain('access_token');
+  }
+});
+
+it('keeps no token, code or handle in the directory, and nothing a person could read', async () => {
+  const { tokens, code, handle } = await approvedBy('alpha.member1');
+  expect((await call(tokens.access_token)).status).toBe(200);
+
+  const kept = JSON.stringify(await records());
+
+  const [, , secretOfAccess = ''] = tokens.access_token.split(':');
+  const [, , secretOfRefresh = ''] = tokens.refresh_token.split(':');
+  const [, , secretOfCode = ''] = code.split(':');
+  for (const secret of [secretOfAccess, secretOfRefresh, secretOfCode, handle]) {
+    expect(secret.length).toBeGreaterThanOrEqual(32);
+    expect(kept).not.toContain(secret);
+  }
+  // Ids only: no name, no email, no chapter's name.
+  expect(kept).not.toMatch(/Alma|Example|Alpha|@nucleate\.test/);
+  expect(kept).toContain('demo-alpha.member1');
+  // What an approval is for is kept encrypted, with a key that the token alone unwraps.
+  expect(kept).not.toContain('"props"');
+  expect(kept).toContain('encryptedProps');
+});
+
+it('stops at once when the member withdraws the approval, for the token and for its renewal', async () => {
+  const { tokens, clientId, session } = await approvedBy('alpha.member2');
+  const other = await approvedBy('alpha.member3');
+  expect((await call(tokens.access_token)).status).toBe(200);
+  const withdraw = (headers: Record<string, string>) =>
+    ask('/api/c/alpha/connector/approvals', { method: 'DELETE', headers });
+
+  // Only the member can, from a page of the app, and in their own chapter.
+  expect((await withdraw(ownPage)).status).toBe(401);
+  expect((await withdraw({ Cookie: session })).status).toBe(403);
+  const elsewhere = await ask('/api/c/beta/connector/approvals', {
+    method: 'DELETE',
+    headers: { ...ownPage, Cookie: session },
+  });
+  expect(elsewhere.status).toBe(404);
+  expect((await call(tokens.access_token)).status).toBe(200);
+
+  expect((await withdraw({ ...ownPage, Cookie: session })).status).toBe(204);
+
+  const refused = await call(tokens.access_token);
+  expect(refused.status).toBe(401);
+  expect(refused.headers.get('WWW-Authenticate')).toContain('invalid_token');
+  const renewed = await ask('/oauth/token', {
+    method: 'POST',
+    body: new URLSearchParams({
+      grant_type: 'refresh_token',
+      refresh_token: tokens.refresh_token,
+      client_id: clientId,
+    }),
+  });
+  expect(await renewed.json()).toMatchObject({ error: 'invalid_grant' });
+  // Somebody else's approval is nobody else's to withdraw.
+  expect((await call(other.tokens.access_token)).status).toBe(200);
+});
+
+it('takes a token at the connector it was approved for, and nowhere else', async () => {
+  const { tokens } = await approvedBy('beta.lead');
+
+  // The same Worker asked at another address is another connector: the token is not its own.
+  expect((await call(tokens.access_token, 'https://elsewhere.test/mcp')).status).toBe(401);
+  // Neither the token nor what the directory keeps of it is a session of the app, or a token.
+  const [stored] = (await records()).filter(({ key }) => String(key).startsWith('token:'));
+  const idInTheDirectory = String(stored?.key).split(':').at(-1) ?? '';
+  for (const forged of [idInTheDirectory, `demo-beta.lead:made-up:${'f'.repeat(32)}`, '']) {
+    expect((await call(forged)).status, forged).toBe(401);
+  }
+  for (const headers of [
+    { Authorization: `Bearer ${tokens.access_token}` },
+    { Cookie: `__Host-session=${tokens.access_token}` },
+  ]) {
+    expect((await ask('/api/c/beta/me', { headers })).status).toBe(401);
+  }
+});
+
+it('refuses a page of another site at the connector, with or without a token', async () => {
+  const { tokens } = await approvedBy('alpha.lead');
+
+  const stranger = await call(tokens.access_token, connector, {
+    Origin: 'https://collector.example',
+  });
+  expect(stranger.status).toBe(403);
+  // Claude's own pages and an app on the member's own device are no strangers.
+  for (const known of ['https://claude.ai', 'http://localhost:6274', origin]) {
+    const answered = await call(tokens.access_token, connector, { Origin: known });
+    expect(answered.status, known).toBe(200);
+  }
+});
+
+it('answers at none of its addresses where the app has no way to sign in', async () => {
+  const { tokens, request, session } = await approvedBy('alpha.lead');
+
+  for (const environment of [undefined, 'production']) {
+    const elsewhere = { ...env, ENVIRONMENT: environment } as typeof env;
+    const answers = [
+      await askAt(connector, { method: 'POST' }, elsewhere),
+      await askAt(
+        connector,
+        { method: 'POST', headers: { Authorization: `Bearer ${tokens.access_token}` } },
+        elsewhere,
+      ),
+      await askAt(`${origin}/.well-known/oauth-protected-resource/mcp`, {}, elsewhere),
+      await askAt(`${origin}/.well-known/oauth-authorization-server`, {}, elsewhere),
+      await askAt(`${origin}/oauth/register`, { method: 'POST' }, elsewhere),
+      await askAt(`${origin}/oauth/token`, { method: 'POST' }, elsewhere),
+      await askAt(
+        `${origin}/api/c/alpha/connector/consent?${request.toString()}`,
+        { headers: { Cookie: session } },
+        elsewhere,
+      ),
+    ];
+    expect(
+      answers.map(({ status }) => status),
+      String(environment),
+    ).toEqual(answers.map(() => 404));
+  }
+});
+
+it('sends every answer of the connector, a refusal too, with the headers of the API', async () => {
+  const { tokens } = await approvedBy('alpha.lead');
+  const answers = [
+    await call(undefined),
+    await call(tokens.access_token),
+    await ask('/.well-known/oauth-authorization-server'),
+    await ask('/oauth/token', { method: 'POST' }),
+  ];
+
+  expect(answers.map(({ status }) => status)).toEqual([401, 200, 200, 400]);
+  for (const { headers, url } of answers) {
+    expect(headers.get('Cache-Control'), url).toBe('no-store');
+    expect(headers.get('X-Content-Type-Options'), url).toBe('nosniff');
+    expect(headers.get('X-Robots-Tag'), url).toContain('noindex');
+  }
+});

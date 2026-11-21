@@ -13,7 +13,7 @@ What waits for you is the line in bold under its epic. Change the board with `no
 | NA-15 | 1.3 Prove a criterion in a real browser | In Acceptance | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-15/) |
 | NA-16 | 1.4 Check every pull request | In Acceptance | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-16/) |
 | NA-17 | 1.5 Watch the evidence and accept from my phone | In Acceptance | 3/5 pass · [watch](https://nucleate-app-evidence.pages.dev/na-17/) |
-| NA-18 | 1.6 Connect Claude to a first tool | New |  |
+| NA-18 | 1.6 Connect Claude to a first tool | In QA |  |
 
 ## Epic 2: Chapters, people and access (0/9 done)
 

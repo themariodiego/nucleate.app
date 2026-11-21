@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+export { isAppName, longestAppName, plainPunctuation } from './app-name';
 export { apiHeaders, fileHeaders, forbidsChange, notIndexed, pageHeaders } from './headers';
 
 // zod makes a faster parser by evaluating a string, where that is allowed, and finds out by trying.
@@ -34,3 +35,48 @@ export const demoPeopleSchema = z.array(
   chapterSchema.extend({ people: z.array(memberSchema.extend({ person: z.string() })) }),
 );
 export type DemoPeople = z.infer<typeof demoPeopleSchema>;
+
+/** What the connector's `who_am_i` tool answers: the member's name and their chapter's, and nothing else. */
+export const whoAmISchema = z.object({ name: z.string(), chapter: z.string() });
+export type WhoAmI = z.infer<typeof whoAmISchema>;
+
+/**
+ * Where the browser goes next, when the consent screen has nothing to show or the member has
+ * answered: an address of the web, and never one that a browser would run as a script.
+ */
+export const consentAnswerSchema = z.object({ continueAt: z.url({ protocol: /^https?$/ }) });
+export type ConsentAnswer = z.infer<typeof consentAnswerSchema>;
+
+/**
+ * The two places a member's access can be sent to: Claude's own apps on the web, and an app on
+ * the member's own device. The screen says which in words; an address would tell a member nothing.
+ */
+export const destinations = ['claude', 'this-device'] as const;
+
+/**
+ * What the consent screen is told of a request to connect: where the access of the app that asks
+ * would be sent; who the member is, in which chapter; and the handle that the member's answer is
+ * sent back with. Or, for a request that cannot be shown and whose client must be told so, where
+ * to send the browser on.
+ *
+ * Nothing the app says of itself when it registers is here, and its name least of all: it is a
+ * stranger's words, which nobody has checked. The Worker hands none out, and one that arrived all
+ * the same is not read.
+ */
+export const consentSchema = z.union([
+  z.object({
+    client: z.object({ sendsTo: z.enum(destinations) }),
+    chapter: chapterSchema,
+    member: memberSchema,
+    handle: z.string(),
+  }),
+  consentAnswerSchema,
+]);
+export type Consent = z.infer<typeof consentSchema>;
+
+/** The member's answer on the consent screen. */
+export const consentDecisionSchema = z.object({
+  handle: z.string().min(1).max(256),
+  allow: z.boolean(),
+});
+export type ConsentDecision = z.infer<typeof consentDecisionSchema>;

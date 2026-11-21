@@ -14,7 +14,7 @@ The product owner answers in this file or in the conversation. An answered quest
 **Meanwhile:** what was built or assumed, and how hard it is to change.
 -->
 
-These wait for the product owner. Each is asked in the conversation, as options to click, when its epic comes near: Q11 before Epic 6, and Q18, Q20 and Q22 before Epic 12. Q19 needs an answer from HQ. Q32 should be answered before the first story that lets a signed-in person store anything (Epic 2). Q33 before production gets a home (Epic 12). Q34 is answered (A10 and A11). Q35 is answered (A14).
+These wait for the product owner. Each is asked in the conversation, as options to click, when its epic comes near: Q11 before Epic 6, and Q18, Q20 and Q22 before Epic 12. Q19 needs an answer from HQ. Q32 should be answered before the first story that lets a signed-in person store anything (Epic 2). Q33 before production gets a home (Epic 12). Q34 is answered (A10 and A11). Q35 is answered (A14). Q37 is from story 1.6, the Claude connector: which assistants may connect. It has a choice made meanwhile, does not block trying the connector in Claude, and is asked before Epic 11 builds on it. Q36 and Q38 were minor and are settled below.
 
 ### Q11 · NA-47 · 2026-11-19
 **Question:** A budget above "the chapter's limit" needs a second lead. No story sets that limit, and budgets need a currency. What are they?
@@ -52,11 +52,19 @@ These wait for the product owner. Each is asked in the conversation, as options 
 **Options:** A keep it open while it holds demo data only / B a code you read in the Cloudflare dashboard and type once on each device: the deploy would store it there and nowhere else / C Cloudflare Access in front of the preview, which sends a one-time code to your email. It is the usual way to close a preview, needs Zero Trust switched on in your account and a permission the token does not have, and needs an exception for the Claude connector of story 1.6.
 **Meanwhile:** A. The door answers only a request from the preview's own page, so no other site can sign a visitor in, and it opens for demo people only. What wipes the data still asks for a seed token, which is made for one deploy and kept nowhere. Changing to B is one check in the door and one field on the demo page.
 
+**Added with story 1.6, 21 November 2026:** from the merge of the Claude connector on, two things on the preview do outlive a deploy and can come from a stranger: an app's registration with the connector, which lasts ninety days and holds the name the app gave itself (kept, and since answer A17 shown on no screen), and an approval given as a demo person, which lasts thirty days. Neither holds anything but demo names. Closing the door (B or C) should clear both.
+
 ### Q33 · NA-17, Epic 12 · 2026-11-20
 **Question:** Should production live in a Cloudflare account of its own, apart from the account that holds the preview and the gallery?
 **Why it matters:** Cloudflare limits an API token to an account, not to one Worker or one database. The token GitHub holds to deploy the preview, and the one the build sessions use, can replace any Worker and read or change any D1 database in the account they are for. Today that account holds demo data only. If production's Worker and directory are created in the same account, anything that reaches an epic branch, and every build session, could reach real members' data, whatever the workflow and the hooks say. `docs/SECURITY_PRIVACY.md`, section 6, has the detail.
 **Options:** A a second Cloudflare account for production, whose token no session and no workflow of this repository ever holds; a person deploys there, as `docs/ARCHITECTURE.md`, section 11, already says / B one account, and the two tokens are revoked for good before the first real chapter is created, so that the preview stops being deployed by GitHub from then on / C one account and the tokens stay, accepting that risk.
 **Meanwhile:** Nothing is built that decides it: there is no production section in the Worker's configuration and no production resource in the account. I would choose A. It costs a second free account and moving the zone's production records there, or a second zone setup, which is worth planning before Epic 12 rather than in it.
+
+### Q37 · NA-18 · 2026-11-21
+**Question:** The connector lets a member's access be sent to Claude (`claude.ai`) and to an app on the member's own device, such as Claude Code, and to nothing else. Should other assistants be able to connect?
+**Why it matters:** With any address allowed, a member could be talked into approving an app that sends their access to another site, and the consent screen would be the only guard. With Claude alone, ChatGPT, Cursor on the web or a tool of a member's own cannot use the connector.
+**Options:** A Claude and the member's own device only / B a list you extend, one named assistant at a time / C any address, with a plain warning on the consent screen.
+**Meanwhile:** A, as decision S22. B is one more line in one function (`mayBeSentAccess`).
 
 ## Answered
 
@@ -124,6 +132,10 @@ These wait for the product owner. Each is asked in the conversation, as options 
 ### A16 · NA-17 · 2026-11-21
 **Question:** QA returned story 1.5 again after the round of A15. The Cloudflare fix is proven, but the test of criterion 2 demands a passed video for every criterion of every published story, and this story's own gallery page cannot have that before Epic 1 is merged (criteria 4 and 5, answer A14). One more round on the test, park the story and build 1.6 first, or stop?
 **Answer:** "One more round on the test." A builder makes the test ask exactly what is published for a story: a passed video where one is, "No video yet" where none is, and the finished stories still in full. Then a review and one recording.
+
+### A17 · NA-18 · 2026-11-21
+**Question:** Story 1.6 was returned a third time, so it stopped for the product owner. As drawn, the consent screen is right: the name an app gives itself sits in a box of its own. But the box is a fill alone: a contrast theme does not draw it and a screen reader hears no boundary, so there a name can still read as the screen's own words. Drop the name from the screen, keep the name and fix the box, or go on as it is?
+**Answer:** "Drop the name." The consent screen says only what is checked: that an app asks, what it will see, and where its access is sent. Nothing a stranger wrote at registration reaches the screen. One small round and a narrow review. The name can come back in Epic 11, once names are verified.
 
 ## Settled by the orchestrator
 
@@ -290,3 +302,24 @@ Minor questions, settled under A8. Each keeps its full text, because the builder
 **Options:** A as built: Arial first, then Roobert / B hold the text back for the font, up to three seconds / C decide with the real file, by measuring.
 **Meanwhile:** A, which is one word in `apps/web/src/brand-font.ts`. The test for the font criterion uses an openly licensed font under Roobert's file name in a clone that is thrown away, so it proves the mechanism and not how Roobert itself looks. Note that the preview and production builds are made by the session or by CI, so the file also has to reach those machines without entering the repository: that is for story 1.5 and the licence to settle.
 **Settled:** A for now. When the real file is there, the choice is made again by measuring how far lines move.
+
+### Q36 · NA-18 · 2026-11-21
+**Question:** The plan said the connector's OAuth library keeps its records in Cloudflare KV, and that every tool call also checks the chapter store because KV may take a minute to forget (decision S10). The builder kept them in the directory database instead. Do you agree?
+**Why it matters:** The directory is stored in the EU and KV cannot promise that. In the directory a withdrawn approval is gone for the very next request. KV would also have needed a namespace created in your Cloudflare account and one more permission on the token GitHub holds, before the preview could deploy again. The price: the library was written for KV, and is handed the four calls it makes on its store over a table of ours, so each upgrade of the library must be read for a new call.
+**Options:** A keep it in the directory / B move to KV as planned: you add the permission "Workers KV Storage: Edit" to GitHub's token, a namespace is created, and the second check in the chapter store is built.
+**Meanwhile:** A, as decision S20. Moving to B is one line where the library is handed its store, the binding and the check; approvals given until then would have to be given again.
+**Settled:** A, on 21 November 2026. The records stay in the directory, in the EU. The security review of story 1.6 read the adapter and found expiry, prefix and deletion right; what it asks for (an index, a listing by range, a withdrawal that cannot be undone) is asked of either store.
+
+### Q38 · NA-18 · 2026-11-21
+**Question:** A deploy of the preview loads the demo data afresh and signs everybody out. It does not disconnect Claude: an approval that a demo person gave stays good until it runs out, thirty days after it was given. Should a deploy end those too?
+**Why it matters:** If it did, you would have to remove the connector in Claude and add it again after every deploy, because Claude's registration would be gone with it. As it is, somebody who went in as a demo person and approved keeps reading that demo person's name and chapter across deploys. That is demo data, and the demo page gives it to anyone in any case (question Q32).
+**Options:** A leave connections alone on a deploy / B a deploy ends the approvals and keeps the registrations, so Claude asks you to connect again but need not be set up again.
+**Meanwhile:** A. B is a few lines in the reset of the demo data.
+**Settled:** A for now, on 21 November 2026. A deploy leaves connections alone, so the product owner need not connect Claude again after each one. The security review adds: everyone who goes in as the same demo person shares that person's approvals. If Q32 is answered by closing the demo door, the connector's records are cleared then.
+
+### Q39 · NA-18 · 2026-11-21
+**Question:** When an app on your own computer asks to connect (Claude Code is one), the consent screen says "Its access is sent to an app on this device." It does not show the address behind those words, `localhost` or `127.0.0.1`. The MCP specification says a server "MUST clearly display the redirect URI hostname". Should the screen show the address as well?
+**Why it matters:** The rule exists so that a person can see where their access goes. For Claude the screen shows it: "Claude, at claude.ai". For a computer's own address the words say what the address means, and the address itself tells most members nothing; the first review asked for no address a member will not know. A reader who holds the screen to the letter of the specification will find the hostname missing in this one case.
+**Options:** A as built: the words alone / B the words, with the address after them in the softer grey, for those who know it.
+**Meanwhile:** A. B is one sentence in the text catalogue and one field the route hands the screen again. To be settled before Epic 11 builds on the connector.
+**Settled:** A, on 21 November 2026: the words alone. The design reviewer of the second review found them right for a member: an address such as 127.0.0.1 with a port cannot tell one local app from another. For Claude the screen shows the host, claude.ai. The specification's sentence is noted in the spike note; if a later reading of it or a review by Anthropic asks for the address, option B is one sentence and one field.

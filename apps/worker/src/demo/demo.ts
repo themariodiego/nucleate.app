@@ -3,11 +3,13 @@ import { eq, notInArray, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { bearerAuth } from 'hono/bearer-auth';
 import { createMiddleware } from 'hono/factory';
+import { fromOwnPage } from '../auth/own-page';
 import { startSession } from '../auth/session';
 import { chapterStore } from '../chapter/chapter-store';
 import { clock } from '../clock';
 import { openDirectory } from '../directory/directory';
 import { chapters, memberships, sessions, users } from '../directory/schema';
+import { servedIn } from '../environment';
 import { demoChapters } from './demo-data';
 
 /**
@@ -81,13 +83,6 @@ interface Demo {
   Bindings: Env;
 }
 
-/** Lets a request through in the environments named. Anywhere else the route answers 404, as if it did not exist. */
-const servedIn = (...environments: string[]) =>
-  createMiddleware<Demo>(async (c, next) => {
-    if (!environments.includes(c.env.ENVIRONMENT ?? '')) return c.notFound();
-    await next();
-  });
-
 /** A seed token is 32 random bytes as 64 hex digits. Nothing limits guesses, so nothing shorter than half of that opens anything. */
 const shortestSeedToken = 32;
 
@@ -96,15 +91,6 @@ const withSeedToken = createMiddleware<Demo>(async (c, next) => {
   const token = c.env.SEED_TOKEN;
   if (!token || token.length < shortestSeedToken) return c.notFound();
   return bearerAuth<Demo>({ token })(c, next);
-});
-
-/**
- * Lets through a request that a page of the app itself made: 403 for any other. A browser says
- * where a request comes from and a page cannot change it, so no other site can sign a visitor in.
- */
-const fromOwnPage = createMiddleware<Demo>(async (c, next) => {
-  if (c.req.header('Origin') !== new URL(c.req.url).origin) return c.body(null, 403);
-  await next();
 });
 
 /**

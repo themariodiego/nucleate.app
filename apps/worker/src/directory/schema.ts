@@ -1,4 +1,4 @@
-import { integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
 const createdAt = integer({ mode: 'timestamp_ms' }).notNull();
 
@@ -39,3 +39,25 @@ export const sessions = sqliteTable('sessions', {
   expiresAt: integer({ mode: 'timestamp_ms' }).notNull(),
   createdAt,
 });
+
+/**
+ * What the connector's OAuth library keeps: the clients that registered, each member's approval,
+ * the tokens it gave out, and the consent pages that are open. The library writes these itself,
+ * each under a key of its own; the app adds one, whom an open consent page was opened for
+ * (connector/consent.ts). No record holds a token, a code or a secret: only their hashes, and
+ * what an approval is for, encrypted with a key that the token alone unwraps. An approval's record
+ * names the member and the chapter by their ids, and nothing a person could read.
+ */
+export const connectorRecords = sqliteTable(
+  'connector_records',
+  {
+    key: text().primaryKey(),
+    value: text().notNull(),
+    /** What the library keeps beside a record to find it by, as JSON. */
+    metadata: text(),
+    /** When the record ends. A record that never ends has none. */
+    expiresAt: integer({ mode: 'timestamp_ms' }),
+  },
+  // Every write forgets the records that have ended, and finds them by this.
+  (table) => [index('connector_records_expires_at').on(table.expiresAt)],
+);

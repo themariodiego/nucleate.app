@@ -8,6 +8,7 @@ import { Field } from '../ui/field';
 import { Logo } from '../ui/logo';
 import { Orb } from '../ui/orb';
 import { Stat } from '../ui/stat';
+import { Tag } from '../ui/tag';
 import { Toast, useToast } from '../ui/toast';
 import { words } from './words';
 
@@ -197,6 +198,14 @@ export default function ComponentsPage() {
               <Chip icon={Pin} selected disabled>
                 {words.chips.pinned}
               </Chip>
+            </Row>
+          </Block>
+
+          <Block title={words.tags.title}>
+            <Row label={words.tags.labels}>
+              <Tag>{words.tags.design}</Tag>
+              <Tag>{words.tags.events}</Tag>
+              <Tag>{words.tags.partnersAndGrowth}</Tag>
             </Row>
           </Block>
         </div>

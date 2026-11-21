@@ -18,8 +18,7 @@ interface ChipProps extends Omit<ComponentProps<'button'>, 'type' | 'className'>
 
 /**
  * A pill with a line icon and a label that switches one filter on or off. It is a control. A label
- * that cannot be pressed, such as the team on a board card, is a tag: another component, which
- * arrives with the first story that needs it.
+ * that cannot be pressed, such as the team on a board card, is a tag: another component (tag.tsx).
  */
 export function Chip({ icon, selected = false, children, ...rest }: ChipProps) {
   return (

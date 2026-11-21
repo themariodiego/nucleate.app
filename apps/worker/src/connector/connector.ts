@@ -1,0 +1,186 @@
+import {
+  insufficientScope,
+  OAuthAuthorizationServer,
+  OAuthResourceServer,
+} from '@cloudflare/workers-oauth-provider';
+import {
+  createMcpHandler,
+  localhostAllowedOrigins,
+  originValidationResponse,
+} from '@modelcontextprotocol/server';
+import { isAppName, longestAppName, plainPunctuation } from '@nucleate/shared';
+import { Hono } from 'hono';
+import { chaptersOf } from '../directory/memberships';
+import { servedIn } from '../environment';
+import { connectorRecords } from './records';
+import { connectorServer } from './tools';
+
+/**
+ * What a member's approval is for: one member, in one chapter. It travels with every token the
+ * approval leads to, encrypted, and is all a tool is told about who is asking. Ids only.
+ */
+export interface Approval {
+  userId: string;
+  chapterId: string;
+}
+
+/** The one thing an approval allows so far: to be told who the member is. */
+export const scope = 'identity';
+
+/** Where the hosted Claude apps take the browser back to (claude.com/docs/connectors/building/authentication). */
+export const claudeCallback = 'https://claude.ai/api/mcp/auth_callback';
+/** The names by which a browser reaches the device it runs on. */
+const thisDevice = ['localhost', '127.0.0.1', '[::1]'];
+
+/**
+ * Whether an address may be sent a member's access: Claude's own, exactly, or an app on the
+ * member's own device, which is what Claude Code is. Nothing else can register, and nothing else
+ * is shown a consent screen, so a member cannot be talked into sending access to another site.
+ */
+export function mayBeSentAccess(redirectUri: string): boolean {
+  if (redirectUri === claudeCallback) return true;
+  const address = URL.parse(redirectUri);
+  return address?.protocol === 'http:' && thisDevice.includes(address.hostname);
+}
+
+/** Where a client registers itself. */
+const registration = '/oauth/register';
+/**
+ * The most a registration may weigh, in bytes. What a client says of itself is some hundreds: the
+ * SDK's own client sends under two hundred. Anybody can register, and the library by itself keeps
+ * whatever weighs up to a megabyte.
+ */
+const heaviestRegistration = 4096;
+
+/**
+ * The request with its body read, or none when the body weighs more than `limit` bytes. It is
+ * then read no further than that, whatever the request says of its own weight.
+ */
+async function readUpTo(limit: number, request: Request): Promise<Request | undefined> {
+  if (!request.body) return request;
+  if (Number(request.headers.get('Content-Length')) > limit) return undefined;
+  const read: Uint8Array[] = [];
+  let weight = 0;
+  // A body arrives as bytes, a piece at a time, which the runtime's types leave open. Leaving the
+  // loop lets go of the rest of it.
+  for await (const piece of request.body as ReadableStream<unknown>) {
+    if (!(piece instanceof Uint8Array)) return undefined;
+    weight += piece.byteLength;
+    if (weight > limit) return undefined;
+    read.push(piece);
+  }
+  return new Request(request, { body: new Blob(read) });
+}
+
+/** The library is handed its records as the binding it asks for by name. */
+const storeOf = (env: Env) => ({ OAUTH_KV: connectorRecords(env) });
+type Store = ReturnType<typeof storeOf>;
+
+/**
+ * The connector at the address the app is asked at: the authorization server, which gives out
+ * tokens, and the MCP server at `/mcp`, which takes them.
+ *
+ * Both are named by the origin of the request. On Cloudflare a request reaches this Worker only at
+ * an address that is routed to it, so the origin is the app's own; a token is bound to the `/mcp`
+ * of the origin it was approved at and is good nowhere else.
+ */
+function connectorAt(origin: string) {
+  const resource = `${origin}/mcp`;
+  const authorizationServer = new OAuthAuthorizationServer<Store>({
+    issuer: origin,
+    resources: [resource],
+    scopesSupported: [scope],
+    clientRegistrationEndpoint: registration,
+    // What is refused here is answered with `invalid_client_metadata`, which is the protocol's
+    // word for a registration whose particulars are wrong, and nothing of it is kept.
+    clientRegistrationCallback: ({ clientMetadata }) => {
+      const { redirect_uris: asked } = clientMetadata;
+      const addresses: unknown[] = Array.isArray(asked) ? asked : [];
+      if (!addresses.every((one) => typeof one === 'string' && mayBeSentAccess(one))) {
+        return { description: 'Access is sent to Claude or to an app on the member’s own device.' };
+      }
+      // No screen shows a client's name today, and the consent screen is told none. It is kept,
+      // and so held to the rule in whichever language the client gives it: what is stored stays
+      // fit for the day a screen shows names again.
+      const names = Object.entries(clientMetadata).flatMap(([key, name]) =>
+        /^client_name(#|$)/.test(key) ? [name] : [],
+      );
+      if (!names.every((name) => typeof name === 'string' && isAppName(name))) {
+        return {
+          description: `A client’s name has at most ${longestAppName} characters, holds a letter or a digit, and is made of letters with their marks, digits, plain spaces and these marks only: ${Array.from(plainPunctuation).join(' ')} and an apostrophe between two letters.`,
+        };
+      }
+      return;
+    },
+    // Nothing of a refused request is written to a log: what it says can repeat what was sent.
+    onError: () => undefined,
+  });
+
+  const mcp = new OAuthResourceServer<Env, Approval>({
+    resourceMetadata: {
+      resource,
+      authorization_servers: [origin],
+      resource_name: 'nucleate.app',
+    },
+    requiredScopes: [scope],
+    // A token is good while its approval stands and its member is still in the chapter: both are
+    // asked of the directory for every request, so a withdrawal and a removal stop it at once.
+    validateToken: (env) => async (asked, token) => {
+      const valid = await authorizationServer.validateToken<Approval>(asked, token, storeOf(env));
+      if (!valid) return null;
+      const mine = await chaptersOf(env, valid.props.userId);
+      return mine.some(({ id }) => id === valid.props.chapterId) ? valid : null;
+    },
+    handler: {
+      fetch(request, env, ctx) {
+        // The protocol asks a server to refuse a browser page that is not one it knows. The
+        // connector's callers are no pages: Claude's servers, and apps on a member's own device.
+        const strangerPage = originValidationResponse(request, [
+          new URL(origin).hostname,
+          new URL(claudeCallback).hostname,
+          ...localhostAllowedOrigins(),
+        ]);
+        if (strangerPage) return strangerPage;
+        if (!ctx.auth.scope.includes(scope)) return insufficientScope(ctx.auth, [scope]);
+        return createMcpHandler(() => connectorServer(env, ctx.props)).fetch(request);
+      },
+    },
+  });
+
+  return { authorizationServer, mcp };
+}
+
+/** The library's own helpers, for the app's consent routes: what a request is, and the member's answer to it. */
+export const connectorHelpers = (env: Env, origin: string) =>
+  connectorAt(origin).authorizationServer.getOAuthApi(storeOf(env));
+
+/** The addresses the connector answers at, beside its consent routes in the API. */
+export const connectorAddresses = ['/mcp', '/oauth/*', '/.well-known/*'];
+
+/**
+ * The Claude connector (docs/ARCHITECTURE.md, section 8): a remote MCP server at `/mcp`, and the
+ * OAuth endpoints a client finds it through and gets its tokens at. The consent screen is the
+ * app's own, at `/authorize`, and asks `/api/c/:chapter/connector` (consent.ts).
+ *
+ * It answers where the app has a way to sign in: the local app and the preview. Anywhere else
+ * these addresses answer 404, as if they did not exist.
+ */
+export const connector = new Hono<{ Bindings: Env }>()
+  .use(servedIn('local', 'preview'))
+  .all('*', async (c) => {
+    const { pathname, origin } = new URL(c.req.url);
+    // A registration is weighed before the library reads any of it.
+    const asked =
+      pathname === registration ? await readUpTo(heaviestRegistration, c.req.raw) : c.req.raw;
+    if (!asked) {
+      const tooHeavy = `A registration weighs at most ${heaviestRegistration} bytes.`;
+      return c.json({ error: 'invalid_request', error_description: tooHeavy }, 413);
+    }
+    const { authorizationServer, mcp } = connectorAt(origin);
+    // Hono types the context by the part of it that Hono uses. It is the runtime's own, whole.
+    const context = c.executionCtx as ExecutionContext;
+    // The MCP server answers at its own address, and says where its authorization server is.
+    return pathname === '/mcp' || pathname.startsWith('/.well-known/oauth-protected-resource')
+      ? mcp.fetch(asked, c.env, context)
+      : authorizationServer.fetch(asked, storeOf(c.env), context);
+  });
