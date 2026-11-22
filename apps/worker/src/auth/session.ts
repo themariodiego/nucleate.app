@@ -27,6 +27,9 @@ export async function hashOf(id: string): Promise<string> {
   return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(id))));
 }
 
+/** A new id that cannot be guessed: 32 random bytes as 64 hex digits. */
+export const newId = () => hex(crypto.getRandomValues(new Uint8Array(32)));
+
 /**
  * Whether what a cookie carries has the form of a session id: 64 hex digits, as `startSession`
  * makes them. Anything else is not a session, and the directory is not asked about it.
@@ -39,7 +42,7 @@ const hasFormOfId = (sent: string | undefined): sent is string =>
  * demo door of local and preview builds. There is no other way to be signed in.
  */
 export async function startSession(c: Context<{ Bindings: Env }>, userId: string): Promise<void> {
-  const id = hex(crypto.getRandomValues(new Uint8Array(32)));
+  const id = newId();
   const now = clock.now().getTime();
   await openDirectory(c.env)
     .insert(sessions)

@@ -28,16 +28,18 @@ import {
   refusalToDeployToPreview,
   serveBuild,
 } from './lib/builds.mjs';
+import { demoCodeName, deployOfThePreview } from './lib/demo-code.mjs';
 import { wrangler } from './lib/wrangler.mjs';
 
 /** What a build that carries them has in it, for each part of a build. */
 const marks = {
   // The components page and the demo page: the names of their code, and the addresses they use.
   client: ['components-page', '/components', 'demo-door', '/api/demo'],
-  // The demo routes: the door of the demo sign-in, and the domain of the demo people's emails.
-  // Both are written in the demo module alone. (The Worker's first file names `/api/demo`, and a
-  // source map quotes that file whole, so that address would be found in a build without the routes.)
-  nucleate_app: ['/session/:person', 'nucleate.test'],
+  // The demo routes: the door of the demo sign-in, the domain of the demo people's emails, and the
+  // variable of the door's code. Each is written in the demo module alone. (The Worker's first file
+  // names `/api/demo`, and a source map quotes that file whole, so that address would be found in a
+  // build without the routes.)
+  nucleate_app: ['/session/:person', 'nucleate.test', 'DEMO_CODE'],
 };
 
 /** Each mark with the files of the build that carry it, by the file's name or by what is in it. */
@@ -190,6 +192,17 @@ const elsewhere = wrangler(['deploy', '--dry-run', '--env', 'elsewhere', '--cwd'
 if (elsewhere.ok || !elsewhere.output.includes('does not match the target environment "preview"')) {
   say('wrong', `Wrangler did not refuse a build for the preview to another environment`);
 }
+// The demo door's code reaches the preview on Wrangler's command line and in no file. A dry run
+// of the very words a deploy uses, with a code that opens nothing: Wrangler must take them, name
+// the variable among the Worker's, and print no value.
+const anExample = 'k7mq-x2vd-9hpn';
+const handed = wrangler(deployOfThePreview(anExample, '--dry-run'), { quiet: true });
+if (!handed.ok || !handed.output.includes(`env.${demoCodeName}`)) {
+  say('wrong', `Wrangler did not take ${demoCodeName} from its command line as a deploy hands it`);
+}
+if (handed.output.includes(anExample)) {
+  say('wrong', `Wrangler printed the value of ${demoCodeName}, which a deploy must never show`);
+}
 
 const { unserved, refused } = await servedUnderItsHeaders(['/', '/demo', '/components']);
 for (const what of unserved) say('wrong', `a build for the preview: ${what}`);
@@ -222,6 +235,10 @@ if (!process.exitCode) {
   say(
     'ok',
     'a build for the preview has all three, says it runs in "preview", and Wrangler refuses it to any other environment',
+  );
+  say(
+    'ok',
+    `Wrangler takes the demo door’s code as a deploy hands it over, names ${demoCodeName} and prints no value (a dry run with an example)`,
   );
   say(
     'ok',

@@ -61,3 +61,12 @@ export const connectorRecords = sqliteTable(
   // Every write forgets the records that have ended, and finds them by this.
   (table) => [index('connector_records_expires_at').on(table.expiresAt)],
 );
+
+/**
+ * A browser that typed the demo door's code, on the preview. Only a hash is kept, of its proof and
+ * the code together: the proof itself is in the browser's cookie alone, and a new code ends them all.
+ */
+export const demoDevices = sqliteTable('demo_devices', {
+  proofHash: text().primaryKey(),
+  createdAt,
+});

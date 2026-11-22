@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 export { isAppName, longestAppName, plainPunctuation } from './app-name';
+export { doorCodeSymbols, isDoorCode } from './door-code';
 export { apiHeaders, fileHeaders, forbidsChange, notIndexed, pageHeaders } from './headers';
 
 // zod makes a faster parser by evaluating a string, where that is allowed, and finds out by trying.

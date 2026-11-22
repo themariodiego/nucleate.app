@@ -9,6 +9,19 @@ export const words = {
   intro:
     'This is a preview. It holds two invented chapters and nothing real, and starts afresh with each new version. Choose who to be.',
   person: (name: string, role: string) => `${name}, ${role}`,
+  back: 'Back to sign-in',
+  // Where the door has a code, which is on the preview (answer A18): asked for before anybody is named.
+  shut: 'This is a preview, closed to visitors. Enter its code once, and this device stays open.',
+  code: {
+    label: 'Code',
+    // What a code looks like, and what it is called in the Cloudflare dashboard, where the one
+    // person who has it finds it. One line on the narrowest phone, 320 wide: about 35 letters.
+    hint: 'DEMO_CODE, like xxxx-xxxx-xxxx',
+    open: 'Open the preview',
+    none: 'Enter the code first.',
+    wrong: 'That is not the code. Check it and try again.',
+    changed: 'The code has changed. Enter the new one.',
+  },
   // Why a press did not sign anyone in, and what to do: each in words that fit it. They are said
   // in a toast, which is one line and cuts what does not fit: on a phone 320 wide that line holds
   // 240 pixels, about thirty letters. e2e/na-17.spec.ts measures each of them there.

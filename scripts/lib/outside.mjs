@@ -185,12 +185,19 @@ export const pullRequestNaming = (read, epic, address) =>
  * that is closed without being an epic's starts the acceptance workflow and runs none of it. A run
  * that GitHub did not start at all, as when the account's billing stops it, ends the search: its
  * job has no step, and GitHub's reason is a note on the job.
+ *
+ * With `proof`, the step's success is not enough: the step must also have left a line on its job
+ * that says what is to be proven, and only a run of a branch whose name begins as `proof.from`
+ * says is read. So a run that ended well without the line proves nothing, an older run's line is
+ * never taken for the newest run's, and a branch of another name cannot say it at all. This is
+ * how a test reads that a deploy went in through the demo door (scripts/lib/door-proof.mjs).
  * @param {Read} read
  * @param {string} workflow the workflow's file, such as `preview.yml`
  * @param {string} step the step's name
+ * @param {{ from: string, says: (line: string) => boolean, of: string }} [proof]
  * @returns {Promise<Reading>}
  */
-export const stepOnGitHub = (read, workflow, step) =>
+export const stepOnGitHub = (read, workflow, step, proof) =>
   orNotReached(async () => {
     const answer = await read(`/actions/workflows/${workflow}/runs?per_page=10`);
     const runs = /** @type {(Run & { html_url: string })[] | undefined} */ (
@@ -202,11 +209,31 @@ export const stepOnGitHub = (read, workflow, step) =>
     if (!runs) return { missing: refusal(`the runs of ${workflow}`, answer) };
     for (const run of runs) {
       const { id, run_number: number, html_url: at, event, head_branch: branch } = run;
+      if (proof && !branch?.startsWith(proof.from)) continue;
       const started = `Run ${number}, started by a ${event} on ${branch ?? 'a fork'}`;
       const listed = await read(`/actions/runs/${id}/jobs`);
       const jobs = /** @type {Job[] | undefined} */ (listIn(listed, 'jobs'));
       if (!jobs) return { at, missing: refusal(`the jobs of run ${number}`, listed) };
-      const ran = jobs.flatMap(({ steps = [] }) => steps).find(({ name }) => name === step);
+      const ofJob = jobs.find(({ steps = [] }) => steps.some(({ name }) => name === step));
+      const ran = ofJob?.steps?.find(({ name }) => name === step);
+      if (ran?.conclusion === 'success' && ofJob && proof) {
+        const written = await read(`/check-runs/${ofJob.id}/annotations`);
+        if (!Array.isArray(written.body)) {
+          return { at, missing: refusal(`the notes of run ${number}`, written) };
+        }
+        const notes = /** @type {{ message: string }[]} */ (written.body);
+        const said = notes.map(({ message }) => message).find(proof.says);
+        const ended = `the step “${step}” ended in success`;
+        if (said)
+          return {
+            at,
+            shows: `${started}. The step “${step}” ended in success, and says: “${said}”`,
+          };
+        return {
+          at,
+          missing: `${started}: ${ended} and left no word ${proof.of}. Only a deploy that says so proves it.`,
+        };
+      }
       if (ran?.conclusion === 'success') {
         return { at, shows: `${started}. The step “${step}” ended in success.` };
       }

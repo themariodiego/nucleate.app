@@ -50,6 +50,11 @@ test.each([
   ['made for production', { ...forPreview, targetEnvironment: 'production' }, '"production"'],
   ['that calls itself local', { ...forPreview, vars: { ENVIRONMENT: 'local' } }, '"local"'],
   ['that says no environment', { ...forPreview, vars: {} }, 'undefined'],
+  [
+    'whose configuration holds the demo door’s code',
+    { ...forPreview, vars: { ...forPreview.vars, DEMO_CODE: 'k7mq-x2vd-9hpn' } },
+    'DEMO_CODE, which must be in no file',
+  ],
   ['with another Worker’s name', { ...forPreview, name: 'nucleate-app' }, '"nucleate-app"'],
   ['for another account', { ...forPreview, account_id: 'local-only-never-deployed' }, 'account'],
   ['with no address', { ...forPreview, routes: [] }, 'no address of its own'],

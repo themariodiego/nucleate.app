@@ -8,9 +8,10 @@ import { startSession } from '../auth/session';
 import { chapterStore } from '../chapter/chapter-store';
 import { clock } from '../clock';
 import { openDirectory } from '../directory/directory';
-import { chapters, memberships, sessions, users } from '../directory/schema';
+import { chapters, connectorRecords, memberships, sessions, users } from '../directory/schema';
 import { servedIn } from '../environment';
 import { demoChapters } from './demo-data';
+import { takeTheCode, typedTheCode } from './door-code';
 
 /**
  * Wipes the directory and the demo chapters' stores, then loads Alpha and Beta again. Everything is
@@ -18,9 +19,13 @@ import { demoChapters } from './demo-data';
  *
  * In the local app a demo person keeps their session too, so a test that is signed in while
  * another resets the data notices nothing. Anywhere else, which is the preview, a reset ends every
- * session: the demo door makes one for whoever asks, and none of them outlives a deploy.
+ * session: none outlives a deploy. What does is a browser's proof that it typed the door's code
+ * (door-code.ts), with which it goes in again.
+ *
+ * `forgetConnector` also ends everything the connector kept: registrations, approvals and tokens.
+ * A deploy asks for it when it hands the door a new code (question Q38, answer A18).
  */
-export async function resetDemoData(env: Env, now: Date): Promise<void> {
+export async function resetDemoData(env: Env, now: Date, forgetConnector = false): Promise<void> {
   const directory = openDirectory(env);
   const people = demoChapters.flatMap((chapter) =>
     chapter.people.map(({ userId, email }) => ({ userId, email, chapterId: chapter.id })),
@@ -33,6 +38,7 @@ export async function resetDemoData(env: Env, now: Date): Promise<void> {
     // people can point at rows that are deleted and written again on the way.
     directory.run(sql`PRAGMA defer_foreign_keys = on`),
     directory.delete(sessions).where(sessionsToEnd),
+    ...(forgetConnector ? [directory.delete(connectorRecords)] : []),
     directory.delete(memberships),
     directory.delete(users),
     directory.delete(chapters),
@@ -99,16 +105,18 @@ const withSeedToken = createMiddleware<Demo>(async (c, next) => {
  * app and the preview only, and answer only in the environments each names, where no real member
  * can be. What can change or list data asks for the seed token: the reset, which is the only route
  * that reaches more than one chapter, and the two that read, which the preview does not have. The
- * demo door asks for none. Behind it is nothing but the demo data, and it opens for demo people only.
+ * demo door asks for none. Behind it is nothing but the demo data, and it opens for demo people only:
+ * to anybody in the local app, and on the preview to a browser that has typed the door's code once.
  */
 export const demo = new Hono<Demo>()
   .use(servedIn('local', 'preview'))
   .post('/reset', withSeedToken, async (c) => {
-    await resetDemoData(c.env, clock.now());
+    await resetDemoData(c.env, clock.now(), c.req.query('connector') === 'forget');
     return c.body(null, 204);
   })
-  // Who the demo door opens for, from the demo data itself: no store and no directory is asked.
-  .get('/people', (c) =>
+  // Who the demo door opens for, from the demo data itself: no store is asked, and the directory
+  // only for the proof of a browser that typed the door's code, where the door has one.
+  .get('/people', typedTheCode, (c) =>
     c.json<DemoPeople>(
       demoChapters.map(({ slug, name, people }) => ({
         slug,
@@ -117,9 +125,11 @@ export const demo = new Hono<Demo>()
       })),
     ),
   )
+  .post('/code', fromOwnPage, takeTheCode)
   // The demo door: a session for a demo person, such as `alpha.lead`, with no password and no email.
-  // It ends in the one way to be signed in, and opens for nobody who is not in the demo data.
-  .post('/session/:person', fromOwnPage, async (c) => {
+  // It ends in the one way to be signed in, and opens for nobody who is not in the demo data. Outside
+  // the local app it opens only for a browser that has typed the door's code (door-code.ts).
+  .post('/session/:person', fromOwnPage, typedTheCode, async (c) => {
     const userId = `demo-${c.req.param('person')}`;
     const isDemoPerson = demoChapters.some(({ people }) =>
       people.some((person) => person.userId === userId),

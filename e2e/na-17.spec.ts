@@ -15,6 +15,7 @@ import {
   storyPage,
   styles,
 } from '../scripts/lib/gallery.mjs';
+import { doorOpenedByTheDeploy } from '../scripts/lib/door-proof.mjs';
 import { readGitHub, withoutAccount } from '../scripts/lib/github.mjs';
 import { appOrigin } from '../scripts/lib/local-settings.mjs';
 import {
@@ -48,7 +49,7 @@ import {
   tell,
   test,
 } from './support/evidence';
-import { misfits } from './support/measure';
+import { linesOf, misfits } from './support/measure';
 import { probe } from './support/video';
 
 // The story's note says `staging.nucleate.app`. The preview is at `dk.nucleate.app` (question Q21).
@@ -269,6 +270,29 @@ async function expectTheDoorShutToOthers(page: Page, app: string) {
   );
 }
 
+/**
+ * From a page of the preview: without the door's code its door opens for nobody, a demo lead no
+ * more than a name that is not in the demo data (answer A18).
+ */
+async function expectTheDoorShutWithoutTheCode(page: Page, app: string) {
+  const door = `${app}/api/demo/session`;
+  const answers = await page.evaluate(
+    (address) =>
+      Promise.all(
+        ['alpha.lead', 'somebody.real'].map(
+          async (person) => (await fetch(`${address}/${person}`, { method: 'POST' })).status,
+        ),
+      ),
+    door,
+  );
+  expect(answers).toEqual([401, 401]);
+  await caption(
+    page,
+    `POST ${door}/alpha.lead from the preview’s own page, no code: 401`,
+    'bottom',
+  );
+}
+
 test('AC1: the epic’s pull request links to a preview of the app that holds demo data only', async ({
   page,
   request,
@@ -300,6 +324,14 @@ test('AC1: the epic’s pull request links to a preview of the app that holds de
   await outside(page, 'GitHub deployed it: the preview is what an epic branch last held', () =>
     stepOnGitHub(github(), previewWorkflow.file, previewWorkflow.deployStep),
   );
+  // Behind the preview's door no recording can look: the code is in the Cloudflare dashboard and
+  // nowhere else (answer A18). The deploy step looks, with the code it holds, and fails unless the
+  // ten demo people, a sign-in as a lead of Alpha and 404 for anybody else are there. The line it
+  // leaves on GitHub is this criterion's proof of them (question Q45). A deploy that ended well
+  // without that line, as every deploy before the door's code did, proves none of it.
+  await outside(page, 'That deploy went in with the door’s code, and found the demo people', () =>
+    stepOnGitHub(github(), previewWorkflow.file, previewWorkflow.deployStep, doorOpenedByTheDeploy),
+  );
 
   const here = appOrigin();
   await test.step('On this machine, the app of this commit offers the demo people, and nobody else, to try it as', async () => {
@@ -326,29 +358,22 @@ test('AC1: the epic’s pull request links to a preview of the app that holds de
         return undefined;
       },
     ],
+    // Since answer A18 a stranger, which a recording is, goes no further on the preview than this.
+    // What is behind the door there is proven above, by the deploy step's own look with the code.
     [
-      'It offers the people of the demo data, and nobody else, to try it as',
+      'Its demo page names nobody: it asks for the code first',
       async () => {
         await page.getByRole('link', { name: 'Try it with demo data' }).click();
-        await expectTheDemoPeopleAlone(page, preview);
+        await expect(page).toHaveURL(`${preview}/demo`);
+        await expect(page.getByRole('textbox', { name: 'Code' })).toBeVisible();
+        await expect(page.getByRole('main').getByRole('button')).toHaveCount(1);
         return undefined;
       },
     ],
     [
-      'One press, and the preview is open as a demo lead of Alpha',
+      'Without the code its door opens for nobody, a demo lead included',
       async () => {
-        await page.getByRole('button', { name: 'Asta Example, lead' }).click();
-        await expect(page).toHaveURL(`${preview}/alpha/home`);
-        await expect(
-          page.getByText('You are signed in as Asta Example, a lead of Alpha.'),
-        ).toBeVisible();
-        return undefined;
-      },
-    ],
-    [
-      'Its door opens for nobody who is not in the demo data',
-      async () => {
-        await expectTheDoorShutToOthers(page, preview);
+        await expectTheDoorShutWithoutTheCode(page, preview);
         return undefined;
       },
     ],
@@ -443,6 +468,239 @@ test('The demo page says what went wrong in words that fit it', async ({ page, c
     await press();
     await expect(page).toHaveURL('/alpha/home');
   });
+});
+
+// On the preview the demo page asks for the door's code first (answer A18). The app on this machine
+// asks for none, so here the page is handed the preview's answers: 401 until the code is right.
+// That the Worker gives those answers, and to whom, is held by apps/worker/src/demo/door-code.test.ts.
+test(
+  'The demo page asks for the code where the door has one, and says what is wrong with a try',
+  { tag: '@phone' },
+  async ({ page, context }) => {
+    const [people, code] = ['**/api/demo/people', '**/api/demo/code'];
+    const field = page.getByRole('textbox', { name: 'Code' });
+    const open = page.getByRole('button', { name: 'Open the preview' });
+    /** What is wrong with a try, as it is said aloud: an alert is read out when it is drawn. */
+    const said = page.getByRole('alert');
+    const card = page.getByRole('main').locator('> :last-child');
+    const logo = page.getByRole('img', { name: 'Nucleate' });
+    /** Where the logo and the card stand: what must not move when a screen's content arrives. */
+    const standing = async () => [await logo.boundingBox(), await card.boundingBox()];
+    const hint = 'DEMO_CODE, like xxxx-xxxx-xxxx';
+    /** The presses on a person that reached the server. */
+    const signIns: string[] = [];
+    page.on('request', (asked) => {
+      if (asked.url().includes('/api/demo/session/')) signIns.push(asked.url());
+    });
+    const notTheCode = 'That is not the code. Check it and try again.';
+    const sent: unknown[] = [];
+    /** An answer that is held back until it is told to arrive. */
+    const held = () => {
+      const answer: { arrives?: () => void } = {};
+      const until = new Promise<void>((resolve) => (answer.arrives = resolve));
+      return { until, arrive: () => answer.arrives?.() };
+    };
+    /** From now on a typed code is noted and answered with this status, once `until` is over. */
+    const answerWith = (status: number, until?: Promise<unknown>) =>
+      page.route(code, async (route) => {
+        sent.push(route.request().postDataJSON());
+        await until;
+        await route.fulfill({ status });
+      });
+    /** How far down the button stands. The line above it changes with every state, and it must not move. */
+    const buttonAt = async () => Math.round((await open.boundingBox())?.y ?? Number.NaN);
+    const firstAnswer = held();
+    await page.route(people, async (route) => {
+      await firstAnswer.until;
+      await route.fulfill({ status: 401 });
+    });
+    await answerWith(401);
+
+    await test.step('Before it knows who asks: the logo and an empty card', async () => {
+      await page.goto('/demo');
+      await expect(page.getByRole('main')).toHaveAttribute('aria-busy', 'true');
+      // Not the people's page in grey, which a browser without the code never gets.
+      await expect(page.getByText('Choose who to be.')).toHaveCount(0);
+      const waiting = await standing();
+      firstAnswer.arrive();
+      await expect(field).toBeVisible();
+      // The card had the form's size already: nothing moved when the form came.
+      expect(await standing()).toEqual(waiting);
+    });
+
+    await test.step('No code yet: it names nobody and asks for the code', async () => {
+      await expect(page.getByRole('main').getByRole('button')).toHaveCount(1);
+      await expect(page.getByRole('link', { name: 'Back to sign-in' })).toHaveAttribute(
+        'href',
+        '/',
+      );
+      // What a code looks like and what it is called where it is kept, and a key on a phone
+      // that says it sends.
+      await expect(field).toHaveAccessibleDescription(hint);
+      await expect(field).toHaveAttribute('enterkeyhint', 'go');
+      await expectNoAccessibilityViolations(page);
+    });
+    const atRest = await buttonAt();
+
+    await test.step('Nothing typed: it says so, and sends nothing', async () => {
+      await open.click();
+      await expect(said).toHaveText('Enter the code first.');
+      await expect(field).toBeFocused();
+      // Asked again with nothing typed, it is said again: the alert is a new one each time.
+      await said.evaluate((alert) => {
+        alert.setAttribute('data-heard', '');
+      });
+      await field.press('Enter');
+      await expect(said).not.toHaveAttribute('data-heard');
+      await expect(said).toHaveText('Enter the code first.');
+      expect(sent).toEqual([]);
+    });
+
+    const refusals = [
+      [500, 'The server fails', 'The server failed. Try again.'],
+      [0, 'Offline', 'Offline. Connect, then try again.'],
+      [401, 'A wrong code', notTheCode],
+    ] as const;
+    for (const [at, [status, what, sentence]] of refusals.entries()) {
+      await test.step(`${what}: it says what to do, on the field`, async () => {
+        await (status ? answerWith(status) : context.setOffline(true));
+        await field.fill('k7mq-x2vd-9hpm');
+        // Sent by Enter, which is the Go key of a phone's keyboard, and by the button, in turn.
+        await (at % 2 ? open.click() : field.press('Enter'));
+        // Said aloud whichever way it was sent; in red under the field and read out with it; and
+        // the keyboard is on the field for the next try.
+        await expect(said).toHaveText(sentence);
+        await expect(field).toHaveAccessibleDescription(sentence);
+        await expect(field).toHaveAttribute('aria-invalid', 'true');
+        await expect(field).toBeFocused();
+        expect(await buttonAt()).toBe(atRest);
+        await context.setOffline(false);
+      });
+    }
+
+    await test.step('The same wrong code again: it is said again', async () => {
+      const again = held();
+      await answerWith(401, again.until);
+      await field.press('Enter');
+      // While a try is on its way nothing is said of the try before, so the sentence is drawn
+      // anew when the answer comes, and is read out a second time.
+      await expect(said).toHaveCount(0);
+      again.arrive();
+      await expect(said).toHaveText(notTheCode);
+      await expect(field).toBeFocused();
+    });
+
+    await test.step('On the narrowest phone, 320 wide, all of it is in the window', async () => {
+      // With the longest of the sentences under the field.
+      await page.setViewportSize({ width: 320, height: phone.viewport.height });
+      expect(await misfits(page)).toEqual([]);
+      await expectNoAccessibilityViolations(page);
+    });
+
+    await test.step('The right code, sent once: the people of the demo data', async () => {
+      const narrow = await buttonAt();
+      const where = await open.boundingBox();
+      const taken = held();
+      await answerWith(204, taken.until);
+      // From here the app on this machine answers, as the preview does for a browser with a proof.
+      await page.unroute(people);
+      sent.length = 0;
+      // Typed as a person may leave it: a capital, a space where a hyphen belongs, and the
+      // letters o, i and l, which no code holds, for the digits 0 and 1.
+      await field.fill(' K7mq-xOvd ihpl ');
+      await open.click();
+      await expect(open).toHaveAttribute('aria-busy', 'true');
+      // What was wrong with the try before is not said of this one, and the button has not moved.
+      // The hint is back, on one line even here, at 320.
+      await expect(field).toHaveAccessibleDescription(hint);
+      expect(await linesOf(page.getByText(hint))).toEqual([hint]);
+      expect(await buttonAt()).toBe(narrow);
+      // A press and Enter while the code is on its way send nothing more. The press is forced:
+      // Playwright would wait for a busy button, and a person need not.
+      await open.click({ force: true });
+      await field.press('Enter');
+      taken.arrive();
+      await expect(page.getByRole('heading', { name: 'Alpha' })).toBeVisible();
+      // The keyboard is on the new screen, where the app puts it when a screen is replaced:
+      // on its main content, with the ring, from where Tab goes to the first person.
+      await expect(page.getByRole('main')).toBeFocused();
+      // A second press where the button stood, as a thumb makes it, lands on a person now. It
+      // signs nobody in: for a moment after they are drawn, the people take no press.
+      const point = { x: (where?.x ?? 0) + 40, y: (where?.y ?? 0) + 20 };
+      const under = await page.evaluate(
+        ({ x, y }) => document.elementFromPoint(x, y)?.closest('button')?.textContent,
+        point,
+      );
+      expect(under, 'a person’s button is where the form’s button stood').toMatch(/Example|Sample/);
+      await page.mouse.click(point.x, point.y);
+      await page.mouse.click(point.x, point.y);
+      await expect(page).toHaveURL('/demo');
+      expect(signIns).toEqual([]);
+      expect(sent).toEqual(['k7mq-x0vd-1hp1']);
+      await expect(page.getByRole('link', { name: 'Back to sign-in' })).toBeVisible();
+      expect(await misfits(page)).toEqual([]);
+    });
+
+    await test.step('Opened again, this browser is drawn the people’s room at once', async () => {
+      // It has typed the code, so the people follow: their page in grey, and nothing moves.
+      const again = held();
+      await page.route(people, async (route) => {
+        await again.until;
+        await route.continue();
+      });
+      await page.reload();
+      await expect(page.getByRole('main')).toHaveAttribute('aria-busy', 'true');
+      const waiting = await standing();
+      again.arrive();
+      await expect(page.getByRole('heading', { name: 'Alpha' })).toBeVisible();
+      expect(await standing()).toEqual(waiting);
+      await page.unroute(people);
+    });
+
+    await test.step('The code has changed since: a press on a name leads back to the field', async () => {
+      for (const address of [people, '**/api/demo/session/**']) {
+        await page.route(address, (route) => route.fulfill({ status: 401 }));
+      }
+      await page.getByRole('button', { name: 'Asta Example, lead' }).click();
+      // It says why, where a wrong try is said, and the keyboard is in the field.
+      await expect(said).toHaveText('The code has changed. Enter the new one.');
+      await expect(field).toBeFocused();
+      // And no toast says that something failed: nothing did.
+      await expect(page.getByRole('status')).toBeEmpty();
+    });
+  },
+);
+
+test('The demo page opens in a browser that keeps nothing for it: the form’s room, then the people', async ({
+  page,
+}) => {
+  // Some browsers refuse a page its storage. The page then cannot know that it last showed the
+  // people, and must not fail for it.
+  const faults: string[] = [];
+  page.on('pageerror', (fault) => faults.push(fault.message));
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', {
+      get: () => {
+        throw new DOMException('Storage is refused.', 'SecurityError');
+      },
+    });
+  });
+  const card = page.getByRole('main').locator('> :last-child');
+  let arrive: (() => void) | undefined;
+  await page.route('**/api/demo/people', async (route) => {
+    await new Promise<void>((resolve) => (arrive = resolve));
+    await route.continue();
+  });
+
+  await page.goto('/demo');
+  await expect(page.getByRole('main')).toHaveAttribute('aria-busy', 'true');
+  const waiting = (await card.boundingBox())?.height ?? 0;
+  arrive?.();
+  await expect(page.getByRole('heading', { name: 'Alpha' })).toBeVisible();
+
+  // The empty card was the form's, which is the shorter one, and nothing threw on the way.
+  expect(waiting).toBeLessThan(((await card.boundingBox())?.height ?? 0) / 2);
+  expect(faults).toEqual([]);
 });
 
 /**
@@ -589,6 +847,15 @@ test('The preview keeps shut what must be shut, and says so in its headers', asy
         // The door answers the preview's own page only.
         expect((await ask('POST', '/api/demo/session/alpha.lead')).status()).toBe(403);
         expect((await ask('POST', '/api/demo/session/alpha.lead', elsewhere)).status()).toBe(403);
+        // And a caller that says it is that page, as any program can, is asked for the door's
+        // code, and is not told who the demo people are (answer A18).
+        const asItsOwnPage = { Origin: preview };
+        expect((await ask('POST', '/api/demo/session/alpha.lead', asItsOwnPage)).status()).toBe(
+          401,
+        );
+        expect((await ask('GET', '/api/demo/people')).status()).toBe(401);
+        // Nor is a code taken from anything but that page: asked without saying where from.
+        expect((await ask('POST', '/api/demo/code')).status()).toBe(403);
         expect((await ask('GET', '/api/session')).status()).toBe(401);
         await show(page, preview, answers.join('\n'));
         return undefined;
@@ -650,13 +917,13 @@ function storyWithVideos(key: string, which?: Iterable<number>): Shown {
 }
 
 /**
- * The criteria a finished story may lack a passed video of. One story has any, by the product
- * owner's own answer (A14 in docs/handoff/questions.md): this one. Nothing can prove its criteria
- * 4 and 5 before he merges Epic 1, so it waits for acceptance with the two named as not proven,
- * and QA does not mark them passed. Once they are recorded as passed, after the merge, the board
- * says so and nothing is excused here.
+ * The criteria a finished story may lack a passed video of. One story has one, by the product
+ * owner's own answers (A14 and question Q42 in docs/handoff/questions.md): this one. Its criterion
+ * 4 was recorded as passed after he merged Epic 1. Nothing can prove criterion 5 before his first
+ * real comment that returns a story, so the story is accepted with that one named as not proven.
+ * Once it is recorded as passed, the board says so, and this line and its case below go.
  */
-const notProvenBeforeTheMerge: Record<string, number[] | undefined> = { 'NA-17': [4, 5] };
+const notProvenBeforeTheMerge: Record<string, number[] | undefined> = { 'NA-17': [5] };
 
 /**
  * A story as its page in the gallery must show it, by what a board says of the story: a video for
@@ -1069,15 +1336,16 @@ test('What is asked of a story’s page in the gallery fails on a page that is w
     }
   });
 
-  await test.step('This story alone may wait with its criteria 4 and 5 not passed, and with no other', () => {
-    // Answer A14: nothing can prove the two before the product owner merges Epic 1.
+  await test.step('This story alone may wait with its criterion 5 not passed, and with no other', () => {
+    // Answer A14: nothing can prove it before the product owner returns a story with a comment.
     const waiting = asTheBoardHas(
-      onABoard('NA-17', 'In Acceptance', 'pass', 'pass', 'pass', 'fail', 'fail'),
+      onABoard('NA-17', 'Done', 'pass', 'pass', 'pass', 'pass', 'fail'),
     );
-    expect(waiting.onVideo).toEqual([true, true, true, false, false]);
-    expect(
-      refusalOf(onABoard('NA-17', 'In Acceptance', 'pass', 'pass', 'fail', 'fail', 'fail')),
-    ).toBe('NA-17 is In Acceptance on the board: every criterion passed, each with a video');
+    expect(waiting.onVideo).toEqual([true, true, true, true, false]);
+    // Criterion 4 was recorded as passed after the merge of Epic 1, and is excused no longer.
+    expect(refusalOf(onABoard('NA-17', 'Done', 'pass', 'pass', 'pass', 'fail', 'fail'))).toBe(
+      'NA-17 is Done on the board: every criterion passed, each with a video',
+    );
   });
 });
 

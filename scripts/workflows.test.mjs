@@ -326,6 +326,11 @@ describe('the deploy of the preview (preview.yml)', () => {
     expect(manifest.scripts['build:preview']).toBe('node scripts/build-preview.mjs');
     const deployCommand = readFileSync(new URL('deploy-preview.mjs', import.meta.url), 'utf8');
     expect(deployCommand).not.toMatch(/\bbuild\(|\bvite\b|pnpm install/);
+    // And it is that command which resets the preview and looks through its demo door with the
+    // code: what the look does is tried in scripts/lib/door-proof.test.mjs, and this is its call.
+    expect(deployCommand).toContain(
+      'await resetAndLook({ fetch, say, origin: preview, seedToken, door, onGitHub })',
+    );
     expect(said).not.toMatch(/wrangler|curl|api\.cloudflare/);
   });
 
