@@ -1,5 +1,11 @@
-import type { ChapterList, DemoPeople, Roster } from '@nucleate/shared';
-import { eq, notInArray, sql } from 'drizzle-orm';
+import {
+  minutesPassSchema,
+  type ChapterList,
+  type DemoPeople,
+  type Outbox,
+  type Roster,
+} from '@nucleate/shared';
+import { desc, eq, inArray, notInArray, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { bearerAuth } from 'hono/bearer-auth';
 import { createMiddleware } from 'hono/factory';
@@ -8,7 +14,15 @@ import { startSession } from '../auth/session';
 import { chapterStore } from '../chapter/chapter-store';
 import { clock } from '../clock';
 import { openDirectory } from '../directory/directory';
-import { chapters, connectorRecords, memberships, sessions, users } from '../directory/schema';
+import {
+  chapters,
+  connectorRecords,
+  loginTokens,
+  memberships,
+  outbox,
+  sessions,
+  users,
+} from '../directory/schema';
 import { servedIn } from '../environment';
 import { demoChapters } from './demo-data';
 import { takeTheCode, typedTheCode } from './door-code';
@@ -31,13 +45,16 @@ export async function resetDemoData(env: Env, now: Date, forgetConnector = false
     chapter.people.map(({ userId, email }) => ({ userId, email, chapterId: chapter.id })),
   );
   const demoUsers = people.map(({ userId }) => userId);
-  const sessionsToEnd =
-    env.ENVIRONMENT === 'local' ? notInArray(sessions.userId, demoUsers) : undefined;
+  const local = env.ENVIRONMENT === 'local';
+  const sessionsToEnd = local ? notInArray(sessions.userId, demoUsers) : undefined;
+  const linksToEnd = local ? notInArray(loginTokens.userId, demoUsers) : undefined;
   await directory.batch([
     // A batch is one transaction. Its foreign keys are checked at its end, so the sessions of demo
     // people can point at rows that are deleted and written again on the way.
     directory.run(sql`PRAGMA defer_foreign_keys = on`),
     directory.delete(sessions).where(sessionsToEnd),
+    // A sign-in link that was asked for goes the way of a session.
+    directory.delete(loginTokens).where(linksToEnd),
     ...(forgetConnector ? [directory.delete(connectorRecords)] : []),
     directory.delete(memberships),
     directory.delete(users),
@@ -138,6 +155,31 @@ export const demo = new Hono<Demo>()
     const loaded = await directory.select().from(users).where(eq(users.id, userId)).get();
     if (!isDemoPerson || !loaded) return c.notFound();
     await startSession(c, userId);
+    return c.body(null, 204);
+  })
+  // What the outbox holds for one address, newest first: how a test reads a sign-in link, since no
+  // email leaves the machine. It reads the directory alone.
+  .get('/outbox', servedIn('local'), withSeedToken, async (c) =>
+    c.json<Outbox>(
+      await openDirectory(c.env)
+        .select({ to: outbox.to, link: outbox.link })
+        .from(outbox)
+        .where(eq(outbox.to, c.req.query('to') ?? ''))
+        .orderBy(desc(outbox.createdAt)),
+    ),
+  )
+  // Lets time pass for the sign-in links of one person, and for nothing else: a browser test of a
+  // link's fifteen minutes cannot wait for them, and the server's clock is every test's.
+  .post('/minutes-pass', servedIn('local'), withSeedToken, async (c) => {
+    const asked = minutesPassSchema.safeParse(await c.req.json().catch(() => undefined));
+    if (!asked.success) return c.body(null, 400);
+    const { email, minutes } = asked.data;
+    const directory = openDirectory(c.env);
+    const theirs = directory.select({ id: users.id }).from(users).where(eq(users.email, email));
+    await directory
+      .update(loginTokens)
+      .set({ expiresAt: sql`${loginTokens.expiresAt} - ${minutes * 60_000}` })
+      .where(inArray(loginTokens.userId, theirs));
     return c.body(null, 204);
   })
   .get('/chapters', servedIn('local'), withSeedToken, async (c) =>

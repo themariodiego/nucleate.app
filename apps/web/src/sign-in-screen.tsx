@@ -1,4 +1,8 @@
+import { signInRequestSchema } from '@nucleate/shared';
+import { useState, type SubmitEvent } from 'react';
+import { api, refusalOf } from './api';
 import { DemoLink } from './demo-door/demo-link';
+import { Notice } from './home-screen';
 import { text } from './text';
 import { Button } from './ui/button';
 import { Centred } from './ui/centred';
@@ -10,8 +14,8 @@ function Words() {
   return (
     <div className="grid gap-8">
       <h1 className="text-title sm:text-title-lg">{text.signIn.title}</h1>
-      <p className="text-body-sm text-ink-soft">{text.signIn.notSwitchedOn}</p>
-      {/* Until sign-in links exist, the demo page is the way in. Not in a production build. */}
+      <p className="text-body-sm text-ink-soft">{text.signIn.howItWorks}</p>
+      {/* The way to the demo page, where a visitor chooses a demo person. Not in a production build. */}
       {__LOCAL_OR_PREVIEW__ && <DemoLink />}
     </div>
   );
@@ -36,7 +40,8 @@ function RoomForTheForm() {
 }
 
 /**
- * Signing in arrives with story 2.1. Until then the form answers honestly and sends nothing.
+ * The way in: an email address, and a link sent to it. What the screen says once a link was asked
+ * for is the same for every address, invited or not.
  *
  * `waiting` is the moment before it is known whether anyone is signed in. The screen then holds its
  * place without showing itself: the logo, and its card with nothing in it yet. So nothing moves
@@ -44,6 +49,12 @@ function RoomForTheForm() {
  */
 export function SignInScreen({ waiting = false }: { waiting?: boolean }) {
   const showToast = useToast();
+  const [sending, setSending] = useState(false);
+  /** How often what was typed was not an email address: each time, the field says so afresh. */
+  const [refused, setRefused] = useState(0);
+  const [sentTo, setSentTo] = useState<string>();
+  /** Back from "Check your email": the form's button is gone, so the keyboard goes to the field. */
+  const [back, setBack] = useState(false);
 
   if (waiting) {
     return (
@@ -52,19 +63,69 @@ export function SignInScreen({ waiting = false }: { waiting?: boolean }) {
       </Centred>
     );
   }
+  if (sentTo !== undefined) {
+    const anotherEmail = () => {
+      setSentTo(undefined);
+      setBack(true);
+    };
+    return (
+      <Centred>
+        <Notice
+          takesKeyboard
+          title={text.signIn.checkEmail}
+          action={
+            <Button variant="secondary" onClick={anotherEmail}>
+              {text.signIn.anotherEmail}
+            </Button>
+          }
+        >
+          <p className="text-body-sm break-words text-ink-soft">{text.signIn.onItsWay(sentTo)}</p>
+        </Notice>
+      </Centred>
+    );
+  }
+  const send = (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const typed = signInRequestSchema.safeParse(
+      Object.fromEntries(new FormData(event.currentTarget)),
+    );
+    if (!typed.success) {
+      setRefused(refused + 1);
+      return;
+    }
+    const { email } = typed.data;
+    setSending(true);
+    api
+      .askForSignInLink(email)
+      .then(
+        () => {
+          setSentTo(email);
+        },
+        (error: unknown) => {
+          if (refusalOf(error) === 'unusable') setRefused((times) => times + 1);
+          else showToast({ message: text.signIn.notSent });
+        },
+      )
+      .finally(() => {
+        setSending(false);
+      });
+  };
   return (
     <Centred>
-      <form
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          showToast({ message: text.signIn.nothingSent });
-        }}
-        className="grid gap-24"
-      >
+      <form noValidate onSubmit={send} className="grid gap-24">
         <Words />
-        <Field label={text.signIn.email} type="email" name="email" autoComplete="email" />
-        <Button type="submit">{text.signIn.send}</Button>
+        <Field
+          label={text.signIn.email}
+          type="email"
+          name="email"
+          autoComplete="email"
+          autoFocus={back}
+          error={refused > 0 ? text.signIn.notAnEmail : undefined}
+          errorNumber={refused}
+        />
+        <Button type="submit" loading={sending}>
+          {text.signIn.send}
+        </Button>
       </form>
     </Centred>
   );

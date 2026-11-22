@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, lte, or } from 'drizzle-orm';
 import type { Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { createMiddleware } from 'hono/factory';
@@ -38,20 +38,30 @@ const hasFormOfId = (sent: string | undefined): sent is string =>
   sent !== undefined && /^[0-9a-f]{64}$/.test(sent);
 
 /**
- * Signs this browser in as a user. Every way in ends here: the email link of story 2.1, and the
- * demo door of local and preview builds. There is no other way to be signed in.
+ * Signs this browser in as a user. Every way in ends here: the email link, and the demo door of
+ * local and preview builds. There is no other way to be signed in.
+ *
+ * The session this browser had before ends with it, whoever's it was, so signing in again never
+ * leaves a session behind that nobody can sign out of. Sessions that have run out and were never
+ * shown again go in the same step.
  */
 export async function startSession(c: Context<{ Bindings: Env }>, userId: string): Promise<void> {
   const id = newId();
   const now = clock.now().getTime();
-  await openDirectory(c.env)
-    .insert(sessions)
-    .values({
+  const before = getCookie(c, name, kept.prefix);
+  const directory = openDirectory(c.env);
+  const ranOut = lte(sessions.expiresAt, new Date(now));
+  await directory.batch([
+    directory
+      .delete(sessions)
+      .where(hasFormOfId(before) ? or(ranOut, eq(sessions.idHash, await hashOf(before))) : ranOut),
+    directory.insert(sessions).values({
       idHash: await hashOf(id),
       userId,
       expiresAt: new Date(now + lifetime),
       createdAt: new Date(now),
-    });
+    }),
+  ]);
   setCookie(c, name, id, { ...kept, maxAge: lifetime / 1000 });
 }
 

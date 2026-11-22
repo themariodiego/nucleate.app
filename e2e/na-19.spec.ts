@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, type Route } from '@playwright/test';
 import { outboxSchema } from '@nucleate/shared';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
@@ -35,15 +35,11 @@ async function askForALink(page: Page, email: string) {
 }
 
 /** Lets time pass for one person's sign-in links, and for nothing else on the server. */
-const minutesPass = async (page: Page, email: string, minutes: number) =>
-  expect(
-    (
-      await page.request.post('/api/demo/minutes-pass', {
-        headers: seedToken,
-        data: { email, minutes },
-      })
-    ).status(),
-  ).toBe(204);
+async function minutesPass(page: Page, email: string, minutes: number) {
+  const data = { email, minutes };
+  const answer = await page.request.post('/api/demo/minutes-pass', { headers: seedToken, data });
+  expect(answer.status()).toBe(204);
+}
 
 const home = (page: Page) => page.getByRole('heading', { name: 'Home' });
 const oldLink = (page: Page) => page.getByRole('heading', { name: 'This link no longer works' });
@@ -165,13 +161,8 @@ test('AC4: I stay signed in when I close and reopen the app, and I can sign out'
 test('While a link is being asked for, the button is busy: a second press does not ask again', async ({
   page,
 }) => {
-  let asked = 0;
-  let answer = () => {};
-  await page.route('**/api/sign-in/links', async (route) => {
-    asked += 1;
-    await new Promise<void>((resolve) => (answer = resolve));
-    await route.continue();
-  });
+  const asked: Route[] = [];
+  await page.route('**/api/sign-in/links', (route) => void asked.push(route));
   await page.goto('/');
   await page.getByLabel('Email').fill('beta.member3@nucleate.test');
   await sendButton(page).click();
@@ -180,7 +171,7 @@ test('While a link is being asked for, the button is busy: a second press does n
   // Pressed as a person can press it: a busy button is not switched off, it only keeps still.
   await sendButton(page).click({ force: true });
   await page.getByLabel('Email').press('Enter');
-  answer();
+  await Promise.all(asked.map((route) => route.continue()));
   await expect(checkYourEmail(page)).toBeVisible();
-  expect(asked).toBe(1);
+  expect(asked).toHaveLength(1);
 });

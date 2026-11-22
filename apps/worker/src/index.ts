@@ -1,9 +1,14 @@
 import { apiHeaders, notIndexed } from '@nucleate/shared';
 import { Hono } from 'hono';
+import { except } from 'hono/combine';
 import { createMiddleware } from 'hono/factory';
+import { HTTPException } from 'hono/http-exception';
+import { routePath } from 'hono/route';
 import { api } from './api/api';
+import { fromOwnPage } from './auth/own-page';
 import { connector, connectorAddresses } from './connector/connector';
 import { demo } from './demo/demo';
+import { reportOf } from './report';
 
 export { ChapterStore } from './chapter/chapter-store';
 
@@ -17,8 +22,19 @@ const withItsHeaders = createMiddleware(async (c, next) => {
 
 const app = new Hono<{ Bindings: Env }>()
   .use('/api/*', withItsHeaders)
+  // Whatever changes something is taken from a page of the app itself, before any route is
+  // reached. The demo routes say for themselves who may ask: the door the same, and the rest the
+  // holder of the seed token, which no browser carries.
+  .use('/api/*', except('/api/demo/*', fromOwnPage))
   .get('/api/health', (c) => c.json({ app: 'nucleate.app' }))
-  .route('/api', api);
+  .route('/api', api)
+  // What went wrong is said to the log without a value of the request or the query in it, and to
+  // the browser not at all.
+  .onError((error, c) => {
+    if (error instanceof HTTPException) return error.getResponse();
+    console.error(reportOf(error, `${c.req.method} ${routePath(c, -1)}`));
+    return c.body(null, 500);
+  });
 
 // The Claude connector: a client is given `/mcp`, and finds the rest from there.
 for (const address of connectorAddresses) {

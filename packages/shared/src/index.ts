@@ -91,6 +91,9 @@ export const signInRequestSchema = z.object({
 /** What opening a sign-in link sends: the link's token, 64 hex digits. */
 export const signInLinkSchema = z.object({ token: z.string().regex(/^[0-9a-f]{64}$/) });
 
+/** What the local app's time helper is told: whose sign-in links grow older, and by how many minutes. */
+export const minutesPassSchema = signInRequestSchema.extend({ minutes: z.number().positive() });
+
 /** The emails waiting in the local outbox for one address, newest first, as the demo outbox route answers. */
 export const outboxSchema = z.array(z.object({ to: z.string(), link: z.string() }));
 export type Outbox = z.infer<typeof outboxSchema>;

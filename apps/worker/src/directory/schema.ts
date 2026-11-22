@@ -41,6 +41,31 @@ export const sessions = sqliteTable('sessions', {
 });
 
 /**
+ * A sign-in link that has been asked for and not yet opened. Only a hash of its token is kept: the
+ * token itself is in the link alone. A link is deleted when it is opened, so it works once.
+ */
+export const loginTokens = sqliteTable('login_tokens', {
+  tokenHash: text().primaryKey(),
+  userId: text()
+    .notNull()
+    .references(() => users.id),
+  /** Fifteen minutes after the link was asked for. */
+  expiresAt: integer({ mode: 'timestamp_ms' }).notNull(),
+  createdAt,
+});
+
+/**
+ * The emails of the local app and the preview, where none leaves the machine: to whom, and the
+ * sign-in link it carries. A row is gone fifteen minutes after it was written, as its link is.
+ */
+export const outbox = sqliteTable('outbox', {
+  id: text().primaryKey(),
+  to: text().notNull(),
+  link: text().notNull(),
+  createdAt,
+});
+
+/**
  * What the connector's OAuth library keeps: the clients that registered, each member's approval,
  * the tokens it gave out, and the consent pages that are open. The library writes these itself,
  * each under a key of its own; the app adds one, whom an open consent page was opened for
