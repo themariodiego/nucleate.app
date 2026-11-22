@@ -2039,12 +2039,12 @@
       "story": "2.2",
       "title": "Start a chapter workspace",
       "parent": "NA-2",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-22-start-a-chapter-workspace",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-22T09:05",
-      "updates": 11,
+      "updated": "2026-11-22T09:08",
+      "updates": 17,
       "comments": [
         {
           "at": "2026-11-22T07:10",
@@ -2111,8 +2111,85 @@
           "author": "Claude",
           "role": "AI Review",
           "body": "**Review: approved after one return.** Two passes and a narrow third look, no must-fix left; the five checks green on `0faea14` (578 unit tests, 89 end-to-end, `pnpm check`). The whole review is `docs/reviews/na-20-review.md`.\n\nCriterion 3 is proven as far as a machine can prove it, and its film says where that ends (question Q50). Carried, by story: to story 2.3, an invitation refuses a demo person's email, question Q52, the browser lands in the chapter that invited, words for a spent invitation, the store's id on the directory's row, a screen for somebody signed in who is in no chapter; to story 2.5 and Epic 5, a mark on a demo store that no lead can remove; to Epics 3 and 5, the contents route and a kind for the built-in steps; to story 2.4, a member's name is their email until then; and the nits."
+        },
+        {
+          "at": "2026-11-22T09:08",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — One command creates the workspace and invites the lead: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "One command creates the workspace and invites the lead",
+              "path": "evidence/NA-20/ac1.webm",
+              "bytes": 490230
+            }
+          ]
+        },
+        {
+          "at": "2026-11-22T09:08",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Starts with welcome playbook, onboarding checklist, three example tasks: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Starts with welcome playbook, onboarding checklist, three example tasks",
+              "path": "evidence/NA-20/ac2.webm",
+              "bytes": 629177
+            }
+          ]
+        },
+        {
+          "at": "2026-11-22T09:08",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — The person who ran the command cannot open the chapter's content: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "The person who ran the command cannot open the chapter's content",
+              "path": "evidence/NA-20/ac3.webm",
+              "bytes": 981460
+            }
+          ]
+        },
+        {
+          "at": "2026-11-22T09:08",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — A taken short name is refused with a clear message: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "A taken short name is refused with a clear message",
+              "path": "evidence/NA-20/ac4.webm",
+              "bytes": 955702
+            }
+          ]
+        },
+        {
+          "at": "2026-11-22T09:08",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "**QA evidence, NA-20: all four criteria pass.** Gallery: https://nucleate-app-evidence.pages.dev/na-20/\n\n- AC1 pass: the command's output on an evidence page reads \"Created the chapter Gamma ... Invited the lead\", the outbox shows the invitation to the lead with the link as `sign-in#... (64 digits)`, and opening it lands the lead on Home, \"a lead of Gamma\".\n- AC2 pass: the lead's view of the new chapter shows one playbook (\"Welcome to your chapter workspace\"), a five-step onboarding checklist, and three tasks each beginning \"Example:\".\n- AC3 pass, as far as a machine can prove it: the command prints no link and no token; both tokens the person holds (operator's, seed) get 401 on all five routes of the chapter, ten answers side by side; a demo person signed in finds \"There is no chapter here for you\". The boundary step reads \"The boundary: here the outbox is the lead's mailbox\" and says whoever is at the keyboard could read the invitation locally (Q50). No frame shows a working link or a token.\n- AC4 pass: the same short name for Delta is refused (\"No chapter was started. The short name ... is already taken. Choose another.\"), so are a reserved one (\"api is kept for the app itself\") and an invalid one (\"Delta!\"); Gamma's lead still signs in to Gamma.\n\nNo `no close-up` notes in results.json. All four AC tests are the only tests in the run. Judged at 390 wide: proving words readable; the refusal messages carry a trailing \"ELIFECYCLE Command failed\" line from pnpm.\n\nRecord again: `pnpm seed && pnpm e2e:evidence e2e/na-20.spec.ts`. Copy of the results: `evidence/test-results-na-20`."
+        },
+        {
+          "at": "2026-11-22T09:08",
+          "author": "AI QA",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-20/"
     },
     {
       "key": "NA-21",

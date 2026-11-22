@@ -15,12 +15,12 @@ What waits for you is the line in bold under its epic. Change the board with `no
 
 ## Epic 2: Chapters, people and access (0/9 done)
 
-**Waiting for you: NA-19 ([watch](https://nucleate-app-evidence.pages.dev/na-19/)).** Merge this epic’s pull request to accept it, or comment `send back NA-19: your reason` on it to return it.
+**Waiting for you: NA-19 ([watch](https://nucleate-app-evidence.pages.dev/na-19/)) and NA-20 ([watch](https://nucleate-app-evidence.pages.dev/na-20/)).** Merge this epic’s pull request to accept them, or comment `send back NA-19: your reason` on it to return one.
 
 | Key | Story | Status | Evidence |
 | --- | --- | --- | --- |
 | NA-19 | 2.1 Sign in with an email link | In Acceptance | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-19/) |
-| NA-20 | 2.2 Start a chapter workspace | In QA |  |
+| NA-20 | 2.2 Start a chapter workspace | In Acceptance | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-20/) |
 | NA-21 | 2.3 Invite members | New |  |
 | NA-22 | 2.4 Set up my profile | New |  |
 | NA-23 | 2.5 Find people in my chapter | New |  |
