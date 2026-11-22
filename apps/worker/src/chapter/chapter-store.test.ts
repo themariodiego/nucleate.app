@@ -54,8 +54,8 @@ it.each(['Alma Example', 'Birk Sample'])(
 
 it('starts a chapter once: a welcome playbook, an onboarding checklist, three example tasks, and its first lead invited', async () => {
   const chapter = newChapter();
-  expect(await chapter.start(lead.email, now)).toBe(true);
-  expect(await chapter.start('another@nucleate.test', now)).toBe(false);
+  expect(await chapter.start(lead.email, now)).toEqual(expect.any(String));
+  expect(await chapter.start('another@nucleate.test', now)).toBeUndefined();
 
   // Nobody reads it before the lead has joined, and nobody joins who was not invited.
   expect(await chapter.contentsFor(lead.userId)).toBeUndefined();
@@ -63,6 +63,8 @@ it('starts a chapter once: a welcome playbook, an onboarding checklist, three ex
     false,
   );
   expect([await chapter.join(lead, now), await chapter.join(lead, now)]).toEqual([true, true]);
+  // An invitation works once: the same email does not bring a second person in.
+  expect(await chapter.join({ ...lead, userId: 'user-twin' }, now)).toBe(false);
 
   expect(await chapter.listMembers()).toMatchObject([{ userId: lead.userId, role: 'lead' }]);
   expect(await chapter.memberOf(lead.userId)).toEqual({ name: lead.email, role: 'lead' });
@@ -88,37 +90,55 @@ const rowsIn = (chapter: DurableObjectStub<ChapterStore>) =>
     return sql.exec<{ name: string }>(ours).toArray().map(count);
   });
 
-it('takes back a chapter that nobody has joined, whole, and never one that has a member', async () => {
+it('takes a chapter back only for the start that made it, and only while nobody has joined', async () => {
   const [unjoined, joined] = [newChapter(), newChapter()];
-  for (const chapter of [unjoined, joined]) await chapter.start(lead.email, now);
+  const [started, other] = [
+    await unjoined.start(lead.email, now),
+    await joined.start(lead.email, now),
+  ];
   await joined.join(lead, now);
-  const before = await rowsIn(joined);
+  const before = [await rowsIn(unjoined), await rowsIn(joined)];
 
-  expect(await unjoined.abandon()).toBe(true);
+  // Somebody else's start, a made-up one and none at all take nothing back: the chapter waits for its lead.
+  for (const start of [other ?? '', crypto.randomUUID(), '']) {
+    expect(await unjoined.abandon(start), start).toBe(false);
+  }
+  expect(await joined.abandon(other ?? '')).toBe(false);
+  expect([await rowsIn(unjoined), await rowsIn(joined)]).toEqual(before);
+
+  expect(await unjoined.abandon(started ?? '')).toBe(true);
   expect(await rowsIn(unjoined)).toEqual([0, 0, 0, 0, 0]);
   expect(await unjoined.join(lead, now)).toBe(false);
-  expect(await joined.abandon()).toBe(false);
-  expect(await rowsIn(joined)).toEqual(before);
 });
 
-it('has no way to swap a chapter’s people but the demo data’s, in the local app and the preview', async () => {
+it('has no way to swap a chapter’s people but the demo data’s, which never empties a chapter somebody started', async () => {
   expect(Object.getOwnPropertyNames(ChapterStore.prototype)).not.toContain('replaceMembers');
-  const chapter = newChapter();
-  await chapter.start(lead.email, now);
-  await chapter.join(lead, now);
+  const [waiting, joined, demo] = [newChapter(), newChapter(), newChapter()];
+  for (const chapter of [waiting, joined]) await chapter.start(lead.email, now);
+  await joined.join(lead, now);
+  const asta = member('Asta Example');
 
   for (const ENVIRONMENT of ['production', '', undefined]) {
     const elsewhere = { ...env, ENVIRONMENT } as Env;
-    const swapped = runInDurableObject(chapter, (_: ChapterStore, state) => {
-      new ChapterStore(state, elsewhere).loadDemo([member('Asta Example')], now);
+    const swapped = runInDurableObject(demo, (_: ChapterStore, state) => {
+      new ChapterStore(state, elsewhere).loadDemo([asta], now);
     });
     await expect(swapped, String(ENVIRONMENT)).rejects.toThrow('local app and the preview');
   }
-  expect(await chapter.listMembers()).toMatchObject([{ userId: lead.userId }]);
+  // A chapter that waits for its lead, and one whose lead has joined, are not the demo data's.
+  const before = [await rowsIn(waiting), await rowsIn(joined)];
+  expect([await waiting.loadDemo([asta], now), await joined.loadDemo([asta], now)]).toEqual([
+    false,
+    false,
+  ]);
+  expect([await rowsIn(waiting), await rowsIn(joined)]).toEqual(before);
 
-  await chapter.loadDemo([member('Asta Example')], now);
-  expect(await chapter.listMembers()).toMatchObject([{ name: 'Asta Example' }]);
-  expect((await chapter.contentsFor(lead.userId)) ?? 'gone').toBe('gone');
+  // The demo data's own store is loaded again and again.
+  expect([await demo.loadDemo([asta], now), await demo.loadDemo([asta], now)]).toEqual([
+    true,
+    true,
+  ]);
+  expect(await demo.listMembers()).toMatchObject([{ name: 'Asta Example' }]);
 });
 
 it('finds text with FTS5 in the chapter store', async () => {

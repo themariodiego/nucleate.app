@@ -16,9 +16,20 @@ export const reservedSlugs = [
   ...['about', 'admin', 'help', 'invitation', 'new', 'nucleate', 'privacy', 'settings', 'terms'],
 ];
 
-/** Why a chapter was not started: which of the three things asked cannot be used, or that the short name is another chapter's. */
-export const chapterRefusals = ['name', 'slug', 'reserved', 'lead', 'taken'] as const;
+/**
+ * Why a chapter was not started: which of the three things asked cannot be used, that the short
+ * name or the lead is the demo data's, or that the short name is another chapter's.
+ */
+export const chapterRefusals = ['name', 'slug', 'reserved', 'lead', 'demo', 'taken'] as const;
 export type ChapterRefusal = (typeof chapterRefusals)[number];
+
+/**
+ * An email address, read without its capitals and outer spaces. The one form an email is read in,
+ * wherever one is taken: two readings of one address must never differ. `refusal` is what a
+ * failed check says, where the caller tells its refusals apart.
+ */
+export const emailSchema = (refusal?: string) =>
+  z.string(refusal).trim().toLowerCase().pipe(z.email(refusal).max(254, refusal));
 
 /** A chapter's short name, as every answer that names a chapter is read: in the form above. */
 export const chapterSlugSchema = z.string('slug').regex(slugForm, 'slug');
@@ -30,7 +41,7 @@ export const chapterSlugSchema = z.string('slug').regex(slugForm, 'slug');
 export const newChapterSchema = z.object({
   name: z.string('name').trim().min(1, 'name').max(60, 'name'),
   slug: chapterSlugSchema.refine((slug) => !reservedSlugs.includes(slug), 'reserved'),
-  lead: z.string('lead').trim().toLowerCase().pipe(z.email('lead').max(254, 'lead')),
+  lead: emailSchema('lead'),
 });
 export type NewChapter = z.infer<typeof newChapterSchema>;
 

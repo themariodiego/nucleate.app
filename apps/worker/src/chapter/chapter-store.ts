@@ -37,27 +37,32 @@ export class ChapterStore extends DurableObject<Env> {
 
   /**
    * Starts the chapter: what every chapter starts with, and its first lead invited. Once only: a
-   * chapter that holds anything is not started again and answers false, so whoever starts chapters
-   * can never write into one that exists.
+   * chapter that holds a playbook, a member or an invitation is not started again and answers
+   * nothing, so whoever starts chapters can never write into one that exists. The answer names
+   * this start: it is what `abandon` asks for.
    */
-  start(lead: string, now: Date): boolean {
+  start(lead: string, now: Date): string | undefined {
     return this.#db.transaction((tx) => {
       const held = [playbooks, members, invitations].some((table) => tx.select().from(table).get());
-      if (held) return false;
+      if (held) return undefined;
       writeStartingContent(tx, startingRows(now));
       const first = { id: crypto.randomUUID(), email: lead, role: 'lead' as const, createdAt: now };
       tx.insert(invitations).values(first).run();
-      return true;
+      return first.id;
     });
   }
 
   /**
-   * Takes back a chapter that was started and did not come to exist in the directory. One that
-   * somebody has joined is never taken back: it answers false.
+   * Takes back a start that did not come to exist in the directory, named as `start` answered it.
+   * It empties the store only while that start's invitation is the one thing anybody has added:
+   * nobody has joined and nobody else is invited. So it cannot empty a chapter that is waiting
+   * for its lead for a caller who did not start it.
    */
-  abandon(): boolean {
+  abandon(start: string): boolean {
     return this.#db.transaction((tx) => {
-      if (tx.select().from(members).get()) return false;
+      const [waiting, ...others] = tx.select().from(invitations).all();
+      if (waiting?.id !== start || others.length > 0 || tx.select().from(members).get())
+        return false;
       empty(tx);
       return true;
     });
@@ -82,21 +87,28 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /**
-   * Swaps in a demo chapter in one step: its people, and what every chapter starts with. This is
-   * the demo data's alone. Anywhere but in the local app and the preview it refuses, so nothing
-   * can swap the people of a real chapter. A statement binds at most 100 values: 20 people.
+   * Swaps in a demo chapter in one step: its people, and what every chapter starts with, under
+   * ids that every reset gives again. This is the demo data's alone. Anywhere but in the local
+   * app and the preview it refuses, and it answers false for a store that holds an invitation or
+   * a member who is not one of these people: a chapter that somebody started is never emptied.
+   * A statement binds at most 100 values: 20 people.
    */
-  loadDemo(people: (typeof members.$inferInsert)[], now: Date): void {
+  loadDemo(people: (typeof members.$inferInsert)[], now: Date): boolean {
     if (!['local', 'preview'].includes(this.env.ENVIRONMENT ?? '')) {
       throw new Error('Demo data is for the local app and the preview only.');
     }
-    this.#db.transaction((tx) => {
+    return this.#db.transaction((tx) => {
+      const ofTheDemo = (member: { userId: string }) =>
+        people.some(({ userId }) => userId === member.userId);
+      const others = !tx.select().from(members).all().every(ofTheDemo);
+      if (others || tx.select().from(invitations).get()) return false;
       empty(tx);
       writeStartingContent(
         tx,
         startingRows(now, (kind, at) => `demo-${kind}-${at + 1}`),
       );
       if (people.length > 0) tx.insert(members).values(people).run();
+      return true;
     });
   }
 

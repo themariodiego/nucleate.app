@@ -81,7 +81,8 @@ export async function resetDemoData(env: Env, now: Date, forgetConnector = false
       role,
       createdAt: now,
     }));
-    await chapterStore(env, chapter.id).loadDemo(rows, now);
+    const loaded = await chapterStore(env, chapter.id).loadDemo(rows, now);
+    if (!loaded) throw new Error('A demo chapter’s store holds what is not demo data.');
   }
 }
 

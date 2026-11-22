@@ -42,14 +42,17 @@ afterEach(() => {
 it('starts a chapter and invites its lead: a hash in the directory, the link in the outbox, and nothing in the answer', async () => {
   vi.spyOn(clock, 'now').mockReturnValue(new Date('2026-11-22T12:00:00Z'));
 
-  const answer = await start({ ...gamma, lead: ' Gamma.Lead@nucleate.test ' });
+  const answer = await start({ ...gamma, lead: ' Gamma.Lead@nucleate.test ', id: 'demo-alpha' });
 
   expect([answer.status, await answer.text(), answer.headers.get('Set-Cookie')]).toEqual([
     201,
     '',
     null,
   ]);
-  expect(await rows('chapters')).toMatchObject([{ slug: 'gamma', name: 'Gamma' }]);
+  // The chapter's id is the server's own, at random, whatever the request names.
+  const [chapter, ...more] = await rows('chapters');
+  expect([chapter, more]).toMatchObject([{ slug: 'gamma', name: 'Gamma' }, []]);
+  expect(chapter?.id).toMatch(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
   const [[invitation, ...others], [email]] = [await rows('invitations'), await rows('outbox')];
   expect(invitation).toMatchObject({
     email: gamma.lead,
@@ -117,6 +120,7 @@ it('opens nothing else with the operator’s token: every other route answers it
 it('says why it starts no chapter, and leaves nothing half-made', async () => {
   await start(gamma);
   const before = [await written(), await storesInUse()];
+  const named = vi.spyOn(env.CHAPTER, 'getByName');
 
   const delta = { name: 'Delta', slug: 'delta', lead: 'delta.lead@nucleate.test' };
   for (const [asked, status, refused] of [
@@ -125,11 +129,16 @@ it('says why it starts no chapter, and leaves nothing half-made', async () => {
     [{ ...delta, slug: 'Delta!' }, 400, 'slug'],
     [{ ...delta, name: ' ' }, 400, 'name'],
     [{ ...delta, lead: 'nobody' }, 400, 'lead'],
+    // The demo data's names stay the demo data's, loaded or not: a reset must be able to write them.
+    [{ ...delta, slug: 'alpha' }, 400, 'demo'],
+    [{ ...delta, lead: 'Alpha.Lead@nucleate.test' }, 400, 'demo'],
   ] as const) {
     const answer = await start(asked);
     expect([answer.status, await answer.json()], refused).toEqual([status, { refused }]);
   }
   expect((await start('gamma')).status).toBe(400);
+  // Only the short name that was taken got as far as a store: the others were refused before one was named.
+  expect(named).toHaveBeenCalledTimes(1);
   expect([await written(), await storesInUse()]).toEqual(before);
 });
 
@@ -147,7 +156,7 @@ it('starts one chapter when two commands ask for one short name at once', async 
 /** Starts Gamma, and answers with the way its lead opens the invitation: the status, and what the browser then sends. */
 async function invited(chapter = gamma) {
   expect((await start(chapter)).status).toBe(201);
-  const [email] = await rows(`outbox WHERE "to" = '${chapter.lead}'`);
+  const [email] = await rows(`outbox WHERE "to" = '${chapter.lead}' ORDER BY rowid DESC`);
   const body = JSON.stringify({ token: String(email?.link).split('#')[1] });
   return async () => {
     const opened = await ask('/api/sign-in', { method: 'POST', headers: { Origin: origin }, body });
@@ -192,7 +201,7 @@ it('opens an invitation for fourteen days, and once when two open it at once', a
 
 it('keeps each chapter closed to the other’s people, and a person the directory knows keeps their id', async () => {
   expect((await ask('/api/demo/reset', { method: 'POST', headers: seed })).status).toBe(204);
-  const open = await invited({ ...gamma, lead: 'beta.member1@nucleate.test' });
+  const open = await invited();
   const door = await ask('/api/demo/session/alpha.lead', {
     method: 'POST',
     headers: { Origin: origin },
@@ -202,12 +211,12 @@ it('keeps each chapter closed to the other’s people, and a person the director
   // Before and after the lead has joined, Gamma is to Alpha's lead a chapter that does not exist.
   const ofGamma = ['/api/c/gamma/me', '/api/c/gamma/contents', '/api/c/nowhere/me'];
   expect(await statuses(ofGamma, { Cookie: asta })).toEqual([404, 404, 404]);
-  const { headers } = await open();
+  await open();
   expect(await statuses(ofGamma, { Cookie: asta })).toEqual([404, 404, 404]);
-  expect(await statuses(['/api/c/gamma/me', '/api/c/beta/me', '/api/c/alpha/me'], headers)).toEqual(
-    [200, 200, 404],
-  );
-  expect(await rows(`users WHERE email = 'beta.member1@nucleate.test'`)).toMatchObject([
-    { id: 'demo-beta.member1' },
-  ]);
+
+  // Gamma's lead is then invited to lead Delta: one person in the directory, in two chapters and no third.
+  const { headers } = await (await invited({ ...gamma, name: 'Delta', slug: 'delta' }))();
+  const theirs = ['/api/c/gamma/me', '/api/c/delta/me', '/api/c/alpha/me'];
+  expect(await statuses(theirs, headers)).toEqual([200, 200, 404]);
+  expect(await rows(`users WHERE email = '${gamma.lead}'`)).toHaveLength(1);
 });

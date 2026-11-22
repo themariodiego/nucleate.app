@@ -12,6 +12,9 @@ const refusals = {
     'and no hyphen stands at its end or next to another.',
   reserved: (slug) => `The short name ${slug} is kept for the app itself. Choose another.`,
   lead: () => 'The lead’s email is not an email address.',
+  demo: () =>
+    'Alpha, Beta and their people are the demo data’s. Choose another short name, ' +
+    'and a lead who is not a demo person.',
   taken: (slug) => `The short name ${slug} is already taken. Choose another.`,
 };
 

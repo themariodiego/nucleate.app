@@ -1,4 +1,4 @@
-import { chapterSlugSchema } from './chapter';
+import { chapterSlugSchema, emailSchema } from './chapter';
 import { z } from './zod';
 
 export { isAppName, longestAppName, plainPunctuation } from './app-name';
@@ -19,7 +19,7 @@ export const roles = ['lead', 'coordinator', 'member'] as const;
 
 const chapterSchema = z.object({ slug: chapterSlugSchema, name: z.string() });
 
-/** The chapters in the directory, as the demo chapters route answers. Nothing from any chapter's store. */
+/** The demo chapters in the directory, as the demo chapters route answers. Nothing from any chapter's store. */
 export const chapterListSchema = z.array(chapterSchema);
 export type ChapterList = z.infer<typeof chapterListSchema>;
 
@@ -90,9 +90,7 @@ export const consentDecisionSchema = z.object({
 export type ConsentDecision = z.infer<typeof consentDecisionSchema>;
 
 /** What asking for a sign-in link sends: an email address, read without its capitals and outer spaces. */
-export const signInRequestSchema = z.object({
-  email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
-});
+export const signInRequestSchema = z.object({ email: emailSchema() });
 
 /** What opening a sign-in link sends: the link's token, 64 hex digits. */
 export const signInLinkSchema = z.object({ token: z.string().regex(/^[0-9a-f]{64}$/) });

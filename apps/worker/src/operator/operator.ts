@@ -12,6 +12,7 @@ import { holderOf } from '../auth/machine-token';
 import { chapterStore } from '../chapter/chapter-store';
 import { clock } from '../clock';
 import { openDirectory } from '../directory/directory';
+import { demoChapters } from '../demo/demo-data';
 import { chapters } from '../directory/schema';
 import { servedIn } from '../environment';
 
@@ -29,20 +30,31 @@ async function startChapter(env: Env, { name, slug, lead }: NewChapter, origin: 
   const directory = openDirectory(env);
   const [id, now] = [crypto.randomUUID(), clock.now()];
   const store = chapterStore(env, id);
-  if (!(await store.start(lead, now))) throw new Error('A new chapter’s store held something.');
+  const started = await store.start(lead, now);
+  if (!started) throw new Error('A new chapter’s store held something.');
   try {
     await directory.batch([
       directory.insert(chapters).values({ id, slug, name, createdAt: now }),
       ...(await invitationTo(env, lead, id, origin, now)),
     ]);
   } catch (error) {
-    await store.abandon();
+    await store.abandon(started);
     const taken = await directory.select().from(chapters).where(eq(chapters.slug, slug)).get();
     if (!taken) throw error;
     return 'taken' satisfies ChapterRefusal;
   }
   return undefined;
 }
+
+/**
+ * Whether a short name or a lead's email is the demo data's. Where the demo data can be loaded, a
+ * chapter takes neither: a reset writes those names and could not, and the demo door would open
+ * into a chapter that a demo person had been invited to lead.
+ */
+const ofTheDemo = ({ slug, lead }: NewChapter) =>
+  demoChapters.some(
+    (demo) => demo.slug === slug || demo.people.some(({ email }) => email === lead),
+  );
 
 /** A browser says which page a request that changes something comes from. A command names none. */
 const fromNoPage = createMiddleware(async (c, next) => {
@@ -66,9 +78,11 @@ export const operator = new Hono<{ Bindings: Env }>()
   .use(servedIn('local'), holderOf('OPERATOR_TOKEN'), fromNoPage)
   .post('/chapters', async (c) => {
     const asked = newChapterSchema.safeParse(await c.req.json().catch(() => undefined));
-    const refused = asked.success
-      ? await startChapter(c.env, asked.data, new URL(c.req.url).origin)
-      : refusalOf(asked.error);
-    if (asked.success && !refused) return c.body(null, 201);
-    return refused ? c.json({ refused }, asked.success ? 409 : 400) : c.body(null, 400);
+    const refuse = (refused: ChapterRefusal | undefined, status: 400 | 409 = 400) =>
+      refused ? c.json({ refused }, status) : c.body(null, status);
+    if (!asked.success) return refuse(refusalOf(asked.error));
+    // The switch is the build's: where the demo routes are left out, so are the demo data's names.
+    if (__LOCAL_OR_PREVIEW__ && ofTheDemo(asked.data)) return refuse('demo');
+    const taken = await startChapter(c.env, asked.data, new URL(c.req.url).origin);
+    return taken ? refuse(taken, 409) : c.body(null, 201);
   });
