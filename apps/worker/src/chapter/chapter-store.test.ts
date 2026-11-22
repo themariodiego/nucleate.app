@@ -29,7 +29,7 @@ it('migrates when it wakes, and a second wake changes nothing', async () => {
   await chapter.loadDemo([member('Asta Example')], now);
   const first = await wake(chapter);
   expect(first.schema.map((entry) => entry.name)).toContain('members');
-  expect(first.applied).toHaveLength(2);
+  expect(first.applied).toHaveLength(3);
 
   await evictDurableObject(chapter);
   const second = await wake(chapter);
@@ -67,6 +67,8 @@ it('starts a chapter once: a welcome playbook, an onboarding checklist, three ex
   expect(await chapter.join({ ...lead, userId: 'user-twin' }, now)).toBe(false);
 
   expect(await chapter.listMembers()).toMatchObject([{ userId: lead.userId, role: 'lead' }]);
+  // No name until she says it, on her first sign-in: to her own eyes she goes by her email.
+  expect(await chapter.profileOf(lead.userId)).toMatchObject({ name: '', email: lead.email });
   expect(await chapter.memberOf(lead.userId)).toEqual({ name: lead.email, role: 'lead' });
   const contents = await chapter.contentsFor(lead.userId);
   expect(contents?.playbooks).toEqual([{ title: 'Welcome to your chapter workspace' }]);
@@ -107,7 +109,7 @@ it('takes a chapter back only for the start that made it, and only while nobody 
   expect([await rowsIn(unjoined), await rowsIn(joined)]).toEqual(before);
 
   expect(await unjoined.abandon(started ?? '')).toBe(true);
-  expect(await rowsIn(unjoined)).toEqual([0, 0, 0, 0, 0]);
+  expect(await rowsIn(unjoined)).toEqual([0, 0, 0, 0, 0, 0]);
   expect(await unjoined.join(lead, now)).toBe(false);
 });
 
@@ -264,7 +266,7 @@ it('has no way to swap a chapter’s people but the demo data’s, which never e
         `INSERT INTO invitations VALUES ('i', 'invited@nucleate.test', 'member', 0)`,
       );
       storage.sql.exec(
-        `INSERT INTO members VALUES ('m', 'user-new', 'New Example', 'member', 0); ${lost}`,
+        `INSERT INTO members (id, user_id, name, role, created_at) VALUES ('m', 'user-new', 'New Example', 'member', 0); ${lost}`,
       );
     });
     expect(await chapter.loadDemo([asta], now)).toBe(true);
