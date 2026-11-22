@@ -2197,12 +2197,12 @@
       "story": "2.3",
       "title": "Invite members",
       "parent": "NA-2",
-      "status": "In Review",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-23-invite-members",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-22T13:09",
-      "updates": 13,
+      "updated": "2026-11-22T13:29",
+      "updates": 14,
       "comments": [
         {
           "at": "2026-11-22T09:16",
@@ -2281,6 +2281,12 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-22T13:29",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. **Needs a person.** The fifth look, after the second and last return the method allows, found two must-fix (`docs/reviews/na-21-review.md`, \"Fifth look\"):\n\n1. A double click or double tap on the last row's Remove presses \"Send invitations\", which moves up under the pointer, and sends every remaining row under \"Invitations sent.\" Seen in the browser at 320, 390 and 1440. Right: Send ignores a click with `event.detail > 1`, with a browser step on the last of two rows.\n2. With more than a hundred pasted, the sentence after a send counts the addresses still in the field as rows with roles to choose. True words say that roles can be chosen for the rows below.\n\nThe story stays In Progress. The product owner decides whether one short pass on exactly these two items is made."
         }
       ]
     },

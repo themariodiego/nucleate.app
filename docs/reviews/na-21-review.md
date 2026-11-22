@@ -206,3 +206,24 @@ To do for the builder, three items and nothing else:
 1. After a send that leaves addresses in the field: what is left is taken as a paste is (the next fifty become rows, so that each has its role; any more stay in the field with the sentence about fifty at a time); the form comes into view with the keyboard on the field; a sentence there says how many were invited and how many wait; and the toast counts, and never says "Invitations sent." alone while addresses wait. A step in the test of 53, and one with more than a hundred.
 2. A second press of the same gesture on Cancel or Remove does nothing: the second click of a double, a key that repeats. A browser step for each.
 3. `invitations-screen.tsx:174`: both halves from the list without the row.
+
+## Fifth look: the second fix round (`bf3cedf..3bc2daf`), by fresh reviewers on Opus
+
+The reviewers of the earlier looks could not be resumed: this account reached its Fable limit (it resets on 26 November 2026, 17:00 UTC). A builder on Opus finished the second fix round's hand-over: it found the three items committed, added one test step for Remove, gave two films their close-ups, broke each fix and named the test that failed, and ran the five checks twice and the story's spec three times, all green.
+
+**Verdict: two must-fix. The story has used both returns the method allows.**
+
+What holds, both reviewers agreeing: after every send that leaves people waiting, at all three sizes, the form is back in view with the keyboard on the field, and the next fifty are rows with their roles; the toast counts ("50 invited, 70 more wait.") and says "Invitations sent." only when nobody waits; a refused or lost answer on the first fifty recovers cleanly; a malformed word anywhere stops the send before anything goes. On a middle row and on the last pending row, a double tap, a double click and Enter held each take one row, and a deliberate press a second later takes the next. Item 3 is done. The four criteria's tests are untouched and ok, and no assertion is weaker.
+
+### Must-fix
+
+1. **A double click or double tap on the last row's Remove sends every remaining row** (`apps/web/src/invitations/invite-form.tsx:243`, the Send button). When the last row leaves, "Send invitations" moves up under the pointer, and the second press of the same gesture lands on it. Seen in the browser at 320 and 390 by touch (four rows sent as members under "Invitations sent.") and at 1440 by mouse (two rows sent with the roles they had). On the only row, the second press puts "Enter an email address…" under the field. Invitation emails go out that nobody pressed Send for. Right: Send ignores a click with `event.detail > 1` (a second send in one gesture is never meant), with a browser step: double-click the last of two rows' Remove, one row stays and the pending list is unchanged.
+2. **An untrue sentence** (`apps/web/src/text.ts:74-75`, `invite-form.tsx:175-178, 199-201`): with more than a hundred pasted, "50 invited. 70 more wait here: choose their roles and press Send invitations again." counts the addresses still in the field as rows; roles can be chosen for 50, and the next Send sends 50. True words say what can be done now, for example "50 invited. 70 more wait. Choose roles for the 50 below and press Send invitations again."; when everybody waiting is a row, today's words stay. `docs/DESIGN.md:155` and the test's `waitHere(70)` change with it. (The design reviewer counts this a should-fix: the count is true, and nobody is sent without a row.)
+
+### Carried from the fifth look
+
+- `invited` is cleared only by a later send that leaves nothing behind: after removing every waiting row by hand and pasting anew, the sentence comes back about a send that is long over.
+- At 1440, after a Send that leaves rows, the first waiting row's Remove stands where Send stood: a deliberate click a second later removes that row with no toast.
+- A malformed word in the second batch holds back the fifty good rows and is moved to the start of a one-line field that shows its end.
+- Telling a second tap from a deliberate one is proven in Chromium only; an iPhone and VoiceOver want a look on a device.
+- Nits: "Send these first." is red straight after a success; the toast covers Send at 320 for its four seconds; "50 invited" counts the last send only; quick clicks in one place take one row until the pointer pauses; after the final send of many rows the window is left in the pending list.
