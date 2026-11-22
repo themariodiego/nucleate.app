@@ -2403,13 +2403,26 @@
       "story": "2.4",
       "title": "Set up my profile",
       "parent": "NA-2",
-      "status": "New",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-24-set-up-my-profile",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-11-22T14:40",
+      "updates": 2,
+      "comments": [
+        {
+          "at": "2026-11-22T14:40",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-11-22T14:40",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from 33a544f."
+        }
+      ]
     },
     {
       "key": "NA-23",
