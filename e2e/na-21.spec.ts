@@ -432,3 +432,25 @@ test('Two cancels that are both refused, with no connection for a new list: both
     new RegExp(`^${nora}Member · 14 days left`),
   ]);
 });
+
+// Until story 2.4 a member's name is their address, and Home is the first screen they see.
+test('Home keeps its card for somebody whose address is long, at 320, 390 and 1440 wide', async ({
+  page,
+}) => {
+  const gamma = await chapterWithItsLead(page);
+  // The university address of the design review, 51 letters and the run's mark, and a run of 60
+  // letters with no place to break. Each is a person for good once it has joined: new in every run.
+  const long = [
+    gamma.person('bartholomew.exampleton').replace('nucleate', 'biochemistry.university'),
+    `${'a'.repeat(54)}${gamma.person('')}`,
+  ];
+  await invited(page, gamma, [long[0] ?? '', 'member'], [long[1] ?? '', 'coordinator']);
+  for (const email of long) {
+    await openAsItsOwner(page, (await invitationsTo(page, email))[0]);
+    for (const width of [320, 390, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect(page.getByText(`You are signed in as ${email}`)).toBeVisible();
+      expect(await misfits(page), `${email} at ${width}`).toEqual([]);
+    }
+  }
+});

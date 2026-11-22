@@ -189,8 +189,9 @@ export function HomeScreen({ chapter }: { chapter: string }) {
               </div>
             }
           >
-            {/* Two lines are kept for the sentence, which is how many most names give it on any screen. */}
-            <p className="min-h-two-lines text-body">
+            {/* Two lines are kept for the sentence, which is how many most names give it on any
+                screen. A name can be an address of any length, and breaks inside the card. */}
+            <p className="min-h-two-lines text-body break-words">
               {text.home.signedInAs(member.name, text.role[member.role], name)}
             </p>
             <p className="text-body-sm text-ink-soft">{text.home.toCome}</p>
