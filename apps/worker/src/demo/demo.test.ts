@@ -270,8 +270,11 @@ it.each(['', 'short', 'a'.repeat(31)])(
 );
 
 it('resets the demo chapters alone in the local app, whose tests share one directory, and the whole directory anywhere else', async () => {
+  await resetAndReadRosters();
   await env.DIRECTORY.exec(
-    `INSERT INTO chapters VALUES ('gamma-id', 'gamma', 'Gamma', 0); ` +
+    // An invitation that a lead of Alpha sent goes with a reset, like everything of a demo chapter.
+    `INSERT INTO invitations VALUES ('${'c'.repeat(64)}', 'invited@nucleate.test', 'demo-alpha', 0, 0); ` +
+      `INSERT INTO chapters VALUES ('gamma-id', 'gamma', 'Gamma', 0); ` +
       `INSERT INTO users VALUES ('gamma-lead', 'gamma.lead@nucleate.test', 0); ` +
       `INSERT INTO memberships VALUES ('gamma-lead', 'gamma-id', 0); ` +
       `INSERT INTO invitations VALUES ('${'b'.repeat(64)}', 'gamma.member@nucleate.test', 'gamma-id', 0, 0); ` +
@@ -286,6 +289,7 @@ it('resets the demo chapters alone in the local app, whose tests share one direc
       count('memberships', chapter),
       count('invitations', chapter),
       count('sessions', `user_id = 'gamma-lead'`),
+      count('invitations', `chapter_id = 'demo-alpha'`),
     ]);
   };
   const reached = vi.spyOn(env.CHAPTER, 'getByName');
@@ -293,11 +297,11 @@ it('resets the demo chapters alone in the local app, whose tests share one direc
   expect((await resetAndReadRosters()).map(({ name }) => name)).toEqual(['Alpha', 'Beta']);
   expect((await rosterOf('gamma')).status).toBe(404);
   expect(reached.mock.calls.flat()).not.toContain('gamma-id');
-  expect(await ofGamma()).toEqual([1, 1, 1, 1]);
+  expect(await ofGamma()).toEqual([1, 1, 1, 1, 0]);
 
   // The preview holds the demo chapters and nothing else, and its reset is what makes that so.
   const CHAPTER = { jurisdiction: () => env.CHAPTER } as unknown as Env['CHAPTER'];
   const reset = new Request(address('/reset'), { method: 'POST', headers: seedToken });
   expect((await worker.fetch(reset, { ...named('preview'), CHAPTER })).status).toBe(204);
-  expect(await ofGamma()).toEqual([0, 0, 0, 0]);
+  expect(await ofGamma()).toEqual([0, 0, 0, 0, 0]);
 });

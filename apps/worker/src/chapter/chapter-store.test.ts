@@ -133,12 +133,32 @@ it('has no way to swap a chapter’s people but the demo data’s, which never e
   ]);
   expect([await rowsIn(waiting), await rowsIn(joined)]).toEqual(before);
 
-  // The demo data's own store is loaded again and again.
-  expect([await demo.loadDemo([asta], now), await demo.loadDemo([asta], now)]).toEqual([
+  // A demo store is loaded again and again, also once a lead there has invited somebody and
+  // somebody has joined. It is known by either mark alone: a demo person in it (the playbook was
+  // deleted), or the demo playbook (it was loaded without people).
+  const [byItsPlaybook, sql] = [newChapter(), `DELETE FROM playbooks`];
+  expect([await demo.loadDemo([asta], now), await byItsPlaybook.loadDemo([], now)]).toEqual([
     true,
     true,
   ]);
-  expect(await demo.listMembers()).toMatchObject([{ name: 'Asta Example' }]);
+  for (const [chapter, lost] of [
+    [demo, sql],
+    [byItsPlaybook, ''],
+  ] as const) {
+    await runInDurableObject(chapter, (_: ChapterStore, { storage }) => {
+      storage.sql.exec(
+        `INSERT INTO invitations VALUES ('i', 'invited@nucleate.test', 'member', 0)`,
+      );
+      storage.sql.exec(
+        `INSERT INTO members VALUES ('m', 'user-new', 'New Example', 'member', 0); ${lost}`,
+      );
+    });
+    expect(await chapter.loadDemo([asta], now)).toBe(true);
+    expect(await chapter.listMembers()).toMatchObject([{ name: 'Asta Example' }]);
+    expect(await chapter.join({ userId: 'user-x', email: 'invited@nucleate.test' }, now)).toBe(
+      false,
+    );
+  }
 });
 
 it('finds text with FTS5 in the chapter store', async () => {

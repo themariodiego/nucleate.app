@@ -1,6 +1,6 @@
 import type { ChapterContents, Me } from '@nucleate/shared';
 import { DurableObject } from 'cloudflare:workers';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/durable-sqlite';
 import { migrate } from 'drizzle-orm/durable-sqlite/migrator';
 import migrations from '../../migrations/chapter/migrations';
@@ -15,6 +15,10 @@ function writeStartingContent(tx: Transaction, rows: ReturnType<typeof startingR
   tx.insert(onboardingSteps).values(rows.onboardingSteps).run();
   tx.insert(tasks).values(rows.tasks).run();
 }
+
+/** Whether a store has been started: it holds a playbook, a member or an invitation. */
+const holdsAnything = (tx: Transaction) =>
+  [playbooks, members, invitations].some((table) => tx.select().from(table).get());
 
 function empty(tx: Transaction): void {
   for (const table of [members, invitations, playbooks, onboardingSteps, tasks]) {
@@ -43,8 +47,7 @@ export class ChapterStore extends DurableObject<Env> {
    */
   start(lead: string, now: Date): string | undefined {
     return this.#db.transaction((tx) => {
-      const held = [playbooks, members, invitations].some((table) => tx.select().from(table).get());
-      if (held) return undefined;
+      if (holdsAnything(tx)) return undefined;
       writeStartingContent(tx, startingRows(now));
       const first = { id: crypto.randomUUID(), email: lead, role: 'lead' as const, createdAt: now };
       tx.insert(invitations).values(first).run();
@@ -89,24 +92,30 @@ export class ChapterStore extends DurableObject<Env> {
   /**
    * Swaps in a demo chapter in one step: its people, and what every chapter starts with, under
    * ids that every reset gives again. This is the demo data's alone. Anywhere but in the local
-   * app and the preview it refuses, and it answers false for a store that holds an invitation or
-   * a member who is not one of these people: a chapter that somebody started is never emptied.
-   * A statement binds at most 100 values: 20 people.
+   * app and the preview it refuses. And it swaps only a store that is a demo chapter's by its own
+   * mark: one that holds nothing yet, one of these people, or the demo playbook. Whatever a lead
+   * there has added since goes with the rest. Any other store is a chapter that somebody started:
+   * it is never emptied, and the answer is false. A statement binds at most 100 values: 20 people.
    */
   loadDemo(people: (typeof members.$inferInsert)[], now: Date): boolean {
     if (!['local', 'preview'].includes(this.env.ENVIRONMENT ?? '')) {
       throw new Error('Demo data is for the local app and the preview only.');
     }
     return this.#db.transaction((tx) => {
+      const rows = startingRows(now, (kind, at) => `demo-${kind}-${at + 1}`);
       const ofTheDemo = (member: { userId: string }) =>
         people.some(({ userId }) => userId === member.userId);
-      const others = !tx.select().from(members).all().every(ofTheDemo);
-      if (others || tx.select().from(invitations).get()) return false;
-      empty(tx);
-      writeStartingContent(
-        tx,
-        startingRows(now, (kind, at) => `demo-${kind}-${at + 1}`),
+      const demoPlaybook = inArray(
+        playbooks.id,
+        rows.playbooks.map(({ id }) => id),
       );
+      const itsMark =
+        !holdsAnything(tx) ||
+        tx.select().from(members).all().some(ofTheDemo) ||
+        tx.select().from(playbooks).where(demoPlaybook).get();
+      if (!itsMark) return false;
+      empty(tx);
+      writeStartingContent(tx, rows);
       if (people.length > 0) tx.insert(members).values(people).run();
       return true;
     });

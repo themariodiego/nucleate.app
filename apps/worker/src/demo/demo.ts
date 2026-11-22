@@ -34,7 +34,8 @@ const demoIds = demoChapters.map(({ id }) => id);
  * Loads Alpha and Beta again, in the directory and in their two stores. Everything is swapped in
  * one step, and a demo person keeps their ids.
  *
- * In the local app it replaces the demo chapters and their people and leaves the rest: a chapter
+ * In the local app it replaces the demo chapters, their people and the invitations into them, and
+ * leaves the rest: a chapter
  * that `pnpm chapter:create` made stays as it is, with its people, invitations and sessions, and a
  * demo person keeps their session, so a test that is signed in while another resets the data
  * notices nothing. Anywhere else, which is the preview, it empties the directory first: every
@@ -53,13 +54,14 @@ export async function resetDemoData(env: Env, now: Date, forgetConnector = false
   const demoUsers = people.map(({ userId }) => userId);
   /** In the local app only the demo data's rows go. Anywhere else every row does. */
   const ofTheDemo = <Rows>(rows: Rows) => (env.ENVIRONMENT === 'local' ? rows : undefined);
-  const everything = [sessions, loginTokens, invitations].map((table) => directory.delete(table));
+  const everything = [sessions, loginTokens].map((table) => directory.delete(table));
   await directory.batch([
     // A batch is one transaction. Its foreign keys are checked at its end, so the sessions of demo
     // people can point at rows that are deleted and written again on the way.
     directory.run(sql`PRAGMA defer_foreign_keys = on`),
     ...(ofTheDemo([]) ?? everything),
     ...(forgetConnector ? [directory.delete(connectorRecords)] : []),
+    directory.delete(invitations).where(ofTheDemo(inArray(invitations.chapterId, demoIds))),
     directory.delete(memberships).where(ofTheDemo(inArray(memberships.chapterId, demoIds))),
     directory.delete(users).where(ofTheDemo(inArray(users.id, demoUsers))),
     directory.delete(chapters).where(ofTheDemo(inArray(chapters.id, demoIds))),
