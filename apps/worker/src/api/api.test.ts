@@ -10,9 +10,11 @@ const ask = (path: string, init?: RequestInit) =>
 const sessionRows = async () =>
   (await env.DIRECTORY.prepare('SELECT * FROM sessions').all()).results;
 
+/** What a browser adds to a request that a page of the app itself makes. */
+const ownPage = { Origin: 'https://nucleate.test' };
+
 /** Signs a demo person in through the demo door. `headers` is what a browser would send back. */
 async function signIn(person: string) {
-  const ownPage = { Origin: 'https://nucleate.test' };
   const door = await ask(`/api/demo/session/${person}`, { method: 'POST', headers: ownPage });
   expect(door.status).toBe(204);
   const [setCookie = ''] = door.headers.getSetCookie();
@@ -95,7 +97,7 @@ it('refuses a cookie that cannot be a session without asking the directory', asy
     expect(refused.headers.get('Set-Cookie'), made).toMatch(/^__Host-session=; Max-Age=0; /);
     const signedOut = await ask('/api/session', {
       method: 'DELETE',
-      headers: { Cookie: `__Host-session=${made}` },
+      headers: { ...ownPage, Cookie: `__Host-session=${made}` },
     });
     expect(signedOut.status, made).toBe(204);
   }
@@ -116,13 +118,14 @@ it('asks the directory once about a cookie that could be a session and is none, 
 it('ends the session on sign-out, so that a copy of the cookie is worth nothing', async () => {
   const { headers } = await signIn('alpha.lead');
 
-  const signedOut = await ask('/api/session', { method: 'DELETE', headers });
+  const fromThePage = { ...ownPage, ...headers };
+  const signedOut = await ask('/api/session', { method: 'DELETE', headers: fromThePage });
   expect(signedOut.status).toBe(204);
   expect(signedOut.headers.get('Set-Cookie')).toMatch(/^__Host-session=; Max-Age=0; /);
   expect((await ask('/api/session', { headers })).status).toBe(401);
   expect(await sessionRows()).toEqual([]);
   // Signing out twice, or without ever having signed in, is not an error.
-  expect((await ask('/api/session', { method: 'DELETE' })).status).toBe(204);
+  expect((await ask('/api/session', { method: 'DELETE', headers: ownPage })).status).toBe(204);
 });
 
 it('refuses a session past its thirty days, and forgets it', async () => {
