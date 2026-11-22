@@ -178,3 +178,31 @@ Four must-fix: 1 (two overlapping changes that are both refused can leave a live
 - **Taken with them**, because a lead meets them at once, or they are words, or QA would fail them: the window does not jump on Remove or Cancel; a refused row keeps its reason when its role is changed, and each reason is tied to its row's controls; Enter in an empty field does nothing; "Nothing was sent. Try again." says no more than is known and points to the list; a refusal says what to do ("Remove it to send the others."); the select's type is the field's; the preview's page is one centred card with its button inside, and Home on the preview does not offer "Invite people"; AC1's steps name their proving words with `closeUp` (three rows, not the first alone).
 - **Carried:** an Undo on Cancel (the first Undo toast has carried items of its own); the jump from the waiting title to "This page is for leads" and the keyboard after "Try again" (story 2.7, with the general page for a role); one line per row from 1024 wide and a count on the button; tests for "could not be loaded" and for the reload after a send with no answer; the nits; a person's name being their address on Home (story 2.4).
 - **Size:** 2,262 handwritten lines on one branch in three passes. It split cleanly where the passes fell: the store, the permission and the four routes; the invitation's own link with Q52; the lead's page. The next story this large is split there before it is built.
+
+## Fourth look: the fix round only (`db2e3e4..1bd1204`, 373 added and 127 removed)
+
+**Code review: approve.** The rollback is undone by id on the list as it stands, with the reload waiting until every change is answered; worked through for two refused cancels with a failing reload, a refused cancel beside a resend that succeeds, a refused resend after a reload, a 404 while another change is in flight, and two presses on one row. The new test fails without the fix and holds the answers itself, so it does not depend on speed. The address on Home breaks through one class on one sentence, and no shared component changed. With more than fifty, what stays in the field is exactly the addresses not sent, in order. Every path that sets the field's error has one that clears it. The helper fixed in `fb046f1` waits for the right thing and hides no fault of the app. The three changed expectations of this story's own spec each prove the new behaviour.
+
+**Design review, second look: sent back, one must-fix.** Gone, at all three sizes: the long address on Home (and Home for the three demo roles is byte for byte the first look's picture); Send held back by a malformed word, which now brings the field into view with the keyboard on it; the field's error; the jump on Remove and Cancel; a refused row's reason, which stays through a role change and describes its row's controls; Enter in an empty field; the new words, true in every case that could be made and fitting at 320; the select at 17 pixels; the preview's page as one centred card, and Home there with "Sign out" alone.
+
+### Must-fix
+
+6. Invitations, more than fifty pasted, after the first press of Send (seen with 51, 53 and 120) — the dead end is gone, and the new fault is that nothing says so where the lead is. The toast says "Invitations sent.", the window is left in the middle of the pending list (about row 31), the field with the 70 that still wait is some 4,000 pixels above, and the sentence under it was removed by the send. A lead who pasted 120 is told they were sent and 70 were not. The second press then sends the rest as members without ever showing them as rows, so no role can be chosen for them.
+
+### Should-fix, taken with it
+
+- Cancel and Remove pressed twice: the row that takes the removed row's place now stands under the finger with the keyboard on its button, so a second press acts on it. Two taps 150 ms apart, or a double-click, cancelled two invitations under one toast; Enter held on Cancel for two repeats cancelled three. The double press could do this near the top of a list before the round; the round extends it to rows far down, and the held key is new.
+- `apps/web/src/invitations/invitations-screen.tsx:174` — `withIt` takes the first rows of the list unfiltered: if the cancelled row is already back in the list, higher up than it stood, it then stands twice and the row after it is dropped. It needs a hung cancel, a reload in between, a row above having left, the cancel refused and the last reload failing. One line.
+
+### Carried from the fourth look
+
+- A reload's answer is taken whenever it arrives, and the form's reload does not wait for changes under way: it can put back a row whose cancel then succeeds, or show old days after a resend that worked, until the next reload.
+- `apps/web/src/connector/consent-screen.tsx:181` — the same sentence with a member's name, which is their address until story 2.4, has no break there.
+- "Remove it to send the others." under the only row; "No answer." after the session ended, where the server did answer; with 12 rows the Send button is 25 presses of Tab from the field; after a refused send at 320 the first refused rows are above the window; the two controls of a row stand 4 apart at every width, so one's focus ring touches the other.
+
+## Verdict of the fourth look: sent back a second time, the last return the method allows
+
+To do for the builder, three items and nothing else:
+1. After a send that leaves addresses in the field: what is left is taken as a paste is (the next fifty become rows, so that each has its role; any more stay in the field with the sentence about fifty at a time); the form comes into view with the keyboard on the field; a sentence there says how many were invited and how many wait; and the toast counts, and never says "Invitations sent." alone while addresses wait. A step in the test of 53, and one with more than a hundred.
+2. A second press of the same gesture on Cancel or Remove does nothing: the second click of a double, a key that repeats. A browser step for each.
+3. `invitations-screen.tsx:174`: both halves from the list without the row.

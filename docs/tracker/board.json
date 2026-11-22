@@ -2197,12 +2197,12 @@
       "story": "2.3",
       "title": "Invite members",
       "parent": "NA-2",
-      "status": "In Review",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-23-invite-members",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-22T11:55",
-      "updates": 10,
+      "updated": "2026-11-22T12:08",
+      "updates": 11,
       "comments": [
         {
           "at": "2026-11-22T09:16",
@@ -2263,6 +2263,12 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "Four step names in the comment above are the ones from before the captions were shortened in 1bd1204. In e2e/na-21.spec.ts they now read: 'No address in the field: Send waits, the field is in view'; 'She takes the word out: the field is right again'; 'Remove, far down the list: the window does not move'; 'Cancel, far down the list: the window does not move'. The first step of the refusals test is two steps: 'Nothing typed, then no address: said under the field' and 'She empties the field: the sentence leaves, and Enter sends nothing'."
+        },
+        {
+          "at": "2026-11-22T12:08",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. **Review of the fix round: the code review approves; the second design look sends it back for one must-fix that the fix itself made.** The whole is in `docs/reviews/na-21-review.md`, section \"Fourth look\". Three items and nothing else:\n\n1. More than fifty pasted, after the first press of Send: fifty are invited and the rest stay in the field, but the toast says \"Invitations sent.\", the window is left in the middle of the pending list, and the sentence under the field is gone; a lead who pasted 120 is told they were sent and 70 were not, and a second press sends the rest as members with no row to choose a role on. After a send that leaves addresses in the field: what is left is taken as a paste is (the next fifty become rows; any more stay in the field with the sentence about fifty at a time), the form comes into view with the keyboard on the field, a sentence there says how many were invited and how many wait, and the toast counts.\n2. A second press of the same gesture on Cancel or Remove does nothing (the second click of a double, a key that repeats): today two taps 150 ms apart cancel two invitations, and Enter held on Cancel cancels three.\n3. `apps/web/src/invitations/invitations-screen.tsx:174`: `withIt` builds both halves from the list without the row."
         }
       ]
     },
