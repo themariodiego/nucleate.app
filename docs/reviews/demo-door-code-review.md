@@ -169,3 +169,22 @@ A new design reviewer drove the local app at `dc4c831` as the preview would answ
 - When the settings cannot be read, the live code is unknown to the deploy and so never blanked, as before this round. It shows only if Wrangler prints it and then fails.
 
 **The orchestrator's decision.** This is a third return, one more than a story is allowed (`docs/ORCHESTRATION.md`, section 6). The change is not a story, nothing can be built past it (answer A18: the door is shut before story 2.1 lets anybody write), and what is asked is tests for code that three reviews found right. So the builder makes one short pass for these items alone, and the orchestrator reads it, runs the checks and breaks each of the four behaviours to see its test fail. No fourth review.
+
+## Verdict: approve, after three rounds
+
+**22 November 2026.** The builder's short pass is `84731d8..da8f868`: 128 lines added and 32 removed in 7 files, tests and the four small items, no document. The orchestrator read it and ran on `da8f868`: `pnpm typecheck`, `pnpm lint`, `pnpm test` (548 tests in 32 files), `pnpm check` (five lines "ok") and `pnpm e2e` (72 of 72), all passing. No fourth review was made, as decided above.
+
+**The four behaviours, broken by the orchestrator one at a time, and the test that failed for each:**
+
+| Broken | Failed |
+| --- | --- |
+| The code is typed once only (`scripts/lib/door-proof.mjs`) | `door-proof.test.mjs`, "the look types the code again while the version before, which has another code, still refuses it" |
+| The deploy command no longer calls the reset and the look (`scripts/deploy-preview.mjs`) | `workflows.test.mjs`, "gives the token to nothing that installs or builds: one step gets it, the last, and that step is the deploy command and nothing around it" |
+| A typed i is not read as 1 (`apps/web/src/demo-door/demo-door.tsx`) | `e2e/na-17.spec.ts`, "The demo page asks for the code where the door has one, and says what is wrong with a try" |
+| The browser's storage is read without its guard | `e2e/na-17.spec.ts`, "The demo page opens in a browser that keeps nothing for it: the form's room, then the people" |
+
+Each was put back, and the tree was as the head has it afterwards.
+
+**Taken with them:** what stood in the code's place is blanked again as it is; the stand-in's reset takes the seed token alone, and a case holds that the token goes to the reset and to no other request; the look asks once more as a stranger after it has signed out, and a door that opens to everybody once the code is taken fails the deploy; the test of the second press asserts that a person's button is under the point.
+
+**The whole change** is `git diff 07be0dd...da8f868`: about 1,800 lines of code and tests, three times the guide. Most of it is not the lock but what proves it from GitHub: the deploy's own look through the door (question Q45), its stand-in and the reading of its line. What is carried is under "Carried, not fixed now" above and in `docs/STATE.md`. What only the first real deploy can show is listed twice above; the first Preview run after the merge is read against that list.
