@@ -106,3 +106,52 @@ They are question Q46 in `docs/handoff/questions.md`, and the product owner can 
 Must: 1 to 9 above (1 and 9 are one), by decisions 1 to 3.
 With them, because they are the same lines or keep a test from failing by chance: the two margins that depend on the machine's speed and the two that are one row or one frame from red; what a step named ends with its step (a `caption`, `hold` or `show` after it is on the whole screen), and a step inside a step; the 1.4 seconds added to the test's time before the rest, not after; the count of pictures left out in the guard's message; the type of 13 pixels said in the documents; the documents' example and guidance name what proves the step, usually what a press leads to, and say what to do for a toast; the sentences of `docs/TEST_STRATEGY.md` the review names as no longer true (:41, :47, :53, :59, :63).
 For each behaviour that is new or changed in this round: break it, name the test that fails, put it back.
+
+## Second review, head `96379ae` (the fix round only, `574aebc..96379ae`)
+
+**Verdict: sent back a second time**, for one red check, one finding in the films and two small ones in the code. No film behaves wrongly in a way the code reviewer could construct; the nine must-fix of the first review are fixed, the third of the design review's only for things that fit a close-up. The change is now 955 lines added and 67 removed against its base.
+
+### The checks on `96379ae`
+
+`pnpm typecheck`, `pnpm lint`, `pnpm test` (548 passed) and `pnpm check` (shell 96.9 KB of 180 KB) are green. **`pnpm e2e` is red:** 75 passed, 1 failed, the new part "A phone-sized window takes a quarter of the frame, and its close-up shows it 1280 to 416 as large, with all its width" of the test "A recording shows the whole screen and then moves in…" (`e2e/na-15.spec.ts:1037-1038`). Run alone three more times on the same machine it failed twice and passed once, each time with another number: "Pixels off, down" 34.4, "Pixels off, across" 2112.8, "Pixels off, down" 46.4. The builder's own run had passed.
+
+### The first review's must-fix, as the code reviewer found them
+
+| | | |
+| --- | --- | --- |
+| 1 and 9 | a named thing under the caption | fixed for what fits a close-up (`film.ts:117`, `evidence.ts:114`; the table's rows and a film); see must-fix B |
+| 2 | hidden, see-through, scrolled out, gone | fixed, with a new fault for a fixed thing inside a scroller (must-fix E) |
+| 3 | the guard's sentence in a real recording | fixed, with two recordings through a rest |
+| 4 | the second and the 0.4 seconds | fixed, from what each rest waited and from frames |
+| 5 | "measured once" | fixed: the sentence now says what the code does, and a block that moves is filmed |
+| 6 | a window that does not fill the frame | filmed and read back; this is the test that fails by chance (must-fix A) |
+| 7 | a logotype cut by the frame's edge | fixed. In the design reviewer's films all seven headings under a logotype got their close-up, six with the logotype out of the picture and one, in the phone-sized window, with it whole; wherever a logotype is in a close-up it has its height clear (84 high, 86 to 338 clear) |
+| 8 | a close-up from further away | fixed: the whole form, the card and two things apart stay whole with a note and no extra time |
+
+No test from before this change was touched in the round. The one test the decisions allowed to change is the close-up's logotype test.
+
+### Must-fix
+
+A. `e2e/na-15.spec.ts:1037-1038` — the red check above. A test that fails two runs in three is a red check, whatever it measures. Find why the frame that is read differs from run to run, and prove the fix by repetition.
+B. Films of the components page (design review) — a named thing that gets no close-up lies under the caption for its whole step, and the recording passes: three buttons 32 pixels under the top are cut by a one-line caption (12 of their 52 rows show) and wholly under a two-line one, with the note "too large for a close-up"; the logotype named there is wholly under the caption, with the note about a part of the logotype. In `lookFor` (`e2e/support/evidence.ts`) the stop fires only on `covered`, and `closeUpOn` answers `large` or `logotype` first. Decision 2's ground holds here too: the film cannot show what the step is about. Right: when a step named something, gets no close-up, and what it named lies under the caption on the whole screen, the recording stops with the same advice. And the reason given when the step named the logotype itself says what happened (no room for its clear height under the caption) and the remedy (the caption along the bottom).
+C. `docs/TEST_STRATEGY.md:54` — "with 16 pixels of room on every side" is true of the size test only (`film.ts:113`). The place keeps no room (`film.ts:116`): a thing 28 pixels under the top gets a close-up with the caption touching it. Say "has room for", as line 25 does.
+D. `e2e/support/evidence.ts:222` — the Q43 check after a move is not unreachable and stays, but nothing fails without it since the test that reached it was changed. After a move out it is the first time the whole screen meets a new caption: a step close on the sign-in button, then `caption(page, <two lines>)`, then another step. With the line the recording stops at the caption; without it the film rests three seconds on a cut logotype and passes. That is the test to add.
+E. `e2e/support/evidence.ts:72` — `boxesOf` cuts a thing by every ancestor that scrolls, including one that does not clip it: a `position: fixed` thing, as the toast is (`apps/web/src/ui/toast.tsx:269`). The first screen of Epic 2 that wraps the app in a scroller would turn a named toast into "nothing it named is to be seen". Stop climbing at a fixed thing, with a test. (The code reviewer's should-fix; taken now because story 2.7 builds that screen.)
+F. `docs/handoff/questions.md` has no Q46, which three sentences cite. The orchestrator's: it is written at the merge.
+
+### Carried, by name (not in the third round)
+
+- Margins in `e2e/na-15.spec.ts:1002-1015`: "exactly 6 frames" each way sits 0.04 from a bound; the threshold 0.008 lies between the encoder's noise and the first moved frame; "25 frames" has one frame of margin. All are read from the sign-in screen, which story 2.1 replaces: its builder is told.
+- `e2e/na-15.spec.ts:1161` — the exact list of waits holds only while a rest on a still page returns early.
+- Three tests each start one to three inner runs inside 120 seconds.
+- A row of three ordinary buttons is refused as too large by 29 pixels, because the room counts against the 480: let the room give way before refusing.
+- The film pulls out at every step's start, also between two steps on the same place (staying and the straight move work inside one step).
+- A toast named with the page's clock running fades, and the film ends close on empty canvas; the guidance says to stop the clock.
+- "Too large" gives neither the size named nor the size that fits.
+- A logotype is left out of a close-up with no margin and can end on the caption's last row; in a narrow window a close-up pushed aside by a logotype may be mostly stage; a window under 480 by 270 gets the reason `logotype`.
+- The softness at full size; the geometry in a module of its own.
+- Nits: `Boolean(process.env.E2E_TRACE_SCREENSHOTS)` is on for "0" too; "1 pictures"; "211" is 210.85; what a test names outside any step never ends.
+
+### To do for the builder, third and last round
+
+A to E. For A, after the fix: the spec's fast run five times in a row and the whole `pnpm e2e` twice, every failure reported, none run again to turn it green. For B, D and E: the test first, failing for the right reason, then break the behaviour and name the test that fails.
