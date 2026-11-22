@@ -3,6 +3,20 @@ import { photoLimits } from '@nucleate/shared';
 /** Why a file cannot be a member's photo. */
 export type NotAPhoto = 'not-a-photo' | 'too-large';
 
+/**
+ * The picture in a file, turned as the camera says it was held. A browser older than Chrome 112,
+ * Firefox 111 or Safari 16 knows the option and not that way of reading, and refuses the call: the
+ * file is then read the browser's own way, rather than refused as no photo. Nothing for a file no
+ * browser can read.
+ */
+export async function pictureIn(file: Blob): Promise<ImageBitmap | undefined> {
+  try {
+    return await createImageBitmap(file, { imageOrientation: 'from-image' });
+  } catch {
+    return createImageBitmap(file).catch(() => undefined);
+  }
+}
+
 /** The qualities a photo is made at, best first, until one is small enough for the server. */
 const qualities = [0.85, 0.7, 0.5, 0.3];
 
@@ -15,9 +29,7 @@ const qualities = [0.85, 0.7, 0.5, 0.3];
  */
 export async function smallPhoto(file: File): Promise<Blob | NotAPhoto> {
   if (file.size > photoLimits.mostChosen) return 'too-large';
-  const picture = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(
-    () => undefined,
-  );
+  const picture = await pictureIn(file);
   if (!picture) return 'not-a-photo';
   const { width, height } = picture;
   const [side, size] = [Math.min(width, height), photoLimits.side];

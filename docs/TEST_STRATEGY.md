@@ -6,7 +6,7 @@ The rule from the workshop: a story is proven in a real browser, criterion by cr
 
 | Layer | Tool | What belongs here | Runs |
 | --- | --- | --- | --- |
-| Unit | Vitest | Pure logic in `packages/shared`: permissions table, state machines, XP rules, dates and time zones, the calendar file | Every round |
+| Unit | Vitest | Pure logic in `packages/shared`: permissions table, state machines, XP rules, dates and time zones, the calendar file; and a plain function of the web app with no screen, beside it in `apps/web/src/` (`profile/photo.test.ts`, with the browser's call stood in for) | Every round |
 | Worker and store | Vitest with Cloudflare's Vitest plugin. Storage is isolated per test file, so each test makes its own chapter | Chapter object methods, migrations, sign-in, rate limits, the outbox, alarms (fired by the test helper, with the time passed in) | Every round |
 | Browser, per story | Playwright, `verify` project | One test per acceptance criterion, named `AC<n>: …` | Every round |
 | Browser, evidence | Playwright, `evidence` project: human pace, and for each test a film cut into a 1280 by 720 video with a title card and captions, as WebM and as MP4 for phones | The same tests, recorded | QA stage |
