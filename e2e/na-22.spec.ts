@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { outboxSchema, type Profile } from '@nucleate/shared';
+import { meSchema, outboxSchema, type Profile } from '@nucleate/shared';
 import { expect, type Page } from '@playwright/test';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
@@ -172,6 +172,20 @@ test('AC1: on my first sign-in I am asked for my name, and can add the rest', as
   await test.step('Back another day, she goes straight to Home', async () => {
     await signInAgain(page, gamma.lead);
     await expect(closeUp(signedInAs(page, 'Gudrun Example'))).toBeVisible();
+  });
+  await test.step('Her profile holds all she added at her first sign-in', async () => {
+    await page.getByRole('button', { name: 'Your profile' }).click();
+    await expect(closeUp(photoOf(page, 'Your photo'))).toHaveJSProperty('naturalWidth', 256);
+    await expect(closeUp(field(page, 'A line about you'))).toHaveValue(
+      'Here to make events people remember.',
+    );
+    await expect(closeUp(field(page, 'What you study or work on'))).toHaveValue('Biochemistry');
+    await field(page, 'Skills you want to build').scrollIntoViewIfNeeded();
+    await expect(closeUp(field(page, 'Skills you have'))).toHaveValue('Events, writing');
+    await expect(closeUp(field(page, 'Skills you want to build'))).toHaveValue('Fundraising');
+    // Nobody chose a time zone for her: her profile shows her device's, and keeps none.
+    const me = meSchema.parse(await (await page.request.get(`/api/c/${gamma.slug}/me`)).json());
+    expect(me.member.timeZone).toBeNull();
   });
   await test.step('A demo person has a name already, and is not asked', async () => {
     await as('alpha.member1');
