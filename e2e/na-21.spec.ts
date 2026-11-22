@@ -1,0 +1,270 @@
+import { randomBytes } from 'node:crypto';
+import { outboxSchema } from '@nucleate/shared';
+import { expect, type Page } from '@playwright/test';
+import { readSettings } from '../scripts/lib/local-settings.mjs';
+import { expectNoAccessibilityViolations } from './support/accessibility';
+import { closeUp, openEvidencePage, show, test } from './support/evidence';
+
+// A lead invites into a chapter of the test's own, started as `pnpm chapter:create` starts one: a
+// reset of the demo data, which another spec asks for while this one runs, takes the invitations
+// into Alpha with it, and a chapter of its own has no invitation but the test's. No email leaves
+// the machine: an invitation is read from the local app's outbox, newest first.
+const { SEED_TOKEN, OPERATOR_TOKEN } = readSettings();
+const bearer = (token = '') => ({ Authorization: `Bearer ${token}` });
+const ownPage = () => ({ Origin: test.info().project.use.baseURL ?? '' });
+
+async function invitationsTo(page: Page, email: string) {
+  const headers = bearer(SEED_TOKEN);
+  const outbox = await page.request.get(`/api/demo/outbox?to=${email}`, { headers });
+  return outboxSchema.parse(await outbox.json()).map(({ link }) => link);
+}
+
+/** A link as a film shows it: without the token that makes it work. */
+const withoutItsToken = (link = '') => link.replace(/#.+/, '#… (64 digits)');
+
+/** Starts a chapter, signs its lead in by her invitation, and names people nobody has invited yet. */
+async function chapterWithItsLead(page: Page, name = 'Gamma') {
+  const mark = randomBytes(3).toString('hex');
+  const [slug, lead] = [`${name.toLowerCase()}-${mark}`, `lead.${mark}@nucleate.test`];
+  const started = await page.request.post('/api/operator/chapters', {
+    headers: bearer(OPERATOR_TOKEN),
+    data: { name, slug, lead },
+  });
+  expect(started.status()).toBe(201);
+  await page.goto((await invitationsTo(page, lead))[0] ?? '');
+  await expect(page).toHaveURL(`/${slug}/home`);
+  return { name, slug, lead, person: (first: string) => `${first}.${mark}@nucleate.test` };
+}
+type Chapter = Awaited<ReturnType<typeof chapterWithItsLead>>;
+
+/** Invites as the lead's own page would, without the screen: what a test needs before it starts. */
+async function invited(page: Page, { slug }: Chapter, ...people: [string, string][]) {
+  const data = { people: people.map(([email, role]) => ({ email, role })) };
+  const sent = await page.request.post(`/api/c/${slug}/invitations`, { headers: ownPage(), data });
+  expect(sent.status()).toBe(201);
+}
+
+/** Lets days pass for the invitations to one address, and for nothing else on the server. */
+async function daysPass(page: Page, email: string, days: number) {
+  const data = { email, minutes: days * 24 * 60 };
+  const headers = bearer(SEED_TOKEN);
+  expect((await page.request.post('/api/demo/minutes-pass', { headers, data })).status()).toBe(204);
+}
+
+const pending = (page: Page) => page.getByRole('region', { name: 'Pending invitations' });
+const pendingFor = (page: Page, email: string) =>
+  pending(page).getByRole('listitem').filter({ hasText: email });
+const toInvite = (page: Page) => page.getByRole('list', { name: 'People to invite' });
+const signedInAs = (page: Page, email: string, role: string, { name }: Chapter) =>
+  page.getByText(`You are signed in as ${email}, ${role} of ${name}.`);
+const noLongerWorks = (page: Page) =>
+  page.getByRole('heading', { name: 'This invitation no longer works' });
+
+/** Opens a link as the person it was sent to does: in a browser where nobody is signed in. */
+async function openAsItsOwner(page: Page, link = '') {
+  await page.context().clearCookies();
+  await page.goto(link);
+}
+
+test('AC1: I invite one person or paste a list of emails, and choose a role for each', async ({
+  page,
+  context,
+}) => {
+  const gamma = await chapterWithItsLead(page);
+  const [carl, nora, mads, ida] = ['carl', 'nora', 'mads', 'ida'].map(gamma.person);
+  const field = page.getByLabel('Email addresses');
+  const send = page.getByRole('button', { name: 'Send invitations' });
+
+  await test.step('A lead of Gamma opens Invitations from her home', async () => {
+    await page.getByRole('button', { name: 'Invite people' }).click();
+    await expect(page).toHaveURL(`/${gamma.slug}/invitations`);
+    await expect(page.getByRole('heading', { level: 1, name: 'Invitations' })).toBeVisible();
+    await expect(pending(page).getByText('Nobody is waiting to join.')).toBeVisible();
+    await expectNoAccessibilityViolations(page);
+  });
+  await test.step('She adds one address and chooses coordinator for it', async () => {
+    await field.fill(carl ?? '');
+    await field.press('Enter');
+    await page.getByLabel(`Role for ${carl}`).selectOption('Coordinator');
+    await expect(closeUp(toInvite(page).getByRole('listitem'))).toContainText(carl ?? '');
+  });
+  await test.step('She sends it: Carl is invited as a coordinator', async () => {
+    await send.click();
+    await expect(closeUp(pendingFor(page, carl ?? ''))).toContainText('Coordinator · 14 days left');
+    await expect(toInvite(page).getByRole('listitem')).toHaveCount(0);
+  });
+  await test.step('She pastes a list, with capitals, spaces and one address twice', async () => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    const list = ` ${nora?.toUpperCase()} , ${mads}\n${nora};${ida} `;
+    await page.evaluate((text) => navigator.clipboard.writeText(text), list);
+    await field.focus();
+    await page.keyboard.press('ControlOrMeta+V');
+    // Each address once, as the server reads it: in small letters, without the spaces.
+    await expect(toInvite(page).getByRole('listitem')).toHaveText([
+      new RegExp(`^${nora}`),
+      new RegExp(`^${mads}`),
+      new RegExp(`^${ida}`),
+    ]);
+    await expect(closeUp(toInvite(page).getByRole('listitem').first())).toBeVisible();
+  });
+  await test.step('She makes Ida a lead, leaves the others members, and sends', async () => {
+    await page.getByLabel(`Role for ${ida}`).selectOption('Lead');
+    await send.click();
+    await expect(closeUp(pendingFor(page, ida ?? ''))).toContainText('Lead · 14 days left');
+    await expect(pendingFor(page, nora ?? '')).toContainText('Member · 14 days left');
+    await expect(pendingFor(page, mads ?? '')).toContainText('Member · 14 days left');
+    await expect(pending(page).getByRole('listitem')).toHaveCount(4);
+  });
+  const links = await test.step('Each of the four is sent one invitation', async () => {
+    const sent = await Promise.all(
+      [carl, nora, mads, ida].map((email) => invitationsTo(page, email ?? '')),
+    );
+    for (const to of sent)
+      expect(to).toEqual([expect.stringMatching(/\/invitation#[0-9a-f]{64}$/)]);
+    await openEvidencePage(page, 'The outbox');
+    await show(page, `To ${ida}`, withoutItsToken(sent[3]?.[0]));
+    await show(page, `To ${carl}, ${nora} and ${mads}`, 'One invitation each');
+    return sent.flat();
+  });
+  await test.step('Ida opens hers: signed in, a lead of Gamma', async () => {
+    await openAsItsOwner(page, links[3]);
+    await expect(page).toHaveURL(`/${gamma.slug}/home`);
+    await expect(closeUp(signedInAs(page, ida ?? '', 'a lead', gamma))).toBeVisible();
+  });
+  await test.step('Carl opens his: a coordinator of Gamma', async () => {
+    await openAsItsOwner(page, links[0]);
+    await expect(closeUp(signedInAs(page, carl ?? '', 'a coordinator', gamma))).toBeVisible();
+  });
+});
+
+test('AC2: I see pending invitations, resend one and cancel one', async ({ page }) => {
+  const gamma = await chapterWithItsLead(page);
+  const [nora, mads] = [gamma.person('nora'), gamma.person('mads')];
+  await invited(page, gamma, [nora, 'member'], [mads, 'coordinator']);
+  const [[first = ''], [cancelled = '']] = [
+    await invitationsTo(page, nora),
+    await invitationsTo(page, mads),
+  ];
+  await daysPass(page, nora, 5);
+
+  await test.step('The lead sees who is invited and has not joined yet', async () => {
+    await page.goto(`/${gamma.slug}/invitations`);
+    await expect(pendingFor(page, mads)).toContainText('Coordinator · 14 days left');
+    await expect(closeUp(pendingFor(page, nora))).toContainText('Member · 9 days left');
+    await expect(pending(page).getByRole('listitem')).toHaveCount(2);
+    await expectNoAccessibilityViolations(page);
+  });
+  await test.step('She cancels Mads’s invitation: only Nora’s is left', async () => {
+    await page.getByRole('button', { name: `Cancel the invitation to ${mads}` }).click();
+    await expect(pendingFor(page, mads)).toHaveCount(0);
+    await expect(closeUp(pending(page).getByRole('list'))).toContainText(nora);
+  });
+  await test.step('She sends Nora’s again: it has its 14 days again', async () => {
+    await page.getByRole('button', { name: `Send again to ${nora}` }).click();
+    await expect(closeUp(pendingFor(page, nora))).toContainText('Member · 14 days left');
+    await expect.poll(() => invitationsTo(page, nora)).toHaveLength(2);
+    // What the screen showed at once is what the server holds.
+    await page.reload();
+    await expect(pendingFor(page, nora)).toContainText('Member · 14 days left');
+    await expect(pending(page).getByRole('listitem')).toHaveCount(1);
+  });
+  await test.step('Mads opens his cancelled invitation: it no longer works', async () => {
+    await openAsItsOwner(page, cancelled);
+    await expect(closeUp(noLongerWorks(page))).toBeVisible();
+  });
+  await test.step('Nora opens the first one she was sent: it no longer works either', async () => {
+    await openAsItsOwner(page, first);
+    await expect(closeUp(noLongerWorks(page))).toBeVisible();
+    expect((await page.request.get('/api/session')).status()).toBe(401);
+  });
+  await test.step('She opens the one sent again: signed in, a member of Gamma', async () => {
+    const [again] = await invitationsTo(page, nora);
+    expect(again).not.toBe(first);
+    await openAsItsOwner(page, again);
+    await expect(closeUp(signedInAs(page, nora, 'a member', gamma))).toBeVisible();
+  });
+});
+
+test('AC3: an invitation stops working after 14 days, and I see that it expired', async ({
+  page,
+}) => {
+  const gamma = await chapterWithItsLead(page);
+  const [nora, mads] = [gamma.person('nora'), gamma.person('mads')];
+  await invited(page, gamma, [nora, 'member'], [mads, 'member']);
+  const [[toNora], [toMads]] = [await invitationsTo(page, nora), await invitationsTo(page, mads)];
+
+  await test.step('13 days after they were sent, the lead sees 1 day left on both', async () => {
+    await daysPass(page, nora, 13);
+    await daysPass(page, mads, 13);
+    await page.goto(`/${gamma.slug}/invitations`);
+    await expect(pendingFor(page, mads)).toContainText('Member · 1 day left');
+    await expect(closeUp(pendingFor(page, nora))).toContainText('Member · 1 day left');
+  });
+  await test.step('For Nora’s the 14 days are over: the lead sees that it expired', async () => {
+    await daysPass(page, nora, 1);
+    await page.reload();
+    await expect(closeUp(pendingFor(page, nora))).toContainText('Member · Expired');
+    await expect(pendingFor(page, mads)).toContainText('Member · 1 day left');
+  });
+  await test.step('Mads opens his, 13 days old: signed in, a member of Gamma', async () => {
+    await openAsItsOwner(page, toMads);
+    await expect(closeUp(signedInAs(page, mads, 'a member', gamma))).toBeVisible();
+  });
+  await test.step('Nora opens hers, 14 days old: the invitation no longer works', async () => {
+    await openAsItsOwner(page, toNora);
+    await expect(closeUp(noLongerWorks(page))).toBeVisible();
+    await expect(page.getByText(/^An invitation works once, within 14 days\./)).toBeVisible();
+    await expectNoAccessibilityViolations(page);
+    expect((await page.request.get('/api/session')).status()).toBe(401);
+  });
+});
+
+test('AC4: a member or coordinator cannot open the invitations page', async ({ page, as }) => {
+  // Every route of a chapter's invitations (apps/worker/src/api/invitations.ts), asked as a page
+  // of the app asks, so that what answers is the route's own check of who is asking.
+  const routes = ['GET ', 'POST ', 'POST /an-invitation/resend', 'DELETE /an-invitation'].map(
+    (route) => route.split(' ') as [string, string],
+  );
+  const asked = () =>
+    Promise.all(
+      routes.map(async ([method, path]) => {
+        const data = { people: [{ email: 'nobody@nucleate.test', role: 'member' }] };
+        const sent = { method, headers: ownPage(), ...(method === 'POST' && !path && { data }) };
+        return (await page.request.fetch(`/api/c/alpha/invitations${path}`, sent)).status();
+      }),
+    );
+  const forLeads = page.getByRole('heading', { name: 'This page is for leads' });
+
+  for (const [person, who] of [
+    ['alpha.member1', 'Alma, a member of Alpha'],
+    ['alpha.coordinator', 'Aksel, a coordinator'],
+  ] as const) {
+    await test.step(`${who}, finds no way to it on the home screen`, async () => {
+      await as(person);
+      await page.goto('/alpha/home');
+      await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Invite people' })).toHaveCount(0);
+    });
+    await test.step('At its address the page says that it is for leads', async () => {
+      await page.goto('/alpha/invitations');
+      await expect(closeUp(forLeads)).toBeVisible();
+      await expect(page.getByText('Only a lead of Alpha can invite people.')).toBeVisible();
+      await expect(page.getByLabel('Email addresses')).toHaveCount(0);
+      await expectNoAccessibilityViolations(page);
+    });
+    await test.step('The server refuses each thing a lead can do there: 403', async () => {
+      const statuses = await asked();
+      expect(statuses).toEqual([403, 403, 403, 403]);
+      await openEvidencePage(page, `Asked as ${who}`);
+      const lines = routes.map(([method, path], at) => `${statuses[at]}  ${method} ${path}`);
+      await show(page, '/api/c/alpha/invitations', lines.join('\n'));
+    });
+  }
+  await test.step('Asta, a lead of Alpha, opens the same address: the page is hers', async () => {
+    await as('alpha.lead');
+    await page.goto('/alpha/invitations');
+    await expect(closeUp(page.getByRole('heading', { name: 'Invitations' }))).toBeVisible();
+    await expect(page.getByLabel('Email addresses')).toBeEditable();
+    expect((await asked())[0]).toBe(200);
+  });
+});
