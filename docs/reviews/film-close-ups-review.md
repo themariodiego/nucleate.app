@@ -155,3 +155,40 @@ F. `docs/handoff/questions.md` has no Q46, which three sentences cite. The orche
 ### To do for the builder, third and last round
 
 A to E. For A, after the fix: the spec's fast run five times in a row and the whole `pnpm e2e` twice, every failure reported, none run again to turn it green. For B, D and E: the test first, failing for the right reason, then break the behaviour and name the test that fails.
+
+## Third look, head `45f2174` (`96379ae..45f2174` only: 129 added, 39 removed)
+
+**Verdict: approve.** The code reviewer read the round and found A to E fixed and no must-fix. The orchestrator ran the checks.
+
+- **A, the test that failed by chance.** The cause was in the reader of frames, not in the film: beside a narrow window the dark stage meets the light window, and the WebM, coded in real time and differently at every cut, leaves single dark pixels there. `blackBlockOf` took a row's first dark pixel as the button's start and dropped the row. It now takes a row from the start of its first run of 40 black pixels to the end of its last, the button is the tallest stack of such rows, and the close-up test reads the MP4, the copy QA judges. No tolerance changed. By reading it can call nothing else the button, and a button cut by a caption or the frame's edge still fails the test. Not proven any more: that the WebM of a close-up film reads the same.
+- **B.** A named thing that gets no close-up and lies under the caption on the whole screen, wholly or in part, stops the recording with the same advice (`film.ts:117`, `evidence.ts:123`; the table's rows and a film). A logotype the step itself named has a reason of its own. A step that names nothing never reaches this, and no spec but this change's own tests calls `closeUp`, so no film of Epic 1 can be stopped.
+- **C.** The sentence says the 16 pixels measure what fits and the place keeps none.
+- **D.** A third inner test holds the Q43 check after a move out: without the line it passes where it must fail.
+- **E.** `boxesOf` stops climbing at a fixed thing; a fixed block inside a scroller is filmed and gets its close-up.
+
+### The checks on `45f2174`, run by the orchestrator
+
+| Check | Result |
+| --- | --- |
+| `pnpm typecheck` | exit 0 |
+| `pnpm lint` | exit 0 |
+| `pnpm test` | 548 passed |
+| `pnpm check` | exit 0, shell 96.9 KB of 180 KB |
+| `pnpm e2e`, twice | 76 passed (5.2 min), 76 passed (5.3 min) |
+| the test that had failed, alone, four times | passed four times |
+
+The builder's own runs on the same head: the spec's fast run five times and `pnpm e2e` twice, all green. Thirteen runs of the test in a row, where it had failed three in four.
+
+### What this approval rests on, and what it does not
+
+- No third recording by the design reviewer: its one remaining must-fix (B) is held by the table and by a film in the spec, and the code reviewer worked its order through by hand. The first films of story 2.1 are the first real use, and QA judges them at 390 wide.
+- The builder did not record NA-14 again in the third round; its films matched the gallery's in the second, and the third round's lines are reached only where a step names something.
+- The change is about 1,050 lines added against its base, in three rounds. It was asked for as a small change.
+
+### Carried from the third look
+
+- No table row has one named thing under the caption and another far from it: changing `some` to `every` at `film.ts:117` would fail no test.
+- The stop's message is the edge case's: for "too large and partly under the caption" it never offers naming less.
+- A `position: absolute` thing whose containing block lies outside a scroller is still cut by it.
+- One inner run now holds three tests inside 120 seconds.
+- Nits: "can stand right under the strip" (`TEST_STRATEGY.md:54`) means against its edge; "the same each time it is cut" holds on one machine.
