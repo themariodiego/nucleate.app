@@ -123,3 +123,23 @@ it('shows the outbox and lets time pass in the local app and to the holder of th
   // Refused, so nothing grew older: the link still opens.
   expect((await open(await lastToken())).status).toBe(204);
 });
+
+it('logs a failure with its route and its statement and without a value, and tells the browser nothing', async () => {
+  const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  await askForALink(invited);
+  const token = await lastToken();
+  await env.DIRECTORY.exec('ALTER TABLE users RENAME TO u; ALTER TABLE login_tokens RENAME TO l');
+  try {
+    const [asked, opened] = [await askForALink(invited), await open(token)];
+    expect([asked.status, opened.status, await opened.text()]).toEqual([204, 500, '']);
+  } finally {
+    await env.DIRECTORY.exec('ALTER TABLE u RENAME TO users; ALTER TABLE l RENAME TO login_tokens');
+  }
+  const lines = logged.mock.calls.flat().map(String);
+  expect(lines).toEqual([
+    expect.stringMatching(/^sending a sign-in link: a failed query: select .+ = \? \(\w+\)$/),
+    expect.stringMatching(/^POST \/api\/sign-in: a failed query: delete .+ > \?\) .+ \(\w+\)$/),
+  ]);
+  // Neither the email that was asked about nor the token's hash that was looked for.
+  expect(lines.join()).not.toMatch(/nucleate\.test|[0-9a-f]{64}/);
+});
