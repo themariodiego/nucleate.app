@@ -128,6 +128,29 @@ it('ends the session on sign-out, so that a copy of the cookie is worth nothing'
   expect((await ask('/api/session', { method: 'DELETE', headers: ownPage })).status).toBe(204);
 });
 
+it('takes nothing that changes something from anywhere but a page of the app itself, on any route', async () => {
+  const { headers } = await signIn('alpha.lead');
+  // Every route of the app's API that is not asked with GET, as the Worker itself lists them.
+  const changing = worker.routes
+    .filter(({ method, path }) => !['GET', 'ALL'].includes(method) && !path.startsWith('/api/demo'))
+    .map(({ method, path }) => ({ method, path: path.replace(':chapter', 'alpha') }));
+  expect(changing.map(({ method, path }) => `${method} ${path}`)).toEqual(
+    expect.arrayContaining(['DELETE /api/session', 'POST /api/sign-in/links']),
+  );
+  // Sent with no origin, by another site, and by a neighbour of the app on its own site.
+  for (const Origin of ['', 'https://elsewhere.test', 'https://link.nucleate.test']) {
+    for (const { method, path } of changing) {
+      const refused = await ask(path, {
+        method,
+        headers: { ...headers, ...(Origin && { Origin }) },
+      });
+      expect(refused.status, `${method} ${path} from ${Origin}`).toBe(403);
+    }
+  }
+  // Nothing was done: the session that a sign-out would have ended is still good.
+  expect((await ask('/api/session', { headers })).status).toBe(200);
+});
+
 it('refuses a session past its thirty days, and forgets it', async () => {
   const { headers } = await signIn('alpha.lead');
   await env.DIRECTORY.prepare('UPDATE sessions SET expires_at = ?').bind(Date.now()).run();
