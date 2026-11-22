@@ -51,7 +51,7 @@ A stranger who finds the preview cannot go in as a demo person (answer A18). The
 3. On the device to try the preview on, open `https://dk.nucleate.app/demo`. Type the code into the field as it is shown, or copy it there. Press Open the preview. The field forgives a capital letter, a space, and a hyphen left out.
 4. The demo people appear. Press a name.
 
-That device, in that browser, is not asked again for a year. A deploy signs everybody out and loads the demo data afresh, and the device then opens `/demo`, presses a name and is in: the code and the device's proof of it outlive a deploy. Another device, another browser or a private window is asked once, the same way. The code has no letter i, l, o or u, so a round sign is always the digit 0 and a stroke the digit 1; the field reads a typed o as 0, and i or l as 1.
+That device, in that browser, is not asked again for a year. A deploy signs everybody out, empties the preview's directory and loads the demo data afresh, and the device then opens `/demo`, presses a name and is in: the code and the device's proof of it outlive a deploy. Another device, another browser or a private window is asked once, the same way. The code has no letter i, l, o or u, so a round sign is always the digit 0 and a stroke the digit 1; the field reads a typed o as 0, and i or l as 1.
 
 What the field says, and what to do:
 

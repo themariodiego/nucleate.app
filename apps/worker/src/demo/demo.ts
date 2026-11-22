@@ -17,6 +17,7 @@ import { openDirectory } from '../directory/directory';
 import {
   chapters,
   connectorRecords,
+  invitations,
   loginTokens,
   memberships,
   outbox,
@@ -30,15 +31,16 @@ import { takeTheCode, typedTheCode } from './door-code';
 const demoIds = demoChapters.map(({ id }) => id);
 
 /**
- * Loads Alpha and Beta again, in the directory and in their two stores, in place of what was there
- * of them. Everything is swapped in one step, and a demo person keeps their ids. A chapter that
- * is not demo data, as `pnpm chapter:create` makes one in the local app, is left as it is, with
- * its people and their sessions.
+ * Loads Alpha and Beta again, in the directory and in their two stores. Everything is swapped in
+ * one step, and a demo person keeps their ids.
  *
- * In the local app a demo person keeps their session too, so a test that is signed in while
- * another resets the data notices nothing. Anywhere else, which is the preview, a reset ends every
- * session: none outlives a deploy. What does is a browser's proof that it typed the door's code
- * (door-code.ts), with which it goes in again.
+ * In the local app it replaces the demo chapters and their people and leaves the rest: a chapter
+ * that `pnpm chapter:create` made stays as it is, with its people, invitations and sessions, and a
+ * demo person keeps their session, so a test that is signed in while another resets the data
+ * notices nothing. Anywhere else, which is the preview, it empties the directory first: every
+ * chapter, person, invitation, session and sign-in link. So the preview holds the demo chapters
+ * only, and no session outlives a deploy. What does is a browser's proof that it typed the door's
+ * code (door-code.ts), with which it goes in again.
  *
  * `forgetConnector` also ends everything the connector kept: registrations, approvals and tokens.
  * A deploy asks for it when it hands the door a new code (question Q38, answer A18).
@@ -49,17 +51,18 @@ export async function resetDemoData(env: Env, now: Date, forgetConnector = false
     chapter.people.map(({ userId, email }) => ({ userId, email, chapterId: chapter.id })),
   );
   const demoUsers = people.map(({ userId }) => userId);
-  const local = env.ENVIRONMENT === 'local';
+  /** In the local app only the demo data's rows go. Anywhere else every row does. */
+  const ofTheDemo = <Rows>(rows: Rows) => (env.ENVIRONMENT === 'local' ? rows : undefined);
+  const everything = [sessions, loginTokens, invitations].map((table) => directory.delete(table));
   await directory.batch([
     // A batch is one transaction. Its foreign keys are checked at its end, so the sessions of demo
     // people can point at rows that are deleted and written again on the way.
     directory.run(sql`PRAGMA defer_foreign_keys = on`),
-    // A sign-in link that was asked for goes the way of a session.
-    ...(local ? [] : [directory.delete(sessions), directory.delete(loginTokens)]),
+    ...(ofTheDemo([]) ?? everything),
     ...(forgetConnector ? [directory.delete(connectorRecords)] : []),
-    directory.delete(memberships).where(inArray(memberships.chapterId, demoIds)),
-    directory.delete(users).where(inArray(users.id, demoUsers)),
-    directory.delete(chapters).where(inArray(chapters.id, demoIds)),
+    directory.delete(memberships).where(ofTheDemo(inArray(memberships.chapterId, demoIds))),
+    directory.delete(users).where(ofTheDemo(inArray(users.id, demoUsers))),
+    directory.delete(chapters).where(ofTheDemo(inArray(chapters.id, demoIds))),
     directory
       .insert(chapters)
       .values(demoChapters.map(({ id, slug, name }) => ({ id, slug, name, createdAt: now }))),
