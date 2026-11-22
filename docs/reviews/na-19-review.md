@@ -71,3 +71,39 @@ Base `735aee5`, branch `story/na-19`, head `d6dc196` (code) and `f1a4670` (the h
 1. Must-fix 1, by the decision above: the routes and the outbox in the local app only; a Worker test that no other environment answers or keeps a token; the three statements, `docs/ARCHITECTURE.md` and Q48 made true; the screen's sentence where links are not switched on, with its test.
 2. Must-fix 2: the card and its button keep their width for any address at 320, 390 and 1440, with a test that fails on the 51-letter address.
 3. The items taken with them, above. Nothing else.
+
+## Second review, the fix round only (`d6dc196..5e12577`, about 330 handwritten lines in six commits)
+
+**Verdict: approve.** Both reviewers, no must-fix. The story is now about 1,190 handwritten lines.
+
+### The first review's must-fix
+
+1. **Links in plain text: fixed.** Both routes stand behind `servedIn('local')` (`apps/worker/src/auth/sign-in.ts:58`), and `sendLink` is the only writer of `login_tokens` and `outbox`. `sign-in.test.ts:100` wants, for `preview`, `production` and no environment, 404 for asking and for opening a real token, with both tables unchanged; it fails if the preview is let in again. The statements in `directory/schema.ts`, `auth/session.ts`, `docs/ARCHITECTURE.md` and questions Q48 and Q49 are true now. The web build knows through `__SIGN_IN_LINKS__` (`apps/web/vite.config.ts:70`), which comes from the same value that makes the Worker `local`: no built or deployed app can disagree with its Worker. `pnpm check` draws the preview build's sign-in screen and fails if its sentence or the demo link is missing or an Email field exists.
+2. **The long address: fixed.** With the 51-letter address, a run of 60 and a run of 104 letters without a break, at 320, 390 and 1440: the card is as wide as the form's, the button inside it, no sideways scroll, every letter readable. The shared `Notice` draws the consent screen, home and the other notices byte for byte as before.
+
+### Taken with them, all fixed, each with its test
+
+Two opens of one link at once (`sign-in.test.ts:113`); the field's error, empty, malformed and refused by the server (`na-19.spec.ts:212`); "could not load" with its retry and a reload after a failed check (`:251`); the outbox query's `to` validated (`demo/demo.ts:164`); a used link opened by someone signed in goes home (`:277`); "Use another email" keeps the address (`:243`); the close-ups on the proving sentence (`:102, :154`); the untrue sentences. Left by decision: the field does not keep room for its error (`steady` holds room only for a line that is there, and a hint would change the layout the close-up tests read).
+
+One existing test changed in the round, not weaker without a reason: the one that pinned the preview answering 204 and a link over http saying https is replaced by the test above, which asks more. The https half went with the code that made links outside the local app; it is carried.
+
+### New in the round, looked at and found sound
+
+- The token stays in the address until the server has answered, so "Try again" and a reload sign the person in. A fragment is in no request line and no Referer; history holds what the email already holds; on success the entry is replaced.
+- A signed-in person who opens a link that no longer works is taken home: the screen spends the token first and asks who is signed in only after a 404.
+
+### Carried from the second review
+
+- `scripts/check-builds.mjs:165` — the three readings of the preview's sign-in screen are taken at once after a `goto` that waits for `load` only; a slow answer would fail the check with a message that is not true. It can never pass wrongly.
+- `docs/SECURITY_PRIVACY.md:12, :29, :58` and `docs/PLAN.md:109` — the preview has no outbox now, story 2.1 brought no limiter, and the log of a failed query is closed. The orchestrator makes these sentences true at the merge.
+- A link is never plain http outside the local app: withdrawn with its code; a line for Q48 (the link's origin from configuration, and https).
+- Someone signed in as one person who opens a dead link meant for another account lands on their own home with no word.
+- Where links are not switched on: in the build for no named environment the card is a dead end (no link, no button), and on the preview the sentence does not say that this is the preview, and the only way on is a small link. With question Q49, before any build without the demo page is put in front of members.
+- A long address breaks in the middle of a word; "If" stands alone above it.
+- The first review's carried items: the token posted with no press, the consent screen's GET, the way back to a request to connect, the keyboard after "Try again", the nits.
+
+### The checks on `33adc9c` (code head `5e12577`), run by the orchestrator
+
+`pnpm typecheck` exit 0, `pnpm lint` exit 0, `pnpm test` 558 passed, `pnpm e2e` 85 passed in 5.9 minutes, `pnpm check` exit 0 (the shell 98.2 KB of 180 KB; the preview build's sign-in screen and the signed-in home drawn under the served headers).
+
+**Moved to In QA.**
