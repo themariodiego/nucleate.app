@@ -38,7 +38,8 @@ function read(typed: string) {
  * The form that invites: addresses are typed one by one or pasted as a list, each becomes a row
  * with a role of its own, and one press sends them all. Every address stands once, as the server
  * reads it. What is no address stays in the field with a sentence under it, and an address the
- * server refuses keeps its row with the reason: nothing is sent until every row can be.
+ * server refuses keeps its row with the reason: nothing is sent until every row can be. One send
+ * takes fifty people: of a longer list the rest waits in the field, and the next press sends it.
  */
 export function InviteForm({
   chapter,
@@ -60,7 +61,11 @@ export function InviteForm({
     setError(says ? { says, number: (error?.number ?? 0) + 1 } : undefined);
   };
 
-  /** Moves what the field holds into the list, and answers with the list if all of it went there. */
+  /**
+   * Moves what the field holds into the list, as far as the list has room: addresses beyond the
+   * most that one send takes stay in the field for the next. Answers with the list, or with
+   * nothing while the field holds a word that is no address.
+   */
   const add = (written: string): Person[] | undefined => {
     const { emails, others } = read(written);
     const fresh = emails.filter((email) => !people.some((person) => person.email === email));
@@ -70,7 +75,7 @@ export function InviteForm({
     setTyped([...others, ...over.map(({ email }) => email)].join(' '));
     if (others.length > 0) say(words.notAddresses(others.length));
     else say(over.length > 0 ? words.tooMany(mostInvitedAtOnce) : undefined);
-    return others.length + over.length > 0 ? undefined : list;
+    return others.length > 0 ? undefined : list;
   };
   const onKeyDown = (event: KeyboardEvent) => {
     // Enter after an address adds it. With nothing typed it is the form's, and sends the list.
@@ -96,9 +101,11 @@ export function InviteForm({
   const send = (event: SubmitEvent) => {
     event.preventDefault();
     const list = typed.trim() ? add(typed) : people;
-    if (!list) return;
-    if (list.length === 0) {
-      say(words.nothingToSend);
+    if (list?.length === 0) say(words.nothingToSend);
+    if (!list || list.length === 0) {
+      // Held back by what the field holds, which may be far above the button: the field comes
+      // into view, with the keyboard on it and the reason under it.
+      field.current?.focus();
       return;
     }
     setSending(true);

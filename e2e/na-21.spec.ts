@@ -364,16 +364,6 @@ test('What cannot be invited is said where it stands, and nothing is sent until 
     await expect(page.getByText('Opened or cancelled already.')).toBeVisible();
     await expect(pendingFor(page, mads)).toHaveCount(0);
   });
-  await test.step('A list of 51: fifty rows, and the last address stays in the field', async () => {
-    const many = Array.from({ length: 51 }, (_, at) => gamma.person(`p${at}`));
-    await field.fill(many.join(' '));
-    await field.press('Enter');
-    await expect(rows).toHaveCount(50);
-    await expect(field).toHaveValue(many[50] ?? '');
-    await expect(closeUp(page.getByRole('alert'))).toHaveText(
-      'You can invite 50 people at a time. Send these first.',
-    );
-  });
   await test.step('The server says it is not her page: the page for leads', async () => {
     await page.route('**/api/c/*/invitations', (route) => route.fulfill({ status: 403 }));
     await page.reload();
@@ -453,4 +443,48 @@ test('Home keeps its card for somebody whose address is long, at 320, 390 and 14
       expect(await misfits(page), `${email} at ${width}`).toEqual([]);
     }
   }
+});
+
+test('More than fifty pasted: Send sends fifty and keeps the rest in the field for the next round', async ({
+  page,
+}) => {
+  const gamma = await chapterWithItsLead(page);
+  await page.goto(`/${gamma.slug}/invitations`);
+  const [field, rows] = [page.getByLabel('Email addresses'), toInvite(page).getByRole('listitem')];
+  const [send, alert] = [
+    page.getByRole('button', { name: 'Send invitations' }),
+    page.getByRole('alert'),
+  ];
+  const many = Array.from({ length: 52 }, (_, at) => gamma.person(`p${at}`));
+  const rest = many.slice(50).join(' ');
+
+  await test.step('A list of 52: fifty rows, and two addresses stay in the field', async () => {
+    await field.fill(many.join(' '));
+    await field.press('Enter');
+    await expect(rows).toHaveCount(50);
+    await expect(field).toHaveValue(rest);
+    await expect(closeUp(alert)).toHaveText(
+      'You can invite 50 people at a time. Send these first.',
+    );
+  });
+  await test.step('A word that is no address holds Send back, and the field is in view', async () => {
+    await field.fill(`${rest} not-an-address`);
+    await send.click();
+    await expect(closeUp(alert)).toHaveText(/^This is not an email address\./);
+    await expect(field).toBeFocused();
+    await expect(field).toBeInViewport();
+    await expect(pending(page).getByRole('listitem')).toHaveCount(0);
+  });
+  await test.step('Without the word, Send invites the fifty: the two wait in the field', async () => {
+    await field.fill(rest);
+    await send.click();
+    await expect(pending(page).getByRole('listitem')).toHaveCount(50);
+    await expect(rows).toHaveCount(0);
+    await expect(closeUp(field)).toHaveValue(rest);
+  });
+  await test.step('Send once more: the two are invited as well', async () => {
+    await send.click();
+    await expect(pending(page).getByRole('listitem')).toHaveCount(52);
+    await expect(closeUp(field)).toHaveValue('');
+  });
 });
