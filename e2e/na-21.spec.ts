@@ -620,6 +620,9 @@ test('A second press of the same gesture on Cancel or Remove leaves the next row
     await hold('Enter');
     await expect(closeUp(rows.first())).toContainText(gamma.person('ida'));
     await expect(rows).toHaveCount(2);
+    // The keyboard is on the next row's Remove, and a press of its own does work.
+    await page.keyboard.press('Enter');
+    await expect(rows).toHaveText([new RegExp(`^${gamma.person('jon')}`)]);
   });
 });
 
