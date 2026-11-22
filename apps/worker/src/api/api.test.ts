@@ -13,9 +13,10 @@ const sessionRows = async () =>
 /** What a browser adds to a request that a page of the app itself makes. */
 const ownPage = { Origin: 'https://nucleate.test' };
 
-/** Signs a demo person in through the demo door. `headers` is what a browser would send back. */
-async function signIn(person: string) {
-  const door = await ask(`/api/demo/session/${person}`, { method: 'POST', headers: ownPage });
+/** Signs a demo person in through the demo door, in a browser that is `signedInAs` somebody or nobody. `headers` is what it would send back. */
+async function signIn(person: string, signedInAs: { Cookie?: string } = {}) {
+  const headers = { ...ownPage, ...signedInAs };
+  const door = await ask(`/api/demo/session/${person}`, { method: 'POST', headers });
   expect(door.status).toBe(204);
   const [setCookie = ''] = door.headers.getSetCookie();
   const [pair = ''] = setCookie.split(';');
@@ -149,6 +150,24 @@ it('takes nothing that changes something from anywhere but a page of the app its
   }
   // Nothing was done: the session that a sign-out would have ended is still good.
   expect((await ask('/api/session', { headers })).status).toBe(200);
+});
+
+it('ends the session a browser had when it signs in again, and forgets every session that ran out', async () => {
+  const [before, elsewhere] = [await signIn('alpha.lead'), await signIn('alpha.lead')];
+  // Beta's lead never comes back to be told that their thirty days are over.
+  await signIn('beta.lead');
+  const ranOut = 'UPDATE sessions SET expires_at = ? WHERE user_id = ?';
+  await env.DIRECTORY.prepare(ranOut).bind(Date.now(), 'demo-beta.lead').run();
+
+  const again = await signIn('alpha.member1', before.headers);
+
+  const good = async ({ headers }: typeof before) =>
+    (await ask('/api/session', { headers })).status;
+  expect([await good(before), await good(elsewhere), await good(again)]).toEqual([401, 200, 200]);
+  expect((await sessionRows()).map((session) => session.user_id).sort()).toEqual([
+    'demo-alpha.lead',
+    'demo-alpha.member1',
+  ]);
 });
 
 it('refuses a session past its thirty days, and forgets it', async () => {
