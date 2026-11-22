@@ -636,13 +636,18 @@ test.describe('On a touch screen', () => {
     const cancel = page.getByRole('button', { name: `Cancel the invitation to ${people[0]}` });
     await cancel.scrollIntoViewIfNeeded();
     const { x = 0, y = 0, width = 0, height = 0 } = (await cancel.boundingBox()) ?? {};
-    // The second tap lands where the next row's Cancel has come to stand.
-    await page.touchscreen.tap(x + width / 2, y + height / 2);
-    await page.touchscreen.tap(x + width / 2, y + height / 2);
-    await expect(page.getByText('Invitation cancelled.')).toBeVisible();
-    await expect(pending(page).getByRole('listitem')).toHaveText(
-      people.slice(1).map((email) => new RegExp(`^${email}`)),
-    );
+    await test.step('Two quick taps on the first Cancel: the next invitation stays', async () => {
+      // The second tap lands where the next row's Cancel has come to stand.
+      await page.touchscreen.tap(x + width / 2, y + height / 2);
+      await page.touchscreen.tap(x + width / 2, y + height / 2);
+      await expect(page.getByText('Invitation cancelled.')).toBeVisible();
+      await expect(closeUp(pending(page).getByRole('listitem').first())).toContainText(
+        people[1] ?? '',
+      );
+      await expect(pending(page).getByRole('listitem')).toHaveText(
+        people.slice(1).map((email) => new RegExp(`^${email}`)),
+      );
+    });
   });
 });
 
@@ -690,5 +695,6 @@ test('Of 120 pasted, each press of Send invites fifty, and the field says how ma
     await expect(pending(page).getByRole('listitem')).toHaveCount(120);
     await expect(rows).toHaveCount(0);
     await expect(page.getByText(/more waits? here/)).toHaveCount(0);
+    await expect(await shown(page, many[119] ?? '')).toContainText('Member · 14 days left');
   });
 });
