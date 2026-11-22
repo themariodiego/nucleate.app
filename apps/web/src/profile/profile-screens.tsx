@@ -1,7 +1,14 @@
 import type { Me, OwnProfile } from '@nucleate/shared';
 import type { ReactNode } from 'react';
 import { api, photoAt, useAnswer } from '../api';
-import { Bar, ChapterScreen, CouldNotLoad, NothingHere, SignOut } from '../home-screen';
+import {
+  Bar,
+  ChapterScreen,
+  CouldNotLoad,
+  NothingHere,
+  SignOut,
+  useTitleTakesKeyboard,
+} from '../home-screen';
 import { text } from '../text';
 import { Avatar } from '../ui/avatar';
 import { Button } from '../ui/button';
@@ -28,7 +35,9 @@ function FormCard({
   return (
     <Card className="grid grid-cols-1 gap-24">
       <div className="grid grid-cols-1 gap-8">
-        <h1 className="text-title break-words sm:text-title-lg">{title}</h1>
+        <h1 {...useTitleTakesKeyboard()} className="text-title break-words sm:text-title-lg">
+          {title}
+        </h1>
         {children}
       </div>
       {form}
@@ -139,6 +148,7 @@ const personWaiting = (
 /** A member of the chapter as its members see them, once the person who asks is known to be one. */
 function Person({ chapter, id }: { chapter: Me['chapter']; id: string }) {
   const asked = useAnswer(() => api.person(chapter.slug, id));
+  const title = useTitleTakesKeyboard();
   const words = text.person;
   if (asked.state === 'loading') return personWaiting;
   if (asked.state === 'refused' && asked.refusal === 'failed') {
@@ -158,7 +168,9 @@ function Person({ chapter, id }: { chapter: Me['chapter']; id: string }) {
             alt={words.photo(person.name)}
           />
           <div className="grid w-full grid-cols-1 gap-8">
-            <h1 className="text-title break-words sm:text-title-lg">{person.name}</h1>
+            <h1 {...title} className="text-title break-words sm:text-title-lg">
+              {person.name}
+            </h1>
             {person.line && <p className="text-body break-words">{person.line}</p>}
           </div>
         </div>

@@ -487,3 +487,30 @@ test('A photo added keeps its place, and its two buttons theirs, at 320, 390 and
     expect((remove?.y ?? 0) + (remove?.height ?? 0), `at ${width}`).toBeLessThan(before[1]?.y ?? 0);
   }
 });
+
+test('After the name step, whichever screen it stood before takes the keyboard on its title', async ({
+  page,
+}) => {
+  const gamma = await chapterWithItsLead(page);
+  await named(page, gamma, profileOf('Gudrun Example'));
+  const lead = meSchema.parse(await (await page.request.get(`/api/c/${gamma.slug}/me`)).json());
+  const screens = [
+    ['invitations', 'This page is for leads'],
+    ['profile', 'Your profile'],
+    [`people/${lead.member.id}`, 'Gudrun Example'],
+  ] as const;
+  const people = screens.map((_, at) => gamma.person(`new${at}`));
+  const invited = await page.request.post(`/api/c/${gamma.slug}/invitations`, {
+    headers: ownPage(),
+    data: { people: people.map((email) => ({ email, role: 'member' })) },
+  });
+  expect(invited.status()).toBe(201);
+  for (const [at, [screen, title]] of screens.entries()) {
+    await openTheirLink(page, people[at] ?? '');
+    await expect(page.getByRole('heading', { name: 'Welcome to Gamma' })).toBeVisible();
+    await page.goto(`/${gamma.slug}/${screen}`);
+    await field(page, 'Name').fill(`New Example ${at}`);
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { level: 1, name: title }), screen).toBeFocused();
+  }
+});

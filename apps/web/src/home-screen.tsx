@@ -1,11 +1,41 @@
 import { can, type Me, type OwnProfile } from '@nucleate/shared';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { api, useAnswer } from './api';
 import { FirstSignIn } from './profile/profile-screens';
 import { text } from './text';
 import { Button } from './ui/button';
 import { Centred } from './ui/centred';
 import { useToast } from './ui/toast';
+
+/**
+ * Whether the name step stood in front of this screen a moment ago. The step and its keyboard are
+ * gone, so the screen that follows puts the keyboard on its title, as a notice that takes a
+ * screen's place does.
+ */
+const AfterTheNameStep = createContext(false);
+
+/**
+ * What a screen of a chapter gives its title, so that the title takes the keyboard when the name
+ * step stood in front of the screen a moment ago, and not otherwise.
+ */
+export function useTitleTakesKeyboard() {
+  const after = useContext(AfterTheNameStep);
+  const ref = useCallback(
+    (title: HTMLHeadingElement | null) => {
+      if (after) title?.focus();
+    },
+    [after],
+  );
+  return { ref, tabIndex: after ? -1 : undefined };
+}
 
 /**
  * A title, a line or two under it, and one button: what every state of these short screens is made of.
@@ -26,20 +56,18 @@ export function Notice({
   takesKeyboard?: boolean;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
+  const afterTheStep = useContext(AfterTheNameStep);
+  const takes = takesKeyboard || afterTheStep;
   useEffect(() => {
-    if (takesKeyboard) heading.current?.focus();
-  }, [takesKeyboard]);
+    if (takes) heading.current?.focus();
+  }, [takes]);
   return (
     // One column that is as wide as the card and no wider: a word too long for it, such as an
     // email address, breaks inside it and cannot widen the title, the button or the card.
     <div className="grid grid-cols-1 gap-24">
       <div className="grid grid-cols-1 gap-8">
         {/* It can be given the keyboard, and is still not a stop for Tab. */}
-        <h1
-          ref={heading}
-          tabIndex={takesKeyboard ? -1 : undefined}
-          className="text-title sm:text-title-lg"
-        >
+        <h1 ref={heading} tabIndex={takes ? -1 : undefined} className="text-title sm:text-title-lg">
           {title}
         </h1>
         {children}
@@ -126,7 +154,7 @@ export function NothingHere() {
  *
  * A member who has not said their name in this chapter is asked it first, whichever of its screens
  * they open: until then the screen would name them by their address. Once it is saved, the screen
- * they came for; `named` says so, for a screen that then puts the keyboard on its title.
+ * they came for, with the keyboard on its title (`useTitleTakesKeyboard`).
  */
 export function ChapterScreen({
   chapter,
@@ -135,7 +163,7 @@ export function ChapterScreen({
 }: {
   chapter: string;
   waiting: ReactNode;
-  children: (me: Me, named: boolean) => ReactNode;
+  children: (me: Me) => ReactNode;
 }) {
   const me = useAnswer(() => api.me(chapter));
   const [saved, setSaved] = useState<OwnProfile>();
@@ -149,7 +177,11 @@ export function ChapterScreen({
   if (me.state === 'refused') return <NothingHere />;
   const member = saved ?? me.data.member;
   if (!member.name) return <FirstSignIn me={me.data} onSaved={setSaved} />;
-  return children({ ...me.data, member }, saved !== undefined);
+  return (
+    <AfterTheNameStep value={saved !== undefined}>
+      {children({ ...me.data, member })}
+    </AfterTheNameStep>
+  );
 }
 
 // Room for three buttons, whoever is signed in: a lead has a third one, and the card of a member,
@@ -184,7 +216,7 @@ export function HomeScreen({ chapter }: { chapter: string }) {
   );
   return (
     <ChapterScreen chapter={chapter} waiting={waiting}>
-      {({ member, chapter: { slug, name } }, named) => {
+      {({ member, chapter: { slug, name } }) => {
         const go = (screen: string) => () => {
           location.assign(`/${slug}/${screen}`);
         };
@@ -192,7 +224,6 @@ export function HomeScreen({ chapter }: { chapter: string }) {
           <Centred>
             <Notice
               title={text.home.title}
-              takesKeyboard={named}
               action={
                 <div className={actions}>
                   {/* Left out for whoever would be refused: the one permissions function says who.

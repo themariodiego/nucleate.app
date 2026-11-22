@@ -1,7 +1,7 @@
 import { can, type Me, type PendingInvitations } from '@nucleate/shared';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { api, refusalOf, useAnswer } from '../api';
-import { Bar, ChapterScreen, Notice } from '../home-screen';
+import { Bar, ChapterScreen, Notice, useTitleTakesKeyboard } from '../home-screen';
 import { text } from '../text';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
@@ -17,10 +17,13 @@ const words = text.invitations;
 
 /** The screen's first card: its title, one line that `says` what it is for, and what follows them. */
 function TitleCard({ says, children }: { says: ReactNode; children?: ReactNode }) {
+  const title = useTitleTakesKeyboard();
   return (
     <Card className="grid grid-cols-1 gap-24">
       <div className="grid gap-8">
-        <h1 className="text-title sm:text-title-lg">{words.title}</h1>
+        <h1 {...title} className="text-title sm:text-title-lg">
+          {words.title}
+        </h1>
         <p className="text-body-sm text-ink-soft">{says}</p>
       </div>
       {children}
