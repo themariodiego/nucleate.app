@@ -4,9 +4,11 @@ import { hasRoobert } from '../brand-font';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { Chip } from '../ui/chip';
+import { EmptyState } from '../ui/empty-state';
 import { Field } from '../ui/field';
 import { Logo } from '../ui/logo';
 import { Orb } from '../ui/orb';
+import { Select } from '../ui/select';
 import { Stat } from '../ui/stat';
 import { Tag } from '../ui/tag';
 import { Toast, useToast } from '../ui/toast';
@@ -227,6 +229,11 @@ export default function ComponentsPage() {
                 defaultValue={words.inputs.chapterName}
                 disabled
               />
+              <Row label={words.inputs.oneOfAFew}>
+                <Select label={words.inputs.role} options={words.inputs.roles} />
+                <Select label={words.inputs.role} options={words.inputs.roles} disabled />
+              </Row>
+              <EmptyState>{words.inputs.nothingYet}</EmptyState>
             </div>
           </Block>
 

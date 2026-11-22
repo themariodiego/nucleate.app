@@ -1,4 +1,9 @@
-import { chapterRefusalSchema, meSchema, sessionSchema } from '@nucleate/shared';
+import {
+  chapterRefusalSchema,
+  invitationOpenedSchema,
+  meSchema,
+  sessionSchema,
+} from '@nucleate/shared';
 import { listDurableObjectIds, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -59,8 +64,14 @@ it('starts a chapter and invites its lead: a hash in the directory, the link in 
     expires_at: Date.parse('2026-12-06T12:00:00Z'),
   });
   expect(others).toEqual([]);
+  // The directory's row names the invitation as the chapter's store does.
+  const store = env.CHAPTER.get(env.CHAPTER.idFromName(String(chapter?.id)));
+  const inStore = await runInDurableObject(store, (_, { storage }) =>
+    storage.sql.exec('SELECT id FROM invitations').toArray(),
+  );
+  expect(inStore).toEqual([{ id: invitation?.invitation_id }]);
   expect(email?.to).toBe(gamma.lead);
-  expect(email?.link).toMatch(/^https:\/\/nucleate\.test\/sign-in#[0-9a-f]{64}$/);
+  expect(email?.link).toMatch(/^https:\/\/nucleate\.test\/invitation#[0-9a-f]{64}$/);
   expect(JSON.stringify(invitation)).not.toContain(String(email?.link).split('#')[1]);
   // Nobody is a member of it yet, and the directory knows nobody new: the operator least of all.
   expect([await rows('memberships'), await rows('users')]).toEqual([[], []]);
@@ -154,15 +165,19 @@ it('starts one chapter when two commands ask for one short name at once', async 
   expect(await storesInUse()).toBe(before + 1);
 });
 
-/** Starts Gamma, and answers with the way its lead opens the invitation: the status, and what the browser then sends. */
+/** Starts Gamma, and answers with the way its lead opens the invitation: the status, what was said, and what the browser then sends. */
 async function invited(chapter = gamma) {
   expect((await start(chapter)).status).toBe(201);
   const [email] = await rows(`outbox WHERE "to" = '${chapter.lead}' ORDER BY rowid DESC`);
   const body = JSON.stringify({ token: String(email?.link).split('#')[1] });
   return async () => {
-    const opened = await ask('/api/sign-in', { method: 'POST', headers: { Origin: origin }, body });
+    const page = { method: 'POST', headers: { Origin: origin }, body };
+    // An invitation's link is not a sign-in link: the route that opens those knows nothing of it.
+    expect((await ask('/api/sign-in', page)).status).toBe(404);
+    const opened = await ask('/api/invitation', page);
     const [cookie = ''] = (opened.headers.get('Set-Cookie') ?? '').split(';');
-    return { status: opened.status, headers: { Cookie: cookie } };
+    const said = opened.ok ? invitationOpenedSchema.parse(await opened.json()) : undefined;
+    return { status: opened.status, said, headers: { Cookie: cookie } };
   };
 }
 const statuses = (paths: string[], headers: Record<string, string>) =>
@@ -170,9 +185,12 @@ const statuses = (paths: string[], headers: Record<string, string>) =>
 
 it('makes the lead a member when they open the invitation, once, and nobody else', async () => {
   const open = await invited();
-  const { status, headers } = await open();
+  const { status, said, headers } = await open();
 
-  expect(status).toBe(204);
+  expect([status, said]).toEqual([
+    200,
+    { chapter: { slug: 'gamma', name: 'Gamma' }, signedIn: true },
+  ]);
   const session = sessionSchema.parse(await (await ask('/api/session', { headers })).json());
   expect(session.chapters).toEqual([{ slug: 'gamma', name: 'Gamma' }]);
   const me = meSchema.parse(await (await ask('/api/c/gamma/me', { headers })).json());
@@ -193,13 +211,17 @@ it('reaches the invited chapter’s store and no other, and finishes an opening 
   // the invitation is not spent. Each step can be made again, so the link still works.
   await env.DIRECTORY.exec(`INSERT INTO users VALUES ('user-lead', '${gamma.lead}', 0)`);
   const store = env.CHAPTER.get(env.CHAPTER.idFromName(String(chapter?.id)));
-  expect(await store.join({ userId: 'user-lead', email: gamma.lead }, new Date())).toBe(true);
+  const [{ invitation_id: invitationId } = {}] = await rows('invitations');
+  const half = { userId: 'user-lead', email: gamma.lead, invitationId: String(invitationId) };
+  expect(await store.join(half, new Date())).toBe(true);
 
-  const { status, headers } = await open();
+  const { status, said, headers } = await open();
 
-  expect([status, reached.mock.calls]).toEqual([204, [[chapter?.id]]]);
+  expect([status, reached.mock.calls]).toEqual([200, [[chapter?.id]]]);
   expect(await rows('memberships')).toMatchObject([{ user_id: 'user-lead' }]);
-  expect(await statuses(['/api/c/gamma/me'], headers)).toEqual([200]);
+  // The directory knew the person by then, so the second try signs nobody in (question Q52):
+  // she is a member, and signs in with a link to her email.
+  expect([said?.signedIn, headers.Cookie, await rows('sessions')]).toEqual([false, '', []]);
   expect([await rows('invitations'), await store.listMembers()]).toMatchObject([[], [{}]]);
 });
 
@@ -214,7 +236,7 @@ it('opens an invitation for fourteen days, and once when two open it at once', a
 
   now.mockReturnValue(new Date(sent + 14 * 24 * 60 * 60_000 - 1));
   const both = await Promise.all([open(), open()]);
-  expect(both.map(({ status }) => status).sort()).toEqual([204, 404]);
+  expect(both.map(({ status }) => status).sort()).toEqual([200, 404]);
   expect(await written()).toEqual([1, 0, 1, 1, 1]);
 });
 
@@ -230,12 +252,19 @@ it('keeps each chapter closed to the other’s people, and a person the director
   // Before and after the lead has joined, Gamma is to Alpha's lead a chapter that does not exist.
   const ofGamma = ['/api/c/gamma/me', '/api/c/gamma/contents', '/api/c/nowhere/me'];
   expect(await statuses(ofGamma, { Cookie: asta })).toEqual([404, 404, 404]);
-  await open();
+  const lead = await open();
   expect(await statuses(ofGamma, { Cookie: asta })).toEqual([404, 404, 404]);
 
-  // Gamma's lead is then invited to lead Delta: one person in the directory, in two chapters and no third.
-  const { headers } = await (await invited({ ...gamma, name: 'Delta', slug: 'delta' }))();
+  // Gamma's lead is then invited to lead Delta. The directory knows her already, so the invitation
+  // makes her a member and signs nobody in: a link that lies in a mailbox for fourteen days opens
+  // no chapter but the one that sent it (question Q52). Her own session reaches both, and no third.
+  const second = await (await invited({ ...gamma, name: 'Delta', slug: 'delta' }))();
+  expect([second.status, second.said, second.headers.Cookie]).toEqual([
+    200,
+    { chapter: { slug: 'delta', name: 'Delta' }, signedIn: false },
+    '',
+  ]);
   const theirs = ['/api/c/gamma/me', '/api/c/delta/me', '/api/c/alpha/me'];
-  expect(await statuses(theirs, headers)).toEqual([200, 200, 404]);
+  expect(await statuses(theirs, lead.headers)).toEqual([200, 200, 404]);
   expect(await rows(`users WHERE email = '${gamma.lead}'`)).toHaveLength(1);
 });

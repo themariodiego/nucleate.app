@@ -1,6 +1,12 @@
-import type { ChapterContents, Me } from '@nucleate/shared';
+import {
+  can,
+  type ChapterContents,
+  type InviteRefused,
+  type Me,
+  type Role,
+} from '@nucleate/shared';
 import { DurableObject } from 'cloudflare:workers';
-import { eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/durable-sqlite';
 import { migrate } from 'drizzle-orm/durable-sqlite/migrator';
 import migrations from '../../migrations/chapter/migrations';
@@ -72,20 +78,101 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /**
-   * Makes the person an invitation was for a member, with the role they were invited to. Asked
-   * again for somebody who has joined, it changes nothing, and nobody joins without an
-   * invitation. Until a member has said their name (story 2.4), they go by their email.
+   * Makes the person an invitation was for a member, with the role they were invited to. The
+   * invitation is named as the directory's row names it, and must be this address's: a link to an
+   * invitation that was cancelled lets nobody in, also once the address is invited again. Only a
+   * row of the directory from before it kept the name (story 2.2) has none, and is found by the
+   * address alone. Asked again for somebody who has joined, it changes nothing, and nobody joins
+   * without an invitation. Until a member has said their name (story 2.4), they go by their email.
    */
-  join({ userId, email }: { userId: string; email: string }, now: Date): boolean {
+  join(
+    { userId, email, invitationId }: { userId: string; email: string; invitationId: string | null },
+    now: Date,
+  ): boolean {
     return this.#db.transaction((tx) => {
       if (tx.select().from(members).where(eq(members.userId, userId)).get()) return true;
-      const invited = tx.delete(invitations).where(eq(invitations.email, email)).returning().get();
+      const theirs = eq(invitations.email, email);
+      const named = invitationId ? and(theirs, eq(invitations.id, invitationId)) : theirs;
+      const invited = tx.delete(invitations).where(named).returning().get();
       if (!invited) return false;
       const member = { id: crypto.randomUUID(), userId, name: email, role: invited.role };
       tx.insert(members)
         .values({ ...member, createdAt: now })
         .run();
       return true;
+    });
+  }
+
+  /** Whether this user is a member here who may do the thing asked: the one permissions function decides. */
+  #may(tx: Transaction, userId: string, action: Parameters<typeof can>[1]): boolean {
+    const member = tx.select().from(members).where(eq(members.userId, userId)).get();
+    return member !== undefined && can(member, action);
+  }
+
+  /**
+   * Invites people, each with a role, for a member who may: all of them or nobody. An address is
+   * refused whose owner is a member here already (`userId` is who the directory knows it as, and
+   * the caller says so for every address, also when that is nobody), that is invited here already
+   * or stands twice in the list, or that the caller found `barred`; every refused address is
+   * named, in the order asked, and then nothing is written. Nothing at all for an actor who may not.
+   */
+  invite(
+    actor: string,
+    people: { email: string; role: Role; userId: string | undefined }[],
+    now: Date,
+    barred: InviteRefused['refused'] = [],
+  ): { invited: (typeof invitations.$inferSelect)[] } | InviteRefused | undefined {
+    return this.#db.transaction((tx) => {
+      if (!this.#may(tx, actor, 'invite')) return undefined;
+      const [here, waiting] = [
+        tx.select().from(members).all(),
+        tx.select().from(invitations).all(),
+      ];
+      const refused = people.flatMap(({ email, userId }, at) => {
+        const found = barred.find((refusal) => refusal.email === email);
+        if (found) return [found];
+        if (here.some((member) => member.userId === userId))
+          return [{ email, reason: 'member' as const }];
+        const twice = people.findIndex((person) => person.email === email) < at;
+        const invited = twice || waiting.some((before) => before.email === email);
+        return invited ? [{ email, reason: 'invited' as const }] : [];
+      });
+      if (refused.length > 0) return { refused };
+      const invited = people.map(({ email, role }) => ({
+        id: crypto.randomUUID(),
+        email,
+        role,
+        createdAt: now,
+      }));
+      // One row to a statement: a statement binds at most 100 values.
+      for (const row of invited) tx.insert(invitations).values(row).run();
+      return { invited };
+    });
+  }
+
+  /** Who is invited and has not joined, newest first, for a member who may invite. Nothing for anybody else. */
+  invitationsFor(actor: string): (typeof invitations.$inferSelect)[] | undefined {
+    return this.#db.transaction((tx) => {
+      if (!this.#may(tx, actor, 'invite')) return undefined;
+      const newestFirst = [desc(invitations.createdAt), invitations.email];
+      return tx
+        .select()
+        .from(invitations)
+        .orderBy(...newestFirst)
+        .all();
+    });
+  }
+
+  /**
+   * Cancels invitations, for a member who may invite, and names those there were to cancel. A
+   * cancelled invitation makes nobody a member, whatever link is still out: `join` finds none by
+   * its name.
+   */
+  cancelInvitations(actor: string, ids: string[]): string[] | undefined {
+    return this.#db.transaction((tx) => {
+      if (!this.#may(tx, actor, 'invite')) return undefined;
+      const named = (id: string) => eq(invitations.id, id);
+      return ids.filter((id) => tx.delete(invitations).where(named(id)).returning().get());
     });
   }
 

@@ -53,7 +53,7 @@ test('AC1: one command creates the workspace and sends the lead an invitation', 
     return link;
   });
   await test.step('The invitation is in the lead’s email', async () => {
-    expect(link).toMatch(/\/sign-in#[0-9a-f]{64}$/);
+    expect(link).toMatch(/\/invitation#[0-9a-f]{64}$/);
     await show(page, `To ${gamma.lead}`, withoutItsToken(link));
   });
   await test.step('The lead opens it: signed in, a lead of Gamma', async () => {

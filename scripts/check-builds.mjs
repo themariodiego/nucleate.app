@@ -177,6 +177,17 @@ async function servedUnderItsHeaders(paths) {
     await page.goto(`${served.origin}/alpha/home`, { waitUntil: 'networkidle' });
     const home = page.getByText('You are signed in as Asta Example, a lead of Alpha.');
     if (!(await home.isVisible())) refused.push('the home of a signed-in person is not drawn');
+    // An invitation is an email, and no email is sent from anywhere but the local app. A lead's
+    // home does not lead to the invitations page there, and the page says so at its address and
+    // offers nothing that would need an email (questions Q49 and Q53).
+    if ((await page.getByRole('button', { name: 'Invite people' }).count()) > 0) {
+      unserved.push('its home offers a lead to invite people, which only the local app can');
+    }
+    await page.goto(`${served.origin}/alpha/invitations`, { waitUntil: 'networkidle' });
+    const notHere = page.getByText('Invitations are not switched on yet.', { exact: false });
+    if (!(await notHere.isVisible()) || (await page.getByLabel('Email addresses').count()) > 0) {
+      unserved.push('its invitations page offers to invite, which only the local app can');
+    }
     return { unserved, refused };
   } finally {
     await browser.close();

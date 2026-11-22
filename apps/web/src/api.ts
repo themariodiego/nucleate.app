@@ -1,17 +1,25 @@
 import {
   consentAnswerSchema,
   consentSchema,
+  invitationOpenedSchema,
+  inviteRefusedSchema,
   meSchema,
+  pendingInvitationsSchema,
   sessionSchema,
   type ConsentDecision,
+  type Invite,
 } from '@nucleate/shared';
 import { useEffect, useState } from 'react';
 
-/** Why the server did not give what was asked for: nobody is signed in (401), it is not there for this person (404), what was sent cannot be used (400), or it could not be reached or failed. */
-export type Refusal = 'signed-out' | 'not-found' | 'unusable' | 'failed';
+/** Why the server did not give what was asked for: nobody is signed in (401), it is not for this person's role (403), it is not there for this person (404), what was sent cannot be used (400), or it could not be reached or failed. */
+export type Refusal = 'signed-out' | 'not-allowed' | 'not-found' | 'unusable' | 'failed';
 
 class Refused extends Error {
-  constructor(readonly refusal: Refusal) {
+  constructor(
+    readonly refusal: Refusal,
+    /** What the server said, where it said why. */
+    readonly said?: Response,
+  ) {
     super(refusal);
   }
 }
@@ -31,9 +39,10 @@ export async function ask(path: string, method = 'GET', body?: unknown): Promise
   const refusals: Record<number, Refusal> = {
     400: 'unusable',
     401: 'signed-out',
+    403: 'not-allowed',
     404: 'not-found',
   };
-  throw new Refused(refusals[response?.status ?? 0] ?? 'failed');
+  throw new Refused(refusals[response?.status ?? 0] ?? 'failed', response);
 }
 
 /**
@@ -56,6 +65,30 @@ export const api = {
   openSignInLink: async (token: string) => {
     await ask('/api/sign-in', 'POST', { token });
   },
+  /** Who is invited to a chapter and has not joined yet. For a lead: `not-allowed` for anybody else. */
+  invitations: async (chapter: string) =>
+    pendingInvitationsSchema.parse(await (await ask(`/api/c/${chapter}/invitations`)).json())
+      .invitations,
+  /** Invites people to a chapter, all or nobody: the new list of who is invited, or who was refused and why. */
+  invite: async (chapter: string, people: Invite['people']) => {
+    try {
+      const invited = await ask(`/api/c/${chapter}/invitations`, 'POST', { people });
+      return pendingInvitationsSchema.parse(await invited.json());
+    } catch (error) {
+      if (!(error instanceof Refused) || error.said?.status !== 409) throw error;
+      return inviteRefusedSchema.parse(await error.said.json());
+    }
+  },
+  /** Sends an invitation again: a new link for 14 days, and the one before it stops working. */
+  resendInvitation: async (chapter: string, id: string) => {
+    await ask(`/api/c/${chapter}/invitations/${id}/resend`, 'POST');
+  },
+  cancelInvitation: async (chapter: string, id: string) => {
+    await ask(`/api/c/${chapter}/invitations/${id}`, 'DELETE');
+  },
+  /** Opens an invitation with its link's token: the chapter joined, and whether this browser is signed in now. `not-found` is one that no longer works. */
+  openInvitation: async (token: string) =>
+    invitationOpenedSchema.parse(await (await ask('/api/invitation', 'POST', { token })).json()),
   /** What a request to connect asks of the signed-in person in a chapter. `request` is the query the app that asks sent the browser with. */
   consent: async (chapter: string, request: string) =>
     consentSchema.parse(await (await ask(`/api/c/${chapter}/connector/consent${request}`)).json()),

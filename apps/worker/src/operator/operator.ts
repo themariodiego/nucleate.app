@@ -39,7 +39,12 @@ async function startChapter(env: Env, { name, slug, lead }: NewChapter, origin: 
   try {
     await directory.batch([
       directory.insert(chapters).values({ id, slug, name, createdAt: now }),
-      ...(await invitationTo(env, lead, id, origin, now)),
+      ...(await invitationTo(
+        env,
+        { email: lead, chapterId: id, invitationId: started },
+        origin,
+        now,
+      )),
     ]);
   } catch (error) {
     await store.abandon(started);

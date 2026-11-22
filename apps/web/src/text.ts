@@ -24,19 +24,102 @@ export const text = {
     worksOnce: 'A sign-in link works once, for 15 minutes.',
     newLink: 'Ask for a new link',
   },
+  // Where an invitation's link leads. One that was opened, ran out, was cancelled or never
+  // existed gets one screen, as a sign-in link does.
+  invitation: {
+    oldInvitation: 'This invitation no longer works',
+    // Its likeliest reader is its owner, who has joined and opens the email again.
+    worksOnce:
+      'An invitation works once, within 14 days. If you have joined, sign in with your email. If not, ask a lead of your chapter to send a new one.',
+    toSignIn: 'Go to sign in',
+    // Somebody the directory knew already: a member now, and not signed in by the invitation.
+    joined: (chapter: string) => `You are now a member of ${chapter}`,
+    // Also read by somebody signed in as another person: the words say whose sign-in is meant.
+    signInToOpen: (chapter: string) =>
+      `The invitation did not sign you in, because its email has an account already. Sign in with that email to open ${chapter}.`,
+  },
+  // A chapter's invitations, for its leads.
+  invitations: {
+    title: 'Invitations',
+    whatFor: (chapter: string) =>
+      `Invite people to ${chapter} by email. An invitation works once, within 14 days.`,
+    emails: 'Email addresses',
+    // Two lines at most on the narrowest phone, like the sentences that take its place.
+    howToAdd: 'Press Enter after an address, or paste a list.',
+    toInvite: 'People to invite',
+    roleFor: (email: string) => `Role for ${email}`,
+    remove: 'Remove',
+    removeNamed: (email: string) => `Remove ${email}`,
+    send: 'Send invitations',
+    // Under the field. What is wrong stays in the field, to be corrected there.
+    notAddresses: (count: number) =>
+      count === 1
+        ? 'This is not an email address. Correct it, or take it out.'
+        : 'These are not email addresses. Correct them, or take them out.',
+    nothingToSend: 'Enter an email address, such as name@example.org.',
+    tooMany: (most: number) => `You can invite ${most} people at a time. Send these first.`,
+    // Under an address the server did not invite. None says anything beyond this chapter.
+    refused: {
+      // What happened, and what to do: the others wait for this row to go.
+      member: 'Already a member of this chapter. Remove it to send the others.',
+      invited: 'Already invited: it is in the list below. Remove it to send the others.',
+      address: 'This address cannot be invited. Remove it to send the others.',
+    },
+    // Toasts: one line, about thirty letters on the narrowest phone.
+    sent: 'Invitations sent.',
+    // After a send that had more people than one send takes: never "sent" alone while some wait.
+    sentAndWaiting: (invited: number, waiting: number) =>
+      `${invited} invited, ${waiting} more ${waiting === 1 ? 'waits' : 'wait'}.`,
+    // At the field, above the rows that wait. A role is chosen on a row only: while the field holds
+    // more than the rows, the sentence says what can be done now.
+    waitHere: (invited: number, rows: number, waiting: number) => {
+      const more = `${invited} invited. ${waiting} more ${waiting === 1 ? 'waits' : 'wait'}`;
+      const roles = waiting === 1 ? 'a role' : 'their roles';
+      if (rows === waiting)
+        return `${more} here: choose ${roles} and press Send invitations again.`;
+      if (rows === 0) return `${more} in the field: press Enter to choose ${roles}.`;
+      const forRows = rows === 1 ? 'a role for the one' : `roles for the ${rows}`;
+      return `${more}. Choose ${forRows} below and press Send invitations again.`;
+    },
+    noneSent: 'Nothing was sent. Check the list.',
+    // No answer came: the server may have sent them all the same. The list below is asked anew.
+    notSent: 'No answer. Check the list below.',
+    sentAgain: 'Invitation sent again.',
+    cancelled: 'Invitation cancelled.',
+    notChanged: 'That did not work. Try again.',
+    // The invitation was opened or cancelled a moment ago, by its owner or another lead.
+    gone: 'Opened or cancelled already.',
+    pending: 'Pending invitations',
+    nobodyWaiting: 'Nobody is waiting to join. People you invite are listed here until they do.',
+    notLoaded: 'The invitations could not be loaded.',
+    daysLeft: (days: number) => (days === 1 ? '1 day left' : `${days} days left`),
+    expired: 'Expired',
+    sendAgain: 'Send again',
+    sendAgainTo: (email: string) => `Send again to ${email}`,
+    cancel: 'Cancel',
+    cancelFor: (email: string) => `Cancel the invitation to ${email}`,
+    // Where no email can be sent: everywhere but the local app, for now (question Q49).
+    notSwitchedOn: 'Invitations are not switched on yet. No email can be sent from here.',
+    // A member or a coordinator at the page's address.
+    forLeads: 'This page is for leads',
+    onlyLeads: (chapter: string) => `Only a lead of ${chapter} can invite people.`,
+    toHome: 'Back to home',
+  },
   home: {
     title: 'Home',
     signedInAs: (name: string, role: string, chapter: string) =>
       `You are signed in as ${name}, ${role} of ${chapter}.`,
     toCome: 'Your tasks, your week and the feed will be here.',
+    invite: 'Invite people',
     signOut: 'Sign out',
     stillSignedIn: 'You are still signed in. Try again.',
     noChapterHere: 'There is no chapter here for you',
     checkAddress: 'Check the address, or go to the chapter you belong to.',
     toYourChapter: 'Go to your chapter',
   },
-  // A role as it stands in a sentence about one person.
+  // A role as it stands in a sentence about one person, and as a word of its own.
   role: { lead: 'a lead', coordinator: 'a coordinator', member: 'a member' },
+  roleName: { member: 'Member', coordinator: 'Coordinator', lead: 'Lead' },
   // Where an app such as Claude sends a person to approve its access. That screen's words are here,
   // but for two of `home`'s: who is signed in, and the way to one's chapter. Every one is the
   // product's own: the screen says only what is checked. The name an app gives itself is checked

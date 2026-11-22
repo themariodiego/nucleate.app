@@ -1,0 +1,142 @@
+import { inviteSchema, type InviteRefused, type PendingInvitations } from '@nucleate/shared';
+import { and, eq, inArray } from 'drizzle-orm';
+import { Hono, type Context } from 'hono';
+import { invitationTo } from '../auth/invitation';
+import { chapterStore } from '../chapter/chapter-store';
+import { clock } from '../clock';
+import { demoChapters } from '../demo/demo-data';
+import { openDirectory } from '../directory/directory';
+import { invitations as sent, users } from '../directory/schema';
+import { servedIn } from '../environment';
+import type { InChapter } from './api';
+
+const day = 24 * 60 * 60_000;
+
+/**
+ * Who is invited to the chapter and has not joined, for a member who may invite: who and as what
+ * from the chapter's store, and from the directory how long each invitation still works, in days
+ * begun. An invitation the directory holds no link for opens nothing, and counts as expired.
+ */
+async function pendingIn(c: Context<InChapter>): Promise<PendingInvitations | undefined> {
+  const { id: chapterId } = c.var.chapter;
+  const waiting = await chapterStore(c.env, chapterId).invitationsFor(c.var.userId);
+  if (!waiting) return undefined;
+  const links = await openDirectory(c.env)
+    .select({ id: sent.invitationId, expiresAt: sent.expiresAt })
+    .from(sent)
+    .where(eq(sent.chapterId, chapterId));
+  const now = clock.now().getTime();
+  const daysLeft = (id: string) => {
+    const ends = links.find((link) => link.id === id)?.expiresAt.getTime() ?? now;
+    return Math.max(0, Math.ceil((ends - now) / day));
+  };
+  return {
+    invitations: waiting.map(({ id, email, role }) => ({
+      id,
+      email,
+      role,
+      daysLeft: daysLeft(id),
+    })),
+  };
+}
+
+/**
+ * The demo people's emails among these, for a chapter that is not the demo data's: the demo door
+ * signs anybody in as a demo person, and would open into a chapter that one of them had joined.
+ * They are refused as an address that cannot be invited, which says nothing of whose it is. The
+ * switch is the build's: where the demo routes are left out, so are the demo data's names.
+ */
+const ofTheDemo = (chapterId: string, emails: string[]): InviteRefused['refused'] =>
+  __LOCAL_OR_PREVIEW__ && !demoChapters.some(({ id }) => id === chapterId)
+    ? emails
+        .filter((email) =>
+          demoChapters.some(({ people }) => people.some((demo) => demo.email === email)),
+        )
+        .map((email) => ({ email, reason: 'address' }))
+    : [];
+
+/**
+ * The directory's rows of invitations that the chapter's store has just named. An invitation's
+ * id is never taken to the directory without its chapter's: the id alone would reach any chapter's.
+ */
+const ofThisChapter = (chapterId: string, ids: string[]) =>
+  and(eq(sent.chapterId, chapterId), inArray(sent.invitationId, ids));
+
+/**
+ * A chapter's invitations, for its leads: inviting, seeing who is invited and has not joined,
+ * sending one again and cancelling one. Mounted at `/api/c/:chapter/invitations`, behind the
+ * session and the membership check like every route of a chapter; who may is decided in the
+ * chapter's store, by the one permissions function, and anybody else is answered 403.
+ *
+ * It answers in the local app only, like signing in by link: an invitation is an email, and
+ * elsewhere none can be sent and no link is kept (question Q49).
+ */
+export const invitations = new Hono<InChapter>()
+  .use(servedIn('local'))
+  .get('/', async (c) => {
+    const pending = await pendingIn(c);
+    return pending ? c.json(pending) : c.body(null, 403);
+  })
+  // All of a list or nobody. The chapter's store is written first and says who is refused; then
+  // one batch in the directory writes every link and its email, and if that fails the store takes
+  // its rows back. Whether the directory knows an address is asked for every address alike, and
+  // tells the store only who is a member here already: no answer says more of an address.
+  .post('/', async (c) => {
+    const asked = inviteSchema.safeParse(await c.req.json().catch(() => undefined));
+    if (!asked.success) return c.body(null, 400);
+    const [{ id: chapterId }, { people }] = [c.var.chapter, asked.data];
+    const emails = people.map(({ email }) => email);
+    const [directory, store, now] = [
+      openDirectory(c.env),
+      chapterStore(c.env, chapterId),
+      clock.now(),
+    ];
+    const known = await directory.select().from(users).where(inArray(users.email, emails));
+    const withIds = people.map((person) => ({
+      ...person,
+      userId: known.find(({ email }) => email === person.email)?.id,
+    }));
+    const answer = await store.invite(c.var.userId, withIds, now, ofTheDemo(chapterId, emails));
+    if (!answer) return c.body(null, 403);
+    if ('refused' in answer) return c.json<InviteRefused>(answer, 409);
+    const origin = new URL(c.req.url).origin;
+    try {
+      const writes = answer.invited.map(({ id, email }) =>
+        invitationTo(c.env, { email, chapterId, invitationId: id }, origin, now),
+      );
+      const [first, ...rest] = (await Promise.all(writes)).flat();
+      if (first) await directory.batch([first, ...rest]);
+    } catch (error) {
+      await store.cancelInvitations(
+        c.var.userId,
+        answer.invited.map(({ id }) => id),
+      );
+      throw error;
+    }
+    return c.json((await pendingIn(c)) ?? { invitations: [] }, 201);
+  })
+  // A new link in the old one's place, for fourteen days from now: only a hash of a link is kept,
+  // so the same one cannot be sent twice, and the one before opens nothing from here on.
+  .post('/:id/resend', async (c) => {
+    const { id: chapterId } = c.var.chapter;
+    const waiting = await chapterStore(c.env, chapterId).invitationsFor(c.var.userId);
+    if (!waiting) return c.body(null, 403);
+    const invited = waiting.find(({ id }) => id === c.req.param('id'));
+    if (!invited) return c.notFound();
+    const directory = openDirectory(c.env);
+    const [{ email, id: invitationId }, origin] = [invited, new URL(c.req.url).origin];
+    await directory.batch([
+      directory.delete(sent).where(ofThisChapter(chapterId, [invitationId])),
+      ...(await invitationTo(c.env, { email, chapterId, invitationId }, origin, clock.now())),
+    ]);
+    return c.body(null, 204);
+  })
+  // The store's row goes first, and with it the right to join; then the link.
+  .delete('/:id', async (c) => {
+    const [{ id: chapterId }, id] = [c.var.chapter, c.req.param('id')];
+    const cancelled = await chapterStore(c.env, chapterId).cancelInvitations(c.var.userId, [id]);
+    if (!cancelled) return c.body(null, 403);
+    if (cancelled.length === 0) return c.notFound();
+    await openDirectory(c.env).delete(sent).where(ofThisChapter(chapterId, cancelled));
+    return c.body(null, 204);
+  });

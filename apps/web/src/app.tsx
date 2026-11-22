@@ -3,6 +3,8 @@ import { api, useAnswer } from './api';
 import { ConsentScreen } from './connector/consent-screen';
 import { requestKept } from './connector/pending';
 import { CouldNotLoad, HomeScreen } from './home-screen';
+import { InvitationScreen, invitedTo } from './invitation-screen';
+import { InvitationsScreen } from './invitations/invitations-screen';
 import { SignInLinkScreen } from './sign-in-link-screen';
 import { SignInScreen } from './sign-in-screen';
 
@@ -12,29 +14,42 @@ import { SignInScreen } from './sign-in-screen';
  */
 function Start() {
   const session = useAnswer(api.session);
-  const [chapter] = session.state === 'ready' ? session.data.chapters : [];
+  const chapters = session.state === 'ready' ? session.data.chapters : undefined;
   useEffect(() => {
-    if (chapter) location.replace(requestKept() ?? `/${chapter.slug}/home`);
-  }, [chapter]);
+    const [first] = chapters ?? [];
+    if (!first) return;
+    // The chapter that last invited this person in this browser, once, or their first by name.
+    const invited = chapters?.find(({ slug }) => slug === localStorage.getItem(invitedTo));
+    localStorage.removeItem(invitedTo);
+    location.replace(requestKept() ?? `/${(invited ?? first).slug}/home`);
+  }, [chapters]);
 
   if (session.state === 'refused' && session.refusal === 'failed') {
     return <CouldNotLoad retry={session.retry} />;
   }
   // Signed out, the sign-in screen. While the answer is on its way, and on the way to the chapter,
-  // it waits: the logo and an empty card. A signed-in person who is in no chapter would get the
-  // sign-in screen too: nobody can be that before invitations exist (Epic 2), and the story that
-  // makes it possible gives it a screen.
-  return <SignInScreen waiting={session.state === 'loading' || Boolean(chapter)} />;
+  // it waits: the logo and an empty card. A signed-in person who is in no chapter gets the
+  // sign-in screen too. Only the local app can hold such a person today: somebody who joined a
+  // demo chapter by invitation, after a reset of the demo data. Their screen comes with the story
+  // in which a lead can remove a member (carried in docs/STATE.md).
+  return <SignInScreen waiting={session.state === 'loading' || Boolean(chapters?.length)} />;
 }
 
 /**
- * What an address shows: `/<chapter>/home` is that chapter's home, `/authorize` is where an app
- * such as Claude sends a person to approve its access, `/sign-in` is where a sign-in link leads,
- * and everything else is the way in.
+ * What an address shows: `/<chapter>/home` is that chapter's home and `/<chapter>/invitations`
+ * its invitations, `/authorize` is where an app
+ * such as Claude sends a person to approve its access, `/sign-in` is where a sign-in link leads
+ * and `/invitation` where an invitation's does, and everything else is the way in.
  */
 export function App() {
   if (location.pathname === '/authorize') return <ConsentScreen />;
   if (location.pathname === '/sign-in') return <SignInLinkScreen />;
-  const [, chapter] = /^\/([^/]+)\/home\/?$/.exec(location.pathname) ?? [];
-  return chapter ? <HomeScreen chapter={chapter} /> : <Start />;
+  if (location.pathname === '/invitation') return <InvitationScreen />;
+  const [, chapter, screen] = /^\/([^/]+)\/(home|invitations)\/?$/.exec(location.pathname) ?? [];
+  if (!chapter) return <Start />;
+  return screen === 'home' ? (
+    <HomeScreen chapter={chapter} />
+  ) : (
+    <InvitationsScreen chapter={chapter} />
+  );
 }

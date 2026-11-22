@@ -62,6 +62,12 @@ export const loginTokens = sqliteTable('login_tokens', {
  */
 export const invitations = sqliteTable('invitations', {
   tokenHash: text().primaryKey(),
+  /**
+   * The invitation's id in its chapter's store, which is how a lead names one to send it again or
+   * cancel it. One row for each: sending again puts a new row in the old one's place. A row from
+   * before story 2.3 has none; it is a first lead's, whose chapter has no lead yet to list it.
+   */
+  invitationId: text().unique(),
   email: text().notNull(),
   chapterId: text()
     .notNull()

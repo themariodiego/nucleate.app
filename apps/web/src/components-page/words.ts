@@ -80,6 +80,10 @@ export const words = {
     emailError: 'Enter the whole address, like sam@example.org.',
     chapter: 'Chapter',
     chapterName: 'Alpha',
+    oneOfAFew: 'One of a few, in a row of a list; and a list that holds nothing yet',
+    role: 'Role',
+    roles: { member: 'Member', coordinator: 'Coordinator', lead: 'Lead' },
+    nothingYet: 'Nothing here yet. What you add is listed here.',
   },
   numbers: {
     title: 'Big numbers',
