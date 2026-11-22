@@ -98,9 +98,21 @@ test('AC3: the person who ran the command cannot open the chapter’s content af
   as,
 }) => {
   const gamma = newChapter();
-  const content = [`/api/c/${gamma.slug}/me`, `/api/c/${gamma.slug}/contents`];
+  // Every route of a chapter (apps/worker/src/api/api.ts and connector/consent.ts), asked as a
+  // page of the app asks, so that what answers is the route's own check of who is asking.
+  const routes = ['GET /me', 'GET /contents', 'GET /connector/consent', 'POST /connector/consent']
+    .concat('DELETE /connector/approvals')
+    .map((route) => route.split(' ') as [string, string]);
   const asked = (headers: Record<string, string> = {}) =>
-    Promise.all(content.map(async (path) => (await page.request.get(path, { headers })).status()));
+    Promise.all(
+      routes.map(async ([method, path]) => {
+        const origin = { Origin: test.info().project.use.baseURL ?? '' };
+        const address = `/api/c/${gamma.slug}${path}`;
+        return (
+          await page.request.fetch(address, { method, headers: { ...origin, ...headers } })
+        ).status();
+      }),
+    );
 
   await openEvidencePage(page, 'The person who runs the command');
   const link = await test.step('The command prints no link and no code', async () => {
@@ -108,20 +120,18 @@ test('AC3: the person who ran the command cannot open the chapter’s content af
     expect(output).not.toMatch(/sign-in|[0-9a-f]{32}/);
     return link;
   });
-  await test.step('Its own token opens nothing of the chapter: 401', async () => {
-    expect(await asked(bearer(OPERATOR_TOKEN))).toEqual([401, 401]);
-    await show(
-      page,
-      'With the command’s token',
-      content.map((path) => `GET ${path}\n401`).join('\n'),
-    );
+  await test.step('Its token opens no route of the chapter: 401', async () => {
+    const answers = await asked(bearer(OPERATOR_TOKEN));
+    expect(answers).toEqual([401, 401, 401, 401, 401]);
+    const lines = routes.map(([method, path], at) => `${answers[at]}  ${method} ${path}`);
+    await show(page, `/api/c/${gamma.slug}, with the token`, lines.join('\n'));
     // Nor do the demo routes of this machine, which read the demo chapters and no other.
     const roster = `/api/demo/chapters/${gamma.slug}/roster`;
     expect((await page.request.get(roster, { headers: bearer(SEED_TOKEN) })).status()).toBe(404);
   });
   await test.step('Signed in as herself, Asta finds no chapter there', async () => {
     await as('alpha.lead');
-    expect(await asked()).toEqual([404, 404]);
+    expect(await asked()).toEqual([404, 404, 404, 404, 404]);
     await page.goto(`/${gamma.slug}/home`);
     const noChapter = page.getByRole('heading', { name: 'There is no chapter here for you' });
     await expect(closeUp(noChapter)).toBeVisible();
@@ -129,7 +139,7 @@ test('AC3: the person who ran the command cannot open the chapter’s content af
   await test.step('The lead opens the invitation: the chapter is there', async () => {
     await page.goto(link);
     await expect(closeUp(signedInAsLeadOf(page, gamma))).toBeVisible();
-    expect(await asked()).toEqual([200, 200]);
+    expect((await asked()).slice(0, 2)).toEqual([200, 200]);
   });
 });
 
