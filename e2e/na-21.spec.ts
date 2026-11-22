@@ -341,13 +341,18 @@ test('What cannot be invited is said where it stands, and nothing is sent until 
     await expect(field).toHaveValue('not-an-address');
     await expect(rows).toHaveText([new RegExp(`^${mads}`)]);
     await expectNoAccessibilityViolations(page);
-    // Corrected as the sentence asks, by emptying the field: the sentence and the red edge leave.
+  });
+  await test.step('She empties the field: the sentence leaves, and Enter sends nothing', async () => {
+    // Corrected as the sentence asked: it and the red edge leave with the word.
     await field.fill('');
-    await expect(alert).toHaveCount(0);
+    await expect(page.getByRole('alert')).toHaveCount(0);
     await expect(field).not.toHaveAttribute('aria-invalid');
+    await expect(
+      closeUp(page.getByText('Press Enter after an address, or paste a list.')),
+    ).toBeVisible();
     // Enter in an empty field sends nothing: Mads waits in his row for a role and for the button.
     await field.press('Enter');
-    await expect(rows).toHaveCount(1);
+    await expect(closeUp(rows)).toHaveCount(1);
   });
   await test.step('A member, and somebody invited already: each row says why', async () => {
     await field.fill(`${gamma.lead} ${nora}`);
@@ -504,7 +509,7 @@ test('More than fifty pasted: Send sends fifty and keeps the rest in the field f
       'You can invite 50 people at a time. Send these first.',
     );
   });
-  await test.step('Remove, far down: the window stays, the keyboard is on the next row', async () => {
+  await test.step('Remove, far down the list: the window does not move', async () => {
     await page.getByRole('button', { name: `Remove ${many[40]}` }).click();
     const next = page.getByRole('button', { name: `Remove ${many[41]}` });
     const before = await scrolled();
@@ -513,7 +518,7 @@ test('More than fifty pasted: Send sends fifty and keeps the rest in the field f
     await expect(rows).toHaveCount(49);
     expect(await scrolled()).toBe(before);
   });
-  await test.step('A word that is no address holds Send back, and the field is in view', async () => {
+  await test.step('No address in the field: Send waits, the field is in view', async () => {
     await field.fill(`${many.slice(50).join(' ')} not-an-address`);
     await send.click();
     await expect(closeUp(alert)).toHaveText(/^This is not an email address\./);
@@ -521,7 +526,7 @@ test('More than fifty pasted: Send sends fifty and keeps the rest in the field f
     await expect(field).toBeInViewport();
     await expect(pending(page).getByRole('listitem')).toHaveCount(0);
   });
-  await test.step('She takes the word out: the field is no longer marked as wrong', async () => {
+  await test.step('She takes the word out: the field is right again', async () => {
     await field.fill(rest);
     await expect(alert).toHaveCount(0);
     await expect(field).not.toHaveAttribute('aria-invalid');
@@ -542,7 +547,7 @@ test('More than fifty pasted: Send sends fifty and keeps the rest in the field f
     await expect(pending(page).getByRole('listitem')).toHaveCount(52);
     await expect(closeUp(field)).toHaveValue('');
   });
-  await test.step('Cancel, far down: the window stays, the keyboard is on the next row', async () => {
+  await test.step('Cancel, far down the list: the window does not move', async () => {
     const cancel = (at: number) =>
       pending(page).getByRole('listitem').nth(at).getByRole('button', { name: 'Cancel' });
     await cancel(30).click();
