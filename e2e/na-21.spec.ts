@@ -737,10 +737,15 @@ test('Of 120 pasted, each press of Send invites fifty, and the field says how ma
   const [field, rows] = [page.getByLabel('Email addresses'), toInvite(page).getByRole('listitem')];
   const send = page.getByRole('button', { name: 'Send invitations' });
   const many = Array.from({ length: 120 }, (_, at) => gamma.person(`p${at}`));
+  // While everybody who waits is a row, they wait here, with roles to choose. While the field holds
+  // more than the rows, roles can be chosen for the rows only, and the next press sends only them.
   const waitHere = (count: number) =>
     page.getByText(
       `50 invited. ${count} more wait here: choose their roles and press Send invitations again.`,
     );
+  const fiftyOfSeventy = page.getByText(
+    '50 invited. 70 more wait. Choose roles for the 50 below and press Send invitations again.',
+  );
   await field.fill(many.join(' '));
   await field.press('Enter');
   await expect(rows).toHaveCount(50);
@@ -752,7 +757,7 @@ test('Of 120 pasted, each press of Send invites fifty, and the field says how ma
     await expect(rows.first()).toContainText(many[50] ?? '');
     await expect(field).toHaveValue(many.slice(100).join(' '));
     await expect(page.getByText('50 invited, 70 more wait.')).toBeVisible();
-    await expect(closeUp(waitHere(70))).toBeVisible();
+    await expect(closeUp(fiftyOfSeventy)).toBeVisible();
     await expect(page.getByRole('alert')).toHaveText(
       'You can invite 50 people at a time. Send these first.',
     );
@@ -772,7 +777,47 @@ test('Of 120 pasted, each press of Send invites fifty, and the field says how ma
     await expect(page.getByText('Invitations sent.')).toBeVisible();
     await expect(pending(page).getByRole('listitem')).toHaveCount(120);
     await expect(rows).toHaveCount(0);
-    await expect(page.getByText(/more waits? here/)).toHaveCount(0);
+    await expect(page.getByText(/^\d+ invited\. \d+ more waits?/)).toHaveCount(0);
     await expect(await shown(page, many[119] ?? '')).toContainText('Member · 14 days left');
+  });
+});
+
+// The rows can be removed by hand while more wait in the field: no row is left to choose a role on,
+// and the sentence says where the others are and how their roles are chosen.
+test('Of 120 pasted, every row removed after the first send: the rest wait in the field', async ({
+  page,
+}) => {
+  const gamma = await chapterWithItsLead(page);
+  await page.goto(`/${gamma.slug}/invitations`);
+  const [field, rows] = [page.getByLabel('Email addresses'), toInvite(page).getByRole('listitem')];
+  const many = Array.from({ length: 120 }, (_, at) => gamma.person(`p${at}`));
+  await field.fill(many.join(' '));
+  await field.press('Enter');
+  await page.getByRole('button', { name: 'Send invitations' }).click();
+  await expect(rows).toHaveCount(50);
+
+  await test.step('She removes the fifty rows: twenty wait in the field', async () => {
+    for (const email of many.slice(50, 100)) {
+      await page.getByRole('button', { name: `Remove ${email}` }).click();
+    }
+    await expect(rows).toHaveCount(0);
+    await expect(field).toHaveValue(many.slice(100).join(' '));
+    await expect(
+      closeUp(
+        page.getByText('50 invited. 20 more wait in the field: press Enter to choose their roles.'),
+      ),
+    ).toBeVisible();
+  });
+  await test.step('Enter there: the twenty are rows, each with a role to choose', async () => {
+    await field.press('Enter');
+    await expect(rows).toHaveCount(20);
+    await expect(
+      closeUp(
+        page.getByText(
+          '50 invited. 20 more wait here: choose their roles and press Send invitations again.',
+        ),
+      ),
+    ).toBeVisible();
+    await expect(pending(page).getByRole('listitem')).toHaveCount(50);
   });
 });

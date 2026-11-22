@@ -197,7 +197,7 @@ export function InviteForm({
         steady
       />
       {invited !== undefined && waiting > 0 && (
-        <p className="text-body-sm">{words.waitHere(invited, waiting)}</p>
+        <p className="text-body-sm">{words.waitHere(invited, people.length, waiting)}</p>
       )}
       {people.length > 0 && (
         <ul aria-label={words.toInvite} className="grid grid-cols-1 gap-16">
