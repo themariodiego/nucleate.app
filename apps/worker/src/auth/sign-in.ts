@@ -6,6 +6,7 @@ import { openDirectory } from '../directory/directory';
 import { loginTokens, outbox, users } from '../directory/schema';
 import { servedIn } from '../environment';
 import { reportOf } from '../report';
+import { openInvitation } from './invitation';
 import { hashOf, newId, startSession } from './session';
 
 /** A sign-in link works for fifteen minutes from the moment it was asked for. */
@@ -15,8 +16,9 @@ const linkLifetime = 15 * 60_000;
  * Makes a sign-in link for the person with this email and puts it in the local app's outbox. For
  * an email the directory does not know, nothing is made and nothing is written.
  *
- * Whose email has an invitation: until invitations exist (story 2.3) it is the email of somebody
- * the directory already knows (question Q47). The token is in the link's fragment, the part of an
+ * Whose email has an invitation: the email of somebody the directory already knows (question
+ * Q47). Somebody whose invitation is still unopened comes in by the invitation's own link
+ * (invitation.ts) until story 2.3 lets them ask here. The token is in the link's fragment, the part of an
  * address a browser sends to no server, so it is in no request line and no log on its way here.
  * What opens the link is kept as a hash. The link itself, token and all, is in the outbox, which
  * is why this runs in the local app alone: an outbox holds links that work.
@@ -78,7 +80,9 @@ export const signIn = new Hono<{ Bindings: Env }>()
       .delete(loginTokens)
       .where(and(mine, gt(loginTokens.expiresAt, clock.now())))
       .returning();
-    if (!link) return c.notFound();
-    await startSession(c, link.userId);
+    // An invitation's link leads here too, and signs in the person it makes a member.
+    const userId = link?.userId ?? (await openInvitation(c.env, sent.data.token));
+    if (!userId) return c.notFound();
+    await startSession(c, userId);
     return c.body(null, 204);
   });

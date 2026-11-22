@@ -27,17 +27,7 @@ it('refuses a short name that could not stand in an address as one word of small
 it('refuses every first word of an address the app keeps for itself, and says that it is kept', () => {
   // The pages of the web app (apps/web/src/app.tsx and the build), the Worker's addresses, and
   // the websocket of docs/ARCHITECTURE.md, section 1.
-  const inUse = [
-    'api',
-    'assets',
-    'authorize',
-    'components',
-    'demo',
-    'mcp',
-    'oauth',
-    'sign-in',
-    'ws',
-  ];
+  const inUse = 'api assets authorize components demo mcp oauth sign-in ws'.split(' ');
   expect(reservedSlugs).toEqual(expect.arrayContaining(inUse));
   for (const slug of reservedSlugs) expect(refusal({ ...gamma, slug }), slug).toBe('reserved');
 });

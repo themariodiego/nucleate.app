@@ -1,3 +1,4 @@
+import { meSchema, sessionSchema } from '@nucleate/shared';
 import { listDurableObjectIds, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -16,7 +17,7 @@ const start = (chapter: unknown, headers: Record<string, string> = operator, whe
   ask('/api/operator/chapters', { method: 'POST', headers, body: JSON.stringify(chapter) }, where);
 const rows = async (table: string) =>
   (await env.DIRECTORY.prepare(`SELECT * FROM ${table}`).all()).results;
-const tables = ['chapters', 'invitations', 'outbox', 'users', 'memberships'];
+const tables = ['chapters', 'invitations', 'outbox', 'memberships', 'users'];
 const written = () => Promise.all(tables.map(async (table) => (await rows(table)).length));
 /** How many chapter stores hold anything, whether the directory knows their chapter or not. */
 async function storesInUse() {
@@ -141,4 +142,72 @@ it('starts one chapter when two commands ask for one short name at once', async 
   expect(answers.map(({ status }) => status).sort()).toEqual([201, 409]);
   expect(await written()).toEqual([1, 1, 1, 0, 0]);
   expect(await storesInUse()).toBe(before + 1);
+});
+
+/** Starts Gamma, and answers with the way its lead opens the invitation: the status, and what the browser then sends. */
+async function invited(chapter = gamma) {
+  expect((await start(chapter)).status).toBe(201);
+  const [email] = await rows(`outbox WHERE "to" = '${chapter.lead}'`);
+  const body = JSON.stringify({ token: String(email?.link).split('#')[1] });
+  return async () => {
+    const opened = await ask('/api/sign-in', { method: 'POST', headers: { Origin: origin }, body });
+    const [cookie = ''] = (opened.headers.get('Set-Cookie') ?? '').split(';');
+    return { status: opened.status, headers: { Cookie: cookie } };
+  };
+}
+const statuses = (paths: string[], headers: Record<string, string>) =>
+  Promise.all(paths.map(async (path) => (await ask(path, { headers })).status));
+
+it('makes the lead a member when they open the invitation, once, and nobody else', async () => {
+  const open = await invited();
+  const { status, headers } = await open();
+
+  expect(status).toBe(204);
+  const session = sessionSchema.parse(await (await ask('/api/session', { headers })).json());
+  expect(session.chapters).toEqual([{ slug: 'gamma', name: 'Gamma' }]);
+  const me = meSchema.parse(await (await ask('/api/c/gamma/me', { headers })).json());
+  expect(me.member).toEqual({ name: gamma.lead, role: 'lead' });
+  expect(await statuses(['/api/c/gamma/contents'], headers)).toEqual([200]);
+  // The chapter's one member is the person the invitation was sent to, and the invitation is spent.
+  expect(await rows('memberships JOIN users ON id = user_id')).toMatchObject([
+    { email: gamma.lead },
+  ]);
+  expect([await rows('invitations'), (await open()).status]).toEqual([[], 404]);
+});
+
+it('opens an invitation for fourteen days, and once when two open it at once', async () => {
+  const sent = Date.parse('2026-11-22T12:00:00Z');
+  const now = vi.spyOn(clock, 'now').mockReturnValue(new Date(sent));
+  const open = await invited();
+
+  now.mockReturnValue(new Date(sent + 14 * 24 * 60 * 60_000));
+  expect((await open()).status).toBe(404);
+  expect(await written()).toEqual([1, 1, 1, 0, 0]);
+
+  now.mockReturnValue(new Date(sent + 14 * 24 * 60 * 60_000 - 1));
+  const both = await Promise.all([open(), open()]);
+  expect(both.map(({ status }) => status).sort()).toEqual([204, 404]);
+  expect(await written()).toEqual([1, 0, 1, 1, 1]);
+});
+
+it('keeps each chapter closed to the other’s people, and a person the directory knows keeps their id', async () => {
+  expect((await ask('/api/demo/reset', { method: 'POST', headers: seed })).status).toBe(204);
+  const open = await invited({ ...gamma, lead: 'beta.member1@nucleate.test' });
+  const door = await ask('/api/demo/session/alpha.lead', {
+    method: 'POST',
+    headers: { Origin: origin },
+  });
+  const [asta = ''] = (door.headers.get('Set-Cookie') ?? '').split(';');
+
+  // Before and after the lead has joined, Gamma is to Alpha's lead a chapter that does not exist.
+  const ofGamma = ['/api/c/gamma/me', '/api/c/gamma/contents', '/api/c/nowhere/me'];
+  expect(await statuses(ofGamma, { Cookie: asta })).toEqual([404, 404, 404]);
+  const { headers } = await open();
+  expect(await statuses(ofGamma, { Cookie: asta })).toEqual([404, 404, 404]);
+  expect(await statuses(['/api/c/gamma/me', '/api/c/beta/me', '/api/c/alpha/me'], headers)).toEqual(
+    [200, 200, 404],
+  );
+  expect(await rows(`users WHERE email = 'beta.member1@nucleate.test'`)).toMatchObject([
+    { id: 'demo-beta.member1' },
+  ]);
 });
