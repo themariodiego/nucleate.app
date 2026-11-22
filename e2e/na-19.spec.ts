@@ -98,7 +98,9 @@ test('AC3: a link works once and for 15 minutes; an old link says so and offers 
       const link = await (await askForALink(page, email))();
       await minutesPass(page, email, 14);
       await page.goto(link);
-      await expect(closeUp(home(page))).toBeVisible();
+      await expect(
+        closeUp(page.getByText('You are signed in as Agnes Example, a member of Alpha.')),
+      ).toBeVisible();
       return link;
     });
   await test.step('She signs out and opens the same link again: it no longer works', async () => {
@@ -148,7 +150,9 @@ test('AC4: I stay signed in when I close and reopen the app, and I can sign out'
     await context.addCookies(cookies.filter(({ expires }) => expires > 0));
     await page.goto('/');
     await expect(page).toHaveURL('/beta/home');
-    await expect(closeUp(home(page))).toBeVisible();
+    await expect(
+      closeUp(page.getByText('You are signed in as Birk Sample, a member of Beta.')),
+    ).toBeVisible();
   });
   await test.step('He presses Sign out: the sign-in screen is back', async () => {
     await page.getByRole('button', { name: 'Sign out' }).click();
@@ -203,4 +207,78 @@ test('“Check your email” keeps its card and its button whatever the address,
       });
     }
   }
+});
+
+test('The field says what is no email address, and “Use another email” brings the address back', async ({
+  page,
+}) => {
+  const [field, asked] = [page.getByLabel('Email'), [] as string[]];
+  const error = page
+    .getByRole('alert')
+    .getByText('Enter your email address, such as name@example.org.');
+  page.on('request', (request) => request.url().endsWith('/links') && asked.push(request.url()));
+  await page.goto('/');
+
+  await test.step('An empty field, and then half an address: said under the field, and nothing is asked', async () => {
+    await sendButton(page).click();
+    await expect(closeUp(error)).toBeVisible();
+    await expect(field).toHaveAttribute('aria-invalid', 'true');
+    await expectNoAccessibilityViolations(page);
+    await field.fill('beta.lead');
+    await field.press('Enter');
+    await expect(error).toBeVisible();
+    expect(asked).toEqual([]);
+  });
+  await test.step('An address the server does not take: the same sentence, and no “Check your email”', async () => {
+    await page.route('**/api/sign-in/links', (route) => route.fulfill({ status: 400 }));
+    await field.fill('beta.lead@nucleate.test');
+    await field.press('Enter');
+    await expect.poll(() => asked).toHaveLength(1);
+    await expect(closeUp(error)).toBeVisible();
+    await expect(checkYourEmail(page)).toBeHidden();
+    await page.unroute('**/api/sign-in/links');
+  });
+  await test.step('“Use another email”: the form is back, the address in its field, the keyboard on it', async () => {
+    await field.press('Enter');
+    await expect(error).toBeHidden();
+    await page.getByRole('button', { name: 'Use another email' }).click();
+    await expect(closeUp(field)).toHaveValue('beta.lead@nucleate.test');
+    await expect(field).toBeFocused();
+  });
+});
+
+test('A link that could not be checked says so and is not spent: “Try again” or a reload signs the person in', async ({
+  page,
+}) => {
+  const [email, check] = ['beta.coordinator@nucleate.test', '**/api/sign-in'];
+  for (const again of ['a press on “Try again”', 'a reload of the page'] as const) {
+    await test.step(`The check is lost, and then ${again}: signed in`, async () => {
+      const link = await (await askForALink(page, email))();
+      await page.route(check, (route) => route.abort());
+      await page.goto(link);
+      await expect(
+        closeUp(page.getByRole('heading', { name: 'This screen could not be loaded' })),
+      ).toBeVisible();
+      await page.unroute(check);
+      if (again === 'a reload of the page') await page.reload();
+      else await page.getByRole('button', { name: 'Try again' }).click();
+      await expect(page).toHaveURL('/beta/home');
+      await page.getByRole('button', { name: 'Sign out' }).click();
+      await expect(sendButton(page)).toBeVisible();
+    });
+  }
+});
+
+test('A used link, opened again by its owner who is still signed in, leads to their home', async ({
+  page,
+}) => {
+  const link = await (await askForALink(page, 'alpha.coordinator@nucleate.test'))();
+  await page.goto(link);
+  await expect(home(page)).toBeVisible();
+  await page.goto(link);
+  await expect(page).toHaveURL('/alpha/home');
+  await expect(
+    closeUp(page.getByText('You are signed in as Aksel Example, a coordinator of Alpha.')),
+  ).toBeVisible();
+  await expect(oldLink(page)).toBeHidden();
 });

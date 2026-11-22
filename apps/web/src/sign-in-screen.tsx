@@ -60,8 +60,11 @@ export function SignInScreen({ waiting = false }: { waiting?: boolean }) {
   /** How often what was typed was not an email address: each time, the field says so afresh. */
   const [refused, setRefused] = useState(0);
   const [sentTo, setSentTo] = useState<string>();
-  /** Back from "Check your email": the form's button is gone, so the keyboard goes to the field. */
-  const [back, setBack] = useState(false);
+  /**
+   * Back from "Check your email", with the address that was sent: it is in the field again, for
+   * whoever saw a slip in it, and the keyboard is on the field, since the button it was on is gone.
+   */
+  const [back, setBack] = useState<string>();
 
   if (waiting) {
     return (
@@ -81,7 +84,7 @@ export function SignInScreen({ waiting = false }: { waiting?: boolean }) {
   if (sentTo !== undefined) {
     const anotherEmail = () => {
       setSentTo(undefined);
-      setBack(true);
+      setBack(sentTo);
     };
     return (
       <Centred>
@@ -135,7 +138,8 @@ export function SignInScreen({ waiting = false }: { waiting?: boolean }) {
           type="email"
           name="email"
           autoComplete="email"
-          autoFocus={back}
+          autoFocus={back !== undefined}
+          defaultValue={back}
           error={refused > 0 ? text.signIn.notAnEmail : undefined}
           errorNumber={refused}
         />

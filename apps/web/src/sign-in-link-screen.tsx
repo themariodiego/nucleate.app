@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, useAnswer } from './api';
+import { api, refusalOf, useAnswer } from './api';
 import { requestKept } from './connector/pending';
 import { CouldNotLoad, Notice } from './home-screen';
 import { SignInScreen } from './sign-in-screen';
@@ -12,23 +12,44 @@ import { Centred } from './ui/centred';
 let opening: Promise<void> | undefined;
 
 /**
+ * Hands a link's token over. A link that no longer works is no news to somebody who is signed in,
+ * as its owner is who opens it a second time: for them it counts as opened, and they go home.
+ */
+async function open(token: string): Promise<void> {
+  try {
+    await api.openSignInLink(token);
+  } catch (refused) {
+    const stillSignedIn = () =>
+      api.session().then(
+        () => true,
+        () => false,
+      );
+    if (refusalOf(refused) !== 'not-found' || !(await stillSignedIn())) throw refused;
+  }
+}
+
+/**
  * Where a sign-in link leads: `/sign-in#<token>`. The token is in the fragment, the part of an
- * address a browser sends to no server. The screen takes it out of the address bar and hands it
- * over in a request of its own. A link that works signs this browser in, and the way in takes the
- * person on; one that does not says so, and leads back to the sign-in screen for a new one.
+ * address a browser sends to no server. The screen hands it over in a request of its own, and
+ * takes it out of the address bar once the server has answered. A link that works signs this
+ * browser in, and the way in takes the person on; one that does not says so, and leads back to
+ * the sign-in screen for a new one. While no answer came, the link is still in the address: it is
+ * not spent, and loading the page again tries it again.
  */
 export function SignInLinkScreen() {
   const [token] = useState(() => location.hash.slice(1));
-  useEffect(() => {
-    history.replaceState(null, '', location.pathname);
-  }, []);
-  const opened = useAnswer(() => (opening ??= api.openSignInLink(token)));
+  const opened = useAnswer(() => (opening ??= open(token)));
   const signedIn = opened.state === 'ready';
+  const lost = opened.state === 'refused' && opened.refusal === 'failed';
+  const answered = opened.state !== 'loading' && !lost;
+  useEffect(() => {
+    if (answered) history.replaceState(null, '', location.pathname);
+  }, [answered]);
   useEffect(() => {
     if (signedIn) location.replace(requestKept() ?? '/');
   }, [signedIn]);
 
-  if (opened.state === 'refused' && opened.refusal === 'failed') {
+  if (lost) {
     const again = () => {
       opening = undefined;
       opened.retry();
