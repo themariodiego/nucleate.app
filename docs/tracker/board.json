@@ -1881,12 +1881,12 @@
       "story": "2.1",
       "title": "Sign in with an email link",
       "parent": "NA-2",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-21-sign-in-with-an-email-link",
       "criteria": 4,
       "created": "2026-11-19T15:00",
       "updated": "2026-11-22T07:05",
-      "updates": 16,
+      "updates": 17,
       "comments": [
         {
           "at": "2026-11-22T04:52",
@@ -2023,6 +2023,12 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "**QA evidence, NA-19 (4 of 4 pass).** Recorded on fresh demo data; the videos are in `evidence/NA-19/` (not committed) and attached above.\n- AC1 pass: the whole screen, then a close-up of \"Check your email / Use another email\", then Home reading \"You are signed in as Anton Example, a member of Alpha.\"\n- AC2 pass: the same \"Check your email ... has an invitation\" card for nobody@ and for beta.member2@, then the outbox page: a link for Bente, \"0 emails\" for the stranger.\n- AC3 pass: signed in at 14 minutes; the same link after sign-out shows \"This link no longer works\" with \"Ask for a new link\"; that button leads to the sign-in form; a new link at 16 minutes says the same.\n- AC4 pass: Home as Birk Sample, still signed in after the browser is closed and reopened, then Sign out brings the sign-in form (\"Email me a sign-in link\").\nClose-ups read at 390 wide: headings about 17 px tall letters, body sentences about 7 px, buttons about 8 px; all legible for 4 seconds or more. No `no close-up` notes in results.json. The 5 other tests passed in the recording.\n**Gallery:** not published. `pnpm evidence:publish` failed: \"Asking for the gallery's bucket failed with status 400: Authentication failed (9106)\". Needs a person to check the Cloudflare credential; then run `pnpm evidence:publish`.\nRecord again: `pnpm seed && pnpm e2e:evidence e2e/na-19.spec.ts`"
+        },
+        {
+          "at": "2026-11-22T07:05",
+          "author": "AI QA",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
         }
       ]
     },
