@@ -70,6 +70,12 @@ These wait for the product owner. Each is asked in the conversation, as options 
 **Options:** A the two routes answer in the local app and the preview only, where an email is a row of the outbox (the address and the link, no words); production is named with the provider, the limiter and the email's words, in Epic 12 / B build a limiter and the words now, for a provider that is not there.
 **Meanwhile:** A. On the preview a link can be asked for and nobody can read it: the demo door stays the way in there (answer A18). Naming production is one word in `servedIn`.
 
+### Q49 · NA-19, sign-in links on the preview · 2026-11-22
+**Question:** On the preview no email leaves the machine and nobody can read the outbox, so a sign-in link asked for there can never be opened. Should the preview offer sign-in by link, and if so, how do you read the link?
+**Why it matters:** Without a way to read the link, the first criterion of story 2.1 can be watched in its video but not tried on the preview, and the invitations of stories 2.2 and 2.3 arrive the same way. But an outbox that can be read holds working links in plain text, where the architecture says only their hashes are kept; the first review of NA-19 found the preview keeping such links with no way to read them.
+**Options:** A sign-in by link answers in the local app only: on the preview the sign-in screen says that sign-in links are not switched on there, and the demo door stays the way in / B the preview's demo page, behind the door's code, lists the emails the preview would have sent, with their links, so that sign-in and invitations can be tried there; asking for a link on the preview needs the door's code too; demo people only, emptied with each deploy / C real email on the preview, to addresses you name, once there is an email provider (Epic 12).
+**Meanwhile:** A, by the orchestrator, because it keeps no working link anywhere but on a developer's machine. B is one route, one list on the demo page and their tests, about 150 lines; it is worth deciding before story 2.3, whose invitations you would otherwise also only watch.
+
 ## Answered
 
 ### A1 · Phase 0 · 2026-11-19
