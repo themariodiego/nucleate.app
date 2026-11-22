@@ -2,7 +2,6 @@ import { AuthorizationError, type AuthRequest } from '@cloudflare/workers-oauth-
 import { consentDecisionSchema, type Consent, type ConsentAnswer } from '@nucleate/shared';
 import { Hono, type Context } from 'hono';
 import type { InChapter } from '../api/api';
-import { fromOwnPage } from '../auth/own-page';
 import { hashOf } from '../auth/session';
 import { chapterStore } from '../chapter/chapter-store';
 import { servedIn } from '../environment';
@@ -105,7 +104,7 @@ export const consent = new Hono<InChapter>()
       handle,
     });
   })
-  .post('/consent', fromOwnPage, async (c) => {
+  .post('/consent', async (c) => {
     const decision = consentDecisionSchema.safeParse(await c.req.json().catch(() => undefined));
     if (!decision.success) return c.body(null, 400);
     const { handle, allow } = decision.data;
@@ -135,7 +134,7 @@ export const consent = new Hono<InChapter>()
   })
   // Withdraws what the member approved for this chapter: every client they let in is refused from
   // the next request on. No screen leads here yet; the one that will is Epic 11's.
-  .delete('/approvals', fromOwnPage, async (c) => {
+  .delete('/approvals', async (c) => {
     const oauth = connectorHelpers(c.env, new URL(c.req.url).origin);
     let cursor: string | undefined;
     do {

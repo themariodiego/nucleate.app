@@ -6,11 +6,23 @@ export const text = {
   logo: 'Nucleate',
   signIn: {
     title: 'Sign in to your chapter',
-    // "Sign-in" opens its sentence, so a line never has to break at its hyphen.
+    howItWorks: 'We email you a link that signs you in.',
+    // Where no link can be sent yet. "Sign-in" opens its sentence, so no line breaks at its hyphen.
     notSwitchedOn: 'Sign-in links are not switched on yet.',
     email: 'Email',
     send: 'Email me a sign-in link',
-    nothingSent: 'Nothing was sent.',
+    notAnEmail: 'Enter your email address, such as name@example.org.',
+    // A toast: one line, about thirty letters on the narrowest phone.
+    notSent: 'Nothing was sent. Try again.',
+    // The same words for every email, invited or not: they never say which it is.
+    checkEmail: 'Check your email',
+    onItsWay: (email: string) =>
+      `If ${email} has an invitation, a sign-in link is on its way. It works once, for 15 minutes.`,
+    anotherEmail: 'Use another email',
+    // A link that was opened before, is older than 15 minutes or was never made: one screen for all.
+    oldLink: 'This link no longer works',
+    worksOnce: 'A sign-in link works once, for 15 minutes.',
+    newLink: 'Ask for a new link',
   },
   home: {
     title: 'Home',

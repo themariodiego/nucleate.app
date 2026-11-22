@@ -997,6 +997,8 @@ test('The sign-in screen is built from the same components and answers a press w
     { name: 'a phone on its side', width: 844, height: 390 },
     { name: 'a desktop', width: 1440, height: 900 },
   ];
+  // The screen's toast says that a link could not be sent: every send of this test is lost.
+  await page.route('**/api/sign-in/links', (route) => route.abort());
   for (const { name, width, height } of sizes) {
     await test.step(`On ${name}, ${width} by ${height}`, async () => {
       await page.setViewportSize({ width, height });
@@ -1034,6 +1036,7 @@ test('The sign-in screen is built from the same components and answers a press w
       await expect.poll(edge, 'The field changes under the pointer').not.toBe(edgeAtRest);
 
       // The answer to a press is a toast, whole and inside the window however short the window is.
+      await field.fill('alpha.member1@nucleate.test');
       await button.click();
       const answer = page.getByRole('status').getByText('Nothing was sent.');
       await expect(answer).toBeVisible();
@@ -1398,6 +1401,8 @@ test.describe('The toast and the keyboard', () => {
       if (!box) throw new Error('Nothing is drawn where a box was asked for.');
       return box;
     };
+    // The screen's toast says that a link could not be sent: every send of this test is lost.
+    await page.route('**/api/sign-in/links', (route) => route.abort());
     for (const { width, height } of sizes) {
       for (const press of ['a click', 'Enter on the button', 'Enter in the field'] as const) {
         // Two lines of caption: in the smallest window the toast is at the bottom and the logotype
@@ -1407,6 +1412,7 @@ test.describe('The toast and the keyboard', () => {
           await openWithClockStopped(page, '/');
           const button = page.getByRole('button', { name: 'Email me a sign-in link' });
           const field = page.getByLabel('Email');
+          await field.fill('alpha.member1@nucleate.test');
           if (press === 'a click') await button.click();
           else {
             await (press === 'Enter on the button' ? button : field).focus();

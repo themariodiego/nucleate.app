@@ -380,6 +380,9 @@ test('While the app asks who is signed in, it shows the logo, and nothing moves 
     const reached = page.getByLabel('Email').focus();
     await held.answer();
     await reached;
+    // The answer to Enter is the screen's toast, which says that a link could not be sent.
+    await page.route('**/api/sign-in/links', (route) => route.abort());
+    await page.keyboard.type('alpha.member1@nucleate.test');
     await page.keyboard.press('Enter');
     await expect(page.getByRole('status').getByText('Nothing was sent.')).toBeVisible();
   });

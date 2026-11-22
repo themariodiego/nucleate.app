@@ -160,6 +160,23 @@ async function servedUnderItsHeaders(paths) {
       (/** @type {HTMLImageElement} */ image) => image.naturalWidth,
     );
     if (drawn === 0) refused.push('the logo is not drawn');
+    // Sign-in by link answers in the local app only (question Q49). A build for anywhere else
+    // says so and promises no email: no field to type one in, and the demo page as the way in.
+    const saysSo = await page.getByText('Sign-in links are not switched on yet.').isVisible();
+    const wayIn = await page.getByRole('link', { name: 'Try it with demo data' }).isVisible();
+    if (!saysSo || !wayIn || (await page.getByLabel('Email').count()) > 0) {
+      unserved.push('its sign-in screen offers a link by email, which only the local app sends');
+    }
+    // A signed-in screen too (question Q45). Nobody goes in on a build for the preview without
+    // the door's code, so the two answers a signed-in browser gets are stood in for. The page,
+    // its files and the policy that judges what the page does are the build's own.
+    const alpha = { slug: 'alpha', name: 'Alpha' };
+    const me = { chapter: alpha, member: { name: 'Asta Example', role: 'lead' } };
+    await page.route('**/api/session', (route) => route.fulfill({ json: { chapters: [alpha] } }));
+    await page.route('**/api/c/alpha/me', (route) => route.fulfill({ json: me }));
+    await page.goto(`${served.origin}/alpha/home`, { waitUntil: 'networkidle' });
+    const home = page.getByText('You are signed in as Asta Example, a lead of Alpha.');
+    if (!(await home.isVisible())) refused.push('the home of a signed-in person is not drawn');
     return { unserved, refused };
   } finally {
     await browser.close();
@@ -242,6 +259,6 @@ if (!process.exitCode) {
   );
   say(
     'ok',
-    'its pages, the files they load and its API are served with every one of their headers, a page alone forbids changing it on the way, and the pages draw the logo and the orb under their content security policy, which refused nothing',
+    'its pages, the files they load and its API are served with every one of their headers, a page alone forbids changing it on the way, and the pages draw the logo, the orb and the home of a signed-in person (its two answers stood in for) under their content security policy, which refused nothing',
   );
 }

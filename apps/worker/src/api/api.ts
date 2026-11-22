@@ -2,6 +2,7 @@ import type { Me, Session } from '@nucleate/shared';
 import { Hono } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import { endSession, signedIn } from '../auth/session';
+import { signIn } from '../auth/sign-in';
 import { chapterStore } from '../chapter/chapter-store';
 import { consent } from '../connector/consent';
 import { chaptersOf, type OwnChapter } from '../directory/memberships';
@@ -46,4 +47,5 @@ export const api = new Hono<{ Bindings: Env }>()
     await endSession(c);
     return c.body(null, 204);
   })
+  .route('/sign-in', signIn)
   .route('/c/:chapter', chapter);

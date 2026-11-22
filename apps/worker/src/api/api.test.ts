@@ -10,10 +10,13 @@ const ask = (path: string, init?: RequestInit) =>
 const sessionRows = async () =>
   (await env.DIRECTORY.prepare('SELECT * FROM sessions').all()).results;
 
-/** Signs a demo person in through the demo door. `headers` is what a browser would send back. */
-async function signIn(person: string) {
-  const ownPage = { Origin: 'https://nucleate.test' };
-  const door = await ask(`/api/demo/session/${person}`, { method: 'POST', headers: ownPage });
+/** What a browser adds to a request that a page of the app itself makes. */
+const ownPage = { Origin: 'https://nucleate.test' };
+
+/** Signs a demo person in through the demo door, in a browser that is `signedInAs` somebody or nobody. `headers` is what it would send back. */
+async function signIn(person: string, signedInAs: { Cookie?: string } = {}) {
+  const headers = { ...ownPage, ...signedInAs };
+  const door = await ask(`/api/demo/session/${person}`, { method: 'POST', headers });
   expect(door.status).toBe(204);
   const [setCookie = ''] = door.headers.getSetCookie();
   const [pair = ''] = setCookie.split(';');
@@ -95,7 +98,7 @@ it('refuses a cookie that cannot be a session without asking the directory', asy
     expect(refused.headers.get('Set-Cookie'), made).toMatch(/^__Host-session=; Max-Age=0; /);
     const signedOut = await ask('/api/session', {
       method: 'DELETE',
-      headers: { Cookie: `__Host-session=${made}` },
+      headers: { ...ownPage, Cookie: `__Host-session=${made}` },
     });
     expect(signedOut.status, made).toBe(204);
   }
@@ -116,13 +119,55 @@ it('asks the directory once about a cookie that could be a session and is none, 
 it('ends the session on sign-out, so that a copy of the cookie is worth nothing', async () => {
   const { headers } = await signIn('alpha.lead');
 
-  const signedOut = await ask('/api/session', { method: 'DELETE', headers });
+  const fromThePage = { ...ownPage, ...headers };
+  const signedOut = await ask('/api/session', { method: 'DELETE', headers: fromThePage });
   expect(signedOut.status).toBe(204);
   expect(signedOut.headers.get('Set-Cookie')).toMatch(/^__Host-session=; Max-Age=0; /);
   expect((await ask('/api/session', { headers })).status).toBe(401);
   expect(await sessionRows()).toEqual([]);
   // Signing out twice, or without ever having signed in, is not an error.
-  expect((await ask('/api/session', { method: 'DELETE' })).status).toBe(204);
+  expect((await ask('/api/session', { method: 'DELETE', headers: ownPage })).status).toBe(204);
+});
+
+it('takes nothing that changes something from anywhere but a page of the app itself, on any route', async () => {
+  const { headers } = await signIn('alpha.lead');
+  // Every route of the app's API that is not asked with GET, as the Worker itself lists them.
+  const changing = worker.routes
+    .filter(({ method, path }) => !['GET', 'ALL'].includes(method) && !path.startsWith('/api/demo'))
+    .map(({ method, path }) => ({ method, path: path.replace(':chapter', 'alpha') }));
+  expect(changing.map(({ method, path }) => `${method} ${path}`)).toEqual(
+    expect.arrayContaining(['DELETE /api/session', 'POST /api/sign-in/links']),
+  );
+  // Sent with no origin, by another site, and by a neighbour of the app on its own site.
+  for (const Origin of ['', 'https://elsewhere.test', 'https://link.nucleate.test']) {
+    for (const { method, path } of changing) {
+      const refused = await ask(path, {
+        method,
+        headers: { ...headers, ...(Origin && { Origin }) },
+      });
+      expect(refused.status, `${method} ${path} from ${Origin}`).toBe(403);
+    }
+  }
+  // Nothing was done: the session that a sign-out would have ended is still good.
+  expect((await ask('/api/session', { headers })).status).toBe(200);
+});
+
+it('ends the session a browser had when it signs in again, and forgets every session that ran out', async () => {
+  const [before, elsewhere] = [await signIn('alpha.lead'), await signIn('alpha.lead')];
+  // Beta's lead never comes back to be told that their thirty days are over.
+  await signIn('beta.lead');
+  const ranOut = 'UPDATE sessions SET expires_at = ? WHERE user_id = ?';
+  await env.DIRECTORY.prepare(ranOut).bind(Date.now(), 'demo-beta.lead').run();
+
+  const again = await signIn('alpha.member1', before.headers);
+
+  const good = async ({ headers }: typeof before) =>
+    (await ask('/api/session', { headers })).status;
+  expect([await good(before), await good(elsewhere), await good(again)]).toEqual([401, 200, 200]);
+  expect((await sessionRows()).map((session) => session.user_id).sort()).toEqual([
+    'demo-alpha.lead',
+    'demo-alpha.member1',
+  ]);
 });
 
 it('refuses a session past its thirty days, and forgets it', async () => {

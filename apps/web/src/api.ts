@@ -48,6 +48,14 @@ export const api = {
   signOut: async () => {
     await ask('/api/session', 'DELETE');
   },
+  /** Asks for a sign-in link to an email. The answer is the same whoever's email it is. */
+  askForSignInLink: async (email: string) => {
+    await ask('/api/sign-in/links', 'POST', { email });
+  },
+  /** Signs this browser in with the token of a sign-in link. `not-found` is a link that no longer works. */
+  openSignInLink: async (token: string) => {
+    await ask('/api/sign-in', 'POST', { token });
+  },
   /** What a request to connect asks of the signed-in person in a chapter. `request` is the query the app that asks sent the browser with. */
   consent: async (chapter: string, request: string) =>
     consentSchema.parse(await (await ask(`/api/c/${chapter}/connector/consent${request}`)).json()),

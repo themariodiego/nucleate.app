@@ -993,7 +993,8 @@ test('The screen says what became of a load or an answer that failed', async ({ 
   await test.step('Signed out since the screen was opened: it asks to sign in, with the keyboard on its heading, and approves nothing', async () => {
     await page.goto(consent.href);
     await expect(allow(page)).toBeVisible();
-    expect((await page.request.delete('/api/session')).status()).toBe(204);
+    const ownPage = { headers: { Origin: appOrigin() } };
+    expect((await page.request.delete('/api/session', ownPage)).status()).toBe(204);
     await allow(page).focus();
     await page.keyboard.press('Enter');
     const heading = page.getByRole('heading', { level: 1 });

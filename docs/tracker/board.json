@@ -1881,13 +1881,156 @@
       "story": "2.1",
       "title": "Sign in with an email link",
       "parent": "NA-2",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-21-sign-in-with-an-email-link",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-11-22T07:05",
+      "updates": 17,
+      "comments": [
+        {
+          "at": "2026-11-22T04:52",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-11-22T04:52",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from 735aee5."
+        },
+        {
+          "at": "2026-11-22T05:07",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "**Stopped at the size rule, not handed over.** Head `a279ffd` on `story/na-19`, started from `735aee5`. The ticket stays In Progress. The orchestrator decides how to go on.\n\n**Where it stands.** The four criteria work in the browser and the story's spec is green (5 of 5 in `verify`). The change is 597 handwritten lines against the base (560 added, 37 removed: 420 of code, 177 of spec), plus about 400 generated (the migration and its snapshot). What is still needed to hand over comes to about 230 more, so about 830 in all. The guide is 400 and the cap about 600, so I stopped here instead of building the rest.\n\n**Checks, one round, not green.** Types pass. Lint passes. `pnpm e2e e2e/na-19.spec.ts` passes. `pnpm test`: 546 pass, 2 fail. `pnpm e2e`: 75 pass, 6 fail. `pnpm check`: not run. The screens were not looked at with `pnpm look` and nothing was recorded.\n\n**What is red, and why (all from this change, none fixed yet).**\n- `apps/worker/src/api/api.test.ts`, two tests: they sign out without an `Origin`, which is now refused (403). They need the header, three call sites.\n- `e2e/na-13.spec.ts` AC1: it looks for the sentence \"Sign-in links are not switched on yet.\", which the screen no longer says. AC4 fails only because the clone's `pnpm test` has the two failures above.\n- `e2e/na-14.spec.ts`, two tests, and `e2e/na-15.spec.ts`, one (\"While the app asks who is signed in…\"): they press the empty form and wait for the toast \"Nothing was sent.\". An empty form now gets the field's own error; the toast (\"Nothing was sent. Try again.\") comes when a send fails. Each needs the field filled and the request failed before its press.\n- `e2e/na-18.spec.ts`, one test: it signs out with `page.request.delete` without an `Origin`.\n- The close-up tests of `e2e/na-15.spec.ts` that read the sign-in screen's black button from frames passed unchanged: the button did not move.\n\n**Built (pushed).**\n- `apps/worker/src/auth/sign-in.ts`: `POST /api/sign-in/links` and `POST /api/sign-in`. `apps/worker/src/directory/schema.ts` and migration `0005_sign_in_links`: `login_tokens` and `outbox`.\n- `apps/worker/src/demo/demo.ts`: `GET /api/demo/outbox` and `POST /api/demo/minutes-pass`, local only, seed token; a reset keeps a demo person's links in the local app, as it keeps sessions.\n- `apps/web/src/sign-in-screen.tsx`, `sign-in-link-screen.tsx`, `app.tsx`, `api.ts`, `text.ts`; `packages/shared/src/index.ts`.\n- Carried items already in the code, each still without its lower test: `apps/worker/src/auth/own-page.ts` and `index.ts` (whatever changes something comes from the app's own page, in one place); `auth/session.ts` (a new sign-in ends the session the browser had and sweeps those that ran out); `report.ts` and the error handler in `index.ts` (a failure is logged without a value of its query). The busy button has its browser test in `e2e/na-19.spec.ts`.\n\n**Decisions made without asking.**\n1. \"Has an invitation\" means the directory knows the email, until invitations exist (story 2.3). Not yet written as a question.\n2. The link is `/sign-in#<token>`: the token is in the fragment, the page takes it out of the address bar and sends it in a POST of its own. A GET never signs anybody in.\n3. A link that was used, has run out or never existed gets one answer (404) and one screen.\n4. Asking is answered before the directory is asked whose email it is, so the answer's time says nothing either.\n5. The two sign-in routes answer in the local app and the preview only. No email provider and no rate limiter are built; both are needed before production is named there.\n6. The outbox is a table of the directory with the address and the link, and no words. The email's words wait for the provider.\n7. The browser test of the 15 minutes makes one person's links older through a local helper, and does not move the server's clock, which the tests running beside it share. The exact 15 minutes by the clock is a Worker test still to write.\n8. Outside the local app a link always says https.\n9. \"Check your email\" repeats the address that was typed, so a slip can be seen.\n10. `apps/worker/src/connector/consent.ts` lost its own two uses of the own-page check, since every route is behind the one.\n\n**Still to do for a hand-over, about 230 lines.** Worker tests (about 150): sign-in (the same answer for both, nothing written for a stranger, once, 14:59 and 15:00 by the clock, bodies that are not what is asked for, 404 outside local and preview), the own-page rule over every route that changes something, the session's end and sweep, the report, the two demo routes. The seven red tests above (about 17). The signed-in screen under the served headers in `pnpm check`, question Q45 (about 18). Documents (about 45): `docs/ARCHITECTURE.md` sections 4, 5, 6 and 9, `docs/TEST_STRATEGY.md`, `docs/ENGINEERING.md`, `docs/DESIGN.md`, two questions, the comment in `apps/web/src/connector/pending.ts` that promises this story the way back in the link. Then `pnpm look`, one recording, and the regression run.\n\n**How I would split it.**\n- A, one branch, about 830 lines: finish as listed. One review with the security reviewer. No time in which the epic branch has a real sign-in without the hardening.\n- B, two branches. `story/na-19`, about 690: the four criteria with their Worker tests, the red tests and the documents; it keeps the own-page rule, which its two new routes need. Then `chore/sign-in-carried`, about 190: the session's end and sweep, the report, the busy button's test and Q45, each with its test, about 60 lines of which move out of what is pushed. Each gets its own review.\n- Under 600 it does not go either way: the criteria with honest tests are about 650 by themselves.\n\n**Carried items left in any case, by name.** `sideEffects` on the Worker package (a build matter). The rate limiter, for links and for the connector (decision 5). The way in that moves and flickers, its request without a time limit, the waiting card without words, focus after Try again. The OAuth library's cookies (Epic 11). The consent screen's GET under the own-page rule: a browser sends no `Origin` with a GET, so it needs another check. Plain http refused by the Worker: pages are not served by the Worker, and the zone's setting is under \"Needs a human\". The deploy items of NA-17's reviews: this story does not touch the deploy. The way back to a request to connect, carried in the link.\n- Already held before this story: the cookie's exact name is pinned by \"keeps the session in a cookie that scripts cannot read\" in `api.test.ts`."
+        },
+        {
+          "at": "2026-11-22T05:54",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-22T05:54",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "**Hand-over. Head `d6dc196` on `story/na-19`, base `735aee5`.** One branch by the orchestrator's decision (option A of my earlier comment): 857 handwritten lines (803 added, 54 removed), plus 402 generated (migration `0005_sign_in_links` with its snapshot). The agreed size was about 830 and the stop mark about 850; nothing is left to build.\n\n**Checks, on the final head, in one round.** `pnpm typecheck` pass. `pnpm lint` pass. `pnpm test` 557 of 557. `pnpm e2e` 81 of 81 (the story's 5 among them). `pnpm check` pass (backlog, database, builds, bundle 98.7 of 180 KB). Four rounds in all: the first two red (below), the last two green.\n- `e2e/na-15.spec.ts`, whose close-up tests read the sign-in screen's black button from frames: unchanged and green in three runs of that spec alone and in three whole runs. No margin was touched. The story adds no test that reads frames.\n- Recorded once more than once: the first recording stopped at AC4's last step, whose caption of two lines cut the sign-in screen's logotype; said in one line, the second recording passed 5 of 5 with no step left on the whole screen. Frames of all four videos read at 390 wide: the proving words can be read in each close-up.\n- Looked at, 390 and 1440 wide, and 320 for the long address: the form, the field's error, the busy button, \"Check your email\" (also with an address of 94 letters), the old link's screen. One fault found and fixed there: the field's error stayed while a good address was being sent.\n- `pnpm look /sign-in` does not finish: the known fault of `look` with a screen whose answer is a 404 (in `docs/STATE.md`). The pictures of that screen were taken with a throwaway script.\n\n**The parts, to read one by one.**\n1. The sign-in itself, `a279ffd` (with `81f831b`, the tests first): `apps/worker/src/auth/sign-in.ts`, `directory/schema.ts` and migration 0005, `demo/demo.ts` (two local routes, and the reset), `apps/web/src/sign-in-screen.tsx`, `sign-in-link-screen.tsx`, `app.tsx`, `api.ts`, `text.ts`, `packages/shared/src/index.ts`, `e2e/na-19.spec.ts`. The same commit holds the code of parts 4 to 6: `auth/own-page.ts`, `index.ts`, `auth/session.ts`, `report.ts`, `connector/consent.ts`.\n2. (a) `c2d7d59`: the earlier tests made true again. `api/api.test.ts`, `e2e/na-13`, `na-14`, `na-15`, `na-18`.\n3. (b) `4f307b5`: `auth/sign-in.test.ts`, sign-in links.\n4. (c) `a65e4b5`: `api/api.test.ts`, the own-page rule over every route.\n5. (d) `7374537`: `api/api.test.ts`, the session's end and the sweep.\n6. (e) `3fede78`: `auth/sign-in.test.ts`, the error report.\n7. (f) `a39285d`: `scripts/check-builds.mjs`, question Q45.\n8. (g) `b5100a3`: `docs/ARCHITECTURE.md` (sections 4, 5, 6), `docs/TEST_STRATEGY.md`, `docs/DESIGN.md`, `docs/handoff/questions.md` (Q47, Q48), `apps/web/src/connector/pending.ts` (a comment).\n9. Three small ones after the first whole run: `aa85c62` (the spec), `de1540b` (the field's error), `d6dc196` (a caption).\nParts (c), (d) and (e) were each seen to fail with their code taken out: the rule unmounted; the old session not ended, and nothing swept; the report saying the error's own message.\n\n**The earlier tests that changed, and what each still proves.** Seven changed; an eighth, NA-13's AC4, was red only through the first two and is untouched.\n- `api.test.ts`, \"refuses a cookie that cannot be a session without asking the directory\" and \"ends the session on sign-out\": a sign-out is 204, clears the cookie, ends the session and never asks the directory about a cookie that cannot be one. All still asserted. The sign-out now carries the `Origin` a page sends (three call sites).\n- NA-13 AC1: a fresh clone shows the sign-in screen with the logo, the field, the button and the screen's line. The line it reads is the new one, \"We email you a link that signs you in.\"\n- NA-14, \"The sign-in screen … answers a press with a toast\" and \"In a short window, a toast clears the control that raised it\": a real toast of the sign-in screen, whole in the window at each size, gone after four seconds, raised afresh by a second press, clear of the control that raised it for a click, Enter on the button and Enter in the field. Every assertion is as it was. The toast is now raised by a send that fails: each test fills the field and loses the request. The empty form no longer raises one.\n- NA-15, \"While the app asks who is signed in…\", its last step: a key press is not lost once the field is there. It now types an address into the field it reached and presses Enter, and the toast of a lost send answers, so it also proves that typing arrives.\n- NA-18, \"The screen says what became of a load or an answer that failed\": it signs out by a request in mid-test; that request carries `Origin`.\n\n**Decisions made without asking.**\n1. \"Has an invitation\" means the directory knows the email, until story 2.3 (Q47).\n2. The link is `/sign-in#<token>`. The token is in the fragment; the page takes it out of the address bar and sends it in a POST. A GET never signs anybody in, so a mail scanner that fetches the link uses nothing up.\n3. A link that was opened, has run out or never existed: one answer (404) and one screen.\n4. Asking is answered before the directory is asked whose email it is (`waitUntil`), so the time says nothing either.\n5. The two routes answer in the local app and the preview only; no provider, no limiter, no words of the email (Q48). On the preview nobody can read the outbox, so the demo door stays the way in there.\n6. The outbox is a table of the directory: the address and the link, kept fifteen minutes.\n7. The 15 minutes in the browser: a local helper makes one person's links older; the server's clock is not moved, because tests beside it share it. The exact boundary by the clock is a Worker test (14:59.999 opens, 15:00 does not).\n8. Outside the local app a link always says https.\n9. \"Check your email\" repeats the address as typed; a long one breaks inside the card.\n10. An empty or malformed address is the field's own error; a send that failed is a toast.\n11. The own-page rule is mounted once for `/api/*`, with `/api/demo/*` excepted: the reset is asked by scripts and the deploy with the seed token and no `Origin`, and the door keeps its own check. `connector/consent.ts` lost its two own uses.\n12. A reset of the demo data keeps a demo person's links in the local app, as it keeps sessions (NA-13's AC3 resets while other tests run).\n13. Q45: the signed-in home is drawn from the build for the preview under its served headers, with the two answers of the API stood in for by the browser. Going in for real would need the door's code in the check.\n\n**Not held by a test, said plainly.** The keyboard going to the field after \"Use another email\". The link screen's \"could not be loaded\" state. Two requests with one link at the same moment (it rests on one DELETE … RETURNING statement). In Q45, that the policy also judges the page's own requests when their answers are stood in for: what is certainly judged is scripts, styles and pictures.\n\n**Where library facts came from.** Context7 answered once (Hono's `onError`) and then its quota was used up. From the installed packages' own type declarations: Hono 4.13 `routePath` (`hono/route`), `except` (`hono/combine`), `executionCtx`, `HTTPException`; Drizzle 0.45 `DrizzleQueryError` with `query` and `params`, `delete().returning()`, `batch`; React's `SubmitEvent`; Playwright's `route.fulfill`. From Cloudflare's documentation (the Markdown copy of the Vitest test APIs): `createExecutionContext` and `waitOnExecutionContext`. zod's `z.email()` was not looked up; the Worker test of what is and is not an address holds it.\n\n**Carried items taken.** The own-page rule on every request that changes something. The old session ended at a new sign-in, and the sweep. The error report without a query's values. The first busy button's test. Q45. Half of \"plain http\": a link is never a plain one (decision 8). Already held before this story: the cookie's exact name (`api.test.ts`, \"keeps the session in a cookie that scripts cannot read\").\n\n**Carried items left, with reasons.**\n- `sideEffects` on the Worker package: a build matter, nothing a sign-in opens.\n- The rate limiter, for links and for the connector's registration and token addresses: nothing is sent and the routes answer only in the local app and the preview (Q48). It is needed before production is named in `servedIn`.\n- The way in that moves and flickers, its request without a time limit, the waiting card without words, focus after Try again: polish, not a hole. The design pass's other half is closed by the story: the screen's main action now works.\n- The OAuth library's cookies: Epic 11.\n- The consent screen's GET under the own-page rule: a browser sends no `Origin` with a GET, so it needs another check.\n- The Worker refusing plain http: pages are not served by the Worker, and the zone's setting is under \"Needs a human\".\n- The deploy items from NA-17's reviews: this story does not touch the deploy.\n- The way back to a request to connect, carried in the link (`pending.ts` promised it to this story; its comment now says Epic 11).\n\n**For the product owner.** The words: \"We email you a link that signs you in.\", \"Check your email\", \"If <address> has an invitation, a sign-in link is on its way. It works once, for 15 minutes.\", \"Use another email\", \"This link no longer works\", \"A sign-in link works once, for 15 minutes.\", \"Ask for a new link\", \"Enter your email address, such as name@example.org.\", \"Nothing was sent. Try again.\" And the two questions, Q47 and Q48."
+        },
+        {
+          "at": "2026-11-22T06:11",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. **Review: sent back, two must-fix.** The whole review is `docs/reviews/na-19-review.md`; its section \"To do for the builder\" is the list. The five checks were green on `d6dc196` when the orchestrator ran them, and all four criteria have a real test.\n\n1. `apps/worker/src/auth/sign-in.ts:38-43`: every link is written to the outbox in plain text, token included, also on the preview, where nothing can read it; three sentences of the documents say only a hash is kept. By the orchestrator's decision (question Q49): sign-in by link answers in the local app only for now; no other environment answers or keeps a token (a Worker test holds it); where links are not switched on the sign-in screen says so, as before this story; the documents and Q48 are made true.\n2. \"Check your email\" at 390 wide with an address of 51 letters: the address, the title and \"Use another email\" leave the card and the window, and the page scrolls sideways. The card and its button keep their width for any address at 320, 390 and 1440, with a test that fails on that address.\n\nTaken with them (small, or untrue to a person, or QA would fail them): two opens of one link at once; tests for the field's error and for the link screen's \"could not load\" with its retry; the outbox query's `to` validated; a reload after a failed check never says a good link is spent; a used link opened by someone signed in goes to their home; \"Use another email\" keeps the address; the field keeps the room of its error if `steady` gives it; the close-ups of `e2e/na-19.spec.ts:100, :150` on the sentence that proves the step; the untrue sentences the review names. Nothing else: the rest is carried."
+        },
+        {
+          "at": "2026-11-22T06:12",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Second pass started from a140e17: the first review's two must-fix and the items taken with them."
+        },
+        {
+          "at": "2026-11-22T06:46",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-22T06:46",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "**Second hand-over, after the first review. Head `5e12577` on `story/na-19`.** Against `d6dc196`, the head the review read: about 330 handwritten lines (the spec 115, the Worker's tests 43, the rest code and documents). Six commits, one per item or small group. Nothing outside the review's list was taken.\n\n**Checks, on the final head, in one round.** `pnpm typecheck` pass. `pnpm lint` pass. `pnpm test` 558 of 558. `pnpm e2e` 85 of 85 (the story's 9 among them). `pnpm check` pass (bundle 98.2 of 180 KB). Two rounds in this pass, both green; the recording between them found two things in the new tests, below.\n\n**Must-fix 1, links in plain text** (`6e1c694`, `d73e45d`).\n- `apps/worker/src/auth/sign-in.ts`: the two routes answer in the local app only. On the preview and anywhere else they answer 404 and write nothing.\n- The test: \"answers in the local app only: anywhere else nothing answers, and no link or token is kept\" (`sign-in.test.ts`), for the preview, production and no environment named. Broken on purpose (the preview let in again), it fails with \"preview: expected 204 to be 404\".\n- A test of mine depended on the preview answering (\"answers only in the local app and the preview, where a link is never a plain one\"). It is replaced by the one above. With it went the line that made a link https outside the local app: no other environment makes a link now. Q48 says the origin comes from configuration before real email.\n- How the screen knows: **the build**. `apps/web/vite.config.ts` sets `__SIGN_IN_LINKS__` from the same word that makes the Worker `local`. Where it is off, the sign-in screen is its title, \"Sign-in links are not switched on yet.\" and no form; on the preview the link to the demo page stands under it.\n- Its test is in `pnpm check`, not in the browser suite, because the local app always has links: `scripts/check-builds.mjs` draws the build for the preview and fails if its sign-in screen has an email field, lacks the sentence or lacks the demo link. It was seen to fail before the screen changed. The build for no named environment is not drawn there.\n- Made true: `docs/ARCHITECTURE.md` (the outbox's row, the four lines of section 6), `directory/schema.ts` (both tables), `auth/session.ts`, Q48 (local only; and as lines: a press or a link tied to the browser, the origin from configuration, the two places that say where links answer), and the sentence under \"Open\" names Q47, Q48 and Q49.\n\n**Must-fix 2, a long address** (`102d74b`).\n- `Notice` in `apps/web/src/home-screen.tsx`: its column is as wide as the card and no wider (`grid-cols-1`, twice). The address breaks inside it.\n- The test: \"“Check your email” keeps its card and its button whatever the address\" asks with the 51-letter address and with a run of 60 letters that has no place to break, at 320, 390 and 1440. It failed on the first address at 320 before the fix: the page 396 wide, the title, the sentence and the button sticking out.\n- The other screens `Notice` draws were photographed before and after at 320, 390 and 1440: the consent screen signed in and signed out, home, and \"There is no chapter here for you\". All twelve pictures are the same, byte for byte.\n\n**Taken with them** (`6e1c694` for the first two, `238f531` for the rest, `b26fcfe` the design guide).\n- Two opens at once: `Promise.all`, one 204, one 404, one session. It passed at once, since the code was right; it is a pin, not seen to fail.\n- The outbox route's `to` is checked as an email address (400 otherwise), with a test that failed first.\n- The field's error: empty, half an address, and an address the server refuses. These passed at once too: pins of what the screen already did.\n- \"Use another email\" brings the form back with the address in its field and the keyboard on it. Failed first (the field was empty). The address is the one the server reads, in small letters.\n- A reload after a lost check: **I kept the token in the address until the server has answered**, the simpler of the two. So \"Try again\" and a reload both sign the person in. The reload failed first. What it costs: the token stays in the address bar while the check is lost.\n- A link that no longer works, opened by somebody signed in, leads to their home. Failed first. It holds for any such link, also one never made.\n- The close-ups of AC3 and AC4 after a sign-in are on \"You are signed in as …\".\n- `docs/DESIGN.md` and the screen agree: I changed the sentence, not the screen. The address is repeated as the server reads it, which is what a slip has to be checked against.\n- **Left, as you allowed: the field keeping the room of its error.** `steady` gives room only to a line that is there, a hint or an error. This field has no hint, so nothing holds the room, and giving it one changes the form's layout, which the close-up tests of story 1.3 read. The design guide says the card grows by that line.\n\n**What the recording found.** The first recording stopped in the field's test (captions of two lines cut the sign-in screen's logotype) and noted two steps of the lost-check test as left on the whole screen (one step named a heading that was gone when it rested). Captions in one line, and two steps where one was (`5e12577`). The second recording: 9 of 9, no step left whole. Frames of AC4 and of the field's test read at 390 wide.\n- Pictures at 320, 390 and 1440: \"Check your email\" with the long address, the form with the address back, the lost check, and the sign-in screen of a build for the preview.\n\n**For whoever merges this.** Once the epic branch deploys it, the preview's sign-in screen shows no form, only the sentence and the demo link. `e2e/na-17.spec.ts` looks for the heading there, which stays.\n- One sentence I did not touch, outside the list: `docs/SECURITY_PRIVACY.md`, section 1, says emails go to a local outbox \"in tests and preview\". For sign-in the preview has none now.\n\n**Still carried, untouched.** The keyboard on the card after \"Try again\"; `Sec-Fetch-Site` for the consent screen's GET; the review's other nits; and everything on the first hand-over's list of what was left."
+        },
+        {
+          "at": "2026-11-22T07:01",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA."
+        },
+        {
+          "at": "2026-11-22T07:01",
+          "author": "Claude",
+          "role": "AI Review",
+          "body": "**Review: approved after one return.** Both reviewers, no must-fix; the five checks green on `33adc9c` (558 unit tests, 85 end-to-end, `pnpm check`). The whole review is `docs/reviews/na-19-review.md`.\n\nCarried, for a later story: the preview screen's check in `scripts/check-builds.mjs:165` reads before the app has answered and could fail untruly; a link's origin from configuration and https, the token posted with no press (both before real email, Q48); the card where links are not switched on is a dead end in a build without the demo page, and on the preview does not say it is the preview (with Q49); a long address breaks in the middle of a word; the field does not keep room for its error; the keyboard after \"Try again\"; the consent screen's GET; the nits. `docs/SECURITY_PRIVACY.md` and `docs/PLAN.md` are made true by the orchestrator at the merge."
+        },
+        {
+          "at": "2026-11-22T07:05",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Ask for a link, open it, signed in: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Ask for a link, open it, signed in",
+              "path": "evidence/NA-19/ac1.webm",
+              "bytes": 400376
+            }
+          ]
+        },
+        {
+          "at": "2026-11-22T07:05",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Uninvited email: same neutral message, no link: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Uninvited email: same neutral message, no link",
+              "path": "evidence/NA-19/ac2.webm",
+              "bytes": 561833
+            }
+          ]
+        },
+        {
+          "at": "2026-11-22T07:05",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Link works once, 15 minutes, new-link path: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Link works once, 15 minutes, new-link path",
+              "path": "evidence/NA-19/ac3.webm",
+              "bytes": 685432
+            }
+          ]
+        },
+        {
+          "at": "2026-11-22T07:05",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — Stay signed in after reopen, sign out: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "Stay signed in after reopen, sign out",
+              "path": "evidence/NA-19/ac4.webm",
+              "bytes": 505068
+            }
+          ]
+        },
+        {
+          "at": "2026-11-22T07:05",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "**QA evidence, NA-19 (4 of 4 pass).** Recorded on fresh demo data; the videos are in `evidence/NA-19/` (not committed) and attached above.\n- AC1 pass: the whole screen, then a close-up of \"Check your email / Use another email\", then Home reading \"You are signed in as Anton Example, a member of Alpha.\"\n- AC2 pass: the same \"Check your email ... has an invitation\" card for nobody@ and for beta.member2@, then the outbox page: a link for Bente, \"0 emails\" for the stranger.\n- AC3 pass: signed in at 14 minutes; the same link after sign-out shows \"This link no longer works\" with \"Ask for a new link\"; that button leads to the sign-in form; a new link at 16 minutes says the same.\n- AC4 pass: Home as Birk Sample, still signed in after the browser is closed and reopened, then Sign out brings the sign-in form (\"Email me a sign-in link\").\nClose-ups read at 390 wide: headings about 17 px tall letters, body sentences about 7 px, buttons about 8 px; all legible for 4 seconds or more. No `no close-up` notes in results.json. The 5 other tests passed in the recording.\n**Gallery:** not published. `pnpm evidence:publish` failed: \"Asking for the gallery's bucket failed with status 400: Authentication failed (9106)\". Needs a person to check the Cloudflare credential; then run `pnpm evidence:publish`.\nRecord again: `pnpm seed && pnpm e2e:evidence e2e/na-19.spec.ts`"
+        },
+        {
+          "at": "2026-11-22T07:05",
+          "author": "AI QA",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
+        }
+      ]
     },
     {
       "key": "NA-20",

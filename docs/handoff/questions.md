@@ -14,7 +14,7 @@ The product owner answers in this file or in the conversation. An answered quest
 **Meanwhile:** what was built or assumed, and how hard it is to change.
 -->
 
-These wait for the product owner. Each is asked in the conversation, as options to click, when its epic comes near: Q11 before Epic 6, and Q18, Q20 and Q22 before Epic 12. Q19 needs an answer from HQ. Q32 is answered (A18). Q33 before production gets a home (Epic 12). Q34 is answered (A10 and A11). Q35 is answered (A14). Q37 is from story 1.6, the Claude connector: which assistants may connect. It has a choice made meanwhile, does not block trying the connector in Claude, and is asked before Epic 11 builds on it. Q36 and Q38 (story 1.6), Q42 and Q43 (the pass before the gate of Epic 1), Q44 and Q45 (the demo door's code, before story 2.1), and Q46 (the films' close-ups, before story 2.1) were minor and are settled below.
+These wait for the product owner. Each is asked in the conversation, as options to click, when its epic comes near: Q11 before Epic 6, and Q18, Q20 and Q22 before Epic 12. Q19 needs an answer from HQ. Q32 is answered (A18). Q33 before production gets a home (Epic 12). Q34 is answered (A10 and A11). Q35 is answered (A14). Q37 is from story 1.6, the Claude connector: which assistants may connect. It has a choice made meanwhile, does not block trying the connector in Claude, and is asked before Epic 11 builds on it. Q36 and Q38 (story 1.6), Q42 and Q43 (the pass before the gate of Epic 1), Q44 and Q45 (the demo door's code, before story 2.1), and Q46 (the films' close-ups, before story 2.1) were minor and are settled below. Q47 and Q48 are from story 2.1, sign-in by link, each with a choice made meanwhile: whose email has an invitation before invitations exist, which story 2.3 settles, and where sign-in answers until email is really sent, before Epic 12. Q49 is from the first review of story 2.1: whether the preview offers sign-in by link, and how a link is read there. It is asked before story 2.3.
 
 ### Q11 · NA-47 · 2026-11-19
 **Question:** A budget above "the chapter's limit" needs a second lead. No story sets that limit, and budgets need a currency. What are they?
@@ -57,6 +57,24 @@ These wait for the product owner. Each is asked in the conversation, as options 
 **Why it matters:** With any address allowed, a member could be talked into approving an app that sends their access to another site, and the consent screen would be the only guard. With Claude alone, ChatGPT, Cursor on the web or a tool of a member's own cannot use the connector.
 **Options:** A Claude and the member's own device only / B a list you extend, one named assistant at a time / C any address, with a plain warning on the consent screen.
 **Meanwhile:** A, as decision S22. B is one more line in one function (`mayBeSentAccess`).
+
+### Q47 · NA-19 · 2026-11-22
+**Question:** Story 2.1 speaks of an email that "has an invitation", and invitations arrive with story 2.3. Whose email has one until then?
+**Why it matters:** It decides who gets a link today, which is the demo people, and what story 2.3 has to change.
+**Options:** A an email the directory knows as a person's / B nobody until story 2.3, so that no link could be opened or tested.
+**Meanwhile:** A. It is one lookup in `apps/worker/src/auth/sign-in.ts`; story 2.3 adds "or has an open invitation" there.
+
+### Q48 · NA-19 · 2026-11-22
+**Question:** No provider sends email yet, and nothing limits asking for links. Where does signing in by link answer until both exist, and where are the email's words?
+**Why it matters:** A provider needs an account and a key, which a session does not have. Without a limit anybody could have links sent to an invited address without end.
+**Options:** A the two routes answer where an email is a row of an outbox that a test reads (the address and the link, no words); production is named with the provider, the limiter and the email's words, in Epic 12 / B build a limiter and the words now, for a provider that is not there.
+**Meanwhile:** A, in the local app only since the first review (question Q49): an outbox row is a link that works, so no other environment has one, and on the preview the sign-in screen says that sign-in links are not switched on. Before real email is sent, three things besides the provider, the limiter and the words: a link is opened by a press, or is tied to the browser that asked for it, because today the page sends the token as it loads, which a mail scanner that runs scripts would use up, and which lets somebody sign another person in as themselves with their own link; the link's origin comes from configuration, not from the request that asked; and where links answer is said in two places that must change together, `servedIn` in `apps/worker/src/auth/sign-in.ts` and `__SIGN_IN_LINKS__` in `apps/web/vite.config.ts`.
+
+### Q49 · NA-19, sign-in links on the preview · 2026-11-22
+**Question:** On the preview no email leaves the machine and nobody can read the outbox, so a sign-in link asked for there can never be opened. Should the preview offer sign-in by link, and if so, how do you read the link?
+**Why it matters:** Without a way to read the link, the first criterion of story 2.1 can be watched in its video but not tried on the preview, and the invitations of stories 2.2 and 2.3 arrive the same way. But an outbox that can be read holds working links in plain text, where the architecture says only their hashes are kept; the first review of NA-19 found the preview keeping such links with no way to read them.
+**Options:** A sign-in by link answers in the local app only: on the preview the sign-in screen says that sign-in links are not switched on there, and the demo door stays the way in / B the preview's demo page, behind the door's code, lists the emails the preview would have sent, with their links, so that sign-in and invitations can be tried there; asking for a link on the preview needs the door's code too; demo people only, emptied with each deploy / C real email on the preview, to addresses you name, once there is an email provider (Epic 12).
+**Meanwhile:** A, by the orchestrator, because it keeps no working link anywhere but on a developer's machine. B is one route, one list on the demo page and their tests, about 150 lines; it is worth deciding before story 2.3, whose invitations you would otherwise also only watch.
 
 ## Answered
 
