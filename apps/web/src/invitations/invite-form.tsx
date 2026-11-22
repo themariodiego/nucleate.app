@@ -194,7 +194,8 @@ export function InviteForm({
                     {words.refused[refused]}
                   </span>
                 )}
-                <div className="flex flex-wrap gap-8">
+                {/* Four pixels apart: on the narrowest phone the two then share a line. */}
+                <div className="flex flex-wrap gap-4">
                   <Select
                     label={words.roleFor(email)}
                     options={text.roleName}
