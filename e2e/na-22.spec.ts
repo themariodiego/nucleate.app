@@ -556,6 +556,12 @@ test('A photo added keeps its place, and its two buttons theirs, at 320, 390 and
     });
     await expect(page.getByRole('button', { name: 'Remove photo' })).toBeVisible();
     expect(await placesOf(), `at ${width}`).toEqual(before);
+    // The photo and its first button share a top line; the room kept for Remove photo is below.
+    const [photo, button] = [
+      await photoOf(page, 'Your photo').boundingBox(),
+      await photoButton.boundingBox(),
+    ];
+    expect(photo?.y, `at ${width}`).toBe(button?.y);
     const remove = await page.getByRole('button', { name: 'Remove photo' }).boundingBox();
     expect((remove?.y ?? 0) + (remove?.height ?? 0), `at ${width}`).toBeLessThan(before[1]?.y ?? 0);
   }

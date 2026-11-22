@@ -88,8 +88,9 @@ function PhotoField({
   return (
     <div className="grid grid-cols-1 gap-8">
       {/* The photo and its two buttons, one above the other, keep one place from the first moment:
-          the room of "Remove photo" is kept while there is nothing to remove. */}
-      <div className="flex items-center gap-16">
+          the room of "Remove photo" is kept while there is nothing to remove, below the photo and
+          the first button, which share a top line. */}
+      <div className="flex items-start gap-16">
         <Avatar name={name} src={shown} alt={words.photo} />
         <div className="grid min-w-0 justify-items-start gap-8">
           <Button
