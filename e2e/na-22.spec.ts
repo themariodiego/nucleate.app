@@ -396,7 +396,12 @@ test('AC3: other members see my name, photo, line and skills, and my email if I 
       buffer: chosen,
     });
     await expect(closeUp(photoOf(page, 'Your photo'))).toHaveJSProperty('naturalWidth', 256);
-    // What the server keeps: 256 by 256, turned as the camera said, and nothing of the file.
+    // Once the server has answered the upload, what it keeps: 256 by 256, turned as the camera
+    // said, and nothing of the file.
+    await expect(page.getByRole('button', { name: 'Change photo' })).not.toHaveAttribute(
+      'aria-busy',
+      'true',
+    );
     const kept = await keptPhoto(page, gamma);
     expect(kept.includes(cameraMark)).toBe(false);
     expect(kept.includes('Exif')).toBe(false);
