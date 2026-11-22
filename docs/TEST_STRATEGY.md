@@ -90,7 +90,7 @@ A test never changes the real board. What changes a board is tried on a demo boa
 - **Alpha:** a lead, a coordinator, three members, two teams, a handful of tasks in every state, two playbooks, one upcoming and one past event.
 - **Beta:** the same shape with different names, used to prove isolation.
 
-The two chapters and their five people each exist from story 1.1. The rest of this shape arrives with the story that builds each area: a story that adds a table extends `pnpm seed`.
+The two chapters and their five people each exist from story 1.1. Since story 2.2 each also holds what every chapter starts with, a welcome playbook, the onboarding checklist and three example tasks, under ids that a reset keeps; and a reset touches Alpha and Beta alone, so a chapter that is not demo data is still there after it. The rest of this shape arrives with the story that builds each area: a story that adds a table extends `pnpm seed`.
 
 All names are invented and obviously so. No real person, email or organisation ever appears in seed data, tests, screenshots or videos.
 

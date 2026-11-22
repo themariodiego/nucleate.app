@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from './zod';
 
 /**
  * A chapter's short name is the first word of its addresses, `/<short name>/home`: 2 to 32 small
