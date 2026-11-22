@@ -95,3 +95,29 @@ The inputs are validated in the Worker's route; the chapter's id is made by the 
 - Question Q52, open for the product owner: what an invitation to an email that already has an account does. Story 2.3 builds the safer way meanwhile.
 - Carried: the command's other words untested; the store's id on the directory's row and the screen after an invitation (story 2.3); the nits.
 - Size: about 1,300 handwritten lines on one branch in two passes. The reviewer's judgement: reading the groundwork first worked, and its list of what the second half must not get wrong was held point for point; the cost was that the first pass's fixes arrived inside the second half's diff. It would have been three stories.
+
+## Third look: the fix round only (`d71b5e3..fce198b`, about 140 added and 48 removed in four commits)
+
+**Verdict: approve.** No must-fix.
+
+- **Must-fix 1, words wider than what is shown: fixed.** The command now prints "The invitation is the only way in, and works once, within 14 days", "No email leaves this machine: the invitation is in the local app's outbox" and "You are not a member of <chapter>, and the operator's token opens nothing of it". The route's comment, the threat table's row and the spec's comment say the same and no more. AC3's film has a step of its own, "The boundary: here the outbox is the lead's mailbox", on an evidence page titled "What this machine cannot show": it first shows that the seed token does read the invitation, then says that whoever is at the keyboard could read it and that a real email goes to the lead alone (question Q50). The page is handed the link with its token cut off, so no working link reaches the film. **AC3 is ok** in the reviewer's map: it proves the narrower thing and says so; whether that is enough before real email is the product owner's answer to Q50.
+- **Must-fix 2, the second route that writes to a store before there is a member: fixed.** `docs/ARCHITECTURE.md`, section 4, names it with what bounds it, each bound is in the code (`apps/worker/src/auth/invitation.ts:52-60`), Q51 names it, and the store's comment names all three callers.
+- **The `loadDemo` guard knows a demo store by its own mark** (`chapter-store.ts:112`), worked through by hand: an empty store and a demo store with an invitation and a member a lead added are loaded; a store that is not a demo store is refused with its rows unchanged; the mark is the demo playbook's id, not its title, so a real chapter cannot carry it. The local reset deletes the invitations into the demo chapters and only those; the preview deletes all. Both tested.
+- Opening an invitation again half-way answers 204 and writes the membership, and reaches the invited chapter's store and no other (`operator.test.ts:188`). Both tokens the person holds are tried against the chapter's five routes in the spec. `chapterRefusalSchema` types the route's answer and is parsed in the Worker's test; the command keeps a hand-written check of the same six words, because Node cannot read the shared package's TypeScript whose imports name no extension.
+- No existing test is weaker.
+
+Two phrases were changed after this look, before QA filmed, in one commit and without a return: the film's caption says that neither token opens a route **of the chapter**, with the chapter's address in the page's heading; and the architecture says "every way to a store without the membership check".
+
+### Carried from the third look
+
+- Story 2.3: an invitation into a chapter that is not demo data refuses a demo person's email (or the demo door opens into that chapter, and the demo store's mark is met by a real chapter); question Q52, option A unless answered; the browser lands in the chapter that invited, not the first by name; words for a spent or expired invitation; the store's invitation id on the directory's row; a screen for a signed-in person who is in no chapter, which the local reset can now produce.
+- Story 2.5 and Epic 5: once a lead can remove members and delete playbooks, a demo store can lose both marks, and its reset is then refused for good. Give it a mark no lead can remove.
+- Epics 3 and 5: remove `GET /api/c/:chapter/contents`; a kind for the built-in onboarding steps and a mark on the welcome playbook.
+- Story 2.4: a member's name is their email until then.
+- Any story: the reserved names derived from the Worker's own routes; a lint rule for importing zod; the command's untested words (name, email, demo data, usage, missing token), and its six refusals beside the shared list, which nothing compares; nothing empties the local app of the chapters that tests start; the trace of a failed run holds the operator's token and the outbox's answer.
+
+### The checks on `0faea14`, run by the orchestrator
+
+`pnpm typecheck` exit 0, `pnpm lint` exit 0, `pnpm test` 578 passed, `pnpm e2e` 89 passed in 6.1 minutes, `pnpm check` exit 0 (the shell 98.4 KB of 180 KB). The same five were green on `b9f09c0`, before the three phrases.
+
+**Moved to In QA.**
