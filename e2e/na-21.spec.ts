@@ -558,3 +558,73 @@ test('More than fifty pasted: Send sends fifty and keeps the rest in the field f
     expect(await scrolled()).toBe(before);
   });
 });
+
+// The row that takes a removed row's place stands where the press was, with the keyboard on its
+// button: the second click of a double and a key that is held down must not take it too.
+test('A second press of the same gesture on Cancel or Remove leaves the next row as it was', async ({
+  page,
+}) => {
+  const gamma = await chapterWithItsLead(page);
+  const people = ['anna', 'bo', 'carl', 'dora', 'emil', 'finn'].map(gamma.person);
+  await invited(page, gamma, ...people.map((email): [string, string] => [email, 'member']));
+  await page.goto(`/${gamma.slug}/invitations`);
+  const [waiting, rows] = [
+    pending(page).getByRole('listitem'),
+    toInvite(page).getByRole('listitem'),
+  ];
+  // A key held down: the press, and two repeats of it before it is let go.
+  const hold = async (key: string) => {
+    for (let presses = 0; presses < 3; presses += 1) await page.keyboard.down(key);
+    await page.keyboard.up(key);
+  };
+
+  await test.step('A double click on Cancel cancels one invitation, not two', async () => {
+    await page.getByRole('button', { name: `Cancel the invitation to ${people[0]}` }).dblclick();
+    await expect(page.getByText('Invitation cancelled.')).toBeVisible();
+    await expect(closeUp(waiting.first())).toContainText(people[1] ?? '');
+    await expect(waiting).toHaveCount(5);
+  });
+  await test.step('Enter held down on Cancel cancels one, and a press after it one more', async () => {
+    await page.getByRole('button', { name: `Cancel the invitation to ${people[1]}` }).focus();
+    await hold('Enter');
+    await expect(closeUp(waiting.first())).toContainText(people[2] ?? '');
+    await expect(waiting).toHaveCount(4);
+    // The keyboard is on the next row's Cancel, and a press of its own does work.
+    await page.keyboard.press('Enter');
+    await expect(waiting).toHaveCount(3);
+    await page.reload();
+    await expect(waiting).toHaveText(people.slice(3).map((email) => new RegExp(`^${email}`)));
+  });
+  await test.step('The same for Remove, among the rows not sent yet', async () => {
+    await page
+      .getByLabel('Email addresses')
+      .fill(['gry', 'hans', 'ida', 'jon'].map(gamma.person).join(' '));
+    await page.getByLabel('Email addresses').press('Enter');
+    await page.getByRole('button', { name: `Remove ${gamma.person('gry')}` }).dblclick();
+    await expect(rows).toHaveCount(3);
+    await page.getByRole('button', { name: `Remove ${gamma.person('hans')}` }).focus();
+    await hold('Enter');
+    await expect(closeUp(rows.first())).toContainText(gamma.person('ida'));
+    await expect(rows).toHaveCount(2);
+  });
+});
+
+test.describe('On a touch screen', () => {
+  test.use({ hasTouch: true });
+  test('Two quick taps on Cancel cancel one invitation, not two', async ({ page }) => {
+    const gamma = await chapterWithItsLead(page);
+    const people = ['anna', 'bo', 'carl'].map(gamma.person);
+    await invited(page, gamma, ...people.map((email): [string, string] => [email, 'member']));
+    await page.goto(`/${gamma.slug}/invitations`);
+    const cancel = page.getByRole('button', { name: `Cancel the invitation to ${people[0]}` });
+    await cancel.scrollIntoViewIfNeeded();
+    const { x = 0, y = 0, width = 0, height = 0 } = (await cancel.boundingBox()) ?? {};
+    // The second tap lands where the next row's Cancel has come to stand.
+    await page.touchscreen.tap(x + width / 2, y + height / 2);
+    await page.touchscreen.tap(x + width / 2, y + height / 2);
+    await expect(page.getByText('Invitation cancelled.')).toBeVisible();
+    await expect(pending(page).getByRole('listitem')).toHaveText(
+      people.slice(1).map((email) => new RegExp(`^${email}`)),
+    );
+  });
+});

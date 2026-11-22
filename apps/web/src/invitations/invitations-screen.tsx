@@ -7,7 +7,7 @@ import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { Centred } from '../ui/centred';
 import { EmptyState } from '../ui/empty-state';
-import { keyboardToNeighbourOf } from '../ui/keyboard';
+import { keyboardToNeighbourOf, oncePerGesture } from '../ui/keyboard';
 import { Logo } from '../ui/logo';
 import { useToast } from '../ui/toast';
 import { InviteForm } from './invite-form';
@@ -81,9 +81,7 @@ function Row({
           variant="quiet"
           dense
           aria-label={words.cancelFor(email)}
-          onClick={(event) => {
-            onCancel(event.currentTarget);
-          }}
+          {...oncePerGesture(onCancel)}
         >
           {words.cancel}
         </Button>

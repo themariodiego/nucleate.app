@@ -17,7 +17,7 @@ import { api } from '../api';
 import { text } from '../text';
 import { Button } from '../ui/button';
 import { Field } from '../ui/field';
-import { giveKeyboardTo, keyboardToNeighbourOf } from '../ui/keyboard';
+import { giveKeyboardTo, keyboardToNeighbourOf, oncePerGesture } from '../ui/keyboard';
 import { Select } from '../ui/select';
 import { useToast } from '../ui/toast';
 
@@ -209,9 +209,9 @@ export function InviteForm({
                     variant="quiet"
                     dense
                     aria-label={words.removeNamed(email)}
-                    onClick={(event) => {
-                      remove(email, event.currentTarget);
-                    }}
+                    {...oncePerGesture((pressed) => {
+                      remove(email, pressed);
+                    })}
                     {...reason}
                   >
                     {words.remove}
