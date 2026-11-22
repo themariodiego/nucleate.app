@@ -2038,13 +2038,26 @@
       "story": "2.2",
       "title": "Start a chapter workspace",
       "parent": "NA-2",
-      "status": "New",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-22-start-a-chapter-workspace",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-11-22T07:10",
+      "updates": 2,
+      "comments": [
+        {
+          "at": "2026-11-22T07:10",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-11-22T07:10",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from d245670."
+        }
+      ]
     },
     {
       "key": "NA-21",
