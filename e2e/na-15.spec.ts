@@ -24,7 +24,7 @@ import { closeUpOn, Film, inFrame, type Box } from './support/film';
 import { inner, runTests } from './support/inner-run';
 import { drawingCarriedBy, inkOf, intrudersWithin, misfits } from './support/measure';
 import { smoke } from './support/smoke';
-import { blackBlockOf, captionLettersOf, frameOf, probe, scenesOf } from './support/video';
+import { blackBlockOf, captionLettersOf, frameOf, lightOf, probe, scenesOf } from './support/video';
 
 const repository = join(import.meta.dirname, '..');
 
@@ -845,6 +845,8 @@ test(logotypeInCloseUp, inner, async ({ page }) => {
     await expect(closeUp(page.getByRole('heading', { name: 'Sign in to your' }))).toBeVisible();
     await expect(closeUp(page.getByText('Sign-in links are not switched on'))).toBeVisible();
   });
+  // The step that cuts the logotype is not the last: no later rest finds it, close up, for it.
+  await test.step('The whole screen again', () => expect(page.getByLabel('Email')).toBeEditable());
 });
 
 test('A recording shows the whole screen and then moves in on what a step names, until its words can be read on a phone, and a fast run films nothing', async ({
@@ -888,8 +890,9 @@ test('A recording shows the whole screen and then moves in on what a step names,
   await test.step('Read from the video: the button where it was, then 8 to 3 as large, whole and not stretched, then where it was', async () => {
     const whole = await blackBlockOf(video, first.from + 1);
     const near = await blackBlockOf(video, close);
-    // The step that names the button begins on the whole screen, so that a viewer sees where it is.
-    for (const at of [start, third.from + third.seconds - 0.5]) {
+    // The step that names the button begins on the whole screen, so that a viewer sees where it
+    // is, and so does the step after it: the film is back within a second of that step's caption.
+    for (const at of [start, third.from + 0.75]) {
       const { width } = await blackBlockOf(video, at);
       expect(
         width / whole.width,
@@ -900,6 +903,15 @@ test('A recording shows the whole screen and then moves in on what a step names,
     expect(near.height / whole.height, 'Times as high in the close-up').toBeCloseTo(8 / 3, 1);
     expect(near.left, 'Pixels of the frame left of the button').toBeGreaterThan(0);
     expect(near.right, 'The right end of the button').toBeLessThan(frame.width - 1);
+    // The film moves in and out, it does not jump, and it rests when it has arrived. The black
+    // button makes a frame darker the closer the film is: 0 on the whole screen, 1 close up.
+    const light = (await lightOf(video)).slice(Math.round(first.from * 25));
+    const [far, dark] = [light[25] ?? 0, light[Math.round((close - first.from) * 25)] ?? 0];
+    const way = light.map((grey) => (far - grey) / (far - dark));
+    const between = way.filter((along) => along > 0.2 && along < 0.8).length;
+    expect(between, 'Frames on the way in and on the way out').toBeGreaterThanOrEqual(6);
+    const arrived = way.filter((along) => along > 0.9).length / 25;
+    expect(arrived, 'Seconds on the close-up once the film is there').toBeGreaterThanOrEqual(2);
     // The button's words are set in 17 pixels. Shown 390 pixels wide, a line of them is 11 pixels
     // or more from the top of an l to the foot of a g in the close-up, and 4 on the whole screen.
     const onPhone = (letters: number) => (letters * 390) / frame.width;

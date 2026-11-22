@@ -169,3 +169,14 @@ export async function blackBlockOf(file: string, at: number) {
   }
   return { ...block, width: block.right - block.left + 1 };
 }
+
+/**
+ * How light each frame of a recording is under its caption, from 0 for black to 255 for white: one
+ * number for each of its 25 frames a second. A film that moves in on something dark gets darker
+ * frame by frame, and stays so while it rests there.
+ */
+export async function lightOf(file: string): Promise<number[]> {
+  const below = 'crop=iw:ih-180:0:180,scale=1:1:flags=area,format=gray';
+  const read = ['-v', 'error', '-i', file, '-vf', below, '-f', 'rawvideo', '-'];
+  return Array.from((await exec('ffmpeg', read, { encoding: 'buffer' })).stdout);
+}
