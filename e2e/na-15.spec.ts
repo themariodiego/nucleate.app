@@ -776,79 +776,43 @@ test('A caption is as tall in the video of a narrow window as of a wide one, tal
 
 // Close-ups (answer A19, decision S25): from Epic 2 on a step names what it is about, and its film
 // moves in on that.
-test('A close-up holds all that a step is about, in the frame’s own proportions and no closer than 8 to 3, and is the whole frame when it can be no less', () => {
-  const box = (left: number, top: number, right: number, bottom: number) => ({
-    left,
-    top,
-    right,
-    bottom,
-  });
+test('A close-up holds all that a step is about, clear of the caption, in the frame’s own proportions and no closer than 8 to 3, and is the whole frame when it can be no less', () => {
+  type Edges = [left: number, top: number, right: number, bottom: number];
   const across = (part?: Box) => (part ? part.right - part.left : 0);
   const down = (part?: Box) => (part ? part.bottom - part.top : 0);
   // The strip of a caption: one line along the top, two lines, and one line along the bottom.
-  const [one, two, under] = [
-    { top: 0, bottom: 72 },
-    { top: 0, bottom: 121 },
-    { top: 648, bottom: 720 },
+  const rows = (top: number, bottom: number) => ({ top, bottom });
+  const [one, two, under] = [rows(0, 72), rows(0, 121), rows(648, 720)] as const;
+  const corner: Edges = [8, 8, 108, 28];
+  const card: Edges = [420, 190, 860, 420];
+  type Shot = [of: string, parts: Edges[], width: number, strip?: typeof one, onPhone?: boolean];
+  // In a window as large as the frame, 480 by 270 pixels fill the frame: type of 15 is 40 there. A
+  // phone-sized window is 333 pixels of the frame wide, and its close-up holds all of them.
+  const shots: Shot[] = [
+    ['a button', [[452, 462, 828, 514]], 480],
+    ['a link in a corner, with the caption along the bottom', [corner], 480, under],
+    ['a card', [card], 544],
+    ['the card under a caption of two lines', [card], 576, two],
+    ['two things far apart', [corner, [1100, 650, 1272, 712]], frame.width],
+    ['a thing scrolled out of the window', [[452, 900, 828, 952]], frame.width],
+    ['nothing', [], frame.width],
+    ['a row of a phone-sized window', [[0, 400, 390, 452]], 416, one, true],
   ];
-  const far = [box(8, 8, 108, 28), box(1100, 650, 1272, 712)];
-  const phoneSized = phone.viewport;
-  const shots = [
-    // In a window as large as the frame, 480 by 270 pixels fill the frame: type of 15 is 40 there.
-    { of: 'a button', window: frame, parts: [box(452, 462, 828, 514)], strip: one, width: 480 },
-    {
-      of: 'a link in a corner',
-      window: frame,
-      parts: [box(8, 8, 108, 28)],
-      strip: under,
-      width: 480,
-    },
-    { of: 'a card', window: frame, parts: [box(420, 190, 860, 420)], strip: one, width: 544 },
-    {
-      of: 'the card under two lines',
-      window: frame,
-      parts: [box(420, 190, 860, 420)],
-      strip: two,
-      width: 576,
-    },
-    { of: 'two things far apart', window: frame, parts: far, strip: one, width: frame.width },
-    {
-      of: 'a thing scrolled away',
-      window: frame,
-      parts: [box(452, 900, 828, 952)],
-      strip: one,
-      width: frame.width,
-    },
-    { of: 'nothing', window: frame, parts: [], strip: one, width: frame.width },
-    // A phone-sized window is 333 pixels of the frame wide, and its close-up holds all of them.
-    {
-      of: 'a phone-sized window',
-      window: phoneSized,
-      parts: [box(0, 400, 390, 452)],
-      strip: one,
-      width: 416,
-    },
-  ];
-  for (const { of, window, parts, strip, width } of shots) {
+  for (const [of, edges, width, strip = one, onPhone] of shots) {
+    const window = onPhone ? phone.viewport : frame;
+    const parts = edges.map(([left, top, right, bottom]) => ({ left, top, right, bottom }));
     const shot = closeUpOn(window, parts, strip);
-    expect(across(shot), `Pixels of the frame across, for ${of}`).toBe(width);
-    expect(across(shot) / down(shot), `Its proportions, for ${of}`).toBe(
-      frame.width / frame.height,
-    );
-    expect(
-      shot.left >= 0 && shot.top >= 0 && shot.right <= frame.width,
-      `In the frame: ${of}`,
-    ).toBe(true);
-    if (width === frame.width) continue;
-    // Nothing of a part is cut or under the caption: in the close-up all of it is there, larger by
-    // as much as the frame is, and clear of the strip.
-    for (const part of parts) {
+    expect(across(shot), `Pixels of the frame across: ${of}`).toBe(width);
+    expect(across(shot) / down(shot), `Proportions: ${of}`).toBe(frame.width / frame.height);
+    expect(inFrame(frame, shot), `In the frame: ${of}`).toEqual(shot);
+    // Nothing of a part is cut or under the caption: in the close-up all of it is there, larger
+    // by as much as the frame is, and clear of the strip.
+    for (const part of width < frame.width ? parts : []) {
       const [before, after] = [inFrame(window, part), inFrame(window, part, shot)];
-      expect(across(after), `Across, ${of}`).toBeCloseTo((across(before) * frame.width) / width);
-      expect(down(after), `Down, ${of}`).toBeCloseTo((down(before) * frame.width) / width);
-      expect(after && !(after.top < strip.bottom && after.bottom > strip.top), `Clear: ${of}`).toBe(
-        true,
-      );
+      expect(across(after), `Across: ${of}`).toBeCloseTo((across(before) * frame.width) / width);
+      expect(down(after), `Down: ${of}`).toBeCloseTo((down(before) * frame.width) / width);
+      const hidden = after && after.top < strip.bottom && after.bottom > strip.top;
+      expect(hidden, `Under the caption: ${of}`).toBe(false);
     }
   }
 });

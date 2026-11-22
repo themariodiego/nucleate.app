@@ -277,10 +277,8 @@ export class Film {
   }
 
   /** Whether the film looks at this part of the frame now. */
-  looksAt(look: Box): boolean {
-    return (['left', 'top', 'right', 'bottom'] as const).every(
-      (side) => look[side] === this.look[side],
-    );
+  looksAt({ left, top, right }: Box): boolean {
+    return left === this.look.left && top === this.look.top && right === this.look.right;
   }
 
   /** From now on the film looks at this part of the frame: a close-up, or the whole of it again. */
