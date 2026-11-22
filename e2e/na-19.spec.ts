@@ -27,10 +27,11 @@ async function askForALink(page: Page, email: string) {
   await page.getByLabel('Email').fill(email);
   await sendButton(page).click();
   await expect(closeUp(page.getByText(neutral(email)))).toBeVisible();
+  // Not counted: a link that is written takes those older than fifteen minutes out of the outbox.
+  const fresh = async () => (await linksTo(page, email)).filter((link) => !before.includes(link));
   return async () => {
-    await expect.poll(async () => (await linksTo(page, email)).length).toBe(before.length + 1);
-    const [newest = ''] = await linksTo(page, email);
-    return newest;
+    await expect.poll(fresh).toHaveLength(1);
+    return (await fresh())[0] ?? '';
   };
 }
 
