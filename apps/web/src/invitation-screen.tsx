@@ -38,9 +38,9 @@ async function open(token: string) {
 /**
  * Where an invitation's link leads: `/invitation#<token>`, the token in the part of an address a
  * browser sends to no server, as a sign-in link's is (sign-in-link-screen.tsx), and taken out of
- * the address bar once the server has answered. Somebody who is in no other chapter is signed in
- * and taken to the chapter that invited them. Somebody who is has become a member, and is asked
- * to sign in the usual way. An invitation that no longer works says so, in words of its own.
+ * the address bar once the server has answered. Somebody the directory did not know until then
+ * is signed in and taken to the chapter that invited them. Somebody it knew has become a member,
+ * and is asked to sign in the usual way (question Q52). An invitation that no longer works says so, in words of its own.
  */
 export function InvitationScreen() {
   const [token] = useState(() => location.hash.slice(1));

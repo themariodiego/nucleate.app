@@ -31,7 +31,7 @@ export const text = {
     worksOnce:
       'An invitation works once, within 14 days. Ask a lead of your chapter to send a new one.',
     toSignIn: 'Go to sign in',
-    // Somebody who is in another chapter already: a member now, and not signed in by the invitation.
+    // Somebody the directory knew already: a member now, and not signed in by the invitation.
     joined: (chapter: string) => `You are now a member of ${chapter}`,
     signInToOpen: (chapter: string) =>
       `You already have an account, so the invitation did not sign you in. Sign in with your email to open ${chapter}.`,
