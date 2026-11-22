@@ -1090,9 +1090,14 @@ test(onBlocks, inner, async ({ page }, testInfo) => {
   // What each rest waits, in milliseconds and in order: the film's own pace, as the test saw it.
   const waits: number[] = [];
   const wait = page.waitForTimeout.bind(page);
-  page.waitForTimeout = (time) => {
-    waits.push(time);
-    return wait(time);
+  const time = testInfo.timeout;
+  page.waitForTimeout = (waited) => {
+    // Before its first wait a rest has added all it may take to the time the test has.
+    if (waits.push(waited) === 1) {
+      const ahead = `${testInfo.timeout - time}`;
+      testInfo.annotations.push({ type: 'time ahead', description: ahead });
+    }
+    return wait(waited);
   };
   const seen = page.locator('#seen');
   const moveTo = (left: number) =>
@@ -1115,7 +1120,11 @@ test(onBlocks, inner, async ({ page }, testInfo) => {
     expect(closeUp(page.locator('#inner'))).toBeAttached());
   await test.step('A block that is gone', () =>
     expect(closeUp(page.locator('#gone'))).toBeHidden());
-  await test.step('A block too large', () => expect(closeUp(page.locator('#large'))).toBeVisible());
+  await test.step('A block too large', async () => {
+    await expect(closeUp(page.locator('#large'))).toBeVisible();
+    // A second rest in the step: the run is told once.
+    await captionBriefly(page, 'Still too large.');
+  });
   await test.step('The block at the top', async () => {
     await expect(closeUp(page.locator('#top'))).toBeVisible();
     await captionBriefly(page, 'Captioned below.', 'bottom');
@@ -1155,12 +1164,16 @@ test('A film moves in from the whole screen in a second and 0.4, follows what mo
         '1200', // moved a little: the film stays where it is
         '400 1200', // moved far: the film goes after it
         '400 1200', // after the step: the film leaves, since what a step named ends with it
-        '2000 2000 2000 2000 2000', // hidden, see-through, scrolled away, gone, too large: no close-up, no extra time
+        '2000 2000 2000 2000 1200', // hidden, see-through, scrolled away, gone, too large: no close-up, no extra time
         '1000 400 1200', // at the top, captioned along the bottom: a close-up
         '2000 1000 400 2000', // the step inside names nothing; the step around it has its close-up
       ].join(' '),
     ]);
     await show(page, 'Milliseconds each rest waited, in order', noted('waits').join(''));
+  });
+
+  await test.step('The first rest had its second, its 0.4 seconds and its own time added to the test’s before it began', () => {
+    expect(noted('time ahead'), 'Milliseconds added before the first wait').toEqual(['2600']);
   });
 
   await test.step('The run says which steps stayed on the whole screen, and why', async () => {
@@ -1190,36 +1203,37 @@ test('A film moves in from the whole screen in a second and 0.4, follows what mo
 // The three tests under this are filmed by the one after them, and by no other run (`inner`). In
 // a fast run the trace takes pictures too, at a size of its own, and every picture a film is
 // handed is small. The last two are recorded with such a trace, one with a step and one with none.
-const smallPicture = 'A film handed a small picture among its own';
+const smallPicture = 'A film handed a small picture among its own, and a film handed no other';
 test(smallPicture, inner, async ({ browser }, testInfo) => {
   const context = await browser.newContext({ viewport: frame });
-  const page = await context.newPage();
-  await page.setContent('<h1>A page that stands still</h1>');
-  // What the browser now and then hands over while a screenshot of a part of the page is taken:
-  // the whole window, drawn to fit inside that part. Seen outside the suite, with the machine
-  // busy: 50 by 28 pixels of a window 1280 by 720, during a screenshot of 50 by 50 of it.
-  const part = { x: 0, y: 0, width: 50, height: 28 };
-  const small = await page.screenshot({ type: 'jpeg', clip: part });
-  const start = page.screencast.start.bind(page.screencast);
-  page.screencast.start = (options = {}) =>
-    start({
-      ...options,
-      onFrame: async (picture) => {
-        await options.onFrame?.(picture);
-        await options.onFrame?.({ ...picture, data: small, timestamp: picture.timestamp + 0.5 });
-      },
-    });
-  const film = await Film.start(page, testInfo.outputPath('film'));
-  await page.screenshot(); // makes the browser draw the page again, as a rest does
-  const video = await film.cut(
-    { story: 'NA-15', criterion: smallPicture },
-    testInfo.outputPath('cut'),
-  );
-  expect(video, 'The video of the film').toBeDefined();
-  expect(film.showing?.equals(small), 'It shows the small picture').toBe(false);
-  expect(film.leftOut, 'What it says of the pictures it left out').toMatch(
-    /^The browser handed this film [1-9]\d* pictures smaller than the window they show, which a film leaves out, and [1-9]/,
-  );
+  const said = /^The browser handed this film [1-9]\d* pictures smaller than the window they show/;
+  for (const [at, only] of [false, true].entries()) {
+    const page = await context.newPage();
+    await page.setContent('<h1>A page that stands still</h1>');
+    // What the browser now and then hands over while a screenshot of a part of the page is taken:
+    // the whole window, drawn to fit inside that part. Seen outside the suite, with the machine
+    // busy: 50 by 28 pixels of a window 1280 by 720, during a screenshot of 50 by 50 of it.
+    const part = { x: 0, y: 0, width: 50, height: 28 };
+    const small = await page.screenshot({ type: 'jpeg', clip: part });
+    const start = page.screencast.start.bind(page.screencast);
+    page.screencast.start = (options = {}) =>
+      start({
+        ...options,
+        onFrame: async (picture) => {
+          if (!only) await options.onFrame?.(picture);
+          await options.onFrame?.({ ...picture, data: small, timestamp: picture.timestamp + 0.5 });
+        },
+      });
+    const film = await Film.start(page, testInfo.outputPath(`film-${at}`));
+    await page.screenshot(); // makes the browser draw the page again, as a rest does
+    const card = { story: 'NA-15', criterion: smallPicture };
+    const cut = film.cut(card, testInfo.outputPath(`cut-${at}`));
+    // A film that never came to a rest says at its cut why it has no picture.
+    if (only) await expect(cut, 'The cut of the film handed no other').rejects.toThrow(said);
+    else expect(await cut, 'The video of the film that had pictures of its own').toBeDefined();
+    expect(film.showing?.equals(small), 'It shows the small picture').not.toBe(true);
+    expect(film.leftOut, 'What it says of the pictures it left out').toMatch(said);
+  }
   await context.close();
 });
 const smallWithStep = 'A recording whose trace takes screenshots, with a step';

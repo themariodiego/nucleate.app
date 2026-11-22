@@ -111,16 +111,16 @@ async function lookFor(page: Page, film: Film): Promise<Box> {
     from: film.look,
   });
   if (typeof look !== 'string') return look;
-  const other = strip.top > 0 ? 'top' : 'bottom';
-  expect(
-    look,
-    `What “${about.step}” named stands at the edge of the window where its caption lies, and no ` +
-      `close-up shows it clear of the caption. Say the caption along the other edge as the ` +
-      `step's last act, with caption(page, words, '${other}'), or name something that stands ` +
-      'further from that edge, or, where the caption takes more than one line, say it in fewer ' +
-      'words. The close-up',
-  ).not.toBe('covered');
-  const why = `“${about.step}” stayed on the whole screen: ${noCloseUp[look as keyof typeof noCloseUp]}.`;
+  if (look === 'covered') {
+    throw new Error(
+      `What “${about.step}” named stands at the edge of the window where its caption lies, and no ` +
+        'close-up shows it clear of the caption. Say the caption along the other edge as the ' +
+        `step's last act, with caption(page, words, '${strip.top > 0 ? 'top' : 'bottom'}'), or ` +
+        'name something that stands further from that edge, or, where the caption takes more ' +
+        'than one line, say it in fewer words.',
+    );
+  }
+  const why = `“${about.step}” stayed on the whole screen: ${noCloseUp[look]}.`;
   if (about.told !== why) {
     about.told = why;
     base.info().annotations.push({ type: 'no close-up', description: why });
