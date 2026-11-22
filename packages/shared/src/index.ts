@@ -9,6 +9,7 @@ export {
   refusalOf,
   type ChapterContents,
   type ChapterRefusal,
+  type NewChapter,
 } from './chapter';
 export { doorCodeSymbols, isDoorCode } from './door-code';
 export { apiHeaders, fileHeaders, forbidsChange, notIndexed, pageHeaders } from './headers';

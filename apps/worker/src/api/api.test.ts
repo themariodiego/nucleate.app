@@ -151,9 +151,12 @@ it('ends the session on sign-out, so that a copy of the cookie is worth nothing'
 
 it('takes nothing that changes something from anywhere but a page of the app itself, on any route', async () => {
   const { headers } = await signIn('alpha.lead');
-  // Every route of the app's API that is not asked with GET, as the Worker itself lists them.
+  // Every route of the app's API that is not asked with GET, as the Worker itself lists them. Two
+  // groups say for themselves who may ask: the demo routes, and the operator's, which takes a
+  // command's token and refuses every page (demo/demo.test.ts, operator/operator.test.ts).
+  const itsOwn = /^\/api\/(demo|operator)\//;
   const changing = worker.routes
-    .filter(({ method, path }) => !['GET', 'ALL'].includes(method) && !path.startsWith('/api/demo'))
+    .filter(({ method, path }) => !['GET', 'ALL'].includes(method) && !itsOwn.test(path))
     .map(({ method, path }) => ({ method, path: path.replace(':chapter', 'alpha') }));
   expect(changing.map(({ method, path }) => `${method} ${path}`)).toEqual(
     expect.arrayContaining(['DELETE /api/session', 'POST /api/sign-in/links']),

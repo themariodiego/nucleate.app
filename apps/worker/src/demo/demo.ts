@@ -8,8 +8,7 @@ import {
 } from '@nucleate/shared';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
-import { bearerAuth } from 'hono/bearer-auth';
-import { createMiddleware } from 'hono/factory';
+import { holderOf } from '../auth/machine-token';
 import { fromOwnPage } from '../auth/own-page';
 import { startSession } from '../auth/session';
 import { chapterStore } from '../chapter/chapter-store';
@@ -109,15 +108,7 @@ interface Demo {
   Bindings: Env;
 }
 
-/** A seed token is 32 random bytes as 64 hex digits. Nothing limits guesses, so nothing shorter than half of that opens anything. */
-const shortestSeedToken = 32;
-
-/** Lets through the holder of the seed token alone: 401 without it, and 404 where no real token is set. */
-const withSeedToken = createMiddleware<Demo>(async (c, next) => {
-  const token = c.env.SEED_TOKEN;
-  if (!token || token.length < shortestSeedToken) return c.notFound();
-  return bearerAuth<Demo>({ token })(c, next);
-});
+const withSeedToken = holderOf('SEED_TOKEN');
 
 /**
  * The one exception to "each chapter on its own" (docs/ARCHITECTURE.md, section 4; question Q26):
