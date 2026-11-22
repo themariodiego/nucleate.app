@@ -1,6 +1,16 @@
 import { z } from 'zod';
 
+import { chapterSlugSchema } from './chapter';
+
 export { isAppName, longestAppName, plainPunctuation } from './app-name';
+export {
+  chapterContentsSchema,
+  chapterRefusalSchema,
+  newChapterSchema,
+  refusalOf,
+  type ChapterContents,
+  type ChapterRefusal,
+} from './chapter';
 export { doorCodeSymbols, isDoorCode } from './door-code';
 export { apiHeaders, fileHeaders, forbidsChange, notIndexed, pageHeaders } from './headers';
 
@@ -11,7 +21,7 @@ z.config({ jitless: true });
 /** The roles a person can hold in a chapter. */
 export const roles = ['lead', 'coordinator', 'member'] as const;
 
-const chapterSchema = z.object({ slug: z.string(), name: z.string() });
+const chapterSchema = z.object({ slug: chapterSlugSchema, name: z.string() });
 
 /** The chapters in the directory, as the demo chapters route answers. Nothing from any chapter's store. */
 export const chapterListSchema = z.array(chapterSchema);
