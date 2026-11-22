@@ -152,7 +152,8 @@ export const text = {
     members: (chapter: string) => `The members of ${chapter}`,
     saveFirst: 'Save and continue',
     save: 'Save changes',
-    asOthersSee: 'See your profile as others do',
+    // A pill does not break: the words fit the narrowest phone.
+    asOthersSee: 'See how others see you',
     // Toasts: one line, about thirty letters on the narrowest phone.
     saved: 'Profile saved.',
     notSaved: 'Not saved. Try again.',

@@ -1,9 +1,10 @@
 import { randomBytes } from 'node:crypto';
 import { meSchema, outboxSchema, photoLimits, type Profile } from '@nucleate/shared';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import { closeUp, test } from './support/evidence';
+import { misfits } from './support/measure';
 
 // Each test starts a chapter of its own, as `pnpm chapter:create` does, so that the people it names
 // and the choices it makes are nobody else's: a demo person's profile is shared by every spec. A
@@ -366,7 +367,7 @@ test('AC3: other members see my name, photo, line and skills, and my email if I 
     await expect(closeUp(field(page, 'Who sees your email'))).toHaveValue('only-me');
   });
   const herPage = await test.step('She opens her profile as others see it', async () => {
-    await page.getByRole('button', { name: 'See your profile as others do' }).click();
+    await page.getByRole('button', { name: 'See how others see you' }).click();
     await expect(page).toHaveURL(new RegExp(`/${gamma.slug}/people/[0-9a-f-]{36}$`));
     await expect(closeUp(page.getByRole('heading', { level: 1 }))).toHaveText('Gudrun Example');
     return page.url();
@@ -415,4 +416,29 @@ test('AC3: other members see my name, photo, line and skills, and my email if I 
     ).toBeVisible();
     await expect(page.getByText('Gudrun Example')).toHaveCount(0);
   });
+});
+
+/** Whatever of `inside` stands outside `around`, sideways: nothing when it is held in. */
+async function sidewaysOut(around: Locator, inside: Locator) {
+  const [outer, inner] = [await around.boundingBox(), await inside.boundingBox()];
+  const [left, right] = [(outer?.x ?? 0) - (inner?.x ?? 0), (inner?.x ?? 0) + (inner?.width ?? 0)];
+  return Math.max(0, left, right - (outer?.x ?? 0) - (outer?.width ?? 0));
+}
+
+test('Your profile at 320, 390 and 1440 wide: every button inside the form', async ({ page }) => {
+  const gamma = await chapterWithItsLead(page);
+  await named(page, gamma, profileOf('Gudrun Example'));
+  await page.goto(`/${gamma.slug}/profile`);
+  const form = page.getByRole('form', { name: 'Your profile' });
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [1440, 900],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    for (const button of await form.getByRole('button').all()) {
+      expect(await sidewaysOut(form, button), `${await button.innerText()} at ${width}`).toBe(0);
+    }
+    expect(await misfits(page), `at ${width}`).toEqual([]);
+  }
 });

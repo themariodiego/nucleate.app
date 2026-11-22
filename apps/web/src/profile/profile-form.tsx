@@ -307,7 +307,7 @@ export function ProfileForm({
           />
         </>
       )}
-      <div className="grid gap-12">
+      <div className="grid grid-cols-1 gap-12">
         <Button type="submit" loading={saving}>
           {first ? words.saveFirst : words.save}
         </Button>
