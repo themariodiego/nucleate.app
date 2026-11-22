@@ -154,3 +154,17 @@ To do for the builder, five items and nothing else:
 4. The avatar aligned to the top of its column.
 5. "No answer. This is what is saved."
 Carried: the typing overwrite during a save; the widest 60 letters on the consent screen; the time zones' labels; the nits.
+
+## Fourth look: the second return (`515a961..20bf260`, 106 added and 23 removed)
+
+**Code review: approve,** no must-fix and no should-fix. The consent screen's column is a single shrinking column, in the screen and in its waiting state; its new test at 320 by 568 covers a one-word name of 59 letters and a 62-letter address before a name, each for Claude and for an app on this device, holds no sideways scroll and both answers whole inside the window, and fails without the fix; `e2e/na-18.spec.ts` is unchanged. The kept-photo wait waits for the upload's answer, not a timeout. The photo is read again without `imageOrientation` only after the first read is rejected, once, and a file nothing can read still ends as "not a photo"; three unit tests stand in for `createImageBitmap`. Adding `apps/web/src/**/*.test.ts` to the node test project runs nothing else differently: `photo.test.ts` is the only such file. The avatar shares a top line with "Add a photo", held at three widths. No assertion is weaker.
+
+**Design review, last look: approve.** With a one-word name of 59 letters the consent screen is exactly as wide as the window at every size, the name breaks inside the card, and both answers are inside the window at 320 by 568; with a short name and a three-word 60-letter name it looks as before. The photo row keeps one place, 140 pixels high, through every state at every size. The toast "No answer. This is what is saved." fits whole at 320.
+
+Carried: on the consent screen at 320 by 568, an email address of more than about 75 letters, for somebody who has not said their name yet, puts "Don't allow" 24 pixels below the window, though it breaks inside the card and nothing scrolls sideways (question Q55). The retry of a photo's read follows any rejection, not only a refused option (catching `TypeError` only would be exact); the node test project would take a later web test that needs the browser; `e2e/na-20.spec.ts`' list of a chapter's routes still leaves out story 2.3's four invitation routes.
+
+### The checks on `48b3cf0` (code head `20bf260`), run by the orchestrator
+
+`pnpm typecheck` exit 0, `pnpm lint` exit 0, `pnpm test` 612 passed, `pnpm e2e` 114 passed in 7.1 minutes, `pnpm check` exit 0 (the shell 104.2 KB of 180 KB), and the story's spec once more alone, 9 passed.
+
+**Moved to In QA.**

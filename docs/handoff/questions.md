@@ -106,6 +106,12 @@ These wait for the product owner. Each is asked in the conversation, as options 
 **Options:** A as built: the members of the chapter see it beside the line, under "Studies or works on"; nobody outside the chapter sees anything / B only the member, and leads once tasks are matched to people (Epic 3).
 **Meanwhile:** A, because the story's reason is "so that others can find me", and what somebody studies is how a volunteer team finds its biochemist. The email stays the one part that is hidden until its owner chooses.
 
+### Q55 · NA-22, the consent screen for somebody with no name yet · 2026-11-22
+**Question:** Somebody who has joined a chapter by invitation and not yet said their name is named by their email address on the consent screen, where an app such as Claude asks for access. The screen promises both answers in the window down to 320 by 568 for the longest name a profile takes, 60 letters, but an address has no such limit: from about 75 letters, "Don't allow" lies below the window on the smallest phone and has to be scrolled to. Should the consent screen also wait for the name step?
+**Why it matters:** The consent screen is where a member decides what an app may see. Both answers in view is the rule that keeps "Don't allow" as easy as "Allow access". An address that long is rare, and a member with no name yet who connects an app before opening their chapter is rarer.
+**Options:** A the name step comes before the consent screen too, as it does before every chapter screen, so the screen always names a person by a name of at most 60 letters / B accept it in `docs/DESIGN.md`: for an address longer than about 75 letters, the second answer may need a scroll on the smallest window.
+**Meanwhile:** B, by the orchestrator, because it is rare and nothing is hidden: the address breaks inside the card, nothing scrolls sideways, and "Don't allow" is reached by a short scroll. A is about 30 lines and a test, and belongs with the next change to the consent screen.
+
 ## Answered
 
 ### A1 · Phase 0 · 2026-11-19

@@ -2403,12 +2403,12 @@
       "story": "2.4",
       "title": "Set up my profile",
       "parent": "NA-2",
-      "status": "In Review",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-24-set-up-my-profile",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-22T17:28",
-      "updates": 11,
+      "updated": "2026-11-22T17:41",
+      "updates": 13,
       "comments": [
         {
           "at": "2026-11-22T14:40",
@@ -2475,6 +2475,18 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-22T17:41",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA."
+        },
+        {
+          "at": "2026-11-22T17:41",
+          "author": "Claude",
+          "role": "AI Review",
+          "body": "**Approved after two returns.** Code review in four looks and a design review in three; the last look of each found no must-fix. The five checks are green on `48b3cf0` (612 unit tests, 114 end-to-end, `pnpm check`) and the story's spec once more alone. The whole review is `docs/reviews/na-22-review.md`.\n\nCarried, by story: to story 2.5, a test that a photo goes with its member, the member page's placeholder jump, skills as tags, the avatar in a list; to story 2.7, the rail's avatar as the way to the profile; question Q55 (the consent screen for somebody with no name yet and a very long address); and the earlier looks' lists."
         }
       ]
     },
