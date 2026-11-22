@@ -136,3 +136,36 @@ export async function captionLettersOf(
   }
   return { lines: lines.length, height: Math.max(0, ...lines) };
 }
+
+/**
+ * The one large black thing in a frame, `at` seconds in, that is not a caption strip: a primary
+ * button of the app. Where it starts and ends across the frame, how many rows it takes, and how
+ * many of those have its white letters in them: a line of them from the top of an `l` to the foot
+ * of a `g`. A strip reaches the left edge of the frame, and black letters or a logotype take a
+ * small share of a row, so neither is counted.
+ */
+export async function blackBlockOf(file: string, at: number) {
+  const { width, height } = await probe(file);
+  const { stdout } = await exec(
+    'ffmpeg',
+    [
+      ...['-v', 'error', '-ss', String(at), '-i', file, '-frames:v', '1'],
+      ...['-vf', 'format=gray', '-f', 'rawvideo', '-'],
+    ],
+    { encoding: 'buffer', maxBuffer: 16 * 1024 * 1024 },
+  );
+  const block = { left: width, right: 0, height: 0, letters: 0 };
+  for (let row = 0; row < height; row += 1) {
+    const pixels = stdout.subarray(row * width, (row + 1) * width);
+    const [first, last] = [
+      pixels.findIndex((grey) => grey < 24),
+      pixels.findLastIndex((grey) => grey < 24),
+    ];
+    if (first <= 0 || pixels.filter((grey) => grey < 24).length < 0.15 * width) continue;
+    block.left = Math.min(block.left, first);
+    block.right = Math.max(block.right, last);
+    block.height += 1;
+    if (pixels.subarray(first, last).some((grey) => grey > 128)) block.letters += 1;
+  }
+  return { ...block, width: block.right - block.left + 1 };
+}

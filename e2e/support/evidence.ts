@@ -6,13 +6,15 @@ import { stripVTControlCharacters } from 'node:util';
 import {
   test as base,
   expect,
+  type Locator,
   type Page,
   type TestInfo,
   type TestStepInfo,
 } from '@playwright/test';
 import { signInAs } from '../../scripts/lib/demo-sign-in.mjs';
 import { readingTime, type Edge } from './captions';
-import { cuts, Film, rowsInFrame } from './film';
+import { frame } from '../../scripts/lib/screens.mjs';
+import { closeUpOn, cuts, Film, inFrame, moveTime } from './film';
 
 /**
  * Whether a test is being recorded: it runs in the `evidence` project, where each page is filmed.
@@ -36,6 +38,49 @@ export function tell(read: string, from = 'GitHub') {
  */
 let films = new Map<Page, Promise<Film>>();
 
+/** What the running step is about, as it named it with `closeUp`: where its films look when it rests. */
+let about: Locator[] = [];
+
+/**
+ * Says that the running step is about this thing on the page, and answers with the thing, so that
+ * a step names what it is about where it acts on it or asserts it: `await closeUp(button).click()`,
+ * `await expect(closeUp(card)).toContainText('Alpha')`. When the step rests, its film shows the
+ * whole screen for a second and then moves in on everything the step has named, as close as holds
+ * it all and no closer than a phone needs to read the app's body type (`closeUpOn`). A step that
+ * names nothing is about the whole screen, and that is what its film shows. In a fast run this
+ * does nothing.
+ */
+export function closeUp(thing: Locator): Locator {
+  if (films.has(thing.page())) about.push(thing);
+  return thing;
+}
+
+/** The boxes of the things a locator finds, as the browser measures them in the window. */
+const boxesOf = (things: Locator) =>
+  things.evaluateAll((elements) =>
+    elements.map((element) => {
+      const { left, top, right, bottom } = element.getBoundingClientRect();
+      return { left, top, right, bottom };
+    }),
+  );
+
+/**
+ * The part of the frame that a film of this page is to look at now: a close-up on what the running
+ * step has named, where that stands now and clear of the caption, or the whole frame. A thing that
+ * is gone or scrolled out of the window is in no picture, and a close-up is a part of a picture:
+ * it is not looked for.
+ */
+async function lookFor(page: Page, film: Film) {
+  const window = page.viewportSize();
+  const named = about.filter((thing) => thing.page() === page);
+  if (!window || named.length === 0) return closeUpOn(frame, []);
+  const parts = (await Promise.all(named.map(boxesOf))).flat();
+  return closeUpOn(window, parts, await film.strip(base.info().title));
+}
+
+/** How long a film stays on the whole screen before it moves in, so that a viewer sees where it is. */
+const whereTime = 1000;
+
 /** What each film last rested on: a picture, under a caption. */
 const rested = new WeakMap<Film, { picture: Buffer; said: number }>();
 
@@ -43,8 +88,9 @@ const rested = new WeakMap<Film, { picture: Buffer; said: number }>();
  * A caption never cuts the Nucleate logotype: a strip that covers a part of it leaves a logotype
  * drawn wrong, in a video that somebody judges a story by. So where a film rests, the strip is
  * held against every logotype its page shows: the app's own, the gallery's, a title card's. Both
- * are measured in the frame, which is where the strip lies. A logotype that is under the strip
- * whole is not shown at all, as anything else under a strip, and that is no fault.
+ * are measured in the frame as the film looks at it, close up or whole, which is where the strip
+ * lies. A logotype that is under the strip whole is not shown at all, as anything else under a
+ * strip, and that is no fault.
  *
  * A test that fails here says its caption in fewer words, which makes the strip a line shorter,
  * or lays it along the bottom of the frame (the edge that `caption` takes).
@@ -52,16 +98,9 @@ const rested = new WeakMap<Film, { picture: Buffer; said: number }>();
 async function expectNoCaptionCutsTheLogotype(page: Page, film: Film): Promise<void> {
   const window = page.viewportSize();
   if (!window) return;
-  const logotypes = await page
-    .getByRole('img', { name: 'Nucleate', exact: true })
-    .evaluateAll((pictures) =>
-      pictures.map((picture) => {
-        const { top, bottom } = picture.getBoundingClientRect();
-        return { top, bottom };
-      }),
-    );
+  const logotypes = await boxesOf(page.getByRole('img', { name: 'Nucleate', exact: true }));
   const shown = logotypes
-    .map((logotype) => rowsInFrame(window, logotype))
+    .map((logotype) => inFrame(window, logotype, film.look))
     .filter((rows) => rows !== undefined);
   if (shown.length === 0) return;
   const strip = await film.strip(base.info().title);
@@ -85,6 +124,10 @@ async function expectNoCaptionCutsTheLogotype(page: Page, film: Film): Promise<v
  * fresh picture. So this asks for screenshots until the picture the film shows was taken after the
  * page was drawn, waits, and starts again if a picture from before arrived during the wait. It
  * fails if the film never catches up.
+ *
+ * A rest is also where a film moves in on what the step is about. The film has shown the whole
+ * screen while the step ran. It stays there for a second more, takes `moveTime` to move in, and
+ * then rests for all of `pause`; the caption is held against the logotype again as it now stands.
  */
 async function rest(page: Page, pause: number): Promise<void> {
   const film = await films.get(page);
@@ -102,9 +145,16 @@ async function rest(page: Page, pause: number): Promise<void> {
   let waitedFrom: number;
   do {
     await expect.poll(filmIsCurrent, 'The video shows the page as it is now').toBe(true);
-    const before = rested.get(film);
-    // Rested on already: the same picture under the same caption.
-    if (film.showing && before?.said === film.said && before.picture.equals(film.showing)) return;
+    const [before, look] = [rested.get(film), await lookFor(page, film)];
+    // Rested on already: the same picture under the same caption, as close as the film is.
+    const same = before?.said === film.said && film.showing && before.picture.equals(film.showing);
+    if (same && film.looksAt(look)) return;
+    if (!film.looksAt(look)) {
+      await page.waitForTimeout(whereTime);
+      film.lookAt(look);
+      await page.waitForTimeout(moveTime);
+      await expectNoCaptionCutsTheLogotype(page, film);
+    }
     waitedFrom = film.taken.length;
     await page.waitForTimeout(pause);
   } while (!film.taken.slice(waitedFrom).every(current));
@@ -189,8 +239,9 @@ export async function captionWhile<Result>(
 
 /**
  * Gives a `test` its captions and its pace. In a recording each `test.step` makes its name the
- * caption of every page of the test when it starts, and when it is done rests on what it led to,
- * for two seconds or as long as its name takes to read. In a fast run a step is a step. A `test`
+ * caption of every page of the test when it starts, with the whole screen under it and nothing
+ * named yet for a close-up, and when it is done rests on what it led to, for two seconds or as
+ * long as its name takes to read. In a fast run a step is a step. A `test`
  * made from this one with `extend` has the same captions and pace: there is no other way to get one.
  */
 function captioned<Test extends Pick<typeof base, 'step' | 'extend'>>(test: Test): Test {
@@ -203,7 +254,12 @@ function captioned<Test extends Pick<typeof base, 'step' | 'extend'>>(test: Test
     step(
       title,
       async (info) => {
-        for (const film of films.values()) (await film).say(title);
+        about = [];
+        for (const filming of films.values()) {
+          const film = await filming;
+          film.say(title);
+          film.lookAt();
+        }
         const result = await body(info);
         for (const page of films.keys()) await restInTest(page, readingTime(title, 2000));
         return result;
@@ -238,6 +294,7 @@ export const test = captioned(
     context: [
       async ({ context }, use, testInfo) => {
         films = new Map();
+        about = [];
         if (isRecorded(testInfo)) {
           context.on('page', (page) => {
             films.set(page, Film.start(page, testInfo.outputPath(`film-${films.size}`)));
