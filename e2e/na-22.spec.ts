@@ -94,6 +94,9 @@ async function shapes(page: Page): Promise<Buffer> {
   return Buffer.from(png, 'base64');
 }
 
+/** Stops the page's clock, so that a toast stays while the film rests on it. */
+const toastsStay = (page: Page) => page.clock.pauseAt(Date.now() + 1_000);
+
 const field = (page: Page, label: string) => page.getByLabel(label, { exact: true });
 const save = (page: Page, words = 'Save changes') => page.getByRole('button', { name: words });
 const photoOf = (page: Page, whose: string) => page.getByRole('img', { name: whose });
@@ -107,7 +110,7 @@ test('AC1: on my first sign-in I am asked for my name, and can add the rest', as
   const gamma = await chapterWithItsLead(page);
   const photoInput = page.getByLabel('Add a photo');
 
-  await test.step('A new lead opens her invitation: she is asked her name first', async () => {
+  await test.step('A new lead opens her invitation: her name first', async () => {
     await expect(
       closeUp(page.getByRole('heading', { level: 1, name: 'Welcome to Gamma' })),
     ).toBeVisible();
@@ -122,7 +125,7 @@ test('AC1: on my first sign-in I am asked for my name, and can add the rest', as
     await expect(closeUp(page.getByText('Enter your name.'))).toBeVisible();
     await expect(field(page, 'Name')).toBeFocused();
   });
-  await test.step('She leaves for another page of Gamma: her name is asked there too', async () => {
+  await test.step('On another page of Gamma her name is asked too', async () => {
     await page.goto(`/${gamma.slug}/invitations`);
     await expect(
       closeUp(page.getByRole('heading', { level: 1, name: 'Welcome to Gamma' })),
@@ -151,13 +154,15 @@ test('AC1: on my first sign-in I am asked for my name, and can add the rest', as
     await expect(photo).toHaveCSS('filter', 'grayscale(1)');
     await expect(page.getByText(/^This file is not a photo\./)).toHaveCount(0);
   });
-  await test.step('Her name, a line, what she studies, her skills and those to build', async () => {
+  await test.step('Her name, a line, her studies and her skills', async () => {
     await field(page, 'Name').fill('Gudrun Example');
     await field(page, 'A line about you').fill('Here to make events people remember.');
     await field(page, 'What you study or work on').fill('Biochemistry');
     await field(page, 'Skills you have').fill('Events, writing, ');
     await field(page, 'Skills you want to build').fill('Fundraising');
-    await expect(closeUp(page.getByRole('form', { name: 'Your profile' }))).toBeVisible();
+    await field(page, 'Skills you want to build').scrollIntoViewIfNeeded();
+    await expect(closeUp(field(page, 'Skills you have'))).toHaveValue('Events, writing, ');
+    await expect(closeUp(field(page, 'Skills you want to build'))).toHaveValue('Fundraising');
   });
   await test.step('She saves: Home names her', async () => {
     await save(page, 'Save and continue').click();
@@ -178,12 +183,13 @@ test('AC1: on my first sign-in I am asked for my name, and can add the rest', as
 });
 
 test('AC2: I can change these later and choose my time zone', async ({ page }) => {
+  await page.clock.install();
   const gamma = await chapterWithItsLead(page);
   await field(page, 'Name').fill('Gudrun Example');
   await save(page, 'Save and continue').click();
   await expect(signedInAs(page, 'Gudrun Example')).toBeVisible();
 
-  await test.step('From Home she opens her profile: her time zone is her browser’s', async () => {
+  await test.step('Her profile: her time zone is her browser’s', async () => {
     await page.getByRole('button', { name: 'Your profile' }).click();
     await expect(page).toHaveURL(`/${gamma.slug}/profile`);
     await expect(closeUp(field(page, 'Name'))).toHaveValue('Gudrun Example');
@@ -193,19 +199,22 @@ test('AC2: I can change these later and choose my time zone', async ({ page }) =
   await test.step('She changes her line and chooses Tokyo as her time zone', async () => {
     await field(page, 'A line about you').fill('Events, from Copenhagen and now Tokyo.');
     await field(page, 'Time zone').selectOption('Asia/Tokyo');
+    await field(page, 'Time zone').scrollIntoViewIfNeeded();
     await expect(closeUp(field(page, 'Time zone'))).toHaveValue('Asia/Tokyo');
   });
-  await test.step('She saves: the change is kept', async () => {
-    await page.clock.install();
+  await test.step('She saves: her profile is saved', async () => {
+    await toastsStay(page);
     await save(page).click();
-    await page.clock.pauseAt(Date.now() + 60_000);
     await expect(closeUp(page.getByRole('status').getByText('Profile saved.'))).toBeVisible();
+  });
+  await test.step('Back on her profile later, the change is kept', async () => {
     await page.clock.resume();
     await page.reload();
     await expect(closeUp(field(page, 'A line about you'))).toHaveValue(
       'Events, from Copenhagen and now Tokyo.',
     );
     await expect(field(page, 'Time zone')).toHaveValue('Asia/Tokyo');
+    await toastsStay(page);
   });
   await test.step('Twenty-one skills are too many: the field says so', async () => {
     const many = Array.from({ length: 21 }, (_, at) => `Skill ${at + 1}`).join(', ');
@@ -233,7 +242,7 @@ test('AC2: I can change these later and choose my time zone', async ({ page }) =
     await expect(closeUp(page.getByText('Not saved. Try again.'))).toBeVisible();
     await expect(field(page, 'What you study or work on')).toHaveValue('Molecular biology');
   });
-  await test.step('A photo the server does not take: the one before it comes back', async () => {
+  await test.step('A photo refused: the one before comes back', async () => {
     await page.route(`**/api/c/${gamma.slug}/me/photo`, (route) => route.fulfill({ status: 500 }));
     await page.getByLabel('Add a photo').setInputFiles({
       name: 'shapes.png',
@@ -266,20 +275,23 @@ test('AC3: other members see my name, photo, line and skills, and my email if I 
   });
   expect(invited.status()).toBe(201);
 
-  const herPage =
-    await test.step('Gudrun adds a photo, and opens her profile as others see it', async () => {
-      await page.goto(`/${gamma.slug}/profile`);
-      await page.getByLabel('Add a photo').setInputFiles({
-        name: 'shapes.png',
-        mimeType: 'image/png',
-        buffer: await shapes(page),
-      });
-      await expect(photoOf(page, 'Your photo')).toHaveJSProperty('naturalWidth', 256);
-      await expect(closeUp(field(page, 'Who sees your email'))).toHaveValue('only-me');
-      await page.getByRole('button', { name: 'See your profile as others do' }).click();
-      await expect(page).toHaveURL(new RegExp(`/${gamma.slug}/people/[0-9a-f-]{36}$`));
-      return page.url();
+  await test.step('Gudrun adds a photo; her email is seen by her only', async () => {
+    await page.goto(`/${gamma.slug}/profile`);
+    await page.getByLabel('Add a photo').setInputFiles({
+      name: 'shapes.png',
+      mimeType: 'image/png',
+      buffer: await shapes(page),
     });
+    await expect(photoOf(page, 'Your photo')).toHaveJSProperty('naturalWidth', 256);
+    await field(page, 'Who sees your email').scrollIntoViewIfNeeded();
+    await expect(closeUp(field(page, 'Who sees your email'))).toHaveValue('only-me');
+  });
+  const herPage = await test.step('She opens her profile as others see it', async () => {
+    await page.getByRole('button', { name: 'See your profile as others do' }).click();
+    await expect(page).toHaveURL(new RegExp(`/${gamma.slug}/people/[0-9a-f-]{36}$`));
+    await expect(closeUp(page.getByRole('heading', { level: 1 }))).toHaveText('Gudrun Example');
+    return page.url();
+  });
   await test.step('Mads, a member of Gamma, opens her page: no email on it', async () => {
     await openTheirLink(page, mads);
     await expect(page.getByRole('heading', { name: 'Welcome to Gamma' })).toBeVisible();
@@ -300,6 +312,8 @@ test('AC3: other members see my name, photo, line and skills, and my email if I 
     await signInAgain(page, gamma.lead);
     await page.goto(`/${gamma.slug}/profile`);
     await field(page, 'Who sees your email').selectOption('members');
+    await page.clock.install();
+    await toastsStay(page);
     await save(page).click();
     await expect(closeUp(page.getByText('Profile saved.'))).toBeVisible();
   });
@@ -308,7 +322,7 @@ test('AC3: other members see my name, photo, line and skills, and my email if I 
     await page.goto(herPage);
     await expect(closeUp(page.getByRole('main').getByText(gamma.lead))).toBeVisible();
   });
-  await test.step('An address in Gamma where nobody is: the same card as for a stranger', async () => {
+  await test.step('Nobody at this address: the card a stranger gets', async () => {
     await page.goto(`/${gamma.slug}/people/${crypto.randomUUID()}`);
     await expect(
       closeUp(page.getByRole('heading', { name: 'There is no chapter here for you' })),
