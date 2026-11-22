@@ -149,7 +149,7 @@ test('AC4: I stay signed in when I close and reopen the app, and I can sign out'
     await expect(page).toHaveURL('/beta/home');
     await expect(closeUp(home(page))).toBeVisible();
   });
-  await test.step('He presses Sign out: the sign-in screen, and his session is over', async () => {
+  await test.step('He presses Sign out: the sign-in screen is back', async () => {
     await page.getByRole('button', { name: 'Sign out' }).click();
     await expect(closeUp(sendButton(page))).toBeVisible();
     await page.goto('/beta/home');
