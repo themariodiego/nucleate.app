@@ -6,7 +6,7 @@ import {
   type Role,
 } from '@nucleate/shared';
 import { DurableObject } from 'cloudflare:workers';
-import { desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/durable-sqlite';
 import { migrate } from 'drizzle-orm/durable-sqlite/migrator';
 import migrations from '../../migrations/chapter/migrations';
@@ -78,14 +78,22 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /**
-   * Makes the person an invitation was for a member, with the role they were invited to. Asked
-   * again for somebody who has joined, it changes nothing, and nobody joins without an
-   * invitation. Until a member has said their name (story 2.4), they go by their email.
+   * Makes the person an invitation was for a member, with the role they were invited to. The
+   * invitation is named as the directory's row names it, and must be this address's: a link to an
+   * invitation that was cancelled lets nobody in, also once the address is invited again. Only a
+   * row of the directory from before it kept the name (story 2.2) has none, and is found by the
+   * address alone. Asked again for somebody who has joined, it changes nothing, and nobody joins
+   * without an invitation. Until a member has said their name (story 2.4), they go by their email.
    */
-  join({ userId, email }: { userId: string; email: string }, now: Date): boolean {
+  join(
+    { userId, email, invitationId }: { userId: string; email: string; invitationId: string | null },
+    now: Date,
+  ): boolean {
     return this.#db.transaction((tx) => {
       if (tx.select().from(members).where(eq(members.userId, userId)).get()) return true;
-      const invited = tx.delete(invitations).where(eq(invitations.email, email)).returning().get();
+      const theirs = eq(invitations.email, email);
+      const named = invitationId ? and(theirs, eq(invitations.id, invitationId)) : theirs;
+      const invited = tx.delete(invitations).where(named).returning().get();
       if (!invited) return false;
       const member = { id: crypto.randomUUID(), userId, name: email, role: invited.role };
       tx.insert(members)
@@ -156,7 +164,8 @@ export class ChapterStore extends DurableObject<Env> {
 
   /**
    * Cancels invitations, for a member who may invite, and says how many there were to cancel. A
-   * cancelled invitation makes nobody a member, whatever link is still out: `join` finds none.
+   * cancelled invitation makes nobody a member, whatever link is still out: `join` finds none by
+   * its name.
    */
   cancelInvitations(actor: string, ids: string[]): number | undefined {
     return this.#db.transaction((tx) => {

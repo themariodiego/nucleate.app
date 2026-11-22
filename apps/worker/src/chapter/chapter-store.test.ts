@@ -7,7 +7,7 @@ import { chapterStore, ChapterStore } from './chapter-store';
 const newChapter = () => chapterStore(env, crypto.randomUUID());
 
 const now = new Date('2026-11-19T12:00:00Z');
-const lead = { userId: 'user-lead', email: 'gamma.lead@nucleate.test' };
+const lead = { userId: 'user-lead', email: 'gamma.lead@nucleate.test', invitationId: null };
 const member = (name: string) => ({
   id: crypto.randomUUID(),
   userId: crypto.randomUUID(),
@@ -59,9 +59,9 @@ it('starts a chapter once: a welcome playbook, an onboarding checklist, three ex
 
   // Nobody reads it before the lead has joined, and nobody joins who was not invited.
   expect(await chapter.contentsFor(lead.userId)).toBeUndefined();
-  expect(await chapter.join({ userId: 'user-other', email: 'other@nucleate.test' }, now)).toBe(
-    false,
-  );
+  expect(
+    await chapter.join({ ...lead, userId: 'user-other', email: 'other@nucleate.test' }, now),
+  ).toBe(false);
   expect([await chapter.join(lead, now), await chapter.join(lead, now)]).toEqual([true, true]);
   // An invitation works once: the same email does not bring a second person in.
   expect(await chapter.join({ ...lead, userId: 'user-twin' }, now)).toBe(false);
@@ -128,8 +128,8 @@ it('lets a lead alone invite, see who is invited and cancel, and invites nobody 
     now,
   );
   expect(first).toMatchObject({ invited: [as('coordinator', carl), as('member', mia)] });
-  await chapter.join({ userId: 'user-carl', email: carl ?? '' }, now);
-  await chapter.join({ userId: 'user-mia', email: mia ?? '' }, now);
+  await chapter.join({ ...lead, userId: 'user-carl', email: carl ?? '' }, now);
+  await chapter.join({ ...lead, userId: 'user-mia', email: mia ?? '' }, now);
   expect(await chapter.invite(lead.userId, [as('lead', nora)], now)).toHaveProperty('invited');
   const waiting = await chapter.invitationsFor(lead.userId);
   expect(waiting).toMatchObject([{ id: expect.any(String) as string, email: nora, role: 'lead' }]);
@@ -156,8 +156,31 @@ it('lets a lead alone invite, see who is invited and cancel, and invites nobody 
   const ids = [waiting?.[0]?.id ?? '', 'no-such-invitation'];
   expect(await chapter.cancelInvitations(lead.userId, ids)).toBe(1);
   expect(await chapter.cancelInvitations(lead.userId, ids)).toBe(0);
-  expect(await chapter.join({ userId: 'user-nora', email: nora ?? '' }, now)).toBe(false);
+  expect(await chapter.join({ ...lead, userId: 'user-nora', email: nora ?? '' }, now)).toBe(false);
   expect(await chapter.invitationsFor(lead.userId)).toEqual([]);
+});
+
+it('lets nobody in by an invitation that was cancelled, also once its address is invited again', async () => {
+  const chapter = newChapter();
+  await chapter.start(lead.email, now);
+  await chapter.join(lead, now);
+  const nora = { userId: 'user-nora', email: 'nora@nucleate.test' };
+  const invitedAs = async (role: 'lead' | 'member') => {
+    const answer = await chapter.invite(lead.userId, [{ email: nora.email, role }], now);
+    return answer && 'invited' in answer ? (answer.invited[0]?.id ?? '') : '';
+  };
+  const cancelled = await invitedAs('lead');
+  await chapter.cancelInvitations(lead.userId, [cancelled]);
+  const sentAfter = await invitedAs('member');
+
+  // The directory may still hold the cancelled invitation's link: the store is what decides.
+  expect(await chapter.join({ ...nora, invitationId: cancelled }, now)).toBe(false);
+  const another = { userId: 'user-mads', email: 'mads@nucleate.test', invitationId: sentAfter };
+  expect(await chapter.join(another, now)).toBe(false);
+  expect(await chapter.memberOf(nora.userId)).toBeUndefined();
+
+  expect(await chapter.join({ ...nora, invitationId: sentAfter }, now)).toBe(true);
+  expect(await chapter.memberOf(nora.userId)).toEqual({ name: nora.email, role: 'member' });
 });
 
 it('has no way to swap a chapter’s people but the demo data’s, which never empties a chapter somebody started', async () => {
@@ -204,9 +227,9 @@ it('has no way to swap a chapter’s people but the demo data’s, which never e
     });
     expect(await chapter.loadDemo([asta], now)).toBe(true);
     expect(await chapter.listMembers()).toMatchObject([{ name: 'Asta Example' }]);
-    expect(await chapter.join({ userId: 'user-x', email: 'invited@nucleate.test' }, now)).toBe(
-      false,
-    );
+    expect(
+      await chapter.join({ ...lead, userId: 'user-x', email: 'invited@nucleate.test' }, now),
+    ).toBe(false);
   }
 });
 

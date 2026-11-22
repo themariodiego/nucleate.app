@@ -63,6 +63,7 @@ async function openInvitation(env: Env, token: string) {
   const invitation = await directory
     .select({
       email: invitations.email,
+      invitationId: invitations.invitationId,
       chapterId: chapters.id,
       slug: chapters.slug,
       name: chapters.name,
@@ -72,14 +73,15 @@ async function openInvitation(env: Env, token: string) {
     .where(mine)
     .get();
   if (!invitation) return undefined;
-  const { email, chapterId, slug, name } = invitation;
+  const { email, invitationId, chapterId, slug, name } = invitation;
   const unknown = { id: crypto.randomUUID(), email, createdAt: now };
   await directory.insert(users).values(unknown).onConflictDoNothing();
   const person = await directory.select().from(users).where(eq(users.email, email)).get();
   if (!person) return undefined;
   const elsewhere = and(eq(memberships.userId, person.id), ne(memberships.chapterId, chapterId));
   const inAnother = await directory.select().from(memberships).where(elsewhere).get();
-  const joined = await chapterStore(env, chapterId).join({ userId: person.id, email }, now);
+  const theirs = { userId: person.id, email, invitationId };
+  const joined = await chapterStore(env, chapterId).join(theirs, now);
   if (!joined) return undefined;
   const [opened] = await directory.batch([
     directory.delete(invitations).where(mine).returning(),

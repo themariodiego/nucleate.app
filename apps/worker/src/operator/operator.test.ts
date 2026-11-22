@@ -211,7 +211,9 @@ it('reaches the invited chapter’s store and no other, and finishes an opening 
   // the invitation is not spent. Each step can be made again, so the link still works.
   await env.DIRECTORY.exec(`INSERT INTO users VALUES ('user-lead', '${gamma.lead}', 0)`);
   const store = env.CHAPTER.get(env.CHAPTER.idFromName(String(chapter?.id)));
-  expect(await store.join({ userId: 'user-lead', email: gamma.lead }, new Date())).toBe(true);
+  const [{ invitation_id: invitationId } = {}] = await rows('invitations');
+  const half = { userId: 'user-lead', email: gamma.lead, invitationId: String(invitationId) };
+  expect(await store.join(half, new Date())).toBe(true);
 
   const { status, headers } = await open();
 
