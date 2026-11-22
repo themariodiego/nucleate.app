@@ -28,8 +28,10 @@ export function Notice({
     if (takesKeyboard) heading.current?.focus();
   }, [takesKeyboard]);
   return (
-    <div className="grid gap-24">
-      <div className="grid gap-8">
+    // One column that is as wide as the card and no wider: a word too long for it, such as an
+    // email address, breaks inside it and cannot widen the title, the button or the card.
+    <div className="grid grid-cols-1 gap-24">
+      <div className="grid grid-cols-1 gap-8">
         {/* It can be given the keyboard, and is still not a stop for Tab. */}
         <h1
           ref={heading}

@@ -3,6 +3,7 @@ import { outboxSchema } from '@nucleate/shared';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import { closeUp, openEvidencePage, show, test } from './support/evidence';
+import { misfits } from './support/measure';
 
 // No email leaves the machine: a sign-in link is written to the outbox, which the local app shows
 // to the holder of the seed token alone. Each test signs in as a demo person of its own, so that
@@ -175,4 +176,31 @@ test('While a link is being asked for, the button is busy: a second press does n
   await Promise.all(asked.map((route) => route.continue()));
   await expect(checkYourEmail(page)).toBeVisible();
   expect(asked).toHaveLength(1);
+});
+
+test('“Check your email” keeps its card and its button whatever the address, on a phone and a desktop', async ({
+  page,
+}) => {
+  // A university address of 51 letters, and one with a run of 60 letters that has no place to break.
+  const long = [
+    'bartholomew.exampleton@biochemistry.university.test',
+    `${'a'.repeat(60)}@nucleate.test`,
+  ];
+  for (const width of [320, 390, 1440]) {
+    for (const email of long) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto('/');
+      const form = await sendButton(page).boundingBox();
+      await page.getByLabel('Email').fill(email);
+      await sendButton(page).click();
+      await expect(page.getByText(neutral(email))).toBeVisible();
+      const another = page.getByRole('button', { name: 'Use another email' });
+      expect(await misfits(page), `${email} at ${width}`).toEqual([]);
+      // The button is as wide as the form's was, and where it was: the card did not grow.
+      expect(await another.boundingBox(), `${email} at ${width}`).toMatchObject({
+        x: form?.x,
+        width: form?.width,
+      });
+    }
+  }
 });
