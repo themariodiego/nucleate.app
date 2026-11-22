@@ -270,7 +270,7 @@ test('AC4: a member or coordinator cannot open the invitations page', async ({ p
 });
 
 // Question Q52: an invitation lies in a mailbox for days, so it opens no chapter but its own.
-test('An invitation to somebody who is in another chapter makes her a member, and she signs in the usual way', async ({
+test('An invitation to somebody who has an account already makes her a member, and she signs in the usual way', async ({
   page,
 }) => {
   const gamma = await chapterWithItsLead(page);

@@ -1,5 +1,5 @@
 import { signInLinkSchema, type InvitationOpened } from '@nucleate/shared';
-import { and, eq, gt, ne } from 'drizzle-orm';
+import { and, eq, gt } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { chapterStore } from '../chapter/chapter-store';
 import { clock } from '../clock';
@@ -47,14 +47,15 @@ export async function invitationTo(
  * or was never sent.
  *
  * An invitation lies in a mailbox for up to fourteen days, where a sign-in link lasts fifteen
- * minutes. So it signs its opener in only when that opens nothing but the chapter that sent it:
- * when the person is in no other chapter. Somebody who is becomes a member here and signs in the
- * usual way (question Q52).
+ * minutes. So it signs in only somebody the directory did not know until now, for whom a session
+ * opens the chapter that invited and nothing else. Somebody it knows becomes a member here and
+ * signs in the usual way, by a link to their email (question Q52).
  *
  * A step that fails leaves a link that still works, because each can be made again: a person the
  * directory does not know yet is written first and alone, so that a second try finds the same
  * id; the chapter's store takes a member it already has; and the invitation goes, with the
- * membership written, in one last step. Of two requests with one link, that step is one's.
+ * membership written, in one last step. Of two requests with one link, that step is one's. The
+ * second try finds a person the directory knows, so it signs nobody in.
  */
 async function openInvitation(env: Env, token: string) {
   const directory = openDirectory(env);
@@ -74,12 +75,12 @@ async function openInvitation(env: Env, token: string) {
     .get();
   if (!invitation) return undefined;
   const { email, invitationId, chapterId, slug, name } = invitation;
+  const theirEmail = directory.select().from(users).where(eq(users.email, email));
+  const known = await theirEmail.get();
   const unknown = { id: crypto.randomUUID(), email, createdAt: now };
-  await directory.insert(users).values(unknown).onConflictDoNothing();
-  const person = await directory.select().from(users).where(eq(users.email, email)).get();
+  if (!known) await directory.insert(users).values(unknown).onConflictDoNothing();
+  const person = known ?? (await theirEmail.get());
   if (!person) return undefined;
-  const elsewhere = and(eq(memberships.userId, person.id), ne(memberships.chapterId, chapterId));
-  const inAnother = await directory.select().from(memberships).where(elsewhere).get();
   const theirs = { userId: person.id, email, invitationId };
   const joined = await chapterStore(env, chapterId).join(theirs, now);
   if (!joined) return undefined;
@@ -91,7 +92,7 @@ async function openInvitation(env: Env, token: string) {
       .onConflictDoNothing(),
   ]);
   if (opened.length === 0) return undefined;
-  return { userId: person.id, chapter: { slug, name }, signedIn: !inAnother };
+  return { userId: person.id, chapter: { slug, name }, signedIn: !known };
 }
 
 /**

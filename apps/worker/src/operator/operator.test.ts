@@ -215,11 +215,13 @@ it('reaches the invited chapter’s store and no other, and finishes an opening 
   const half = { userId: 'user-lead', email: gamma.lead, invitationId: String(invitationId) };
   expect(await store.join(half, new Date())).toBe(true);
 
-  const { status, headers } = await open();
+  const { status, said, headers } = await open();
 
   expect([status, reached.mock.calls]).toEqual([200, [[chapter?.id]]]);
   expect(await rows('memberships')).toMatchObject([{ user_id: 'user-lead' }]);
-  expect(await statuses(['/api/c/gamma/me'], headers)).toEqual([200]);
+  // The directory knew the person by then, so the second try signs nobody in (question Q52):
+  // she is a member, and signs in with a link to her email.
+  expect([said?.signedIn, headers.Cookie, await rows('sessions')]).toEqual([false, '', []]);
   expect([await rows('invitations'), await store.listMembers()]).toMatchObject([[], [{}]]);
 });
 
@@ -253,7 +255,7 @@ it('keeps each chapter closed to the other’s people, and a person the director
   const lead = await open();
   expect(await statuses(ofGamma, { Cookie: asta })).toEqual([404, 404, 404]);
 
-  // Gamma's lead is then invited to lead Delta. She is in a chapter already, so the invitation
+  // Gamma's lead is then invited to lead Delta. The directory knows her already, so the invitation
   // makes her a member and signs nobody in: a link that lies in a mailbox for fourteen days opens
   // no chapter but the one that sent it (question Q52). Her own session reaches both, and no third.
   const second = await (await invited({ ...gamma, name: 'Delta', slug: 'delta' }))();

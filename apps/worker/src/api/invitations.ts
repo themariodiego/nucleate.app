@@ -56,6 +56,13 @@ const ofTheDemo = (chapterId: string, emails: string[]): InviteRefused['refused'
     : [];
 
 /**
+ * The directory's rows of invitations that the chapter's store has just named. An invitation's
+ * id is never taken to the directory without its chapter's: the id alone would reach any chapter's.
+ */
+const ofThisChapter = (chapterId: string, ids: string[]) =>
+  and(eq(sent.chapterId, chapterId), inArray(sent.invitationId, ids));
+
+/**
  * A chapter's invitations, for its leads: inviting, seeing who is invited and has not joined,
  * sending one again and cancelling one. Mounted at `/api/c/:chapter/invitations`, behind the
  * session and the membership check like every route of a chapter; who may is decided in the
@@ -85,10 +92,10 @@ export const invitations = new Hono<InChapter>()
       clock.now(),
     ];
     const known = await directory.select().from(users).where(inArray(users.email, emails));
-    const withIds = people.map((person) => {
-      const userId = known.find(({ email }) => email === person.email)?.id;
-      return { ...person, ...(userId && { userId }) };
-    });
+    const withIds = people.map((person) => ({
+      ...person,
+      userId: known.find(({ email }) => email === person.email)?.id,
+    }));
     const answer = await store.invite(c.var.userId, withIds, now, ofTheDemo(chapterId, emails));
     if (!answer) return c.body(null, 403);
     if ('refused' in answer) return c.json<InviteRefused>(answer, 409);
@@ -119,7 +126,7 @@ export const invitations = new Hono<InChapter>()
     const directory = openDirectory(c.env);
     const [{ email, id: invitationId }, origin] = [invited, new URL(c.req.url).origin];
     await directory.batch([
-      directory.delete(sent).where(eq(sent.invitationId, invitationId)),
+      directory.delete(sent).where(ofThisChapter(chapterId, [invitationId])),
       ...(await invitationTo(c.env, { email, chapterId, invitationId }, origin, clock.now())),
     ]);
     return c.body(null, 204);
@@ -128,10 +135,8 @@ export const invitations = new Hono<InChapter>()
   .delete('/:id', async (c) => {
     const [{ id: chapterId }, id] = [c.var.chapter, c.req.param('id')];
     const cancelled = await chapterStore(c.env, chapterId).cancelInvitations(c.var.userId, [id]);
-    if (cancelled === undefined) return c.body(null, 403);
-    if (cancelled === 0) return c.notFound();
-    await openDirectory(c.env)
-      .delete(sent)
-      .where(and(eq(sent.invitationId, id), eq(sent.chapterId, chapterId)));
+    if (!cancelled) return c.body(null, 403);
+    if (cancelled.length === 0) return c.notFound();
+    await openDirectory(c.env).delete(sent).where(ofThisChapter(chapterId, cancelled));
     return c.body(null, 204);
   });

@@ -111,13 +111,14 @@ export class ChapterStore extends DurableObject<Env> {
 
   /**
    * Invites people, each with a role, for a member who may: all of them or nobody. An address is
-   * refused whose owner is a member here already (`userId` is who the directory knows it as), that
-   * is invited here already, or that the caller found `barred`; every refused address is named,
-   * in the order asked, and then nothing is written. Nothing at all for an actor who may not.
+   * refused whose owner is a member here already (`userId` is who the directory knows it as, and
+   * the caller says so for every address, also when that is nobody), that is invited here already
+   * or stands twice in the list, or that the caller found `barred`; every refused address is
+   * named, in the order asked, and then nothing is written. Nothing at all for an actor who may not.
    */
   invite(
     actor: string,
-    people: { email: string; role: Role; userId?: string }[],
+    people: { email: string; role: Role; userId: string | undefined }[],
     now: Date,
     barred: InviteRefused['refused'] = [],
   ): { invited: (typeof invitations.$inferSelect)[] } | InviteRefused | undefined {
@@ -127,14 +128,14 @@ export class ChapterStore extends DurableObject<Env> {
         tx.select().from(members).all(),
         tx.select().from(invitations).all(),
       ];
-      const refused = people.flatMap(({ email, userId }) => {
+      const refused = people.flatMap(({ email, userId }, at) => {
         const found = barred.find((refusal) => refusal.email === email);
         if (found) return [found];
         if (here.some((member) => member.userId === userId))
           return [{ email, reason: 'member' as const }];
-        return waiting.some((invited) => invited.email === email)
-          ? [{ email, reason: 'invited' as const }]
-          : [];
+        const twice = people.findIndex((person) => person.email === email) < at;
+        const invited = twice || waiting.some((before) => before.email === email);
+        return invited ? [{ email, reason: 'invited' as const }] : [];
       });
       if (refused.length > 0) return { refused };
       const invited = people.map(({ email, role }) => ({
@@ -163,16 +164,15 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /**
-   * Cancels invitations, for a member who may invite, and says how many there were to cancel. A
+   * Cancels invitations, for a member who may invite, and names those there were to cancel. A
    * cancelled invitation makes nobody a member, whatever link is still out: `join` finds none by
    * its name.
    */
-  cancelInvitations(actor: string, ids: string[]): number | undefined {
+  cancelInvitations(actor: string, ids: string[]): string[] | undefined {
     return this.#db.transaction((tx) => {
       if (!this.#may(tx, actor, 'invite')) return undefined;
-      return ids.filter((id) =>
-        tx.delete(invitations).where(eq(invitations.id, id)).returning().get(),
-      ).length;
+      const named = (id: string) => eq(invitations.id, id);
+      return ids.filter((id) => tx.delete(invitations).where(named(id)).returning().get());
     });
   }
 

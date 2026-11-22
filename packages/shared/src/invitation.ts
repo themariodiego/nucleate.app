@@ -53,7 +53,7 @@ export type PendingInvitations = z.infer<typeof pendingInvitationsSchema>;
 
 /**
  * What opening an invitation answers: the chapter its opener is now a member of, and whether
- * this browser was signed in with it, which it is for somebody who is in no other chapter.
+ * this browser was signed in with it, which it is for somebody the directory did not know before.
  */
 export const invitationOpenedSchema = z.object({
   chapter: z.object({ slug: chapterSlugSchema, name: z.string() }),

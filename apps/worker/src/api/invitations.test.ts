@@ -70,6 +70,7 @@ afterEach(() => {
 it('invites a list for a lead, each with a role: a hash and the store’s id in the directory, a link in the outbox, and all of them pending', async () => {
   vi.spyOn(clock, 'now').mockReturnValue(new Date('2026-11-22T12:00:00Z'));
   const asta = await signedIn('alpha.lead');
+  const people = await rows('users');
 
   const answer = await asta.invite(
     [' Nora@Nucleate.test ', 'lead'],
@@ -88,6 +89,9 @@ it('invites a list for a lead, each with a role: a hash and the store’s id in 
     { id: expect.any(String) as string, email: 'nora@nucleate.test', role: 'lead', daysLeft: 14 },
   ]);
   expect(await asta.pending()).toEqual(pending);
+  // Nobody is a person of the directory for being invited: an email the directory knows can ask
+  // for a sign-in link, and an invitation would no longer sign its opener in.
+  expect(await rows('users')).toEqual(people);
   const [invitations, emails] = [
     await rows('invitations ORDER BY email'),
     await rows('outbox ORDER BY "to"'),
@@ -261,6 +265,33 @@ it('cancels an invitation: its link opens nothing, it is listed no more, and the
   expect(await rows('invitations')).toMatchObject([{ invitation_id: mads?.id }]);
   expect(await rows(`users WHERE email = 'cancelled@nucleate.test'`)).toEqual([]);
   expect((await asta.invite(['cancelled@nucleate.test'])).status).toBe(201);
+});
+
+it('answers a cancelled, an expired, a spent and a never-made invitation alike, and names no chapter', async () => {
+  const asta = await signedIn('alpha.lead');
+  const [cancelled, expired, spent] = ['cancelled', 'expired', 'spent'].map(
+    (first) => `${first}.alike@nucleate.test`,
+  );
+  await asta.invite([cancelled ?? ''], [expired ?? ''], [spent ?? '']);
+  const tokens = await Promise.all(
+    [cancelled, expired, spent].map(async (to) =>
+      tokenOf((await rows(`outbox WHERE "to" = '${to}'`))[0]),
+    ),
+  );
+  const pending = (await asta.pending()) as { id: string; email: string }[];
+  await asta.cancel(pending.find(({ email }) => email === cancelled)?.id ?? '');
+  const body = JSON.stringify({ email: expired, minutes: 14 * 24 * 60 });
+  await ask('/api/demo/minutes-pass', { method: 'POST', headers: seed, body });
+  expect((await open(tokens[2] ?? '')).status).toBe(200);
+
+  const said = async (answer: Response) => [
+    answer.status,
+    await answer.text(),
+    [...answer.headers],
+  ];
+  const neverMade = await said(await open('f'.repeat(64)));
+  expect(neverMade.slice(0, 2)).toEqual([404, '404 Not Found']);
+  for (const token of tokens) expect(await said(await open(token))).toEqual(neverMade);
 });
 
 it('counts an invitation’s days by the server’s clock, to the millisecond its link stops at', async () => {
