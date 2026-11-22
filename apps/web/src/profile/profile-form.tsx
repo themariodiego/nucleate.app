@@ -63,9 +63,11 @@ function PhotoField({ chapter, member }: { chapter: Chapter; member: OwnProfile 
 
   return (
     <div className="grid grid-cols-1 gap-8">
-      <div className="flex flex-wrap items-center gap-16">
+      {/* The photo and its two buttons, one above the other, keep one place from the first moment:
+          the room of "Remove photo" is kept while there is nothing to remove. */}
+      <div className="flex items-center gap-16">
         <Avatar name={member.name} src={shown} alt={words.photo} />
-        <div className="flex flex-wrap gap-8">
+        <div className="grid min-w-0 justify-items-start gap-8">
           <Button
             variant="secondary"
             dense
@@ -75,7 +77,7 @@ function PhotoField({ chapter, member }: { chapter: Chapter; member: OwnProfile 
           >
             {shown ? words.changePhoto : words.addPhoto}
           </Button>
-          {shown && !busy && (
+          <div className={shown && !busy ? '' : 'invisible'}>
             <Button
               variant="quiet"
               dense
@@ -85,7 +87,7 @@ function PhotoField({ chapter, member }: { chapter: Chapter; member: OwnProfile 
             >
               {words.removePhoto}
             </Button>
-          )}
+          </div>
         </div>
       </div>
       {/* The browser's own way to choose a file, pressed through the button above. */}

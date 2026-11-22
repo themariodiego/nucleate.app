@@ -442,3 +442,36 @@ test('Your profile at 320, 390 and 1440 wide: every button inside the form', asy
     expect(await misfits(page), `at ${width}`).toEqual([]);
   }
 });
+
+test('A photo added keeps its place, and its two buttons theirs, at 320, 390 and 1440 wide', async ({
+  page,
+}) => {
+  const gamma = await chapterWithItsLead(page);
+  await named(page, gamma, profileOf('Gudrun Example'));
+  const photoButton = page.getByRole('button', { name: /^(Add a photo|Change photo)$/ });
+  // Where each stands: the button's words change, and so may its width, never its place.
+  const placesOf = async () =>
+    (await Promise.all([photoButton, field(page, 'Name')].map((thing) => thing.boundingBox()))).map(
+      (box) => ({ x: box?.x, y: box?.y }),
+    );
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [1440, 900],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.request.delete(`/api/c/${gamma.slug}/me/photo`, { headers: ownPage() });
+    await page.goto(`/${gamma.slug}/profile`);
+    await expect(photoButton).toHaveText('Add a photo');
+    const before = await placesOf();
+    await page.getByLabel('Add a photo').setInputFiles({
+      name: 'shapes.png',
+      mimeType: 'image/png',
+      buffer: await shapes(page),
+    });
+    await expect(page.getByRole('button', { name: 'Remove photo' })).toBeVisible();
+    expect(await placesOf(), `at ${width}`).toEqual(before);
+    const remove = await page.getByRole('button', { name: 'Remove photo' }).boundingBox();
+    expect((remove?.y ?? 0) + (remove?.height ?? 0), `at ${width}`).toBeLessThan(before[1]?.y ?? 0);
+  }
+});
