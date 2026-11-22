@@ -7,6 +7,7 @@ import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { Centred } from '../ui/centred';
 import { EmptyState } from '../ui/empty-state';
+import { keyboardToNeighbourOf } from '../ui/keyboard';
 import { Logo } from '../ui/logo';
 import { useToast } from '../ui/toast';
 import { InviteForm } from './invite-form';
@@ -51,7 +52,8 @@ function Row({
 }: {
   invited: Pending[number];
   onSendAgain: () => void;
-  onCancel: () => void;
+  /** Handed the button that was pressed, which leaves the list with its row. */
+  onCancel: (pressed: HTMLElement) => void;
 }) {
   return (
     <li className="grid grid-cols-1 gap-8 py-16 first:pt-0 last:pb-0">
@@ -75,7 +77,14 @@ function Row({
         >
           {words.sendAgain}
         </Button>
-        <Button variant="quiet" dense aria-label={words.cancelFor(email)} onClick={onCancel}>
+        <Button
+          variant="quiet"
+          dense
+          aria-label={words.cancelFor(email)}
+          onClick={(event) => {
+            onCancel(event.currentTarget);
+          }}
+        >
           {words.cancel}
         </Button>
       </div>
@@ -155,9 +164,10 @@ function Invitations({ chapter }: { chapter: Me['chapter'] }) {
     const again = api.resendInvitation(chapter.slug, id);
     change([withDays(14), withDays(daysLeft)], again, words.sentAgain);
   };
-  const cancel = (row: Pending[number]) => {
-    // The button that was pressed goes with its row: the keyboard goes to the list's heading.
-    heading.current?.focus();
+  const cancel = (row: Pending[number], pressed: HTMLElement) => {
+    // The button that was pressed goes with its row. The keyboard goes to the row that takes its
+    // place, without moving the window, and to the list's heading only when no row is left.
+    if (!keyboardToNeighbourOf(pressed)) heading.current?.focus();
     const at = list?.indexOf(row) ?? 0;
     const without = (now: Pending) => now.filter((invited) => invited.id !== row.id);
     // Back where it stood, as near as the list now allows.
@@ -172,7 +182,7 @@ function Invitations({ chapter }: { chapter: Me['chapter'] }) {
   return (
     <Page>
       <TitleCard says={words.whatFor(chapter.name)}>
-        <InviteForm chapter={chapter.slug} onInvited={setChanged} onNotSent={reload} />
+        <InviteForm chapter={chapter.slug} onInvited={setChanged} onUnsure={reload} />
       </TitleCard>
       <section aria-labelledby={headingId} aria-busy={loaded.state === 'loading' || undefined}>
         <Card className="grid grid-cols-1 gap-16">
@@ -189,8 +199,8 @@ function Invitations({ chapter }: { chapter: Me['chapter'] }) {
                   onSendAgain={() => {
                     sendAgain(invited);
                   }}
-                  onCancel={() => {
-                    cancel(invited);
+                  onCancel={(pressed) => {
+                    cancel(invited, pressed);
                   }}
                 />
               ))}
@@ -252,13 +262,13 @@ export function InvitationsScreen({ chapter }: { chapter: string }) {
       {(me) => {
         if (!can(me.member, 'invite')) return <ForLeads chapter={me.chapter} />;
         if (__SIGN_IN_LINKS__) return <Invitations chapter={me.chapter} />;
+        // One card with its way back inside it, like the page for leads: there is nothing to do here.
         return (
-          <Page>
-            <TitleCard says={words.notSwitchedOn} />
-            <Button variant="secondary" onClick={toHome}>
-              {words.toHome}
-            </Button>
-          </Page>
+          <Centred>
+            <Notice title={words.title} action={<Button onClick={toHome}>{words.toHome}</Button>}>
+              <p className="text-body-sm text-ink-soft">{words.notSwitchedOn}</p>
+            </Notice>
+          </Centred>
         );
       }}
     </ChapterScreen>

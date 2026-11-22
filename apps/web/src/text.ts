@@ -60,14 +60,16 @@ export const text = {
     tooMany: (most: number) => `You can invite ${most} people at a time. Send these first.`,
     // Under an address the server did not invite. None says anything beyond this chapter.
     refused: {
-      member: 'Already a member of this chapter.',
-      invited: 'Already invited. Send the invitation again from the list below.',
-      address: 'This address cannot be invited.',
+      // What happened, and what to do: the others wait for this row to go.
+      member: 'Already a member of this chapter. Remove it to send the others.',
+      invited: 'Already invited: it is in the list below. Remove it to send the others.',
+      address: 'This address cannot be invited. Remove it to send the others.',
     },
     // Toasts: one line, about thirty letters on the narrowest phone.
     sent: 'Invitations sent.',
     noneSent: 'Nothing was sent. Check the list.',
-    notSent: 'Nothing was sent. Try again.',
+    // No answer came: the server may have sent them all the same. The list below is asked anew.
+    notSent: 'No answer. Check the list below.',
     sentAgain: 'Invitation sent again.',
     cancelled: 'Invitation cancelled.',
     notChanged: 'That did not work. Try again.',

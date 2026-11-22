@@ -84,14 +84,19 @@ test('AC1: I invite one person or paste a list of emails, and choose a role for 
   await test.step('A lead of Gamma opens Invitations from her home', async () => {
     await page.getByRole('button', { name: 'Invite people' }).click();
     await expect(page).toHaveURL(`/${gamma.slug}/invitations`);
-    await expect(page.getByRole('heading', { level: 1, name: 'Invitations' })).toBeVisible();
-    await expect(pending(page).getByText('Nobody is waiting to join.')).toBeVisible();
+    await expect(
+      closeUp(page.getByRole('heading', { level: 1, name: 'Invitations' })),
+    ).toBeVisible();
+    await expect(closeUp(page.getByText(/^Invite people to Gamma by email\./))).toBeVisible();
+    await expect(pending(page).getByText(/^Nobody is waiting to join\./)).toBeVisible();
     await expectNoAccessibilityViolations(page);
   });
   await test.step('She adds one address and chooses coordinator for it', async () => {
     await field.fill(carl ?? '');
     await field.press('Enter');
     await page.getByLabel(`Role for ${carl}`).selectOption('Coordinator');
+    // The field's type: a control set smaller makes a phone's browser zoom the page on focus.
+    await expect(page.getByLabel(`Role for ${carl}`)).toHaveCSS('font-size', '17px');
     await expect(closeUp(toInvite(page).getByRole('listitem'))).toContainText(carl ?? '');
   });
   await test.step('She sends it: Carl is invited as a coordinator', async () => {
@@ -111,7 +116,10 @@ test('AC1: I invite one person or paste a list of emails, and choose a role for 
       new RegExp(`^${mads}`),
       new RegExp(`^${ida}`),
     ]);
-    await expect(closeUp(toInvite(page).getByRole('listitem').first())).toBeVisible();
+    // The three addresses, each in its row: a close-up has room for them, not for three whole rows.
+    for (const email of [nora, mads, ida]) {
+      await expect(closeUp(toInvite(page).getByText(email ?? '', { exact: true }))).toBeVisible();
+    }
   });
   await test.step('She makes Ida a lead, leaves the others members, and sends', async () => {
     await page.getByLabel(`Role for ${ida}`).selectOption('Lead');
@@ -334,20 +342,36 @@ test('What cannot be invited is said where it stands, and nothing is sent until 
     await field.fill('');
     await expect(alert).toHaveCount(0);
     await expect(field).not.toHaveAttribute('aria-invalid');
+    // Enter in an empty field sends nothing: Mads waits in his row for a role and for the button.
+    await field.press('Enter');
+    await expect(rows).toHaveCount(1);
   });
   await test.step('A member, and somebody invited already: each row says why', async () => {
     await field.fill(`${gamma.lead} ${nora}`);
     await send.click();
-    await expect(rows.nth(1)).toContainText('Already a member of this chapter.');
-    await expect(closeUp(rows.nth(2))).toContainText('Already invited.');
+    const [member, invitedAlready] = [
+      'Already a member of this chapter. Remove it to send the others.',
+      'Already invited: it is in the list below. Remove it to send the others.',
+    ];
+    await expect(rows.nth(1)).toContainText(member);
+    await expect(closeUp(rows.nth(2))).toContainText(invitedAlready);
     await expect(pending(page).getByRole('listitem')).toHaveCount(1);
     expect(await invitationsTo(page, mads)).toEqual([]);
+    // Another role does not make the address one that can be invited: the reason stays, and a
+    // screen reader hears it on the row's controls.
+    await page.getByLabel(`Role for ${gamma.lead}`).selectOption('Coordinator');
+    await expect(rows.nth(1)).toContainText(member);
+    await expect(page.getByLabel(`Role for ${gamma.lead}`)).toHaveAccessibleDescription(member);
+    const remove = page.getByRole('button', { name: `Remove ${nora}` });
+    await expect(remove).toHaveAccessibleDescription(invitedAlready);
   });
   await test.step('She removes the two and sends: Mads is invited', async () => {
+    // The keyboard stays in the list, on the row that is left, and goes to no field.
     await page.getByRole('button', { name: `Remove ${nora}` }).click();
+    await expect(page.getByRole('button', { name: `Remove ${gamma.lead}` })).toBeFocused();
     await page.getByRole('button', { name: `Remove ${gamma.lead}` }).click();
-    await expect(field).toBeFocused();
-    await field.press('Enter');
+    await expect(page.getByRole('button', { name: `Remove ${mads}` })).toBeFocused();
+    await send.click();
     await expect(await shown(page, mads)).toContainText('Member · 14 days left');
   });
   await test.step('A cancel that fails: the row is back, and a toast says so', async () => {
@@ -355,7 +379,10 @@ test('What cannot be invited is said where it stands, and nothing is sent until 
     await page.getByRole('button', { name: `Cancel the invitation to ${mads}` }).click();
     await expect(page.getByText('That did not work. Try again.')).toBeVisible();
     await expect(await shown(page, mads)).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Pending invitations' })).toBeFocused();
+    // The keyboard went to the row that took its place, Nora's, and stays in the list.
+    await expect(
+      page.getByRole('button', { name: `Cancel the invitation to ${nora}` }),
+    ).toBeFocused();
     await page.unroute('**/invitations/*');
   });
   await test.step('Cancelled elsewhere meanwhile: the row leaves the list', async () => {
@@ -418,6 +445,8 @@ test('Two cancels that are both refused, with no connection for a new list: both
   await page.getByRole('button', { name: `Cancel the invitation to ${nora}` }).click();
   await page.getByRole('button', { name: `Cancel the invitation to ${mads}` }).click();
   await expect(pending(page).getByRole('listitem')).toHaveCount(0);
+  // With the last row gone the keyboard is on the list's heading, never on nothing.
+  await expect(page.getByRole('heading', { name: 'Pending invitations' })).toBeFocused();
   for (const route of held) await route.abort();
 
   await expect(page.getByText('That did not work. Try again.')).toBeVisible();
@@ -459,20 +488,30 @@ test('More than fifty pasted: Send sends fifty and keeps the rest in the field f
     page.getByRole('button', { name: 'Send invitations' }),
     page.getByRole('alert'),
   ];
-  const many = Array.from({ length: 52 }, (_, at) => gamma.person(`p${at}`));
-  const rest = many.slice(50).join(' ');
+  const many = Array.from({ length: 53 }, (_, at) => gamma.person(`p${at}`));
+  const rest = many.slice(51).join(' ');
+  const scrolled = () => page.evaluate(() => scrollY);
 
-  await test.step('A list of 52: fifty rows, and two addresses stay in the field', async () => {
+  await test.step('A list of 53: fifty rows, and three addresses stay in the field', async () => {
     await field.fill(many.join(' '));
     await field.press('Enter');
     await expect(rows).toHaveCount(50);
-    await expect(field).toHaveValue(rest);
+    await expect(field).toHaveValue(many.slice(50).join(' '));
     await expect(closeUp(alert)).toHaveText(
       'You can invite 50 people at a time. Send these first.',
     );
   });
+  await test.step('Remove, far down: the window stays, the keyboard is on the next row', async () => {
+    await page.getByRole('button', { name: `Remove ${many[40]}` }).click();
+    const next = page.getByRole('button', { name: `Remove ${many[41]}` });
+    const before = await scrolled();
+    expect(before).toBeGreaterThan(1000);
+    await expect(closeUp(next)).toBeFocused();
+    await expect(rows).toHaveCount(49);
+    expect(await scrolled()).toBe(before);
+  });
   await test.step('A word that is no address holds Send back, and the field is in view', async () => {
-    await field.fill(`${rest} not-an-address`);
+    await field.fill(`${many.slice(50).join(' ')} not-an-address`);
     await send.click();
     await expect(closeUp(alert)).toHaveText(/^This is not an email address\./);
     await expect(field).toBeFocused();
@@ -499,5 +538,15 @@ test('More than fifty pasted: Send sends fifty and keeps the rest in the field f
     await send.click();
     await expect(pending(page).getByRole('listitem')).toHaveCount(52);
     await expect(closeUp(field)).toHaveValue('');
+  });
+  await test.step('Cancel, far down: the window stays, the keyboard is on the next row', async () => {
+    const cancel = (at: number) =>
+      pending(page).getByRole('listitem').nth(at).getByRole('button', { name: 'Cancel' });
+    await cancel(30).click();
+    const before = await scrolled();
+    expect(before).toBeGreaterThan(1000);
+    await expect(closeUp(cancel(30))).toBeFocused();
+    await expect(pending(page).getByRole('listitem')).toHaveCount(51);
+    expect(await scrolled()).toBe(before);
   });
 });

@@ -5,12 +5,19 @@ import {
   type PendingInvitations,
   type Role,
 } from '@nucleate/shared';
-import { useRef, useState, type ClipboardEvent, type KeyboardEvent, type SubmitEvent } from 'react';
+import {
+  useId,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type KeyboardEvent,
+  type SubmitEvent,
+} from 'react';
 import { api } from '../api';
 import { text } from '../text';
 import { Button } from '../ui/button';
 import { Field } from '../ui/field';
-import { giveKeyboardTo } from '../ui/keyboard';
+import { giveKeyboardTo, keyboardToNeighbourOf } from '../ui/keyboard';
 import { Select } from '../ui/select';
 import { useToast } from '../ui/toast';
 
@@ -45,12 +52,15 @@ function read(typed: string) {
 export function InviteForm({
   chapter,
   onInvited,
-  onNotSent,
+  onUnsure,
 }: {
   chapter: string;
   onInvited: (pending: PendingInvitations['invitations']) => void;
-  /** The server did not answer whether it invited anybody: what is pending has to be asked anew. */
-  onNotSent: () => void;
+  /**
+   * What is pending has to be asked anew: the server did not answer whether it invited anybody,
+   * or it refused an address that somebody else invited a moment ago.
+   */
+  onUnsure: () => void;
 }) {
   const [people, setPeople] = useState<Person[]>([]);
   const [typed, setTyped] = useState('');
@@ -60,6 +70,7 @@ export function InviteForm({
   const [sending, setSending] = useState(false);
   const field = useRef<HTMLInputElement>(null);
   const showToast = useToast();
+  const reasons = useId();
   const say = (says?: string, until: Corrected = 'addresses only') => {
     setError(says ? { says, number: (error?.number ?? 0) + 1, until } : undefined);
   };
@@ -87,10 +98,11 @@ export function InviteForm({
     return others.length > 0 ? undefined : list;
   };
   const onKeyDown = (event: KeyboardEvent) => {
-    // Enter after an address adds it. With nothing typed it is the form's, and sends the list.
-    if (event.key !== 'Enter' || !typed.trim()) return;
+    // Enter after an address adds it, and with nothing typed does nothing: sending is the
+    // button's, so that a second Enter cannot send somebody before a role was chosen.
+    if (event.key !== 'Enter') return;
     event.preventDefault();
-    add(typed);
+    if (typed.trim()) add(typed);
   };
   const onPaste = (event: ClipboardEvent) => {
     const pasted = event.clipboardData.getData('text');
@@ -99,13 +111,15 @@ export function InviteForm({
     event.preventDefault();
     add(`${typed} ${pasted}`);
   };
-  const change = (email: string, to?: Role) => {
-    const others = people.filter((person) => person.email !== email);
-    setPeople(
-      to ? people.map((person) => (person.email === email ? { email, role: to } : person)) : others,
-    );
-    // A removed row takes its button with it: the keyboard goes back to the field.
-    if (!to) giveKeyboardTo(field.current);
+  // Another role does not make a refused address one that can be invited: its reason stays.
+  const setRole = (email: string, role: Role) => {
+    setPeople(people.map((person) => (person.email === email ? { ...person, role } : person)));
+  };
+  const remove = (email: string, pressed: HTMLElement) => {
+    // The row takes its button with it. The keyboard goes to the row that takes its place,
+    // without moving the window, and to the field only when no row is left.
+    if (!keyboardToNeighbourOf(pressed)) giveKeyboardTo(field.current);
+    setPeople(people.filter((person) => person.email !== email));
   };
   const send = (event: SubmitEvent) => {
     event.preventDefault();
@@ -135,10 +149,11 @@ export function InviteForm({
           const why = (email: string) => answer.refused.find((no) => no.email === email)?.reason;
           setPeople(list.map(({ email, role }) => ({ email, role, refused: why(email) })));
           showToast({ message: words.noneSent });
+          onUnsure();
         },
         () => {
           showToast({ message: words.notSent });
-          onNotSent();
+          onUnsure();
         },
       )
       .finally(() => {
@@ -168,34 +183,42 @@ export function InviteForm({
       />
       {people.length > 0 && (
         <ul aria-label={words.toInvite} className="grid grid-cols-1 gap-16">
-          {people.map(({ email, role, refused }) => (
-            <li key={email} className="grid grid-cols-1 gap-8">
-              <span className="break-words">{email}</span>
-              {refused && (
-                <span className="text-body-sm text-red-ink">{words.refused[refused]}</span>
-              )}
-              <div className="flex flex-wrap gap-8">
-                <Select
-                  label={words.roleFor(email)}
-                  options={text.roleName}
-                  value={role}
-                  onChange={(event) => {
-                    change(email, event.target.value as Role);
-                  }}
-                />
-                <Button
-                  variant="quiet"
-                  dense
-                  aria-label={words.removeNamed(email)}
-                  onClick={() => {
-                    change(email);
-                  }}
-                >
-                  {words.remove}
-                </Button>
-              </div>
-            </li>
-          ))}
+          {people.map(({ email, role, refused }, at) => {
+            // Said with the row's controls, so that a screen reader hears why the row is refused.
+            const reason = refused && { 'aria-describedby': `${reasons}-${at}` };
+            return (
+              <li key={email} className="grid grid-cols-1 gap-8">
+                <span className="break-words">{email}</span>
+                {refused && (
+                  <span id={`${reasons}-${at}`} className="text-body-sm text-red-ink">
+                    {words.refused[refused]}
+                  </span>
+                )}
+                <div className="flex flex-wrap gap-8">
+                  <Select
+                    label={words.roleFor(email)}
+                    options={text.roleName}
+                    value={role}
+                    onChange={(event) => {
+                      setRole(email, event.target.value as Role);
+                    }}
+                    {...reason}
+                  />
+                  <Button
+                    variant="quiet"
+                    dense
+                    aria-label={words.removeNamed(email)}
+                    onClick={(event) => {
+                      remove(email, event.currentTarget);
+                    }}
+                    {...reason}
+                  >
+                    {words.remove}
+                  </Button>
+                </div>
+              </li>
+            );
+          })}
         </ul>
       )}
       <Button type="submit" loading={sending}>

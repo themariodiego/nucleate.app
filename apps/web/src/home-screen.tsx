@@ -174,8 +174,9 @@ export function HomeScreen({ chapter }: { chapter: string }) {
             title={text.home.title}
             action={
               <div className={twoActions}>
-                {/* Left out for whoever would be refused: the one permissions function says who. */}
-                {can(member, 'invite') && (
+                {/* Left out for whoever would be refused: the one permissions function says who.
+                    And where no invitation can be sent, which the page it leads to would only say. */}
+                {__SIGN_IN_LINKS__ && can(member, 'invite') && (
                   <Button
                     variant="secondary"
                     onClick={() => {

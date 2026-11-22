@@ -11,3 +11,18 @@ export function giveKeyboardTo(place: HTMLElement | null): void {
   main.tabIndex = -1; // it can now be given the keyboard, and is still not a stop for Tab
   main.focus({ preventScroll: true }); // the screen stays where the person was reading it
 }
+
+/**
+ * For a row that is about to leave its list with the button that was pressed in it: puts the
+ * keyboard on the same button of the row after it, or of the row before it for the last row, and
+ * leaves the window where it is. Answers false for the only row: the list will be empty, and the
+ * caller knows where the keyboard goes then.
+ */
+export function keyboardToNeighbourOf(pressed: HTMLElement): boolean {
+  const row = pressed.closest('li');
+  const neighbour = row?.nextElementSibling ?? row?.previousElementSibling;
+  if (!row || !neighbour) return false;
+  const at = [...row.querySelectorAll('button')].findIndex((button) => button === pressed);
+  neighbour.querySelectorAll('button')[at]?.focus({ preventScroll: true });
+  return true;
+}
