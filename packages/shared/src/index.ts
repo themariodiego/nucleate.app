@@ -20,7 +20,7 @@ export const roles = ['lead', 'coordinator', 'member'] as const;
 
 const chapterSchema = z.object({ slug: chapterSlugSchema, name: z.string() });
 
-/** The demo chapters in the directory, as the demo chapters route answers. Nothing from any chapter's store. */
+/** Chapters by short name and name, from the directory alone: the demo chapters, as the demo route lists them, and a person's own in `sessionSchema`. */
 export const chapterListSchema = z.array(chapterSchema);
 export type ChapterList = z.infer<typeof chapterListSchema>;
 

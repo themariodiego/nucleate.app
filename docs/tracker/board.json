@@ -2044,7 +2044,7 @@
       "criteria": 4,
       "created": "2026-11-19T15:00",
       "updated": "2026-11-22T08:28",
-      "updates": 6,
+      "updates": 7,
       "comments": [
         {
           "at": "2026-11-22T07:10",
@@ -2081,6 +2081,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In Progress. **Review: sent back, two must-fix, both words and one step of a film.** No wrong behaviour and no way across chapters was found; the five checks were green on `692b275` when the orchestrator ran them. The whole review is `docs/reviews/na-20-review.md`.\n\n1. \"Nothing you hold opens it\" is said by the command (`scripts/create-chapter.mjs:57`, on film in AC1 and AC3), `apps/worker/src/operator/operator.ts:72`, `docs/SECURITY_PRIVACY.md:32` and `e2e/na-20.spec.ts:129`, on the one machine where the person at the keyboard can read the invitation (Q50). Say what is shown: the operator's token opens nothing of the chapter, and the invitation is the only way in. AC3's film carries the boundary in a step of its own: on this machine the outbox stands in for the lead's mailbox.\n2. `docs/ARCHITECTURE.md:97`, \"one route writes to a store without a membership check\", is untrue: `POST /api/sign-in` does too when it opens an invitation (`apps/worker/src/auth/invitation.ts:60`). Name it in section 4 with what bounds it, add it to Q51, and name `invitation.ts` in the comment at `chapter/chapter-store.ts:157`.\n\nTaken with them: a demo store is known by its own mark, and the local reset deletes the invitations into demo chapters (today the new guard would make a reset answer 500 for good once story 2.3 invites into Alpha); a test that opening an invitation again, with the member already in the store and the invitation unspent, answers 204 and writes the membership; a spy that opening an invitation reaches the invited chapter's store and no other; the chapter's routes asked with the seed token too in the spec; `chapterRefusalSchema` used to type the answer or deleted; the sentences that read wider than the code (`docs/SECURITY_PRIVACY.md:22`, `docs/ARCHITECTURE.md:75`, `docs/ENGINEERING.md:9`, `packages/shared/src/index.ts:22`, `operator.ts:20`). Nothing else: the rest is carried, and question Q52 is the orchestrator's."
+        },
+        {
+          "at": "2026-11-22T08:28",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started the fix round from 2ede21b."
         }
       ]
     },
