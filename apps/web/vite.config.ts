@@ -65,6 +65,8 @@ export default defineConfig(({ command, mode }) => {
   // Decided here, when the web app and the Worker are built, and not by the running app: where this
   // is false, the components page, the demo page and the Worker's demo routes are not in the build.
   const forLocalOrPreview = isForLocalOrPreview({ command, cloudflareEnv });
+  // The local app, which is also the one place where sign-in by link answers (question Q49): the
+  // web app is told so by the same word that tells the Worker it runs as `local`.
   const isLocalApp = command === 'serve' && cloudflareEnv === undefined;
 
   return {
@@ -86,7 +88,7 @@ export default defineConfig(({ command, mode }) => {
         fileHeaders,
       ),
     ],
-    define: { __LOCAL_OR_PREVIEW__: forLocalOrPreview },
+    define: { __LOCAL_OR_PREVIEW__: forLocalOrPreview, __SIGN_IN_LINKS__: isLocalApp },
     server: { port: Number(new URL(appOrigin()).port), strictPort: true },
   };
 });

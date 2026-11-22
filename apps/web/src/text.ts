@@ -7,6 +7,8 @@ export const text = {
   signIn: {
     title: 'Sign in to your chapter',
     howItWorks: 'We email you a link that signs you in.',
+    // Where no link can be sent yet. "Sign-in" opens its sentence, so no line breaks at its hyphen.
+    notSwitchedOn: 'Sign-in links are not switched on yet.',
     email: 'Email',
     send: 'Email me a sign-in link',
     notAnEmail: 'Enter your email address, such as name@example.org.',

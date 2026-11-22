@@ -9,12 +9,14 @@ import { Centred } from './ui/centred';
 import { Field } from './ui/field';
 import { useToast } from './ui/toast';
 
-/** What the card says above its field. */
+/** What the card says above its field: how signing in works, or that it is not switched on here. */
 function Words() {
   return (
     <div className="grid gap-8">
       <h1 className="text-title sm:text-title-lg">{text.signIn.title}</h1>
-      <p className="text-body-sm text-ink-soft">{text.signIn.howItWorks}</p>
+      <p className="text-body-sm text-ink-soft">
+        {__SIGN_IN_LINKS__ ? text.signIn.howItWorks : text.signIn.notSwitchedOn}
+      </p>
       {/* The way to the demo page, where a visitor chooses a demo person. Not in a production build. */}
       {__LOCAL_OR_PREVIEW__ && <DemoLink />}
     </div>
@@ -30,18 +32,23 @@ function RoomForTheForm() {
   return (
     <div aria-hidden className="invisible grid gap-24">
       <Words />
-      <div className="grid gap-8">
-        <span className="text-body-sm">{text.signIn.email}</span>
-        <div className="h-control" />
-      </div>
-      <div className="h-control" />
+      {__SIGN_IN_LINKS__ && (
+        <>
+          <div className="grid gap-8">
+            <span className="text-body-sm">{text.signIn.email}</span>
+            <div className="h-control" />
+          </div>
+          <div className="h-control" />
+        </>
+      )}
     </div>
   );
 }
 
 /**
  * The way in: an email address, and a link sent to it. What the screen says once a link was asked
- * for is the same for every address, invited or not.
+ * for is the same for every address, invited or not. A build for a place where sign-in by link
+ * does not answer says that instead, and offers no form.
  *
  * `waiting` is the moment before it is known whether anyone is signed in. The screen then holds its
  * place without showing itself: the logo, and its card with nothing in it yet. So nothing moves
@@ -60,6 +67,14 @@ export function SignInScreen({ waiting = false }: { waiting?: boolean }) {
     return (
       <Centred busy>
         <RoomForTheForm />
+      </Centred>
+    );
+  }
+  // Where no link can be sent, the screen promises none: its words, and no field to type into.
+  if (!__SIGN_IN_LINKS__) {
+    return (
+      <Centred>
+        <Words />
       </Centred>
     );
   }
