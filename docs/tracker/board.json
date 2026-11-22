@@ -2197,13 +2197,26 @@
       "story": "2.3",
       "title": "Invite members",
       "parent": "NA-2",
-      "status": "New",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-23-invite-members",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-11-22T09:16",
+      "updates": 2,
+      "comments": [
+        {
+          "at": "2026-11-22T09:16",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-11-22T09:16",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from cee05a2."
+        }
+      ]
     },
     {
       "key": "NA-22",
