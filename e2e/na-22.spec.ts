@@ -350,6 +350,12 @@ test('AC2: I can change these later and choose my time zone', async ({ page }) =
     await expect(photoOf(page, 'Your photo')).toHaveJSProperty('naturalWidth', 256);
     await page.getByRole('button', { name: 'Remove photo' }).click();
     await expect(photoOf(page, 'Your photo')).toHaveCount(0);
+    // Until the page has asked what is kept, after the remove's answer was lost too.
+    await expect(page.getByRole('button', { name: 'Add a photo' })).not.toHaveAttribute(
+      'aria-busy',
+      'true',
+    );
+    await expect(photoOf(page, 'Your photo')).toHaveCount(0);
     await page.unroute(`**/api/c/${gamma.slug}/me/photo`);
   });
   await test.step('A save whose answer is lost says it may not be saved', async () => {
