@@ -269,10 +269,13 @@ test('AC2: I can change these later and choose my time zone', async ({ page }) =
     await field(page, 'Time zone').scrollIntoViewIfNeeded();
     await expect(closeUp(field(page, 'Time zone'))).toHaveValue('Asia/Tokyo');
   });
-  await test.step('She saves: her profile is saved', async () => {
+  await test.step('She saves: her profile is saved, as it is kept', async () => {
+    await field(page, 'Skills you have').fill(' Events, events,  writing ,');
     await toastsStay(page);
     await save(page).click();
     await expect(closeUp(page.getByRole('status').getByText('Profile saved.'))).toBeVisible();
+    // The field now says what was kept: each skill once, tidied.
+    await expect(field(page, 'Skills you have')).toHaveValue('Events, writing');
   });
   await test.step('Back on her profile later, the change is kept', async () => {
     await page.clock.resume();
@@ -330,6 +333,24 @@ test('AC2: I can change these later and choose my time zone', async ({ page }) =
     });
     await expect(closeUp(page.getByText('Photo not changed. Try again.'))).toBeVisible();
     await expect(photoOf(page, 'Your photo')).toHaveCount(0);
+  });
+  await test.step('A photo whose answer is lost: the page shows what is kept', async () => {
+    await page.unroute(`**/api/c/${gamma.slug}/me/photo`);
+    // The server takes it; the answer never reaches the page.
+    await page.route(`**/api/c/${gamma.slug}/me/photo`, async (route) => {
+      await route.fetch();
+      await route.abort();
+    });
+    await page.getByLabel('Add a photo').setInputFiles({
+      name: 'shapes.png',
+      mimeType: 'image/png',
+      buffer: await shapes(page),
+    });
+    await expect(closeUp(page.getByText('No answer. Shown as kept now.'))).toBeVisible();
+    await expect(photoOf(page, 'Your photo')).toHaveJSProperty('naturalWidth', 256);
+    await page.getByRole('button', { name: 'Remove photo' }).click();
+    await expect(photoOf(page, 'Your photo')).toHaveCount(0);
+    await page.unroute(`**/api/c/${gamma.slug}/me/photo`);
   });
   await test.step('A save whose answer is lost says it may not be saved', async () => {
     await page.unroute(`**/api/c/${gamma.slug}/me`);

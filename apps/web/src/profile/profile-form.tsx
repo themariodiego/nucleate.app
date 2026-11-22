@@ -24,11 +24,20 @@ type Chapter = Me['chapter'];
 
 /**
  * The member's photo, with the ways to add, change and remove it. A change is shown at once and
- * sent at once, apart from the rest of the form; if the server refuses it or does not answer, the
- * photo before it comes back and a toast says so. A file that cannot be a photo is not sent: a
- * sentence under the buttons says why.
+ * sent at once, apart from the rest of the form. If the server refuses it, the photo before it
+ * comes back and a toast says so; if no answer comes, the server may have made the change, so it
+ * is asked what it keeps and that is shown. A file that cannot be a photo is not sent: a sentence
+ * under the buttons says why. `name` is the member's name as it is kept, for the letters.
  */
-function PhotoField({ chapter, member }: { chapter: Chapter; member: OwnProfile }) {
+function PhotoField({
+  chapter,
+  member,
+  name,
+}: {
+  chapter: Chapter;
+  member: OwnProfile;
+  name: string;
+}) {
   const [shown, setShown] = useState(photoAt(chapter.slug, member.photo));
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
@@ -42,9 +51,15 @@ function PhotoField({ chapter, member }: { chapter: Chapter; member: OwnProfile 
     setShown(next);
     setBusy(true);
     send()
-      .catch(() => {
-        setShown(before);
-        showToast({ message: words.photoNotSaved });
+      .catch(async (error: unknown) => {
+        if (wasAnswered(error)) {
+          setShown(before);
+          showToast({ message: words.photoNotSaved });
+          return;
+        }
+        const kept = await api.me(chapter.slug).catch(() => undefined);
+        setShown(kept ? photoAt(chapter.slug, kept.member.photo) : before);
+        showToast({ message: kept ? words.photoAsKept : words.photoUnknown });
       })
       .finally(() => {
         setBusy(false);
@@ -67,7 +82,7 @@ function PhotoField({ chapter, member }: { chapter: Chapter; member: OwnProfile 
       {/* The photo and its two buttons, one above the other, keep one place from the first moment:
           the room of "Remove photo" is kept while there is nothing to remove. */}
       <div className="flex items-center gap-16">
-        <Avatar name={member.name} src={shown} alt={words.photo} />
+        <Avatar name={name} src={shown} alt={words.photo} />
         <div className="grid min-w-0 justify-items-start gap-8">
           <Button
             ref={photoButton}
@@ -155,6 +170,18 @@ function Choice<Value extends string>({
   );
 }
 
+/** A profile as its fields hold it: the skills as a list typed with commas. */
+const asTyped = (member: OwnProfile) => ({
+  name: member.name,
+  line: member.line,
+  work: member.work,
+  skills: member.skills.join(', '),
+  wants: member.wants.join(', '),
+  // Null until the member chooses one: the menu shows the device's, which is not saved for them.
+  timeZone: member.timeZone,
+  showEmail: member.showEmail,
+});
+
 type Wrong = Partial<Record<'name' | 'skills' | 'wants', string | undefined>>;
 
 /**
@@ -179,16 +206,8 @@ export function ProfileForm({
   /** What stands beside the button that saves. */
   children?: ReactNode;
 }) {
-  const [said, setSaid] = useState({
-    name: member.name,
-    line: member.line,
-    work: member.work,
-    skills: member.skills.join(', '),
-    wants: member.wants.join(', '),
-    // Null until the member chooses one: the menu shows the device's, which is not saved for them.
-    timeZone: member.timeZone,
-    showEmail: member.showEmail,
-  });
+  const [said, setSaid] = useState(asTyped(member));
+  const [keptName, setKeptName] = useState(member.name);
   const [wrong, setWrong] = useState<Wrong>({});
   const [tries, setTries] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -240,6 +259,9 @@ export function ProfileForm({
       .then(
         (saved) => {
           if (!first) showToast({ message: words.saved });
+          // The fields say what was kept from here on: a name trimmed, each skill once.
+          setSaid(asTyped(saved));
+          setKeptName(saved.name);
           onSaved(saved);
         },
         (error: unknown) => {
@@ -254,7 +276,7 @@ export function ProfileForm({
 
   return (
     <form aria-label={words.title} noValidate onSubmit={save} className="grid grid-cols-1 gap-24">
-      <PhotoField chapter={chapter} member={member} />
+      <PhotoField chapter={chapter} member={member} name={keptName} />
       <Field
         ref={fields.name}
         label={words.name}
