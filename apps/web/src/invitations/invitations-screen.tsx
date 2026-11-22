@@ -100,7 +100,7 @@ function ForLeads({ chapter: { slug, name } }: { chapter: Me['chapter'] }) {
 /**
  * The chapter's invitations, for a lead: the form that invites, and under it who is invited and
  * has not joined. Sending one again and cancelling one show at once; if the server then refuses,
- * the list is as it was and a toast says so.
+ * that change is undone and a toast says so.
  */
 function Invitations({ chapter }: { chapter: Me['chapter'] }) {
   const loaded = useAnswer(() => api.invitations(chapter.slug));
@@ -113,36 +113,56 @@ function Invitations({ chapter }: { chapter: Me['chapter'] }) {
   const reload = () => {
     void api.invitations(chapter.slug).then(setChanged, () => undefined);
   };
+  // Changes the server has not answered yet, and whether one of them was refused.
+  const asked = useRef({ underWay: 0, refused: false });
   /**
-   * Shows a change at once and asks the server for it. Refused, the list is as it was, a toast
-   * says so, and the list is asked for anew: an invitation the server no longer finds was opened
-   * or cancelled a moment ago, and leaves the list with that answer.
+   * Shows a change at once and asks the server for it. Refused, that one change is undone on the
+   * list as it stands then, whatever else has changed meanwhile, and a toast says so. Once every
+   * change is answered the list is asked for anew: an invitation the server no longer finds was
+   * opened or cancelled a moment ago, and leaves the list with that answer.
    */
-  const change = (to: Pending, asked: Promise<void>, done: string) => {
-    const before = list;
-    setChanged(to);
-    asked.then(
-      () => {
-        showToast({ message: done });
-      },
-      (error: unknown) => {
-        setChanged(before);
-        showToast({ message: refusalOf(error) === 'not-found' ? words.gone : words.notChanged });
+  const change = (
+    [make, undo]: ((now: Pending) => Pending)[],
+    answer: Promise<void>,
+    done: string,
+  ) => {
+    const onTheList = (step?: (now: Pending) => Pending) => {
+      setChanged((now) => step?.(now ?? list ?? []) ?? now);
+    };
+    onTheList(make);
+    asked.current.underWay += 1;
+    answer
+      .then(
+        () => {
+          showToast({ message: done });
+        },
+        (error: unknown) => {
+          onTheList(undo);
+          asked.current.refused = true;
+          showToast({ message: refusalOf(error) === 'not-found' ? words.gone : words.notChanged });
+        },
+      )
+      .finally(() => {
+        asked.current.underWay -= 1;
+        if (asked.current.underWay > 0 || !asked.current.refused) return;
+        asked.current.refused = false;
         reload();
-      },
-    );
+      });
   };
-  const sendAgain = (id: string) => {
-    const renewed = list?.map((invited) =>
-      invited.id === id ? { ...invited, daysLeft: 14 } : invited,
-    );
-    change(renewed ?? [], api.resendInvitation(chapter.slug, id), words.sentAgain);
+  const sendAgain = ({ id, daysLeft }: Pending[number]) => {
+    const withDays = (days: number) => (now: Pending) =>
+      now.map((invited) => (invited.id === id ? { ...invited, daysLeft: days } : invited));
+    const again = api.resendInvitation(chapter.slug, id);
+    change([withDays(14), withDays(daysLeft)], again, words.sentAgain);
   };
-  const cancel = (id: string) => {
+  const cancel = (row: Pending[number]) => {
     // The button that was pressed goes with its row: the keyboard goes to the list's heading.
     heading.current?.focus();
-    const rest = list?.filter((invited) => invited.id !== id);
-    change(rest ?? [], api.cancelInvitation(chapter.slug, id), words.cancelled);
+    const at = list?.indexOf(row) ?? 0;
+    const without = (now: Pending) => now.filter((invited) => invited.id !== row.id);
+    // Back where it stood, as near as the list now allows.
+    const withIt = (now: Pending) => [...now.slice(0, at), row, ...without(now).slice(at)];
+    change([without, withIt], api.cancelInvitation(chapter.slug, row.id), words.cancelled);
   };
 
   // The server has the last word on who may: its refusal is the same page as the screen's own.
@@ -167,10 +187,10 @@ function Invitations({ chapter }: { chapter: Me['chapter'] }) {
                   key={invited.id}
                   invited={invited}
                   onSendAgain={() => {
-                    sendAgain(invited.id);
+                    sendAgain(invited);
                   }}
                   onCancel={() => {
-                    cancel(invited.id);
+                    cancel(invited);
                   }}
                 />
               ))}

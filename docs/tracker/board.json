@@ -2202,7 +2202,7 @@
       "criteria": 4,
       "created": "2026-11-19T15:00",
       "updated": "2026-11-22T10:58",
-      "updates": 6,
+      "updates": 7,
       "comments": [
         {
           "at": "2026-11-22T09:16",
@@ -2239,6 +2239,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In Progress. **Review: sent back, four must-fix.** Three passes of code review and a design review; the four criteria's tests are all ok and nothing crosses chapters. The whole review is `docs/reviews/na-21-review.md`; its last section says what is taken with the must-fix and what is carried.\n\n1. `apps/web/src/invitations/invitations-screen.tsx:121`: `change` rolls back to the list as it was when the button was pressed, so two changes that overlap and are both refused can leave a live invitation hidden. Undo the one change on the list as it stands, by id, or take one change at a time; a browser step with two cancels held and then refused, both rows back.\n2. Home, somebody who joined by invitation: the address in \"You are signed in as …\" runs out of the card and the page scrolls sideways at 320 and 390. It breaks inside the card, with a test on the 51-letter address.\n3. More than 50 pasted: \"Send invitations\" sends nothing and there is no way on but deleting addresses by hand. Send sends the fifty rows and keeps the rest in the field; whenever Send is held back by what the field holds, the field comes into view with the keyboard on it.\n4. The field's error never leaves by being corrected: it leaves when the field is emptied or holds only addresses, and on a send that worked.\n\nTaken with them: no jump of the window on Remove or Cancel; a refused row keeps its reason when its role changes, and each reason is tied to its row's controls; Enter in an empty field does nothing; words that claim no more than is known after a send with no answer; a refusal says what to do; the select's type is the field's; the preview's page as one centred card, and no \"Invite people\" on Home there; AC1's steps name their proving words. Nothing else."
+        },
+        {
+          "at": "2026-11-22T10:58",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Fix round after the third review pass and the design review, started from 10b4b7f."
         }
       ]
     },

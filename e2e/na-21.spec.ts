@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { outboxSchema, pendingInvitationsSchema } from '@nucleate/shared';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, type Route } from '@playwright/test';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import { closeUp, openEvidencePage, show, test } from './support/evidence';
@@ -406,4 +406,29 @@ test('An address of any length breaks inside its card, at 320, 390 and 1440 wide
     const after = await page.getByRole('button', { name: 'Send invitations' }).boundingBox();
     expect([after?.x, after?.width], `at ${width}`).toEqual([card?.x, card?.width]);
   }
+});
+
+test('Two cancels that are both refused, with no connection for a new list: both rows are back', async ({
+  page,
+}) => {
+  const gamma = await chapterWithItsLead(page);
+  const [nora, mads] = [gamma.person('nora'), gamma.person('mads')];
+  await invited(page, gamma, [nora, 'member'], [mads, 'lead']);
+  await page.goto(`/${gamma.slug}/invitations`);
+  await expect(pending(page).getByRole('listitem')).toHaveCount(2);
+  // Each cancel waits for its answer, and then gets none; nor does the list that is asked for anew.
+  const held: Route[] = [];
+  await page.route('**/api/c/*/invitations/*', (route) => void held.push(route));
+  await page.route('**/api/c/*/invitations', (route) => route.abort());
+
+  await page.getByRole('button', { name: `Cancel the invitation to ${nora}` }).click();
+  await page.getByRole('button', { name: `Cancel the invitation to ${mads}` }).click();
+  await expect(pending(page).getByRole('listitem')).toHaveCount(0);
+  for (const route of held) await route.abort();
+
+  await expect(page.getByText('That did not work. Try again.')).toBeVisible();
+  await expect(pending(page).getByRole('listitem')).toHaveText([
+    new RegExp(`^${mads}Lead · 14 days left`),
+    new RegExp(`^${nora}Member · 14 days left`),
+  ]);
 });
