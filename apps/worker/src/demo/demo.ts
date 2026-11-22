@@ -6,10 +6,9 @@ import {
   type Outbox,
   type Roster,
 } from '@nucleate/shared';
-import { desc, eq, inArray, notInArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
-import { bearerAuth } from 'hono/bearer-auth';
-import { createMiddleware } from 'hono/factory';
+import { holderOf } from '../auth/machine-token';
 import { fromOwnPage } from '../auth/own-page';
 import { startSession } from '../auth/session';
 import { chapterStore } from '../chapter/chapter-store';
@@ -18,6 +17,7 @@ import { openDirectory } from '../directory/directory';
 import {
   chapters,
   connectorRecords,
+  invitations,
   loginTokens,
   memberships,
   outbox,
@@ -28,14 +28,20 @@ import { servedIn } from '../environment';
 import { demoChapters } from './demo-data';
 import { takeTheCode, typedTheCode } from './door-code';
 
+const demoIds = demoChapters.map(({ id }) => id);
+
 /**
- * Wipes the directory and the demo chapters' stores, then loads Alpha and Beta again. Everything is
- * swapped in one step, and a demo person keeps their ids.
+ * Loads Alpha and Beta again, in the directory and in their two stores. Everything is swapped in
+ * one step, and a demo person keeps their ids.
  *
- * In the local app a demo person keeps their session too, so a test that is signed in while
- * another resets the data notices nothing. Anywhere else, which is the preview, a reset ends every
- * session: none outlives a deploy. What does is a browser's proof that it typed the door's code
- * (door-code.ts), with which it goes in again.
+ * In the local app it replaces the demo chapters, their people and the invitations into them, and
+ * leaves the rest: a chapter
+ * that `pnpm chapter:create` made stays as it is, with its people, invitations and sessions, and a
+ * demo person keeps their session, so a test that is signed in while another resets the data
+ * notices nothing. Anywhere else, which is the preview, it empties the directory first: every
+ * chapter, person, invitation, session and sign-in link. So the preview holds the demo chapters
+ * only, and no session outlives a deploy. What does is a browser's proof that it typed the door's
+ * code (door-code.ts), with which it goes in again.
  *
  * `forgetConnector` also ends everything the connector kept: registrations, approvals and tokens.
  * A deploy asks for it when it hands the door a new code (question Q38, answer A18).
@@ -46,20 +52,19 @@ export async function resetDemoData(env: Env, now: Date, forgetConnector = false
     chapter.people.map(({ userId, email }) => ({ userId, email, chapterId: chapter.id })),
   );
   const demoUsers = people.map(({ userId }) => userId);
-  const local = env.ENVIRONMENT === 'local';
-  const sessionsToEnd = local ? notInArray(sessions.userId, demoUsers) : undefined;
-  const linksToEnd = local ? notInArray(loginTokens.userId, demoUsers) : undefined;
+  /** In the local app only the demo data's rows go. Anywhere else every row does. */
+  const ofTheDemo = <Rows>(rows: Rows) => (env.ENVIRONMENT === 'local' ? rows : undefined);
+  const everything = [sessions, loginTokens].map((table) => directory.delete(table));
   await directory.batch([
     // A batch is one transaction. Its foreign keys are checked at its end, so the sessions of demo
     // people can point at rows that are deleted and written again on the way.
     directory.run(sql`PRAGMA defer_foreign_keys = on`),
-    directory.delete(sessions).where(sessionsToEnd),
-    // A sign-in link that was asked for goes the way of a session.
-    directory.delete(loginTokens).where(linksToEnd),
+    ...(ofTheDemo([]) ?? everything),
     ...(forgetConnector ? [directory.delete(connectorRecords)] : []),
-    directory.delete(memberships),
-    directory.delete(users),
-    directory.delete(chapters),
+    directory.delete(invitations).where(ofTheDemo(inArray(invitations.chapterId, demoIds))),
+    directory.delete(memberships).where(ofTheDemo(inArray(memberships.chapterId, demoIds))),
+    directory.delete(users).where(ofTheDemo(inArray(users.id, demoUsers))),
+    directory.delete(chapters).where(ofTheDemo(inArray(chapters.id, demoIds))),
     directory
       .insert(chapters)
       .values(demoChapters.map(({ id, slug, name }) => ({ id, slug, name, createdAt: now }))),
@@ -78,22 +83,24 @@ export async function resetDemoData(env: Env, now: Date, forgetConnector = false
       role,
       createdAt: now,
     }));
-    await chapterStore(env, chapter.id).replaceMembers(rows);
+    const loaded = await chapterStore(env, chapter.id).loadDemo(rows, now);
+    if (!loaded) throw new Error('A demo chapter’s store holds what is not demo data.');
   }
 }
 
-/** Lists the chapters from the directory alone. No chapter's store is reached. */
+/** Lists the demo chapters from the directory alone. No chapter's store is reached. */
 export async function listChapters(env: Env): Promise<ChapterList> {
   return openDirectory(env)
     .select({ slug: chapters.slug, name: chapters.name })
     .from(chapters)
+    .where(inArray(chapters.id, demoIds))
     .orderBy(chapters.slug);
 }
 
-/** Reads one chapter's people from that chapter's store, and from no other. */
+/** Reads one demo chapter's people from that chapter's store, and from no other. No other chapter has a roster here. */
 export async function readRoster(env: Env, slug: string): Promise<Roster | undefined> {
-  const directory = openDirectory(env);
-  const chapter = await directory.select().from(chapters).where(eq(chapters.slug, slug)).get();
+  const demoChapter = and(eq(chapters.slug, slug), inArray(chapters.id, demoIds));
+  const chapter = await openDirectory(env).select().from(chapters).where(demoChapter).get();
   if (!chapter) return undefined;
   const people = await chapterStore(env, chapter.id).listMembers();
   return {
@@ -107,22 +114,15 @@ interface Demo {
   Bindings: Env;
 }
 
-/** A seed token is 32 random bytes as 64 hex digits. Nothing limits guesses, so nothing shorter than half of that opens anything. */
-const shortestSeedToken = 32;
-
-/** Lets through the holder of the seed token alone: 401 without it, and 404 where no real token is set. */
-const withSeedToken = createMiddleware<Demo>(async (c, next) => {
-  const token = c.env.SEED_TOKEN;
-  if (!token || token.length < shortestSeedToken) return c.notFound();
-  return bearerAuth<Demo>({ token })(c, next);
-});
+const withSeedToken = holderOf('SEED_TOKEN');
 
 /**
  * The one exception to "each chapter on its own" (docs/ARCHITECTURE.md, section 4; question Q26):
- * these routes touch chapter data without a membership check. They are in a build for the local
- * app and the preview only, and answer only in the environments each names, where no real member
- * can be. What can change or list data asks for the seed token: the reset, which is the only route
- * that reaches more than one chapter, and the two that read, which the preview does not have. The
+ * these routes touch chapter data without a membership check, and only the demo chapters': a
+ * chapter that is not demo data is not reset, listed or read here. They are in a build for the
+ * local app and the preview only, and answer only in the environments each names. What can change
+ * or list data asks for the seed token: the reset, which is the only route that reaches more than
+ * one chapter, and the two that read, which the preview does not have. The
  * demo door asks for none. Behind it is nothing but the demo data, and it opens for demo people only:
  * to anybody in the local app, and on the preview to a browser that has typed the door's code once.
  */

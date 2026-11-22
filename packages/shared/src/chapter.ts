@@ -1,0 +1,67 @@
+import { z } from './zod';
+
+/**
+ * A chapter's short name is the first word of its addresses, `/<short name>/home`: 2 to 32 small
+ * letters, digits and hyphens, starting with a letter, with no hyphen at its end or twice in a row.
+ * Nothing of that form can leave the app's own address or be read as a path.
+ */
+const slugForm = /^(?=.{2,32}$)[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
+
+/**
+ * First words of an address that the app keeps for itself: those it answers at today, and those
+ * it is likely to want. No chapter gets one as its short name.
+ */
+export const reservedSlugs = [
+  ...['api', 'assets', 'authorize', 'components', 'demo', 'mcp', 'oauth', 'sign-in', 'ws'],
+  ...['about', 'admin', 'help', 'invitation', 'new', 'nucleate', 'privacy', 'settings', 'terms'],
+];
+
+/**
+ * Why a chapter was not started: which of the three things asked cannot be used, that the short
+ * name or the lead is the demo data's, or that the short name is another chapter's.
+ */
+export const chapterRefusals = ['name', 'slug', 'reserved', 'lead', 'demo', 'taken'] as const;
+export type ChapterRefusal = (typeof chapterRefusals)[number];
+
+/**
+ * An email address, read without its capitals and outer spaces. The one form an email is read in,
+ * wherever one is taken: two readings of one address must never differ. `refusal` is what a
+ * failed check says, where the caller tells its refusals apart.
+ */
+export const emailSchema = (refusal?: string) =>
+  z.string(refusal).trim().toLowerCase().pipe(z.email(refusal).max(254, refusal));
+
+/** A chapter's short name, as every answer that names a chapter is read: in the form above. */
+export const chapterSlugSchema = z.string('slug').regex(slugForm, 'slug');
+
+/**
+ * What starting a chapter takes: its name, its short name and the email of its first lead. Each
+ * check fails with the refusal it stands for, so that `refusalOf` can say which it was.
+ */
+export const newChapterSchema = z.object({
+  name: z.string('name').trim().min(1, 'name').max(60, 'name'),
+  slug: chapterSlugSchema.refine((slug) => !reservedSlugs.includes(slug), 'reserved'),
+  lead: emailSchema('lead'),
+});
+export type NewChapter = z.infer<typeof newChapterSchema>;
+
+/** Why what was asked cannot start a chapter: the first thing wrong with it. Nothing for what is not three things at all. */
+export const refusalOf = (error: z.ZodError): ChapterRefusal | undefined =>
+  chapterRefusals.find((refusal) => refusal === error.issues[0]?.message);
+
+/** How the route that starts a chapter answers one it does not start. */
+export const chapterRefusalSchema = z.object({ refused: z.enum(chapterRefusals) });
+export type ChapterRefused = z.infer<typeof chapterRefusalSchema>;
+
+const titled = z.object({ title: z.string() });
+
+/**
+ * What a chapter holds of playbooks, onboarding steps and tasks, as a member of it reads them
+ * until each has routes of its own (Epics 3 and 5).
+ */
+export const chapterContentsSchema = z.object({
+  playbooks: z.array(titled),
+  onboardingSteps: z.array(titled),
+  tasks: z.array(titled.extend({ example: z.boolean() })),
+});
+export type ChapterContents = z.infer<typeof chapterContentsSchema>;

@@ -17,7 +17,9 @@
     // Its consent screen, `/authorize`, is a page of the web app.
     "run_worker_first": ["/api/*", "/mcp", "/oauth/*", "/.well-known/*"],
   },
-  "secrets": { "required": ["SEED_TOKEN"] },
+  // The operator's token lets `pnpm chapter:create` start a chapter, in the local app only. The
+  // preview has none: nobody starts a chapter there.
+  "secrets": { "required": ["SEED_TOKEN", "OPERATOR_TOKEN"] },
   "d1_databases": [
     {
       "binding": "DIRECTORY",

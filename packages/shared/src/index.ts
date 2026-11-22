@@ -1,19 +1,26 @@
-import { z } from 'zod';
+import { chapterSlugSchema, emailSchema } from './chapter';
+import { z } from './zod';
 
 export { isAppName, longestAppName, plainPunctuation } from './app-name';
+export {
+  chapterContentsSchema,
+  chapterRefusalSchema,
+  newChapterSchema,
+  refusalOf,
+  type ChapterContents,
+  type ChapterRefusal,
+  type ChapterRefused,
+  type NewChapter,
+} from './chapter';
 export { doorCodeSymbols, isDoorCode } from './door-code';
 export { apiHeaders, fileHeaders, forbidsChange, notIndexed, pageHeaders } from './headers';
-
-// zod makes a faster parser by evaluating a string, where that is allowed, and finds out by trying.
-// The pages' content security policy does not allow it and reports every try, so zod is told not to.
-z.config({ jitless: true });
 
 /** The roles a person can hold in a chapter. */
 export const roles = ['lead', 'coordinator', 'member'] as const;
 
-const chapterSchema = z.object({ slug: z.string(), name: z.string() });
+const chapterSchema = z.object({ slug: chapterSlugSchema, name: z.string() });
 
-/** The chapters in the directory, as the demo chapters route answers. Nothing from any chapter's store. */
+/** Chapters by short name and name, from the directory alone: the demo chapters, as the demo route lists them, and a person's own in `sessionSchema`. */
 export const chapterListSchema = z.array(chapterSchema);
 export type ChapterList = z.infer<typeof chapterListSchema>;
 
@@ -84,9 +91,7 @@ export const consentDecisionSchema = z.object({
 export type ConsentDecision = z.infer<typeof consentDecisionSchema>;
 
 /** What asking for a sign-in link sends: an email address, read without its capitals and outer spaces. */
-export const signInRequestSchema = z.object({
-  email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
-});
+export const signInRequestSchema = z.object({ email: emailSchema() });
 
 /** What opening a sign-in link sends: the link's token, 64 hex digits. */
 export const signInLinkSchema = z.object({ token: z.string().regex(/^[0-9a-f]{64}$/) });

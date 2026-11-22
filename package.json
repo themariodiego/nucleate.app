@@ -12,6 +12,7 @@
     "dev": "pnpm --filter @nucleate/web dev",
     "build": "pnpm --filter @nucleate/web build",
     "seed": "node scripts/seed.mjs",
+    "chapter:create": "node scripts/create-chapter.mjs",
     "postinstall": "pnpm types",
     "types": "pnpm --filter @nucleate/worker types",
     "typecheck": "pnpm types && tsc -p . && tsc -p apps/worker",

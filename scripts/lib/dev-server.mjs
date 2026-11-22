@@ -58,3 +58,25 @@ export async function startDevServer({ cwd = repository, origin = appOrigin() } 
   }
   return { origin, stop };
 }
+
+/**
+ * The app at this checkout's address: the one that is running, or one started for the moment,
+ * which `stop` ends. The stores belong to the running app, so a command that changes them asks it.
+ * If the app does not start, says so in plain words and ends the command.
+ * @param {string} notDone what the command then did not do: "the demo data was not reset"
+ */
+export async function appForTheMoment(notDone) {
+  const origin = appOrigin();
+  if (await appAnswers(origin)) return { origin, stop: () => Promise.resolve() };
+  try {
+    return await startDevServer({ origin });
+  } catch (error) {
+    if (!(error instanceof DevServerDidNotStart)) throw error;
+    process.stderr.write(
+      `The app did not start at ${origin}, so ${notDone}.\n` +
+        'Run `pnpm dev` to see why. If another program is using that address, stop it, ' +
+        'or set APP_ORIGIN to a free address.\n',
+    );
+    process.exit(1);
+  }
+}

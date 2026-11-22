@@ -41,9 +41,9 @@ brand/nucleate/    logo and licensed fonts. Read-only for agents
 
 ## Commands
 
-`pnpm app:setup` · `pnpm app:doctor` · `pnpm dev` · `pnpm seed` · `pnpm typecheck` · `pnpm lint` · `pnpm test` · `pnpm test:related <files>` · `pnpm e2e [spec]` · `pnpm e2e:evidence <spec>` · `pnpm look <path>` · `pnpm db:check` · `pnpm check` · `pnpm protection` · `pnpm build:preview` · `pnpm deploy:preview` · `pnpm evidence:publish`
+`pnpm app:setup` · `pnpm app:doctor` · `pnpm dev` · `pnpm seed` · `pnpm chapter:create` · `pnpm typecheck` · `pnpm lint` · `pnpm test` · `pnpm test:related <files>` · `pnpm e2e [spec]` · `pnpm e2e:evidence <spec>` · `pnpm look <path>` · `pnpm db:check` · `pnpm check` · `pnpm protection` · `pnpm build:preview` · `pnpm deploy:preview` · `pnpm evidence:publish`
 
-These exist. GitHub runs the checks among them on every pull request (`.github/workflows/checks.yml`; `docs/TEST_STRATEGY.md`, section 6). The last two put the preview and the evidence gallery on the internet. `pnpm evidence:publish` works from a cloud session. `pnpm deploy:preview`, which puts the build of `pnpm build:preview` on the preview, does not finish from one: GitHub runs both when an epic branch changes. `docs/PREVIEW.md` says how both work. The first two are `app:setup` and `app:doctor` because `pnpm setup` and `pnpm doctor` are pnpm's own commands and would never run a project script. What each does: `docs/ENGINEERING.md`, section 6.
+These exist. GitHub runs the checks among them on every pull request (`.github/workflows/checks.yml`; `docs/TEST_STRATEGY.md`, section 6). The last two put the preview and the evidence gallery on the internet. `pnpm evidence:publish` works from a cloud session. `pnpm deploy:preview`, which puts the build of `pnpm build:preview` on the preview, does not finish from one: GitHub runs both when an epic branch changes. `docs/PREVIEW.md` says how both work. `pnpm chapter:create` starts a chapter and invites its first lead, in the local app only (`docs/ARCHITECTURE.md`, section 4). The first two are `app:setup` and `app:doctor` because `pnpm setup` and `pnpm doctor` are pnpm's own commands and would never run a project script. What each does: `docs/ENGINEERING.md`, section 6.
 
 ## Rules that hold everywhere
 

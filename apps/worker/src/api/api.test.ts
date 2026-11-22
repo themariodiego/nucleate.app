@@ -1,4 +1,4 @@
-import { meSchema, sessionSchema } from '@nucleate/shared';
+import { chapterContentsSchema, meSchema, sessionSchema } from '@nucleate/shared';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { clock } from '../clock';
@@ -35,7 +35,12 @@ afterEach(() => {
 it('answers 401 without a session, and reaches no chapter’s store', async () => {
   const reached = vi.spyOn(env.CHAPTER, 'getByName');
 
-  for (const path of ['/api/session', '/api/c/alpha/me', '/api/c/gamma/me']) {
+  for (const path of [
+    '/api/session',
+    '/api/c/alpha/me',
+    '/api/c/gamma/me',
+    '/api/c/alpha/contents',
+  ]) {
     expect((await ask(path)).status, path).toBe(401);
   }
   expect(reached).not.toHaveBeenCalled();
@@ -72,6 +77,21 @@ it.each(['alpha.lead', 'alpha.member1'])(
     expect(reached).not.toHaveBeenCalled();
   },
 );
+
+it('shows a member what their own chapter holds, and of another chapter nothing', async () => {
+  const { headers } = await signIn('alpha.member1');
+  const reached = vi.spyOn(env.CHAPTER, 'getByName');
+
+  const own = await ask('/api/c/alpha/contents', { headers });
+  const { playbooks, onboardingSteps, tasks } = chapterContentsSchema.parse(await own.json());
+  expect([playbooks.length, onboardingSteps.length, tasks.length]).toEqual([1, 5, 3]);
+  const [beta, nowhere] = [
+    await ask('/api/c/beta/contents', { headers }),
+    await ask('/api/c/gamma/contents', { headers }),
+  ];
+  expect([beta.status, await beta.text()]).toEqual([404, await nowhere.text()]);
+  expect(reached.mock.calls).toEqual([['demo-alpha']]);
+});
 
 it('keeps the session in a cookie that scripts cannot read, and stores only its hash', async () => {
   const { setCookie, id } = await signIn('alpha.lead');
@@ -131,9 +151,12 @@ it('ends the session on sign-out, so that a copy of the cookie is worth nothing'
 
 it('takes nothing that changes something from anywhere but a page of the app itself, on any route', async () => {
   const { headers } = await signIn('alpha.lead');
-  // Every route of the app's API that is not asked with GET, as the Worker itself lists them.
+  // Every route of the app's API that is not asked with GET, as the Worker itself lists them. Two
+  // groups say for themselves who may ask: the demo routes, and the operator's, which takes a
+  // command's token and refuses every page (demo/demo.test.ts, operator/operator.test.ts).
+  const itsOwn = /^\/api\/(demo|operator)\//;
   const changing = worker.routes
-    .filter(({ method, path }) => !['GET', 'ALL'].includes(method) && !path.startsWith('/api/demo'))
+    .filter(({ method, path }) => !['GET', 'ALL'].includes(method) && !itsOwn.test(path))
     .map(({ method, path }) => ({ method, path: path.replace(':chapter', 'alpha') }));
   expect(changing.map(({ method, path }) => `${method} ${path}`)).toEqual(
     expect.arrayContaining(['DELETE /api/session', 'POST /api/sign-in/links']),

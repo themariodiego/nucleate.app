@@ -10,6 +10,7 @@ export default defineProject({
           // The tests run the Worker as the local app has it. Nothing a deploy can carry says so.
           ENVIRONMENT: 'local',
           SEED_TOKEN: 'seed-token-for-tests-0123456789abcdef',
+          OPERATOR_TOKEN: 'operator-token-for-tests-0123456789abcdef',
           DIRECTORY_MIGRATIONS: await readD1Migrations(
             `${import.meta.dirname}/migrations/directory`,
           ),

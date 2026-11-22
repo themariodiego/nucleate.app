@@ -1,4 +1,5 @@
 import { chapterListSchema, demoPeopleSchema, rosterSchema } from '@nucleate/shared';
+import { runInDurableObject } from 'cloudflare:test';
 import { env, exports } from 'cloudflare:workers';
 import { afterEach, expect, it, vi } from 'vitest';
 import worker from '../index';
@@ -97,6 +98,21 @@ it('keeps every member’s id through a reset, so that nothing a running test ho
   };
 
   expect(await ids()).toEqual(await ids());
+});
+
+it('keeps the ids of what a demo chapter starts with through a reset', async () => {
+  const ids = async () => {
+    await resetAndReadRosters();
+    const everyId =
+      'SELECT id FROM playbooks UNION SELECT id FROM onboarding_steps UNION SELECT id FROM tasks';
+    return runInDurableObject(env.CHAPTER.getByName('demo-alpha'), (_, { storage }) =>
+      storage.sql.exec(everyId).toArray(),
+    );
+  };
+  const first = await ids();
+
+  expect(first).toHaveLength(9);
+  expect(await ids()).toEqual(first);
 });
 
 it('signs in demo people only, and nobody before the demo data is loaded', async () => {
@@ -252,3 +268,40 @@ it.each(['', 'short', 'a'.repeat(31)])(
     }
   },
 );
+
+it('resets the demo chapters alone in the local app, whose tests share one directory, and the whole directory anywhere else', async () => {
+  await resetAndReadRosters();
+  await env.DIRECTORY.exec(
+    // An invitation that a lead of Alpha sent goes with a reset, like everything of a demo chapter.
+    `INSERT INTO invitations VALUES ('${'c'.repeat(64)}', 'invited@nucleate.test', 'demo-alpha', 0, 0); ` +
+      `INSERT INTO chapters VALUES ('gamma-id', 'gamma', 'Gamma', 0); ` +
+      `INSERT INTO users VALUES ('gamma-lead', 'gamma.lead@nucleate.test', 0); ` +
+      `INSERT INTO memberships VALUES ('gamma-lead', 'gamma-id', 0); ` +
+      `INSERT INTO invitations VALUES ('${'b'.repeat(64)}', 'gamma.member@nucleate.test', 'gamma-id', 0, 0); ` +
+      `INSERT INTO sessions VALUES ('${'a'.repeat(64)}', 'gamma-lead', 0, 0)`,
+  );
+  const ofGamma = async () => {
+    const count = (table: string, where: string) =>
+      env.DIRECTORY.prepare(`SELECT count(*) AS rows FROM ${table} WHERE ${where}`).first('rows');
+    const chapter = `chapter_id = 'gamma-id'`;
+    return Promise.all([
+      count('chapters', `id = 'gamma-id'`),
+      count('memberships', chapter),
+      count('invitations', chapter),
+      count('sessions', `user_id = 'gamma-lead'`),
+      count('invitations', `chapter_id = 'demo-alpha'`),
+    ]);
+  };
+  const reached = vi.spyOn(env.CHAPTER, 'getByName');
+
+  expect((await resetAndReadRosters()).map(({ name }) => name)).toEqual(['Alpha', 'Beta']);
+  expect((await rosterOf('gamma')).status).toBe(404);
+  expect(reached.mock.calls.flat()).not.toContain('gamma-id');
+  expect(await ofGamma()).toEqual([1, 1, 1, 1, 0]);
+
+  // The preview holds the demo chapters and nothing else, and its reset is what makes that so.
+  const CHAPTER = { jurisdiction: () => env.CHAPTER } as unknown as Env['CHAPTER'];
+  const reset = new Request(address('/reset'), { method: 'POST', headers: seedToken });
+  expect((await worker.fetch(reset, { ...named('preview'), CHAPTER })).status).toBe(204);
+  expect(await ofGamma()).toEqual([0, 0, 0, 0, 0]);
+});

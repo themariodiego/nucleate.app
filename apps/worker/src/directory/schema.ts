@@ -56,9 +56,26 @@ export const loginTokens = sqliteTable('login_tokens', {
 });
 
 /**
+ * An invitation that was sent and has not been opened: to whom, into which chapter, and until
+ * when. It is deleted when it is opened, so it works once. Only a hash of its token is kept, as
+ * of a sign-in link's; the role the person is invited to is the chapter's to keep, in its store.
+ */
+export const invitations = sqliteTable('invitations', {
+  tokenHash: text().primaryKey(),
+  email: text().notNull(),
+  chapterId: text()
+    .notNull()
+    .references(() => chapters.id),
+  /** Fourteen days after the invitation was sent. */
+  expiresAt: integer({ mode: 'timestamp_ms' }).notNull(),
+  createdAt,
+});
+
+/**
  * The emails of the local app, where none leaves the machine and a test reads them: to whom, and
- * the sign-in link it carries, whole. It has rows in the local app only (auth/sign-in.ts): a row is
- * a link that works. Rows older than fifteen minutes go when the next link is asked for.
+ * the link it carries, whole, a sign-in link's or an invitation's. It has rows in the local app
+ * only (auth/sign-in.ts, auth/invitation.ts): a row is a link that works. Rows older than fifteen
+ * minutes go when the next sign-in link is asked for, an invitation's row with them.
  */
 export const outbox = sqliteTable('outbox', {
   id: text().primaryKey(),
