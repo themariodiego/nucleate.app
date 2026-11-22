@@ -2197,12 +2197,12 @@
       "story": "2.3",
       "title": "Invite members",
       "parent": "NA-2",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-23-invite-members",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-22T14:22",
-      "updates": 19,
+      "updated": "2026-11-22T14:33",
+      "updates": 25,
       "comments": [
         {
           "at": "2026-11-22T09:16",
@@ -2317,8 +2317,85 @@
           "author": "Claude",
           "role": "AI Review",
           "body": "**Approved after the product owner's short pass.** The two must-fix of the fifth look are fixed, each with a test that fails without its fix; the orchestrator read both diffs, looked at the pictures, and ran the five checks on `228a0fc` (596 unit tests, 105 end-to-end, `pnpm check`) and the story's spec once more: all green. The whole review is `docs/reviews/na-21-review.md`. What is carried is listed under each look there."
+        },
+        {
+          "at": "2026-11-22T14:32",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Invite one person or a pasted list, a role for each: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Invite one person or a pasted list, a role for each",
+              "path": "evidence/NA-21/ac1.webm",
+              "bytes": 1991149
+            }
+          ]
+        },
+        {
+          "at": "2026-11-22T14:32",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — See pending invitations, send one again, cancel one: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "See pending invitations, send one again, cancel one",
+              "path": "evidence/NA-21/ac2.webm",
+              "bytes": 1290200
+            }
+          ]
+        },
+        {
+          "at": "2026-11-22T14:32",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — An invitation stops working after 14 days, shown as expired: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "An invitation stops working after 14 days, shown as expired",
+              "path": "evidence/NA-21/ac3.webm",
+              "bytes": 852316
+            }
+          ]
+        },
+        {
+          "at": "2026-11-22T14:32",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — A member or coordinator cannot open the invitations page: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "A member or coordinator cannot open the invitations page",
+              "path": "evidence/NA-21/ac4.webm",
+              "bytes": 1077923
+            }
+          ]
+        },
+        {
+          "at": "2026-11-22T14:33",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "**QA evidence: all four criteria pass.** Recorded with `pnpm e2e:evidence e2e/na-21.spec.ts` on fresh demo data (`pnpm seed`), branch `story/na-21`: 16 of 16 tests passed, including the twelve beyond the criteria. Each criterion's film was cut into frames (`evidence/NA-21/frames/`) and judged at full size and at 390 pixels wide. `test-results/results.json` has no notes of the type `no close-up`.\n\n| Criterion | Result | What its frames show |\n| --- | --- | --- |\n| AC1 Invite one person or a pasted list, a role for each | pass | Close-ups readable at 390 wide: Carl's row set to \"Coordinator\", then his pending row \"Coordinator · 14 days left\"; a pasted list of three rows; Ida's row \"Lead · 14 days left\" above \"Member · 14 days left\" (about 3.5 s); the outbox with each link shown as `invitation#… (64 digits)`; Ida's home \"a lead of Gamma\" with \"Invite people\"; Carl's \"a coordinator of Gamma\" to the end. |\n| AC2 See pending invitations, send one again, cancel one | pass | Nora's row \"Member · 9 days left\"; after Cancel, the list holds only Nora's row; after Send again, \"Member · 14 days left\"; Mads's cancelled link and Nora's first link both open \"This invitation no longer works\"; her new link signs her in, \"a member of Gamma\". Each is readable at 390 wide for more than 2 s. |\n| AC3 Stops working after 14 days, shown as expired | pass | Both halves: at 13 days Nora's row says \"Member · 1 day left\", a day later \"Member · Expired\" (two or more frames close up); Mads's 13-day link still signs him in; Nora's 14-day link opens \"This invitation no longer works\", held to the last frame. |\n| AC4 A member or coordinator cannot open the invitations page | pass | For Alma (member) and Aksel (coordinator): home with \"Sign out\" only and no \"Invite people\"; at `/alpha/invitations` a plain page, \"This page is for leads / Only a lead of Alpha can invite people. / Back to home\", not an error; the server answers 403 to GET, POST, resend and DELETE; Asta, a lead, gets the \"Invitations\" page. |\n\n**For a viewer on a phone (not failures):**\n- AC2, step \"The lead sees who is invited and has not joined yet\": the close-up settles on Nora's row only. Mads's row (\"Coordinator · 14 days left\"), the one she then cancels, can be read for about half a second, while the camera zooms in, and is otherwise cut off above Nora's (only its buttons show). The press on Cancel and the \"Invitation cancelled\" toast are on the whole screen only. The cancel reads from the list after it (Nora alone) and from Mads's link that no longer works, not from seeing Mads's row go. Closing up on both rows, or a step of their own for Mads's row, would show what is cancelled.\n- AC1: the rows of the pasted list are shown before Ida's role is changed. The choice of \"Lead\" for her is read from her pending row after sending, not from the picker.\n- No frame shows a working link or a token, and no address bar is filmed. All people on screen are demo people.\n\n**Gallery:** https://nucleate-app-evidence.pages.dev/na-21/ (the published MP4s are byte-for-byte this recording's).\n\nTo record again: `pnpm seed`, then `pnpm e2e:evidence e2e/na-21.spec.ts`, then `pnpm evidence:publish`."
+        },
+        {
+          "at": "2026-11-22T14:33",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-21/"
     },
     {
       "key": "NA-22",
