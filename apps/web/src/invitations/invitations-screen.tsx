@@ -1,0 +1,232 @@
+import { can, type Me, type PendingInvitations } from '@nucleate/shared';
+import { useId, useRef, useState, type ReactNode } from 'react';
+import { api, useAnswer } from '../api';
+import { Bar, ChapterScreen, Notice } from '../home-screen';
+import { text } from '../text';
+import { Button } from '../ui/button';
+import { Card } from '../ui/card';
+import { Centred } from '../ui/centred';
+import { EmptyState } from '../ui/empty-state';
+import { Logo } from '../ui/logo';
+import { useToast } from '../ui/toast';
+import { InviteForm } from './invite-form';
+
+type Pending = PendingInvitations['invitations'];
+const words = text.invitations;
+
+/**
+ * A screen that grows as it is used: the logo, and its cards under it from the top of the window,
+ * in the column of a form. Nothing above a card moves when a list in it gets longer.
+ */
+function Page({ busy = false, children }: { busy?: boolean; children: ReactNode }) {
+  return (
+    <main
+      aria-busy={busy || undefined}
+      className="flex min-h-dvh flex-col items-center gap-16 px-16 pb-96"
+    >
+      <Logo />
+      <div className="grid w-full max-w-form grid-cols-1 gap-16">{children}</div>
+    </main>
+  );
+}
+
+/** The screen's first card: its title, one line that `says` what it is for, and what follows them. */
+function TitleCard({ says, children }: { says: ReactNode; children?: ReactNode }) {
+  return (
+    <Card className="grid grid-cols-1 gap-24">
+      <div className="grid gap-8">
+        <h1 className="text-title sm:text-title-lg">{words.title}</h1>
+        <p className="text-body-sm text-ink-soft">{says}</p>
+      </div>
+      {children}
+    </Card>
+  );
+}
+
+/** One person who is invited and has not joined: who, as what, for how long, and the two things a lead can do. */
+function Row({
+  invited: { email, role, daysLeft },
+  onSendAgain,
+  onCancel,
+}: {
+  invited: Pending[number];
+  onSendAgain: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <li className="grid grid-cols-1 gap-8 py-16 first:pt-0 last:pb-0">
+      <div className="grid grid-cols-1 gap-4">
+        <span className="break-words">{email}</span>
+        <span className="text-body-sm text-ink-soft">
+          {text.roleName[role]} ·{' '}
+          {daysLeft > 0 ? (
+            words.daysLeft(daysLeft)
+          ) : (
+            <span className="text-ink">{words.expired}</span>
+          )}
+        </span>
+      </div>
+      <div className="flex flex-wrap gap-8">
+        <Button
+          variant="secondary"
+          dense
+          aria-label={words.sendAgainTo(email)}
+          onClick={onSendAgain}
+        >
+          {words.sendAgain}
+        </Button>
+        <Button variant="quiet" dense aria-label={words.cancelFor(email)} onClick={onCancel}>
+          {words.cancel}
+        </Button>
+      </div>
+    </li>
+  );
+}
+
+/**
+ * The chapter's invitations, for a lead: the form that invites, and under it who is invited and
+ * has not joined. Sending one again and cancelling one show at once; if the server then refuses,
+ * the list is as it was and a toast says so.
+ */
+function Invitations({ chapter }: { chapter: Me['chapter'] }) {
+  const loaded = useAnswer(() => api.invitations(chapter.slug));
+  // The list as it was last changed on this screen, which is newer than what was loaded.
+  const [changed, setChanged] = useState<Pending>();
+  const showToast = useToast();
+  const [headingId, heading] = [useId(), useRef<HTMLHeadingElement>(null)];
+  const list = changed ?? (loaded.state === 'ready' ? loaded.data : undefined);
+
+  /** Shows a change at once and asks the server for it. Refused, the list is what the server holds. */
+  const change = (to: Pending, asked: Promise<void>, done: string) => {
+    const before = list;
+    setChanged(to);
+    asked.then(
+      () => {
+        showToast({ message: done });
+      },
+      () => {
+        setChanged(before);
+        showToast({ message: words.notChanged });
+        void api.invitations(chapter.slug).then(setChanged, () => undefined);
+      },
+    );
+  };
+  const sendAgain = (id: string) => {
+    const renewed = list?.map((invited) =>
+      invited.id === id ? { ...invited, daysLeft: 14 } : invited,
+    );
+    change(renewed ?? [], api.resendInvitation(chapter.slug, id), words.sentAgain);
+  };
+  const cancel = (id: string) => {
+    // The button that was pressed goes with its row: the keyboard goes to the list's heading.
+    heading.current?.focus();
+    const rest = list?.filter((invited) => invited.id !== id);
+    change(rest ?? [], api.cancelInvitation(chapter.slug, id), words.cancelled);
+  };
+
+  return (
+    <Page>
+      <TitleCard says={words.whatFor(chapter.name)}>
+        <InviteForm chapter={chapter.slug} onInvited={setChanged} />
+      </TitleCard>
+      <section aria-labelledby={headingId} aria-busy={loaded.state === 'loading' || undefined}>
+        <Card className="grid grid-cols-1 gap-16">
+          <h2 id={headingId} ref={heading} tabIndex={-1} className="text-title-sm">
+            {words.pending}
+          </h2>
+          {list?.length === 0 && <EmptyState>{words.nobodyWaiting}</EmptyState>}
+          {list && list.length > 0 && (
+            <ul className="grid grid-cols-1 divide-y divide-line">
+              {list.map((invited) => (
+                <Row
+                  key={invited.id}
+                  invited={invited}
+                  onSendAgain={() => {
+                    sendAgain(invited.id);
+                  }}
+                  onCancel={() => {
+                    cancel(invited.id);
+                  }}
+                />
+              ))}
+            </ul>
+          )}
+          {!list && loaded.state === 'refused' && (
+            <>
+              <p className="text-body-sm text-ink-soft">{words.notLoaded}</p>
+              <Button variant="secondary" onClick={loaded.retry}>
+                {text.load.retry}
+              </Button>
+            </>
+          )}
+          {!list && loaded.state === 'loading' && (
+            // A row in grey: an address, a line under it, and its two buttons.
+            <div aria-hidden className="grid gap-8">
+              <p>
+                <Bar>{words.emails}</Bar>
+              </p>
+              <p className="text-body-sm">
+                <Bar>{words.pending}</Bar>
+              </p>
+              <div className="h-control-dense rounded-control bg-line" />
+            </div>
+          )}
+        </Card>
+      </section>
+      <Button
+        variant="quiet"
+        onClick={() => {
+          location.assign(`/${chapter.slug}/home`);
+        }}
+      >
+        {words.toHome}
+      </Button>
+    </Page>
+  );
+}
+
+/**
+ * A chapter's invitations page, `/<chapter>/invitations`. It is a lead's: a member or a
+ * coordinator who comes to its address is told so in plain words, and the server refuses them
+ * whatever a screen shows. The one permissions function says who may. Where no email can be sent,
+ * the page says that and offers nothing that would need one.
+ */
+export function InvitationsScreen({ chapter }: { chapter: string }) {
+  const waiting = (
+    <Page busy>
+      <div aria-hidden>
+        <TitleCard says={<Bar>{words.whatFor('')}</Bar>} />
+      </div>
+    </Page>
+  );
+  const toHome = () => {
+    location.assign(`/${chapter}/home`);
+  };
+  return (
+    <ChapterScreen chapter={chapter} waiting={waiting}>
+      {(me) => {
+        if (!can(me.member, 'invite')) {
+          return (
+            <Centred>
+              <Notice
+                title={words.forLeads}
+                action={<Button onClick={toHome}>{words.toHome}</Button>}
+              >
+                <p className="text-body-sm text-ink-soft">{words.onlyLeads(me.chapter.name)}</p>
+              </Notice>
+            </Centred>
+          );
+        }
+        if (__SIGN_IN_LINKS__) return <Invitations chapter={me.chapter} />;
+        return (
+          <Page>
+            <TitleCard says={words.notSwitchedOn} />
+            <Button variant="secondary" onClick={toHome}>
+              {words.toHome}
+            </Button>
+          </Page>
+        );
+      }}
+    </ChapterScreen>
+  );
+}

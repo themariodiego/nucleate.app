@@ -4,6 +4,7 @@ import { ConsentScreen } from './connector/consent-screen';
 import { requestKept } from './connector/pending';
 import { CouldNotLoad, HomeScreen } from './home-screen';
 import { InvitationScreen, invitedTo } from './invitation-screen';
+import { InvitationsScreen } from './invitations/invitations-screen';
 import { SignInLinkScreen } from './sign-in-link-screen';
 import { SignInScreen } from './sign-in-screen';
 
@@ -34,7 +35,8 @@ function Start() {
 }
 
 /**
- * What an address shows: `/<chapter>/home` is that chapter's home, `/authorize` is where an app
+ * What an address shows: `/<chapter>/home` is that chapter's home and `/<chapter>/invitations`
+ * its invitations, `/authorize` is where an app
  * such as Claude sends a person to approve its access, `/sign-in` is where a sign-in link leads
  * and `/invitation` where an invitation's does, and everything else is the way in.
  */
@@ -42,6 +44,11 @@ export function App() {
   if (location.pathname === '/authorize') return <ConsentScreen />;
   if (location.pathname === '/sign-in') return <SignInLinkScreen />;
   if (location.pathname === '/invitation') return <InvitationScreen />;
-  const [, chapter] = /^\/([^/]+)\/home\/?$/.exec(location.pathname) ?? [];
-  return chapter ? <HomeScreen chapter={chapter} /> : <Start />;
+  const [, chapter, screen] = /^\/([^/]+)\/(home|invitations)\/?$/.exec(location.pathname) ?? [];
+  if (!chapter) return <Start />;
+  return screen === 'home' ? (
+    <HomeScreen chapter={chapter} />
+  ) : (
+    <InvitationsScreen chapter={chapter} />
+  );
 }

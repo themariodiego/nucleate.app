@@ -48,6 +48,16 @@ export function InvitationScreen() {
   const lost = opened.state === 'refused' && opened.refusal === 'failed';
   const joined = opened.state === 'ready' ? opened.data : undefined;
   const answered = opened.state !== 'loading' && !lost;
+  // Another invitation opened in this tab changes the fragment and loads nothing: the page does.
+  useEffect(() => {
+    const anew = () => {
+      location.reload();
+    };
+    window.addEventListener('hashchange', anew);
+    return () => {
+      window.removeEventListener('hashchange', anew);
+    };
+  }, []);
   useEffect(() => {
     if (!answered) return;
     history.replaceState(null, '', location.pathname);

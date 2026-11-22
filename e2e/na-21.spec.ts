@@ -4,6 +4,7 @@ import { expect, type Page } from '@playwright/test';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import { closeUp, openEvidencePage, show, test } from './support/evidence';
+import { misfits } from './support/measure';
 
 // A lead invites into a chapter of the test's own, started as `pnpm chapter:create` starts one: a
 // reset of the demo data, which another spec asks for while this one runs, takes the invitations
@@ -263,7 +264,9 @@ test('AC4: a member or coordinator cannot open the invitations page', async ({ p
   await test.step('Asta, a lead of Alpha, opens the same address: the page is hers', async () => {
     await as('alpha.lead');
     await page.goto('/alpha/invitations');
-    await expect(closeUp(page.getByRole('heading', { name: 'Invitations' }))).toBeVisible();
+    await expect(
+      closeUp(page.getByRole('heading', { level: 1, name: 'Invitations' })),
+    ).toBeVisible();
     await expect(page.getByLabel('Email addresses')).toBeEditable();
     expect((await asked())[0]).toBe(200);
   });
@@ -297,4 +300,74 @@ test('An invitation to somebody who has an account already makes her a member, a
     await expect(page).toHaveURL(`/${sigma.slug}/home`);
     await expect(closeUp(signedInAs(page, gamma.lead, 'a coordinator', sigma))).toBeVisible();
   });
+});
+
+test('What cannot be invited is said where it stands, and nothing is sent until the list can be', async ({
+  page,
+}) => {
+  const gamma = await chapterWithItsLead(page);
+  const [nora, mads] = [gamma.person('nora'), gamma.person('mads')];
+  await invited(page, gamma, [nora, 'member']);
+  await page.goto(`/${gamma.slug}/invitations`);
+  const [field, rows] = [page.getByLabel('Email addresses'), toInvite(page).getByRole('listitem')];
+  const send = page.getByRole('button', { name: 'Send invitations' });
+
+  await test.step('Nothing typed, and a word that is no address: said under the field', async () => {
+    await send.click();
+    const alert = page.getByRole('alert');
+    await expect(alert).toHaveText('Enter an email address, such as name@example.org.');
+    await field.fill(`${mads} not-an-address`);
+    await field.press('Enter');
+    await expect(closeUp(alert)).toHaveText(/^This is not an email address\./);
+    await expect(field).toHaveValue('not-an-address');
+    await expect(rows).toHaveText([new RegExp(`^${mads}`)]);
+    await expectNoAccessibilityViolations(page);
+  });
+  await test.step('A member and somebody invited already: each row says why, nothing is sent', async () => {
+    await field.fill(`${gamma.lead} ${nora}`);
+    await send.click();
+    await expect(rows.nth(1)).toContainText('Already a member of this chapter.');
+    await expect(closeUp(rows.nth(2))).toContainText('Already invited.');
+    await expect(pending(page).getByRole('listitem')).toHaveCount(1);
+    expect(await invitationsTo(page, mads)).toEqual([]);
+  });
+  await test.step('She removes the two, and the keyboard is on the field again: Mads is invited', async () => {
+    await page.getByRole('button', { name: `Remove ${nora}` }).click();
+    await page.getByRole('button', { name: `Remove ${gamma.lead}` }).click();
+    await expect(field).toBeFocused();
+    await field.press('Enter');
+    await expect(closeUp(pendingFor(page, mads))).toContainText('Member · 14 days left');
+  });
+  await test.step('A cancel the server does not take: the row is back, and a toast says so', async () => {
+    await page.route('**/invitations/*', (route) => route.abort());
+    await page.getByRole('button', { name: `Cancel the invitation to ${mads}` }).click();
+    await expect(page.getByText('That did not work. Try again.')).toBeVisible();
+    await expect(closeUp(pendingFor(page, mads))).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Pending invitations' })).toBeFocused();
+  });
+});
+
+test('An address of any length breaks inside its card, at 320, 390 and 1440 wide', async ({
+  page,
+}) => {
+  const gamma = await chapterWithItsLead(page);
+  // A university address of 51 letters, and one with a run of 60 letters that has no place to break.
+  const long = [`bartholomew.${gamma.person('exampleton')}`, `${'a'.repeat(60)}@nucleate.test`];
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(`/${gamma.slug}/invitations`);
+    const card = await page.getByRole('button', { name: 'Send invitations' }).boundingBox();
+    await page.getByLabel('Email addresses').fill(long.join(' '));
+    await page.getByLabel('Email addresses').press('Enter');
+    await expect(toInvite(page).getByRole('listitem')).toHaveCount(2);
+    expect(await misfits(page), `to invite, at ${width}`).toEqual([]);
+    if (width === 320)
+      await invited(page, gamma, [long[0] ?? '', 'lead'], [long[1] ?? '', 'member']);
+    await page.reload();
+    await expect(pending(page).getByRole('listitem')).toHaveCount(2);
+    expect(await misfits(page), `pending, at ${width}`).toEqual([]);
+    // The card is as wide as it was with nothing in it.
+    const after = await page.getByRole('button', { name: 'Send invitations' }).boundingBox();
+    expect([after?.x, after?.width], `at ${width}`).toEqual([card?.x, card?.width]);
+  }
 });

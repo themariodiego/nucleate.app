@@ -1,3 +1,4 @@
+import { can, type Me } from '@nucleate/shared';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { api, useAnswer } from './api';
 import { text } from './text';
@@ -95,34 +96,27 @@ function SignOut() {
 }
 
 /**
- * A chapter's home. For now it says who is signed in and in which chapter, and lets them sign out:
- * the real home screen is Epic 4's. Everything on it comes from that one chapter's store.
+ * A screen of one chapter, for one of its members. It asks who the person is there, and holds
+ * every state before the answer: `waiting` while it is on its way, the way to sign in for nobody,
+ * and plain words for a chapter that is not there for this person. Everything such a screen shows
+ * comes from that one chapter's store.
  */
-export function HomeScreen({ chapter }: { chapter: string }) {
+export function ChapterScreen({
+  chapter,
+  waiting,
+  children,
+}: {
+  chapter: string;
+  waiting: ReactNode;
+  children: (me: Me) => ReactNode;
+}) {
   const me = useAnswer(() => api.me(chapter));
   const signedOut = me.state === 'refused' && me.refusal === 'signed-out';
   useEffect(() => {
     if (signedOut) location.replace('/');
   }, [signedOut]);
 
-  if (me.state === 'loading' || signedOut) {
-    return (
-      <Centred busy>
-        {/* The screen itself, with a bar for each line of its words: nothing moves when they arrive. */}
-        <div aria-hidden>
-          <Notice
-            title={<Bar>{text.home.title}</Bar>}
-            action={<div className="h-control rounded-control bg-line" />}
-          >
-            <p className="min-h-two-lines rounded-field bg-line text-body" />
-            <p className="text-body-sm">
-              <Bar>{text.home.toCome}</Bar>
-            </p>
-          </Notice>
-        </div>
-      </Centred>
-    );
-  }
+  if (me.state === 'loading' || signedOut) return waiting;
   if (me.state === 'refused' && me.refusal === 'failed') return <CouldNotLoad retry={me.retry} />;
   if (me.state === 'refused') {
     const toStart = () => {
@@ -139,16 +133,70 @@ export function HomeScreen({ chapter }: { chapter: string }) {
       </Centred>
     );
   }
-  const { member } = me.data;
-  return (
-    <Centred>
-      <Notice title={text.home.title} action={<SignOut />}>
-        {/* Two lines are kept for the sentence, which is how many most names give it on any screen. */}
-        <p className="min-h-two-lines text-body">
-          {text.home.signedInAs(member.name, text.role[member.role], me.data.chapter.name)}
-        </p>
-        <p className="text-body-sm text-ink-soft">{text.home.toCome}</p>
-      </Notice>
+  return children(me.data);
+}
+
+// Room for two buttons, whoever is signed in: a lead has a second one, and the card of a member,
+// or of somebody whose answer is still on its way, is as tall as a lead's.
+const twoActions = 'grid grid-rows-2 gap-12';
+
+/**
+ * A chapter's home. For now it says who is signed in and in which chapter, leads a lead to the
+ * chapter's invitations, and lets anybody sign out: the real home screen is Epic 4's, and the
+ * ways from screen to screen are story 2.7's.
+ */
+export function HomeScreen({ chapter }: { chapter: string }) {
+  const waiting = (
+    <Centred busy>
+      {/* The screen itself, with a bar for each line of its words: nothing moves when they arrive. */}
+      <div aria-hidden>
+        <Notice
+          title={<Bar>{text.home.title}</Bar>}
+          action={
+            <div className={twoActions}>
+              <div className="h-control rounded-control bg-line" />
+            </div>
+          }
+        >
+          <p className="min-h-two-lines rounded-field bg-line text-body" />
+          <p className="text-body-sm">
+            <Bar>{text.home.toCome}</Bar>
+          </p>
+        </Notice>
+      </div>
     </Centred>
+  );
+  return (
+    <ChapterScreen chapter={chapter} waiting={waiting}>
+      {({ member, chapter: { name } }) => (
+        <Centred>
+          <Notice
+            title={text.home.title}
+            action={
+              <div className={twoActions}>
+                {/* Left out for whoever would be refused: the one permissions function says who. */}
+                {can(member, 'invite') && (
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      location.assign(`/${chapter}/invitations`);
+                    }}
+                  >
+                    {text.home.invite}
+                  </Button>
+                )}
+                <SignOut />
+              </div>
+            }
+          >
+            {/* Two lines are kept for the sentence, which is how many most names give it on any screen. */}
+            <p className="min-h-two-lines text-body">
+              {text.home.signedInAs(member.name, text.role[member.role], name)}
+            </p>
+            <p className="text-body-sm text-ink-soft">{text.home.toCome}</p>
+          </Notice>
+        </Centred>
+      )}
+    </ChapterScreen>
   );
 }

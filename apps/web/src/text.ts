@@ -36,19 +36,70 @@ export const text = {
     signInToOpen: (chapter: string) =>
       `You already have an account, so the invitation did not sign you in. Sign in with your email to open ${chapter}.`,
   },
+  // A chapter's invitations, for its leads.
+  invitations: {
+    title: 'Invitations',
+    whatFor: (chapter: string) =>
+      `Invite people to ${chapter} by email. An invitation works once, within 14 days.`,
+    emails: 'Email addresses',
+    // Two lines at most on the narrowest phone, like the sentences that take its place.
+    howToAdd: 'Press Enter after an address, or paste a list.',
+    toInvite: 'People to invite',
+    roleFor: (email: string) => `Role for ${email}`,
+    remove: 'Remove',
+    removeNamed: (email: string) => `Remove ${email}`,
+    send: 'Send invitations',
+    // Under the field. What is wrong stays in the field, to be corrected there.
+    notAddresses: (count: number) =>
+      count === 1
+        ? 'This is not an email address. Correct it, or take it out.'
+        : 'These are not email addresses. Correct them, or take them out.',
+    nothingToSend: 'Enter an email address, such as name@example.org.',
+    tooMany: (most: number) => `You can invite ${most} people at a time. Send these first.`,
+    // Under an address the server did not invite. None says anything beyond this chapter.
+    refused: {
+      member: 'Already a member of this chapter.',
+      invited: 'Already invited. Send the invitation again from the list below.',
+      address: 'This address cannot be invited.',
+    },
+    // Toasts: one line, about thirty letters on the narrowest phone.
+    sent: 'Invitations sent.',
+    noneSent: 'Nothing was sent. Check the list.',
+    notSent: 'Nothing was sent. Try again.',
+    sentAgain: 'Invitation sent again.',
+    cancelled: 'Invitation cancelled.',
+    notChanged: 'That did not work. Try again.',
+    pending: 'Pending invitations',
+    nobodyWaiting: 'Nobody is waiting to join. People you invite are listed here until they do.',
+    notLoaded: 'The invitations could not be loaded.',
+    daysLeft: (days: number) => (days === 1 ? '1 day left' : `${days} days left`),
+    expired: 'Expired',
+    sendAgain: 'Send again',
+    sendAgainTo: (email: string) => `Send again to ${email}`,
+    cancel: 'Cancel',
+    cancelFor: (email: string) => `Cancel the invitation to ${email}`,
+    // Where no email can be sent: everywhere but the local app, for now (question Q49).
+    notSwitchedOn: 'Invitations are not switched on yet. No email can be sent from here.',
+    // A member or a coordinator at the page's address.
+    forLeads: 'This page is for leads',
+    onlyLeads: (chapter: string) => `Only a lead of ${chapter} can invite people.`,
+    toHome: 'Back to home',
+  },
   home: {
     title: 'Home',
     signedInAs: (name: string, role: string, chapter: string) =>
       `You are signed in as ${name}, ${role} of ${chapter}.`,
     toCome: 'Your tasks, your week and the feed will be here.',
+    invite: 'Invite people',
     signOut: 'Sign out',
     stillSignedIn: 'You are still signed in. Try again.',
     noChapterHere: 'There is no chapter here for you',
     checkAddress: 'Check the address, or go to the chapter you belong to.',
     toYourChapter: 'Go to your chapter',
   },
-  // A role as it stands in a sentence about one person.
+  // A role as it stands in a sentence about one person, and as a word of its own.
   role: { lead: 'a lead', coordinator: 'a coordinator', member: 'a member' },
+  roleName: { member: 'Member', coordinator: 'Coordinator', lead: 'Lead' },
   // Where an app such as Claude sends a person to approve its access. That screen's words are here,
   // but for two of `home`'s: who is signed in, and the way to one's chapter. Every one is the
   // product's own: the screen says only what is checked. The name an app gives itself is checked
