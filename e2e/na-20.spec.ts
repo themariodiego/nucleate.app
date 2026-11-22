@@ -43,7 +43,7 @@ test('AC1: one command creates the workspace and sends the lead an invitation', 
 }) => {
   const gamma = newChapter();
   await openEvidencePage(page, 'pnpm chapter:create');
-  const link = await test.step('A name, a short name and the lead’s email', async () => {
+  const link = await test.step('pnpm chapter:create: a name, a short name, an email', async () => {
     const { output, link } = await created(page, gamma);
     expect(output).toContain(`Created the chapter Gamma at ${test.info().project.use.baseURL}/`);
     expect(output).toContain(`Invited ${gamma.lead} to lead it.`);
@@ -74,8 +74,9 @@ test('AC2: the new chapter starts with a welcome playbook, an onboarding checkli
   });
   const titles = (things: { title: string }[]) => things.map(({ title }) => title);
 
-  await openEvidencePage(page, 'What the lead finds in Gamma');
   await test.step('One playbook, the welcome playbook', async () => {
+    // Opened inside the step: a step starts on the whole screen, and the one before ended close.
+    await openEvidencePage(page, 'What the lead finds in Gamma');
     expect(titles(found.playbooks)).toEqual(['Welcome to your chapter workspace']);
     await show(page, 'Playbooks', titles(found.playbooks).join('\n'));
   });
