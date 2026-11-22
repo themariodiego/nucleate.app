@@ -160,6 +160,27 @@ it('lets a lead alone invite, see who is invited and cancel, and invites nobody 
   expect(await chapter.invitationsFor(lead.userId)).toEqual([]);
 });
 
+it('lists who is invited newest first, and those invited at one time by their address', async () => {
+  const chapter = newChapter();
+  await chapter.start(lead.email, now);
+  await chapter.join(lead, now);
+  const invite = (at: Date, ...first: string[]) =>
+    chapter.invite(
+      lead.userId,
+      first.map((name) => ({ email: `${name}@nucleate.test`, role: 'member' as const })),
+      at,
+    );
+  await invite(new Date(now.getTime() + 60_000), 'nora', 'carl');
+  await invite(now, 'mads', 'anna');
+  await invite(new Date(now.getTime() + 120_000), 'ida');
+
+  const listed = await chapter.invitationsFor(lead.userId);
+  expect(listed?.map(({ email }) => email.split('@')[0])).toEqual([
+    ...['ida', 'carl', 'nora'],
+    ...['anna', 'mads'],
+  ]);
+});
+
 it('lets nobody in by an invitation that was cancelled, also once its address is invited again', async () => {
   const chapter = newChapter();
   await chapter.start(lead.email, now);
