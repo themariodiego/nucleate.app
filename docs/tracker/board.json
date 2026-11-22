@@ -2201,8 +2201,8 @@
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-23-invite-members",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-22T12:08",
-      "updates": 11,
+      "updated": "2026-11-22T12:09",
+      "updates": 12,
       "comments": [
         {
           "at": "2026-11-22T09:16",
@@ -2269,6 +2269,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In Progress. **Review of the fix round: the code review approves; the second design look sends it back for one must-fix that the fix itself made.** The whole is in `docs/reviews/na-21-review.md`, section \"Fourth look\". Three items and nothing else:\n\n1. More than fifty pasted, after the first press of Send: fifty are invited and the rest stay in the field, but the toast says \"Invitations sent.\", the window is left in the middle of the pending list, and the sentence under the field is gone; a lead who pasted 120 is told they were sent and 70 were not, and a second press sends the rest as members with no row to choose a role on. After a send that leaves addresses in the field: what is left is taken as a paste is (the next fifty become rows; any more stay in the field with the sentence about fifty at a time), the form comes into view with the keyboard on the field, a sentence there says how many were invited and how many wait, and the toast counts.\n2. A second press of the same gesture on Cancel or Remove does nothing (the second click of a double, a key that repeats): today two taps 150 ms apart cancel two invitations, and Enter held on Cancel cancels three.\n3. `apps/web/src/invitations/invitations-screen.tsx:174`: `withIt` builds both halves from the list without the row."
+        },
+        {
+          "at": "2026-11-22T12:09",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Second fix round, after the fourth look, started from bf3cedf: three items and nothing else."
         }
       ]
     },

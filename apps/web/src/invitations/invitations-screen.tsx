@@ -170,8 +170,12 @@ function Invitations({ chapter }: { chapter: Me['chapter'] }) {
     if (!keyboardToNeighbourOf(pressed)) heading.current?.focus();
     const at = list?.indexOf(row) ?? 0;
     const without = (now: Pending) => now.filter((invited) => invited.id !== row.id);
-    // Back where it stood, as near as the list now allows.
-    const withIt = (now: Pending) => [...now.slice(0, at), row, ...without(now).slice(at)];
+    // Back where it stood, as near as the list now allows, and once: a list that was asked for
+    // anew meanwhile may hold the row already.
+    const withIt = (now: Pending) => {
+      const rest = without(now);
+      return [...rest.slice(0, at), row, ...rest.slice(at)];
+    };
     change([without, withIt], api.cancelInvitation(chapter.slug, row.id), words.cancelled);
   };
 
