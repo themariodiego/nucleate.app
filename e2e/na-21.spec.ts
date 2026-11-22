@@ -364,6 +364,16 @@ test('What cannot be invited is said where it stands, and nothing is sent until 
     await expect(page.getByText('Opened or cancelled already.')).toBeVisible();
     await expect(pendingFor(page, mads)).toHaveCount(0);
   });
+  await test.step('A list of 51: fifty rows, and the last address stays in the field', async () => {
+    const many = Array.from({ length: 51 }, (_, at) => gamma.person(`p${at}`));
+    await field.fill(many.join(' '));
+    await field.press('Enter');
+    await expect(rows).toHaveCount(50);
+    await expect(field).toHaveValue(many[50] ?? '');
+    await expect(closeUp(page.getByRole('alert'))).toHaveText(
+      'You can invite 50 people at a time. Send these first.',
+    );
+  });
   await test.step('The server says it is not her page: the page for leads', async () => {
     await page.route('**/api/c/*/invitations', (route) => route.fulfill({ status: 403 }));
     await page.reload();
