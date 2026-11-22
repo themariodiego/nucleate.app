@@ -586,12 +586,12 @@ test('After the name step, whichever screen it stood before takes the keyboard o
 // The longest name a profile takes, at 60 letters, in words that break only where a name does.
 const longestName = 'Maximiliane Alexandra Konstantinopoulou-Wolfeschlegelsteiner';
 
-test('The consent screen keeps both answers on a phone of 320 by 568 for the longest name', async ({
-  page,
-}) => {
-  expect(longestName).toHaveLength(profileLimits.name);
-  const gamma = await chapterWithItsLead(page);
-  await named(page, gamma, profileOf(longestName));
+/**
+ * Asks to connect as the signed-in member, for Claude and for an app on this device, and holds
+ * the consent screen at 320 by 568 to its promise: the sentence that names them at its own size,
+ * breaking inside the card; both answers whole, inside the window, without scrolling either way.
+ */
+async function bothAnswersFit(page: Page, signedInAs: string) {
   await page.setViewportSize({ width: 320, height: 568 });
   for (const redirectUri of [claudeCallback, undefined]) {
     const consent = await connectorClient(
@@ -599,11 +599,11 @@ test('The consent screen keeps both answers on a phone of 320 by 568 for the lon
       redirectUri ? { redirectUri } : {},
     ).askToConnect();
     await page.goto(consent.href);
-    await expect(page.getByText(`You are signed in as ${longestName}, a lead of Gamma.`)).toHaveCSS(
+    await expect(page.getByText(`You are signed in as ${signedInAs}`)).toHaveCSS(
       'font-size',
       '17px',
     );
-    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    expect(await page.evaluate(() => [window.scrollX, window.scrollY])).toEqual([0, 0]);
     for (const answer of ['Allow access', 'Don’t allow']) {
       const button = page.getByRole('button', { name: answer });
       await expect(button, `${answer}, ${redirectUri ?? 'this device'}`).toBeInViewport({
@@ -613,6 +613,29 @@ test('The consent screen keeps both answers on a phone of 320 by 568 for the lon
       expect(box?.height).toBe(52);
       expect((box?.y ?? 0) + (box?.height ?? 0) + 4).toBeLessThanOrEqual(568);
     }
-    expect(await misfits(page)).toEqual([]);
+    expect(await misfits(page), redirectUri ?? 'this device').toEqual([]);
   }
+}
+
+test('The consent screen keeps both answers on a phone of 320 by 568 for the longest name', async ({
+  page,
+}) => {
+  expect(longestName).toHaveLength(profileLimits.name);
+  const gamma = await chapterWithItsLead(page);
+  await named(page, gamma, profileOf(longestName));
+  await bothAnswersFit(page, `${longestName}, a lead of Gamma.`);
+});
+
+test('The consent screen breaks a one-word name of 59 letters, and a long address, inside its card', async ({
+  page,
+}) => {
+  const oneWord = 'Maximilianealexandrakonstantinopouloswolfeschlegelsteinerin';
+  expect(oneWord).toHaveLength(59);
+  const gamma = await chapterWithItsLead(page);
+  await named(page, gamma, profileOf(oneWord));
+  await bothAnswersFit(page, `${oneWord}, a lead of Gamma.`);
+
+  // Before a name is saved, a member goes by their own address on this screen.
+  const sigma = await chapterWithItsLead(page, 'bartholomew.maximilian.exampleton.biochem');
+  await bothAnswersFit(page, `${sigma.lead}, a lead of Gamma.`);
 });
