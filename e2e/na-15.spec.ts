@@ -821,7 +821,8 @@ test('A close-up holds all that a step is about, clear of the caption, in the fr
 // second must fail: a caption of one line is clear of the logotype on the whole sign-in screen, and
 // cuts it in the close-up on the words under it, which the step names and the film keeps clear.
 const closeUps = 'A step that names the button it is about, between two steps that name nothing';
-test(closeUps, inner, async ({ page }) => {
+test(closeUps, inner, async ({ page }, testInfo) => {
+  const time = testInfo.timeout;
   const button = page.getByRole('button', { name: 'Email me a sign-in link' });
   await test.step('The sign-in screen, whole', async () => {
     await page.goto('/');
@@ -833,6 +834,8 @@ test(closeUps, inner, async ({ page }) => {
   await test.step('The whole screen again', async () => {
     await expect(page.getByLabel('Email')).toBeEditable();
   });
+  // A rest is the viewer's time, and a recording adds it to the time the test has.
+  testInfo.annotations.push({ type: 'time added', description: `${testInfo.timeout - time}` });
 });
 const logotypeInCloseUp =
   'A caption of one line, over a close-up that brings the logotype under it';
@@ -849,13 +852,16 @@ test('A recording shows the whole screen and then moves in on what a step names,
 }, testInfo) => {
   await openEvidencePage(page, 'Close-ups');
 
-  await test.step('pnpm e2e runs the test that names a close-up as fast as any other, and films nothing', async () => {
+  type Run = Awaited<ReturnType<typeof runTests>>[number] | undefined;
+  const rested = (run: Run) =>
+    Number(run?.annotations.find(({ type }) => type === 'time added')?.description);
+
+  await test.step('pnpm e2e runs the test that names a close-up without a rest, and films nothing', async () => {
     const which = ['e2e/na-15.spec.ts', '--grep', closeUps];
     const [fast] = await runTests(page, 'e2e', testInfo.outputPath('fast'), which);
     expect(fast).toMatchObject({ project: 'verify', status: 'passed' });
     expect(fast?.attachments.filter(({ name }) => name === 'video')).toEqual([]);
-    // A recording rests on these three steps for nine seconds and more. A fast run has no rest.
-    expect(fast?.duration, 'Milliseconds the fast run took').toBeLessThan(9000);
+    expect(rested(fast), 'Milliseconds of rest in the fast run').toBe(0);
   });
 
   const [filmed, stopped] =
@@ -866,6 +872,11 @@ test('A recording shows the whole screen and then moves in on what a step names,
         { title: closeUps, status: 'passed' },
         { title: logotypeInCloseUp, status: 'failed' },
       ]);
+      // Two seconds on each of three steps, and before one of them a second on the whole screen
+      // and 0.4 seconds on the way in.
+      expect(rested(tests[0]), 'Milliseconds of rest in the recording').toBeGreaterThanOrEqual(
+        7400,
+      );
       return tests;
     });
   const video = filmed?.attachments.find(({ name }) => name === 'video')?.path;
