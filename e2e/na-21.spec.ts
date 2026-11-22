@@ -626,8 +626,86 @@ test('A second press of the same gesture on Cancel or Remove leaves the next row
   });
 });
 
+/**
+ * Nothing was sent: a send the press may have started has had its answer, and nobody is pending or
+ * has an invitation in the outbox.
+ */
+async function nothingSent(page: Page, ...emails: string[]) {
+  await expect(page.getByRole('button', { name: 'Send invitations' })).not.toHaveAttribute(
+    'aria-busy',
+  );
+  await expect(pending(page).getByRole('listitem')).toHaveCount(0);
+  for (const email of emails) expect(await invitationsTo(page, email)).toEqual([]);
+}
+
+// When the last row leaves, "Send invitations" moves up under the pointer: the second click of the
+// same double click lands on it, and must send nobody.
+test('A double click on the last row’s Remove does not press Send invitations', async ({
+  page,
+}) => {
+  const gamma = await chapterWithItsLead(page);
+  const [ada, ben] = ['ada', 'ben'].map(gamma.person) as [string, string];
+  await page.goto(`/${gamma.slug}/invitations`);
+  const [field, rows] = [page.getByLabel('Email addresses'), toInvite(page).getByRole('listitem')];
+  const [send, alert] = [
+    page.getByRole('button', { name: 'Send invitations' }),
+    page.getByRole('alert'),
+  ];
+
+  await test.step('A double click on the last Remove of two: one row stays, none sent', async () => {
+    await field.fill(`${ada} ${ben}`);
+    await field.press('Enter');
+    await expect(rows).toHaveCount(2);
+    await page.getByRole('button', { name: `Remove ${ben}` }).dblclick();
+    await nothingSent(page, ada, ben);
+    await expect(closeUp(toInvite(page))).toHaveText(new RegExp(`^${ada}`));
+    await expect(rows).toHaveCount(1);
+    await expect(page.getByText('Invitations sent.')).toHaveCount(0);
+    await expect(alert).toHaveCount(0);
+  });
+  await test.step('A double click on the only Remove: nothing is said under the field', async () => {
+    await page.getByRole('button', { name: `Remove ${ada}` }).dblclick();
+    await expect(rows).toHaveCount(0);
+    await expect(alert).toHaveCount(0);
+    await expect(closeUp(field)).not.toHaveAttribute('aria-invalid');
+    await nothingSent(page, ada, ben);
+  });
+  await test.step('Enter on Send invitations still sends', async () => {
+    await field.fill(ada);
+    await field.press('Enter');
+    await send.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('Invitations sent.')).toBeVisible();
+    await expect(await shown(page, ada)).toContainText('Member · 14 days left');
+    await expect(pending(page).getByRole('listitem')).toHaveCount(1);
+  });
+});
+
 test.describe('On a touch screen', () => {
   test.use({ hasTouch: true });
+  test('Two quick taps on the last row’s Remove send nobody', async ({ page }) => {
+    const gamma = await chapterWithItsLead(page);
+    const [ada, ben] = ['ada', 'ben'].map(gamma.person) as [string, string];
+    await page.goto(`/${gamma.slug}/invitations`);
+    const [field, rows] = [
+      page.getByLabel('Email addresses'),
+      toInvite(page).getByRole('listitem'),
+    ];
+    await field.fill(`${ada} ${ben}`);
+    await field.press('Enter');
+    await expect(rows).toHaveCount(2);
+    const remove = page.getByRole('button', { name: `Remove ${ben}` });
+    const { x = 0, y = 0, width = 0, height = 0 } = (await remove.boundingBox()) ?? {};
+    await test.step('Two quick taps on the last Remove: one row stays, none sent', async () => {
+      // The second tap lands where "Send invitations" has come to stand.
+      await page.touchscreen.tap(x + width / 2, y + height / 2);
+      await page.touchscreen.tap(x + width / 2, y + height / 2);
+      await nothingSent(page, ada, ben);
+      await expect(closeUp(toInvite(page))).toHaveText(new RegExp(`^${ada}`));
+      await expect(rows).toHaveCount(1);
+      await expect(page.getByRole('alert')).toHaveCount(0);
+    });
+  });
   test('Two quick taps on Cancel cancel one invitation, not two', async ({ page }) => {
     const gamma = await chapterWithItsLead(page);
     const people = ['anna', 'bo', 'carl'].map(gamma.person);

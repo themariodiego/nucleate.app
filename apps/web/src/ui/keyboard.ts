@@ -30,16 +30,21 @@ export function keyboardToNeighbourOf(pressed: HTMLElement): boolean {
 }
 
 /**
- * What a button takes whose press removes its own row: the press, once for each gesture. The row
- * that takes the place then stands where the press was, with the keyboard on the same button
- * (`keyboardToNeighbourOf`), so the second click of a double click or of two quick taps, and a
- * key that is held down and repeats, would take that row as well. Neither does anything here. A
- * press of its own, a moment later, works as ever. `act` is handed the button that was pressed.
+ * What a button takes whose press removes its own row, or that something else may come to stand
+ * under: the press, once for each gesture. The row that takes the place stands where the press was,
+ * with the keyboard on the same button (`keyboardToNeighbourOf`), and when the last row leaves, the
+ * button under the list moves up under the pointer. The second click of a double click or of two
+ * quick taps, and a key that is held down and repeats, would press that one as well. Neither does
+ * anything here: not `act`, and not what the button does of itself, such as sending its form. A
+ * press of its own, a moment later, works as ever. `act` is handed the button that was pressed; a
+ * button that sends its form needs none.
  */
-export const oncePerGesture = (act: (pressed: HTMLElement) => void) => ({
-  // A browser counts the clicks of one gesture: the second of a double click or tap is 2.
+export const oncePerGesture = (act?: (pressed: HTMLElement) => void) => ({
+  // A browser counts the clicks of one gesture: the second of a double click or tap is 2. A click
+  // from the keyboard counts none.
   onClick: (event: MouseEvent<HTMLElement>) => {
-    if (event.detail <= 1) act(event.currentTarget);
+    if (event.detail > 1) event.preventDefault();
+    else act?.(event.currentTarget);
   },
   // Enter held down presses a button again with every repeat: a repeat presses nothing.
   onKeyDown: (event: KeyboardEvent) => {

@@ -240,7 +240,9 @@ export function InviteForm({
           })}
         </ul>
       )}
-      <Button type="submit" loading={sending}>
+      {/* When the last row leaves, this button moves up under the pointer: the second press of the
+          same gesture would send everybody left, or say that nobody is. */}
+      <Button type="submit" loading={sending} {...oncePerGesture()}>
         {words.send}
       </Button>
     </form>
