@@ -17,7 +17,7 @@ What waits for you is the line in bold under its epic. Change the board with `no
 
 | Key | Story | Status | Evidence |
 | --- | --- | --- | --- |
-| NA-19 | 2.1 Sign in with an email link | In QA |  |
+| NA-19 | 2.1 Sign in with an email link | In QA | 4/4 pass |
 | NA-20 | 2.2 Start a chapter workspace | New |  |
 | NA-21 | 2.3 Invite members | New |  |
 | NA-22 | 2.4 Set up my profile | New |  |

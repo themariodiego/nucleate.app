@@ -1885,8 +1885,8 @@
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-21-sign-in-with-an-email-link",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-22T07:01",
-      "updates": 11,
+      "updated": "2026-11-22T07:05",
+      "updates": 16,
       "comments": [
         {
           "at": "2026-11-22T04:52",
@@ -1953,6 +1953,76 @@
           "author": "Claude",
           "role": "AI Review",
           "body": "**Review: approved after one return.** Both reviewers, no must-fix; the five checks green on `33adc9c` (558 unit tests, 85 end-to-end, `pnpm check`). The whole review is `docs/reviews/na-19-review.md`.\n\nCarried, for a later story: the preview screen's check in `scripts/check-builds.mjs:165` reads before the app has answered and could fail untruly; a link's origin from configuration and https, the token posted with no press (both before real email, Q48); the card where links are not switched on is a dead end in a build without the demo page, and on the preview does not say it is the preview (with Q49); a long address breaks in the middle of a word; the field does not keep room for its error; the keyboard after \"Try again\"; the consent screen's GET; the nits. `docs/SECURITY_PRIVACY.md` and `docs/PLAN.md` are made true by the orchestrator at the merge."
+        },
+        {
+          "at": "2026-11-22T07:05",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Ask for a link, open it, signed in: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Ask for a link, open it, signed in",
+              "path": "evidence/NA-19/ac1.webm",
+              "bytes": 400376
+            }
+          ]
+        },
+        {
+          "at": "2026-11-22T07:05",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Uninvited email: same neutral message, no link: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Uninvited email: same neutral message, no link",
+              "path": "evidence/NA-19/ac2.webm",
+              "bytes": 561833
+            }
+          ]
+        },
+        {
+          "at": "2026-11-22T07:05",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Link works once, 15 minutes, new-link path: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Link works once, 15 minutes, new-link path",
+              "path": "evidence/NA-19/ac3.webm",
+              "bytes": 685432
+            }
+          ]
+        },
+        {
+          "at": "2026-11-22T07:05",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — Stay signed in after reopen, sign out: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "Stay signed in after reopen, sign out",
+              "path": "evidence/NA-19/ac4.webm",
+              "bytes": 505068
+            }
+          ]
+        },
+        {
+          "at": "2026-11-22T07:05",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "**QA evidence, NA-19 (4 of 4 pass).** Recorded on fresh demo data; the videos are in `evidence/NA-19/` (not committed) and attached above.\n- AC1 pass: the whole screen, then a close-up of \"Check your email / Use another email\", then Home reading \"You are signed in as Anton Example, a member of Alpha.\"\n- AC2 pass: the same \"Check your email ... has an invitation\" card for nobody@ and for beta.member2@, then the outbox page: a link for Bente, \"0 emails\" for the stranger.\n- AC3 pass: signed in at 14 minutes; the same link after sign-out shows \"This link no longer works\" with \"Ask for a new link\"; that button leads to the sign-in form; a new link at 16 minutes says the same.\n- AC4 pass: Home as Birk Sample, still signed in after the browser is closed and reopened, then Sign out brings the sign-in form (\"Email me a sign-in link\").\nClose-ups read at 390 wide: headings about 17 px tall letters, body sentences about 7 px, buttons about 8 px; all legible for 4 seconds or more. No `no close-up` notes in results.json. The 5 other tests passed in the recording.\n**Gallery:** not published. `pnpm evidence:publish` failed: \"Asking for the gallery's bucket failed with status 400: Authentication failed (9106)\". Needs a person to check the Cloudflare credential; then run `pnpm evidence:publish`.\nRecord again: `pnpm seed && pnpm e2e:evidence e2e/na-19.spec.ts`"
         }
       ]
     },
