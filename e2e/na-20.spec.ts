@@ -99,7 +99,7 @@ test('AC3: the person who ran the command cannot open the chapter’s content af
 }) => {
   const gamma = newChapter();
   const content = [`/api/c/${gamma.slug}/me`, `/api/c/${gamma.slug}/contents`];
-  const asked = (headers?: Record<string, string>) =>
+  const asked = (headers: Record<string, string> = {}) =>
     Promise.all(content.map(async (path) => (await page.request.get(path, { headers })).status()));
 
   await openEvidencePage(page, 'The person who runs the command');

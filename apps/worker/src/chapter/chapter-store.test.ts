@@ -1,17 +1,19 @@
 import { evictDurableObject, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { expect, it, vi } from 'vitest';
-import { chapterStore, type ChapterStore } from './chapter-store';
+import { chapterStore, ChapterStore } from './chapter-store';
 
 // Storage is shared by the tests of one file, so every test makes a chapter of its own.
 const newChapter = () => chapterStore(env, crypto.randomUUID());
 
+const now = new Date('2026-11-19T12:00:00Z');
+const lead = { userId: 'user-lead', email: 'gamma.lead@nucleate.test' };
 const member = (name: string) => ({
   id: crypto.randomUUID(),
   userId: crypto.randomUUID(),
   name,
   role: 'member' as const,
-  createdAt: new Date('2026-11-19T12:00:00Z'),
+  createdAt: now,
 });
 
 function wake(chapter: DurableObjectStub<ChapterStore>) {
@@ -24,10 +26,10 @@ function wake(chapter: DurableObjectStub<ChapterStore>) {
 
 it('migrates when it wakes, and a second wake changes nothing', async () => {
   const chapter = newChapter();
-  await chapter.replaceMembers([member('Asta Example')]);
+  await chapter.loadDemo([member('Asta Example')], now);
   const first = await wake(chapter);
   expect(first.schema.map((entry) => entry.name)).toContain('members');
-  expect(first.applied).toHaveLength(1);
+  expect(first.applied).toHaveLength(2);
 
   await evictDurableObject(chapter);
   const second = await wake(chapter);
@@ -44,11 +46,80 @@ it.each(['Alma Example', 'Birk Sample'])(
     const chapter = newChapter();
     expect(await chapter.listMembers()).toEqual([]);
 
-    await chapter.replaceMembers([member(name)]);
+    await chapter.loadDemo([member(name)], now);
 
     expect(await chapter.listMembers()).toMatchObject([{ name }]);
   },
 );
+
+it('starts a chapter once: a welcome playbook, an onboarding checklist, three example tasks, and its first lead invited', async () => {
+  const chapter = newChapter();
+  expect(await chapter.start(lead.email, now)).toBe(true);
+  expect(await chapter.start('another@nucleate.test', now)).toBe(false);
+
+  // Nobody reads it before the lead has joined, and nobody joins who was not invited.
+  expect(await chapter.contentsFor(lead.userId)).toBeUndefined();
+  expect(await chapter.join({ userId: 'user-other', email: 'other@nucleate.test' }, now)).toBe(
+    false,
+  );
+  expect([await chapter.join(lead, now), await chapter.join(lead, now)]).toEqual([true, true]);
+
+  expect(await chapter.listMembers()).toMatchObject([{ userId: lead.userId, role: 'lead' }]);
+  expect(await chapter.memberOf(lead.userId)).toEqual({ name: lead.email, role: 'lead' });
+  const contents = await chapter.contentsFor(lead.userId);
+  expect(contents?.playbooks).toEqual([{ title: 'Welcome to your chapter workspace' }]);
+  expect(contents?.onboardingSteps.map(({ title }) => title)).toEqual([
+    'Complete your profile',
+    'Read the welcome playbook',
+    'Join a team',
+    'Claim a first task',
+    'Connect Claude',
+  ]);
+  expect(contents?.tasks.map(({ example }) => example)).toEqual([true, true, true]);
+  expect(await chapter.contentsFor('user-other')).toBeUndefined();
+});
+
+/** How many rows a chapter's store holds, in every table of the app's own. */
+const rowsIn = (chapter: DurableObjectStub<ChapterStore>) =>
+  runInDurableObject(chapter, (_: ChapterStore, { storage: { sql } }) => {
+    const ours = `SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE '\\_%' ESCAPE '\\'`;
+    const count = ({ name }: { name: string }) =>
+      sql.exec(`SELECT * FROM ${name}`).toArray().length;
+    return sql.exec<{ name: string }>(ours).toArray().map(count);
+  });
+
+it('takes back a chapter that nobody has joined, whole, and never one that has a member', async () => {
+  const [unjoined, joined] = [newChapter(), newChapter()];
+  for (const chapter of [unjoined, joined]) await chapter.start(lead.email, now);
+  await joined.join(lead, now);
+  const before = await rowsIn(joined);
+
+  expect(await unjoined.abandon()).toBe(true);
+  expect(await rowsIn(unjoined)).toEqual([0, 0, 0, 0, 0]);
+  expect(await unjoined.join(lead, now)).toBe(false);
+  expect(await joined.abandon()).toBe(false);
+  expect(await rowsIn(joined)).toEqual(before);
+});
+
+it('has no way to swap a chapter’s people but the demo data’s, in the local app and the preview', async () => {
+  expect(Object.getOwnPropertyNames(ChapterStore.prototype)).not.toContain('replaceMembers');
+  const chapter = newChapter();
+  await chapter.start(lead.email, now);
+  await chapter.join(lead, now);
+
+  for (const ENVIRONMENT of ['production', '', undefined]) {
+    const elsewhere = { ...env, ENVIRONMENT } as Env;
+    const swapped = runInDurableObject(chapter, (_: ChapterStore, state) => {
+      new ChapterStore(state, elsewhere).loadDemo([member('Asta Example')], now);
+    });
+    await expect(swapped, String(ENVIRONMENT)).rejects.toThrow('local app and the preview');
+  }
+  expect(await chapter.listMembers()).toMatchObject([{ userId: lead.userId }]);
+
+  await chapter.loadDemo([member('Asta Example')], now);
+  expect(await chapter.listMembers()).toMatchObject([{ name: 'Asta Example' }]);
+  expect((await chapter.contentsFor(lead.userId)) ?? 'gone').toBe('gone');
+});
 
 it('finds text with FTS5 in the chapter store', async () => {
   const titles = await runInDurableObject(newChapter(), (_: ChapterStore, { storage }) => {

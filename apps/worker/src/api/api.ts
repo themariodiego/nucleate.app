@@ -1,4 +1,4 @@
-import type { Me, Session } from '@nucleate/shared';
+import type { ChapterContents, Me, Session } from '@nucleate/shared';
 import { Hono } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import { endSession, signedIn } from '../auth/session';
@@ -34,6 +34,11 @@ const chapter = new Hono<InChapter>()
     const member = await chapterStore(c.env, id).memberOf(c.var.userId);
     if (!member) return c.notFound();
     return c.json<Me>({ chapter: { slug, name }, member });
+  })
+  // What the chapter holds, until playbooks and tasks have routes of their own (Epics 3 and 5).
+  .get('/contents', async (c) => {
+    const contents = await chapterStore(c.env, c.var.chapter.id).contentsFor(c.var.userId);
+    return contents ? c.json<ChapterContents>(contents) : c.notFound();
   })
   .route('/connector', consent);
 

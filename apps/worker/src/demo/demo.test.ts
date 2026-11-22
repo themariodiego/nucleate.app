@@ -252,3 +252,23 @@ it.each(['', 'short', 'a'.repeat(31)])(
     }
   },
 );
+
+// Last in this file: what it leaves in the directory would be counted by the tests above.
+it('resets, lists and reads the demo chapters alone: a chapter somebody started stays as it is', async () => {
+  await env.DIRECTORY.exec(
+    `INSERT INTO chapters VALUES ('gamma-id', 'gamma', 'Gamma', 0); ` +
+      `INSERT INTO users VALUES ('gamma-lead', 'gamma.lead@nucleate.test', 0); ` +
+      `INSERT INTO memberships VALUES ('gamma-lead', 'gamma-id', 0), ('demo-alpha.lead', 'gamma-id', 0); ` +
+      `INSERT INTO sessions VALUES ('${'a'.repeat(64)}', 'gamma-lead', 0, 0)`,
+  );
+  const reached = vi.spyOn(env.CHAPTER, 'getByName');
+
+  expect((await resetAndReadRosters()).map(({ name }) => name)).toEqual(['Alpha', 'Beta']);
+  expect((await rosterOf('gamma')).status).toBe(404);
+  expect(reached.mock.calls.flat()).not.toContain('gamma-id');
+  const kept = await env.DIRECTORY.prepare(
+    `SELECT (SELECT count(*) FROM memberships WHERE chapter_id = 'gamma-id') AS members, ` +
+      `(SELECT count(*) FROM sessions WHERE user_id = 'gamma-lead') AS sessions`,
+  ).first();
+  expect(kept).toEqual({ members: 2, sessions: 1 });
+});

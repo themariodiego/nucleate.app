@@ -6,7 +6,7 @@ import {
   type Outbox,
   type Roster,
 } from '@nucleate/shared';
-import { desc, eq, inArray, notInArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { bearerAuth } from 'hono/bearer-auth';
 import { createMiddleware } from 'hono/factory';
@@ -28,9 +28,13 @@ import { servedIn } from '../environment';
 import { demoChapters } from './demo-data';
 import { takeTheCode, typedTheCode } from './door-code';
 
+const demoIds = demoChapters.map(({ id }) => id);
+
 /**
- * Wipes the directory and the demo chapters' stores, then loads Alpha and Beta again. Everything is
- * swapped in one step, and a demo person keeps their ids.
+ * Loads Alpha and Beta again, in the directory and in their two stores, in place of what was there
+ * of them. Everything is swapped in one step, and a demo person keeps their ids. A chapter that
+ * is not demo data, as `pnpm chapter:create` makes one in the local app, is left as it is, with
+ * its people and their sessions.
  *
  * In the local app a demo person keeps their session too, so a test that is signed in while
  * another resets the data notices nothing. Anywhere else, which is the preview, a reset ends every
@@ -47,19 +51,16 @@ export async function resetDemoData(env: Env, now: Date, forgetConnector = false
   );
   const demoUsers = people.map(({ userId }) => userId);
   const local = env.ENVIRONMENT === 'local';
-  const sessionsToEnd = local ? notInArray(sessions.userId, demoUsers) : undefined;
-  const linksToEnd = local ? notInArray(loginTokens.userId, demoUsers) : undefined;
   await directory.batch([
     // A batch is one transaction. Its foreign keys are checked at its end, so the sessions of demo
     // people can point at rows that are deleted and written again on the way.
     directory.run(sql`PRAGMA defer_foreign_keys = on`),
-    directory.delete(sessions).where(sessionsToEnd),
     // A sign-in link that was asked for goes the way of a session.
-    directory.delete(loginTokens).where(linksToEnd),
+    ...(local ? [] : [directory.delete(sessions), directory.delete(loginTokens)]),
     ...(forgetConnector ? [directory.delete(connectorRecords)] : []),
-    directory.delete(memberships),
-    directory.delete(users),
-    directory.delete(chapters),
+    directory.delete(memberships).where(inArray(memberships.chapterId, demoIds)),
+    directory.delete(users).where(inArray(users.id, demoUsers)),
+    directory.delete(chapters).where(inArray(chapters.id, demoIds)),
     directory
       .insert(chapters)
       .values(demoChapters.map(({ id, slug, name }) => ({ id, slug, name, createdAt: now }))),
@@ -78,22 +79,23 @@ export async function resetDemoData(env: Env, now: Date, forgetConnector = false
       role,
       createdAt: now,
     }));
-    await chapterStore(env, chapter.id).replaceMembers(rows);
+    await chapterStore(env, chapter.id).loadDemo(rows, now);
   }
 }
 
-/** Lists the chapters from the directory alone. No chapter's store is reached. */
+/** Lists the demo chapters from the directory alone. No chapter's store is reached. */
 export async function listChapters(env: Env): Promise<ChapterList> {
   return openDirectory(env)
     .select({ slug: chapters.slug, name: chapters.name })
     .from(chapters)
+    .where(inArray(chapters.id, demoIds))
     .orderBy(chapters.slug);
 }
 
-/** Reads one chapter's people from that chapter's store, and from no other. */
+/** Reads one demo chapter's people from that chapter's store, and from no other. No other chapter has a roster here. */
 export async function readRoster(env: Env, slug: string): Promise<Roster | undefined> {
-  const directory = openDirectory(env);
-  const chapter = await directory.select().from(chapters).where(eq(chapters.slug, slug)).get();
+  const demoChapter = and(eq(chapters.slug, slug), inArray(chapters.id, demoIds));
+  const chapter = await openDirectory(env).select().from(chapters).where(demoChapter).get();
   if (!chapter) return undefined;
   const people = await chapterStore(env, chapter.id).listMembers();
   return {
@@ -119,10 +121,11 @@ const withSeedToken = createMiddleware<Demo>(async (c, next) => {
 
 /**
  * The one exception to "each chapter on its own" (docs/ARCHITECTURE.md, section 4; question Q26):
- * these routes touch chapter data without a membership check. They are in a build for the local
- * app and the preview only, and answer only in the environments each names, where no real member
- * can be. What can change or list data asks for the seed token: the reset, which is the only route
- * that reaches more than one chapter, and the two that read, which the preview does not have. The
+ * these routes touch chapter data without a membership check, and only the demo chapters': a
+ * chapter that is not demo data is not reset, listed or read here. They are in a build for the
+ * local app and the preview only, and answer only in the environments each names. What can change
+ * or list data asks for the seed token: the reset, which is the only route that reaches more than
+ * one chapter, and the two that read, which the preview does not have. The
  * demo door asks for none. Behind it is nothing but the demo data, and it opens for demo people only:
  * to anybody in the local app, and on the preview to a browser that has typed the door's code once.
  */
