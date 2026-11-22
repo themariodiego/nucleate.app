@@ -1,6 +1,7 @@
 import {
   consentAnswerSchema,
   consentSchema,
+  invitationOpenedSchema,
   meSchema,
   sessionSchema,
   type ConsentDecision,
@@ -56,6 +57,9 @@ export const api = {
   openSignInLink: async (token: string) => {
     await ask('/api/sign-in', 'POST', { token });
   },
+  /** Opens an invitation with its link's token: the chapter joined, and whether this browser is signed in now. `not-found` is one that no longer works. */
+  openInvitation: async (token: string) =>
+    invitationOpenedSchema.parse(await (await ask('/api/invitation', 'POST', { token })).json()),
   /** What a request to connect asks of the signed-in person in a chapter. `request` is the query the app that asks sent the browser with. */
   consent: async (chapter: string, request: string) =>
     consentSchema.parse(await (await ask(`/api/c/${chapter}/connector/consent${request}`)).json()),

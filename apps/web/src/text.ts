@@ -24,6 +24,18 @@ export const text = {
     worksOnce: 'A sign-in link works once, for 15 minutes.',
     newLink: 'Ask for a new link',
   },
+  // Where an invitation's link leads. One that was opened, ran out, was cancelled or never
+  // existed gets one screen, as a sign-in link does.
+  invitation: {
+    oldInvitation: 'This invitation no longer works',
+    worksOnce:
+      'An invitation works once, within 14 days. Ask a lead of your chapter to send a new one.',
+    toSignIn: 'Go to sign in',
+    // Somebody who is in another chapter already: a member now, and not signed in by the invitation.
+    joined: (chapter: string) => `You are now a member of ${chapter}`,
+    signInToOpen: (chapter: string) =>
+      `You already have an account, so the invitation did not sign you in. Sign in with your email to open ${chapter}.`,
+  },
   home: {
     title: 'Home',
     signedInAs: (name: string, role: string, chapter: string) =>

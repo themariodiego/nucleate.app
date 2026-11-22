@@ -171,18 +171,25 @@ export const demo = new Hono<Demo>()
         .orderBy(desc(outbox.createdAt)),
     );
   })
-  // Lets time pass for the sign-in links of one person, and for nothing else: a browser test of a
-  // link's fifteen minutes cannot wait for them, and the server's clock is every test's.
+  // Lets time pass for the sign-in links of one person and the invitations to their address, and
+  // for nothing else: a browser test of a link's fifteen minutes or an invitation's fourteen days
+  // cannot wait for them, and the server's clock is every test's.
   .post('/minutes-pass', servedIn('local'), withSeedToken, async (c) => {
     const asked = minutesPassSchema.safeParse(await c.req.json().catch(() => undefined));
     if (!asked.success) return c.body(null, 400);
     const { email, minutes } = asked.data;
     const directory = openDirectory(c.env);
     const theirs = directory.select({ id: users.id }).from(users).where(eq(users.email, email));
-    await directory
-      .update(loginTokens)
-      .set({ expiresAt: sql`${loginTokens.expiresAt} - ${minutes * 60_000}` })
-      .where(inArray(loginTokens.userId, theirs));
+    await directory.batch([
+      directory
+        .update(loginTokens)
+        .set({ expiresAt: sql`${loginTokens.expiresAt} - ${minutes * 60_000}` })
+        .where(inArray(loginTokens.userId, theirs)),
+      directory
+        .update(invitations)
+        .set({ expiresAt: sql`${invitations.expiresAt} - ${minutes * 60_000}` })
+        .where(eq(invitations.email, email)),
+    ]);
     return c.body(null, 204);
   })
   .get('/chapters', servedIn('local'), withSeedToken, async (c) =>

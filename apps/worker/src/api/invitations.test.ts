@@ -21,7 +21,7 @@ const rows = async (table: string) =>
 const cookieOf = (answer: Response) => (answer.headers.get('Set-Cookie') ?? '').split(';')[0] ?? '';
 const tokenOf = (email?: Record<string, unknown>) => String(email?.link).split('#')[1] ?? '';
 const open = (token: string) =>
-  ask('/api/sign-in', { method: 'POST', body: JSON.stringify({ token }) });
+  ask('/api/invitation', { method: 'POST', body: JSON.stringify({ token }) });
 
 /** A demo person's browser, and what it asks of a chapter's invitations. */
 async function signedIn(person: string, chapter = person.split('.')[0]) {
@@ -102,7 +102,7 @@ it('invites a list for a lead, each with a role: a hash and the store’s id in 
   );
   expect(emails.map((email) => email.to)).toEqual(pending.map(({ email }) => email));
   for (const email of emails) {
-    expect(email.link).toMatch(/^https:\/\/nucleate\.test\/sign-in#[0-9a-f]{64}$/);
+    expect(email.link).toMatch(/^https:\/\/nucleate\.test\/invitation#[0-9a-f]{64}$/);
     expect(JSON.stringify(invitations)).not.toContain(tokenOf(email));
   }
   // Each opens as the role it was invited to.
@@ -241,7 +241,7 @@ it('sends an invitation again as a new link for fourteen days from then, and the
     'nora@nucleate.test',
     expect.not.stringMatching(first),
   ]);
-  expect([(await open(first)).status, (await open(tokenOf(again))).status]).toEqual([404, 204]);
+  expect([(await open(first)).status, (await open(tokenOf(again))).status]).toEqual([404, 200]);
   expect(await asta.pending()).toEqual([]);
 });
 
@@ -281,7 +281,17 @@ it('counts an invitation’s days by the server’s clock, to the millisecond it
   expect(await daysLeftAt(sent + 14 * day)).toBe(0);
   expect((await open(token)).status).toBe(404);
   now.mockReturnValue(new Date(sent + 14 * day - 1));
-  expect((await open(token)).status).toBe(204);
+  expect((await open(token)).status).toBe(200);
+});
+
+it('lets days pass for the invitations to one address, with the local app’s helper', async () => {
+  const asta = await signedIn('alpha.lead');
+  await asta.invite(['nora@nucleate.test'], ['mads@nucleate.test']);
+  const body = JSON.stringify({ email: 'nora@nucleate.test', minutes: 13 * 24 * 60 });
+  expect(
+    (await ask('/api/demo/minutes-pass', { method: 'POST', headers: seed, body })).status,
+  ).toBe(204);
+  expect(await asta.pending()).toMatchObject([{ daysLeft: 14 }, { daysLeft: 1 }]);
 });
 
 it('invites an address once when two leads ask at once, and leaves nothing behind when the emails cannot be written', async () => {

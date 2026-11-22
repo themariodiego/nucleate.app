@@ -268,3 +268,33 @@ test('AC4: a member or coordinator cannot open the invitations page', async ({ p
     expect((await asked())[0]).toBe(200);
   });
 });
+
+// Question Q52: an invitation lies in a mailbox for days, so it opens no chapter but its own.
+test('An invitation to somebody who is in another chapter makes her a member, and she signs in the usual way', async ({
+  page,
+}) => {
+  const gamma = await chapterWithItsLead(page);
+  const sigma = await chapterWithItsLead(page, 'Sigma');
+  await invited(page, sigma, [gamma.lead, 'coordinator']);
+  const [link] = await invitationsTo(page, gamma.lead);
+
+  await test.step('Gamma’s lead opens an invitation to Sigma: a member, not signed in', async () => {
+    await openAsItsOwner(page, link);
+    const joined = page.getByRole('heading', { name: 'You are now a member of Sigma' });
+    await expect(closeUp(joined)).toBeVisible();
+    await expect(page).toHaveURL('/invitation');
+    expect((await page.request.get('/api/session')).status()).toBe(401);
+    await expectNoAccessibilityViolations(page);
+  });
+  await test.step('She signs in with a link to her email, and lands in Sigma', async () => {
+    await page.getByRole('button', { name: 'Go to sign in' }).click();
+    await page.getByLabel('Email').fill(gamma.lead);
+    await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
+    const signInLink = async () => (await invitationsTo(page, gamma.lead))[0];
+    await expect.poll(signInLink).toMatch(/\/sign-in#/);
+    await page.goto((await signInLink()) ?? '');
+    // Gamma comes before Sigma by name: she lands in the chapter that invited her.
+    await expect(page).toHaveURL(`/${sigma.slug}/home`);
+    await expect(closeUp(signedInAs(page, gamma.lead, 'a coordinator', sigma))).toBeVisible();
+  });
+});
