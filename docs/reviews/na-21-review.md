@@ -227,3 +227,16 @@ What holds, both reviewers agreeing: after every send that leaves people waiting
 - A malformed word in the second batch holds back the fifty good rows and is moved to the start of a one-line field that shows its end.
 - Telling a second tap from a deliberate one is proven in Chromium only; an iPhone and VoiceOver want a look on a device.
 - Nits: "Send these first." is red straight after a success; the toast covers Send at 320 for its four seconds; "50 invited" counts the last send only; quick clicks in one place take one row until the pointer pauses; after the final send of many rows the window is left in the pending list.
+
+## The short pass, by the product owner's choice (`3523854..b58d3e6`)
+
+After the fifth look the story had used both returns the method allows. The product owner chose one short pass on exactly the two must-fix, checked by the orchestrator, with no sixth review round.
+
+- **Item 1** (`49fbd19`): "Send invitations" takes `oncePerGesture`, the same helper as Cancel and Remove, which now cancels the second click of a gesture (`event.detail > 1`) with `preventDefault`, so the form is not submitted; a single click and Enter on the button still send (a click from the keyboard counts none). Tests: a double click and two quick taps on the last of two rows' Remove leave one row and send nobody; on the only row a double click leaves no error. With the old line back, both fail (1 pending where 0 was expected), and the only-row step fails with an error under the field.
+- **Item 2** (`b58d3e6`): `waitHere` is given the rows and the total. While the field holds more than the rows: "50 invited. 70 more wait. Choose roles for the 50 below and press Send invitations again."; with every row removed by hand: "… 20 more wait in the field: press Enter to choose their roles." (a case the items did not name, with its own test); once everybody who waits is a row, the words of before. `docs/DESIGN.md` quotes them. With the old words back, both tests of 120 fail at their first step.
+
+**Checked by the orchestrator.** The two diffs do what the items ask and nothing else. Pictures at 390 wide: before the fix, a double tap on the last of two rows sent the other one under "Invitations sent."; after it, one row stays, nothing is sent and no error shows. At 320 the new sentence fits in three lines. The five checks on `228a0fc` (code `b58d3e6`): `pnpm typecheck` exit 0, `pnpm lint` exit 0, `pnpm test` 596 passed, `pnpm e2e` 105 passed in 7.0 minutes, `pnpm check` exit 0 (the shell 100.1 KB of 180 KB), and the story's spec once more alone, 16 passed. The builder's own runs on the same code: the five checks and the spec twice, all green.
+
+**Moved to In QA.**
+
+Carried with the fifth look's list: with some rows removed by hand while the field holds addresses, the next Send adds the field's addresses as members (as a typed address always has been); "Send these first." is red straight after a success.
