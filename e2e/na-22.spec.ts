@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { meSchema, outboxSchema, type Profile } from '@nucleate/shared';
+import { meSchema, outboxSchema, photoLimits, type Profile } from '@nucleate/shared';
 import { expect, type Page } from '@playwright/test';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
@@ -96,6 +96,57 @@ async function shapes(page: Page): Promise<Buffer> {
 
 /** Stops the page's clock, so that a toast stays while the film rests on it. */
 const toastsStay = (page: Page) => page.clock.pauseAt(Date.now() + 1_000);
+
+/** What a camera writes into a photo besides the picture, which nothing drawn anew may keep. */
+const cameraMark = 'Taken by camera 0000, at 55.68 N 12.57 E';
+
+/**
+ * A JPEG as a camera leaves one, under 100 kB: a pattern 600 by 300, black on the left and white
+ * on the right; an EXIF orientation of 6, which says it is shown a quarter turn clockwise, its
+ * left half on top; and the camera's words in a comment. No face: blocks of grey.
+ */
+async function fromACamera(page: Page): Promise<Buffer> {
+  const plain = await page.evaluate(() => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 600, height: 300 });
+    const draw = canvas.getContext('2d');
+    if (!draw) return '';
+    draw.fillStyle = 'rgb(0 0 0)';
+    draw.fillRect(0, 0, 300, 300);
+    draw.fillStyle = 'rgb(255 255 255)';
+    draw.fillRect(300, 0, 300, 300);
+    return canvas.toDataURL('image/jpeg', 0.9).replace(/^data:image\/jpeg;base64,/, '');
+  });
+  const jpeg = Buffer.from(plain, 'base64');
+  // APP1, "Exif", a little-endian TIFF header, one entry: Orientation (0x0112), SHORT, 6.
+  const tiff = [0x49, 0x49, 0x2a, 0, 8, 0, 0, 0, 1, 0, 0x12, 0x01, 3, 0, 1, 0, 0, 0, 6, 0, 0, 0];
+  const exif = Buffer.from([...Buffer.from('Exif\0\0'), ...tiff, 0, 0, 0, 0]);
+  const segment = (marker: number, body: Buffer) =>
+    Buffer.concat([Buffer.from([0xff, marker, 0, body.length + 2]), body]);
+  const comment = segment(0xfe, Buffer.from(cameraMark));
+  return Buffer.concat([jpeg.subarray(0, 2), segment(0xe1, exif), comment, jpeg.subarray(2)]);
+}
+
+/** The photo the server keeps for the signed-in member, as it hands it to the chapter. */
+async function keptPhoto(page: Page, { slug }: Chapter): Promise<Buffer> {
+  const me = meSchema.parse(await (await page.request.get(`/api/c/${slug}/me`)).json());
+  const photo = await page.request.get(`/api/c/${slug}/photos/${me.member.photo ?? ''}`);
+  expect(photo.headers()['content-type']).toBe('image/jpeg');
+  return photo.body();
+}
+
+/** A photo as the browser draws it: its size, and whether its top and its bottom on the left are dark. */
+const drawnFrom = (page: Page, jpeg: Buffer) =>
+  page.evaluate(async (base64) => {
+    const bytes = Uint8Array.from(atob(base64), (letter) => letter.charCodeAt(0));
+    const picture = await createImageBitmap(new Blob([bytes], { type: 'image/jpeg' }));
+    const { width, height } = picture;
+    const canvas = Object.assign(document.createElement('canvas'), { width, height });
+    const draw = canvas.getContext('2d');
+    draw?.drawImage(picture, 0, 0);
+    const shade = (y: number) =>
+      (draw?.getImageData(40, y, 1, 1).data[0] ?? 0) < 128 ? 'dark' : 'light';
+    return { width, height, top: shade(40), bottom: shade(216) };
+  }, jpeg.toString('base64'));
 
 const field = (page: Page, label: string) => page.getByLabel(label, { exact: true });
 const save = (page: Page, words = 'Save changes') => page.getByRole('button', { name: words });
@@ -289,14 +340,28 @@ test('AC3: other members see my name, photo, line and skills, and my email if I 
   });
   expect(invited.status()).toBe(201);
 
-  await test.step('Gudrun adds a photo; her email is seen by her only', async () => {
+  await test.step('Gudrun adds a photo from a camera: it is kept drawn anew', async () => {
     await page.goto(`/${gamma.slug}/profile`);
+    const chosen = await fromACamera(page);
+    expect(chosen.length).toBeLessThan(photoLimits.mostBytes);
     await page.getByLabel('Add a photo').setInputFiles({
-      name: 'shapes.png',
-      mimeType: 'image/png',
-      buffer: await shapes(page),
+      name: 'camera.jpg',
+      mimeType: 'image/jpeg',
+      buffer: chosen,
     });
-    await expect(photoOf(page, 'Your photo')).toHaveJSProperty('naturalWidth', 256);
+    await expect(closeUp(photoOf(page, 'Your photo'))).toHaveJSProperty('naturalWidth', 256);
+    // What the server keeps: 256 by 256, turned as the camera said, and nothing of the file.
+    const kept = await keptPhoto(page, gamma);
+    expect(kept.includes(cameraMark)).toBe(false);
+    expect(kept.includes('Exif')).toBe(false);
+    expect(await drawnFrom(page, kept)).toEqual({
+      width: 256,
+      height: 256,
+      top: 'dark',
+      bottom: 'light',
+    });
+  });
+  await test.step('Her email is seen by her only, until she chooses', async () => {
     await field(page, 'Who sees your email').scrollIntoViewIfNeeded();
     await expect(closeUp(field(page, 'Who sees your email'))).toHaveValue('only-me');
   });
