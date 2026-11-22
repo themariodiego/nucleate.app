@@ -9,7 +9,15 @@ import {
   type Me,
   type OwnProfile,
 } from '@nucleate/shared';
-import { useId, useMemo, useRef, useState, type ReactNode, type SubmitEvent } from 'react';
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type SubmitEvent,
+} from 'react';
 import { api, photoAt, wasAnswered } from '../api';
 import { text } from '../text';
 import { Avatar } from '../ui/avatar';
@@ -218,9 +226,20 @@ export function ProfileForm({
     wants: useRef<HTMLInputElement>(null),
   };
   const showToast = useToast();
+  // On the first sign-in the name is what is asked: the keyboard starts there, and the step stays
+  // at its top, with its title and who the person is signed in as.
+  useEffect(() => {
+    if (first) fields.name.current?.focus({ preventScroll: true });
+  }, [first]);
   const shownZone = said.timeZone ?? deviceTimeZone();
   const zones = useMemo(
-    () => Object.fromEntries(timeZones(shownZone).map((zone) => [zone, timeZoneLabel(zone)])),
+    // By the words they are read in, so that typing a place's first letters finds it.
+    (): Record<string, string> =>
+      Object.fromEntries(
+        timeZones(shownZone)
+          .map((zone): [string, string] => [zone, timeZoneLabel(zone)])
+          .sort(([, one], [, other]) => one.localeCompare(other)),
+      ),
     [shownZone],
   );
 
@@ -281,8 +300,6 @@ export function ProfileForm({
         ref={fields.name}
         label={words.name}
         autoComplete="name"
-        // On the first sign-in the name is what is asked: the keyboard starts there.
-        autoFocus={first}
         maxLength={profileLimits.name}
         error={wrong.name}
         errorNumber={tries}

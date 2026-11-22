@@ -67,6 +67,7 @@ it('offers the platform’s time zones, with the device’s among them where the
   expect(isTimeZone('UTC')).toBe(true);
   expect(isTimeZone('Nowhere/At_All')).toBe(false);
   expect(timeZoneLabel('America/New_York', new Date('2026-01-15T12:00:00Z'))).toBe(
-    'America/New York (GMT-05:00)',
+    'New York (GMT-5)',
   );
+  expect(timeZoneLabel('Asia/Kolkata')).toBe('Kolkata (GMT+5:30)');
 });

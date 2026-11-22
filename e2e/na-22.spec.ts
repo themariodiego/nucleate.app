@@ -49,9 +49,9 @@ async function signInAgain(page: Page, email: string) {
 }
 
 /** Starts a chapter and opens its lead's invitation: she arrives at the chapter, with no name yet. */
-async function chapterWithItsLead(page: Page) {
+async function chapterWithItsLead(page: Page, first = 'lead') {
   const mark = randomBytes(3).toString('hex');
-  const [slug, lead] = [`gamma-${mark}`, `lead.${mark}@nucleate.test`];
+  const [slug, lead] = [`gamma-${mark}`, `${first}.${mark}@nucleate.test`];
   const started = await page.request.post('/api/operator/chapters', {
     headers: bearer(OPERATOR_TOKEN),
     data: { name: 'Gamma', slug, lead },
@@ -480,7 +480,37 @@ test('Your profile at 320, 390 and 1440 wide: every button inside the form', asy
       expect(await sidewaysOut(form, button), `${await button.innerText()} at ${width}`).toBe(0);
     }
     expect(await misfits(page), `at ${width}`).toEqual([]);
+    // The time zone chosen reads whole in its menu, beside the menu's arrow.
+    const zone = field(page, 'Time zone');
+    expect(await room(zone), `the time zone at ${width}`).toBeGreaterThanOrEqual(0);
   }
+});
+
+/** How much room a menu's chosen words leave beside its arrow: below zero, they are cut. */
+const room = (menu: Locator) =>
+  menu.evaluate((select: HTMLSelectElement) => {
+    const style = getComputedStyle(select);
+    const measure = document.createElement('canvas').getContext('2d');
+    if (!measure) return -1;
+    measure.font = style.font;
+    const words = measure.measureText(select.selectedOptions[0]?.text ?? '').width;
+    const arrow = 24;
+    const inner =
+      select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    return inner - arrow - words;
+  });
+
+test('The name step opens at its top on a phone of 320 by 568, with the keyboard on Name', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  // An address of 60 letters before the mark: the sentence that says it takes four lines.
+  await chapterWithItsLead(page, 'bartholomew.maximilian.exampleton.of.the.biochemistry.lab');
+  await expect(field(page, 'Name')).toBeFocused();
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(page.getByRole('heading', { name: 'Welcome to Gamma' })).toBeInViewport({
+    ratio: 1,
+  });
 });
 
 test('A photo added keeps its place, and its two buttons theirs, at 320, 390 and 1440 wide', async ({

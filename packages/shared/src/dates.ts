@@ -30,9 +30,13 @@ export function timeZones(also: string): string[] {
   return offered.includes(also) ? offered : [...offered, also].sort();
 }
 
-/** A time zone as a person reads it in a list: its name and how far it stands from UTC today. */
+/**
+ * A time zone as a person reads it in a menu: its place and how far it stands from UTC today,
+ * short enough to read whole on the narrowest phone ("New York (GMT-5)").
+ */
 export function timeZoneLabel(zone: string, now = new Date()): string {
-  const parts = new Intl.DateTimeFormat('en', { timeZone: zone, timeZoneName: 'longOffset' });
+  const parts = new Intl.DateTimeFormat('en', { timeZone: zone, timeZoneName: 'shortOffset' });
   const offset = parts.formatToParts(now).find(({ type }) => type === 'timeZoneName')?.value;
-  return `${zone.replaceAll('_', ' ')} (${offset ?? 'GMT'})`;
+  const place = zone.split('/').at(-1) ?? zone;
+  return `${place.replaceAll('_', ' ')} (${offset ?? 'GMT'})`;
 }
