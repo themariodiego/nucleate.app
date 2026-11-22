@@ -283,7 +283,8 @@ test('AC2: I can change these later and choose my time zone', async ({ page }) =
     await expect(closeUp(field(page, 'A line about you'))).toHaveValue(
       'Events, from Copenhagen and now Tokyo.',
     );
-    await expect(field(page, 'Time zone')).toHaveValue('Asia/Tokyo');
+    await field(page, 'Time zone').scrollIntoViewIfNeeded();
+    await expect(closeUp(field(page, 'Time zone'))).toHaveValue('Asia/Tokyo');
     await toastsStay(page);
   });
   await test.step('Twenty-one skills are too many: the field says so', async () => {
@@ -424,7 +425,10 @@ test('AC3: other members see my name, photo, line and skills, and my email if I 
     await expect(closeUp(card.getByText('Here to make events people remember.'))).toBeVisible();
     await expect(closeUp(card.getByText('Events, Writing'))).toBeVisible();
     await expect(card.getByText('Fundraising')).toBeVisible();
-    await expect(photoOf(page, 'Photo of Gudrun Example')).toHaveJSProperty('naturalWidth', 256);
+    await expect(closeUp(photoOf(page, 'Photo of Gudrun Example'))).toHaveJSProperty(
+      'naturalWidth',
+      256,
+    );
     await expect(card).not.toContainText(gamma.lead);
     await expectNoAccessibilityViolations(page);
   });
