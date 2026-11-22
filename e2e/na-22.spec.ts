@@ -418,14 +418,14 @@ test('AC3: other members see my name, photo, line and skills, and my email if I 
   await test.step('Nobody at this address: the card a stranger gets', async () => {
     await page.goto(`/${gamma.slug}/people/${crypto.randomUUID()}`);
     await expect(
-      closeUp(page.getByRole('heading', { name: 'There is no chapter here for you' })),
+      closeUp(page.getByRole('heading', { name: 'There is nobody here' })),
     ).toBeVisible();
   });
   await test.step('A lead of Beta at the same address finds nobody', async () => {
     await as('beta.lead');
     await page.goto(herPage);
     await expect(
-      closeUp(page.getByRole('heading', { name: 'There is no chapter here for you' })),
+      closeUp(page.getByRole('heading', { name: 'There is nobody here' })),
     ).toBeVisible();
     await expect(page.getByText('Gudrun Example')).toHaveCount(0);
   });

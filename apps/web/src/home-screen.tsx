@@ -126,30 +126,62 @@ export function SignOut() {
 }
 
 /**
- * What a screen of a chapter says when there is nothing there for this person: a chapter they are
- * not in, or a thing in their own chapter that is not there for them. One card for every case, so
- * that nothing tells them which it was.
+ * What a screen of a chapter says when there is nothing there for this person, with a way to their
+ * own chapter. One card for every case of a screen, so that nothing tells them which it was: by
+ * default a chapter they are not in; a screen that shows one thing of a chapter has words that are
+ * true inside one's own chapter too.
  */
-export function NothingHere() {
+export function NothingHere({
+  title = text.home.noChapterHere,
+  says = text.home.checkAddress,
+}: {
+  title?: string;
+  says?: string;
+}) {
   const toStart = () => {
     location.assign('/');
   };
   return (
     <Centred>
-      <Notice
-        title={text.home.noChapterHere}
-        action={<Button onClick={toStart}>{text.home.toYourChapter}</Button>}
-      >
-        <p className="text-body-sm text-ink-soft">{text.home.checkAddress}</p>
+      <Notice title={title} action={<Button onClick={toStart}>{text.home.toYourChapter}</Button>}>
+        <p className="text-body-sm text-ink-soft">{says}</p>
       </Notice>
     </Centred>
   );
 }
 
+// Room for three buttons, whoever is signed in: a lead has a third one, and the card of a member,
+// or of somebody whose answer is still on its way, is as tall as a lead's.
+const actions = 'grid grid-rows-3 gap-12';
+
+/**
+ * The card while it is asked who the person is in the chapter, before it is known which screen
+ * follows, the name step or the screen asked for: the logo and an empty card, as on the way in. It
+ * has the room of Home's card, so that Home, the screen most often opened, does not move.
+ */
+const asking = (
+  <Centred busy>
+    <div aria-hidden className="invisible">
+      <Notice
+        title={text.home.title}
+        action={
+          <div className={actions}>
+            <div className="h-control" />
+          </div>
+        }
+      >
+        <p className="min-h-two-lines text-body" />
+        <p className="text-body-sm">{text.home.toCome}</p>
+      </Notice>
+    </div>
+  </Centred>
+);
+
 /**
  * A screen of one chapter, for one of its members. It asks who the person is there, and holds
- * every state before the answer: `waiting` while it is on its way, the way to sign in for nobody,
- * and plain words for a chapter that is not there for this person. Everything such a screen shows
+ * every state before the answer: an empty card while it is on its way, the way to sign in for
+ * nobody, and plain words for a chapter that is not there for this person (`nothingHere`, where a
+ * screen has words of its own for that). Everything such a screen shows
  * comes from that one chapter's store.
  *
  * A member who has not said their name in this chapter is asked it first, whichever of its screens
@@ -158,11 +190,11 @@ export function NothingHere() {
  */
 export function ChapterScreen({
   chapter,
-  waiting,
+  nothingHere = <NothingHere />,
   children,
 }: {
   chapter: string;
-  waiting: ReactNode;
+  nothingHere?: ReactNode;
   children: (me: Me) => ReactNode;
 }) {
   const me = useAnswer(() => api.me(chapter));
@@ -172,9 +204,9 @@ export function ChapterScreen({
     if (signedOut) location.replace('/');
   }, [signedOut]);
 
-  if (me.state === 'loading' || signedOut) return waiting;
+  if (me.state === 'loading' || signedOut) return asking;
   if (me.state === 'refused' && me.refusal === 'failed') return <CouldNotLoad retry={me.retry} />;
-  if (me.state === 'refused') return <NothingHere />;
+  if (me.state === 'refused') return nothingHere;
   const member = saved ?? me.data.member;
   if (!member.name) return <FirstSignIn me={me.data} onSaved={setSaved} />;
   return (
@@ -184,38 +216,14 @@ export function ChapterScreen({
   );
 }
 
-// Room for three buttons, whoever is signed in: a lead has a third one, and the card of a member,
-// or of somebody whose answer is still on its way, is as tall as a lead's.
-const actions = 'grid grid-rows-3 gap-12';
-
 /**
  * A chapter's home. For now it says who is signed in and in which chapter, leads a lead to the
  * chapter's invitations, and lets anybody sign out: the real home screen is Epic 4's, and the
  * ways from screen to screen are story 2.7's.
  */
 export function HomeScreen({ chapter }: { chapter: string }) {
-  const waiting = (
-    <Centred busy>
-      {/* The screen itself, with a bar for each line of its words: nothing moves when they arrive. */}
-      <div aria-hidden>
-        <Notice
-          title={<Bar>{text.home.title}</Bar>}
-          action={
-            <div className={actions}>
-              <div className="h-control rounded-control bg-line" />
-            </div>
-          }
-        >
-          <p className="min-h-two-lines rounded-field bg-line text-body" />
-          <p className="text-body-sm">
-            <Bar>{text.home.toCome}</Bar>
-          </p>
-        </Notice>
-      </div>
-    </Centred>
-  );
   return (
-    <ChapterScreen chapter={chapter} waiting={waiting}>
+    <ChapterScreen chapter={chapter}>
       {({ member, chapter: { slug, name } }) => {
         const go = (screen: string) => () => {
           location.assign(`/${slug}/${screen}`);

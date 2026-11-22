@@ -236,18 +236,11 @@ function Invitations({ chapter }: { chapter: Me['chapter'] }) {
  * the page says that and offers nothing that would need one.
  */
 export function InvitationsScreen({ chapter }: { chapter: string }) {
-  const waiting = (
-    <Page busy>
-      <div aria-hidden>
-        <TitleCard says={<Bar>{words.whatFor('')}</Bar>} />
-      </div>
-    </Page>
-  );
   const toHome = () => {
     location.assign(`/${chapter}/home`);
   };
   return (
-    <ChapterScreen chapter={chapter} waiting={waiting}>
+    <ChapterScreen chapter={chapter}>
       {(me) => {
         if (!can(me.member, 'invite')) return <ForLeads chapter={me.chapter} />;
         if (__SIGN_IN_LINKS__) return <Invitations chapter={me.chapter} />;

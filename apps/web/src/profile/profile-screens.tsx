@@ -45,19 +45,6 @@ function FormCard({
   );
 }
 
-/** While a profile is on its way: the logo, and the first card with a bar for its title and its line. */
-const waiting = (
-  <Page busy>
-    <div aria-hidden>
-      <FormCard title="" form={<div className="h-control rounded-control bg-line" />}>
-        <p className="text-body-sm">
-          <Bar>{words.whatFor('')}</Bar>
-        </p>
-      </FormCard>
-    </div>
-  </Page>
-);
-
 /**
  * The step before Home on a member's first sign-in in a chapter, while they have no name there:
  * who they are signed in as, which is their own email until then, and the profile's form, of
@@ -93,7 +80,7 @@ export function FirstSignIn({
 /** `/<chapter>/profile`: a member's own profile in that chapter, to change whenever they like. */
 export function ProfileScreen({ chapter }: { chapter: string }) {
   return (
-    <ChapterScreen chapter={chapter} waiting={waiting}>
+    <ChapterScreen chapter={chapter}>
       {({ chapter: ours, member }) => (
         <Page>
           <FormCard
@@ -145,6 +132,8 @@ const personWaiting = (
   </Centred>
 );
 
+const nobodyHere = <NothingHere title={text.person.nobody} says={text.person.checkAddress} />;
+
 /** A member of the chapter as its members see them, once the person who asks is known to be one. */
 function Person({ chapter, id }: { chapter: Me['chapter']; id: string }) {
   const asked = useAnswer(() => api.person(chapter.slug, id));
@@ -154,8 +143,8 @@ function Person({ chapter, id }: { chapter: Me['chapter']; id: string }) {
   if (asked.state === 'refused' && asked.refusal === 'failed') {
     return <CouldNotLoad retry={asked.retry} />;
   }
-  // A member with no name yet, or nobody, is answered as a chapter not theirs is: nothing here.
-  if (asked.state === 'refused') return <NothingHere />;
+  // A member with no name yet, nobody and another chapter's address: one card for all three.
+  if (asked.state === 'refused') return nobodyHere;
   const person = asked.data;
   return (
     <Centred>
@@ -189,7 +178,7 @@ function Person({ chapter, id }: { chapter: Me['chapter']; id: string }) {
 /** `/<chapter>/people/<id>`: another member, for the members of that chapter and nobody else. */
 export function PersonScreen({ chapter, id }: { chapter: string; id: string }) {
   return (
-    <ChapterScreen chapter={chapter} waiting={personWaiting}>
+    <ChapterScreen chapter={chapter} nothingHere={nobodyHere}>
       {({ chapter: ours }) => <Person chapter={ours} id={id} />}
     </ChapterScreen>
   );

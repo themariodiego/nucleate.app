@@ -168,6 +168,10 @@ export const text = {
     skills: 'Skills',
     wants: 'Wants to build',
     email: 'Email',
+    // At an address of a member's page where there is nobody this person can see: true in their
+    // own chapter and in another's alike.
+    nobody: 'There is nobody here',
+    checkAddress: 'Nobody you can see has this address. Check it, or go to your chapter.',
   },
   // A role as it stands in a sentence about one person, and as a word of its own.
   role: { lead: 'a lead', coordinator: 'a coordinator', member: 'a member' },
