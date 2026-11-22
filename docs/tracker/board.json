@@ -2403,12 +2403,12 @@
       "story": "2.4",
       "title": "Set up my profile",
       "parent": "NA-2",
-      "status": "In Review",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-24-set-up-my-profile",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-22T15:55",
-      "updates": 5,
+      "updated": "2026-11-22T16:07",
+      "updates": 6,
       "comments": [
         {
           "at": "2026-11-22T14:40",
@@ -2439,6 +2439,12 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-22T16:07",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. **Review: sent back, seven must-fix.** Two passes of code review and a design review: nothing crosses chapters, nobody sees another's email unless they chose to show it, and the first pass's items are all fixed. The whole review is `docs/reviews/na-22-review.md`; its last section says what is taken with the must-fix and what is carried.\n\nCode (two proofs missing):\n3. AC1 never shows that what she added on her first sign-in was kept: after \"Save and continue\", show the line, studies, both skill lists and the photo with `closeUp`.\n4. No test proves the photo is drawn anew and never sent as chosen: choose a JPEG under 100 kB, larger than 256 pixels, with a marker in an APP1 or COM segment (and an EXIF orientation of 6); the photo the server keeps is 256 by 256 and holds no marker.\n\nDesign:\n5. Your profile at 320: \"Save changes\" and \"See your profile as others do\" run past the form.\n6. After the name step, by keyboard, on the invitations page, the profile and a member's page the keyboard ends up on nothing: every screen behind `ChapterScreen` takes it on its title, as Home does.\n7. \"Remove photo\" removes itself and the keyboard ends up on nothing: it moves to \"Add a photo\".\n8. Once a photo is added, the avatar and its two buttons no longer fit one row and jump, with \"Change photo\" leaving the pointer: one place from the first moment, at every size.\n9. The consent screen at 320 by 568 with a 59-letter name pushes \"Don't allow\" below the window: both answers inside 568 for the longest name allowed.\n\nTaken with them, and nothing else: true words for a member's page \"not found\" inside one's own chapter (and DESIGN.md); the fields and the avatar set from what was kept after a save; the photo's lost answer asks `/me` again; one neutral card while `/me` is asked, before any screen behind the name step; the name step opens at its top at 320; the time zone's label fits at 320; `closeUp` on the kept time zone and on the photo another member sees, and `/me` answering `timeZone: null` after the first step; the five profile routes in `e2e/na-20.spec.ts`' list."
         }
       ]
     },
