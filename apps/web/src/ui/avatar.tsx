@@ -46,12 +46,12 @@ export function Avatar({
         }}
       />
     );
+  // Before a name is said there are no letters, and the disc is the quiet grey of an empty place.
+  const letters = initialsOf(name);
+  const fill = letters ? 'bg-accent-tint text-accent-ink' : 'bg-line';
   return (
-    <span
-      aria-hidden
-      className={`${shape} inline-flex items-center justify-center bg-accent-tint text-accent-ink`}
-    >
-      {initialsOf(name)}
+    <span aria-hidden className={`${shape} inline-flex items-center justify-center ${fill}`}>
+      {letters}
     </span>
   );
 }

@@ -62,7 +62,7 @@ function PhotoField({ chapter, member }: { chapter: Chapter; member: OwnProfile 
   };
 
   return (
-    <div className="grid gap-8">
+    <div className="grid grid-cols-1 gap-8">
       <div className="flex flex-wrap items-center gap-16">
         <Avatar name={member.name} src={shown} alt={words.photo} />
         <div className="flex flex-wrap gap-8">
@@ -127,7 +127,7 @@ function Choice<Value extends string>({
 }) {
   const [id, note] = [useId(), useId()];
   return (
-    <div className="grid gap-8">
+    <div className="grid grid-cols-1 gap-8">
       <label htmlFor={id} className="text-body-sm">
         {label}
       </label>
@@ -141,7 +141,8 @@ function Choice<Value extends string>({
           rest.onChange(event.target.value as Value);
         }}
       />
-      <p id={note} className="text-body-sm text-ink-soft">
+      {/* A hint can hold an address, which breaks inside the card. */}
+      <p id={note} className="text-body-sm break-words text-ink-soft">
         {hint}
       </p>
     </div>
