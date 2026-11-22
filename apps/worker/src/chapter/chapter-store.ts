@@ -212,8 +212,10 @@ export class ChapterStore extends DurableObject<Env> {
     });
   }
 
-  listMembers(): (typeof members.$inferSelect)[] {
-    return this.#db.select().from(members).orderBy(members.name).all();
+  /** The chapter's people by name, for the demo roster: who and in what role, nothing of their profile. */
+  listMembers(): Pick<typeof members.$inferSelect, 'id' | 'userId' | 'name' | 'role'>[] {
+    const { id, userId, name, role } = members;
+    return this.#db.select({ id, userId, name, role }).from(members).orderBy(name).all();
   }
 
   /**
@@ -230,19 +232,20 @@ export class ChapterStore extends DurableObject<Env> {
     return found && { name: found.name || (found.email ?? ''), role: found.role };
   }
 
-  /** A member's own profile here, with their photo's name: everything they said and chose. */
+  /** A member's own profile here, with their photo's name and never the photo itself. */
   profileOf(userId: string): OwnProfile | undefined {
+    const { id, name, role, email, line, work, skills, wants, timeZone, showEmail } = members;
     const found = this.#db
-      .select()
+      .select({ id, name, role, email, line, work, skills, wants, timeZone, showEmail })
       .from(members)
-      .leftJoin(photos, eq(photos.memberId, members.id))
       .where(eq(members.userId, userId))
       .get();
     if (!found) return undefined;
-    const { id, name, role, email, line, work, skills, wants, timeZone, showEmail } = found.members;
-    const photo = found.photos?.id ?? null;
-    const own = { id, name, role, email: email ?? '', photo, line, work, skills, wants };
-    return { ...own, timeZone, showEmail };
+    const photo = this.#db
+      .select({ id: photos.id })
+      .from(photos)
+      .where(eq(photos.memberId, found.id));
+    return { ...found, email: found.email ?? '', photo: photo.get()?.id ?? null };
   }
 
   /** Keeps what a member says of themselves here, whole, and answers it as it is kept now. */

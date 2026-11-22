@@ -1,4 +1,4 @@
-import { meSchema, personSchema, type Profile } from '@nucleate/shared';
+import { meSchema, type Profile } from '@nucleate/shared';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import worker from '../index';
@@ -40,7 +40,12 @@ async function signedIn(person: string, chapter = person.split('.')[0]) {
     save: (body: unknown) =>
       ask(`${at}/me`, { method: 'PUT', headers, body: JSON.stringify(body) }),
     sendPhoto: (body: BodyInit, type = 'image/jpeg') =>
-      ask(`${at}/me/photo`, { method: 'PUT', headers: { ...headers, 'Content-Type': type }, body }),
+      ask(`${at}/me/photo`, {
+        method: 'PUT',
+        headers: { ...headers, 'Content-Type': type },
+        body,
+        ...(body instanceof ReadableStream && { duplex: 'half' }),
+      }),
     removePhoto: () => ask(`${at}/me/photo`, { method: 'DELETE', headers }),
     person: (id: string) => ask(`${at}/people/${id}`, { headers }),
     photo: (id: string) => ask(`${at}/photos/${id}`, { headers }),
@@ -80,19 +85,41 @@ it('keeps what a member says of themselves, whole, and refuses what cannot be ke
   expect((await alma.me()).name).toBe('Alma B. Example');
 });
 
-it('shows a member to the others of their chapter, and their email only once they choose', async () => {
+it('keeps no time zone until the member chooses one, and keeps the platform’s name for the one chosen', async () => {
+  const alma = await signedIn('alpha.member1');
+  expect((await alma.save({ ...profile, timeZone: null })).status).toBe(200);
+  expect((await alma.me()).timeZone).toBeNull();
+
+  expect((await alma.save({ ...profile, timeZone: 'europe/copenhagen' })).status).toBe(200);
+  expect((await alma.me()).timeZone).toBe('Europe/Copenhagen');
+  expect((await alma.save({ ...profile, timeZone: `Europe/${'x'.repeat(60)}` })).status).toBe(400);
+});
+
+it('changes nothing a member did not say of themselves: their role, email and id are not theirs to send', async () => {
+  const alma = await signedIn('alpha.member1');
+  const before = await alma.me();
+  const smuggled = { role: 'lead', email: 'someone@nucleate.test', id: 'member-other' };
+  expect((await alma.save({ ...profile, ...smuggled })).status).toBe(200);
+  expect(await alma.me()).toMatchObject({ id: before.id, role: 'member', email: before.email });
+});
+
+it('shows a member to the others of their chapter, and their email only while they choose', async () => {
   const [alma, anton] = [await signedIn('alpha.member1'), await signedIn('alpha.member2')];
   const { id } = await alma.me();
   await alma.save(profile);
+  const { name, line, work, skills, wants } = profile;
+  const seen = { id, name, photo: null, line, work, skills, wants };
 
-  const seen = personSchema.parse(await (await anton.person(id)).json());
-  expect(seen).toEqual({ id, photo: null, ...profile, timeZone: undefined, showEmail: undefined });
-  expect(seen).not.toHaveProperty('email');
+  // Exactly this, as it arrives: no field more, such as the time zone, the role or the email.
+  expect(await (await anton.person(id)).json()).toEqual(seen);
 
   await alma.save({ ...profile, showEmail: true });
-  expect(await (await anton.person(id)).json()).toMatchObject({
+  expect(await (await anton.person(id)).json()).toEqual({
+    ...seen,
     email: 'alpha.member1@nucleate.test',
   });
+  await alma.save(profile);
+  expect(await (await anton.person(id)).json()).toEqual(seen);
   expect((await anton.person('no-such-member')).status).toBe(404);
 });
 
@@ -121,6 +148,11 @@ it('keeps one small JPEG as a member’s photo, shows it to the chapter, and tak
   expect((await alma.sendPhoto(jpeg(), 'image/png')).status).toBe(415);
   expect((await alma.sendPhoto(new TextEncoder().encode('<svg/>'))).status).toBe(400);
   expect((await alma.sendPhoto(jpeg(100_001))).status).toBe(413);
+  // Sent in pieces, with no length said first: refused all the same, and nothing logged as a fault.
+  const reported = vi.spyOn(console, 'error');
+  const pieces = new Blob([jpeg(100_001)]).stream();
+  expect((await alma.sendPhoto(pieces)).status).toBe(413);
+  expect(reported).not.toHaveBeenCalled();
   expect((await alma.me()).photo).toBeNull();
 
   const first = await alma.sendPhoto(jpeg());

@@ -1,4 +1,4 @@
-import { isTimeZone } from './dates';
+import { isTimeZone, timeZoneNamed } from './dates';
 import { roles } from './permissions';
 import { z } from './zod';
 
@@ -25,7 +25,8 @@ const skillsSchema = z
 
 /**
  * What a member says of themselves in one chapter, as they save it. Only the name is needed; spaces
- * alone are no name. Their email is shown to the other members only if `showEmail` says so.
+ * alone are no name. Their email is shown to the other members only if `showEmail` says so. The
+ * time zone is null until they choose one, and is kept by the platform's own name for it.
  */
 export const profileSchema = z.object({
   name: words(profileLimits.name).min(1),
@@ -33,7 +34,12 @@ export const profileSchema = z.object({
   work: words(profileLimits.work),
   skills: skillsSchema,
   wants: skillsSchema,
-  timeZone: z.string().refine(isTimeZone),
+  timeZone: z
+    .string()
+    .max(64)
+    .refine(isTimeZone)
+    .transform((zone) => timeZoneNamed(zone) ?? zone)
+    .nullable(),
   showEmail: z.boolean(),
 });
 export type Profile = z.infer<typeof profileSchema>;

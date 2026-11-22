@@ -3,15 +3,20 @@
  * knows them and keeps them current: no list of zones is written here.
  */
 
-/** Whether the platform knows a time zone by this name, an alias such as `UTC` included. */
-export function isTimeZone(zone: string): boolean {
+/**
+ * The platform's own name for a time zone, written as it writes it (`europe/copenhagen` is
+ * `Europe/Copenhagen`), or nothing where it knows none by that name.
+ */
+export function timeZoneNamed(zone: string): string | undefined {
   try {
-    new Intl.DateTimeFormat('en', { timeZone: zone });
-    return true;
+    return new Intl.DateTimeFormat('en', { timeZone: zone }).resolvedOptions().timeZone;
   } catch {
-    return false;
+    return undefined;
   }
 }
+
+/** Whether the platform knows a time zone by this name, an alias such as `UTC` included. */
+export const isTimeZone = (zone: string): boolean => timeZoneNamed(zone) !== undefined;
 
 /** The time zone this device is set to: where a person's dates start until they choose one. */
 export const deviceTimeZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone;

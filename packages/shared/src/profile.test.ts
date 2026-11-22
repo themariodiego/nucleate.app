@@ -31,6 +31,14 @@ it('needs a name and nothing else, and trims what is said', () => {
   expect(takes({ ...profile, skills: many(profileLimits.skills) })).toBe(true);
 });
 
+it('keeps no time zone until one is chosen, and a chosen one by the platform’s own name', () => {
+  expect(profileSchema.parse({ ...profile, timeZone: null }).timeZone).toBeNull();
+  expect(profileSchema.parse({ ...profile, timeZone: 'europe/copenhagen' }).timeZone).toBe(
+    'Europe/Copenhagen',
+  );
+  expect(takes({ ...profile, timeZone: `Europe/${'x'.repeat(60)}` })).toBe(false);
+});
+
 it('refuses no name, a name of spaces, anything too long, a skill twice and an unknown zone', () => {
   for (const asked of [
     { ...profile, name: '' },
