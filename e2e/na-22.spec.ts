@@ -103,8 +103,8 @@ const toastsStay = (page: Page) => page.clock.pauseAt(Date.now() + 1_000);
 const cameraMark = 'Taken by camera 0000, at 55.68 N 12.57 E';
 
 /**
- * A JPEG as a camera leaves one, under 100 kB: a pattern 600 by 300, black on the left and white
- * on the right; an EXIF orientation of 6, which says it is shown a quarter turn clockwise, its
+ * A JPEG as a camera leaves one, under 100 kB: a pattern 600 by 300, black on the left and light
+ * grey on the right; an EXIF orientation of 6, which says it is shown a quarter turn clockwise, its
  * left half on top; and the camera's words in a comment. No face: blocks of grey.
  */
 async function fromACamera(page: Page): Promise<Buffer> {
@@ -114,7 +114,7 @@ async function fromACamera(page: Page): Promise<Buffer> {
     if (!draw) return '';
     draw.fillStyle = 'rgb(0 0 0)';
     draw.fillRect(0, 0, 300, 300);
-    draw.fillStyle = 'rgb(255 255 255)';
+    draw.fillStyle = 'rgb(200 200 200)';
     draw.fillRect(300, 0, 300, 300);
     return canvas.toDataURL('image/jpeg', 0.9).replace(/^data:image\/jpeg;base64,/, '');
   });
@@ -226,19 +226,23 @@ test('AC1: on my first sign-in I am asked for my name, and can add the rest', as
     await signInAgain(page, gamma.lead);
     await expect(closeUp(signedInAs(page, 'Gudrun Example'))).toBeVisible();
   });
-  await test.step('Her profile holds all she added at her first sign-in', async () => {
+  await test.step('Her profile: the photo she added is kept', async () => {
     await page.getByRole('button', { name: 'Your profile' }).click();
     await expect(closeUp(photoOf(page, 'Your photo'))).toHaveJSProperty('naturalWidth', 256);
+    // Nobody chose a time zone for her: her profile shows her device's, and keeps none.
+    const me = meSchema.parse(await (await page.request.get(`/api/c/${gamma.slug}/me`)).json());
+    expect(me.member.timeZone).toBeNull();
+  });
+  await test.step('Her line and her studies are kept', async () => {
     await expect(closeUp(field(page, 'A line about you'))).toHaveValue(
       'Here to make events people remember.',
     );
     await expect(closeUp(field(page, 'What you study or work on'))).toHaveValue('Biochemistry');
+  });
+  await test.step('Her skills, and those she wants to build, are kept', async () => {
     await field(page, 'Skills you want to build').scrollIntoViewIfNeeded();
     await expect(closeUp(field(page, 'Skills you have'))).toHaveValue('Events, writing');
     await expect(closeUp(field(page, 'Skills you want to build'))).toHaveValue('Fundraising');
-    // Nobody chose a time zone for her: her profile shows her device's, and keeps none.
-    const me = meSchema.parse(await (await page.request.get(`/api/c/${gamma.slug}/me`)).json());
-    expect(me.member.timeZone).toBeNull();
   });
   await test.step('A demo person has a name already, and is not asked', async () => {
     await as('alpha.member1');
@@ -413,22 +417,24 @@ test('AC3: other members see my name, photo, line and skills, and my email if I 
     await expect(closeUp(page.getByRole('heading', { level: 1 }))).toHaveText('Gudrun Example');
     return page.url();
   });
-  await test.step('Mads, a member of Gamma, opens her page: no email on it', async () => {
+  await test.step('Mads, a member, opens her page: her photo and name', async () => {
     await openTheirLink(page, mads);
     await expect(page.getByRole('heading', { name: 'Welcome to Gamma' })).toBeVisible();
     await named(page, gamma, profileOf('Mads Example'));
     await page.goto(herPage);
-    const card = page.getByRole('main');
-    await expect(
-      closeUp(page.getByRole('heading', { level: 1, name: 'Gudrun Example' })),
-    ).toBeVisible();
-    await expect(closeUp(card.getByText('Here to make events people remember.'))).toBeVisible();
-    await expect(closeUp(card.getByText('Events, Writing'))).toBeVisible();
-    await expect(card.getByText('Fundraising')).toBeVisible();
     await expect(closeUp(photoOf(page, 'Photo of Gudrun Example'))).toHaveJSProperty(
       'naturalWidth',
       256,
     );
+    await expect(
+      closeUp(page.getByRole('heading', { level: 1, name: 'Gudrun Example' })),
+    ).toBeVisible();
+  });
+  await test.step('Her line and her skills, and no email', async () => {
+    const card = page.getByRole('main');
+    await expect(closeUp(card.getByText('Here to make events people remember.'))).toBeVisible();
+    await expect(closeUp(card.getByText('Events, Writing'))).toBeVisible();
+    await expect(card.getByText('Fundraising')).toBeVisible();
     await expect(card).not.toContainText(gamma.lead);
     await expectNoAccessibilityViolations(page);
   });
