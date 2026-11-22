@@ -219,7 +219,8 @@ test('The field says what is no email address, and “Use another email” bring
   page.on('request', (request) => request.url().endsWith('/links') && asked.push(request.url()));
   await page.goto('/');
 
-  await test.step('An empty field, and then half an address: said under the field, and nothing is asked', async () => {
+  // One line each: on the sign-in screen a caption of two lines would cut the logotype.
+  await test.step('Nothing typed, then half an address: said under the field', async () => {
     await sendButton(page).click();
     await expect(closeUp(error)).toBeVisible();
     await expect(field).toHaveAttribute('aria-invalid', 'true');
@@ -229,7 +230,7 @@ test('The field says what is no email address, and “Use another email” bring
     await expect(error).toBeVisible();
     expect(asked).toEqual([]);
   });
-  await test.step('An address the server does not take: the same sentence, and no “Check your email”', async () => {
+  await test.step('An address the server refuses: the same sentence', async () => {
     await page.route('**/api/sign-in/links', (route) => route.fulfill({ status: 400 }));
     await field.fill('beta.lead@nucleate.test');
     await field.press('Enter');
@@ -238,7 +239,7 @@ test('The field says what is no email address, and “Use another email” bring
     await expect(checkYourEmail(page)).toBeHidden();
     await page.unroute('**/api/sign-in/links');
   });
-  await test.step('“Use another email”: the form is back, the address in its field, the keyboard on it', async () => {
+  await test.step('“Use another email” brings the address back to the field', async () => {
     await field.press('Enter');
     await expect(error).toBeHidden();
     await page.getByRole('button', { name: 'Use another email' }).click();
@@ -252,7 +253,8 @@ test('A link that could not be checked says so and is not spent: “Try again”
 }) => {
   const [email, check] = ['beta.coordinator@nucleate.test', '**/api/sign-in'];
   for (const again of ['a press on “Try again”', 'a reload of the page'] as const) {
-    await test.step(`The check is lost, and then ${again}: signed in`, async () => {
+    await test.step('Bjarke asks for a link, and its check is lost: the screen says so', async () => {
+      await page.context().clearCookies();
       const link = await (await askForALink(page, email))();
       await page.route(check, (route) => route.abort());
       await page.goto(link);
@@ -260,11 +262,14 @@ test('A link that could not be checked says so and is not spent: “Try again”
         closeUp(page.getByRole('heading', { name: 'This screen could not be loaded' })),
       ).toBeVisible();
       await page.unroute(check);
+    });
+    await test.step(`After ${again}, he is signed in: the link was not spent`, async () => {
       if (again === 'a reload of the page') await page.reload();
       else await page.getByRole('button', { name: 'Try again' }).click();
       await expect(page).toHaveURL('/beta/home');
-      await page.getByRole('button', { name: 'Sign out' }).click();
-      await expect(sendButton(page)).toBeVisible();
+      await expect(
+        closeUp(page.getByText('You are signed in as Bjarke Sample, a coordinator of Beta.')),
+      ).toBeVisible();
     });
   }
 });
