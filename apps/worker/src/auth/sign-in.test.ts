@@ -11,18 +11,18 @@ const [invited, stranger] = ['alpha.member1@nucleate.test', 'nobody@nucleate.tes
 type Asked = Omit<RequestInit, 'headers'> & { headers?: Record<string, string> };
 
 /** Asks as a page of the app does, and waits for what the Worker does after it has answered. */
-async function ask(path: string, { headers, ...init }: Asked = {}, where = env, at = 'https:') {
+async function ask(path: string, { headers, ...init }: Asked = {}, where = env) {
   const after = createExecutionContext();
-  const origin = `${at}//nucleate.test`;
+  const origin = 'https://nucleate.test';
   const asked = new Request(origin + path, { ...init, headers: { Origin: origin, ...headers } });
   const answer = await worker.fetch(asked, where, after);
   await waitOnExecutionContext(after);
   return answer;
 }
-const post = (path: string, body: unknown, ...where: [typeof env?, string?]) =>
-  ask(path, { method: 'POST', body: JSON.stringify(body) }, ...where);
-const askForALink = (email: unknown, ...where: [typeof env?, string?]) =>
-  post('/api/sign-in/links', { email }, ...where);
+const post = (path: string, body: unknown, where?: typeof env) =>
+  ask(path, { method: 'POST', body: JSON.stringify(body) }, where);
+const askForALink = (email: unknown, where?: typeof env) =>
+  post('/api/sign-in/links', { email }, where);
 const open = (token: unknown, where?: typeof env) => post('/api/sign-in', { token }, where);
 const rows = async (table: 'login_tokens' | 'outbox' | 'sessions') =>
   (await env.DIRECTORY.prepare(`SELECT * FROM ${table} ORDER BY created_at`).all()).results;
@@ -48,7 +48,8 @@ it('answers an invited email and a stranger’s alike, and writes a link for the
   const [email, ...others] = await rows('outbox');
   expect([email?.to, others]).toEqual([invited, []]);
   expect(email?.link).toMatch(/^https:\/\/nucleate\.test\/sign-in#[0-9a-f]{64}$/);
-  // The directory keeps a hash of the token: the token is in the link alone.
+  // What opens the link is kept as a hash. The token itself is in the link, which the local app's
+  // outbox holds whole: that is how a test reads it, and why no other environment has an outbox.
   const kept = await rows('login_tokens');
   expect(kept).toHaveLength(1);
   expect(JSON.stringify(kept)).not.toContain(tokenOf(email));
@@ -96,16 +97,27 @@ it('takes nothing that is not an email or not a token, and writes nothing for it
   expect([...(await rows('login_tokens')), ...(await rows('outbox'))]).toEqual([]);
 });
 
-it('answers only in the local app and the preview, where a link is never a plain one', async () => {
-  for (const ENVIRONMENT of ['production', undefined]) {
+it('answers in the local app only: anywhere else nothing answers, and no link or token is kept', async () => {
+  await askForALink(invited);
+  const token = await lastToken();
+  for (const ENVIRONMENT of ['preview', 'production', undefined]) {
     const elsewhere = { ...env, ENVIRONMENT } as typeof env;
-    expect((await askForALink(invited, elsewhere)).status).toBe(404);
-    expect((await open('f'.repeat(64), elsewhere)).status).toBe(404);
+    expect((await askForALink(invited, elsewhere)).status, ENVIRONMENT).toBe(404);
+    expect((await open(token, elsewhere)).status, ENVIRONMENT).toBe(404);
   }
-  expect(await rows('outbox')).toEqual([]);
+  // Nothing was written there and nothing used up: the one link is the local app's, and opens.
+  expect([(await rows('login_tokens')).length, (await rows('outbox')).length]).toEqual([1, 1]);
+  expect((await open(token)).status).toBe(204);
+});
 
-  expect((await askForALink(invited, preview, 'http:')).status).toBe(204);
-  expect((await rows('outbox'))[0]?.link).toMatch(/^https:\/\/nucleate\.test\/sign-in#/);
+it('opens a link for one of two requests that come with it at the same moment', async () => {
+  await askForALink(invited);
+  const token = await lastToken();
+
+  const both = await Promise.all([open(token), open(token)]);
+
+  expect(both.map(({ status }) => status).sort()).toEqual([204, 404]);
+  expect(await rows('sessions')).toHaveLength(1);
 });
 
 it('shows the outbox and lets time pass in the local app and to the holder of the seed token only', async () => {
@@ -120,6 +132,9 @@ it('shows the outbox and lets time pass in the local app and to the holder of th
   expect((await ask(outbox, { headers: seedToken }, preview)).status).toBe(404);
   expect((await pass(16, seedToken, preview)).status).toBe(404);
   expect((await pass('a while')).status).toBe(400);
+  for (const to of ['', '?to=', '?to=nobody']) {
+    expect((await ask(`/api/demo/outbox${to}`, { headers: seedToken })).status, to).toBe(400);
+  }
   // Refused, so nothing grew older: the link still opens.
   expect((await open(await lastToken())).status).toBe(204);
 });

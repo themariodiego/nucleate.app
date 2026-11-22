@@ -1,5 +1,6 @@
 import {
   minutesPassSchema,
+  signInRequestSchema,
   type ChapterList,
   type DemoPeople,
   type Outbox,
@@ -159,15 +160,17 @@ export const demo = new Hono<Demo>()
   })
   // What the outbox holds for one address, newest first: how a test reads a sign-in link, since no
   // email leaves the machine. It reads the directory alone.
-  .get('/outbox', servedIn('local'), withSeedToken, async (c) =>
-    c.json<Outbox>(
+  .get('/outbox', servedIn('local'), withSeedToken, async (c) => {
+    const asked = signInRequestSchema.safeParse({ email: c.req.query('to') });
+    if (!asked.success) return c.body(null, 400);
+    return c.json<Outbox>(
       await openDirectory(c.env)
         .select({ to: outbox.to, link: outbox.link })
         .from(outbox)
-        .where(eq(outbox.to, c.req.query('to') ?? ''))
+        .where(eq(outbox.to, asked.data.email))
         .orderBy(desc(outbox.createdAt)),
-    ),
-  )
+    );
+  })
   // Lets time pass for the sign-in links of one person, and for nothing else: a browser test of a
   // link's fifteen minutes cannot wait for them, and the server's clock is every test's.
   .post('/minutes-pass', servedIn('local'), withSeedToken, async (c) => {

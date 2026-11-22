@@ -21,7 +21,8 @@ const hex = (bytes: Uint8Array) =>
 
 /**
  * What the directory keeps of a session's id, and of anything else that opens something for
- * whoever holds it. Nothing a browser could send is stored.
+ * whoever holds it: what a browser would send is not stored. The one exception is the outbox of
+ * the local app, which holds the sign-in links a test reads (directory/schema.ts).
  */
 export async function hashOf(id: string): Promise<string> {
   return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(id))));

@@ -1885,8 +1885,8 @@
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-21-sign-in-with-an-email-link",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-22T06:11",
-      "updates": 6,
+      "updated": "2026-11-22T06:12",
+      "updates": 7,
       "comments": [
         {
           "at": "2026-11-22T04:52",
@@ -1923,6 +1923,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In Progress. **Review: sent back, two must-fix.** The whole review is `docs/reviews/na-19-review.md`; its section \"To do for the builder\" is the list. The five checks were green on `d6dc196` when the orchestrator ran them, and all four criteria have a real test.\n\n1. `apps/worker/src/auth/sign-in.ts:38-43`: every link is written to the outbox in plain text, token included, also on the preview, where nothing can read it; three sentences of the documents say only a hash is kept. By the orchestrator's decision (question Q49): sign-in by link answers in the local app only for now; no other environment answers or keeps a token (a Worker test holds it); where links are not switched on the sign-in screen says so, as before this story; the documents and Q48 are made true.\n2. \"Check your email\" at 390 wide with an address of 51 letters: the address, the title and \"Use another email\" leave the card and the window, and the page scrolls sideways. The card and its button keep their width for any address at 320, 390 and 1440, with a test that fails on that address.\n\nTaken with them (small, or untrue to a person, or QA would fail them): two opens of one link at once; tests for the field's error and for the link screen's \"could not load\" with its retry; the outbox query's `to` validated; a reload after a failed check never says a good link is spent; a used link opened by someone signed in goes to their home; \"Use another email\" keeps the address; the field keeps the room of its error if `steady` gives it; the close-ups of `e2e/na-19.spec.ts:100, :150` on the sentence that proves the step; the untrue sentences the review names. Nothing else: the rest is carried."
+        },
+        {
+          "at": "2026-11-22T06:12",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Second pass started from a140e17: the first review's two must-fix and the items taken with them."
         }
       ]
     },

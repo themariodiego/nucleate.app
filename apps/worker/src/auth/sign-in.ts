@@ -12,12 +12,14 @@ import { hashOf, newId, startSession } from './session';
 const linkLifetime = 15 * 60_000;
 
 /**
- * Makes a sign-in link for the person with this email and puts it in the outbox. For an email
- * the directory does not know, nothing is made and nothing is written.
+ * Makes a sign-in link for the person with this email and puts it in the local app's outbox. For
+ * an email the directory does not know, nothing is made and nothing is written.
  *
  * Whose email has an invitation: until invitations exist (story 2.3) it is the email of somebody
  * the directory already knows (question Q47). The token is in the link's fragment, the part of an
  * address a browser sends to no server, so it is in no request line and no log on its way here.
+ * What opens the link is kept as a hash. The link itself, token and all, is in the outbox, which
+ * is why this runs in the local app alone: an outbox holds links that work.
  */
 async function sendLink(env: Env, email: string, origin: string): Promise<void> {
   const directory = openDirectory(env);
@@ -47,22 +49,20 @@ async function sendLink(env: Env, email: string, origin: string): Promise<void> 
 /**
  * Signing in with a link sent by email. Mounted at `/api/sign-in`.
  *
- * It answers in the local app and the preview, where an email goes to the outbox and none leaves
- * the machine. Anywhere else it answers 404 until there is a provider that sends, and a limit on
- * asking (Epic 12, question Q48).
+ * It answers in the local app only, where an email is a row of the outbox that a test reads.
+ * Anywhere else, the preview too, it answers 404 and writes nothing: there is no provider that
+ * sends yet and no limit on asking, and a link that nobody can be sent is not kept (questions Q48
+ * and Q49). The web app's sign-in screen says so where it is built for such a place.
  */
 export const signIn = new Hono<{ Bindings: Env }>()
-  .use(servedIn('local', 'preview'))
+  .use(servedIn('local'))
   // Asking for a link. The answer is the same for every email, and it is given before the
   // directory is asked whose email it is: neither its words nor its time say who is invited.
   .post('/links', async (c) => {
     const asked = signInRequestSchema.safeParse(await c.req.json().catch(() => undefined));
     if (!asked.success) return c.body(null, 400);
-    const address = new URL(c.req.url);
-    // Only the local app is reached without TLS. Anywhere else a link is never a plain one.
-    if (c.env.ENVIRONMENT !== 'local') address.protocol = 'https:';
     c.executionCtx.waitUntil(
-      sendLink(c.env, asked.data.email, address.origin).catch((error: unknown) => {
+      sendLink(c.env, asked.data.email, new URL(c.req.url).origin).catch((error: unknown) => {
         console.error(reportOf(error, 'sending a sign-in link'));
       }),
     );
