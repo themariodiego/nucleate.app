@@ -120,3 +120,37 @@ Seven must-fix: 3 and 4 (the code review's two missing proofs) and 5 to 9 (the d
 
 - **Taken with them**, because they are untrue words, a screen that shows what the server does not hold, a flash of another screen before the name step, or a proof QA would fail: the words of a member's page "not found", true inside one's own chapter and still the same for every case (and `docs/DESIGN.md` with them); after a successful save, the fields and the avatar set from what was kept; the photo's lost answer asks `/me` again and shows what the server holds; one neutral card (the logo with an empty card) while `/me` is asked, before any screen behind the name step; the name step opening at its top at 320; the time zone's label fitting at 320; in the spec, `closeUp` on the kept time zone and on the photo another member sees, and `/me` answering `timeZone: null` after the first step; the five profile routes added to `e2e/na-20.spec.ts`' list of a chapter's routes.
 - **Carried:** fields that grow for a long line and a long study; room on Home for the longest name; a toast after the step in front of the profile; the member page's placeholder and its loading jump, one "not found" wording, skills as tags, and the avatar in a list (story 2.5); the rail's avatar as the way to the profile, Home's card shrinking back (story 2.7); a test that a photo goes with its member (story 2.5); the nits.
+
+## Third look: the fix round only (`f192195..515a961`, 517 added and 140 removed)
+
+**Code review: approve.** All three criteria are ok: AC1 shows with `closeUp` the photo the server keeps, her line, her studies and both skill lists after the first step, and `/me` answers `timeZone: null`; AC2 names the kept time zone and shows the skills as kept; AC3 names the photo another member sees, and checks the camera photo on the server's copy. The photo's fixture is honest: a real APP1 Exif segment with orientation 6 and a real COM marker, under 100 kB, so a client that sent the chosen file unchanged would be accepted by the server and then fail the test on the marker, on "Exif" and on its size; "turned" is read from a dark half and a light half, so only a correct turn passes. Nothing of the chosen file can reach the server on any path. The keyboard after the name step is given once, through a context from `ChapterScreen`, and an ordinary load never takes it. No existing assertion is weaker; the race fixed in `f716109` waits for the right thing.
+
+**Design review, second look: one must-fix.** Gone, at every size: the profile's buttons inside the form; the keyboard on the title of whichever screen stood behind the name step (and an ordinary reload takes none); "Remove photo" handing the keyboard to "Add a photo"; the photo row keeping one place (140 pixels high in every state, the hidden "Remove photo" no Tab stop); the consent screen with a three-word 60-letter name, both answers inside 568 at 320. Taken and done: "There is nobody here", the same and true for every case; the fields and the avatar showing what was kept; a lost photo answer showing what the server keeps; one empty card while `/me` is asked, with Home not moving; the time zone reading whole at 320.
+
+### Must-fix
+
+10. The consent screen, a one-word name of 59 letters (which a profile accepts) or a long address before a name is saved, every size — the name or address does not break inside the card: it widens the card's column, so the heading, the sentences and both answers run past the card's right edge; at 320 the page is 546 pixels wide, "Allow access" and "Don't allow" are cut, and the page scrolls sideways. The column in `apps/web/src/connector/consent-screen.tsx` is `grid gap-24 short:gap-16` with no single shrinking column. It came with this story, when names became typed.
+
+### Should-fix
+
+- `e2e/na-22.spec.ts:398-401` — `keptPhoto` asks what is kept as soon as the preview shows, before the upload is answered: flaky, never a false pass. Wait until the photo button is no longer busy, as `f716109` does.
+- `apps/web/src/profile/photo.ts:18` — `imageOrientation: 'from-image'` is known to Chrome 112, Firefox 111 and Safari 16 (iOS 16) and later, by MDN's compatibility data (`@mdn/browser-compat-data` 8.1.10, read by the orchestrator); the option itself is older. A browser that knows the option and not the value throws, and every photo there is refused as "not a photo". Try again without the option when it throws.
+- The photo with none yet: the avatar is centred in its column while "Add a photo" sits at the column's top, so the button reads as slipped up above an empty band. The avatar aligned to the top of its column.
+- "No answer. Shown as kept now." reads awkwardly: "No answer. This is what is saved." says the same.
+- `profile-form.tsx:281-283` — the answer of a save replaces every field, so text typed into another field while the save was under way is lost.
+- `docs/DESIGN.md:157` says both answers fit "for the longest name a profile takes": the test holds one realistic 60-letter name; sixty wide letters take about one line more.
+- `packages/shared/src/dates.ts:40` — a time zone is labelled by its place alone, so a few lose their region ("Center", "Knox", "Beulah"), and a link the device adds could read the same as its canonical zone.
+
+### Nits
+
+The keyboard test after the name step does not walk a lead's invitations page; `e2e/na-20.spec.ts`' list of a chapter's routes leaves out the four invitation routes of story 2.3; an effect reads from an object rebuilt on every render; the zones are sorted in the form beside a label made in `dates.ts`; the name step at 320 with a long address opens at its top with the keyboard's ring below the window.
+
+## Verdict of the third look: sent back a second time, the last return the method allows
+
+To do for the builder, five items and nothing else:
+1. Must-fix 10: the consent screen's column a single shrinking column, so that a name or address of any length breaks inside the card; a test at 320 by 568 with a one-word name of 59 letters and with a long address before a name: no sideways scroll, both answers whole and inside the window where the guide promises it.
+2. `keptPhoto` waits until the photo button is no longer busy.
+3. A photo read again without `imageOrientation` when the option is refused.
+4. The avatar aligned to the top of its column.
+5. "No answer. This is what is saved."
+Carried: the typing overwrite during a save; the widest 60 letters on the consent screen; the time zones' labels; the nits.

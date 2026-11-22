@@ -2403,12 +2403,12 @@
       "story": "2.4",
       "title": "Set up my profile",
       "parent": "NA-2",
-      "status": "In Review",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-24-set-up-my-profile",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-22T17:02",
-      "updates": 8,
+      "updated": "2026-11-22T17:09",
+      "updates": 9,
       "comments": [
         {
           "at": "2026-11-22T14:40",
@@ -2457,6 +2457,12 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-22T17:09",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. **Third look: the code review approves; the design look finds one must-fix.** The whole is in `docs/reviews/na-22-review.md`, \"Third look\". This is the last return the method allows. Five items and nothing else:\n\n1. The consent screen with a one-word name of 59 letters (which a profile accepts) or a long address before a name: the name does not break, the column widens, both answers are cut and the page scrolls sideways (`apps/web/src/connector/consent-screen.tsx`, `grid gap-24 short:gap-16` with no single shrinking column). A single shrinking column, and a test at 320 by 568 for both cases.\n2. `e2e/na-22.spec.ts:398-401`: `keptPhoto` waits until the photo button is no longer busy before asking what is kept.\n3. `apps/web/src/profile/photo.ts:18`: when `imageOrientation: 'from-image'` is refused (browsers before Chrome 112, Firefox 111, Safari 16), read the photo again without the option instead of refusing it as \"not a photo\".\n4. With no photo yet, the avatar aligned to the top of its column, beside \"Add a photo\".\n5. \"No answer. Shown as kept now.\" becomes \"No answer. This is what is saved.\""
         }
       ]
     },
