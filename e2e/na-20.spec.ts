@@ -35,6 +35,9 @@ async function created(page: Page, chapter: Chapter) {
   return { output, link };
 }
 
+/** A link as a film shows it: without the token that makes it work. */
+const withoutItsToken = (link: string) => link.replace(/#.+/, '#… (64 digits)');
+
 const signedInAsLeadOf = (page: Page, { name, lead }: Chapter) =>
   page.getByText(`You are signed in as ${lead}, a lead of ${name}.`);
 
@@ -51,7 +54,7 @@ test('AC1: one command creates the workspace and sends the lead an invitation', 
   });
   await test.step('The invitation is in the lead’s email', async () => {
     expect(link).toMatch(/\/sign-in#[0-9a-f]{64}$/);
-    await show(page, `To ${gamma.lead}`, link.replace(/#.+/, '#… (64 digits)'));
+    await show(page, `To ${gamma.lead}`, withoutItsToken(link));
   });
   await test.step('The lead opens it: signed in, a lead of Gamma', async () => {
     await page.goto(link);
@@ -121,12 +124,18 @@ test('AC3: the person who ran the command cannot open the chapter’s content af
     expect(output).not.toMatch(/sign-in|[0-9a-f]{32}/);
     return link;
   });
-  await test.step('Its token opens no route of the chapter: 401', async () => {
-    const answers = await asked(bearer(OPERATOR_TOKEN));
-    expect(answers).toEqual([401, 401, 401, 401, 401]);
-    const lines = routes.map(([method, path], at) => `${answers[at]}  ${method} ${path}`);
-    await show(page, `/api/c/${gamma.slug}, with the token`, lines.join('\n'));
-    // Nor do the demo routes of this machine, which read the demo chapters and no other.
+  await test.step('Neither token of the machine opens a route: 401', async () => {
+    // The person who ran the command holds two: the operator's, and the seed token of the demo data.
+    const [operators, seeds] = [
+      await asked(bearer(OPERATOR_TOKEN)),
+      await asked(bearer(SEED_TOKEN)),
+    ];
+    expect([operators, seeds]).toEqual([Array(5).fill(401), Array(5).fill(401)]);
+    const lines = routes.map(
+      ([method, path], at) => `${operators[at]}  ${seeds[at]}  ${method} ${path}`,
+    );
+    await show(page, 'Operator’s token, seed token', lines.join('\n'));
+    // Nor does the seed token read the chapter's people: that route knows Alpha's and Beta's only.
     const roster = `/api/demo/chapters/${gamma.slug}/roster`;
     expect((await page.request.get(roster, { headers: bearer(SEED_TOKEN) })).status()).toBe(404);
   });
@@ -136,6 +145,20 @@ test('AC3: the person who ran the command cannot open the chapter’s content af
     await page.goto(`/${gamma.slug}/home`);
     const noChapter = page.getByRole('heading', { name: 'There is no chapter here for you' });
     await expect(closeUp(noChapter)).toBeVisible();
+  });
+  await test.step('The boundary: here the outbox is the lead’s mailbox', async () => {
+    // What no test on one machine can show (question Q50). The seed token does read the outbox,
+    // which is how this test has the invitation; only a real email goes to the lead alone.
+    expect(await invitationsTo(page, gamma.lead)).toEqual([link]);
+    await openEvidencePage(page, 'What this machine cannot show');
+    const email = `To ${gamma.lead}\n${withoutItsToken(link)}`;
+    await show(page, 'The outbox, read with the seed token', email);
+    await show(
+      page,
+      'So, on this machine',
+      'The outbox stands in for the lead’s mailbox. Whoever is at the keyboard could read ' +
+        'the invitation. A real email goes to the lead alone (question Q50).',
+    );
   });
   await test.step('The lead opens the invitation: the chapter is there', async () => {
     await page.goto(link);

@@ -18,10 +18,13 @@ import { chapters } from '../directory/schema';
 import { servedIn } from '../environment';
 
 /**
- * Starts a chapter and invites its first lead. Nothing is left half-made: the chapter's store is
- * written first, and then, in one step, everything that makes the chapter exist: its row in the
- * directory, the invitation, and the email, which is the one thing that could not be taken back.
- * If that step fails, as it does when the short name is another chapter's, the store is taken back.
+ * Starts a chapter and invites its first lead. Nothing that anybody can reach is left half-made:
+ * the chapter's store is written first, and then, in one step, everything that makes the chapter
+ * exist: its row in the directory, the invitation, and the email, which is the one thing that
+ * could not be taken back. If that step fails, as it does when the short name is another
+ * chapter's, the store is taken back. Two things are left all the same: each refusal of a taken
+ * short name has made a store and emptied it again, and a Worker that stops between the store
+ * and the directory leaves a store that no chapter leads to, with the lead's email in it.
  *
  * The chapter's id is made here, at random, and is never something the request named; a store
  * that holds anything refuses to be started. So this can write to a chapter once, as it is made,
@@ -70,10 +73,14 @@ const fromNoPage = createMiddleware(async (c, next) => {
  * The command runs as nobody. It holds the operator's token, a secret of the machine that is in no
  * file of the repository, and that is all this route takes: no cookie and no session, and nothing
  * from a page, the app's own included. The token opens this route and no other. The answer holds
- * nothing: no id, no link, no token. The invitation goes to the lead's email alone, so whoever ran
- * the command is no member of the chapter and holds nothing that opens it.
+ * nothing: no id, no link, no token. Whoever ran the command is no member of the chapter, the
+ * token opens nothing of it, and the invitation, which goes to the lead's email, is the only way
+ * in.
  *
  * It answers in the local app only, where an invitation is a row of the outbox (question Q49).
+ * There the outbox stands in for the lead's mailbox, and whoever is at the keyboard can read it:
+ * that the person who ran the command never sees the invitation is true of a real email only
+ * (question Q50).
  */
 export const operator = new Hono<{ Bindings: Env }>()
   .use(servedIn('local'), holderOf('OPERATOR_TOKEN'), fromNoPage)

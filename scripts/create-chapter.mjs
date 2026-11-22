@@ -52,9 +52,10 @@ try {
   if (answer.status === 201) {
     process.stdout.write(
       `Created the chapter ${name} at ${app.origin}/${slug}.\n` +
-        `Invited ${lead} to lead it. The invitation works once, within 14 days.\n` +
+        `Invited ${lead} to lead it. The invitation is the only way in, and works once, ` +
+        'within 14 days.\n' +
         'No email leaves this machine: the invitation is in the local app’s outbox.\n' +
-        `You are not a member of ${name}, and nothing you hold opens it.\n`,
+        `You are not a member of ${name}, and the operator’s token opens nothing of it.\n`,
     );
   } else {
     const why =
