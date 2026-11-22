@@ -94,6 +94,7 @@ export function SignInScreen({ waiting = false }: { waiting?: boolean }) {
       return;
     }
     const { email } = typed.data;
+    setRefused(0);
     setSending(true);
     api
       .askForSignInLink(email)
