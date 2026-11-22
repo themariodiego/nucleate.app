@@ -33,6 +33,7 @@ function PhotoField({ chapter, member }: { chapter: Chapter; member: OwnProfile 
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
   const input = useRef<HTMLInputElement>(null);
+  const photoButton = useRef<HTMLButtonElement>(null);
   const note = useId();
   const showToast = useToast();
 
@@ -69,6 +70,7 @@ function PhotoField({ chapter, member }: { chapter: Chapter; member: OwnProfile 
         <Avatar name={member.name} src={shown} alt={words.photo} />
         <div className="grid min-w-0 justify-items-start gap-8">
           <Button
+            ref={photoButton}
             variant="secondary"
             dense
             loading={busy}
@@ -82,6 +84,8 @@ function PhotoField({ chapter, member }: { chapter: Chapter; member: OwnProfile 
               variant="quiet"
               dense
               onClick={() => {
+                // The button goes as it is pressed: the keyboard goes to the one that adds a photo.
+                photoButton.current?.focus();
                 change(undefined, () => api.removePhoto(chapter.slug));
               }}
             >

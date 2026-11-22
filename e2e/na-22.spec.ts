@@ -308,6 +308,18 @@ test('AC2: I can change these later and choose my time zone', async ({ page }) =
     await expect(closeUp(page.getByText('Not saved. Try again.'))).toBeVisible();
     await expect(field(page, 'What you study or work on')).toHaveValue('Molecular biology');
   });
+  await test.step('She removes her photo: the keyboard is on Add a photo', async () => {
+    await page.getByLabel('Add a photo').setInputFiles({
+      name: 'shapes.png',
+      mimeType: 'image/png',
+      buffer: await shapes(page),
+    });
+    await expect(photoOf(page, 'Your photo')).toHaveJSProperty('naturalWidth', 256);
+    await page.getByRole('button', { name: 'Remove photo' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(closeUp(page.getByRole('button', { name: 'Add a photo' }))).toBeFocused();
+    await expect(photoOf(page, 'Your photo')).toHaveCount(0);
+  });
   await test.step('A photo refused: the one before comes back', async () => {
     await page.route(`**/api/c/${gamma.slug}/me/photo`, (route) => route.fulfill({ status: 500 }));
     await page.getByLabel('Add a photo').setInputFiles({
