@@ -47,7 +47,8 @@ function read(typed: string) {
  * with a role of its own, and one press sends them all. Every address stands once, as the server
  * reads it. What is no address stays in the field with a sentence under it, and an address the
  * server refuses keeps its row with the reason: nothing is sent until every row can be. One send
- * takes fifty people: of a longer list the rest waits in the field, and the next press sends it.
+ * takes fifty people. What the field holds beyond them becomes the next rows once they are sent,
+ * so that each of those has a role to choose too, and the form says how many wait.
  */
 export function InviteForm({
   chapter,
@@ -68,6 +69,8 @@ export function InviteForm({
   // address, or, for addresses that wait their turn, a field with nothing left in it.
   const [error, setError] = useState<{ says: string; number: number; until: Corrected }>();
   const [sending, setSending] = useState(false);
+  // How many the last send invited, while people it had no room for still wait here.
+  const [invited, setInvited] = useState<number>();
   const field = useRef<HTMLInputElement>(null);
   const showToast = useToast();
   const reasons = useId();
@@ -86,10 +89,10 @@ export function InviteForm({
    * most that one send takes stay in the field for the next. Answers with the list, or with
    * nothing while the field holds a word that is no address.
    */
-  const add = (written: string): Person[] | undefined => {
+  const add = (written: string, onto = people): Person[] | undefined => {
     const { emails, others } = read(written);
-    const fresh = emails.filter((email) => !people.some((person) => person.email === email));
-    const all = [...people, ...fresh.map((email) => ({ email, role: 'member' as const }))];
+    const fresh = emails.filter((email) => !onto.some((person) => person.email === email));
+    const all = [...onto, ...fresh.map((email) => ({ email, role: 'member' as const }))];
     const [list, over] = [all.slice(0, mostInvitedAtOnce), all.slice(mostInvitedAtOnce)];
     setPeople(list);
     setTyped([...others, ...over.map(({ email }) => email)].join(' '));
@@ -140,10 +143,17 @@ export function InviteForm({
       .then(
         (answer) => {
           if ('invitations' in answer) {
-            setPeople([]);
-            say();
             onInvited(answer.invitations);
-            showToast({ message: words.sent });
+            // What the field still holds is taken as a paste is: the next fifty become rows, each
+            // with a role to choose, and any more wait in the field. The form comes back into
+            // view with the keyboard on the field, and says how many were invited and how many wait.
+            const left = field.current?.value ?? '';
+            const waiting = read(left).emails.length;
+            add(left, []);
+            setInvited(waiting > 0 ? list.length : undefined);
+            if (waiting > 0) field.current?.focus();
+            const sent = waiting > 0 ? words.sentAndWaiting(list.length, waiting) : words.sent;
+            showToast({ message: sent });
             return;
           }
           const why = (email: string) => answer.refused.find((no) => no.email === email)?.reason;
@@ -161,6 +171,11 @@ export function InviteForm({
       });
   };
 
+  // Everybody who waits here: the rows, and the addresses the field holds for the round after.
+  const inTheField = read(typed).emails.filter(
+    (email) => !people.some((row) => row.email === email),
+  );
+  const waiting = people.length + inTheField.length;
   return (
     <form noValidate onSubmit={send} className="grid grid-cols-1 gap-24">
       <Field
@@ -181,6 +196,9 @@ export function InviteForm({
         errorNumber={error?.number ?? 0}
         steady
       />
+      {invited !== undefined && waiting > 0 && (
+        <p className="text-body-sm">{words.waitHere(invited, waiting)}</p>
+      )}
       {people.length > 0 && (
         <ul aria-label={words.toInvite} className="grid grid-cols-1 gap-16">
           {people.map(({ email, role, refused }, at) => {

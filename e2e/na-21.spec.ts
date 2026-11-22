@@ -486,7 +486,7 @@ test('Home keeps its card for somebody whose address is long, at 320, 390 and 14
   }
 });
 
-test('More than fifty pasted: Send sends fifty and keeps the rest in the field for the next round', async ({
+test('More than fifty pasted: Send invites fifty, and those who wait become rows for the next round', async ({
   page,
 }) => {
   const gamma = await chapterWithItsLead(page);
@@ -534,18 +534,32 @@ test('More than fifty pasted: Send sends fifty and keeps the rest in the field f
       closeUp(page.getByText('Press Enter after an address, or paste a list.')),
     ).toBeVisible();
   });
-  await test.step('Send invites the fifty: the two wait in the field', async () => {
+  await test.step('Send invites fifty: the two that wait are rows now, and the field says so', async () => {
     await send.click();
     await expect(pending(page).getByRole('listitem')).toHaveCount(50);
-    await expect(rows).toHaveCount(0);
-    await expect(closeUp(field)).toHaveValue(rest);
-    // The sentence about fifty came with the press and left with the send that worked.
+    // What waited in the field is taken as a paste is: each has its row, and a role to choose.
+    await expect(rows).toHaveText(many.slice(51).map((email) => new RegExp(`^${email}`)));
+    await expect(field).toHaveValue('');
+    await expect(page.getByText('50 invited, 2 more wait.')).toBeVisible();
+    await expect(
+      closeUp(
+        page.getByText(
+          '50 invited. 2 more wait here: choose their roles and press Send invitations again.',
+        ),
+      ),
+    ).toBeVisible();
+    // The form is in view again, with the keyboard on the field, and nothing in it is marked wrong.
+    await expect(field).toBeFocused();
+    await expect(field).toBeInViewport();
     await expect(alert).toHaveCount(0);
   });
-  await test.step('Send once more: the two are invited as well', async () => {
+  await test.step('She makes one of the two a lead and sends: both are invited', async () => {
+    await page.getByLabel(`Role for ${many[52]}`).selectOption('Lead');
     await send.click();
+    await expect(page.getByText('Invitations sent.')).toBeVisible();
     await expect(pending(page).getByRole('listitem')).toHaveCount(52);
-    await expect(closeUp(field)).toHaveValue('');
+    await expect(await shown(page, many[52] ?? '')).toContainText('Lead · 14 days left');
+    await expect(page.getByText(/more waits? here/)).toHaveCount(0);
   });
   await test.step('Cancel, far down the list: the window does not move', async () => {
     const cancel = (at: number) =>
@@ -626,5 +640,52 @@ test.describe('On a touch screen', () => {
     await expect(pending(page).getByRole('listitem')).toHaveText(
       people.slice(1).map((email) => new RegExp(`^${email}`)),
     );
+  });
+});
+
+test('Of 120 pasted, each press of Send invites fifty, and the field says how many wait', async ({
+  page,
+}) => {
+  const gamma = await chapterWithItsLead(page);
+  await page.goto(`/${gamma.slug}/invitations`);
+  const [field, rows] = [page.getByLabel('Email addresses'), toInvite(page).getByRole('listitem')];
+  const send = page.getByRole('button', { name: 'Send invitations' });
+  const many = Array.from({ length: 120 }, (_, at) => gamma.person(`p${at}`));
+  const waitHere = (count: number) =>
+    page.getByText(
+      `50 invited. ${count} more wait here: choose their roles and press Send invitations again.`,
+    );
+  await field.fill(many.join(' '));
+  await field.press('Enter');
+  await expect(rows).toHaveCount(50);
+
+  await test.step('Fifty are invited: fifty more are rows, and twenty wait in the field', async () => {
+    await send.click();
+    await expect(pending(page).getByRole('listitem')).toHaveCount(50);
+    await expect(rows).toHaveCount(50);
+    await expect(rows.first()).toContainText(many[50] ?? '');
+    await expect(field).toHaveValue(many.slice(100).join(' '));
+    await expect(page.getByText('50 invited, 70 more wait.')).toBeVisible();
+    await expect(closeUp(waitHere(70))).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveText(
+      'You can invite 50 people at a time. Send these first.',
+    );
+    await expect(field).toBeFocused();
+    await expect(field).toBeInViewport();
+  });
+  await test.step('The next fifty: the last twenty are rows, and the field is empty', async () => {
+    await send.click();
+    await expect(pending(page).getByRole('listitem')).toHaveCount(100);
+    await expect(rows).toHaveCount(20);
+    await expect(field).toHaveValue('');
+    await expect(closeUp(waitHere(20))).toBeVisible();
+    await expect(field).toBeInViewport();
+  });
+  await test.step('The last twenty: all 120 are invited, and nothing waits', async () => {
+    await send.click();
+    await expect(page.getByText('Invitations sent.')).toBeVisible();
+    await expect(pending(page).getByRole('listitem')).toHaveCount(120);
+    await expect(rows).toHaveCount(0);
+    await expect(page.getByText(/more waits? here/)).toHaveCount(0);
   });
 });

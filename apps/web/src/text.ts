@@ -67,6 +67,12 @@ export const text = {
     },
     // Toasts: one line, about thirty letters on the narrowest phone.
     sent: 'Invitations sent.',
+    // After a send that had more people than one send takes: never "sent" alone while some wait.
+    sentAndWaiting: (invited: number, waiting: number) =>
+      `${invited} invited, ${waiting} more ${waiting === 1 ? 'waits' : 'wait'}.`,
+    // At the field, above the rows that wait.
+    waitHere: (invited: number, waiting: number) =>
+      `${invited} invited. ${waiting} more ${waiting === 1 ? 'waits' : 'wait'} here: choose ${waiting === 1 ? 'a role' : 'their roles'} and press Send invitations again.`,
     noneSent: 'Nothing was sent. Check the list.',
     // No answer came: the server may have sent them all the same. The list below is asked anew.
     notSent: 'No answer. Check the list below.',
