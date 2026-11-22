@@ -28,13 +28,15 @@ export const text = {
   // existed gets one screen, as a sign-in link does.
   invitation: {
     oldInvitation: 'This invitation no longer works',
+    // Its likeliest reader is its owner, who has joined and opens the email again.
     worksOnce:
-      'An invitation works once, within 14 days. Ask a lead of your chapter to send a new one.',
+      'An invitation works once, within 14 days. If you have joined, sign in with your email. If not, ask a lead of your chapter to send a new one.',
     toSignIn: 'Go to sign in',
     // Somebody the directory knew already: a member now, and not signed in by the invitation.
     joined: (chapter: string) => `You are now a member of ${chapter}`,
+    // Also read by somebody signed in as another person: the words say whose sign-in is meant.
     signInToOpen: (chapter: string) =>
-      `You already have an account, so the invitation did not sign you in. Sign in with your email to open ${chapter}.`,
+      `The invitation did not sign you in, because its email has an account already. Sign in with that email to open ${chapter}.`,
   },
   // A chapter's invitations, for its leads.
   invitations: {
@@ -69,6 +71,8 @@ export const text = {
     sentAgain: 'Invitation sent again.',
     cancelled: 'Invitation cancelled.',
     notChanged: 'That did not work. Try again.',
+    // The invitation was opened or cancelled a moment ago, by its owner or another lead.
+    gone: 'Opened or cancelled already.',
     pending: 'Pending invitations',
     nobodyWaiting: 'Nobody is waiting to join. People you invite are listed here until they do.',
     notLoaded: 'The invitations could not be loaded.',

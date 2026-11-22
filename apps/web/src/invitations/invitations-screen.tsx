@@ -1,6 +1,6 @@
 import { can, type Me, type PendingInvitations } from '@nucleate/shared';
 import { useId, useRef, useState, type ReactNode } from 'react';
-import { api, useAnswer } from '../api';
+import { api, refusalOf, useAnswer } from '../api';
 import { Bar, ChapterScreen, Notice } from '../home-screen';
 import { text } from '../text';
 import { Button } from '../ui/button';
@@ -83,6 +83,20 @@ function Row({
   );
 }
 
+/** What a member or a coordinator finds at the page's address: whose page it is, and the way back. */
+function ForLeads({ chapter: { slug, name } }: { chapter: Me['chapter'] }) {
+  const toHome = () => {
+    location.assign(`/${slug}/home`);
+  };
+  return (
+    <Centred>
+      <Notice title={words.forLeads} action={<Button onClick={toHome}>{words.toHome}</Button>}>
+        <p className="text-body-sm text-ink-soft">{words.onlyLeads(name)}</p>
+      </Notice>
+    </Centred>
+  );
+}
+
 /**
  * The chapter's invitations, for a lead: the form that invites, and under it who is invited and
  * has not joined. Sending one again and cancelling one show at once; if the server then refuses,
@@ -96,7 +110,14 @@ function Invitations({ chapter }: { chapter: Me['chapter'] }) {
   const [headingId, heading] = [useId(), useRef<HTMLHeadingElement>(null)];
   const list = changed ?? (loaded.state === 'ready' ? loaded.data : undefined);
 
-  /** Shows a change at once and asks the server for it. Refused, the list is what the server holds. */
+  const reload = () => {
+    void api.invitations(chapter.slug).then(setChanged, () => undefined);
+  };
+  /**
+   * Shows a change at once and asks the server for it. Refused, the list is as it was, a toast
+   * says so, and the list is asked for anew: an invitation the server no longer finds was opened
+   * or cancelled a moment ago, and leaves the list with that answer.
+   */
   const change = (to: Pending, asked: Promise<void>, done: string) => {
     const before = list;
     setChanged(to);
@@ -104,10 +125,10 @@ function Invitations({ chapter }: { chapter: Me['chapter'] }) {
       () => {
         showToast({ message: done });
       },
-      () => {
+      (error: unknown) => {
         setChanged(before);
-        showToast({ message: words.notChanged });
-        void api.invitations(chapter.slug).then(setChanged, () => undefined);
+        showToast({ message: refusalOf(error) === 'not-found' ? words.gone : words.notChanged });
+        reload();
       },
     );
   };
@@ -124,10 +145,14 @@ function Invitations({ chapter }: { chapter: Me['chapter'] }) {
     change(rest ?? [], api.cancelInvitation(chapter.slug, id), words.cancelled);
   };
 
+  // The server has the last word on who may: its refusal is the same page as the screen's own.
+  if (loaded.state === 'refused' && loaded.refusal === 'not-allowed') {
+    return <ForLeads chapter={chapter} />;
+  }
   return (
     <Page>
       <TitleCard says={words.whatFor(chapter.name)}>
-        <InviteForm chapter={chapter.slug} onInvited={setChanged} />
+        <InviteForm chapter={chapter.slug} onInvited={setChanged} onNotSent={reload} />
       </TitleCard>
       <section aria-labelledby={headingId} aria-busy={loaded.state === 'loading' || undefined}>
         <Card className="grid grid-cols-1 gap-16">
@@ -205,18 +230,7 @@ export function InvitationsScreen({ chapter }: { chapter: string }) {
   return (
     <ChapterScreen chapter={chapter} waiting={waiting}>
       {(me) => {
-        if (!can(me.member, 'invite')) {
-          return (
-            <Centred>
-              <Notice
-                title={words.forLeads}
-                action={<Button onClick={toHome}>{words.toHome}</Button>}
-              >
-                <p className="text-body-sm text-ink-soft">{words.onlyLeads(me.chapter.name)}</p>
-              </Notice>
-            </Centred>
-          );
-        }
+        if (!can(me.member, 'invite')) return <ForLeads chapter={me.chapter} />;
         if (__SIGN_IN_LINKS__) return <Invitations chapter={me.chapter} />;
         return (
           <Page>

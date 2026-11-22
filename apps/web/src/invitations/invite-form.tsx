@@ -43,9 +43,12 @@ function read(typed: string) {
 export function InviteForm({
   chapter,
   onInvited,
+  onNotSent,
 }: {
   chapter: string;
   onInvited: (pending: PendingInvitations['invitations']) => void;
+  /** The server did not answer whether it invited anybody: what is pending has to be asked anew. */
+  onNotSent: () => void;
 }) {
   const [people, setPeople] = useState<Person[]>([]);
   const [typed, setTyped] = useState('');
@@ -118,6 +121,7 @@ export function InviteForm({
         },
         () => {
           showToast({ message: words.notSent });
+          onNotSent();
         },
       )
       .finally(() => {

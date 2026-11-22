@@ -249,6 +249,19 @@ it('sends an invitation again as a new link for fourteen days from then, and the
   expect(await asta.pending()).toEqual([]);
 });
 
+it('lists an invitation that has lost its link as expired, and sending it again gives it one', async () => {
+  const asta = await signedIn('alpha.lead');
+  await asta.invite(['lost@nucleate.test']);
+  // As when the Worker stopped between the store and the directory.
+  await env.DIRECTORY.exec(`DELETE FROM invitations; DELETE FROM outbox`);
+  const [lost] = (await asta.pending()) as { id: string; daysLeft: number }[];
+  expect(lost?.daysLeft).toBe(0);
+
+  expect((await asta.resend(lost?.id ?? '')).status).toBe(204);
+  expect(await asta.pending()).toMatchObject([{ id: lost?.id, daysLeft: 14 }]);
+  expect((await open(tokenOf((await rows('outbox'))[0]))).status).toBe(200);
+});
+
 it('cancels an invitation: its link opens nothing, it is listed no more, and the address can be invited again', async () => {
   const asta = await signedIn('alpha.lead');
   await asta.invite(['cancelled@nucleate.test'], ['mads@nucleate.test']);

@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { outboxSchema } from '@nucleate/shared';
+import { outboxSchema, pendingInvitationsSchema } from '@nucleate/shared';
 import { expect, type Page } from '@playwright/test';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
@@ -344,6 +344,24 @@ test('What cannot be invited is said where it stands, and nothing is sent until 
     await expect(page.getByText('That did not work. Try again.')).toBeVisible();
     await expect(closeUp(pendingFor(page, mads))).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Pending invitations' })).toBeFocused();
+    await page.unroute('**/invitations/*');
+  });
+  await test.step('Cancelled by another lead a moment ago: the row leaves, and a toast says why', async () => {
+    const [{ id } = { id: '' }] = pendingInvitationsSchema.parse(
+      await (await page.request.get(`/api/c/${gamma.slug}/invitations`)).json(),
+    ).invitations;
+    const headers = ownPage();
+    await page.request.delete(`/api/c/${gamma.slug}/invitations/${id}`, { headers });
+    await page.getByRole('button', { name: `Send again to ${mads}` }).click();
+    await expect(page.getByText('Opened or cancelled already.')).toBeVisible();
+    await expect(pendingFor(page, mads)).toHaveCount(0);
+  });
+  await test.step('The server says the page is not hers after all: the page for leads', async () => {
+    await page.route('**/api/c/*/invitations', (route) => route.fulfill({ status: 403 }));
+    await page.reload();
+    await expect(
+      closeUp(page.getByRole('heading', { name: 'This page is for leads' })),
+    ).toBeVisible();
   });
 });
 
