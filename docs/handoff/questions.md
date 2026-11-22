@@ -58,6 +58,18 @@ These wait for the product owner. Each is asked in the conversation, as options 
 **Options:** A Claude and the member's own device only / B a list you extend, one named assistant at a time / C any address, with a plain warning on the consent screen.
 **Meanwhile:** A, as decision S22. B is one more line in one function (`mayBeSentAccess`).
 
+### Q47 · NA-19 · 2026-11-22
+**Question:** Story 2.1 speaks of an email that "has an invitation", and invitations arrive with story 2.3. Whose email has one until then?
+**Why it matters:** It decides who gets a link today, which is the demo people, and what story 2.3 has to change.
+**Options:** A an email the directory knows as a person's / B nobody until story 2.3, so that no link could be opened or tested.
+**Meanwhile:** A. It is one lookup in `apps/worker/src/auth/sign-in.ts`; story 2.3 adds "or has an open invitation" there.
+
+### Q48 · NA-19 · 2026-11-22
+**Question:** No provider sends email yet, and nothing limits asking for links. Where does signing in by link answer until both exist, and where are the email's words?
+**Why it matters:** A provider needs an account and a key, which a session does not have. Without a limit anybody could have links sent to an invited address without end.
+**Options:** A the two routes answer in the local app and the preview only, where an email is a row of the outbox (the address and the link, no words); production is named with the provider, the limiter and the email's words, in Epic 12 / B build a limiter and the words now, for a provider that is not there.
+**Meanwhile:** A. On the preview a link can be asked for and nobody can read it: the demo door stays the way in there (answer A18). Naming production is one word in `servedIn`.
+
 ## Answered
 
 ### A1 · Phase 0 · 2026-11-19

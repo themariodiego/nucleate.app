@@ -3,8 +3,8 @@
 // tab alone while they are away. It names the app that asks and holds nothing secret.
 //
 // It lasts as far as a sign-in in the same tab does, which the demo page is. A sign-in link that
-// opens in another tab, or in the mail app's browser, does not find it: story 2.1 carries the way
-// back in the link.
+// opens in another tab, or in the mail app's browser, does not find it and leads to the person's
+// home: carrying the way back in the link is left for Epic 11.
 
 const kept = 'request-to-connect';
 const consentScreen = '/authorize';
