@@ -1,4 +1,5 @@
 import { chapterSlugSchema, emailSchema } from './chapter';
+import { roles } from './permissions';
 import { z } from './zod';
 
 export { isAppName, longestAppName, plainPunctuation } from './app-name';
@@ -14,9 +15,18 @@ export {
 } from './chapter';
 export { doorCodeSymbols, isDoorCode } from './door-code';
 export { apiHeaders, fileHeaders, forbidsChange, notIndexed, pageHeaders } from './headers';
-
-/** The roles a person can hold in a chapter. */
-export const roles = ['lead', 'coordinator', 'member'] as const;
+export {
+  invitationOpenedSchema,
+  inviteRefusedSchema,
+  inviteSchema,
+  mostInvitedAtOnce,
+  pendingInvitationsSchema,
+  type InvitationOpened,
+  type Invite,
+  type InviteRefused,
+  type PendingInvitations,
+} from './invitation';
+export { can, roles, type Role } from './permissions';
 
 const chapterSchema = z.object({ slug: chapterSlugSchema, name: z.string() });
 
