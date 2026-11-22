@@ -34,6 +34,9 @@ async function chapterWithItsLead(page: Page, name = 'Gamma') {
   expect(started.status()).toBe(201);
   await page.goto((await invitationsTo(page, lead))[0] ?? '');
   await expect(page).toHaveURL(`/${slug}/home`);
+  // Until her home is drawn: a test that then opens a link in a browser where nobody is signed in
+  // would otherwise take the cookie from a request of this screen, which sends the page to "/".
+  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
   return { name, slug, lead, person: (first: string) => `${first}.${mark}@nucleate.test` };
 }
 type Chapter = Awaited<ReturnType<typeof chapterWithItsLead>>;
