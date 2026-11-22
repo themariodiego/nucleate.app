@@ -1,8 +1,9 @@
 import { randomBytes } from 'node:crypto';
-import { meSchema, outboxSchema, photoLimits, type Profile } from '@nucleate/shared';
+import { meSchema, outboxSchema, photoLimits, profileLimits, type Profile } from '@nucleate/shared';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
+import { claudeCallback, connectorClient } from './support/connector-client';
 import { closeUp, test } from './support/evidence';
 import { misfits } from './support/measure';
 
@@ -512,5 +513,39 @@ test('After the name step, whichever screen it stood before takes the keyboard o
     await field(page, 'Name').fill(`New Example ${at}`);
     await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', { level: 1, name: title }), screen).toBeFocused();
+  }
+});
+
+// The longest name a profile takes, at 60 letters, in words that break only where a name does.
+const longestName = 'Maximiliane Alexandra Konstantinopoulou-Wolfeschlegelsteiner';
+
+test('The consent screen keeps both answers on a phone of 320 by 568 for the longest name', async ({
+  page,
+}) => {
+  expect(longestName).toHaveLength(profileLimits.name);
+  const gamma = await chapterWithItsLead(page);
+  await named(page, gamma, profileOf(longestName));
+  await page.setViewportSize({ width: 320, height: 568 });
+  for (const redirectUri of [claudeCallback, undefined]) {
+    const consent = await connectorClient(
+      'Claude',
+      redirectUri ? { redirectUri } : {},
+    ).askToConnect();
+    await page.goto(consent.href);
+    await expect(page.getByText(`You are signed in as ${longestName}, a lead of Gamma.`)).toHaveCSS(
+      'font-size',
+      '17px',
+    );
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    for (const answer of ['Allow access', 'Don’t allow']) {
+      const button = page.getByRole('button', { name: answer });
+      await expect(button, `${answer}, ${redirectUri ?? 'this device'}`).toBeInViewport({
+        ratio: 1,
+      });
+      const box = await button.boundingBox();
+      expect(box?.height).toBe(52);
+      expect((box?.y ?? 0) + (box?.height ?? 0) + 4).toBeLessThanOrEqual(568);
+    }
+    expect(await misfits(page)).toEqual([]);
   }
 });
