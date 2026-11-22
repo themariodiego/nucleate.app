@@ -161,7 +161,7 @@ export const text = {
     noAnswer: 'No answer. Save again.',
     photoNotSaved: 'Photo not changed. Try again.',
     // No answer came: the photo shown is the one the app was asked for afterwards.
-    photoAsKept: 'No answer. Shown as kept now.',
+    photoAsKept: 'No answer. This is what is saved.',
     // Nor could it be asked: what is shown may not be what is kept.
     photoUnknown: 'No answer. Reload the page.',
   },

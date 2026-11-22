@@ -351,7 +351,7 @@ test('AC2: I can change these later and choose my time zone', async ({ page }) =
       mimeType: 'image/png',
       buffer: await shapes(page),
     });
-    await expect(closeUp(page.getByText('No answer. Shown as kept now.'))).toBeVisible();
+    await expect(closeUp(page.getByText('No answer. This is what is saved.'))).toBeVisible();
     await expect(photoOf(page, 'Your photo')).toHaveJSProperty('naturalWidth', 256);
     await page.getByRole('button', { name: 'Remove photo' }).click();
     await expect(photoOf(page, 'Your photo')).toHaveCount(0);
