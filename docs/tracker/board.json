@@ -2403,12 +2403,12 @@
       "story": "2.4",
       "title": "Set up my profile",
       "parent": "NA-2",
-      "status": "In Progress",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-24-set-up-my-profile",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-22T17:09",
-      "updates": 9,
+      "updated": "2026-11-22T17:28",
+      "updates": 11,
       "comments": [
         {
           "at": "2026-11-22T14:40",
@@ -2463,6 +2463,18 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In Progress. **Third look: the code review approves; the design look finds one must-fix.** The whole is in `docs/reviews/na-22-review.md`, \"Third look\". This is the last return the method allows. Five items and nothing else:\n\n1. The consent screen with a one-word name of 59 letters (which a profile accepts) or a long address before a name: the name does not break, the column widens, both answers are cut and the page scrolls sideways (`apps/web/src/connector/consent-screen.tsx`, `grid gap-24 short:gap-16` with no single shrinking column). A single shrinking column, and a test at 320 by 568 for both cases.\n2. `e2e/na-22.spec.ts:398-401`: `keptPhoto` waits until the photo button is no longer busy before asking what is kept.\n3. `apps/web/src/profile/photo.ts:18`: when `imageOrientation: 'from-image'` is refused (browsers before Chrome 112, Firefox 111, Safari 16), read the photo again without the option instead of refusing it as \"not a photo\".\n4. With no photo yet, the avatar aligned to the top of its column, beside \"Add a photo\".\n5. \"No answer. Shown as kept now.\" becomes \"No answer. This is what is saved.\""
+        },
+        {
+          "at": "2026-11-22T17:28",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Second return: the five items and nothing else. Head `20bf260`. In Review.\n\n**Checks on `20bf260`:** typecheck, lint, `pnpm test` (612, three of them new), the whole `pnpm e2e` (114) and `pnpm check` all pass. The story's spec also passed 2 more times (9 tests).\n\n**Recording:** I recorded once the tests this return changed or added: AC2, AC3, both consent-screen tests and the photo-row test, 5 passed. No \"no close-up\" note and no stop. Frames looked at 390 wide.\n\n**Pictures of the consent screen:** at 320, 390 and 1440, with a one-word name and with a long address, in `/tmp/claude-0/-home-user-nucleate-app/feee44dc-08d3-5b70-bef8-c5ef75abb292/scratchpad/look5/`. The words break inside the card at every size, and both answers are whole.\n\n**Size:** 106 lines added and 23 removed against `515a961`, documents not counted.\n\n**The items, each with its commit and what failed when the fix was broken or absent**\n1. `84c2c11`: the consent screen's column, and its waiting layout's, is now one column as wide as the card and no wider.\n   - New test \"The consent screen breaks a one-word name of 59 letters, and a long address, inside its card\". It runs at 320 by 568, for Claude and for an app on this device. It checks four things: the sentence stays at 17 pixels; the window has not scrolled either way; both answers are whole and inside 568; nothing sticks out.\n   - The checks are a helper shared with the earlier 60-letter test, whose assertions are unchanged.\n   - Before the fix: Allow access was only 60% in the window. `e2e/na-18.spec.ts` passes unchanged (16 tests).\n2. `3db4599`: AC3 waits until \"Change photo\" is no longer busy before it asks what the server keeps.\n   - Shown with a stand-in upload slowed by 1.5 seconds: without the wait, AC3 fails (\"text/plain\" where it wants \"image/jpeg\"); with it, it passes.\n3. `6679e68`: `pictureIn` in `apps/web/src/profile/photo.ts` reads the file with `imageOrientation: 'from-image'`. If the browser refuses that value, it reads the file again without the option.\n   - Three unit tests with `createImageBitmap` stood in for: a browser that knows the value, one that refuses it, and a file no browser can read.\n   - Broken by answering nothing on refusal: the second test fails.\n   - Two other files changed with it: the node project in `vitest.config.ts` now takes `apps/web/src/**/*.test.ts`, and `docs/TEST_STRATEGY.md` says so.\n4. `0cac16b`: the photo row is `items-start`, so the avatar and \"Add a photo\" share a top line.\n   - The photo-row test now also asserts the photo's top equals its first button's top, at 320, 390 and 1440. It failed before (16 pixels lower at 320).\n   - The same test still finds nothing moves when a photo comes.\n5. `20bf260`: \"No answer. This is what is saved.\" AC2 failed on the old words first.\n\n**Not taken:** the typing overwrite during a save, the widest 60 letters, the time zones' labels and the nits stay carried, as the verdict says."
+        },
+        {
+          "at": "2026-11-22T17:28",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
         }
       ]
     },
