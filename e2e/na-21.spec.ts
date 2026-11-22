@@ -534,7 +534,7 @@ test('More than fifty pasted: Send invites fifty, and those who wait become rows
       closeUp(page.getByText('Press Enter after an address, or paste a list.')),
     ).toBeVisible();
   });
-  await test.step('Send invites fifty: the two that wait are rows now, and the field says so', async () => {
+  await test.step('Send invites fifty: the two that wait are rows now', async () => {
     await send.click();
     await expect(pending(page).getByRole('listitem')).toHaveCount(50);
     // What waited in the field is taken as a paste is: each has its row, and a role to choose.
@@ -598,7 +598,7 @@ test('A second press of the same gesture on Cancel or Remove leaves the next row
     await expect(closeUp(waiting.first())).toContainText(people[1] ?? '');
     await expect(waiting).toHaveCount(5);
   });
-  await test.step('Enter held down on Cancel cancels one, and a press after it one more', async () => {
+  await test.step('Enter held down on Cancel cancels one invitation', async () => {
     await page.getByRole('button', { name: `Cancel the invitation to ${people[1]}` }).focus();
     await hold('Enter');
     await expect(closeUp(waiting.first())).toContainText(people[2] ?? '');
@@ -659,7 +659,7 @@ test('Of 120 pasted, each press of Send invites fifty, and the field says how ma
   await field.press('Enter');
   await expect(rows).toHaveCount(50);
 
-  await test.step('Fifty are invited: fifty more are rows, and twenty wait in the field', async () => {
+  await test.step('Fifty invited: fifty more are rows, twenty wait in the field', async () => {
     await send.click();
     await expect(pending(page).getByRole('listitem')).toHaveCount(50);
     await expect(rows).toHaveCount(50);
