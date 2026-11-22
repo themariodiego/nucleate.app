@@ -16,6 +16,7 @@ import { useToast } from '../ui/toast';
 
 const words = text.invitations;
 type Refusal = InviteRefused['refused'][number]['reason'];
+type Corrected = 'addresses only' | 'emptied';
 interface Person {
   email: string;
   role: Role;
@@ -53,12 +54,20 @@ export function InviteForm({
 }) {
   const [people, setPeople] = useState<Person[]>([]);
   const [typed, setTyped] = useState('');
-  const [error, setError] = useState<{ says: string; number: number }>();
+  // What is wrong with what the field holds, and what puts it right: no word left that is no
+  // address, or, for addresses that wait their turn, a field with nothing left in it.
+  const [error, setError] = useState<{ says: string; number: number; until: Corrected }>();
   const [sending, setSending] = useState(false);
   const field = useRef<HTMLInputElement>(null);
   const showToast = useToast();
-  const say = (says?: string) => {
-    setError(says ? { says, number: (error?.number ?? 0) + 1 } : undefined);
+  const say = (says?: string, until: Corrected = 'addresses only') => {
+    setError(says ? { says, number: (error?.number ?? 0) + 1, until } : undefined);
+  };
+  /** The sentence under the field leaves as soon as what it asked for is done, not at the next send. */
+  const type = (value: string) => {
+    setTyped(value);
+    const nothingWrong = error?.until === 'addresses only' && read(value).others.length === 0;
+    if (!value.trim() || nothingWrong) say();
   };
 
   /**
@@ -74,7 +83,7 @@ export function InviteForm({
     setPeople(list);
     setTyped([...others, ...over.map(({ email }) => email)].join(' '));
     if (others.length > 0) say(words.notAddresses(others.length));
-    else say(over.length > 0 ? words.tooMany(mostInvitedAtOnce) : undefined);
+    else say(over.length > 0 ? words.tooMany(mostInvitedAtOnce) : undefined, 'emptied');
     return others.length > 0 ? undefined : list;
   };
   const onKeyDown = (event: KeyboardEvent) => {
@@ -118,6 +127,7 @@ export function InviteForm({
         (answer) => {
           if ('invitations' in answer) {
             setPeople([]);
+            say();
             onInvited(answer.invitations);
             showToast({ message: words.sent });
             return;
@@ -148,7 +158,7 @@ export function InviteForm({
         enterKeyHint="enter"
         value={typed}
         onChange={(event) => {
-          setTyped(event.target.value);
+          type(event.target.value);
         }}
         onKeyDown={onKeyDown}
         onPaste={onPaste}

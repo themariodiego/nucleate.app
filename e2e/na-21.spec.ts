@@ -330,6 +330,10 @@ test('What cannot be invited is said where it stands, and nothing is sent until 
     await expect(field).toHaveValue('not-an-address');
     await expect(rows).toHaveText([new RegExp(`^${mads}`)]);
     await expectNoAccessibilityViolations(page);
+    // Corrected as the sentence asks, by emptying the field: the sentence and the red edge leave.
+    await field.fill('');
+    await expect(alert).toHaveCount(0);
+    await expect(field).not.toHaveAttribute('aria-invalid');
   });
   await test.step('A member, and somebody invited already: each row says why', async () => {
     await field.fill(`${gamma.lead} ${nora}`);
@@ -475,12 +479,21 @@ test('More than fifty pasted: Send sends fifty and keeps the rest in the field f
     await expect(field).toBeInViewport();
     await expect(pending(page).getByRole('listitem')).toHaveCount(0);
   });
-  await test.step('Without the word, Send invites the fifty: the two wait in the field', async () => {
+  await test.step('She takes the word out: the field is no longer marked as wrong', async () => {
     await field.fill(rest);
+    await expect(alert).toHaveCount(0);
+    await expect(field).not.toHaveAttribute('aria-invalid');
+    await expect(
+      closeUp(page.getByText('Press Enter after an address, or paste a list.')),
+    ).toBeVisible();
+  });
+  await test.step('Send invites the fifty: the two wait in the field', async () => {
     await send.click();
     await expect(pending(page).getByRole('listitem')).toHaveCount(50);
     await expect(rows).toHaveCount(0);
     await expect(closeUp(field)).toHaveValue(rest);
+    // The sentence about fifty came with the press and left with the send that worked.
+    await expect(alert).toHaveCount(0);
   });
   await test.step('Send once more: the two are invited as well', async () => {
     await send.click();
