@@ -273,11 +273,11 @@ it('resets the demo chapters alone in the local app, whose tests share one direc
   await resetAndReadRosters();
   await env.DIRECTORY.exec(
     // An invitation that a lead of Alpha sent goes with a reset, like everything of a demo chapter.
-    `INSERT INTO invitations VALUES ('${'c'.repeat(64)}', 'invited@nucleate.test', 'demo-alpha', 0, 0); ` +
+    `INSERT INTO invitations VALUES ('${'c'.repeat(64)}', 'invited@nucleate.test', 'demo-alpha', 0, 0, 'in-alpha'); ` +
       `INSERT INTO chapters VALUES ('gamma-id', 'gamma', 'Gamma', 0); ` +
       `INSERT INTO users VALUES ('gamma-lead', 'gamma.lead@nucleate.test', 0); ` +
       `INSERT INTO memberships VALUES ('gamma-lead', 'gamma-id', 0); ` +
-      `INSERT INTO invitations VALUES ('${'b'.repeat(64)}', 'gamma.member@nucleate.test', 'gamma-id', 0, 0); ` +
+      `INSERT INTO invitations VALUES ('${'b'.repeat(64)}', 'gamma.member@nucleate.test', 'gamma-id', 0, 0, 'in-gamma'); ` +
       `INSERT INTO sessions VALUES ('${'a'.repeat(64)}', 'gamma-lead', 0, 0)`,
   );
   const ofGamma = async () => {

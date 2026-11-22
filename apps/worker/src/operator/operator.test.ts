@@ -59,6 +59,12 @@ it('starts a chapter and invites its lead: a hash in the directory, the link in 
     expires_at: Date.parse('2026-12-06T12:00:00Z'),
   });
   expect(others).toEqual([]);
+  // The directory's row names the invitation as the chapter's store does.
+  const store = env.CHAPTER.get(env.CHAPTER.idFromName(String(chapter?.id)));
+  const inStore = await runInDurableObject(store, (_, { storage }) =>
+    storage.sql.exec('SELECT id FROM invitations').toArray(),
+  );
+  expect(inStore).toEqual([{ id: invitation?.invitation_id }]);
   expect(email?.to).toBe(gamma.lead);
   expect(email?.link).toMatch(/^https:\/\/nucleate\.test\/sign-in#[0-9a-f]{64}$/);
   expect(JSON.stringify(invitation)).not.toContain(String(email?.link).split('#')[1]);
