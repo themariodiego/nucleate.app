@@ -82,3 +82,15 @@ export const consentDecisionSchema = z.object({
   allow: z.boolean(),
 });
 export type ConsentDecision = z.infer<typeof consentDecisionSchema>;
+
+/** What asking for a sign-in link sends: an email address, read without its capitals and outer spaces. */
+export const signInRequestSchema = z.object({
+  email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
+});
+
+/** What opening a sign-in link sends: the link's token, 64 hex digits. */
+export const signInLinkSchema = z.object({ token: z.string().regex(/^[0-9a-f]{64}$/) });
+
+/** The emails waiting in the local outbox for one address, newest first, as the demo outbox route answers. */
+export const outboxSchema = z.array(z.object({ to: z.string(), link: z.string() }));
+export type Outbox = z.infer<typeof outboxSchema>;
