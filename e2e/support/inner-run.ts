@@ -22,11 +22,12 @@ export async function runTests(
   output: string,
   which: string[],
   exitCode = 0,
+  env: NodeJS.ProcessEnv = {},
 ) {
   const command = ['pnpm', script, ...which] as const;
   // The run gets a folder of its own, or it would clear the results of the run this test is part
   // of. Having one is also what lets it run the tests tagged `@inner`.
-  const ended = await run(page, command, { env: { E2E_OUTPUT: output } });
+  const ended = await run(page, command, { env: { ...env, E2E_OUTPUT: output } });
   expect(ended.exitCode, command.join(' ')).toBe(exitCode);
   const report = JSON.parse(await readFile(join(output, 'results.json'), 'utf8')) as JSONReport;
   return report.suites
