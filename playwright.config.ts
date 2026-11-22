@@ -50,7 +50,12 @@ export default defineConfig({
       use: {
         ...desktop,
         viewport: frame,
-        trace: { mode: 'retain-on-failure', screenshots: false },
+        // One test asks for those screenshots, to see a film say why it has no picture of its own
+        // (e2e/na-15.spec.ts).
+        trace: {
+          mode: 'retain-on-failure',
+          screenshots: Boolean(process.env.E2E_TRACE_SCREENSHOTS),
+        },
       },
     },
   ],

@@ -141,8 +141,9 @@ export async function captionLettersOf(
  * The one large black thing in a frame, `at` seconds in, that is not a caption strip: a primary
  * button of the app. Where it starts and ends across the frame, how many rows it takes, and how
  * many of those have its white letters in them: a line of them from the top of an `l` to the foot
- * of a `g`. A strip reaches the left edge of the frame, and black letters or a logotype take a
- * small share of a row, so neither is counted.
+ * of a `g`. A strip reaches the left edge of the frame, and black letters or a logotype are black
+ * for a few pixels at a time, so neither is counted. `ink` is the first row from the top, no strip's,
+ * that has anything black in it at all: a logotype, a line of text.
  */
 export async function blackBlockOf(file: string, at: number) {
   const { width, height } = await probe(file);
@@ -154,14 +155,17 @@ export async function blackBlockOf(file: string, at: number) {
     ],
     { encoding: 'buffer', maxBuffer: 16 * 1024 * 1024 },
   );
-  const block = { left: width, right: 0, height: 0, letters: 0 };
+  const block = { left: width, right: 0, height: 0, letters: 0, ink: height };
   for (let row = 0; row < height; row += 1) {
     const pixels = stdout.subarray(row * width, (row + 1) * width);
     const [first, last] = [
       pixels.findIndex((grey) => grey < 24),
       pixels.findLastIndex((grey) => grey < 24),
     ];
-    if (first <= 0 || pixels.filter((grey) => grey < 24).length < 0.15 * width) continue;
+    const black = pixels.filter((grey) => grey < 24).length;
+    if (first > 0 && black > 2) block.ink = Math.min(block.ink, row);
+    // Black from its first black pixel on for 40 pixels and more, as no letter or logotype is.
+    if (first <= 0 || pixels.subarray(first, first + 40).some((grey) => grey >= 24)) continue;
     block.left = Math.min(block.left, first);
     block.right = Math.max(block.right, last);
     block.height += 1;
@@ -171,12 +175,16 @@ export async function blackBlockOf(file: string, at: number) {
 }
 
 /**
- * How light each frame of a recording is under its caption, from 0 for black to 255 for white: one
- * number for each of its 25 frames a second. A film that moves in on something dark gets darker
- * frame by frame, and stays so while it rests there.
+ * How light each frame of a recording is, from 0 for black to 255 for white, to a hundredth: one
+ * number for each of its 25 frames a second. Of the page under the caption, where a film that
+ * moves in on something dark gets darker frame by frame and stays so while it rests there; or of
+ * the caption along the top, which changes in the frame its words do.
  */
-export async function lightOf(file: string): Promise<number[]> {
-  const below = 'crop=iw:ih-180:0:180,scale=1:1:flags=area,format=gray';
-  const read = ['-v', 'error', '-i', file, '-vf', below, '-f', 'rawvideo', '-'];
-  return Array.from((await exec('ffmpeg', read, { encoding: 'buffer' })).stdout);
+export async function lightOf(file: string, part: 'page' | 'caption' = 'page'): Promise<number[]> {
+  const rows = part === 'page' ? 'crop=iw:ih-180:0:180' : 'crop=iw:72:0:0';
+  // In two goes: one go from this many pixels to one does not take all of them into the mean.
+  const mean = `${rows},format=gray16le,scale=40:8:flags=area,scale=1:1:flags=area,format=gray16le`;
+  const read = ['-v', 'error', '-i', file, '-vf', mean, '-f', 'rawvideo', '-'];
+  const { stdout } = await exec('ffmpeg', read, { encoding: 'buffer' });
+  return Array.from({ length: stdout.length / 2 }, (_, at) => stdout.readUInt16LE(2 * at) / 256);
 }

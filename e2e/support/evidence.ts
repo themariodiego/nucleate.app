@@ -13,8 +13,7 @@ import {
 } from '@playwright/test';
 import { signInAs } from '../../scripts/lib/demo-sign-in.mjs';
 import { readingTime, type Edge } from './captions';
-import { frame } from '../../scripts/lib/screens.mjs';
-import { closeUpOn, cuts, Film, inFrame, moveTime } from './film';
+import { closeUpOn, cuts, Film, inFrame, moveTime, whole, type Box } from './film';
 
 /**
  * Whether a test is being recorded: it runs in the `evidence` project, where each page is filmed.
@@ -38,44 +37,96 @@ export function tell(read: string, from = 'GitHub') {
  */
 let films = new Map<Page, Promise<Film>>();
 
-/** What the running step is about, as it named it with `closeUp`: where its films look when it rests. */
-let about: Locator[] = [];
+/**
+ * What the running step is about: the things it named with `closeUp`, and what it was last told
+ * about a close-up it did not get. Outside a step it is what the test itself named.
+ */
+let about: { step: string; things: Locator[]; told?: string } = { step: '', things: [] };
 
 /**
  * Says that the running step is about this thing on the page, and answers with the thing, so that
- * a step names what it is about where it acts on it or asserts it: `await closeUp(button).click()`,
- * `await expect(closeUp(card)).toContainText('Alpha')`. When the step rests, its film shows the
- * whole screen for a second and then moves in on everything the step has named, as close as holds
- * it all and no closer than a phone needs to read the app's body type (`closeUpOn`). A step that
- * names nothing is about the whole screen, and that is what its film shows. In a fast run this
- * does nothing.
+ * a step names what proves it where it asserts it: `await expect(closeUp(row)).toContainText('Alpha')`.
+ * When the step rests, its film shows the whole screen for a second and then moves in on what the
+ * step has named (`closeUpOn` in `film.ts` says where, and when there is no close-up). What a step
+ * named ends with the step. A step that names nothing is about the whole screen, and that is what
+ * its film shows. In a fast run this does nothing.
  */
 export function closeUp(thing: Locator): Locator {
-  if (films.has(thing.page())) about.push(thing);
+  if (films.has(thing.page())) about.things.push(thing);
   return thing;
 }
 
-/** The boxes of the things a locator finds, as the browser measures them in the window. */
+/**
+ * Where each thing a locator finds shows itself, as the browser measures it in the window: its
+ * box, less what a scroller it lies in cuts off. Nothing for a thing that is not drawn, hidden or
+ * see-through.
+ */
 const boxesOf = (things: Locator) =>
   things.evaluateAll((elements) =>
-    elements.map((element) => {
-      const { left, top, right, bottom } = element.getBoundingClientRect();
-      return { left, top, right, bottom };
-    }),
+    elements
+      .filter((element) =>
+        element.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+      )
+      .map((element) => {
+        let { left, top, right, bottom } = element.getBoundingClientRect();
+        for (let around = element.parentElement; around; around = around.parentElement) {
+          if (getComputedStyle(around).overflow === 'visible') continue;
+          const cut = around.getBoundingClientRect();
+          [left, top] = [Math.max(left, cut.left), Math.max(top, cut.top)];
+          [right, bottom] = [Math.min(right, cut.right), Math.min(bottom, cut.bottom)];
+        }
+        return { left, top, right, bottom };
+      }),
   );
+
+/** Every Nucleate logotype a page shows: the app's own, the gallery's, a title card's. */
+const logotypesOf = (page: Page) =>
+  boxesOf(page.getByRole('img', { name: 'Nucleate', exact: true }));
+
+/** Why a film stayed on the whole screen though its step named something: what the run is told. */
+const noCloseUp = {
+  unseen: 'nothing it named is to be seen in the window',
+  large: 'what it named, with its room and clear of the caption, is too large for a close-up',
+  logotype: 'every close-up on what it named would show a part of the logotype',
+};
 
 /**
  * The part of the frame that a film of this page is to look at now: a close-up on what the running
- * step has named, where that stands now and clear of the caption, or the whole frame. A thing that
- * is gone or scrolled out of the window is in no picture, and a close-up is a part of a picture:
- * it is not looked for.
+ * step has named, as that stands now, or the whole frame. A step that named something and gets no
+ * close-up is not failed for it. The run says which step and why, on the test and in its output,
+ * once, so that its builder names less or makes two steps of it. One thing does fail the test: a
+ * named thing that no close-up can show clear of the caption, because it stands at the edge of
+ * the window where the caption lies. On the whole screen it was under the caption too, so the
+ * film could not show what the step is about at all.
  */
-async function lookFor(page: Page, film: Film) {
+async function lookFor(page: Page, film: Film): Promise<Box> {
   const window = page.viewportSize();
-  const named = about.filter((thing) => thing.page() === page);
-  if (!window || named.length === 0) return closeUpOn(frame, []);
+  const named = about.things.filter((thing) => thing.page() === page);
+  if (!window || named.length === 0) return whole;
   const parts = (await Promise.all(named.map(boxesOf))).flat();
-  return closeUpOn(window, parts, await film.strip(base.info().title));
+  const strip = await film.strip(base.info().title);
+  const look = closeUpOn(window, parts, {
+    strip,
+    logotypes: await logotypesOf(page),
+    from: film.look,
+  });
+  if (typeof look !== 'string') return look;
+  const other = strip.top > 0 ? 'top' : 'bottom';
+  expect(
+    look,
+    `What “${about.step}” named stands at the edge of the window where its caption lies, and no ` +
+      `close-up shows it clear of the caption. Say the caption along the other edge as the ` +
+      `step's last act, with caption(page, words, '${other}'), or name something that stands ` +
+      'further from that edge, or, where the caption takes more than one line, say it in fewer ' +
+      'words. The close-up',
+  ).not.toBe('covered');
+  const why = `“${about.step}” stayed on the whole screen: ${noCloseUp[look as keyof typeof noCloseUp]}.`;
+  if (about.told !== why) {
+    about.told = why;
+    base.info().annotations.push({ type: 'no close-up', description: why });
+    console.log(why);
+  }
+  return whole;
 }
 
 /** How long a film stays on the whole screen before it moves in, so that a viewer sees where it is. */
@@ -98,8 +149,7 @@ const rested = new WeakMap<Film, { picture: Buffer; said: number }>();
 async function expectNoCaptionCutsTheLogotype(page: Page, film: Film): Promise<void> {
   const window = page.viewportSize();
   if (!window) return;
-  const logotypes = await boxesOf(page.getByRole('img', { name: 'Nucleate', exact: true }));
-  const shown = logotypes
+  const shown = (await logotypesOf(page))
     .map((logotype) => inFrame(window, logotype, film.look))
     .filter((rows) => rows !== undefined);
   if (shown.length === 0) return;
@@ -127,9 +177,13 @@ async function expectNoCaptionCutsTheLogotype(page: Page, film: Film): Promise<v
  *
  * A rest is also where a film moves in on what the step is about. The film has shown the whole
  * screen while the step ran. It stays there for a second more, takes `moveTime` to move in, and
- * then rests for all of `pause`; the caption is held against the logotype again as it now stands.
+ * then rests for all of `pause`. A film that is close already stays where it is while that still
+ * shows what was named, moves straight to where it stands now when it does not, and moves out
+ * when there is nothing left to show. After a move the caption is held against the logotype
+ * again, as the last line: `closeUpOn` chooses no place where the two meet. The `last` rest of a
+ * test is on what the film shows already: a film ends where its last step left it.
  */
-async function rest(page: Page, pause: number): Promise<void> {
+async function rest(page: Page, pause: number, last = false): Promise<void> {
   const film = await films.get(page);
   if (!film || page.isClosed()) return;
   await expectNoCaptionCutsTheLogotype(page, film);
@@ -142,15 +196,27 @@ async function rest(page: Page, pause: number): Promise<void> {
     return current(film.taken.at(-1));
   };
 
+  // A film that never catches up may have been handed pictures it left out: it says so.
+  const caughtUp = async () => {
+    try {
+      await expect.poll(filmIsCurrent, 'The video shows the page as it is now').toBe(true);
+    } catch (behind) {
+      if (!film.leftOut) throw behind;
+      const said = `The video does not show the page as it is now. ${film.leftOut}`;
+      throw new Error(said, { cause: behind });
+    }
+  };
+
   let waitedFrom: number;
   do {
-    await expect.poll(filmIsCurrent, 'The video shows the page as it is now').toBe(true);
-    const [before, look] = [rested.get(film), await lookFor(page, film)];
+    await caughtUp();
+    const before = rested.get(film);
+    const look = last ? film.look : await lookFor(page, film);
     // Rested on already: the same picture under the same caption, as close as the film is.
     const same = before?.said === film.said && film.showing && before.picture.equals(film.showing);
     if (same && film.looksAt(look)) return;
     if (!film.looksAt(look)) {
-      await page.waitForTimeout(whereTime);
+      if (film.looksAt(whole)) await page.waitForTimeout(whereTime);
       film.lookAt(look);
       await page.waitForTimeout(moveTime);
       await expectNoCaptionCutsTheLogotype(page, film);
@@ -166,20 +232,21 @@ async function rest(page: Page, pause: number): Promise<void> {
  *
  * A test may take in a recording what it may take in a fast run, whatever timeout it has and
  * wherever that was set. So the time a rest takes, the catch-up with it, is added to the test's
- * timeout: the pause before the rest begins, so that the test cannot run out of time while it
- * rests, and what the rest took beyond the pause when it is over. A fixture that has a timeout of
- * its own rests with `rest`, on that: Playwright sets the timeout of whatever is running.
+ * timeout: the pause and the way into a close-up before the rest begins, so that the test cannot
+ * run out of time while it rests, and in their place what the rest took when it is over. A fixture
+ * that has a timeout of its own rests with `rest`, on that: Playwright sets the timeout of
+ * whatever is running.
  */
 async function restInTest(page: Page, pause: number): Promise<void> {
   if (!films.has(page)) return;
   const running = base.info();
   if (running.timeout === 0) return rest(page, pause); // no timeout to add to
-  const from = Date.now();
-  running.setTimeout(running.timeout + pause);
+  const [from, most] = [Date.now(), whereTime + moveTime + pause];
+  running.setTimeout(running.timeout + most);
   try {
     await rest(page, pause);
   } finally {
-    running.setTimeout(running.timeout - pause + (Date.now() - from));
+    running.setTimeout(running.timeout - most + (Date.now() - from));
   }
 }
 
@@ -241,8 +308,9 @@ export async function captionWhile<Result>(
  * Gives a `test` its captions and its pace. In a recording each `test.step` makes its name the
  * caption of every page of the test when it starts, with the whole screen under it and nothing
  * named yet for a close-up, and when it is done rests on what it led to, for two seconds or as
- * long as its name takes to read. In a fast run a step is a step. A `test`
- * made from this one with `extend` has the same captions and pace: there is no other way to get one.
+ * long as its name takes to read. What it named ends with it: a step it lies in has what that step
+ * named again. In a fast run a step is a step. A `test` made from this one with `extend` has the
+ * same captions and pace: there is no other way to get one.
  */
 function captioned<Test extends Pick<typeof base, 'step' | 'extend'>>(test: Test): Test {
   const { step, extend } = test;
@@ -254,15 +322,20 @@ function captioned<Test extends Pick<typeof base, 'step' | 'extend'>>(test: Test
     step(
       title,
       async (info) => {
-        about = [];
+        const around = about;
+        about = { step: title, things: [] };
         for (const filming of films.values()) {
           const film = await filming;
           film.say(title);
           film.lookAt();
         }
-        const result = await body(info);
-        for (const page of films.keys()) await restInTest(page, readingTime(title, 2000));
-        return result;
+        try {
+          const result = await body(info);
+          for (const page of films.keys()) await restInTest(page, readingTime(title, 2000));
+          return result;
+        } finally {
+          about = around;
+        }
       },
       options,
     );
@@ -294,7 +367,7 @@ export const test = captioned(
     context: [
       async ({ context }, use, testInfo) => {
         films = new Map();
-        about = [];
+        about = { step: testInfo.title, things: [] };
         if (isRecorded(testInfo)) {
           context.on('page', (page) => {
             films.set(page, Film.start(page, testInfo.outputPath(`film-${films.size}`)));
@@ -303,7 +376,7 @@ export const test = captioned(
         await use(context);
         // The last rest and the cutting are on this fixture's time, not on the test's.
         if (testInfo.status === 'passed') {
-          for (const page of films.keys()) await rest(page, holdTime);
+          for (const page of films.keys()) await rest(page, holdTime, true);
         }
         const card = {
           story: basename(testInfo.file, '.spec.ts').toUpperCase(),
