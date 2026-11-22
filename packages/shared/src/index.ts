@@ -9,6 +9,7 @@ export {
   refusalOf,
   type ChapterContents,
   type ChapterRefusal,
+  type ChapterRefused,
   type NewChapter,
 } from './chapter';
 export { doorCodeSymbols, isDoorCode } from './door-code';

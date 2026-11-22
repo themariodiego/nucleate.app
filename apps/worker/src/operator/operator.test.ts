@@ -1,4 +1,4 @@
-import { meSchema, sessionSchema } from '@nucleate/shared';
+import { chapterRefusalSchema, meSchema, sessionSchema } from '@nucleate/shared';
 import { listDurableObjectIds, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -134,7 +134,8 @@ it('says why it starts no chapter, and leaves nothing half-made', async () => {
     [{ ...delta, lead: 'Alpha.Lead@nucleate.test' }, 400, 'demo'],
   ] as const) {
     const answer = await start(asked);
-    expect([answer.status, await answer.json()], refused).toEqual([status, { refused }]);
+    const said = chapterRefusalSchema.parse(await answer.json());
+    expect([answer.status, said], refused).toEqual([status, { refused }]);
   }
   expect((await start('gamma')).status).toBe(400);
   // Only the short name that was taken got as far as a store: the others were refused before one was named.
@@ -182,6 +183,24 @@ it('makes the lead a member when they open the invitation, once, and nobody else
     { email: gamma.lead },
   ]);
   expect([await rows('invitations'), (await open()).status]).toEqual([[], 404]);
+});
+
+it('reaches the invited chapter’s store and no other, and finishes an opening that stopped half-way', async () => {
+  const open = await invited();
+  const [chapter] = await rows('chapters');
+  const reached = vi.spyOn(env.CHAPTER, 'getByName');
+  // A first try that got as far as the store: the person is in the directory and has joined, and
+  // the invitation is not spent. Each step can be made again, so the link still works.
+  await env.DIRECTORY.exec(`INSERT INTO users VALUES ('user-lead', '${gamma.lead}', 0)`);
+  const store = env.CHAPTER.get(env.CHAPTER.idFromName(String(chapter?.id)));
+  expect(await store.join({ userId: 'user-lead', email: gamma.lead }, new Date())).toBe(true);
+
+  const { status, headers } = await open();
+
+  expect([status, reached.mock.calls]).toEqual([204, [[chapter?.id]]]);
+  expect(await rows('memberships')).toMatchObject([{ user_id: 'user-lead' }]);
+  expect(await statuses(['/api/c/gamma/me'], headers)).toEqual([200]);
+  expect([await rows('invitations'), await store.listMembers()]).toMatchObject([[], [{}]]);
 });
 
 it('opens an invitation for fourteen days, and once when two open it at once', async () => {

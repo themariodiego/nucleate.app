@@ -2,6 +2,7 @@ import {
   newChapterSchema,
   refusalOf,
   type ChapterRefusal,
+  type ChapterRefused,
   type NewChapter,
 } from '@nucleate/shared';
 import { eq } from 'drizzle-orm';
@@ -79,7 +80,7 @@ export const operator = new Hono<{ Bindings: Env }>()
   .post('/chapters', async (c) => {
     const asked = newChapterSchema.safeParse(await c.req.json().catch(() => undefined));
     const refuse = (refused: ChapterRefusal | undefined, status: 400 | 409 = 400) =>
-      refused ? c.json({ refused }, status) : c.body(null, status);
+      refused ? c.json<ChapterRefused>({ refused }, status) : c.body(null, status);
     if (!asked.success) return refuse(refusalOf(asked.error));
     // The switch is the build's: where the demo routes are left out, so are the demo data's names.
     if (__LOCAL_OR_PREVIEW__ && ofTheDemo(asked.data)) return refuse('demo');

@@ -51,6 +51,7 @@ export const refusalOf = (error: z.ZodError): ChapterRefusal | undefined =>
 
 /** How the route that starts a chapter answers one it does not start. */
 export const chapterRefusalSchema = z.object({ refused: z.enum(chapterRefusals) });
+export type ChapterRefused = z.infer<typeof chapterRefusalSchema>;
 
 const titled = z.object({ title: z.string() });
 
