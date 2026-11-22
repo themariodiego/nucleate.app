@@ -4,6 +4,9 @@ import { parseArgs } from 'node:util';
 import { appForTheMoment } from './lib/dev-server.mjs';
 import { readSettings } from './lib/local-settings.mjs';
 
+// The refusals are listed here and not read from the shared schema (`chapterRefusals` in
+// packages/shared/src/chapter.ts): Node reads a TypeScript file only when its imports name their
+// extensions, and that file takes zod from `./zod`. A refusal this list lacks is said as a status.
 /** Why the app starts no chapter, for each refusal its route gives. @type {Record<string, (slug: string) => string>} */
 const refusals = {
   name: () => 'A chapter’s name is 1 to 60 characters.',

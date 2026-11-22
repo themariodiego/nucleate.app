@@ -124,7 +124,7 @@ test('AC3: the person who ran the command cannot open the chapter’s content af
     expect(output).not.toMatch(/sign-in|[0-9a-f]{32}/);
     return link;
   });
-  await test.step('Neither token of the machine opens a route: 401', async () => {
+  await test.step('Neither token opens a route of the chapter: 401', async () => {
     // The person who ran the command holds two: the operator's, and the seed token of the demo data.
     const [operators, seeds] = [
       await asked(bearer(OPERATOR_TOKEN)),
@@ -134,7 +134,7 @@ test('AC3: the person who ran the command cannot open the chapter’s content af
     const lines = routes.map(
       ([method, path], at) => `${operators[at]}  ${seeds[at]}  ${method} ${path}`,
     );
-    await show(page, 'Operator’s token, seed token', lines.join('\n'));
+    await show(page, `/api/c/${gamma.slug}: operator’s token, seed token`, lines.join('\n'));
     // Nor does the seed token read the chapter's people: that route knows Alpha's and Beta's only.
     const roster = `/api/demo/chapters/${gamma.slug}/roster`;
     expect((await page.request.get(roster, { headers: bearer(SEED_TOKEN) })).status()).toBe(404);
