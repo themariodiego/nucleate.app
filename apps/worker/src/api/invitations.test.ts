@@ -267,6 +267,30 @@ it('cancels an invitation: its link opens nothing, it is listed no more, and the
   expect((await asta.invite(['cancelled@nucleate.test'])).status).toBe(201);
 });
 
+it('opens nothing with the link of an invitation the store has cancelled, also when the directory still holds it and the address is invited again', async () => {
+  const asta = await signedIn('alpha.lead');
+  const address = 'stale@nucleate.test';
+  const linkTo = async () =>
+    tokenOf((await rows(`outbox WHERE "to" = '${address}' ORDER BY rowid DESC`))[0]);
+  await asta.invite([address, 'lead']);
+  const [first, [cancelled]] = [await linkTo(), (await asta.pending()) as { id: string }[]];
+  // Cancelled in the store alone, as when the directory's delete then fails: its row stays.
+  const store = env.CHAPTER.get(env.CHAPTER.idFromName('demo-alpha'));
+  expect(await store.cancelInvitations('demo-alpha.lead', [cancelled?.id ?? ''])).toHaveLength(1);
+  await asta.invite([address, 'member']);
+  expect(await rows(`invitations WHERE email = '${address}'`)).toHaveLength(2);
+
+  expect((await open(first)).status).toBe(404);
+  expect(await rows(`memberships JOIN users ON id = user_id WHERE email = '${address}'`)).toEqual(
+    [],
+  );
+  // The link sent after it opens, and as the role it was sent with. (Nobody is signed in by it:
+  // the first link made the address known to the directory, which Epic 12 tidies up.)
+  expect((await open(await linkTo())).status).toBe(200);
+  const [person] = await rows(`memberships JOIN users ON id = user_id WHERE email = '${address}'`);
+  expect(await store.memberOf(String(person?.user_id))).toMatchObject({ role: 'member' });
+});
+
 it('answers a cancelled, an expired, a spent and a never-made invitation alike, and names no chapter', async () => {
   const asta = await signedIn('alpha.lead');
   const [cancelled, expired, spent] = ['cancelled', 'expired', 'spent'].map(
