@@ -20,7 +20,7 @@ What waits for you is the line in bold under its epic. Change the board with `no
 | Key | Story | Status | Evidence |
 | --- | --- | --- | --- |
 | NA-19 | 2.1 Sign in with an email link | In Acceptance | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-19/) |
-| NA-20 | 2.2 Start a chapter workspace | In Review |  |
+| NA-20 | 2.2 Start a chapter workspace | In Progress |  |
 | NA-21 | 2.3 Invite members | New |  |
 | NA-22 | 2.4 Set up my profile | New |  |
 | NA-23 | 2.5 Find people in my chapter | New |  |

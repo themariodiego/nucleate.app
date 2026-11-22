@@ -88,6 +88,12 @@ These wait for the product owner. Each is asked in the conversation, as options 
 **Options:** A the operator is whoever holds the operator's token, a secret of the machine: one route, which takes the token from a command and from no page, starts a chapter that did not exist, and reads none / B operators are users of the directory who sign in, with a screen to start a chapter.
 **Meanwhile:** A, because the story says "with one command". The route is `POST /api/operator/chapters`, in the local app only; `docs/ARCHITECTURE.md`, section 4, says what it runs as and what it can reach. B would be a table, a check and a screen on top, and the route's own rules would stay.
 
+### Q52 · NA-20, an invitation to somebody who already has an account · 2026-11-22
+**Question:** Opening an invitation signs its opener in. For an email that already has an account, in another chapter, that makes the invitation's link a way into all of that person's chapters for the 14 days it lasts, where a sign-in link lasts 15 minutes. What should an invitation to a known email do?
+**Why it matters:** An invitation sits in a mailbox for days. Whoever reads that mailbox in those days, or is forwarded the email, gets into everything its owner belongs to, not only the chapter that invited them. Today only the person who runs the app can cause it, with `pnpm chapter:create`; from story 2.3 any lead can, by inviting an address.
+**Options:** A an invitation to a known email, when opened, adds the membership and then asks for the usual sign-in by link; only an invitation to a new email signs its opener in, into the one chapter that invited them / B as built: any invitation signs its opener in for all their chapters, and the 14 days are accepted and written into the threat table / C invitations to known emails last a day.
+**Meanwhile:** as built (B) in story 2.2, where the only inviter is the operator on a developer's machine. Story 2.3 builds A unless you answer otherwise, because it is the smaller promise to break.
+
 ## Answered
 
 ### A1 · Phase 0 · 2026-11-19
