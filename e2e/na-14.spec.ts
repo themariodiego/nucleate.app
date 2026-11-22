@@ -104,7 +104,9 @@ async function expectRingOn(control: Locator) {
 
 /** Every control of the screen that can be used now, in the order of the page. A toast is not part of the screen. */
 const controls = (page: Page) =>
-  page.locator('main').locator('button:not([disabled]), input:not([disabled]), a[href]');
+  page
+    .locator('main')
+    .locator('button:not([disabled]), input:not([disabled]), select:not([disabled]), a[href]');
 
 /** The toast on screen, if there is one. */
 const liveToast = (page: Page) => page.getByRole('status');

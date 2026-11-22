@@ -28,9 +28,10 @@ function Start() {
     return <CouldNotLoad retry={session.retry} />;
   }
   // Signed out, the sign-in screen. While the answer is on its way, and on the way to the chapter,
-  // it waits: the logo and an empty card. A signed-in person who is in no chapter would get the
-  // sign-in screen too: nobody can be that before invitations exist (Epic 2), and the story that
-  // makes it possible gives it a screen.
+  // it waits: the logo and an empty card. A signed-in person who is in no chapter gets the
+  // sign-in screen too. Only the local app can hold such a person today: somebody who joined a
+  // demo chapter by invitation, after a reset of the demo data. Their screen comes with the story
+  // in which a lead can remove a member (carried in docs/STATE.md).
   return <SignInScreen waiting={session.state === 'loading' || Boolean(chapters?.length)} />;
 }
 
