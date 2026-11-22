@@ -800,6 +800,17 @@ test('A close-up has one size, holds all that a step named clear of the caption,
     [452, 300, 600, 340],
     [620, 380, 828, 420],
   ];
+  const apart: Edges[] = [
+    [100, 100, 200, 140],
+    [1100, 560, 1272, 620],
+  ];
+  const buttons: Edges[] = [
+    [100, 32, 400, 84],
+    [420, 32, 720, 84],
+    [740, 32, 1040, 84],
+  ];
+  const high: Edges = [526, 32, 754, 64];
+  const aside: Edges = [8, 200, 236, 232];
   interface Given {
     strip?: typeof one;
     logotypes?: Edges[];
@@ -821,7 +832,11 @@ test('A close-up has one size, holds all that a step named clear of the caption,
     ['a thing 200 pixels high under one line of caption', [[452, 300, 828, 500]], 480],
     ['the same thing under two lines', [[452, 300, 828, 500]], 'large', { strip: two }],
     ['a card', [[420, 190, 860, 420]], 'large'],
-    ['two things far apart', [corner, [1100, 650, 1272, 712]], 'large'],
+    ['two things far apart', apart, 'large'],
+    // What gets no close-up and lies under its caption on the whole screen is shown nowhere.
+    ['three buttons under their caption, too large for a close-up', buttons, 'covered'],
+    ['a logotype named under its caption', [high], 'covered', { logotypes: [high] }],
+    ['a logotype named at the edge of the window', [aside], 'cramped', { logotypes: [aside] }],
     ['a thing scrolled out of the window', [[452, 900, 828, 952]], 'unseen'],
     ['nothing', [], 'unseen'],
     ['a row of a phone-sized window', [[0, 400, 390, 452]], 416, { onPhone: true }],
@@ -948,7 +963,11 @@ test('A recording shows the whole screen and then moves in on what a step names,
       // two seconds on each of three steps, a second on the whole screen and 0.4 on the way in.
       expect(tests.flatMap((run) => noted(run, 'no close-up'))).toEqual([]);
       expect(Number(noted(tests[0], 'time added')[0])).toBeGreaterThanOrEqual(7400);
-      return tests.map(({ attachments }) => attachments.find(({ name }) => name === 'video')?.path);
+      // Read as MP4, the copy a phone plays. It is the same every time it is cut from the same
+      // pictures; the WebM is made in real time, and worse the busier the machine is.
+      return tests.map(({ attachments }) =>
+        attachments.find(({ name }) => name === 'video')?.path?.replace(/\.webm$/, '.mp4'),
+      );
     });
   const [video, logotypeVideo] = videos;
   if (!video || !logotypeVideo) throw new Error('The recording saved no two videos.');
@@ -1082,8 +1101,10 @@ const blocks = `<style>
 <div id="faint" style="left: 300px; top: 500px; opacity: 0"></div>
 <section style="left: 800px; top: 300px; width: 220px; height: 60px; overflow: auto">
   <div id="inner" style="top: 400px"></div>
+  <div id="fixed" style="position: fixed; left: 40px; top: 200px"></div>
 </section>
-<div id="large" style="left: 700px; top: 420px; width: 500px; height: 280px"></div>`;
+<div id="large" style="left: 700px; top: 420px; width: 500px; height: 280px"></div>
+<div role="img" aria-label="Nucleate" style="left: 4px; top: 600px; width: 120px; height: 32px"></div>`;
 const onBlocks = 'Steps that name what a film can show close up, and what it cannot';
 test(onBlocks, inner, async ({ page }, testInfo) => {
   await page.setContent(blocks);
@@ -1125,6 +1146,11 @@ test(onBlocks, inner, async ({ page }, testInfo) => {
     // A second rest in the step: the run is told once.
     await captionBriefly(page, 'Still too large.');
   });
+  // Fixed in the window, so the box it is written in does not cut it, though it scrolls.
+  await test.step('A fixed block in the box', () =>
+    expect(closeUp(page.locator('#fixed'))).toBeVisible());
+  await test.step('The logotype at the edge', () =>
+    expect(closeUp(page.getByRole('img', { name: 'Nucleate' }))).toBeVisible());
   await test.step('The block at the top', async () => {
     await expect(closeUp(page.locator('#top'))).toBeVisible();
     await captionBriefly(page, 'Captioned below.', 'bottom');
@@ -1142,18 +1168,30 @@ test(underItsCaption, inner, async ({ page }) => {
   await test.step('The block at the top', () =>
     expect(closeUp(page.locator('#top'))).toBeVisible());
 });
+// After a close-up the film moves out, and the whole screen meets a caption for the first time:
+// two lines, which cut the sign-in screen's logotype. The recording must stop there.
+const cutAfterAMove = 'A caption of two lines, said when the film has moved out of a close-up';
+test(cutAfterAMove, inner, async ({ page }) => {
+  await page.goto('/');
+  const button = page.getByRole('button', { name: 'Email me a sign-in link' });
+  await test.step('Close on the button', () => expect(closeUp(button)).toBeEnabled());
+  await caption(page, twoLines);
+  await test.step('The whole screen', () => expect(button).toBeEnabled());
+});
 
 test('A film moves in from the whole screen in a second and 0.4, follows what moved out of its close-up, and stays whole and says so when a step names what no close-up can show', async ({
   page,
 }, testInfo) => {
   await openEvidencePage(page, 'What a close-up can show, and what it cannot');
-  const which = ['e2e/na-15.spec.ts', '--grep', `${onBlocks}|${underItsCaption}`];
+  const titles = [onBlocks, underItsCaption, cutAfterAMove];
+  const which = ['e2e/na-15.spec.ts', '--grep', titles.join('|')];
   const tests = await runTests(page, 'e2e:evidence', testInfo.outputPath('blocks'), which, 1);
   expect(tests.map(({ title, status }) => ({ title, status }))).toEqual([
     { title: onBlocks, status: 'passed' },
     { title: underItsCaption, status: 'failed' },
+    { title: cutAfterAMove, status: 'failed' },
   ]);
-  const [filmed, stopped] = tests;
+  const [filmed, stopped, cut] = tests;
   const noted = (as: string) =>
     (filmed?.annotations ?? []).filter(({ type }) => type === as).map((note) => note.description);
 
@@ -1165,6 +1203,8 @@ test('A film moves in from the whole screen in a second and 0.4, follows what mo
         '400 1200', // moved far: the film goes after it
         '400 1200', // after the step: the film leaves, since what a step named ends with it
         '2000 2000 2000 2000 1200', // hidden, see-through, scrolled away, gone, too large: no close-up, no extra time
+        '1000 400 2000', // fixed in the window, written in a box that scrolls: a close-up
+        '2000', // the logotype, 4 pixels from the window's edge: no room for its clear height
         '1000 400 1200', // at the top, captioned along the bottom: a close-up
         '2000 1000 400 2000', // the step inside names nothing; the step around it has its close-up
       ].join(' '),
@@ -1184,6 +1224,7 @@ test('A film moves in from the whole screen in a second and 0.4, follows what mo
       `“A block scrolled away” stayed on the whole screen: ${unseen}`,
       `“A block that is gone” stayed on the whole screen: ${unseen}`,
       '“A block too large” stayed on the whole screen: what it named, with its room and clear of the caption, is too large for a close-up.',
+      "“The logotype at the edge” stayed on the whole screen: the logotype it named has no room in a close-up for its own height clear on every side, to the caption and to the edges of the frame; where the caption is in its way, say it along the other edge, with caption(page, words, 'bottom').",
     ]);
     await show(page, 'On the test, and in the run’s output', noted('no close-up').join('\n'));
   });
@@ -1197,6 +1238,14 @@ test('A film moves in from the whole screen in a second and 0.4, follows what mo
         'further from that edge, or, where the caption takes more than one line, say it in fewer words.',
     );
     await show(page, `“${underItsCaption}” failed with`, said.split('\n', 1)[0] ?? '');
+  });
+
+  await test.step('Two lines of caption over the whole screen, straight after a close-up, stop the recording at the logotype they cut', async () => {
+    const said = stripVTControlCharacters(cut?.error?.message ?? '');
+    const cuts =
+      'The caption cuts the Nucleate logotype: its strip takes rows 0 to 121 of the frame.';
+    expect(said).toContain(cuts);
+    await show(page, `“${cutAfterAMove}” failed with`, said.split('\n', 1)[0] ?? '');
   });
 });
 

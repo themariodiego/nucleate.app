@@ -74,10 +74,12 @@ const room = 16;
 
 /**
  * Why a step that named something gets no close-up: nothing it named is to be seen in the window;
- * what it named is too large; it stands at the edge of the frame where the caption lies, so that
- * no close-up shows it clear of the caption; or every close-up would show a part of a logotype.
+ * what it named is too large; every close-up would show a part of a logotype; a logotype it named
+ * has no room for its clear height, `cramped`. And `covered`: it lies under the caption and nothing
+ * shows it clear of that, neither a close-up, because it stands at the frame's edge on the
+ * caption's side, nor the whole screen, where it stays when there is no close-up for another reason.
  */
-export type Refusal = 'unseen' | 'large' | 'covered' | 'logotype';
+export type Refusal = 'unseen' | 'large' | 'covered' | 'logotype' | 'cramped';
 
 /**
  * The close-up on some parts of a window: the part of the frame that the film draws as large as
@@ -111,7 +113,11 @@ export function closeUpOn(
   const [left, right] = [edge('left', 'min'), edge('right', 'max')];
   const [top, bottom] = [edge('top', 'min'), edge('bottom', 'max')];
   const rooms = 2 * room * fitOf(window);
-  if (right - left + rooms > width || bottom - top + rooms > height - above - below) return 'large';
+  // With no close-up the film stays whole, and there the strip lies over what it lies over.
+  const hidden = seen.some((part) => part.top < strip.bottom && part.bottom > strip.top);
+  const stays = (why: Refusal) => (hidden ? 'covered' : why);
+  if (right - left + rooms > width || bottom - top + rooms > height - above - below)
+    return stays('large');
   // Where the left and the top of the close-up may be, to hold the parts inside the frame.
   const lefts = [Math.max(0, right - width), Math.min(frame.width - width, left)] as const;
   const tops = [
@@ -160,7 +166,17 @@ export function closeUpOn(
     .flatMap((x) => down.map((y) => ({ x, y })))
     .filter(({ x, y }) => allowed(x, y))
     .sort((one, other) => far(one) - far(other));
-  if (!place) return 'logotype';
+  // A logotype that a part lies on is one the step named.
+  const named = marks.some((mark) =>
+    seen.some(
+      (part) =>
+        mark.left < part.right &&
+        mark.right > part.left &&
+        mark.top < part.bottom &&
+        mark.bottom > part.top,
+    ),
+  );
+  if (!place) return stays(named ? 'cramped' : 'logotype');
   return { left: place.x, top: place.y, right: place.x + width, bottom: place.y + height };
 }
 

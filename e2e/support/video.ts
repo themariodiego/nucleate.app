@@ -138,12 +138,18 @@ export async function captionLettersOf(
 }
 
 /**
- * The one large black thing in a frame, `at` seconds in, that is not a caption strip: a primary
+ * The tallest black thing in a frame, `at` seconds in, that is not a caption strip: a primary
  * button of the app. Where it starts and ends across the frame, how many rows it takes, and how
  * many of those have its white letters in them: a line of them from the top of an `l` to the foot
- * of a `g`. A strip reaches the left edge of the frame, and black letters or a logotype are black
- * for a few pixels at a time, so neither is counted. `ink` is the first row from the top, no strip's,
- * that has anything black in it at all: a logotype, a line of text.
+ * of a `g`. `ink` is the first row from the top, no strip's, that has anything black in it at
+ * all: a logotype, a line of text.
+ *
+ * A row is the thing's from the start of its first run of 40 black pixels and more to the end of
+ * its last. Letters and a logotype have no such run. A strip reaches the left edge of the frame.
+ * The run is not taken from the row's first black pixel: where the dark stage beside a narrow
+ * window meets the light window, the coding of a film leaves single darker pixels, other ones
+ * each time it is cut. And the thing is the tallest stack of such rows, so that the line under a
+ * link, which has a run too, is not counted as one more row of the button.
  */
 export async function blackBlockOf(file: string, at: number) {
   const { width, height } = await probe(file);
@@ -155,23 +161,31 @@ export async function blackBlockOf(file: string, at: number) {
     ],
     { encoding: 'buffer', maxBuffer: 16 * 1024 * 1024 },
   );
-  const block = { left: width, right: 0, height: 0, letters: 0, ink: height };
+  const none = { left: width, right: 0, height: 0, letters: 0 };
+  let [ink, tallest, stack] = [height, none, none];
   for (let row = 0; row < height; row += 1) {
     const pixels = stdout.subarray(row * width, (row + 1) * width);
-    const [first, last] = [
-      pixels.findIndex((grey) => grey < 24),
-      pixels.findLastIndex((grey) => grey < 24),
-    ];
-    const black = pixels.filter((grey) => grey < 24).length;
-    if (first > 0 && black > 2) block.ink = Math.min(block.ink, row);
-    // Black from its first black pixel on for 40 pixels and more, as no letter or logotype is.
-    if (first <= 0 || pixels.subarray(first, first + 40).some((grey) => grey >= 24)) continue;
-    block.left = Math.min(block.left, first);
-    block.right = Math.max(block.right, last);
-    block.height += 1;
-    if (pixels.subarray(first, last).some((grey) => grey > 128)) block.letters += 1;
+    const first = pixels.findIndex((grey) => grey < 24);
+    if (first > 0 && pixels.filter((grey) => grey < 24).length > 2) ink = Math.min(ink, row);
+    let [from, to, run] = [-1, -1, 0];
+    for (let x = Math.max(0, first); x <= width; x += 1) {
+      if ((pixels[x] ?? 255) < 24) run += 1;
+      else if (run >= 40) [from, to, run] = [from < 0 ? x - run : from, x - 1, 0];
+      else run = 0;
+    }
+    if (first <= 0 || from < 0) {
+      stack = none;
+      continue;
+    }
+    stack = {
+      left: Math.min(stack.left, from),
+      right: Math.max(stack.right, to),
+      height: stack.height + 1,
+      letters: stack.letters + (pixels.subarray(from, to).some((grey) => grey > 128) ? 1 : 0),
+    };
+    if (stack.height > tallest.height) tallest = stack;
   }
-  return { ...block, width: block.right - block.left + 1 };
+  return { ...tallest, ink, width: tallest.right - tallest.left + 1 };
 }
 
 /**

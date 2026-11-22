@@ -58,7 +58,7 @@ export function closeUp(thing: Locator): Locator {
 
 /**
  * Where each thing a locator finds shows itself, as the browser measures it in the window: its
- * box, less what a scroller it lies in cuts off. Nothing for a thing that is not drawn, hidden or
+ * box, less what a scroller it lies in cuts off, which is nothing of a thing fixed in the window. Nothing for a thing that is not drawn, hidden or
  * see-through.
  */
 const boxesOf = (things: Locator) =>
@@ -69,7 +69,11 @@ const boxesOf = (things: Locator) =>
       )
       .map((element) => {
         let { left, top, right, bottom } = element.getBoundingClientRect();
+        // A thing fixed in the window is cut by no scroller it is written in: the climb ends there.
+        let inside = element;
         for (let around = element.parentElement; around; around = around.parentElement) {
+          if (getComputedStyle(inside).position === 'fixed') break;
+          inside = around;
           if (getComputedStyle(around).overflow === 'visible') continue;
           const cut = around.getBoundingClientRect();
           [left, top] = [Math.max(left, cut.left), Math.max(top, cut.top)];
@@ -88,6 +92,10 @@ const noCloseUp = {
   unseen: 'nothing it named is to be seen in the window',
   large: 'what it named, with its room and clear of the caption, is too large for a close-up',
   logotype: 'every close-up on what it named would show a part of the logotype',
+  cramped:
+    'the logotype it named has no room in a close-up for its own height clear on every side, to ' +
+    'the caption and to the edges of the frame; where the caption is in its way, say it along ' +
+    'the other edge, with caption(page, words, EDGE)',
 };
 
 /**
@@ -95,9 +103,10 @@ const noCloseUp = {
  * step has named, as that stands now, or the whole frame. A step that named something and gets no
  * close-up is not failed for it. The run says which step and why, on the test and in its output,
  * once, so that its builder names less or makes two steps of it. One thing does fail the test: a
- * named thing that no close-up can show clear of the caption, because it stands at the edge of
- * the window where the caption lies. On the whole screen it was under the caption too, so the
- * film could not show what the step is about at all.
+ * named thing that lies under the caption and that nothing shows clear of it. No close-up can,
+ * because it stands at the edge of the window where the caption lies; or there is no close-up for
+ * another reason and it lies under the caption on the whole screen. Either way the film cannot
+ * show what the step is about at all.
  */
 async function lookFor(page: Page, film: Film): Promise<Box> {
   const window = page.viewportSize();
@@ -111,16 +120,18 @@ async function lookFor(page: Page, film: Film): Promise<Box> {
     from: film.look,
   });
   if (typeof look !== 'string') return look;
+  const other = strip.top > 0 ? 'top' : 'bottom';
   if (look === 'covered') {
     throw new Error(
       `What “${about.step}” named stands at the edge of the window where its caption lies, and no ` +
         'close-up shows it clear of the caption. Say the caption along the other edge as the ' +
-        `step's last act, with caption(page, words, '${strip.top > 0 ? 'top' : 'bottom'}'), or ` +
+        `step's last act, with caption(page, words, '${other}'), or ` +
         'name something that stands further from that edge, or, where the caption takes more ' +
         'than one line, say it in fewer words.',
     );
   }
-  const why = `“${about.step}” stayed on the whole screen: ${noCloseUp[look]}.`;
+  const reason = noCloseUp[look].replace('EDGE', `'${other}'`);
+  const why = `“${about.step}” stayed on the whole screen: ${reason}.`;
   if (about.told !== why) {
     about.told = why;
     base.info().annotations.push({ type: 'no close-up', description: why });
