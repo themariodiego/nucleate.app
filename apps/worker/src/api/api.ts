@@ -6,6 +6,7 @@ import { signIn } from '../auth/sign-in';
 import { chapterStore } from '../chapter/chapter-store';
 import { consent } from '../connector/consent';
 import { chaptersOf, type OwnChapter } from '../directory/memberships';
+import { invitations } from './invitations';
 
 /** What a route under `/api/c/:chapter` is handed: who is signed in, and the chapter, confirmed as theirs. */
 export interface InChapter {
@@ -40,7 +41,8 @@ const chapter = new Hono<InChapter>()
     const contents = await chapterStore(c.env, c.var.chapter.id).contentsFor(c.var.userId);
     return contents ? c.json<ChapterContents>(contents) : c.notFound();
   })
-  .route('/connector', consent);
+  .route('/connector', consent)
+  .route('/invitations', invitations);
 
 /** What a browser asks the app. Mounted at `/api`. */
 export const api = new Hono<{ Bindings: Env }>()

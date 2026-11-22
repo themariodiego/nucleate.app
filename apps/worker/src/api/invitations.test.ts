@@ -1,0 +1,302 @@
+import { inviteRefusedSchema, pendingInvitationsSchema } from '@nucleate/shared';
+import { env } from 'cloudflare:workers';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { clock } from '../clock';
+import worker from '../index';
+
+const origin = 'https://nucleate.test';
+const seed = { Authorization: `Bearer ${env.SEED_TOKEN}` };
+const operator = { Authorization: `Bearer ${env.OPERATOR_TOKEN}` };
+const day = 24 * 60 * 60_000;
+type Asked = Omit<RequestInit, 'headers'> & { headers?: Record<string, string> };
+
+/** Asks as a page of the app does. */
+const ask = (path: string, { headers, ...init }: Asked = {}, where: Env = env) =>
+  worker.fetch(
+    new Request(origin + path, { ...init, headers: { Origin: origin, ...headers } }),
+    where,
+  );
+const rows = async (table: string) =>
+  (await env.DIRECTORY.prepare(`SELECT * FROM ${table}`).all()).results;
+const cookieOf = (answer: Response) => (answer.headers.get('Set-Cookie') ?? '').split(';')[0] ?? '';
+const tokenOf = (email?: Record<string, unknown>) => String(email?.link).split('#')[1] ?? '';
+const open = (token: string) =>
+  ask('/api/sign-in', { method: 'POST', body: JSON.stringify({ token }) });
+
+/** A demo person's browser, and what it asks of a chapter's invitations. */
+async function signedIn(person: string, chapter = person.split('.')[0]) {
+  const door = await ask(`/api/demo/session/${person}`, { method: 'POST' });
+  const headers = { Cookie: cookieOf(door) };
+  return inChapter(headers, chapter);
+}
+function inChapter(headers: Record<string, string>, chapter = 'alpha', where?: Env) {
+  const at = `/api/c/${chapter}/invitations`;
+  const people = (...invited: [string, string?][]) =>
+    JSON.stringify({ people: invited.map(([email, role = 'member']) => ({ email, role })) });
+  return {
+    pending: async () => {
+      const answer = await ask(at, { headers }, where);
+      return answer.ok
+        ? pendingInvitationsSchema.parse(await answer.json()).invitations
+        : answer.status;
+    },
+    invite: (...invited: [string, string?][]) =>
+      ask(at, { method: 'POST', headers, body: people(...invited) }, where),
+    resend: (id: string) => ask(`${at}/${id}/resend`, { method: 'POST', headers }, where),
+    cancel: (id: string) => ask(`${at}/${id}`, { method: 'DELETE', headers }, where),
+  };
+}
+type Asker = ReturnType<typeof inChapter>;
+/** What each of the four routes answers, in the order: see, invite, send again, cancel. */
+const statuses = async ({ pending, invite, resend, cancel }: Asker, id = 'no-such-invitation') => {
+  const seen = await pending();
+  return [
+    typeof seen === 'number' ? seen : 200,
+    (await invite(['friend@nucleate.test'])).status,
+    (await resend(id)).status,
+    (await cancel(id)).status,
+  ];
+};
+const written = async () => [(await rows('invitations')).length, (await rows('outbox')).length];
+
+beforeEach(async () => {
+  await env.DIRECTORY.exec('DELETE FROM sessions; DELETE FROM outbox');
+  expect((await ask('/api/demo/reset', { method: 'POST', headers: seed })).status).toBe(204);
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+it('invites a list for a lead, each with a role: a hash and the store’s id in the directory, a link in the outbox, and all of them pending', async () => {
+  vi.spyOn(clock, 'now').mockReturnValue(new Date('2026-11-22T12:00:00Z'));
+  const asta = await signedIn('alpha.lead');
+
+  const answer = await asta.invite(
+    [' Nora@Nucleate.test ', 'lead'],
+    ['mads@nucleate.test', 'coordinator'],
+  );
+
+  expect(answer.status).toBe(201);
+  const pending = pendingInvitationsSchema.parse(await answer.json()).invitations;
+  expect(pending).toEqual([
+    {
+      id: expect.any(String) as string,
+      email: 'mads@nucleate.test',
+      role: 'coordinator',
+      daysLeft: 14,
+    },
+    { id: expect.any(String) as string, email: 'nora@nucleate.test', role: 'lead', daysLeft: 14 },
+  ]);
+  expect(await asta.pending()).toEqual(pending);
+  const [invitations, emails] = [
+    await rows('invitations ORDER BY email'),
+    await rows('outbox ORDER BY "to"'),
+  ];
+  expect(invitations).toMatchObject(
+    pending.map(({ id, email }) => ({
+      invitation_id: id,
+      email,
+      chapter_id: 'demo-alpha',
+      expires_at: Date.parse('2026-12-06T12:00:00Z'),
+    })),
+  );
+  expect(emails.map((email) => email.to)).toEqual(pending.map(({ email }) => email));
+  for (const email of emails) {
+    expect(email.link).toMatch(/^https:\/\/nucleate\.test\/sign-in#[0-9a-f]{64}$/);
+    expect(JSON.stringify(invitations)).not.toContain(tokenOf(email));
+  }
+  // Each opens as the role it was invited to.
+  const nora = { Cookie: cookieOf(await open(tokenOf(emails[1]))) };
+  expect(await (await ask('/api/c/alpha/me', { headers: nora })).json()).toMatchObject({
+    member: { role: 'lead' },
+  });
+});
+
+it('answers nobody but a lead of the chapter, at any of the four routes, and in the local app alone', async () => {
+  const asta = await signedIn('alpha.lead');
+  await asta.invite(['nora@nucleate.test']);
+  const [nora] = (await asta.pending()) as { id: string }[];
+  const before = await written();
+  const reached = vi.spyOn(env.CHAPTER, 'getByName');
+
+  // Signed out, and signed in as a lead of another chapter: no store is reached, and to Beta's
+  // lead Alpha is a chapter that does not exist. Nor does Beta's own address reach Alpha's invitation.
+  expect(await statuses(inChapter({}), nora?.id)).toEqual([401, 401, 401, 401]);
+  const bodil = await signedIn('beta.lead', 'alpha');
+  expect(await statuses(bodil, nora?.id)).toEqual([404, 404, 404, 404]);
+  expect(await statuses(await signedIn('beta.lead', 'nowhere'))).toEqual([404, 404, 404, 404]);
+  expect(reached).not.toHaveBeenCalled();
+  expect(await statuses(await signedIn('beta.lead'), nora?.id)).toEqual([200, 201, 404, 404]);
+  expect(reached.mock.calls.flat()).not.toContain('demo-alpha');
+
+  // A member and a coordinator of the chapter are refused by the chapter itself.
+  for (const person of ['alpha.member1', 'alpha.coordinator']) {
+    expect(await statuses(await signedIn(person), nora?.id), person).toEqual([403, 403, 403, 403]);
+  }
+  // Where no email can be sent the routes do not answer, a lead's session or not (question Q49).
+  const door = await ask('/api/demo/session/alpha.lead', { method: 'POST' });
+  for (const ENVIRONMENT of ['preview', 'production', undefined]) {
+    const elsewhere = inChapter({ Cookie: cookieOf(door) }, 'alpha', {
+      ...env,
+      ENVIRONMENT,
+    } as Env);
+    expect(await statuses(elsewhere, nora?.id), String(ENVIRONMENT)).toEqual([404, 404, 404, 404]);
+  }
+  // Nothing of Alpha's changed: Beta's lead invited one person into Beta, and that is all.
+  expect(await written()).toEqual(before.map((count) => count + 1));
+  expect(await asta.pending()).toMatchObject([{ id: nora?.id, daysLeft: 14 }]);
+});
+
+it('invites nobody when one address of a list cannot be invited, and says which and why', async () => {
+  const asta = await signedIn('alpha.lead');
+  await asta.invite(['nora@nucleate.test']);
+  const before = await written();
+
+  const refused = await asta.invite(
+    ['new@nucleate.test'],
+    ['Alpha.Member1@nucleate.test'],
+    [' nora@nucleate.test', 'lead'],
+  );
+  expect([refused.status, inviteRefusedSchema.parse(await refused.json())]).toEqual([
+    409,
+    {
+      refused: [
+        { email: 'alpha.member1@nucleate.test', reason: 'member' },
+        { email: 'nora@nucleate.test', reason: 'invited' },
+      ],
+    },
+  ]);
+  // What is no list of one to fifty addresses, each once, is not looked at further.
+  const fiftyOne = Array.from({ length: 51 }, (_, at): [string] => [`person${at}@nucleate.test`]);
+  for (const people of [
+    [],
+    fiftyOne,
+    [['nobody']],
+    [['twice@nucleate.test'], ['Twice@nucleate.test']],
+  ]) {
+    expect((await asta.invite(...(people as [string][]))).status, JSON.stringify(people)).toBe(400);
+  }
+  expect((await asta.invite(['new@nucleate.test', 'owner'])).status).toBe(400);
+  expect(await written()).toEqual(before);
+});
+
+it('says nothing of an address beyond the chapter, and keeps the demo people out of a chapter that is not the demo data’s', async () => {
+  const asta = await signedIn('alpha.lead');
+  // Somebody with an account in another chapter is invited like a stranger, word for word.
+  const [known, stranger] = [
+    await asta.invite(['beta.member1@nucleate.test']),
+    await asta.invite(['stranger@nucleate.test']),
+  ];
+  expect([known.status, [...known.headers]]).toEqual([201, [...stranger.headers]]);
+
+  // Gamma is a chapter somebody started. The demo door would open into it with a demo person in it.
+  const gamma = {
+    name: 'Gamma',
+    slug: `gamma-${crypto.randomUUID().slice(0, 8)}`,
+    lead: 'gamma.lead@nucleate.test',
+  };
+  await env.DIRECTORY.exec(`DELETE FROM invitations; DELETE FROM outbox`);
+  await worker.fetch(
+    new Request(`${origin}/api/operator/chapters`, {
+      method: 'POST',
+      headers: operator,
+      body: JSON.stringify(gamma),
+    }),
+    env,
+  );
+  const lead = inChapter(
+    { Cookie: cookieOf(await open(tokenOf((await rows('outbox'))[0]))) },
+    gamma.slug,
+  );
+  const refused = await lead.invite(['friend@nucleate.test'], ['Beta.Member1@nucleate.test']);
+  expect([refused.status, await refused.json()]).toEqual([
+    409,
+    { refused: [{ email: 'beta.member1@nucleate.test', reason: 'address' }] },
+  ]);
+  expect(await lead.pending()).toEqual([]);
+});
+
+it('sends an invitation again as a new link for fourteen days from then, and the link before it opens nothing', async () => {
+  const sent = Date.parse('2026-11-22T12:00:00Z');
+  const now = vi.spyOn(clock, 'now').mockReturnValue(new Date(sent));
+  const asta = await signedIn('alpha.lead');
+  await asta.invite(['nora@nucleate.test', 'coordinator']);
+  const [nora] = (await asta.pending()) as { id: string }[];
+  const first = tokenOf((await rows('outbox'))[0]);
+
+  // Twenty days on it has expired, and sending it again brings it back.
+  now.mockReturnValue(new Date(sent + 20 * day));
+  expect(await asta.pending()).toMatchObject([{ daysLeft: 0 }]);
+  expect([
+    (await asta.resend(nora?.id ?? '')).status,
+    (await asta.resend('no-such')).status,
+  ]).toEqual([204, 404]);
+
+  expect(await asta.pending()).toEqual([{ ...nora, daysLeft: 14 }]);
+  expect(await rows('invitations')).toMatchObject([
+    { invitation_id: nora?.id, expires_at: sent + 34 * day },
+  ]);
+  const [, again] = await rows('outbox ORDER BY created_at');
+  expect([again?.to, tokenOf(again)]).toEqual([
+    'nora@nucleate.test',
+    expect.not.stringMatching(first),
+  ]);
+  expect([(await open(first)).status, (await open(tokenOf(again))).status]).toEqual([404, 204]);
+  expect(await asta.pending()).toEqual([]);
+});
+
+it('cancels an invitation: its link opens nothing, it is listed no more, and the address can be invited again', async () => {
+  const asta = await signedIn('alpha.lead');
+  await asta.invite(['cancelled@nucleate.test'], ['mads@nucleate.test']);
+  const pending = (await asta.pending()) as { id: string; email: string }[];
+  const [nora, mads] = pending;
+  const token = tokenOf((await rows(`outbox WHERE "to" = 'cancelled@nucleate.test'`))[0]);
+
+  expect((await asta.cancel(nora?.id ?? '')).status).toBe(204);
+
+  expect([(await asta.cancel(nora?.id ?? '')).status, (await open(token)).status]).toEqual([
+    404, 404,
+  ]);
+  expect(await asta.pending()).toMatchObject([{ id: mads?.id }]);
+  expect(await rows('invitations')).toMatchObject([{ invitation_id: mads?.id }]);
+  expect(await rows(`users WHERE email = 'cancelled@nucleate.test'`)).toEqual([]);
+  expect((await asta.invite(['cancelled@nucleate.test'])).status).toBe(201);
+});
+
+it('counts an invitation’s days by the server’s clock, to the millisecond its link stops at', async () => {
+  const sent = Date.parse('2026-11-22T12:00:00Z');
+  const now = vi.spyOn(clock, 'now').mockReturnValue(new Date(sent));
+  const asta = await signedIn('alpha.lead');
+  await asta.invite(['nora@nucleate.test']);
+  const token = tokenOf((await rows('outbox'))[0]);
+  const daysLeftAt = async (time: number) => {
+    now.mockReturnValue(new Date(time));
+    return ((await asta.pending()) as { daysLeft: number }[])[0]?.daysLeft;
+  };
+
+  expect(await daysLeftAt(sent + 1)).toBe(14);
+  expect(await daysLeftAt(sent + day)).toBe(13);
+  expect(await daysLeftAt(sent + 14 * day - 1)).toBe(1);
+  // On the fourteenth day's last millisecond the list says expired and the link says no; a moment before, yes.
+  expect(await daysLeftAt(sent + 14 * day)).toBe(0);
+  expect((await open(token)).status).toBe(404);
+  now.mockReturnValue(new Date(sent + 14 * day - 1));
+  expect((await open(token)).status).toBe(204);
+});
+
+it('invites an address once when two leads ask at once, and leaves nothing behind when the emails cannot be written', async () => {
+  const asta = await signedIn('alpha.lead');
+  const both = await Promise.all([
+    asta.invite(['nora@nucleate.test']),
+    asta.invite(['nora@nucleate.test']),
+  ]);
+  expect(both.map(({ status }) => status).sort()).toEqual([201, 409]);
+  expect(await written()).toEqual([1, 1]);
+
+  // The store is written first. When the directory then fails, the store takes its rows back.
+  vi.spyOn(env.DIRECTORY, 'batch').mockRejectedValueOnce(new Error('The directory is away.'));
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  expect((await asta.invite(['mads@nucleate.test'])).status).toBe(500);
+  expect(await asta.pending()).toMatchObject([{ email: 'nora@nucleate.test' }]);
+  expect((await asta.invite(['mads@nucleate.test'])).status).toBe(201);
+});
