@@ -22,21 +22,28 @@ async function newestLinkTo(page: Page, email: string) {
   return outboxSchema.parse(await outbox.json())[0]?.link ?? '';
 }
 
+/** Leaves the app's screens first: a screen that finds itself signed out goes to the way in. */
+async function signOutHere(page: Page) {
+  await page.goto('about:blank');
+  await page.context().clearCookies();
+}
+
 /** Opens the newest link in somebody's email, in a browser where nobody is signed in. */
 async function openTheirLink(page: Page, email: string) {
-  await page.context().clearCookies();
+  await signOutHere(page);
   await page.goto(await newestLinkTo(page, email));
 }
 
 /** Signs somebody who has joined in again, by a sign-in link, as they would. */
 async function signInAgain(page: Page, email: string) {
-  await page.context().clearCookies();
+  await signOutHere(page);
   const asked = await page.request.post('/api/sign-in/links', {
     headers: ownPage(),
     data: { email },
   });
   expect(asked.status()).toBe(204);
   await page.goto(await newestLinkTo(page, email));
+  await expect(page).toHaveURL(/\/home$/);
 }
 
 /** Starts a chapter and opens its lead's invitation: she arrives at the chapter, with no name yet. */
@@ -115,10 +122,23 @@ test('AC1: on my first sign-in I am asked for my name, and can add the rest', as
     await expect(closeUp(page.getByText('Enter your name.'))).toBeVisible();
     await expect(field(page, 'Name')).toBeFocused();
   });
+  await test.step('She leaves for another page of Gamma: her name is asked there too', async () => {
+    await page.goto(`/${gamma.slug}/invitations`);
+    await expect(
+      closeUp(page.getByRole('heading', { level: 1, name: 'Welcome to Gamma' })),
+    ).toBeVisible();
+    await expect(page.getByLabel('Email addresses')).toHaveCount(0);
+    await page.goto(`/${gamma.slug}/home`);
+  });
   await test.step('A file that is not a photo is refused, and says why', async () => {
     const notes = { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('notes') };
     await photoInput.setInputFiles(notes);
     await expect(closeUp(page.getByText(/^This file is not a photo\./))).toBeVisible();
+  });
+  await test.step('A file over 10 MB is not even read', async () => {
+    const huge = Buffer.alloc(10_000_001);
+    await photoInput.setInputFiles({ name: 'huge.png', mimeType: 'image/png', buffer: huge });
+    await expect(closeUp(page.getByText(/^This photo is larger than 10 MB\./))).toBeVisible();
   });
   await test.step('She adds a photo: it shows at once, in black and white', async () => {
     await photoInput.setInputFiles({
@@ -187,6 +207,13 @@ test('AC2: I can change these later and choose my time zone', async ({ page }) =
     );
     await expect(field(page, 'Time zone')).toHaveValue('Asia/Tokyo');
   });
+  await test.step('Twenty-one skills are too many: the field says so', async () => {
+    const many = Array.from({ length: 21 }, (_, at) => `Skill ${at + 1}`).join(', ');
+    await field(page, 'Skills you have').fill(many);
+    await save(page).click();
+    await expect(closeUp(page.getByText('List at most 20, each up to 40 letters.'))).toBeVisible();
+    await expect(field(page, 'Skills you have')).toBeFocused();
+  });
   await test.step('Two quick presses on Save save once', async () => {
     let puts = 0;
     page.on('request', (request) => {
@@ -205,6 +232,16 @@ test('AC2: I can change these later and choose my time zone', async ({ page }) =
     await save(page).click();
     await expect(closeUp(page.getByText('Not saved. Try again.'))).toBeVisible();
     await expect(field(page, 'What you study or work on')).toHaveValue('Molecular biology');
+  });
+  await test.step('A photo the server does not take: the one before it comes back', async () => {
+    await page.route(`**/api/c/${gamma.slug}/me/photo`, (route) => route.fulfill({ status: 500 }));
+    await page.getByLabel('Add a photo').setInputFiles({
+      name: 'shapes.png',
+      mimeType: 'image/png',
+      buffer: await shapes(page),
+    });
+    await expect(closeUp(page.getByText('Photo not changed. Try again.'))).toBeVisible();
+    await expect(photoOf(page, 'Your photo')).toHaveCount(0);
   });
   await test.step('A save whose answer is lost says it may not be saved', async () => {
     await page.unroute(`**/api/c/${gamma.slug}/me`);
@@ -245,6 +282,7 @@ test('AC3: other members see my name, photo, line and skills, and my email if I 
     });
   await test.step('Mads, a member of Gamma, opens her page: no email on it', async () => {
     await openTheirLink(page, mads);
+    await expect(page.getByRole('heading', { name: 'Welcome to Gamma' })).toBeVisible();
     await named(page, gamma, profileOf('Mads Example'));
     await page.goto(herPage);
     const card = page.getByRole('main');
@@ -269,6 +307,12 @@ test('AC3: other members see my name, photo, line and skills, and my email if I 
     await signInAgain(page, mads);
     await page.goto(herPage);
     await expect(closeUp(page.getByRole('main').getByText(gamma.lead))).toBeVisible();
+  });
+  await test.step('An address in Gamma where nobody is: the same card as for a stranger', async () => {
+    await page.goto(`/${gamma.slug}/people/${crypto.randomUUID()}`);
+    await expect(
+      closeUp(page.getByRole('heading', { name: 'There is no chapter here for you' })),
+    ).toBeVisible();
   });
   await test.step('A lead of Beta at the same address finds nobody', async () => {
     await as('beta.lead');

@@ -1,6 +1,7 @@
-import { can, type Me } from '@nucleate/shared';
+import { can, type Me, type OwnProfile } from '@nucleate/shared';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { api, useAnswer } from './api';
+import { FirstSignIn } from './profile/profile-screens';
 import { text } from './text';
 import { Button } from './ui/button';
 import { Centred } from './ui/centred';
@@ -72,7 +73,8 @@ export function CouldNotLoad({ retry }: { retry: () => void }) {
   );
 }
 
-function SignOut() {
+/** Signs the person out, and takes them to the way in. */
+export function SignOut() {
   const [leaving, setLeaving] = useState(false);
   const showToast = useToast();
   const signOut = () => {
@@ -96,10 +98,35 @@ function SignOut() {
 }
 
 /**
+ * What a screen of a chapter says when there is nothing there for this person: a chapter they are
+ * not in, or a thing in their own chapter that is not there for them. One card for every case, so
+ * that nothing tells them which it was.
+ */
+export function NothingHere() {
+  const toStart = () => {
+    location.assign('/');
+  };
+  return (
+    <Centred>
+      <Notice
+        title={text.home.noChapterHere}
+        action={<Button onClick={toStart}>{text.home.toYourChapter}</Button>}
+      >
+        <p className="text-body-sm text-ink-soft">{text.home.checkAddress}</p>
+      </Notice>
+    </Centred>
+  );
+}
+
+/**
  * A screen of one chapter, for one of its members. It asks who the person is there, and holds
  * every state before the answer: `waiting` while it is on its way, the way to sign in for nobody,
  * and plain words for a chapter that is not there for this person. Everything such a screen shows
  * comes from that one chapter's store.
+ *
+ * A member who has not said their name in this chapter is asked it first, whichever of its screens
+ * they open: until then the screen would name them by their address. Once it is saved, the screen
+ * they came for; `named` says so, for a screen that then puts the keyboard on its title.
  */
 export function ChapterScreen({
   chapter,
@@ -108,9 +135,10 @@ export function ChapterScreen({
 }: {
   chapter: string;
   waiting: ReactNode;
-  children: (me: Me) => ReactNode;
+  children: (me: Me, named: boolean) => ReactNode;
 }) {
   const me = useAnswer(() => api.me(chapter));
+  const [saved, setSaved] = useState<OwnProfile>();
   const signedOut = me.state === 'refused' && me.refusal === 'signed-out';
   useEffect(() => {
     if (signedOut) location.replace('/');
@@ -118,27 +146,15 @@ export function ChapterScreen({
 
   if (me.state === 'loading' || signedOut) return waiting;
   if (me.state === 'refused' && me.refusal === 'failed') return <CouldNotLoad retry={me.retry} />;
-  if (me.state === 'refused') {
-    const toStart = () => {
-      location.assign('/');
-    };
-    return (
-      <Centred>
-        <Notice
-          title={text.home.noChapterHere}
-          action={<Button onClick={toStart}>{text.home.toYourChapter}</Button>}
-        >
-          <p className="text-body-sm text-ink-soft">{text.home.checkAddress}</p>
-        </Notice>
-      </Centred>
-    );
-  }
-  return children(me.data);
+  if (me.state === 'refused') return <NothingHere />;
+  const member = saved ?? me.data.member;
+  if (!member.name) return <FirstSignIn me={me.data} onSaved={setSaved} />;
+  return children({ ...me.data, member }, saved !== undefined);
 }
 
-// Room for two buttons, whoever is signed in: a lead has a second one, and the card of a member,
+// Room for three buttons, whoever is signed in: a lead has a third one, and the card of a member,
 // or of somebody whose answer is still on its way, is as tall as a lead's.
-const twoActions = 'grid grid-rows-2 gap-12';
+const actions = 'grid grid-rows-3 gap-12';
 
 /**
  * A chapter's home. For now it says who is signed in and in which chapter, leads a lead to the
@@ -153,7 +169,7 @@ export function HomeScreen({ chapter }: { chapter: string }) {
         <Notice
           title={<Bar>{text.home.title}</Bar>}
           action={
-            <div className={twoActions}>
+            <div className={actions}>
               <div className="h-control rounded-control bg-line" />
             </div>
           }
@@ -168,37 +184,41 @@ export function HomeScreen({ chapter }: { chapter: string }) {
   );
   return (
     <ChapterScreen chapter={chapter} waiting={waiting}>
-      {({ member, chapter: { name } }) => (
-        <Centred>
-          <Notice
-            title={text.home.title}
-            action={
-              <div className={twoActions}>
-                {/* Left out for whoever would be refused: the one permissions function says who.
-                    And where no invitation can be sent, which the page it leads to would only say. */}
-                {__SIGN_IN_LINKS__ && can(member, 'invite') && (
-                  <Button
-                    variant="secondary"
-                    onClick={() => {
-                      location.assign(`/${chapter}/invitations`);
-                    }}
-                  >
-                    {text.home.invite}
+      {({ member, chapter: { slug, name } }, named) => {
+        const go = (screen: string) => () => {
+          location.assign(`/${slug}/${screen}`);
+        };
+        return (
+          <Centred>
+            <Notice
+              title={text.home.title}
+              takesKeyboard={named}
+              action={
+                <div className={actions}>
+                  {/* Left out for whoever would be refused: the one permissions function says who.
+                      And where no invitation can be sent, which the page it leads to would only say. */}
+                  {__SIGN_IN_LINKS__ && can(member, 'invite') && (
+                    <Button variant="secondary" onClick={go('invitations')}>
+                      {text.home.invite}
+                    </Button>
+                  )}
+                  <Button variant="secondary" onClick={go('profile')}>
+                    {text.home.profile}
                   </Button>
-                )}
-                <SignOut />
-              </div>
-            }
-          >
-            {/* Two lines are kept for the sentence, which is how many most names give it on any
-                screen. A name can be an address of any length, and breaks inside the card. */}
-            <p className="min-h-two-lines text-body break-words">
-              {text.home.signedInAs(member.name, text.role[member.role], name)}
-            </p>
-            <p className="text-body-sm text-ink-soft">{text.home.toCome}</p>
-          </Notice>
-        </Centred>
-      )}
+                  <SignOut />
+                </div>
+              }
+            >
+              {/* Two lines are kept for the sentence, which is how many most names give it on any
+                  screen. A name of any length breaks inside the card. */}
+              <p className="min-h-two-lines text-body break-words">
+                {text.home.signedInAs(member.name, text.role[member.role], name)}
+              </p>
+              <p className="text-body-sm text-ink-soft">{text.home.toCome}</p>
+            </Notice>
+          </Centred>
+        );
+      }}
     </ChapterScreen>
   );
 }

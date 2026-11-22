@@ -116,6 +116,57 @@ export const text = {
     noChapterHere: 'There is no chapter here for you',
     checkAddress: 'Check the address, or go to the chapter you belong to.',
     toYourChapter: 'Go to your chapter',
+    profile: 'Your profile',
+  },
+  // A member's profile in one chapter: the step before Home on their first sign-in there, and
+  // their profile page afterwards. The two share a form.
+  profile: {
+    welcome: (chapter: string) => `Welcome to ${chapter}`,
+    whoYouAre: (chapter: string) =>
+      `Tell the members of ${chapter} who you are. Only your name is needed now; the rest can wait.`,
+    title: 'Your profile',
+    whatFor: (chapter: string) => `What the members of ${chapter} see of you, and your settings.`,
+    photo: 'Your photo',
+    addPhoto: 'Add a photo',
+    changePhoto: 'Change photo',
+    removePhoto: 'Remove photo',
+    photoHint: 'Shown in black and white, to the members of your chapter.',
+    notAPhoto: 'This file is not a photo. Choose a JPEG, PNG or WebP image.',
+    tooLarge: (megabytes: number) =>
+      `This photo is larger than ${megabytes} MB. Choose a smaller one.`,
+    name: 'Name',
+    noName: 'Enter your name.',
+    line: 'A line about you',
+    lineHint: 'Such as what brought you to Nucleate.',
+    work: 'What you study or work on',
+    skills: 'Skills you have',
+    wants: 'Skills you want to build',
+    skillsHint: 'Separate them with commas.',
+    tooManySkills: (most: number, longest: number) =>
+      `List at most ${most}, each up to ${longest} letters.`,
+    timeZone: 'Time zone',
+    timeZoneHint: 'Dates and times are shown in it.',
+    emailSeenBy: 'Who sees your email',
+    emailHint: (email: string) => `Your email is ${email}.`,
+    onlyYou: 'Only you',
+    members: (chapter: string) => `The members of ${chapter}`,
+    saveFirst: 'Save and continue',
+    save: 'Save changes',
+    asOthersSee: 'See your profile as others do',
+    // Toasts: one line, about thirty letters on the narrowest phone.
+    saved: 'Profile saved.',
+    notSaved: 'Not saved. Try again.',
+    // No answer came: the server may have saved it. What was typed stays where it is.
+    noAnswer: 'No answer. Save again.',
+    photoNotSaved: 'Photo not changed. Try again.',
+  },
+  // A member as the other members of their chapter see them.
+  person: {
+    photo: (name: string) => `Photo of ${name}`,
+    work: 'Studies or works on',
+    skills: 'Skills',
+    wants: 'Wants to build',
+    email: 'Email',
   },
   // A role as it stands in a sentence about one person, and as a word of its own.
   role: { lead: 'a lead', coordinator: 'a coordinator', member: 'a member' },

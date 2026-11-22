@@ -178,7 +178,8 @@ export function ConsentScreen() {
       <div className="grid gap-24">
         <div className="grid gap-8">
           <h1 className="text-title sm:text-title-lg">{text.connector.title}</h1>
-          <p className="min-h-two-lines text-body">
+          {/* A name, or an address before there is one, of any length breaks inside the card. */}
+          <p className="min-h-two-lines text-body break-words">
             {text.home.signedInAs(member.name, text.role[member.role], chapter.name)}
           </p>
         </div>

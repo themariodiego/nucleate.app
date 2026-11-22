@@ -8,28 +8,12 @@ import { Card } from '../ui/card';
 import { Centred } from '../ui/centred';
 import { EmptyState } from '../ui/empty-state';
 import { keyboardToNeighbourOf, oncePerGesture } from '../ui/keyboard';
-import { Logo } from '../ui/logo';
+import { Page } from '../ui/page';
 import { useToast } from '../ui/toast';
 import { InviteForm } from './invite-form';
 
 type Pending = PendingInvitations['invitations'];
 const words = text.invitations;
-
-/**
- * A screen that grows as it is used: the logo, and its cards under it from the top of the window,
- * in the column of a form. Nothing above a card moves when a list in it gets longer.
- */
-function Page({ busy = false, children }: { busy?: boolean; children: ReactNode }) {
-  return (
-    <main
-      aria-busy={busy || undefined}
-      className="flex min-h-dvh flex-col items-center gap-16 px-16 pb-96"
-    >
-      <Logo />
-      <div className="grid w-full max-w-form grid-cols-1 gap-16">{children}</div>
-    </main>
-  );
-}
 
 /** The screen's first card: its title, one line that `says` what it is for, and what follows them. */
 function TitleCard({ says, children }: { says: ReactNode; children?: ReactNode }) {
