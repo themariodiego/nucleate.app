@@ -87,7 +87,7 @@ function MoreButton({ icon, inside }: { icon: ReactNode; inside: readonly string
       type="button"
       aria-current={marked || undefined}
       onClick={show}
-      className={`${item} cursor-pointer`}
+      className={`${item} w-full cursor-pointer`}
     >
       <span className={pill}>{icon}</span>
       {text.shell.more}

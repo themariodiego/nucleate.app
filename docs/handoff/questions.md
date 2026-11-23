@@ -118,6 +118,12 @@ These wait for the product owner. Each is asked in the conversation, as options 
 **Options:** A only leads see that somebody is paused; to everybody else a paused member is not listed, or listed without a mark / B every member sees "Paused" on the person's row, as built in the story's first part.
 **Meanwhile:** B, as built, until the story returns after stories 2.7 and 2.6; the orchestrator recommends A, and the story's screens take whichever you answer. A is a filter in the store's projection for anybody who may not manage members, and a test.
 
+### Q57 · NA-25, the first step a place offers before it has content · 2026-11-23
+**Question:** Story 2.7 asks every place to say what will appear there and what I can do first. Board, Focus, Rank, Events, Playbooks and Growth come with Epics 3 to 9, so today none can do anything of its own. What should their first step be meanwhile?
+**Why it matters:** A button that leads to a place that does not exist yet would be a dead end, and words that tell a member to do what they cannot would be untrue. Every member sees these screens until each epic arrives.
+**Options:** A each place offers a part of the member's profile that serves it, in its own words: Home "Fill in your profile", Board "Add your skills", Focus "Set your time zone", Rank "Add a photo", Events "Say what you study", Playbooks and Growth "Add skills to build", each leading to Your profile / B each place says what will appear and offers no button until its epic, against the criterion's "what I can do first" / C a lead's places offer "Invite people", a member's their profile.
+**Meanwhile:** A, by the builder: every step is real today, and each epic replaces its place's step with its own (Board's becomes "Claim a task", and so on). The words are in `apps/web/src/text.ts`, under `places`; changing them is a line each.
+
 ## Answered
 
 ### A1 · Phase 0 · 2026-11-19
