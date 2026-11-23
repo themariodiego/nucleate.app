@@ -316,12 +316,25 @@ test('The demo inbox on a phone and a desktop: it waits without moving, says whe
     await expect(again).not.toHaveAttribute('aria-busy');
     const waiting = await inboxTitle(page).boundingBox();
     answer.arrives?.();
-    await expect(closeUp(page.getByText(/^No emails yet\./))).toBeVisible();
+    // An invitation's email leaves the list after fifteen minutes: the empty list says how it comes back.
+    await expect(
+      closeUp(
+        page.getByText(
+          'No emails in the last 15 minutes. Ask for a sign-in link or send an invitation. “Send again” on Invitations lists an older invitation anew.',
+        ),
+      ),
+    ).toBeVisible();
     await expect(heard(page)).toHaveText('No emails');
     await expect(page.getByRole('main')).not.toHaveAttribute('aria-busy');
     // The page starts at the top of the window: nothing above the list moved when it came.
     expect(await inboxTitle(page).boundingBox()).toEqual(waiting);
     await expect(page.getByText(/^No email leaves this preview\./)).toBeVisible();
+    // What a press on a link does, said before anybody presses one.
+    await expect(
+      page.getByText(
+        'Opening a link signs this browser in as that person, in place of whoever is signed in. A link works once.',
+      ),
+    ).toBeVisible();
     await expectNoAccessibilityViolations(page);
     await page.unroute(inbox);
   });
@@ -395,7 +408,7 @@ test('The demo inbox on a phone and a desktop: it waits without moving, says whe
       expect(target?.height, `at ${width}`).toBeGreaterThanOrEqual(44);
     }
   });
-  await test.step('By the keyboard: Check again and the way back, then each email’s link, named by whose it is', async () => {
+  await test.step('By the keyboard: Check again and the two ways back, then each email’s link, named by whose it is', async () => {
     await page.reload();
     await expect(emails(page).getByRole('listitem')).toHaveCount(2);
     const links = [
@@ -403,7 +416,12 @@ test('The demo inbox on a phone and a desktop: it waits without moving, says whe
       page.getByRole('link', { name: 'Open sign-in link to alpha.member2@nucleate.test' }),
     ];
     // What asks and leads away stands above the list, so it is reached first and never moves.
-    const stops = [again, page.getByRole('link', { name: 'Back to the demo people' }), ...links];
+    const stops = [
+      again,
+      page.getByRole('link', { name: 'Back to the demo people' }),
+      page.getByRole('link', { name: 'Back to sign-in' }),
+      ...links,
+    ];
     for (const stop of stops) {
       await page.keyboard.press('Tab');
       await expect(stop).toBeFocused();
