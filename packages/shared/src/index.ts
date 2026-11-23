@@ -29,6 +29,7 @@ export {
 } from './invitation';
 export {
   isFoundBy,
+  leavesNoLead,
   memberChangeRefusedSchema,
   memberChangeSchema,
   peopleSchema,

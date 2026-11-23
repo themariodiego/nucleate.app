@@ -16,6 +16,25 @@ export const memberChangeSchema = z.union([
 ]);
 export type MemberChange = z.infer<typeof memberChangeSchema>;
 
+type Standing = Pick<Person, 'id' | 'role' | 'status'>;
+const leading = ({ role, status }: Pick<Standing, 'role' | 'status'>) =>
+  role === 'lead' && status === 'active';
+
+/**
+ * Whether a change to one member would leave the chapter without a lead who can open it: they are
+ * its only active lead, and would no longer be one. The store refuses such a change, and a screen
+ * asks the same to offer none.
+ */
+export function leavesNoLead(
+  everybody: Standing[],
+  member: Standing,
+  change: MemberChange,
+): boolean {
+  const after = { ...member, ...change };
+  const others = everybody.filter((one) => one.id !== member.id && leading(one));
+  return leading(member) && !leading(after) && others.length === 0;
+}
+
 /** Why a lead's change was refused: it would leave the chapter without a lead who can open it. */
 export const memberChangeRefusedSchema = z.object({ refused: z.literal('lastLead') });
 

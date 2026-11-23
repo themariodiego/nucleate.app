@@ -1,5 +1,6 @@
 import {
   can,
+  leavesNoLead,
   type ChapterContents,
   type InviteRefused,
   type MemberChange,
@@ -14,7 +15,7 @@ import { and, desc, eq, inArray, ne } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/durable-sqlite';
 import { migrate } from 'drizzle-orm/durable-sqlite/migrator';
 import migrations from '../../migrations/chapter/migrations';
-import { changed, leavesNoLead, seen, seenColumns } from './members';
+import { changed, seen, seenColumns } from './members';
 import { invitations, members, onboardingSteps, photos, playbooks, tasks } from './schema';
 import { startingRows } from './starting-content';
 

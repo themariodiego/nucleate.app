@@ -41,15 +41,3 @@ export function changed(change: MemberChange, now: Date): Partial<Member> {
   const forgotten = { line: '', work: '', skills: [], wants: [], timeZone: null, showEmail: false };
   return { ...forgotten, status: 'removed', updatedAt: now };
 }
-
-/**
- * Whether a change to one member would leave the chapter without a lead who can open it: the
- * member is its only active lead, and would no longer be one.
- */
-export function leavesNoLead(everybody: Member[], member: Member, change: MemberChange): boolean {
-  const leading = (one: Pick<Member, 'role' | 'status'>) =>
-    one.role === 'lead' && one.status === 'active';
-  const leads = everybody.filter(leading);
-  const after = { ...member, ...('role' in change ? { role: change.role } : change) };
-  return leading(member) && !leading(after) && leads.length === 1;
-}
