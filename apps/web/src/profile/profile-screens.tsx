@@ -122,9 +122,9 @@ const personWaiting = (
 );
 
 /**
- * Nobody this person can see, at a member's page: words true in their own chapter and in another's
- * alike. Outside the chapter's shell, for somebody who is not a member there, with the way to their
- * own chapter; inside it, beside the rail.
+ * Nobody this person can see, at a member's page, the same card for every case. Outside the
+ * chapter's shell, for somebody who is not a member there, with the way to their own chapter; inside
+ * it, beside the rail, which is the way on there.
  */
 export const nobodyHere = (
   <NothingHere title={text.person.nobody} says={text.person.checkAddress} />
@@ -132,7 +132,7 @@ export const nobodyHere = (
 const nobodyInChapter = (
   <Card>
     <Notice title={text.person.nobody}>
-      <p className="text-body-sm text-ink-soft">{text.person.checkAddress}</p>
+      <p className="text-body-sm text-ink-soft">{text.person.checkAddressHere}</p>
     </Notice>
   </Card>
 );

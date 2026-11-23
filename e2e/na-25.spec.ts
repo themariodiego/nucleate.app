@@ -648,3 +648,23 @@ test('Opened low on a long page, the sheet leaves the page behind it where it wa
     expect(await page.evaluate(() => scrollY), `closed at ${window.width}`).toBe(low);
   }
 });
+
+// From the second review: nobody at a member's address, in one's own chapter and outside it.
+test('Nobody at a member’s address: beside the rail, words for where she is; elsewhere, the way to her chapter', async ({
+  page,
+  as,
+}) => {
+  await as('alpha.member1');
+  await page.goto(`/alpha/people/${crypto.randomUUID()}`);
+  await expect(title(page, 'There is nobody here')).toBeVisible();
+  await expect(rail(page)).toBeVisible();
+  await expect(
+    page.getByText('Nobody you can see has this address. Check it, or choose a place to go on.'),
+  ).toBeVisible();
+  await expect(page.getByText(/go to your chapter/i)).toHaveCount(0);
+  // Another chapter's member's address: no rail, and the way to her own chapter.
+  await page.goto(`/beta/people/${crypto.randomUUID()}`);
+  await expect(title(page, 'There is nobody here')).toBeVisible();
+  await expect(rail(page)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Go to your chapter' })).toBeVisible();
+});

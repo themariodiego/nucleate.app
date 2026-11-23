@@ -230,6 +230,8 @@ export const text = {
     // own chapter and in another's alike.
     nobody: 'There is nobody here',
     checkAddress: 'Nobody you can see has this address. Check it, or go to your chapter.',
+    // The same, in one's own chapter, beside the rail.
+    checkAddressHere: 'Nobody you can see has this address. Check it, or choose a place to go on.',
   },
   // A role as it stands in a sentence about one person, and as a word of its own.
   role: { lead: 'a lead', coordinator: 'a coordinator', member: 'a member' },
