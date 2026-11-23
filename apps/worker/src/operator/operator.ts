@@ -83,7 +83,8 @@ const fromNoPage = createMiddleware(async (c, next) => {
  * in.
  *
  * It answers in the local app only, where an invitation is a row of the outbox (question Q49).
- * There the outbox stands in for the lead's mailbox, and whoever is at the keyboard can read it:
+ * The preview has an outbox too, its demo inbox, but holds the demo chapters and no other. In the
+ * local app the outbox stands in for the lead's mailbox, and whoever is at the keyboard can read it:
  * that the person who ran the command never sees the invitation is true of a real email only
  * (question Q50).
  */

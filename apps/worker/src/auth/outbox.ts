@@ -4,7 +4,7 @@ import { servedIn } from '../environment';
 
 // Where an email is a row of the outbox and nothing is sent: the local app, whose tests read the
 // outbox, and the preview, whose outbox is the demo inbox behind the demo door's code (answer A20;
-// docs/ARCHITECTURE.md, section 7). A row is a link that works, so the three rules below stand
+// docs/ARCHITECTURE.md, section 6). A row is a link that works, so the three rules below stand
 // together, and every route that makes or opens a link takes them from here. Production is named
 // here once a provider sends, with a limiter and the email's words (Epic 12, question Q48).
 
