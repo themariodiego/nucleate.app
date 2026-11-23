@@ -171,8 +171,6 @@ function Invitations({ chapter }: { chapter: Me['chapter'] }) {
   return (
     <>
       <TitleCard says={words.whatFor(chapter.name)}>
-        {/* Where no email is sent, the demo inbox has it. Not in a production build. */}
-        {__LOCAL_OR_PREVIEW__ && <NoEmailHere of="invitation" />}
         {__LOCAL_OR_PREVIEW__ && closed > 0 && <ClosedHere times={closed} />}
         <InviteForm
           chapter={chapter.slug}
@@ -189,6 +187,10 @@ function Invitations({ chapter }: { chapter: Me['chapter'] }) {
           <h2 id={headingId} ref={heading} tabIndex={-1} className="text-title-sm">
             {words.pending}
           </h2>
+          {/* Where no email is sent, the demo inbox has it: said with the invitations that were
+              sent, where it is in view after a send, and not between the title and the form,
+              whose button it would push off a small phone. Not in a production build. */}
+          {__LOCAL_OR_PREVIEW__ && <NoEmailHere of="invitation" />}
           {list?.length === 0 && <EmptyState>{words.nobodyWaiting}</EmptyState>}
           {list && list.length > 0 && (
             <ul className="grid grid-cols-1 divide-y divide-line">

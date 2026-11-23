@@ -249,6 +249,38 @@ test('A lead on a device that has not typed the code: inviting and sending again
   });
 });
 
+test('Invitations on the smallest phone, 320 by 568: “Send invitations” stands above the bar as it opens, and the way to the demo inbox is in view after a send', async ({
+  page,
+}) => {
+  const gamma = await chapterWithItsLead(page);
+  const send = page.getByRole('button', { name: 'Send invitations' });
+  const toTheInbox = page.getByRole('link', { name: 'Open the demo inbox' });
+  await page.setViewportSize({ width: 320, height: 568 });
+
+  await test.step('The page opens: the form’s one button is whole, above the bar', async () => {
+    await page.goto(`/${gamma.slug}/invitations`);
+    await expect(send).toBeVisible();
+    const [button, bar] = [
+      await send.boundingBox(),
+      await page.getByRole('navigation', { name: 'Places' }).boundingBox(),
+    ];
+    // The demo's sentence stands with the pending invitations, not between the title and the form.
+    expect((button?.y ?? 0) + (button?.height ?? 0)).toBeLessThanOrEqual(bar?.y ?? 0);
+    expect(await misfits(page)).toEqual([]);
+  });
+  await test.step('She invites Carl: where his email is, and the way there, are in view', async () => {
+    await page.getByLabel('Email addresses').fill(gamma.person('carl'));
+    await page.getByLabel('Email addresses').press('Enter');
+    await send.click();
+    const pending = page.getByRole('region', { name: 'Pending invitations' });
+    await expect(pending.getByRole('listitem')).toContainText(gamma.person('carl'));
+    await expect(
+      closeUp(pending.getByText(/^This is a preview: no email is sent\./)),
+    ).toBeInViewport({ ratio: 1 });
+    await expect(toTheInbox).toBeInViewport({ ratio: 1 });
+  });
+});
+
 /** An email of the inbox as its route answers one, sent now. The tokens open nothing. */
 const anEmail = (to: string, kind: DemoInbox[number]['kind'], digit: string) => ({
   to,
