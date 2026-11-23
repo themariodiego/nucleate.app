@@ -123,3 +123,22 @@ Both must-fix of the second pass are fixed. Must-fix 4: the sheet's history step
 ## Verdict of the third look: sent back a second time, the last return the method allows
 
 To do for the builder, three items and nothing else: must-fix 6 and 7, each with its test; and the Escape step of "Opened low on a long page…" waiting for the step back before it measures and before the next `goto`. Carried: the Focus disc's keyboard ring, the cached position, the nits, and everything carried before; the check by hand in Chrome and Safari with the back-forward cache on, including the snapshot a phone shows during a swipe back.
+
+## Fourth look: the second return (`fb7af0e..0147449`, 176 added and 9 removed in code and tests)
+
+**Code review: approve,** no must-fix. Item 6: `html:has(dialog[open]) { overflow: hidden }` catches nothing it should not (the only `<dialog>` in the web app is the sheet, always opened with `showModal()`; the toast is a status region, the consent screen has no dialog), and keeps the scroll position, so Back and the cached position agree; the touch test first proves that the same drag scrolls the page with no sheet open; the wheel test checks the kept gutter itself, since the suite's Chromium draws no scrollbar. Item 7: under `short:` the rail adds up to about 536 pixels and fits 560 with nothing over anything; below that it scrolls and the foot comes last; from 664 nothing changed; the test tabs to Growth at 1280 by 600 and 1024 by 560 and reads the element at its centre. Item 8: the wait for the entry before the sheet removes the race with the next address. The touch test's film moved from the phone device to a phone-sized window with touch; no assertion depends on pixel density. No existing assertion is weaker.
+
+**Design review, last look: approve,** no must-fix and no should-fix. With the sheet open nothing moved the page behind it on Your profile, on Invitations (made long with twenty invitations) or on the components page, by drag, wheel or keys, at 320, 390 and 1440; each way of closing left it in place in five samples over 400 ms; nothing moved sideways at 1440; afterwards the page scrolled normally. At 1280 by 600 and 1024 by 560 the rail fits exactly, Growth is marked and visible on its own page, More is whole, and Tab passes every place with nothing covered or off screen, also at 540; at 1280 by 720 and 1440 by 900 it is exactly as it was. The short rail still reads as one calm column, the symbol keeping its clear space.
+
+### Carried from the fourth look
+
+- `apps/web/src/shell/navigation.tsx:46-47` — the short variant's tighter spacing is on the item the phone's bar shares with the rail, so on a phone window under 664 pixels high (320 by 568) the bar's items drop from about 69 to about 56 pixels, the icon touches its label and the Focus disc loses its gap; the targets stay above 44. `sm:short:`, or the variant on the rail's own classes. For the next story that touches the navigation.
+- `e2e/na-25.spec.ts:725-729` — after the `history.state` wait, wait for the router to restore the position before reading `scrollY`.
+- `html:has(dialog:modal)` would say what is meant; the rail at 664 to 668 pixels high scrolls by up to 5; on a system that draws scrollbars, the kept gutter is an undimmed strip while the sheet is open and moves the one-card screens of the way in about 8 pixels left of centre (`stable both-edges` would keep them centred); the components page's sheet moves its page 3 to 6 pixels at 320.
+- The check by hand on the preview, in Chrome and Safari with the back-forward cache on: Back after Sign out shows nothing of the chapter, also in the snapshot a phone shows during a swipe back; a drag behind the open sheet on a real iPhone and Android phone; nothing moving sideways when the sheet opens on a system that draws scrollbars.
+
+### The checks on `2a00ccb` (code head `0147449`), run by the orchestrator
+
+`pnpm typecheck` exit 0, `pnpm lint` exit 0, `pnpm test` 613 passed, `pnpm e2e` 135 passed in 9.0 minutes, `pnpm check` exit 0 (the shell 133.5 KB of 180 KB), and the story's spec once more alone, 21 passed.
+
+**Moved to In QA.**

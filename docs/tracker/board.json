@@ -2669,12 +2669,12 @@
       "story": "2.7",
       "title": "Move around the app",
       "parent": "NA-2",
-      "status": "In Review",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-27-move-around-the-app",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-23T11:30",
-      "updates": 13,
+      "updated": "2026-11-23T11:47",
+      "updates": 15,
       "comments": [
         {
           "at": "2026-11-23T06:28",
@@ -2753,6 +2753,18 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-23T11:47",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA."
+        },
+        {
+          "at": "2026-11-23T11:47",
+          "author": "Claude",
+          "role": "AI Review",
+          "body": "**Approved after two returns.** Code review in four looks and a design review in three; the last look of each found no must-fix. The five checks are green on `2a00ccb` (613 unit tests, 135 end-to-end, `pnpm check`) and the story's spec once more alone (21 passed). The whole review is `docs/reviews/na-25-review.md`.\n\nCarried, among others: the short variant's spacing reaching the phone's bar on windows under 664 high (the next story that touches the navigation); a check by hand on the preview in Chrome and Safari with the back-forward cache on, and a drag behind the open sheet on a real phone."
         }
       ]
     },
