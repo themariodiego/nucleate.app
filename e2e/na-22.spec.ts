@@ -440,7 +440,10 @@ test('AC3: other members see my name, photo, line and skills, and my email if I 
   await test.step('Her line and her skills', async () => {
     const card = page.getByRole('main');
     await expect(closeUp(card.getByText('Here to make events people remember.'))).toBeVisible();
-    await expect(closeUp(card.getByText('Events, Writing'))).toBeVisible();
+    // Her skills stand as tags, one each, since story 2.5.
+    for (const skill of ['Events', 'Writing']) {
+      await expect(closeUp(card.getByText(skill, { exact: true }))).toBeVisible();
+    }
   });
   // The end of her card, from her last skills down: where her email would stand.
   await test.step('No email at the end of her card', async () => {

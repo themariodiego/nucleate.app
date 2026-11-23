@@ -32,7 +32,7 @@ const and = new Intl.ListFormat('en', { type: 'conjunction' });
 
 /**
  * One person of the chapter: their photo, their name as the way to their page, their role (and,
- * to a lead, Paused), their teams, and their skills as tags. A lead has one thing beside the name,
+ * to a lead, Paused), their teams, and under them their skills as tags. A lead has one thing beside the name,
  * Change, so that a row keeps its shape on the narrowest phone; what can be changed is in a sheet.
  */
 function Row({
@@ -52,10 +52,10 @@ function Row({
   const { id, name, photo, role, status, skills } = person;
   const about = [text.roleName[role], status === 'paused' && words.paused, isMe && words.you];
   return (
-    <li className="flex items-start gap-12 py-16 first:pt-0 last:pb-0">
-      <Avatar size="small" name={name} src={photoAt(chapter.slug, photo)} alt="" />
-      <div className="grid min-w-0 flex-1 grid-cols-1 gap-8">
-        <div className="grid grid-cols-1 gap-4">
+    <li className="grid grid-cols-1 gap-8 py-16 first:pt-0 last:pb-0">
+      <div className="flex items-start gap-12">
+        <Avatar size="small" name={name} src={photoAt(chapter.slug, photo)} alt="" />
+        <div className="grid min-w-0 flex-1 grid-cols-1 gap-4">
           <Link
             to="/$chapter/people/$id"
             params={{ chapter: chapter.slug, id }}
@@ -69,26 +69,28 @@ function Row({
           </span>
           {onlyLead && <span className="text-body-sm">{words.onlyLead}</span>}
         </div>
-        {skills.length > 0 && (
-          <div className="flex flex-wrap gap-4">
-            {skills.map((skill) => (
-              <Tag key={skill}>{skill}</Tag>
-            ))}
+        {onChange && (
+          // Its own padding is the gap, and it reaches to the card's edge, as a team's Remove does.
+          <div className="-mt-8 -mr-16 shrink-0 max-sm:-mr-card *:focus-visible:-outline-offset-2">
+            <Button
+              variant="quiet"
+              dense
+              aria-label={words.changeNamed(name)}
+              aria-haspopup="dialog"
+              {...oncePerGesture(onChange)}
+            >
+              {words.change}
+            </Button>
           </div>
         )}
       </div>
-      {onChange && (
-        // Its own padding is the gap, and it reaches to the card's edge, as a team's Remove does.
-        <div className="-mt-8 -mr-16 shrink-0 max-sm:-mr-card *:focus-visible:-outline-offset-2">
-          <Button
-            variant="quiet"
-            dense
-            aria-label={words.changeNamed(name)}
-            aria-haspopup="dialog"
-            {...oncePerGesture(onChange)}
-          >
-            {words.change}
-          </Button>
+      {/* The row's whole width, under the name: on a phone the column beside the photo and
+          Change is too narrow for a tag. */}
+      {skills.length > 0 && (
+        <div className="flex flex-wrap gap-4">
+          {skills.map((skill) => (
+            <Tag key={skill}>{skill}</Tag>
+          ))}
         </div>
       )}
     </li>
