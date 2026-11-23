@@ -658,6 +658,19 @@ test('A removal that is refused gives the keyboard back to the row that returns'
   await expect(page.getByText('That did not work. Try again.')).toBeVisible();
   await expect(rowOf(page, 'Mira')).toBeVisible();
   await expect(changeMira).toBeFocused();
+
+  // Once, as the row returned: a search that hides her row and shows it again leaves the keyboard
+  // in the search, with every letter typed.
+  await search(page).focus();
+  // "sør" finds Søren alone; "sø" finds Mira Exampleson too.
+  await page.keyboard.type('sør');
+  await expect(rowOf(page, 'Mira')).toHaveCount(0);
+  await page.keyboard.press('Backspace');
+  await expect(rowOf(page, 'Mira')).toBeVisible();
+  await page.keyboard.type('ren');
+  await expect(search(page)).toBeFocused();
+  await expect(search(page)).toHaveValue('søren');
+  await expect(sheet(page)).toBeHidden();
 });
 
 test('A list asked for before a change and answered after it does not take the change back', async ({

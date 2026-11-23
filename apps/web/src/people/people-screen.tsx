@@ -7,7 +7,7 @@ import {
   type Team,
 } from '@nucleate/shared';
 import { Link } from '@tanstack/react-router';
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { photoAt } from '../api';
 import { Bar } from '../home-screen';
 import { KeepMe, useMe, useTitleTakesKeyboard } from '../shell/chapter';
@@ -42,6 +42,7 @@ function Row({
   onlyLead,
   onChange,
   takesKeyboard = false,
+  onTookKeyboard,
 }: {
   person: Person;
   teams: string[];
@@ -50,11 +51,15 @@ function Row({
   onChange: ((pressed: HTMLElement) => void) | undefined;
   /** The row came back after a refused removal, and its Change takes the keyboard again. */
   takesKeyboard?: boolean;
+  /** Said once the Change has taken it: it takes it once, as the row returns, and never again. */
+  onTookKeyboard?: () => void;
 }) {
   const changeButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (takesKeyboard) changeButton.current?.focus();
-  }, [takesKeyboard]);
+    if (!takesKeyboard) return;
+    changeButton.current?.focus();
+    onTookKeyboard?.();
+  }, [takesKeyboard, onTookKeyboard]);
   const { chapter } = useMe();
   const { id, name, photo, role, status, skills } = person;
   const about = [text.roleName[role], status === 'paused' && words.paused, isMe && words.you];
@@ -156,6 +161,9 @@ export function PeopleScreen() {
   const [confirmed, setConfirmed] = useState<MemberChange>();
   // The member whose removal was taken back, whose Change takes the keyboard as their row returns.
   const [returning, setReturning] = useState<string>();
+  const tookKeyboard = useCallback(() => {
+    setReturning(undefined);
+  }, []);
 
   // The member as the server last answered, never as a change under way shows them: a lead whom
   // another lead made a member a moment ago is no lead here any more, and the shell's one copy of
@@ -238,6 +246,7 @@ export function PeopleScreen() {
                   isMe={isMe}
                   onlyLead={onlyLead && lead}
                   takesKeyboard={returning === person.id}
+                  onTookKeyboard={tookKeyboard}
                   onChange={
                     lead && !onlyLead
                       ? (opener) => {
