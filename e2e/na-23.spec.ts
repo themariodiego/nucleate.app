@@ -280,6 +280,9 @@ test('AC2: as a lead I change a role, pause and remove, and each time I am asked
 
   await test.step('Resumed: a coordinator again, on Outreach again', async () => {
     await sheet(page).getByRole('button', { name: 'Resume', exact: true }).click();
+    await expect(rowOf(page, 'Søren')).toContainText('On Outreach');
+    // The toast lies over the last row's foot on the film until it leaves, four seconds on.
+    await expect(page.getByText('Membership resumed.')).toBeHidden({ timeout: 10_000 });
     await expect(closeUp(rowOf(page, 'Søren'))).toContainText('On Outreach');
     await expect(rowOf(page, 'Søren')).toContainText('Coordinator');
     await expect(rowOf(page, 'Søren')).not.toContainText('Paused');
