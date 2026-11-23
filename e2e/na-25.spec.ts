@@ -4,7 +4,7 @@ import { expect, type Page, type Route } from '@playwright/test';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { phone } from '../scripts/lib/screens.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
-import { closeUp, test } from './support/evidence';
+import { caption, closeUp, test } from './support/evidence';
 import { misfits } from './support/measure';
 
 const places = ['Home', 'Board', 'Focus', 'Rank', 'Events', 'Playbooks', 'Growth'] as const;
@@ -62,12 +62,19 @@ test('AC1: a rail with the seven places on a computer, a bottom bar and a More s
   await as('alpha.member1');
   await page.goto('/alpha/home');
 
-  await test.step('On a computer: Home, Board, Focus and Rank in the rail', async () => {
+  await test.step('On a computer: Home and Board in the rail', async () => {
     const links = rail(page).getByRole('link');
     await expect(links).toHaveText([...places]);
-    for (const place of places.slice(0, 4))
+    for (const place of places.slice(0, 2))
       await expect(closeUp(links.getByText(place))).toBeVisible();
     await expectNoAccessibilityViolations(page);
+    // The rail begins at the window's top, where a caption lies by default.
+    await caption(page, 'On a computer: Home and Board in the rail', 'bottom');
+  });
+  await test.step('Then Focus and Rank', async () => {
+    for (const place of places.slice(2, 4)) {
+      await expect(closeUp(rail(page).getByRole('link', { name: place }))).toBeVisible();
+    }
   });
   await test.step('Then Events, Playbooks and Growth, and no bar', async () => {
     for (const place of places.slice(4)) {
@@ -82,9 +89,9 @@ test('AC1: a rail with the seven places on a computer, a bottom bar and a More s
     await expect(sheet(page).getByRole('button', { name: 'Sign out' })).toBeVisible();
     // The places are in the rail, and not offered twice.
     await expect(sheet(page).getByRole('link', { name: 'Events' })).toBeHidden();
-    await page.keyboard.press('Escape');
   });
   await test.step('On a phone: Home, Board, Focus, Rank and More in a bar', async () => {
+    await page.keyboard.press('Escape');
     await page.setViewportSize(onPhone);
     const bar = rail(page);
     await expect(bar.getByRole('link')).toHaveText(places.slice(0, 4));
@@ -114,13 +121,15 @@ test('AC2: the place I am in is marked, and the back button works everywhere', a
   await test.step('At Home, Home is marked in the rail', async () => {
     await expect(closeUp(marked('Home'))).toHaveAttribute('aria-current', 'page');
     await expect(rail(page).locator('[aria-current="page"]')).toHaveCount(1);
+    await caption(page, 'At Home, Home is marked in the rail', 'bottom');
   });
   for (const place of walk) {
     await test.step(`She opens ${place}: it is marked, at its own address`, async () => {
       await marked(place).click();
       await expect(page).toHaveURL(`/alpha/${place.toLowerCase()}`);
-      await expect(closeUp(title(page, place))).toBeVisible();
+      await expect(title(page, place)).toBeVisible();
       await expect(closeUp(marked(place))).toHaveAttribute('aria-current', 'page');
+      await caption(page, `She opens ${place}: it is marked, at its own address`, 'bottom');
     });
   }
   for (const [at, place] of ['Rank', 'Focus', 'Board', 'Home'].entries()) {
@@ -128,8 +137,9 @@ test('AC2: the place I am in is marked, and the back button works everywhere', a
       await page.goBack();
       await expect(page).toHaveURL(`/alpha/${place.toLowerCase()}`);
       await page.reload();
-      await expect(closeUp(title(page, place))).toBeVisible();
+      await expect(title(page, place)).toBeVisible();
       await expect(closeUp(marked(place))).toHaveAttribute('aria-current', 'page');
+      await caption(page, `Back ${at + 1} of 4: ${place}, marked after a reload too`, 'bottom');
     });
   }
   await test.step('Her profile, a member’s page, and back', async () => {
@@ -141,16 +151,18 @@ test('AC2: the place I am in is marked, and the back button works everywhere', a
     await expect(closeUp(title(page, 'Your profile'))).toBeVisible();
     await page.goBack();
     await expect(closeUp(title(page, 'Home'))).toBeVisible();
+    await caption(page, 'Her profile, a member’s page, and back to Home', 'bottom');
   });
-  await test.step('An address Alpha does not have: words of its own, and back', async () => {
+  await test.step('An address Alpha does not have: words of its own', async () => {
     await page.goto('/alpha/somewhere');
     await expect(closeUp(title(page, 'There is no page here'))).toBeVisible();
     await expect(closeUp(page.getByText('Choose a place to go on.'))).toBeVisible();
     await expect(rail(page)).toBeVisible();
+    await caption(page, 'An address Alpha does not have: words of its own', 'bottom');
+  });
+  await test.step('Back, then another chapter’s address: nothing of it', async () => {
     await page.goBack();
     await expect(title(page, 'Home')).toBeVisible();
-  });
-  await test.step('Another chapter’s address: nothing of it, as ever', async () => {
     await page.goto('/beta/board');
     await expect(closeUp(title(page, 'There is no chapter here for you'))).toBeVisible();
     await expect(rail(page)).toHaveCount(0);
@@ -162,7 +174,7 @@ test('AC2: the place I am in is marked, and the back button works everywhere', a
     await sheet(page).getByRole('link', { name: 'Playbooks' }).click();
     await expect(page).toHaveURL('/alpha/playbooks');
     await expect(sheet(page)).toBeHidden();
-    await expect(closeUp(title(page, 'Playbooks'))).toBeVisible();
+    await expect(title(page, 'Playbooks')).toBeVisible();
     await expect(closeUp(more(page))).toHaveAttribute('aria-current', 'true');
   });
   await test.step('The sheet marks Playbooks; Back closes the sheet', async () => {
@@ -486,34 +498,40 @@ test('After Sign out, Back shows nothing of the chapter, also from the browser�
   as,
 }) => {
   await as('alpha.member1');
-  await page.goto('/alpha/board');
-  await rail(page).getByRole('link', { name: 'Home' }).click();
   const signedIn = page.getByText('You are signed in as Alma Example, a member of Alpha.');
-  await expect(signedIn).toBeVisible();
-  await more(page).click();
-  await sheet(page).getByRole('button', { name: 'Sign out' }).click();
   const signIn = page.getByRole('heading', { name: 'Sign in to your chapter' });
-  await expect(signIn).toBeVisible();
-  for (const step of [1, 2]) {
-    await page.goBack();
-    await expect(signIn, `Back ${step}`).toBeVisible();
-    await expect(page.getByText(/Alma|Alpha/)).toHaveCount(0);
-  }
+  await test.step('Board, then Home; she signs out from More', async () => {
+    await page.goto('/alpha/board');
+    await rail(page).getByRole('link', { name: 'Home' }).click();
+    await expect(signedIn).toBeVisible();
+    await more(page).click();
+    await sheet(page).getByRole('button', { name: 'Sign out' }).click();
+    await expect(closeUp(signIn)).toBeVisible();
+  });
+  await test.step('Back, twice: nothing of Alpha', async () => {
+    for (const step of [1, 2]) {
+      await page.goBack();
+      await expect(closeUp(signIn), `Back ${step}`).toBeVisible();
+      await expect(page.getByText(/Alma|Alpha/)).toHaveCount(0);
+    }
+  });
   // A browser keeps a page it leaves and shows it again on Back, as it was. The suite's Chromium
   // keeps none, and the local app's live reloading keeps any browser from it, so the page is told
   // what such a browser tells it, once its session has ended elsewhere.
-  await as('alpha.member1');
-  await page.goto('/alpha/home');
-  await expect(signedIn).toBeVisible();
-  const ended = await page.request.delete('/api/session', {
-    headers: { Origin: test.info().project.use.baseURL ?? '' },
+  await test.step('A page the browser kept, shown again: it asks anew', async () => {
+    await as('alpha.member1');
+    await page.goto('/alpha/home');
+    await expect(signedIn).toBeVisible();
+    const ended = await page.request.delete('/api/session', {
+      headers: { Origin: test.info().project.use.baseURL ?? '' },
+    });
+    expect(ended.status()).toBe(204);
+    await page.evaluate(() => {
+      dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    });
+    await expect(closeUp(signIn)).toBeVisible();
+    await expect(page.getByText(/Alma|Alpha/)).toHaveCount(0);
   });
-  expect(ended.status()).toBe(204);
-  await page.evaluate(() => {
-    dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
-  });
-  await expect(signIn).toBeVisible();
-  await expect(page.getByText(/Alma|Alpha/)).toHaveCount(0);
 });
 
 // From the first review: the step for a name stands before every address of the chapter.
@@ -567,19 +585,26 @@ test('The way in: words while it waits, a limit to the wait, and the keyboard af
   await page.clock.install();
   const held: Route[] = [];
   await page.route('**/api/session', (route) => void held.push(route));
-  await page.goto('/');
-  await expect(page.locator('main[aria-busy="true"]')).toBeVisible();
-  // A screen reader hears that the card is on its way; nothing is drawn for it.
-  await expect(page.getByText('Loading', { exact: true })).toHaveCount(1);
-  await expect(page.getByText('Loading', { exact: true })).not.toBeInViewport();
-  // No answer in 20 seconds: the screen says so, and offers another try.
-  await page.clock.fastForward(20_000);
-  await expect(title(page, 'This screen could not be loaded')).toBeVisible();
-  await page.unroute('**/api/session');
-  for (const route of held.splice(0)) await route.abort().catch(() => undefined);
-  await page.getByRole('button', { name: 'Try again' }).press('Enter');
-  await expect(page.getByRole('heading', { name: 'Sign in to your chapter' })).toBeVisible();
-  await expect(page.getByRole('main')).toBeFocused();
+  await test.step('Waiting: the logo, and an empty card', async () => {
+    await page.goto('/');
+    await expect(page.locator('main[aria-busy="true"]')).toBeVisible();
+    // A screen reader hears that the card is on its way; nothing is drawn for it.
+    await expect(page.getByText('Loading', { exact: true })).toHaveCount(1);
+    await expect(page.getByText('Loading', { exact: true })).not.toBeInViewport();
+  });
+  await test.step('No answer in 20 seconds: said so', async () => {
+    await page.clock.fastForward(20_000);
+    await expect(closeUp(title(page, 'This screen could not be loaded'))).toBeVisible();
+  });
+  await test.step('Try again: the keyboard on the screen', async () => {
+    await page.unroute('**/api/session');
+    for (const route of held.splice(0)) await route.abort().catch(() => undefined);
+    await page.getByRole('button', { name: 'Try again' }).press('Enter');
+    await expect(
+      closeUp(page.getByRole('heading', { name: 'Sign in to your chapter' })),
+    ).toBeVisible();
+    await expect(page.getByRole('main')).toBeFocused();
+  });
 });
 
 test('A press on a demo person goes straight to their chapter, not by the way in', async ({
