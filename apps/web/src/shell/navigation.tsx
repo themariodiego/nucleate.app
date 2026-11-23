@@ -39,9 +39,12 @@ const icons: Record<Place, LucideIcon> = {
 
 // The look of every way to a place. The place the member is in is marked by a black pill around
 // its icon, which is a shape as well as a colour, and by `aria-current`, which Link sets.
-// Its focus ring is inside its edge, so that the window's foot never cuts it under the bar.
+// Its focus ring is inside its edge, so that the window's foot never cuts it under the bar. In a
+// window under 664 pixels high it is 12 pixels shorter: with less room between the places and
+// around the foot, all seven and the foot fit a window 560 pixels high, the symbol's clear space
+// kept, and nothing lies over another.
 const item =
-  'group flex min-h-control flex-col items-center justify-center gap-4 rounded-field px-4 py-8 text-caption text-ink-soft ease-brand hover:bg-line focus-visible:-outline-offset-2 motion-safe:transition motion-safe:duration-fast aria-[current]:text-ink';
+  'group flex min-h-control flex-col items-center justify-center gap-4 short:gap-0 rounded-field px-4 py-8 short:py-4 text-caption text-ink-soft ease-brand hover:bg-line focus-visible:-outline-offset-2 motion-safe:transition motion-safe:duration-fast aria-[current]:text-ink';
 const pill =
   'flex h-32 w-48 items-center justify-center rounded-control text-ink group-aria-[current]:bg-ink group-aria-[current]:text-surface';
 
@@ -152,15 +155,15 @@ export function Rail({ me }: { me: Me | undefined }) {
   return (
     <aside className="fixed inset-y-0 left-0 z-10 hidden w-96 flex-col items-center overflow-y-auto border-r border-line bg-surface pl-safe sm:flex">
       <Symbol />
-      <nav aria-label={text.shell.places} className="grid w-full gap-4 px-8">
+      <nav aria-label={text.shell.places} className="grid w-full gap-4 px-8 short:gap-0">
         {places.map((place) => (
           <PlaceLink key={place} chapter={chapter} place={place} />
         ))}
       </nav>
       {/* Not drawn until it is known who the member is, so that nothing in it changes then. */}
-      {/* It stays at the foot of a short window while the places scroll above it: it is the only
-          way to the member's own pages and Sign out on a computer. */}
-      <div className="sticky bottom-0 mt-auto w-full bg-surface px-8 py-16">
+      {/* The only way to the member's own pages and Sign out on a computer: in a window too short
+          for the whole rail, the rail scrolls and the foot comes last, over nothing. */}
+      <div className="mt-auto w-full px-8 py-16 short:py-8">
         {me && (
           <MoreButton
             inside={behindMore}

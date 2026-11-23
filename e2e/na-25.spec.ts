@@ -799,3 +799,41 @@ test('The components page’s sheet holds the page behind it too', async ({ page
   await page.waitForTimeout(300); // a wheel's scroll is animated: give it the time it would take
   expect(await page.evaluate(() => scrollY)).toBe(at);
 });
+
+// From the third look: in a short window nothing lies over the rail's places.
+test('In a short window every place in the rail is whole: Tab to Growth finds Growth, and Growth’s page marks it', async ({
+  page,
+  as,
+}) => {
+  await as('alpha.member1');
+  for (const window of [
+    { width: 1280, height: 600 },
+    { width: 1024, height: 560 },
+  ]) {
+    await page.setViewportSize(window);
+    await page.goto('/alpha/home');
+    await expect(title(page, 'Home')).toBeVisible();
+    const growth = rail(page).getByRole('link', { name: 'Growth' });
+    // By the keyboard, as a person would: from the top of the page, through the rail.
+    await page.keyboard.press('Tab');
+    for (
+      let press = 0;
+      press < 12 && !(await growth.evaluate((link) => link === document.activeElement));
+      press += 1
+    ) {
+      await page.keyboard.press('Tab');
+    }
+    await expect(growth).toBeFocused();
+    const atItsCentre = await growth.evaluate((link) => {
+      const box = link.getBoundingClientRect();
+      const there = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      return there !== null && link.contains(there);
+    });
+    expect(atItsCentre, `at ${window.width} by ${window.height}`).toBe(true);
+    await growth.press('Enter');
+    await expect(title(page, 'Growth')).toBeVisible();
+    await expect(growth).toHaveAttribute('aria-current', 'page');
+    await expect(growth).toBeInViewport({ ratio: 1 });
+    await expect(more(page)).toBeInViewport({ ratio: 1 });
+  }
+});
