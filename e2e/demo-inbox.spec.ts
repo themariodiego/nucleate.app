@@ -312,6 +312,8 @@ test('The demo inbox on a phone and a desktop: it waits without moving, says whe
     await page.goto('/demo/inbox');
     await expect(inboxTitle(page)).toBeVisible();
     await expect(page.getByRole('main')).toHaveAttribute('aria-busy', 'true');
+    // Nobody has pressed Check again yet: it keeps its words, and shows nothing as under way.
+    await expect(again).not.toHaveAttribute('aria-busy');
     const waiting = await inboxTitle(page).boundingBox();
     answer.arrives?.();
     await expect(closeUp(page.getByText(/^No emails yet\./))).toBeVisible();
@@ -348,6 +350,32 @@ test('The demo inbox on a phone and a desktop: it waits without moving, says whe
     );
     await expect(emailTo(page, long)).toContainText(/Invitation · \d\d:\d\d/);
     await expectNoAccessibilityViolations(page);
+  });
+  await test.step('Check again while two are listed: they stay while it checks, then a third joins', async () => {
+    const answer: { arrives?: () => void } = {};
+    const held = new Promise<void>((resolve) => (answer.arrives = resolve));
+    const third = anEmail('beta.lead@nucleate.test', 'sign-in', 'c');
+    await page.unroute(inbox);
+    await page.route(inbox, async (route) => {
+      await held;
+      await route.fulfill({ json: [third, ...listed] });
+    });
+    await again.click();
+    await expect(again).toHaveAttribute('aria-busy', 'true');
+    await expect(page.getByRole('main')).toHaveAttribute('aria-busy', 'true');
+    // The list is not taken away for a grey row while the answer is on its way.
+    await expect(emails(page).getByRole('listitem')).toHaveCount(2);
+    answer.arrives?.();
+    await expect(closeUp(emailTo(page, 'beta.lead@nucleate.test'))).toBeVisible();
+    await expect(heard(page)).toHaveText('3 emails');
+  });
+  await test.step('The window comes back into use: the inbox asks anew by itself', async () => {
+    await page.unroute(inbox);
+    await page.route(inbox, (route) => route.fulfill({ json: listed }));
+    // As when somebody returns from the tab where they asked for a link.
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(emails(page).getByRole('listitem')).toHaveCount(2);
+    await expect(heard(page)).toHaveText('2 emails');
   });
   await test.step('At 320, 390 and 1440 wide nothing sticks out, and the address breaks inside its card', async () => {
     const card = page.getByRole('region', { name: 'Emails' });
