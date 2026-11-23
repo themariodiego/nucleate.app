@@ -2655,12 +2655,12 @@
       "story": "2.6",
       "title": "Organise teams",
       "parent": "NA-2",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-26-organise-teams",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-23T15:53",
-      "updates": 14,
+      "updated": "2026-11-23T16:04",
+      "updates": 19,
       "comments": [
         {
           "at": "2026-11-23T12:06",
@@ -2745,8 +2745,69 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In QA. **Review: approved after two returns and one short pass.** Code review and design review both approve `6508304`; must-fix 1 to 11 are each fixed with a test that fails without its fix. My five checks on `6508304`: typecheck, lint, test (634), e2e (155) and check, all green. The whole review, with what is carried, is `docs/reviews/na-24-review.md`."
+        },
+        {
+          "at": "2026-11-23T16:03",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — A lead creates a team, adds members and a team coordinator: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "A lead creates a team, adds members and a team coordinator",
+              "path": "evidence/NA-24/ac1.webm",
+              "bytes": 2625776
+            }
+          ]
+        },
+        {
+          "at": "2026-11-23T16:03",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Everyone sees the teams and who is in them: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Everyone sees the teams and who is in them",
+              "path": "evidence/NA-24/ac2.webm",
+              "bytes": 2013804
+            }
+          ]
+        },
+        {
+          "at": "2026-11-23T16:03",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — A member asks to join; a lead or the team coordinator accepts: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "A member asks to join; a lead or the team coordinator accepts",
+              "path": "evidence/NA-24/ac3.webm",
+              "bytes": 1752347
+            }
+          ]
+        },
+        {
+          "at": "2026-11-23T16:04",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence for NA-24 (story 2.6, Organise teams), recorded on 625b460 against fresh demo data (pnpm seed). The spec's 20 tests passed at human pace; the three criteria each have one film, watched frame by frame at full size and at 390 pixels wide. The recording noted no step left on the whole screen.\n\n- **AC1: pass.** Gamma's lead opens Teams behind More, is refused for blank fields and a second \"outreach\", creates Outreach and sees it listed at once, adds Nora and Carl, names Nora through the labelled \"Team coordinator\" select and the \"Name team coordinator\" button above the list (rows carry only Remove), and after a reload \"Nora Example / Team coordinator\" and \"Carl Example\" read clearly in close-up; Carl is removed, and as a member Carl gets the list with no form between the title and Outreach.\n- **AC2: pass.** Asta (lead), Aksel (coordinator) and Alma (member on no team) each see Events and Partnerships; their purposes read in close-up; Events shows Aksel as \"Team coordinator\" with Anton and Asta, Partnerships shows Agnes as \"Team coordinator\" with Asta, with no email; the same list on a phone; an unknown or Beta's team id says \"There is no team here\", and Beta's address says \"There is no chapter here for you\".\n- **AC3: pass.** Carl asks to join and reads \"You asked to join. A lead or the team coordinator will answer.\" (also after a reload); Mads, who coordinates another team, sees no request; Nora, Outreach's team coordinator, sees \"Asking to join: Carl Example\" with Accept and Decline, accepts, and Carl is listed under Members; Carl reads \"You are on this team.\", leaves, and may ask again; the lead declines Ida, and later accepts her (\"Request accepted.\").\n\nNotes for the person who watches (none changes a verdict):\n- AC2, step \"On a phone: Teams behind More\": the More sheet is on screen for about a tenth of a second at full width, and its close-up on \"Teams\" is not in the film; the film goes from a blank page to the Teams list.\n- AC3, step \"Ida is told, and asks again\": \"Your request was not accepted. You can ask again.\" never appears in the film (the test read it); the film shows the page only after she asked again. Declining is not part of the criterion.\n- AC3, last step: the toast \"Request accepted.\" covers Ida's name for about two seconds; her row reads clearly for under a second at the end.\n- AC2, the first three close-ups on the team list cut off the right end of each purpose line; the next step shows them whole.\n\nVideos: https://nucleate-app-evidence.pages.dev/na-24/ (also in evidence/NA-24/).\nRecord again: pnpm seed && pnpm e2e:evidence e2e/na-24.spec.ts"
+        },
+        {
+          "at": "2026-11-23T16:04",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-24/"
     },
     {
       "key": "NA-25",
