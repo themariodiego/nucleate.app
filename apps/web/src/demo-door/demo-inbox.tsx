@@ -6,7 +6,7 @@ import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { EmptyState } from '../ui/empty-state';
 import { Page } from '../ui/page';
-import { LineLink } from './demo-link';
+import { BackLink, LineLink } from './demo-link';
 import { words } from './words';
 
 const said = words.inbox;
@@ -106,7 +106,10 @@ export function DemoInbox({ onShut }: { onShut: () => void }) {
           >
             {said.again}
           </Button>
-          <LineLink href="/demo">{said.back}</LineLink>
+          <div className="grid">
+            <LineLink href="/demo">{said.back}</LineLink>
+            <BackLink />
+          </div>
         </div>
       </Card>
       <section aria-labelledby={heading}>
