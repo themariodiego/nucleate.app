@@ -132,9 +132,9 @@ export function Standing({
 
 /**
  * Chooses one member and does something with them, for a lead: adding somebody who is not on the
- * team, or naming the team coordinator among its members. The select and its button stand in a
- * row from 480 pixels; on a phone the select takes the card's width, so that the longest name can
- * be read in it, with the button under it. A press with nothing new chosen goes to the select.
+ * team, or naming the team coordinator among its members. The select takes the card's width at
+ * every size, which is a form's column on a computer too, so that the longest name can be read in
+ * it; its button stands under it. A press with nothing new chosen goes to the select.
  */
 export function ChooseMember({
   label,
@@ -162,8 +162,8 @@ export function ChooseMember({
       <label htmlFor={id} className="text-body-sm">
         {label}
       </label>
-      <div className="grid grid-cols-1 justify-items-start gap-8 sm:flex">
-        <div className="grid w-full min-w-0 sm:flex-1">
+      <div className="grid grid-cols-1 justify-items-start gap-8">
+        <div className="grid w-full min-w-0">
           <Select
             id={id}
             ref={select}

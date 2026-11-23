@@ -468,16 +468,20 @@ test('A request accepted while the asker looks shows when the window is in use a
   await expect(memberRow(page, 'Carl Example')).toBeVisible();
 });
 
-test('A lead’s member select on a phone: labelled, as wide as the list, and Add to team under it', async ({
+test('A lead’s two selects at every width: labelled, as wide as the list, each button under it', async ({
   page,
 }) => {
   const gamma = await gammaWith(page, { 'marie-louise': 'member', carl: 'member' });
   const outreach = await gamma.team('Outreach', 'Brings new members to the chapter’s events.', [
     'carl',
   ]);
-  for (const width of [320, 390]) {
+  for (const width of [320, 390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     await page.goto(`/${gamma.slug}/teams/${outreach}`);
+    // The team coordinator's select is as wide as the list too.
+    const coordinator = await page.getByLabel('Team coordinator', { exact: true }).boundingBox();
+    const listWidth = Math.round((await members(page).boundingBox())?.width ?? 0);
+    expect(Math.round(coordinator?.width ?? 0), `${width}`).toBe(listWidth);
     const choose = page.getByLabel('Member to add');
     await expect(page.getByText('Member to add', { exact: true })).toBeVisible();
     await choose.selectOption({ label: 'Marie-louise Example' });
