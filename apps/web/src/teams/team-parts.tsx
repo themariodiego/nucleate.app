@@ -105,6 +105,7 @@ export function AddMember({
   const { chapter } = useMe();
   const [chosen, setChosen] = useState('');
   const select = useRef<HTMLSelectElement>(null);
+  const id = useId();
   if (others.length === 0) {
     return <p className="text-body-sm text-ink-soft">{words.everybodyOnIt(chapter.name)}</p>;
   }
@@ -113,32 +114,40 @@ export function AddMember({
     ...Object.fromEntries(others.map(({ id, name }) => [id, name])),
   };
   return (
-    <div className="flex flex-wrap gap-8">
-      <div className="grid min-w-0 flex-1 basis-96">
-        <Select
-          ref={select}
-          label={words.toAdd}
-          options={options}
-          value={chosen}
-          onChange={(event) => {
-            setChosen(event.target.value);
+    // On a phone the select takes the card's whole width, so that the longest name can be read in
+    // it, with the button under it; from 480 pixels the two stand in one row.
+    <div className="grid grid-cols-1 gap-8">
+      <label htmlFor={id} className="text-body-sm">
+        {words.toAdd}
+      </label>
+      <div className="grid grid-cols-1 justify-items-start gap-8 sm:flex">
+        <div className="grid w-full min-w-0 sm:flex-1">
+          <Select
+            id={id}
+            ref={select}
+            label={words.toAdd}
+            options={options}
+            value={chosen}
+            onChange={(event) => {
+              setChosen(event.target.value);
+            }}
+          />
+        </div>
+        <Button
+          variant="secondary"
+          dense
+          onClick={() => {
+            if (!chosen) {
+              select.current?.focus();
+              return;
+            }
+            onAdd(chosen);
+            setChosen('');
           }}
-        />
+        >
+          {words.add}
+        </Button>
       </div>
-      <Button
-        variant="secondary"
-        dense
-        onClick={() => {
-          if (!chosen) {
-            select.current?.focus();
-            return;
-          }
-          onAdd(chosen);
-          setChosen('');
-        }}
-      >
-        {words.add}
-      </Button>
     </div>
   );
 }

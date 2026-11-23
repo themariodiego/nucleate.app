@@ -461,3 +461,38 @@ test('A request accepted while the asker looks shows when the window is in use a
   await expect(standing).toHaveText('You are on this team.');
   await expect(memberRow(page, 'Carl Example')).toBeVisible();
 });
+
+test('A lead’s member select on a phone: labelled, as wide as the list, and Add to team under it', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page, { 'marie-louise': 'member', carl: 'member' });
+  const outreach = await gamma.team('Outreach', 'Brings new members to the chapter’s events.', [
+    'carl',
+  ]);
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(`/${gamma.slug}/teams/${outreach}`);
+    const choose = page.getByLabel('Member to add');
+    await expect(page.getByText('Member to add', { exact: true })).toBeVisible();
+    await choose.selectOption({ label: 'Marie-louise Example' });
+    const [select, list, add] = await Promise.all([
+      choose.boundingBox(),
+      members(page).boundingBox(),
+      page.getByRole('button', { name: 'Add to team' }).boundingBox(),
+    ]);
+    expect(Math.round(select?.width ?? 0), `${width}`).toBe(Math.round(list?.width ?? 0));
+    expect(add?.y ?? 0, `${width}`).toBeGreaterThanOrEqual(
+      (select?.y ?? 0) + (select?.height ?? 0),
+    );
+    // The chosen name is drawn whole inside the select.
+    const room = await choose.evaluate((element) => {
+      const style = getComputedStyle(element);
+      const measure = document.createElement('canvas').getContext('2d');
+      if (!measure) return 0;
+      measure.font = `${style.fontSize} ${style.fontFamily}`;
+      const text = (element as HTMLSelectElement).selectedOptions[0]?.text ?? '';
+      return element.clientWidth - measure.measureText(text).width;
+    });
+    expect(room, `${width}`).toBeGreaterThan(48);
+  }
+});
