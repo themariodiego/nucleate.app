@@ -231,6 +231,22 @@ it('never leaves a chapter without a lead, also when two leads change at the sam
   );
 });
 
+it('counts only a lead who can open the chapter: beside a paused lead, the active one is the last', async () => {
+  const asta = await signedIn('alpha.lead');
+  const [self, aksel] = [idOf('alpha.lead'), idOf('alpha.coordinator')];
+  expect((await asta.change(aksel, { role: 'lead' })).status).toBe(200);
+  expect((await asta.change(aksel, { status: 'paused' })).status).toBe(200);
+  for (const change of [
+    { role: 'member' },
+    { role: 'coordinator' },
+    { status: 'paused' },
+    { status: 'removed' },
+  ]) {
+    expect((await asta.change(self, change)).status, JSON.stringify(change)).toBe(409);
+  }
+  expect(await namesIn(await asta.people())).toContainEqual(['Asta Example', 'lead', 'active']);
+});
+
 it('takes a change from a page of the app only', async () => {
   const asta = await signedIn('alpha.lead');
   const elsewhere = await worker.fetch(
