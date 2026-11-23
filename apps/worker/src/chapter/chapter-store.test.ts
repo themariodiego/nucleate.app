@@ -29,7 +29,7 @@ it('migrates when it wakes, and a second wake changes nothing', async () => {
   await chapter.loadDemo([member('Asta Example')], now);
   const first = await wake(chapter);
   expect(first.schema.map((entry) => entry.name)).toContain('members');
-  expect(first.applied).toHaveLength(3);
+  expect(first.applied).toHaveLength(4);
 
   await evictDurableObject(chapter);
   const second = await wake(chapter);
@@ -109,7 +109,8 @@ it('takes a chapter back only for the start that made it, and only while nobody 
   expect([await rowsIn(unjoined), await rowsIn(joined)]).toEqual(before);
 
   expect(await unjoined.abandon(started ?? '')).toBe(true);
-  expect(await rowsIn(unjoined)).toEqual([0, 0, 0, 0, 0, 0]);
+  // Nothing in any table of the app's own: there are nine since story 2.6.
+  expect(await rowsIn(unjoined)).toEqual(Array.from({ length: 9 }, () => 0));
   expect(await unjoined.join(lead, now)).toBe(false);
 });
 

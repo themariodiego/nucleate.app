@@ -1,11 +1,14 @@
 import {
   can,
+  type Action,
   type ChapterContents,
   type InviteRefused,
   type OwnProfile,
   type Person,
   type Profile,
   type Role,
+  type TeamAction,
+  type Teams,
   type WhoAmI,
 } from '@nucleate/shared';
 import { DurableObject } from 'cloudflare:workers';
@@ -13,11 +16,29 @@ import { and, desc, eq, inArray } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/durable-sqlite';
 import { migrate } from 'drizzle-orm/durable-sqlite/migrator';
 import migrations from '../../migrations/chapter/migrations';
-import { invitations, members, onboardingSteps, photos, playbooks, tasks } from './schema';
+import {
+  invitations,
+  joinRequests,
+  members,
+  onboardingSteps,
+  photos,
+  playbooks,
+  tasks,
+  teamMembers,
+  teams,
+} from './schema';
 import { startingRows } from './starting-content';
+import {
+  changeTeams,
+  teamsFor,
+  writeDemoTeams,
+  type DemoTeam,
+  type TeamAnswer,
+  type TeamChange,
+} from './teams';
 
 const open = (storage: DurableObjectStorage) => drizzle(storage, { casing: 'snake_case' });
-type Transaction = Parameters<Parameters<ReturnType<typeof open>['transaction']>[0]>[0];
+export type Transaction = Parameters<Parameters<ReturnType<typeof open>['transaction']>[0]>[0];
 
 function writeStartingContent(tx: Transaction, rows: ReturnType<typeof startingRows>): void {
   tx.insert(playbooks).values(rows.playbooks).run();
@@ -30,7 +51,9 @@ const holdsAnything = (tx: Transaction) =>
   [playbooks, members, invitations].some((table) => tx.select().from(table).get());
 
 function empty(tx: Transaction): void {
-  for (const table of [photos, members, invitations, playbooks, onboardingSteps, tasks]) {
+  // A team and what names it first: they point at its members.
+  const everything = [joinRequests, teamMembers, teams, photos, members, invitations];
+  for (const table of [...everything, playbooks, onboardingSteps, tasks]) {
     tx.delete(table).run();
   }
 }
@@ -108,9 +131,14 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /** Whether this user is a member here who may do the thing asked: the one permissions function decides. */
-  #may(tx: Transaction, userId: string, action: Parameters<typeof can>[1]): boolean {
-    const member = tx.select().from(members).where(eq(members.userId, userId)).get();
+  #may(tx: Transaction, userId: string, action: Exclude<Action, TeamAction>): boolean {
+    const member = this.#actor(tx, userId);
     return member !== undefined && can(member, action);
+  }
+
+  /** This user as a member here, who asks for something: the one reading of who asks. */
+  #actor(tx: Transaction, userId: string) {
+    return tx.select().from(members).where(eq(members.userId, userId)).get();
   }
 
   /**
@@ -188,7 +216,11 @@ export class ChapterStore extends DurableObject<Env> {
    * there has added since goes with the rest. Any other store is a chapter that somebody started:
    * it is never emptied, and the answer is false. A statement binds at most 100 values: 20 people.
    */
-  loadDemo(people: (typeof members.$inferInsert)[], now: Date): boolean {
+  loadDemo(
+    people: (typeof members.$inferInsert)[],
+    now: Date,
+    demoTeams: DemoTeam[] = [],
+  ): boolean {
     if (!['local', 'preview'].includes(this.env.ENVIRONMENT ?? '')) {
       throw new Error('Demo data is for the local app and the preview only.');
     }
@@ -208,6 +240,7 @@ export class ChapterStore extends DurableObject<Env> {
       empty(tx);
       writeStartingContent(tx, rows);
       if (people.length > 0) tx.insert(members).values(people).run();
+      writeDemoTeams(tx, demoTeams, now);
       return true;
     });
   }
@@ -293,6 +326,25 @@ export class ChapterStore extends DurableObject<Env> {
     const { id, name, photo, line, work, skills, wants, email, showEmail } = own;
     const person = { id, name, photo, line, work, skills, wants };
     return showEmail ? { ...person, email } : person;
+  }
+
+  /** The chapter's teams, for one of its members (`teams.ts`), and nothing for anybody else. */
+  teamsFor(userId: string): Teams | undefined {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      return actor && teamsFor(tx, actor);
+    });
+  }
+
+  /**
+   * A change to the chapter's teams, in one transaction, for a member who may (`teams.ts`): nothing
+   * for an actor who may not, or who is no member here.
+   */
+  changeTeams(userId: string, change: TeamChange, now: Date): TeamAnswer {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      return actor && changeTeams(tx, actor, change, now);
+    });
   }
 
   /** A photo by its name, for a member here, and for nobody else. */
