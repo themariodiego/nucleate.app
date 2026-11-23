@@ -158,6 +158,18 @@ async function asALeadOfAlpha(page) {
 }
 
 /**
+ * Opens More on a chapter's screen and answers whether the sheet leads a lead to Invitations: it
+ * does where an invitation can be kept, and nowhere else (question Q49, answer A20). A sheet that
+ * does not open is told apart from one without the link: Sign out is in every sheet.
+ * @param {import('@playwright/test').Page} page
+ */
+async function offersInvitations(page) {
+  await page.getByRole('button', { name: 'More' }).click();
+  await page.getByRole('button', { name: 'Sign out' }).waitFor({ timeout: 5000 });
+  return (await page.getByRole('link', { name: 'Invitations', exact: true }).count()) > 0;
+}
+
+/**
  * Serves the build as Cloudflare would serve it and answers with what is wrong there: a header a
  * page or an answer is not served with (`unserved`), and everything the pages' content security
  * policy refused when a browser drew them (`refused`). The logo and the orb's grain are pictures
@@ -218,6 +230,9 @@ async function servedUnderItsHeaders(paths) {
     await page.goto(`${served.origin}/alpha/home`, { waitUntil: 'networkidle' });
     const home = page.getByText('You are signed in as Asta Example, a lead of Alpha.');
     if (!(await home.isVisible())) refused.push('the home of a signed-in person is not drawn');
+    if (!(await offersInvitations(page))) {
+      unserved.push('its More sheet does not offer a lead the way to Invitations');
+    }
     // An invitation is an email too, and the preview keeps it in the demo inbox: a lead's page
     // offers the form there, and says that no email is sent (answer A20). The list is stood in for.
     await page.route('**/api/c/alpha/invitations', (route) =>
@@ -258,6 +273,10 @@ async function promisedWithoutAnOutbox() {
       promised.push('its sign-in screen leads to a demo page');
     }
     await asALeadOfAlpha(page);
+    await page.goto(`${served.origin}/alpha/home`, { waitUntil: 'networkidle' });
+    if (await offersInvitations(page)) {
+      promised.push('its More sheet offers a lead the way to Invitations');
+    }
     await page.goto(`${served.origin}/alpha/invitations`, { waitUntil: 'networkidle' });
     const notHere = page.getByText('Invitations are not switched on yet.', { exact: false });
     if (!(await notHere.isVisible()) || (await page.getByLabel('Email addresses').count()) > 0) {
@@ -360,6 +379,6 @@ if (!process.exitCode) {
   );
   say(
     'ok',
-    'a build for the preview offers sign-in by link and invitations, refuses a request for a link from a browser without the demo door’s code and shows it no demo inbox; the build for no named environment says that neither is switched on',
+    'a build for the preview offers sign-in by link and invitations, with the way to them in a lead’s More sheet, refuses a request for a link from a browser without the demo door’s code and shows it no demo inbox; the build for no named environment says that neither is switched on, and its sheet has no such way',
   );
 }
