@@ -13,7 +13,8 @@ export function EmptyState({ children, action }: { children: string; action?: Re
         <span className="-ml-8 size-32 rounded-control bg-blue-tint mix-blend-multiply" />
         <span className="-ml-4 size-16 rounded-control bg-purple-tint mix-blend-multiply" />
       </div>
-      <p className="text-body-sm text-ink-soft">{children}</p>
+      {/* Lines of about one length: a centred line never leaves one word alone under it. */}
+      <p className="text-body-sm text-balance text-ink-soft">{children}</p>
       {action}
     </div>
   );

@@ -44,12 +44,25 @@ const item =
 const pill =
   'flex h-32 w-48 items-center justify-center rounded-control text-ink group-aria-[current]:bg-ink group-aria-[current]:text-surface';
 
-/** A way to one place: its icon over its name. */
-function PlaceLink({ chapter, place }: { chapter: string; place: Place }) {
+// In the middle of a phone's bar, Focus is a black disc raised over the bar's edge, where sessions
+// will start (Epic 7). Marked, it has a black ring around it, a white one between.
+const disc =
+  'flex size-48 -mt-16 items-center justify-center rounded-control bg-ink text-surface shadow-card group-aria-[current]:ring-2 group-aria-[current]:ring-ink group-aria-[current]:ring-offset-2 group-aria-[current]:ring-offset-surface';
+
+/** A way to one place: its icon over its name, or in a raised disc. */
+function PlaceLink({
+  chapter,
+  place,
+  raised = false,
+}: {
+  chapter: string;
+  place: Place;
+  raised?: boolean;
+}) {
   const Glyph = icons[place];
   return (
     <Link to="/$chapter/$place" params={{ chapter, place }} className={item}>
-      <span className={pill}>
+      <span className={raised ? disc : pill}>
         <Glyph aria-hidden className="size-24" strokeWidth={1.5} />
       </span>
       {text.places[place].name}
@@ -166,7 +179,7 @@ export function Bar({ me }: { me: Me | undefined }) {
       className="fixed inset-x-0 bottom-0 grid grid-cols-5 border-t border-line bg-surface px-8 pb-safe sm:hidden"
     >
       {[home, board, focus, rank].map((place) => (
-        <PlaceLink key={place} chapter={chapter} place={place} />
+        <PlaceLink key={place} chapter={chapter} place={place} raised={place === focus} />
       ))}
       {me ? (
         <MoreButton

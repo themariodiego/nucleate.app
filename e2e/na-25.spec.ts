@@ -549,10 +549,12 @@ test('The sheet, closed twice in one gesture, steps back once; on a computer it 
   await page.goBack();
   await expect(page).toHaveURL('/alpha/board');
 
-  // On a phone the bar stands on the foot of the window.
+  // On a phone the bar stands on the foot of the window, with Focus in its middle.
   await page.setViewportSize(onPhone);
   const bar = await rail(page).boundingBox();
   expect((bar?.y ?? 0) + (bar?.height ?? 0)).toBe(onPhone.height);
+  const focus = await rail(page).getByRole('link', { name: 'Focus', exact: true }).boundingBox();
+  expect((focus?.x ?? 0) + (focus?.width ?? 0) / 2).toBeCloseTo(onPhone.width / 2, 0);
 });
 
 // Carried to this story from the reviews of story 1.3 and the gate of Epic 1: the way in.
