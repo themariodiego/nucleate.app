@@ -59,50 +59,52 @@ function Row({
   const { id, name, photo, role, status, skills } = person;
   const about = [text.roleName[role], status === 'paused' && words.paused, isMe && words.you];
   return (
-    <li className="grid grid-cols-1 gap-8 py-16 first:pt-0 last:pb-0">
-      <div className="flex items-start gap-12">
-        <Avatar size="small" name={name} src={photoAt(chapter.slug, photo)} alt="" />
-        <div className="grid min-w-0 flex-1 grid-cols-1 gap-4">
-          <Link
-            to="/$chapter/people/$id"
-            params={{ chapter: chapter.slug, id }}
-            className="w-fit max-w-full text-body wrap-anywhere text-ink underline ease-brand hover:no-underline active:text-ink-soft motion-safe:transition-colors motion-safe:duration-fast"
-          >
-            {name}
-          </Link>
-          <span className="text-body-sm text-ink-soft">{about.filter(Boolean).join(' · ')}</span>
-          {/* A paused member is on no team's list until resumed (story 2.6's projection), and
-              "On no team yet" would be untrue of them: the row says nothing of teams. */}
-          {status !== 'paused' && (
-            <span className="text-body-sm wrap-anywhere text-ink-soft">
-              {teams.length > 0 ? words.onTeams(and.format(teams)) : words.noTeam}
-            </span>
-          )}
-          {onlyLead && <span className="text-body-sm">{words.onlyLead}</span>}
-        </div>
-        {onChange && (
-          // Its own padding is the gap, and it reaches to the card's edge, as a team's Remove does.
-          <div className="-mt-8 -mr-16 shrink-0 max-sm:-mr-card *:focus-visible:-outline-offset-2">
-            <Button
-              variant="quiet"
-              dense
-              aria-label={words.changeNamed(name)}
-              aria-haspopup="dialog"
-              ref={changeButton}
-              {...oncePerGesture(onChange)}
-            >
-              {words.change}
-            </Button>
+    // In the page's order, and so read: the name, the lines under it, then Change. Drawn in two
+    // lines: the photo, the name and Change, and under them the lines and the tags, which take
+    // the row's whole width on a phone, where the column beside the photo is too narrow for them.
+    <li className="flex flex-wrap items-start gap-x-16 gap-y-4 py-16 first:pt-0 last:pb-0">
+      <Avatar size="small" name={name} src={photoAt(chapter.slug, photo)} alt="" />
+      <div className="grid min-w-0 flex-1 grid-cols-1">
+        <Link
+          to="/$chapter/people/$id"
+          params={{ chapter: chapter.slug, id }}
+          className="w-fit max-w-full text-body wrap-anywhere text-ink underline ease-brand hover:no-underline active:text-ink-soft motion-safe:transition-colors motion-safe:duration-fast"
+        >
+          {name}
+        </Link>
+      </div>
+      <div className="order-2 grid basis-full grid-cols-1 gap-4 sm:pl-48">
+        <span className="text-body-sm text-ink-soft">{about.filter(Boolean).join(' · ')}</span>
+        {/* A paused member is on no team's list until resumed (story 2.6's projection), and
+            "On no team yet" would be untrue of them: the row says nothing of teams. */}
+        {status !== 'paused' && (
+          <span className="text-body-sm wrap-anywhere text-ink-soft">
+            {teams.length > 0 ? words.onTeams(and.format(teams)) : words.noTeam}
+          </span>
+        )}
+        {onlyLead && <span className="text-body-sm">{words.onlyLead}</span>}
+        {skills.length > 0 && (
+          <div className="mt-4 flex flex-wrap gap-4">
+            {skills.map((skill) => (
+              <Tag key={skill}>{skill}</Tag>
+            ))}
           </div>
         )}
       </div>
-      {/* The row's whole width, under the name: on a phone the column beside the photo and
-          Change is too narrow for a tag. */}
-      {skills.length > 0 && (
-        <div className="flex flex-wrap gap-4">
-          {skills.map((skill) => (
-            <Tag key={skill}>{skill}</Tag>
-          ))}
+      {onChange && (
+        // Its own padding is the gap, and it reaches to the card's edge, as a team's Remove does;
+        // pulled in at its head and foot, so that the photo sets the first line's height in every row.
+        <div className="order-1 -my-8 -mr-16 shrink-0 max-sm:-mr-card *:focus-visible:-outline-offset-2">
+          <Button
+            variant="quiet"
+            dense
+            aria-label={words.changeNamed(name)}
+            aria-haspopup="dialog"
+            ref={changeButton}
+            {...oncePerGesture(onChange)}
+          >
+            {words.change}
+          </Button>
         </div>
       )}
     </li>
@@ -113,7 +115,7 @@ function Row({
 const waiting = (
   <div aria-hidden className="grid grid-cols-1 gap-32">
     {[0, 1, 2].map((at) => (
-      <div key={at} className="flex gap-12">
+      <div key={at} className="flex gap-16">
         <span className="size-32 shrink-0 rounded-control bg-line" />
         <div className="grid content-start gap-4">
           <p className="text-body">

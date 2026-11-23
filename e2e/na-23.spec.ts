@@ -529,6 +529,27 @@ test('On a phone of 320, a lead’s list keeps names of 60 letters, many skills 
   const changeIt = page.getByRole('button', { name: `Change ${longest}` });
   await expect(changeIt).toBeInViewport();
   expect(await misfits(page)).toEqual([]);
+  // The role and team lines take the row's whole width, from its left edge, as the tags do; on a
+  // computer they stand under the name, beside the photo.
+  const leftOf = async (thing: ReturnType<Page['getByText']>) => (await thing.boundingBox())?.x;
+  const row = rowOf(page, longest);
+  const [role, team, tag] = [
+    row.getByText('Member', { exact: true }),
+    row.getByText('On no team yet'),
+    row.getByText('Skill number 1', { exact: true }),
+  ];
+  expect([await leftOf(role), await leftOf(team)]).toEqual([
+    await leftOf(avatar),
+    await leftOf(avatar),
+  ]);
+  expect(await leftOf(tag)).toBe(await leftOf(avatar));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const name = row.getByRole('link', { name: longest });
+  expect([await leftOf(role), await leftOf(team)]).toEqual([
+    await leftOf(name),
+    await leftOf(name),
+  ]);
+  await page.setViewportSize({ width: 320, height: 568 });
   await changeIt.click();
   await sheet(page).getByRole('button', { name: 'Remove from Gamma' }).click();
   await expect(sheet(page).getByRole('button', { name: 'Remove', exact: true })).toBeInViewport();
