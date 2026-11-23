@@ -104,3 +104,37 @@ Four must-fix: 4 to 7.
 
 - **Taken with them:** the ordering of answers in `use-teams.ts` (numbered, an older answer never replacing a newer one), with a test of two changes answered out of order; a lead's member rows with both actions on one line under the name; the "Asking to join" card above "Members" while somebody asks, and the guide with it; after Leave team or Ask to join, the keyboard on the button that takes the pressed one's place; a title on the card of a team that could not be loaded; the guide's Team entry saying what another chapter's team address shows; the two refusal words drawn by a test.
 - **Carried:** `TeamScreen`'s length (the two cards may come out as the round's fixes touch them); a sentence when a team is left without a team coordinator, and an Undo on Leave; the nits; what story 2.5 must change when it returns, written in `docs/STATE.md` at the merge.
+
+## Third pass: the first return, code head `e2959e6` (`2ff52ad..e2959e6`; 493 lines added, 128 removed)
+
+The builder took the four must-fix and the seven items taken with them, each in a commit of its own with its test written first. One change goes past the list, because a lead's two row actions need 345 pixels and a row has 248 at 320 and 318 at 390: the team coordinator is now named through a labelled select and "Name team coordinator" above the list, built like adding a member (`ChooseMember`, `apps/web/src/teams/team-parts.tsx`), and each row keeps only Remove. Both reviewers judge it sound: a lead finds it and does it by touch at 320 and 390 and by keyboard at 1440, and it ends the mismatch of must-fix 6 at its root.
+
+### Code review
+
+Must-fix 4 to 7 are fixed, each with a test that fails without its fix (Leave team at `e2e/na-24.spec.ts:356-362`, a lead's Remove at `:199-204`, no team here for an unknown id and for Beta's team at `:278-284`; the selects measured at 320, 390 and 1280 at `:471-507`; the keyboard after Remove in three cases at `:510-541`; a create with a lost answer at `:585-603`). AC1 and the keyboard test name the coordinator through the select and assert no less. `apps/web/src/ui/keyboard.ts:25-33` leaves the invitations page as it was. `use-teams.ts:30-50` is right: every request numbered, refusals not counted as kept answers, an older answer arriving last dropped.
+
+**Must-fix**
+
+8. `e2e/na-24.spec.ts:605-637` — "Two answers that come back out of order: the newer is kept" passes on the old code: `waitForResponse` resolves when Carl's answer reaches the browser, before the screen has taken it, so the first polls of `toHaveCount(0)` and `toHaveCount(2)` pass before an old answer could bring Ida back; and it is set up after both clicks, so it can wait for an answer that has already come. Right: start it before the clicks, and before asserting wait for what only happens once Carl's answer is handled; the assertions then fail on the old `use-teams.ts`.
+
+**Should-fix:** `team-parts.tsx:93-95` — `pressed` is never cleared, so after one Ask or Leave every later change to the standing line (a reload when the window comes back, a request answered elsewhere) takes the keyboard back to it. **Nits:** nothing exercises the matching by words in `keyboard.ts` now that every row has one button; `docs/DESIGN.md:175` should say "or before it, for the last row"; pressing "Name team coordinator" with the current coordinator chosen says nothing.
+
+### Design review
+
+Held: must-fix 5 (both selects labelled and whole; a chosen name fits at 320), 6 (the keyboard after Remove in all three cases), 7 ("No answer. Check the list." with the team in the list; a 500 still "Not created. Try again."); rows one line each (a team of 40 about 3,600 pixels on a phone, down from 7,000); "Asking to join" above "Members" at all four sizes; the keyboard after Leave and Ask; the not-loaded card's title; the guide's Team entry.
+
+**Must-fix (design)**
+
+9. A team's page, a lead presses "Name team coordinator", every size — the keyboard falls to the page as the new team coordinator shows: the control has `key={coordinator ?? ''}` (`apps/web/src/teams/team-screen.tsx:169`), so it is drawn afresh and the pressed button is gone. Right: keep the control in place so the button keeps the keyboard, or hand it to "Members"; a test.
+10. A team's page, a lead adds the last chapter member who is not on the team, by keyboard — "Member to add" and "Add to team" give way to "Everybody in Gamma is on this team." and the keyboard falls to the page. Right: the keyboard on that sentence or on the "Team coordinator" select; a test.
+
+**Should-fix (design):** at 320, Remove beside the name leaves the name 110 to 140 pixels, so every name breaks ("Carl / Example") and the team coordinator's row runs to four lines, while Remove's padding leaves room at the row's end: give the name that room. Taste: as a lead on a phone the two forms take about 520 pixels before the first member, so at 320 by 568 no member shows on arrival.
+
+## Verdict of the third pass: sent back, the story's second return
+
+Three must-fix: 8 to 10. This is the last return the run allows; after it the story goes to QA, and a further failure needs a person.
+
+### Decided by the orchestrator for the second fix round
+
+- **Taken with them:** `pressed` cleared after the first render that follows the press; at 320 the member's name given the room Remove's padding leaves, so a two-word name stays on one line; the guide's "or before it, for the last row".
+- **Carried:** the two forms before the first member on a phone (taste: a question of the screen's order for the epic's design look); a test of the matching by words in `keyboard.ts` with rows that differ; a word when "Name team coordinator" is pressed with nothing changed; everything carried before.
