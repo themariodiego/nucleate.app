@@ -2403,13 +2403,237 @@
       "story": "2.4",
       "title": "Set up my profile",
       "parent": "NA-2",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-24-set-up-my-profile",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-11-23T05:47",
+      "updates": 27,
+      "comments": [
+        {
+          "at": "2026-11-22T14:40",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-11-22T14:40",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from 33a544f."
+        },
+        {
+          "at": "2026-11-22T14:52",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Stopped at the size cap, as the brief asks. The ticket stays In Progress. Head 5 commits after 33a544f, pushed on `story/na-22`.\n\n**Size so far:** 856 handwritten lines added, 26 removed (migrations and documents not counted): the story's spec 281, part 1 575 (code about 320, tests about 255).\n\n**Built, committed and pushed**\n1. `NA-22: the story's browser tests` (`e2e/na-22.spec.ts`): AC1 to AC3, each step with its `closeUp`. They fail for the right reason: there is no name step, profile page or person page yet.\n2. `NA-22 part 1` — profiles in each chapter's store, the routes, the date helper:\n   - `packages/shared/src/profile.ts` (+ test): `profileSchema` (name needed, spaces alone are no name; line 140, studies or work 80; two lists of skills, 20 phrases of 40 letters, each once whatever its capitals; a time zone the platform knows; `showEmail`), `personSchema` (what the other members see), `ownProfileSchema` (what the member sees), `skillsFrom` (a typed list by commas), `photoLimits`.\n   - `packages/shared/src/dates.ts`: the one date helper. `timeZones` from `Intl.supportedValuesOf`, with the device's zone added where the list leaves it out (`UTC`); `isTimeZone`; `deviceTimeZone`; `timeZoneLabel` (\"America/New York (GMT-05:00)\").\n   - `apps/worker/src/chapter/schema.ts`, migration `0002_profiles.sql`: the profile in `members` (email, line, work, skills, wants, time zone, show email, updated at) and a table `photos` (one per member, its own random id). The migration also moves an email kept as a name (local app only) to `email`, and empties the name.\n   - `apps/worker/src/chapter/chapter-store.ts`: `join` keeps the invitation's email and an empty name; `memberOf` (consent screen, `who_am_i`) names somebody with no name yet by their own email, to themselves only; `profileOf`, `saveProfile`, `keepPhoto`, `removePhoto`, `personFor` (members only; nobody who has not said a name; email only if chosen), `photoFor` (members only).\n   - `apps/worker/src/api/profiles.ts` (+ `profiles.test.ts`): `GET`/`PUT /api/c/:chapter/me`, `PUT`/`DELETE …/me/photo` (JPEG by its first bytes, 100 kB, refused before it is read whole), `GET …/people/:id`, `GET …/photos/:id`. Tests: saving and refusing, the email choice, a new member not shown by their address, the photo's limits and replacement, a Beta member refused at Alpha's address without reaching Alpha's store and at Beta's own address finding nothing, 401 for nobody signed in.\n   - Documents: `docs/ARCHITECTURE.md` sections 4, 5 and 7 (where a profile lives and why; why photos are in the store and not R2), `docs/SECURITY_PRIVACY.md` (the email and the photo), `docs/handoff/questions.md` Q54.\n\n**Checks on this head:** typecheck, lint, `pnpm test` (606) and `pnpm db:check` green. Red as expected until part 2: `e2e/na-22.spec.ts`, and the specs of stories 2.2 and 2.3 where an invited person's Home said their address (`e2e/na-20.spec.ts`, `e2e/na-21.spec.ts`): their name is now empty, and the name step that shows them their address comes in part 2.\n\n**Left: part 2, the screens** (about 550 to 650 lines with its test changes)\n- `apps/web/src/ui/avatar.tsx`: a photo in black and white, or initials; on the components page (and `e2e/na-14.spec.ts`'s list of its blocks).\n- The profile form, shared by the first-sign-in step and the profile page: the photo made small in the browser (256 square JPEG; a file over 10 MB or one that is not an image is refused with a sentence), a change shown at once and taken back with a toast on failure; name, line, studies or work, two skills fields read by commas; on the profile page also the time zone (from `timeZones`, starting at the device's) and \"Who sees your email\" (only you / the members of the chapter). Saving: one save for two quick presses, \"Not saved. Try again.\" for a refusal and words that do not claim more for a lost answer; what was typed is never lost.\n- Home: before Home, the name step, \"Welcome to <chapter>\", with \"You are signed in as <own email>, <role> of <chapter>.\" and Sign out, so nobody is trapped; Home gets \"Your profile\". `/<chapter>/profile`, `/<chapter>/people/<id>` (with every state), and \"See your profile as others do\".\n- `apps/web/src/connector/consent-screen.tsx:181`: the break.\n- Test changes it needs: `e2e/na-21.spec.ts`'s lead helper says her name through the API before pressing \"Invite people\" (setup only; the criteria's assertions stay).\n- The look at 320, 390 and 1440, the edges in the brief, the recording.\n\n**Decisions so far, each a careful developer's call**\n- A profile is a membership's, in each chapter's store; the directory holds none of it (ARCHITECTURE, section 5). Somebody in two chapters fills in two.\n- The email is the invitation's, kept with the membership at join; hidden until its owner chooses. A member with no name yet is answered 404 to the others, so nobody is ever named by their address.\n- The other members see what a member studies or works on too (Q54, option A meanwhile).\n- Skills are two lists of short phrases, typed as a list separated by commas.\n- A photo is a 256-pixel JPEG made in the browser, kept in the store's own table, not R2: no bucket exists for the app, and the preview's deploy refuses bindings it does not know.\n- Time zone: null until chosen, the device's as the start; the list is the platform's.\n- Library APIs: Context7's monthly quota was spent, so Drizzle's `customType` and blob columns, Hono's `bodyLimit` and the SQL storage's value types were read from the installed packages' own type files (`drizzle-orm/sqlite-core/columns/*.d.ts`, `hono/dist/types/middleware/body-limit`, `worker-configuration.d.ts`)."
+        },
+        {
+          "at": "2026-11-22T15:55",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Hand-over: built, all five checks green on the head `f192195`. In Review.\n\n**Checks on `f192195`:** `pnpm typecheck` pass; `pnpm lint` pass; `pnpm test` pass (609); `pnpm e2e` pass (108, the whole suite); `pnpm check` pass (backlog, migrations, builds, bundle 104 of 180 KB). The story's spec was recorded once on the final spec (`pnpm e2e:evidence e2e/na-22.spec.ts`, 3 passed, no `no close-up` note, frames looked at 390 wide).\n\n**Size:** 1,815 handwritten lines added and 116 removed against `33a544f`, not counting migrations or documents. That is past the 1,600 the orchestrator asked to hear about. Part 1 came to 575 plus the spec's 281. The review fixes came to about 80. Part 2 came to about 880: the form 318, the screens 184, Home 72, the avatar 57, the photo helper 52, words 51, the spec 80.\n\n**The parts and their files**\n1. Spec, written first: `e2e/na-22.spec.ts`.\n2. Part 1, the data (`10297c9`): `packages/shared/src/profile.ts`, `packages/shared/src/dates.ts` (each with tests); `apps/worker/src/chapter/schema.ts`, `migrations/chapter/0002_profiles.sql`, `chapter-store.ts`, `api/profiles.ts`, `api/profiles.test.ts`.\n3. First review's must-fix and should-fix, in a commit of their own (`933a842`):\n   - The time zone may be null on a save, stays null until chosen, and is kept by the platform's own name (at most 64 letters).\n   - `profileOf` never reads a photo's bytes, and `listMembers` returns ids, names and roles only.\n   - Another member's answer is compared as raw JSON.\n   - Hiding the email again hides it.\n   - A smuggled role, email or id changes nothing.\n   - A streamed photo of 100,001 bytes gets 413, and nothing is logged: `console.error` is spied and not called.\n   - Section 1 of ARCHITECTURE no longer names R2 for photos, and Q54 is named where it lists what members see.\n4. Part 2, the screens (`ff55f95`, `6b7805b`, `f192195`):\n   - `apps/web/src/home-screen.tsx`: `ChapterScreen` holds the name step, plus `NothingHere` and \"Your profile\" on Home.\n   - `apps/web/src/profile/profile-form.tsx`, `profile-screens.tsx` (the step, `/<chapter>/profile`, `/<chapter>/people/<id>`) and `photo.ts`.\n   - `apps/web/src/ui/avatar.tsx`, and `ui/page.tsx`, which is moved out of the invitations page.\n   - `api.ts`, `app.tsx`, `text.ts`, the components page, and `connector/consent-screen.tsx`, whose sentence now breaks.\n   - Documents: ARCHITECTURE sections 4, 5 and 7; DESIGN components and screens; TEST_STRATEGY on Home's logotype.\n\n**The review's eleven points, each with what holds it**\n1. **The name step comes before every chapter screen, in each chapter.** It is in `ChapterScreen`.\n   - na-22 AC1 \"On another page of Gamma her name is asked too\", at `/invitations`.\n   - na-21 \"An invitation to somebody who has an account already…\": the lead of Gamma joins Sigma and sees the step there with her own address.\n2. **Every test of na-20 and na-21 passes.** na-20 is untouched. In na-21, only setup and comments changed (below); no assertion was dropped or loosened.\n3. **Must-fix 2 was settled before the step.** Commit `933a842`, with tests in `profiles.test.ts` (\"keeps no time zone until the member chooses one…\") and `profile.test.ts`. The step saves no zone.\n4. **A photo is always drawn anew on a canvas as a 256 px JPEG, never sent as the chosen file.**\n   - The quality steps down until the photo is at most 100 kB, and a file over 10 MB is not read (na-22 AC1 \"A file over 10 MB is not even read\").\n   - A file the browser cannot draw is refused (AC1 \"A file that is not a photo…\").\n   - A PNG is accepted end to end by a server that takes JPEG only (AC1, AC3), which shows the re-encoding.\n   - The camera's orientation is followed (`imageOrientation: 'from-image'`). **No test holds the orientation.**\n5. **The preview uses a `data:` address, and the policy is unchanged.** The code is `asDataUrl` in `photo.ts`. **No test draws the profile page under the pages' policy:** the check in `pnpm check` draws Home only.\n6. **No missing name is ever filled from an email.**\n   - The server answers 404 for a member with no name (`profiles.test.ts` \"shows nobody who has not said their name yet\").\n   - Avatar initials come from the name only, and there are none before a name.\n   - The step shows the person their own address: AC1's first step asserts the sentence once.\n7. **One \"not found\" in every case.** AC3 \"Nobody at this address: the card a stranger gets\" and \"A lead of Beta at the same address finds nobody\" both show \"There is no chapter here for you\".\n8. **The form uses the shared schema and `skillsFrom`, and says which field is wrong before sending.**\n   - AC1 \"A name of spaces only…\" and AC2 \"Twenty-one skills are too many…\": the keyboard goes to the field.\n   - A refused photo puts the one before back (AC2 \"A photo refused…\").\n   - Typed text survives a refusal (AC2 \"A save that fails…\") and a lost answer (AC2 \"A save whose answer is lost…\").\n   - **No test holds** the loading skeletons, the person page's \"could not be loaded\" or the avatar's fallback when a photo fails to load.\n9. **The time-zone menu is `timeZones(shown zone)` with `timeZoneLabel`.** The shown zone is the chosen one, or else `deviceTimeZone()`. Held by AC2 \"Her profile: her time zone is her browser's\" and \"chooses Tokyo\". The email choice starts at \"Only you\" (AC3).\n10. **The documents were brought up to date:** ARCHITECTURE section 5 says the name is asked before any chapter screen, how the photo is made, and the time zone's rule; DESIGN has the screens.\n11. **Every step names its proof with `closeUp`.** The recording has no `no close-up` note. Test photos are generated shapes.\n\n**Earlier tests changed, with what each proved before and still proves**\n- `e2e/na-21.spec.ts`, `chapterWithItsLead`: it proved that the lead lands at `/<chapter>/home` with her screen drawn, and still asserts exactly that. Then, as setup, she says her name through the API (`PUT /me`) so that Home and \"Invite people\" are hers.\n- Two comments in `e2e/na-21.spec.ts`:\n  - The long-address test now says that its first screen is the name step. Its assertions are unchanged: the address shows, and nothing sticks out at 320, 390 and 1440. It found a real fault on the step, now fixed.\n  - The member's Home now has \"Your profile\". The assertions are unchanged.\n- `e2e/na-14.spec.ts`: the components page has an Avatars block. The list of blocks and the count of cards (10 to 11) follow it; it still proves one card in every block.\n- `e2e/support/smoke.ts`: the step's caption is shorter, \"Signed in as a demo member: the home screen\". Home's card grew by a button, so a two-line caption cut its logotype in na-15 AC1's inner recording. The assertions are unchanged.\n- Worker tests changed in part 1 because the shape changed: the member in `api.test.ts` and `operator.test.ts` is matched to the shown fields, and `chapter-store.test.ts` has migration 3 and six tables.\n- `scripts/check-builds.mjs`: its stand-in answer for `/me` is a whole profile.\n\n**Decisions made without asking**\n- A profile is a membership's, in each chapter's store (ARCHITECTURE section 5). Somebody in two chapters fills in two.\n- Other members see what a member studies or works on (Q54, option A meanwhile; the orchestrator kept it).\n- The email is the one the person was invited by, kept with the membership at join, and hidden until its owner chooses.\n- A member with no name is 404 to the others, and the step shows them only their own address.\n- Skills are two lists of at most 20 phrases of 40 letters, typed separated by commas, and shown as text joined by commas. Tags were not used, because the Tag's carried accessibility item is open.\n- Photos are kept in the store's own table, not R2: no bucket exists for the app, and the preview's deploy refuses unknown bindings.\n- Saving a text change does not \"take back\" what was typed: what was typed is never lost (NF7), and a toast says what happened. A refusal says \"Not saved. Try again.\"; a lost answer says \"No answer. Save again.\", and the save is safe to repeat. A photo change is shown at once and taken back with a toast.\n- The name step's way out is Sign out. Closing it brings it back on the next visit, and after saving, the screen the person came for is shown.\n- Home now has three buttons for a lead (\"Your profile\" added), and keeps the empty row for others that is already carried to story 2.7.\n- The time zone menu is the platform's list, plus the shown zone where the list leaves it out (`UTC`).\n- **Library APIs:** Context7's monthly quota was spent. I read the installed packages' own types instead: Drizzle's `customType` and column files, Hono's `bodyLimit`, `worker-configuration.d.ts` for SQL storage values, and `lib.dom` for `createImageBitmap` and `Intl.supportedValuesOf`.\n\n**For the product owner to look at**\n- Q54: whether members see what a member studies or works on.\n- The Home card with three buttons (the rail comes in story 2.7).\n- The step's words: \"Welcome to <chapter>\", the sentence with your own email, and \"Only your name is needed now; the rest can wait.\"\n- The films of stories 2.2 and 2.3 in the gallery show Home naming an invited person by their address. From this story on, they see the name step instead.\n\n**Carried items**\n- Taken: no screen shows another person's email unless they chose to; the name step comes before Home; the consent screen's sentence now breaks inside its card.\n- Not taken, and listed by the review as carried: a test that a photo goes with its member (story 2.5), and the review's nits."
+        },
+        {
+          "at": "2026-11-22T15:55",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-22T16:07",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. **Review: sent back, seven must-fix.** Two passes of code review and a design review: nothing crosses chapters, nobody sees another's email unless they chose to show it, and the first pass's items are all fixed. The whole review is `docs/reviews/na-22-review.md`; its last section says what is taken with the must-fix and what is carried.\n\nCode (two proofs missing):\n3. AC1 never shows that what she added on her first sign-in was kept: after \"Save and continue\", show the line, studies, both skill lists and the photo with `closeUp`.\n4. No test proves the photo is drawn anew and never sent as chosen: choose a JPEG under 100 kB, larger than 256 pixels, with a marker in an APP1 or COM segment (and an EXIF orientation of 6); the photo the server keeps is 256 by 256 and holds no marker.\n\nDesign:\n5. Your profile at 320: \"Save changes\" and \"See your profile as others do\" run past the form.\n6. After the name step, by keyboard, on the invitations page, the profile and a member's page the keyboard ends up on nothing: every screen behind `ChapterScreen` takes it on its title, as Home does.\n7. \"Remove photo\" removes itself and the keyboard ends up on nothing: it moves to \"Add a photo\".\n8. Once a photo is added, the avatar and its two buttons no longer fit one row and jump, with \"Change photo\" leaving the pointer: one place from the first moment, at every size.\n9. The consent screen at 320 by 568 with a 59-letter name pushes \"Don't allow\" below the window: both answers inside 568 for the longest name allowed.\n\nTaken with them, and nothing else: true words for a member's page \"not found\" inside one's own chapter (and DESIGN.md); the fields and the avatar set from what was kept after a save; the photo's lost answer asks `/me` again; one neutral card while `/me` is asked, before any screen behind the name step; the name step opens at its top at 320; the time zone's label fits at 320; `closeUp` on the kept time zone and on the photo another member sees, and `/me` answering `timeZone: null` after the first step; the five profile routes in `e2e/na-20.spec.ts`' list."
+        },
+        {
+          "at": "2026-11-22T17:02",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Fix round after the first return: all seven must-fix and every item taken with them. Head `515a961`. In Review.\n\n**Checks**\n- On `ced1b92`: `pnpm test` (609), the whole `pnpm e2e` (113) and `pnpm check` (backlog, migrations, builds and bundle at 104.2 of 180 KB) all pass.\n- The last commit, `515a961`, changes the story's spec only. On it:\n  - typecheck and lint pass;\n  - `pnpm e2e e2e/na-22.spec.ts` passes (8 tests);\n  - the spec was recorded once with all eight tests: no \"no close-up\" note and no stop. Frames of AC1, AC2 and AC3 were looked at 390 wide.\n- The spec passed 2 more times in a row on `ced1b92`.\n\n**Size:** 517 lines added and 140 removed against `f192195`, documents not counted.\n\n**Must-fix: what each commit does, and the test that failed before the change**\n- **3** (`38c39ab`): after \"Save and continue\" she opens her profile, and AC1 shows each thing she added with `closeUp`: the photo, the line, the studies and both lists of skills (now three steps for the films). It also checks that `/me` answers `timeZone: null`.\n  - Broken on purpose: a first save that sent an empty line and no skills failed the step (Received \"\").\n- **4** (`9c5e4f3`): AC3 makes a photo the way a camera does.\n  - The file is a JPEG under 100 kB, 600 by 300 pixels, with an EXIF orientation of 6 and the camera's words in a comment segment.\n  - The photo the server keeps must be 256 by 256, hold neither the words nor an `Exif` segment, and be turned the right way (dark on top).\n  - Broken on purpose: sending the chosen JPEG as it is fails the step (300 wide); drawing it without the turn fails it too (dark at the bottom).\n- **5** (`4cff9d4`): the buttons under the form are one column that shrinks with the form. The second button is now called \"See how others see you\": a pill does not break its words, so the label had to fit 320 wide.\n  - New test \"Your profile at 320, 390 and 1440 wide: every button inside the form\". It failed before: Save changes was 19 pixels out at 320.\n- **8** (`e0f1ec5`): the avatar now stands beside a column holding its two buttons. The room for \"Remove photo\" is kept, unseen, while there is nothing to remove or a change is under way.\n  - New test \"A photo added keeps its place, and its two buttons theirs, at 320, 390 and 1440 wide\". It failed before: the Name field moved 60 pixels at 320.\n  - The test compares where things stand, not their widths: the button's words change from \"Add a photo\" to \"Change photo\". Its left edge and top stay put.\n- **7** (`57879b3`): \"Remove photo\" hands the keyboard to the button above it.\n  - New AC2 step \"She removes her photo: the keyboard is on Add a photo\". It failed before.\n- **6** (`9808203`): this is done once. `ChapterScreen` tells the screen behind the name step that the step was just there, through a context. `Notice`, and every screen's title through `useTitleTakesKeyboard`, then take the keyboard.\n  - New test \"After the name step, whichever screen it stood before takes the keyboard on its title\" covers the invitations page, the profile and a member's page. It failed before, on the invitations page. AC1 already holds Home.\n- **9** (`ecec3a4`): in a window under 664 pixels high, the space between the consent screen's parts steps down from 24 to 16. This is done in the screen and in its waiting layout. Type and buttons keep their size.\n  - New test with a 60-letter name at 320 by 568, for Claude and for an app on this device. It failed before: \"Don't allow\" was 86% in the window.\n  - `e2e/na-18.spec.ts` passes unchanged (16 tests).\n  - `docs/DESIGN.md` says so.\n\n**Taken with them, and nothing else**\n- `aaf777c`: while `/me` is asked, every screen of a chapter shows the logo and an empty card with the room of Home's card. That room keeps Home in place, and `e2e/na-15.spec.ts`'s Home test passes unchanged. The screens' own waiting layouts before `/me` are gone.\n  - A member's page that finds nobody says \"There is nobody here\" with \"Nobody you can see has this address. Check it, or go to your chapter.\" It is the same card for nobody, for a member with no name yet, and for another chapter's address (AC3, two steps).\n  - ARCHITECTURE and DESIGN updated.\n- `c6656da`: after a save, the fields and the avatar's letters come from what was kept.\n  - A photo change or remove whose answer is lost asks `/me` and shows what the server keeps: \"No answer. Shown as kept now.\"\n  - If that cannot be asked either: \"No answer. Reload the page.\"\n  - AC2 tests a messy skills list tidied after the save, and a photo and a remove whose answers are lost while the server takes them. The photo half failed before the change.\n  - `f716109` is a race in that step's test, committed on its own: it waits for the remove's answer before letting the requests through again. It was seen once in four runs.\n- `1c9b51b`: the name step focuses Name without scrolling.\n  - New test at 320 by 568 with a long address. It failed before: the page had scrolled 318 pixels.\n  - A time zone is now named by its place and offset, \"Copenhagen (GMT+1)\", and the menu is sorted by those words, so typing a place finds it.\n  - The test checks the chosen words beside the menu's arrow at 320. It failed before by 57 pixels.\n  - The shared `timeZoneLabel` test changed with it.\n- `ddef637`: `closeUp` on the kept time zone and on the photo Mads sees. The five profile routes are in `e2e/na-20.spec.ts`'s list of a chapter's routes, and its counts follow that list.\n- `ced1b92`: DESIGN says how the photo's buttons stand and how a zone is named.\n- `515a961`: film steps split so that each named thing gets its close-up. The camera's pattern is black and light grey.\n\n**Decisions where the round left a choice**\n- **The second button's words:** a pill keeps its words on one line, so the label became \"See how others see you\", which fits at 320.\n- **The neutral card:** it is empty, but sized like Home's card, so that `e2e/na-15.spec.ts` (Home stands where its waiting card stood) holds unchanged.\n- **The time zone's label:** place and short offset, sorted by place. The region drops out of the words but stays in the value.\n- **The photo's lost answer:** it asks `/me`. If `/me` fails too, the photo before stays and the toast asks for a reload.\n\n**For the product owner:** the photo row keeps the room of \"Remove photo\", so with no photo there is an empty band under \"Add a photo\"; and the new not-found words on a member's page.\n\n**Not taken (carried, as the round said):** fields that grow for long text; room on Home for the longest name; a toast after the step in front of the profile; the member page's own placeholder; skills as tags; the cascade test; the nits."
+        },
+        {
+          "at": "2026-11-22T17:02",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-22T17:09",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. **Third look: the code review approves; the design look finds one must-fix.** The whole is in `docs/reviews/na-22-review.md`, \"Third look\". This is the last return the method allows. Five items and nothing else:\n\n1. The consent screen with a one-word name of 59 letters (which a profile accepts) or a long address before a name: the name does not break, the column widens, both answers are cut and the page scrolls sideways (`apps/web/src/connector/consent-screen.tsx`, `grid gap-24 short:gap-16` with no single shrinking column). A single shrinking column, and a test at 320 by 568 for both cases.\n2. `e2e/na-22.spec.ts:398-401`: `keptPhoto` waits until the photo button is no longer busy before asking what is kept.\n3. `apps/web/src/profile/photo.ts:18`: when `imageOrientation: 'from-image'` is refused (browsers before Chrome 112, Firefox 111, Safari 16), read the photo again without the option instead of refusing it as \"not a photo\".\n4. With no photo yet, the avatar aligned to the top of its column, beside \"Add a photo\".\n5. \"No answer. Shown as kept now.\" becomes \"No answer. This is what is saved.\""
+        },
+        {
+          "at": "2026-11-22T17:28",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Second return: the five items and nothing else. Head `20bf260`. In Review.\n\n**Checks on `20bf260`:** typecheck, lint, `pnpm test` (612, three of them new), the whole `pnpm e2e` (114) and `pnpm check` all pass. The story's spec also passed 2 more times (9 tests).\n\n**Recording:** I recorded once the tests this return changed or added: AC2, AC3, both consent-screen tests and the photo-row test, 5 passed. No \"no close-up\" note and no stop. Frames looked at 390 wide.\n\n**Pictures of the consent screen:** at 320, 390 and 1440, with a one-word name and with a long address, in `/tmp/claude-0/-home-user-nucleate-app/feee44dc-08d3-5b70-bef8-c5ef75abb292/scratchpad/look5/`. The words break inside the card at every size, and both answers are whole.\n\n**Size:** 106 lines added and 23 removed against `515a961`, documents not counted.\n\n**The items, each with its commit and what failed when the fix was broken or absent**\n1. `84c2c11`: the consent screen's column, and its waiting layout's, is now one column as wide as the card and no wider.\n   - New test \"The consent screen breaks a one-word name of 59 letters, and a long address, inside its card\". It runs at 320 by 568, for Claude and for an app on this device. It checks four things: the sentence stays at 17 pixels; the window has not scrolled either way; both answers are whole and inside 568; nothing sticks out.\n   - The checks are a helper shared with the earlier 60-letter test, whose assertions are unchanged.\n   - Before the fix: Allow access was only 60% in the window. `e2e/na-18.spec.ts` passes unchanged (16 tests).\n2. `3db4599`: AC3 waits until \"Change photo\" is no longer busy before it asks what the server keeps.\n   - Shown with a stand-in upload slowed by 1.5 seconds: without the wait, AC3 fails (\"text/plain\" where it wants \"image/jpeg\"); with it, it passes.\n3. `6679e68`: `pictureIn` in `apps/web/src/profile/photo.ts` reads the file with `imageOrientation: 'from-image'`. If the browser refuses that value, it reads the file again without the option.\n   - Three unit tests with `createImageBitmap` stood in for: a browser that knows the value, one that refuses it, and a file no browser can read.\n   - Broken by answering nothing on refusal: the second test fails.\n   - Two other files changed with it: the node project in `vitest.config.ts` now takes `apps/web/src/**/*.test.ts`, and `docs/TEST_STRATEGY.md` says so.\n4. `0cac16b`: the photo row is `items-start`, so the avatar and \"Add a photo\" share a top line.\n   - The photo-row test now also asserts the photo's top equals its first button's top, at 320, 390 and 1440. It failed before (16 pixels lower at 320).\n   - The same test still finds nothing moves when a photo comes.\n5. `20bf260`: \"No answer. This is what is saved.\" AC2 failed on the old words first.\n\n**Not taken:** the typing overwrite during a save, the widest 60 letters, the time zones' labels and the nits stay carried, as the verdict says."
+        },
+        {
+          "at": "2026-11-22T17:28",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-22T17:41",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA."
+        },
+        {
+          "at": "2026-11-22T17:41",
+          "author": "Claude",
+          "role": "AI Review",
+          "body": "**Approved after two returns.** Code review in four looks and a design review in three; the last look of each found no must-fix. The five checks are green on `48b3cf0` (612 unit tests, 114 end-to-end, `pnpm check`) and the story's spec once more alone. The whole review is `docs/reviews/na-22-review.md`.\n\nCarried, by story: to story 2.5, a test that a photo goes with its member, the member page's placeholder jump, skills as tags, the avatar in a list; to story 2.7, the rail's avatar as the way to the profile; question Q55 (the consent screen for somebody with no name yet and a very long address); and the earlier looks' lists."
+        },
+        {
+          "at": "2026-11-22T17:48",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Asked for my name first; photo, line, studies and skills added and kept: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Asked for my name first; photo, line, studies and skills added and kept",
+              "path": "evidence/NA-22/ac1.webm",
+              "bytes": 4606900
+            }
+          ]
+        },
+        {
+          "at": "2026-11-22T17:48",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Change my profile later and choose my time zone: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Change my profile later and choose my time zone",
+              "path": "evidence/NA-22/ac2.webm",
+              "bytes": 4180342
+            }
+          ]
+        },
+        {
+          "at": "2026-11-22T17:48",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Members see name, photo, line, skills; email only if chosen: fail",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "fail",
+              "label": "Members see name, photo, line, skills; email only if chosen",
+              "path": "evidence/NA-22/ac3.webm",
+              "bytes": 2564010
+            }
+          ]
+        },
+        {
+          "at": "2026-11-22T17:48",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "**QA evidence: AC1 and AC2 pass, AC3 fails (\"cannot be read on a phone\").** Recorded once with `pnpm e2e:evidence e2e/na-22.spec.ts` on fresh demo data (`pnpm seed`), branch `story/na-22` at `38c2f7b`: 9 of 9 tests passed, the six beyond the criteria included. Each criterion's MP4 was cut into frames (`evidence/NA-22/frames/`, every two seconds, the last two seconds at four a second, and the key steps at two and five a second) and judged at full size and at 390 pixels wide. `test-results/results.json` has no notes of the type `no close-up`. Every photo is a generated pattern (a dark disc, or a disc half black and half grey); no face, no link and no token is on any frame. Not published: the gallery takes a story when every criterion passes. The videos are in `evidence/NA-22/` (ac1 to ac3, `.mp4` and `.webm`).\n\n| Criterion | Result | What its frames show |\n| --- | --- | --- |\n| AC1: on my first sign-in I am asked for my name, and can add the rest | pass | \"Welcome to Gamma … Only your name is needed now\" and \"Enter your name.\" read at 390 for over two seconds each; the photo, the line, the studies and both skill lists are added, and after signing in again her profile shows the photo, \"Here to make events people remember.\", \"Biochemistry\", \"Events, writing\" and \"Fundraising\", each close up and readable. |\n| AC2: I can change these later and choose my time zone | pass | \"Tokyo (GMT+9)\" chosen, \"Profile saved.\", and after a reload \"Tokyo (GMT+9)\" still there, close up for about four seconds; the changed line \"Events, from Copenhagen and now Tokyo.\" reads at 390 for about six seconds, though only behind the photo steps' toasts; the photo is removed and \"Add a photo\" returns. |\n| AC3: other members see my name, photo, line and skills, and my email if I choose | **fail** | Mads sees her photo and name close up for about three seconds, her line and skills readable, and, after she chooses \"The members of Gamma\", \"Email lead.cc1fa4@nucleate.test\" close up. But her email's absence before she chooses is never readable on a phone: see below. |\n\n**AC3, the step \"Her line and her skills, and no email\":** the close-up stops at \"Wants to build / Fundraising\", with that row cut at the bottom of the frame, so it never shows where an email row would stand. The card's end (\"Fundraising\", then \"Back to home\", nothing between) is seen on the whole screen only, about 1.4 seconds in that step and 1.4 seconds in \"Mads, a member, opens her page: her photo and name\", with its labels a few pixels high at 390 wide. So the half of the criterion that says the email is hidden until she chooses has no proof a phone viewer can read for two seconds. No `no close-up` note names it: the step names the line and the skills, not the card's end. Right: a step whose close-up holds the end of her card as Mads sees it, the last row and \"Back to home\", or the whole card at a distance that reads at 390.\n\n**What a phone viewer would stumble over (not failures):**\n- AC2 \"Her profile: her time zone is her browser's\": the time zone never appears in that step; only Name is shown close up, and the Time zone field stays below the fold.\n- AC2 \"She changes her line and chooses Tokyo\": the line is never shown close up; the changed line is read under the captions \"A photo refused…\" and \"A photo whose answer is lost…\". In \"Back on her profile later, the change is kept\" the kept line is on the whole screen only, about half a second.\n- AC2: the toasts \"Photo not changed. Try again.\" and \"No answer. This is what is saved.\" cover the \"What you study or work on\" field (\"Molecu…\").\n- AC1 and AC3: the photo close-ups cut the words beside them mid-line at the right edge (\"Tell the members of Gamma who you are\", \"to the member\").\n- AC1: at 390 the generated photo reads as a plain dark disc; only \"Change photo\" and \"Remove photo\" tell the viewer a photo is there.\n\nRecord again: `pnpm seed && pnpm e2e:evidence e2e/na-22.spec.ts`"
+        },
+        {
+          "at": "2026-11-22T17:48",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Progress. QA: sent back, one criterion fails.\n\n- **AC3 fails, \"cannot be read on a phone\".** Its test passed. In the film (`evidence/NA-22/ac3.mp4`), the email being hidden from Mads before Gudrun chooses is never readable at 390 wide for two seconds. The close-up of \"Her line and her skills, and no email\" stops at \"Wants to build / Fundraising\", cut at the frame's bottom, and never shows where an email row would be. The end of the card, with \"Back to home\" and no email, is only on the whole screen, about 1.4 seconds in each of two steps. Right: a step whose close-up holds the end of her card as Mads sees it, or the whole card at a distance that reads at 390.\n\nAC1 and AC2 pass. The summary comment lists the stumbles in the AC2 film: the browser's time zone is never on screen in its step, and the changed line is never shown close up under its own caption."
+        },
+        {
+          "at": "2026-11-23T05:28",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "**QA's return on AC3 answered: the film now moves in on the end of her card, where no email stands.** One change, in `e2e/na-22.spec.ts` only; no app code changed.\n\n- The step \"Her line and her skills, and no email\" is two steps now. \"Her line and her skills\" names the line and \"Events, Writing\", as before. The new step \"No email at the end of her card\" names with `closeUp` \"Wants to build\", \"Fundraising\" and the \"Back to home\" button: together about 120 pixels of the window high, so one close-up holds all three under a one-line caption.\n- Every assertion is kept: \"Fundraising\" visible, `not.toContainText(gamma.lead)` on the whole card and the accessibility check moved into the new step. Two visibility checks were added so the step can name what it shows (\"Wants to build\" and \"Back to home\"); neither tests anything else.\n- Checks: `pnpm e2e e2e/na-22.spec.ts` 9 of 9 passed; `pnpm typecheck` and `pnpm lint` pass.\n- Recorded AC3 alone on fresh demo data (`pnpm e2e:evidence e2e/na-22.spec.ts -g \"AC3\"`): passed, no `no close-up` note, no stop. Cut at ten frames a second at 390 wide: under the caption \"No email at the end of her card\", \"Skills / Events, Writing\", \"Wants to build / Fundraising\", then \"Back to home\" and the card's rounded end, with nothing between \"Fundraising\" and the button, rest close up and readable for 2.0 seconds (34.0 to 35.9 s of the film), after a readable move-in of about 0.2 s.\n- Not done here: the AC2 stumbles QA listed (not failures) stay as they are; this return was criterion 3 only. The evidence in `evidence/NA-22/` is QA's earlier recording; QA records it again."
+        },
+        {
+          "at": "2026-11-23T05:39",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review. Criterion 3's film: one step split so that its close-up holds the end of her card, where no email stands (06794c3). No app code changed."
+        },
+        {
+          "at": "2026-11-23T05:39",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA."
+        },
+        {
+          "at": "2026-11-23T05:39",
+          "author": "Claude",
+          "role": "AI Review",
+          "body": "The film fix is checked: the diff keeps every assertion, a frame at 390 wide shows the end of her card with no email, and the five checks are green on 06794c3 (612 unit, 114 end-to-end, pnpm check). In QA again; all three criteria are recorded anew."
+        },
+        {
+          "at": "2026-11-23T05:46",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Asked for my name first; what I add is kept: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Asked for my name first; what I add is kept",
+              "path": "evidence/NA-22/ac1.webm",
+              "bytes": 3336396
+            }
+          ]
+        },
+        {
+          "at": "2026-11-23T05:46",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Change it later and choose my time zone: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Change it later and choose my time zone",
+              "path": "evidence/NA-22/ac2.webm",
+              "bytes": 3126150
+            }
+          ]
+        },
+        {
+          "at": "2026-11-23T05:46",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Members see name, photo, line, skills; email only if shown: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Members see name, photo, line, skills; email only if shown",
+              "path": "evidence/NA-22/ac3.webm",
+              "bytes": 2014000
+            }
+          ]
+        },
+        {
+          "at": "2026-11-23T05:47",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "**QA evidence, NA-22, recorded anew on fresh demo data: all three criteria pass.** `pnpm e2e:evidence e2e/na-22.spec.ts`: 9 of 9 passed, the three `AC<n>` tests among them; no `no close-up` note in `test-results/results.json`. Frames judged at full size and at 390 wide.\n\n- **AC1 — pass.** A new lead opens her invitation and gets \"Welcome to Gamma … Only your name is needed now\"; an empty save says \"Enter your name.\" close up; a file that is not a photo and one over 10 MB are refused in words; her photo (a generated pattern), line, studies and skills are added, and on her profile later the photo, \"Here to make events people remember.\", \"Biochemistry\", \"Events, writing\" and \"Fundraising\" are each held close up and readable at 390 for about two seconds or more; a member who has a name goes straight to Home.\n- **AC2 — pass.** She chooses Tokyo and saves (\"Profile saved.\" close up); after the reload, under \"Back on her profile later, the change is kept\", \"Tokyo (GMT+9)\" is held close up for about four seconds; the new line \"Events, from Copenhagen and now Tokyo.\" is readable close up later in the film (from about 43 s), and too many skills, a failed save, refused and lost photo answers each say so in words.\n- **AC3 — pass.** Mads, a member, opens her page: her photo, \"Gudrun Example\", her line, \"Biochemistry\", \"Events, Writing\" and \"Fundraising\" read close up; the new step \"No email at the end of her card\" holds \"Wants to build / Fundraising\" and \"Back to home\", with nothing between, readable at 390 from 34.1 s to 36.0 s (2.0 s); after she chooses to show it, \"Email lead.12c6e6@nucleate.test\" reads close up for about three seconds; a member of another chapter at the same address gets \"There is nobody here\".\n\nNo real face, working link or token in any frame; every name and address is demo data.\n\n**Stumbles for a viewer on a phone (not failures):**\n- AC2, \"Her profile: her time zone is her browser's\": the close-up stays on Name; the browser's time zone (Copenhagen) is never on screen in that step.\n- AC2, \"Back on her profile later, the change is kept\": the step names the line too, but the page comes back scrolled down and the close-up shows only the time zone; the kept line is first read close up under the photo captions that follow.\n- AC2, \"She changes her line and chooses Tokyo\": the line she types is never shown close up as she types it.\n- AC3, \"No email at the end of her card\": the close-up rests exactly two seconds, the shortest that counts.\n\nVideos: https://nucleate-app-evidence.pages.dev/na-22/ (and `evidence/NA-22/ac1.mp4` to `ac3.mp4` on this machine).\n\nTo record again: `pnpm seed && pnpm e2e:evidence e2e/na-22.spec.ts`"
+        },
+        {
+          "at": "2026-11-23T05:47",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-22/"
     },
     {
       "key": "NA-23",

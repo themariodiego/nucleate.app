@@ -1,5 +1,6 @@
 import { chapterSlugSchema, emailSchema } from './chapter';
 import { roles } from './permissions';
+import { ownProfileSchema } from './profile';
 import { z } from './zod';
 
 export { isAppName, longestAppName, plainPunctuation } from './app-name';
@@ -27,6 +28,18 @@ export {
   type PendingInvitations,
 } from './invitation';
 export { can, roles, type Role } from './permissions';
+export { deviceTimeZone, isTimeZone, timeZoneLabel, timeZoneNamed, timeZones } from './dates';
+export {
+  ownProfileSchema,
+  personSchema,
+  photoLimits,
+  profileLimits,
+  profileSchema,
+  skillsFrom,
+  type OwnProfile,
+  type Person,
+  type Profile,
+} from './profile';
 
 const chapterSchema = z.object({ slug: chapterSlugSchema, name: z.string() });
 
@@ -44,8 +57,8 @@ export type Roster = z.infer<typeof rosterSchema>;
 export const sessionSchema = z.object({ chapters: chapterListSchema });
 export type Session = z.infer<typeof sessionSchema>;
 
-/** Who the signed-in person is in one chapter, from that chapter's store. */
-export const meSchema = z.object({ chapter: chapterSchema, member: memberSchema });
+/** Who the signed-in person is in one chapter, with their profile there, from that chapter's store. */
+export const meSchema = z.object({ chapter: chapterSchema, member: ownProfileSchema });
 export type Me = z.infer<typeof meSchema>;
 
 /** The people of the demo data, chapter by chapter, as the demo page offers them. Each has the name they are signed in by, such as `alpha.lead`. */

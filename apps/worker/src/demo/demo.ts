@@ -76,10 +76,11 @@ export async function resetDemoData(env: Env, now: Date, forgetConnector = false
       .values(people.map(({ userId, chapterId }) => ({ userId, chapterId, createdAt: now }))),
   ]);
   for (const chapter of demoChapters) {
-    const rows = chapter.people.map(({ userId, name, role }) => ({
+    const rows = chapter.people.map(({ userId, name, email, role }) => ({
       id: `member-${userId}`,
       userId,
       name,
+      email,
       role,
       createdAt: now,
     }));

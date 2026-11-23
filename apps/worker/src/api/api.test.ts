@@ -55,7 +55,7 @@ it('tells a signed-in member who they are in their chapter, from that chapter’
   expect(reached).not.toHaveBeenCalled();
 
   const me = meSchema.parse(await (await ask('/api/c/alpha/me', { headers })).json());
-  expect(me).toEqual({
+  expect(me).toMatchObject({
     chapter: { slug: 'alpha', name: 'Alpha' },
     member: { name: 'Alma Example', role: 'member' },
   });
@@ -242,7 +242,7 @@ it('keeps a demo person signed in through a reset of the demo data', async () =>
 
   expect((await ask('/api/demo/reset', { method: 'POST', headers: seedToken })).status).toBe(204);
   const me = meSchema.parse(await (await ask('/api/c/beta/me', { headers })).json());
-  expect(me.member).toEqual({ name: 'Bo Sample', role: 'member' });
+  expect(me.member).toMatchObject({ name: 'Bo Sample', role: 'member' });
 });
 
 it('sends every answer of the API, a refusal too, with headers that keep it uncached and unframed', async () => {

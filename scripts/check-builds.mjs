@@ -171,7 +171,10 @@ async function servedUnderItsHeaders(paths) {
     // the door's code, so the two answers a signed-in browser gets are stood in for. The page,
     // its files and the policy that judges what the page does are the build's own.
     const alpha = { slug: 'alpha', name: 'Alpha' };
-    const me = { chapter: alpha, member: { name: 'Asta Example', role: 'lead' } };
+    const profile = { id: 'member-1', email: 'alpha.lead@nucleate.test', photo: null, line: '' };
+    const said = { work: '', skills: [], wants: [], timeZone: null, showEmail: false };
+    const member = { ...profile, ...said, name: 'Asta Example', role: 'lead' };
+    const me = { chapter: alpha, member };
     await page.route('**/api/session', (route) => route.fulfill({ json: { chapters: [alpha] } }));
     await page.route('**/api/c/alpha/me', (route) => route.fulfill({ json: me }));
     await page.goto(`${served.origin}/alpha/home`, { waitUntil: 'networkidle' });

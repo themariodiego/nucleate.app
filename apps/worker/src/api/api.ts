@@ -1,4 +1,4 @@
-import type { ChapterContents, Me, Session } from '@nucleate/shared';
+import type { ChapterContents, Session } from '@nucleate/shared';
 import { Hono } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import { endSession, signedIn } from '../auth/session';
@@ -8,6 +8,7 @@ import { chapterStore } from '../chapter/chapter-store';
 import { consent } from '../connector/consent';
 import { chaptersOf, type OwnChapter } from '../directory/memberships';
 import { invitations } from './invitations';
+import { profiles } from './profiles';
 
 /** What a route under `/api/c/:chapter` is handed: who is signed in, and the chapter, confirmed as theirs. */
 export interface InChapter {
@@ -31,17 +32,12 @@ const inChapter = createMiddleware<InChapter>(async (c, next) => {
 
 const chapter = new Hono<InChapter>()
   .use(signedIn, inChapter)
-  .get('/me', async (c) => {
-    const { id, slug, name } = c.var.chapter;
-    const member = await chapterStore(c.env, id).memberOf(c.var.userId);
-    if (!member) return c.notFound();
-    return c.json<Me>({ chapter: { slug, name }, member });
-  })
   // What the chapter holds, until playbooks and tasks have routes of their own (Epics 3 and 5).
   .get('/contents', async (c) => {
     const contents = await chapterStore(c.env, c.var.chapter.id).contentsFor(c.var.userId);
     return contents ? c.json<ChapterContents>(contents) : c.notFound();
   })
+  .route('/', profiles)
   .route('/connector', consent)
   .route('/invitations', invitations);
 

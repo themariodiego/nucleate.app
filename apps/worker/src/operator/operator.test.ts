@@ -194,7 +194,8 @@ it('makes the lead a member when they open the invitation, once, and nobody else
   const session = sessionSchema.parse(await (await ask('/api/session', { headers })).json());
   expect(session.chapters).toEqual([{ slug: 'gamma', name: 'Gamma' }]);
   const me = meSchema.parse(await (await ask('/api/c/gamma/me', { headers })).json());
-  expect(me.member).toEqual({ name: gamma.lead, role: 'lead' });
+  // She has no name until she says it (story 2.4): the invitation's email is hers.
+  expect(me.member).toMatchObject({ name: '', email: gamma.lead, role: 'lead' });
   expect(await statuses(['/api/c/gamma/contents'], headers)).toEqual([200]);
   // The chapter's one member is the person the invitation was sent to, and the invitation is spent.
   expect(await rows('memberships JOIN users ON id = user_id')).toMatchObject([

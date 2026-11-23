@@ -1,42 +1,29 @@
 import { can, type Me, type PendingInvitations } from '@nucleate/shared';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { api, refusalOf, useAnswer } from '../api';
-import { Bar, ChapterScreen, Notice } from '../home-screen';
+import { Bar, ChapterScreen, Notice, useTitleTakesKeyboard } from '../home-screen';
 import { text } from '../text';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { Centred } from '../ui/centred';
 import { EmptyState } from '../ui/empty-state';
 import { keyboardToNeighbourOf, oncePerGesture } from '../ui/keyboard';
-import { Logo } from '../ui/logo';
+import { Page } from '../ui/page';
 import { useToast } from '../ui/toast';
 import { InviteForm } from './invite-form';
 
 type Pending = PendingInvitations['invitations'];
 const words = text.invitations;
 
-/**
- * A screen that grows as it is used: the logo, and its cards under it from the top of the window,
- * in the column of a form. Nothing above a card moves when a list in it gets longer.
- */
-function Page({ busy = false, children }: { busy?: boolean; children: ReactNode }) {
-  return (
-    <main
-      aria-busy={busy || undefined}
-      className="flex min-h-dvh flex-col items-center gap-16 px-16 pb-96"
-    >
-      <Logo />
-      <div className="grid w-full max-w-form grid-cols-1 gap-16">{children}</div>
-    </main>
-  );
-}
-
 /** The screen's first card: its title, one line that `says` what it is for, and what follows them. */
 function TitleCard({ says, children }: { says: ReactNode; children?: ReactNode }) {
+  const title = useTitleTakesKeyboard();
   return (
     <Card className="grid grid-cols-1 gap-24">
       <div className="grid gap-8">
-        <h1 className="text-title sm:text-title-lg">{words.title}</h1>
+        <h1 {...title} className="text-title sm:text-title-lg">
+          {words.title}
+        </h1>
         <p className="text-body-sm text-ink-soft">{says}</p>
       </div>
       {children}
@@ -249,18 +236,11 @@ function Invitations({ chapter }: { chapter: Me['chapter'] }) {
  * the page says that and offers nothing that would need one.
  */
 export function InvitationsScreen({ chapter }: { chapter: string }) {
-  const waiting = (
-    <Page busy>
-      <div aria-hidden>
-        <TitleCard says={<Bar>{words.whatFor('')}</Bar>} />
-      </div>
-    </Page>
-  );
   const toHome = () => {
     location.assign(`/${chapter}/home`);
   };
   return (
-    <ChapterScreen chapter={chapter} waiting={waiting}>
+    <ChapterScreen chapter={chapter}>
       {(me) => {
         if (!can(me.member, 'invite')) return <ForLeads chapter={me.chapter} />;
         if (__SIGN_IN_LINKS__) return <Invitations chapter={me.chapter} />;

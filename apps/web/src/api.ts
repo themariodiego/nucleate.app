@@ -4,10 +4,13 @@ import {
   invitationOpenedSchema,
   inviteRefusedSchema,
   meSchema,
+  ownProfileSchema,
   pendingInvitationsSchema,
+  personSchema,
   sessionSchema,
   type ConsentDecision,
   type Invite,
+  type Profile,
 } from '@nucleate/shared';
 import { useEffect, useState } from 'react';
 
@@ -28,12 +31,21 @@ class Refused extends Error {
 export const refusalOf = (error: unknown): Refusal =>
   error instanceof Refused ? error.refusal : 'failed';
 
-/** Asks the server one thing, sending `body` along as JSON if there is one, and turns every answer but a good one into a `Refusal`. */
+/** Whether the server answered at all, refusing: a request with no answer may have been carried out. */
+export const wasAnswered = (error: unknown) => error instanceof Refused && error.said !== undefined;
+
+/**
+ * Asks the server one thing, sending `body` along if there is one: a file as it is, anything else
+ * as JSON. Every answer but a good one becomes a `Refusal`.
+ */
 export async function ask(path: string, method = 'GET', body?: unknown): Promise<Response> {
-  const sent = body !== undefined && {
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  };
+  const sent =
+    body instanceof Blob
+      ? { headers: { 'Content-Type': body.type }, body }
+      : body !== undefined && {
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        };
   const response = await fetch(path, { method, ...sent }).catch(() => undefined);
   if (response?.ok) return response;
   const refusals: Record<number, Refusal> = {
@@ -52,8 +64,22 @@ export async function ask(path: string, method = 'GET', body?: unknown): Promise
 export const api = {
   /** The chapters the signed-in person belongs to. */
   session: async () => sessionSchema.parse(await (await ask('/api/session')).json()),
-  /** Who the signed-in person is in a chapter, named as it is in the address. */
+  /** Who the signed-in person is in a chapter, named as it is in the address, with their profile there. */
   me: async (chapter: string) => meSchema.parse(await (await ask(`/api/c/${chapter}/me`)).json()),
+  /** Saves the signed-in person's profile in a chapter, whole, and answers it as it is kept. */
+  saveProfile: async (chapter: string, profile: Profile) =>
+    ownProfileSchema.parse(await (await ask(`/api/c/${chapter}/me`, 'PUT', profile)).json()),
+  /** Sends a new photo, a small JPEG, and answers its name. */
+  sendPhoto: async (chapter: string, jpeg: Blob) => {
+    const sent = await ask(`/api/c/${chapter}/me/photo`, 'PUT', jpeg);
+    return ownProfileSchema.pick({ photo: true }).parse(await sent.json()).photo;
+  },
+  removePhoto: async (chapter: string) => {
+    await ask(`/api/c/${chapter}/me/photo`, 'DELETE');
+  },
+  /** Another member of a chapter, as its members see them. `not-found` is nobody there. */
+  person: async (chapter: string, id: string) =>
+    personSchema.parse(await (await ask(`/api/c/${chapter}/people/${id}`)).json()),
   signOut: async () => {
     await ask('/api/session', 'DELETE');
   },
@@ -98,6 +124,10 @@ export const api = {
       await (await ask(`/api/c/${chapter}/connector/consent`, 'POST', decision)).json(),
     ),
 };
+
+/** Where a photo that an answer names is shown from. */
+export const photoAt = (chapter: string, photo: string | null) =>
+  photo ? `/api/c/${chapter}/photos/${photo}` : undefined;
 
 type Answer<T> =
   { state: 'loading' } | { state: 'ready'; data: T } | { state: 'refused'; refusal: Refusal };

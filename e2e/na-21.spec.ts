@@ -23,6 +23,8 @@ async function invitationsTo(page: Page, email: string) {
 /** A link as a film shows it: without the token that makes it work. */
 const withoutItsToken = (link = '') => link.replace(/#.+/, '#… (64 digits)');
 
+const noTimeZone = { line: '', work: '', skills: [], wants: [], timeZone: null, showEmail: false };
+
 /** Starts a chapter, signs its lead in by her invitation, and names people nobody has invited yet. */
 async function chapterWithItsLead(page: Page, name = 'Gamma') {
   const mark = randomBytes(3).toString('hex');
@@ -34,9 +36,18 @@ async function chapterWithItsLead(page: Page, name = 'Gamma') {
   expect(started.status()).toBe(201);
   await page.goto((await invitationsTo(page, lead))[0] ?? '');
   await expect(page).toHaveURL(`/${slug}/home`);
-  // Until her home is drawn: a test that then opens a link in a browser where nobody is signed in
-  // would otherwise take the cookie from a request of this screen, which sends the page to "/".
+  // Until her first screen is drawn: a test that then opens a link in a browser where nobody is
+  // signed in would otherwise take the cookie from a request of this screen, which sends the page
+  // to "/".
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  // Setup: she says her name as her first screen would (story 2.4), and Home is hers.
+  const named = await page.request.put(`/api/c/${slug}/me`, {
+    headers: ownPage(),
+    data: { ...noTimeZone, name: 'Gamma Lead' },
+  });
+  expect(named.status()).toBe(200);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Invite people' })).toBeVisible();
   return { name, slug, lead, person: (first: string) => `${first}.${mark}@nucleate.test` };
 }
 type Chapter = Awaited<ReturnType<typeof chapterWithItsLead>>;
@@ -259,7 +270,7 @@ test('AC4: a member or coordinator cannot open the invitations page', async ({ p
     await test.step(`${who}: no way to it on the home screen`, async () => {
       await as(person);
       await page.goto('/alpha/home');
-      // The card's one button is Sign out: a lead's has "Invite people" above it.
+      // Your profile and Sign out, and no more: a lead's card has "Invite people" above them.
       await expect(closeUp(page.getByText(/^You are signed in as A/))).toBeVisible();
       await expect(closeUp(page.getByRole('button', { name: 'Sign out' }))).toBeVisible();
       await expect(page.getByRole('button', { name: 'Invite people' })).toHaveCount(0);
@@ -464,7 +475,7 @@ test('Two cancels that are both refused, with no connection for a new list: both
   ]);
 });
 
-// Until story 2.4 a member's name is their address, and Home is the first screen they see.
+// A member with no name yet (story 2.4) sees their own address on the first screen, the name step.
 test('Home keeps its card for somebody whose address is long, at 320, 390 and 1440 wide', async ({
   page,
 }) => {

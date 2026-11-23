@@ -1,14 +1,49 @@
 import { roles } from '@nucleate/shared';
-import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { customType, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
 const id = text().primaryKey();
 const createdAt = integer({ mode: 'timestamp_ms' }).notNull();
 
+const skills = () => text({ mode: 'json' }).$type<string[]>().notNull().default([]);
+
+/**
+ * A member and their profile in this chapter (story 2.4). A profile is a membership's, not a
+ * person's: what somebody says of themselves in one chapter is that chapter's alone. `name` is
+ * empty until the member has said it, on their first sign-in. `email` is the address they were
+ * invited by, shown to the other members only when `showEmail` says so. `timeZone` is null until
+ * they choose one.
+ */
 export const members = sqliteTable('members', {
   id,
   userId: text().notNull().unique(),
   name: text().notNull(),
   role: text({ enum: roles }).notNull(),
+  createdAt,
+  email: text(),
+  line: text().notNull().default(''),
+  work: text().notNull().default(''),
+  skills: skills(),
+  wants: skills(),
+  timeZone: text(),
+  showEmail: integer({ mode: 'boolean' }).notNull().default(false),
+  updatedAt: integer({ mode: 'timestamp_ms' }),
+});
+
+// The store's own SQLite keeps a BLOB as an ArrayBuffer, and hands one back.
+const bytes = customType<{ data: ArrayBuffer; driverData: ArrayBuffer }>({
+  dataType: () => 'blob',
+});
+
+/**
+ * A member's photo, one at most, apart from the member so that reading members never reads
+ * photos. Its `id` is new with every photo, and is how answers name it: a new photo, a new name.
+ */
+export const photos = sqliteTable('photos', {
+  memberId: text()
+    .primaryKey()
+    .references(() => members.id, { onDelete: 'cascade' }),
+  id: text().notNull().unique(),
+  jpeg: bytes().notNull(),
   createdAt,
 });
 

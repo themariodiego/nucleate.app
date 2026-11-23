@@ -2,15 +2,18 @@ import {
   can,
   type ChapterContents,
   type InviteRefused,
-  type Me,
+  type OwnProfile,
+  type Person,
+  type Profile,
   type Role,
+  type WhoAmI,
 } from '@nucleate/shared';
 import { DurableObject } from 'cloudflare:workers';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/durable-sqlite';
 import { migrate } from 'drizzle-orm/durable-sqlite/migrator';
 import migrations from '../../migrations/chapter/migrations';
-import { invitations, members, onboardingSteps, playbooks, tasks } from './schema';
+import { invitations, members, onboardingSteps, photos, playbooks, tasks } from './schema';
 import { startingRows } from './starting-content';
 
 const open = (storage: DurableObjectStorage) => drizzle(storage, { casing: 'snake_case' });
@@ -27,7 +30,7 @@ const holdsAnything = (tx: Transaction) =>
   [playbooks, members, invitations].some((table) => tx.select().from(table).get());
 
 function empty(tx: Transaction): void {
-  for (const table of [members, invitations, playbooks, onboardingSteps, tasks]) {
+  for (const table of [photos, members, invitations, playbooks, onboardingSteps, tasks]) {
     tx.delete(table).run();
   }
 }
@@ -83,7 +86,8 @@ export class ChapterStore extends DurableObject<Env> {
    * invitation that was cancelled lets nobody in, also once the address is invited again. Only a
    * row of the directory from before it kept the name (story 2.2) has none, and is found by the
    * address alone. Asked again for somebody who has joined, it changes nothing, and nobody joins
-   * without an invitation. Until a member has said their name (story 2.4), they go by their email.
+   * without an invitation. The invitation's email becomes the member's, and their name is empty
+   * until they say it, on their first sign-in (story 2.4).
    */
   join(
     { userId, email, invitationId }: { userId: string; email: string; invitationId: string | null },
@@ -95,7 +99,7 @@ export class ChapterStore extends DurableObject<Env> {
       const named = invitationId ? and(theirs, eq(invitations.id, invitationId)) : theirs;
       const invited = tx.delete(invitations).where(named).returning().get();
       if (!invited) return false;
-      const member = { id: crypto.randomUUID(), userId, name: email, role: invited.role };
+      const member = { id: crypto.randomUUID(), userId, name: '', email, role: invited.role };
       tx.insert(members)
         .values({ ...member, createdAt: now })
         .run();
@@ -208,14 +212,93 @@ export class ChapterStore extends DurableObject<Env> {
     });
   }
 
-  listMembers(): (typeof members.$inferSelect)[] {
-    return this.#db.select().from(members).orderBy(members.name).all();
+  /** The chapter's people by name, for the demo roster: who and in what role, nothing of their profile. */
+  listMembers(): Pick<typeof members.$inferSelect, 'id' | 'userId' | 'name' | 'role'>[] {
+    const { id, userId, name, role } = members;
+    return this.#db.select({ id, userId, name, role }).from(members).orderBy(name).all();
   }
 
-  /** Who this user is in this chapter, if they are in it. */
-  memberOf(userId: string): Me['member'] | undefined {
-    const { name, role } = members;
-    return this.#db.select({ name, role }).from(members).where(eq(members.userId, userId)).get();
+  /**
+   * Who this user is in this chapter, if they are in it, for their own eyes: before they have said
+   * their name, the email they were invited by.
+   */
+  memberOf(userId: string): (Pick<WhoAmI, 'name'> & { role: Role }) | undefined {
+    const { name, email, role } = members;
+    const found = this.#db
+      .select({ name, email, role })
+      .from(members)
+      .where(eq(members.userId, userId))
+      .get();
+    return found && { name: found.name || (found.email ?? ''), role: found.role };
+  }
+
+  /** A member's own profile here, with their photo's name and never the photo itself. */
+  profileOf(userId: string): OwnProfile | undefined {
+    const { id, name, role, email, line, work, skills, wants, timeZone, showEmail } = members;
+    const found = this.#db
+      .select({ id, name, role, email, line, work, skills, wants, timeZone, showEmail })
+      .from(members)
+      .where(eq(members.userId, userId))
+      .get();
+    if (!found) return undefined;
+    const photo = this.#db
+      .select({ id: photos.id })
+      .from(photos)
+      .where(eq(photos.memberId, found.id));
+    return { ...found, email: found.email ?? '', photo: photo.get()?.id ?? null };
+  }
+
+  /** Keeps what a member says of themselves here, whole, and answers it as it is kept now. */
+  saveProfile(userId: string, profile: Profile, now: Date): OwnProfile | undefined {
+    this.#db
+      .update(members)
+      .set({ ...profile, updatedAt: now })
+      .where(eq(members.userId, userId))
+      .run();
+    return this.profileOf(userId);
+  }
+
+  /** Keeps a member's photo, in place of the one before, and answers the new photo's name. */
+  keepPhoto(userId: string, jpeg: ArrayBuffer, now: Date): string | undefined {
+    return this.#db.transaction((tx) => {
+      const member = tx.select().from(members).where(eq(members.userId, userId)).get();
+      if (!member) return undefined;
+      const photo = { memberId: member.id, id: crypto.randomUUID(), jpeg, createdAt: now };
+      tx.delete(photos).where(eq(photos.memberId, member.id)).run();
+      tx.insert(photos).values(photo).run();
+      return photo.id;
+    });
+  }
+
+  /** Takes a member's photo away. Whether they are a member here. */
+  removePhoto(userId: string): boolean {
+    return this.#db.transaction((tx) => {
+      const member = tx.select().from(members).where(eq(members.userId, userId)).get();
+      if (member) tx.delete(photos).where(eq(photos.memberId, member.id)).run();
+      return member !== undefined;
+    });
+  }
+
+  /**
+   * A member as the other members see them, asked for by one of them: their email only where they
+   * chose to show it. Nothing for an actor who is not a member here, and nothing of somebody who
+   * has not said their name yet: there is nothing of them to see.
+   */
+  personFor(actor: string, memberId: string): Person | undefined {
+    if (!this.memberOf(actor)) return undefined;
+    const { userId } = members;
+    const theirs = this.#db.select({ userId }).from(members).where(eq(members.id, memberId)).get();
+    const own = theirs && this.profileOf(theirs.userId);
+    if (!own?.name) return undefined;
+    const { id, name, photo, line, work, skills, wants, email, showEmail } = own;
+    const person = { id, name, photo, line, work, skills, wants };
+    return showEmail ? { ...person, email } : person;
+  }
+
+  /** A photo by its name, for a member here, and for nobody else. */
+  photoFor(actor: string, photoId: string): ArrayBuffer | undefined {
+    if (!this.memberOf(actor)) return undefined;
+    return this.#db.select().from(photos).where(eq(photos.id, photoId)).get()?.jpeg;
   }
 
   /** What the chapter holds, for one of its members, and nothing for anybody else. */

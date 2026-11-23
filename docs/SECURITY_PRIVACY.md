@@ -38,7 +38,7 @@ This page is engineering guidance. It is not legal advice. The organisation shou
 
 ## 4. Privacy by design
 
-- **Least data.** Email, a name and what the member chooses to add. No date of birth, no address, no phone number, nothing about health, beliefs or background.
+- **Least data.** Email, a name and what the member chooses to add. No date of birth, no address, no phone number, nothing about health, beliefs or background. A member's email is seen by the other members only if they choose to show it (story 2.4); until then no answer carries it to anybody but its owner, and a lead sees the addresses of pending invitations only, which a lead typed. A photo is made small in the member's own browser, kept in their chapter's store, and served to the members of that chapter alone (`docs/ARCHITECTURE.md`, section 5); the server takes only a JPEG, by its first bytes, of at most 100 kB.
 - **No tracking of devices.** A focus session is what the member says it is. The app never looks at other apps, windows, keystrokes or location.
 - **Private by default.** Focus time, goals, the record and 1:1 notes are visible only to the people the PRD names. Sharing is always a choice, made each time or set by the member.
 - **Open rules.** How XP and the leaderboard work is shown to every member. A member can leave the leaderboard and still use everything else.

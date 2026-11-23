@@ -139,6 +139,7 @@ test('AC1: the components page shows buttons, cards, chips, inputs, big numbers,
       'Buttons',
       'Chips',
       'Tags',
+      'Avatars',
       'Inputs',
       'Big numbers',
       'Cards',
@@ -900,7 +901,7 @@ test('AC5: the page looks right at 360, 768 and 1440 pixels wide', async ({ page
           return [{ borderRadius, paddingLeft, paddingTop, left, right }];
         }),
       );
-      expect(cards.length, 'A card in each of the ten blocks').toBe(10);
+      expect(cards.length, 'A card in each of the eleven blocks').toBe(11);
       for (const card of cards) {
         expect(card).toMatchObject({
           borderRadius: radius,

@@ -50,8 +50,8 @@ function WhatItSees() {
 function Waiting() {
   return (
     <Centred busy tall>
-      <div aria-hidden className="grid gap-24">
-        <div className="grid gap-8">
+      <div aria-hidden className="grid grid-cols-1 gap-24 short:gap-16">
+        <div className="grid grid-cols-1 gap-8">
           {/* It stands for the heading and is none, so it is told itself to break as a heading does. */}
           <p className="text-title text-balance sm:text-title-lg">
             <Bar>{text.connector.title}</Bar>
@@ -175,10 +175,14 @@ export function ConsentScreen() {
   };
   return (
     <Centred tall>
-      <div className="grid gap-24">
-        <div className="grid gap-8">
+      {/* One column as wide as the card and no wider, so that a name or an address of any
+          length breaks inside it. In a short window the space between the parts gives way, never
+          the type or the buttons: both answers stay on screen for the longest name a profile takes. */}
+      <div className="grid grid-cols-1 gap-24 short:gap-16">
+        <div className="grid grid-cols-1 gap-8">
           <h1 className="text-title sm:text-title-lg">{text.connector.title}</h1>
-          <p className="min-h-two-lines text-body">
+          {/* A name, or an address before there is one, of any length breaks inside the card. */}
+          <p className="min-h-two-lines text-body break-words">
             {text.home.signedInAs(member.name, text.role[member.role], chapter.name)}
           </p>
         </div>

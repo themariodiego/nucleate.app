@@ -71,6 +71,12 @@ export const words = {
     events: 'Events',
     partnersAndGrowth: 'Partners and growth',
   },
+  avatars: {
+    title: 'Avatars',
+    kinds: 'A photo in black and white, or the first letters of a name on the green tint',
+    name: 'Gudrun Example',
+    photo: 'Photo of Gudrun Example',
+  },
   inputs: {
     title: 'Inputs',
     taskTitle: 'Task title',

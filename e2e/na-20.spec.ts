@@ -102,10 +102,11 @@ test('AC3: the person who ran the command cannot open the chapter’s content af
   as,
 }) => {
   const gamma = newChapter();
-  // Every route of a chapter (apps/worker/src/api/api.ts and connector/consent.ts), asked as a
-  // page of the app asks, so that what answers is the route's own check of who is asking.
+  // Every route of a chapter (apps/worker/src/api/api.ts, api/profiles.ts and connector/consent.ts),
+  // asked as a page of the app asks, so that what answers is the route's own check of who is asking.
   const routes = ['GET /me', 'GET /contents', 'GET /connector/consent', 'POST /connector/consent']
-    .concat('DELETE /connector/approvals')
+    .concat('DELETE /connector/approvals', 'PUT /me', 'PUT /me/photo', 'DELETE /me/photo')
+    .concat('GET /people/a-member', 'GET /photos/a-photo')
     .map((route) => route.split(' ') as [string, string]);
   const asked = (headers: Record<string, string> = {}) =>
     Promise.all(
@@ -130,7 +131,7 @@ test('AC3: the person who ran the command cannot open the chapter’s content af
       await asked(bearer(OPERATOR_TOKEN)),
       await asked(bearer(SEED_TOKEN)),
     ];
-    expect([operators, seeds]).toEqual([Array(5).fill(401), Array(5).fill(401)]);
+    expect([operators, seeds]).toEqual([routes.map(() => 401), routes.map(() => 401)]);
     const lines = routes.map(
       ([method, path], at) => `${operators[at]}  ${seeds[at]}  ${method} ${path}`,
     );
@@ -141,7 +142,7 @@ test('AC3: the person who ran the command cannot open the chapter’s content af
   });
   await test.step('Signed in as herself, Asta finds no chapter there', async () => {
     await as('alpha.lead');
-    expect(await asked()).toEqual([404, 404, 404, 404, 404]);
+    expect(await asked()).toEqual(routes.map(() => 404));
     await page.goto(`/${gamma.slug}/home`);
     const noChapter = page.getByRole('heading', { name: 'There is no chapter here for you' });
     await expect(closeUp(noChapter)).toBeVisible();

@@ -1,6 +1,7 @@
 import { Archive, CalendarDays, Handshake, Palette, Pin, Sprout } from 'lucide-react';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { hasRoobert } from '../brand-font';
+import { Avatar } from '../ui/avatar';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { Chip } from '../ui/chip';
@@ -208,6 +209,19 @@ export default function ComponentsPage() {
               <Tag>{words.tags.design}</Tag>
               <Tag>{words.tags.events}</Tag>
               <Tag>{words.tags.partnersAndGrowth}</Tag>
+            </Row>
+          </Block>
+
+          <Block title={words.avatars.title}>
+            <Row label={words.avatars.kinds}>
+              <Avatar name={words.avatars.name} src="/icon.svg" alt={words.avatars.photo} />
+              <Avatar name={words.avatars.name} src={undefined} alt={words.avatars.photo} />
+              <Avatar
+                size="large"
+                name={words.avatars.name}
+                src={undefined}
+                alt={words.avatars.photo}
+              />
             </Row>
           </Block>
         </div>

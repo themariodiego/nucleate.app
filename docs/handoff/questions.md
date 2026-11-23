@@ -100,6 +100,18 @@ These wait for the product owner. Each is asked in the conversation, as options 
 **Options:** A as built: a lead's home does not offer the page there, and at its address one card says "Invitations are not switched on yet. No email can be sent from here.", with the way back and no form / B the page works on the preview with nothing sent and no link kept: the list fills, a sentence says that nobody receives anything, and a deploy empties it. About 60 lines and their tests; what a visitor types there is kept until the next deploy / C with Q49's option B, the demo page lists the emails the preview would have sent, and the page works whole.
 **Meanwhile:** A, because it keeps nothing on the preview and promises nothing that cannot come. The four routes answer in the local app only, like sign-in (`servedIn('local')` in `apps/worker/src/api/invitations.ts`), and `pnpm check` holds the page's sentence, and that a lead's home does not lead to it, in the build for the preview.
 
+### Q54 · NA-22, what the other members see of a profile · 2026-11-22
+**Question:** Story 2.4's third criterion says the other members of a chapter see a member's "name, photo, line and skills". Should they also see what the member studies or works on, which the first criterion asks for?
+**Why it matters:** A member fills it in on their first sign-in. If nobody else ever sees it, the form asks for something with no use today; if everybody in the chapter sees it, the profile says more than the criterion names.
+**Options:** A as built: the members of the chapter see it beside the line, under "Studies or works on"; nobody outside the chapter sees anything / B only the member, and leads once tasks are matched to people (Epic 3).
+**Meanwhile:** A, because the story's reason is "so that others can find me", and what somebody studies is how a volunteer team finds its biochemist. The email stays the one part that is hidden until its owner chooses.
+
+### Q55 · NA-22, the consent screen for somebody with no name yet · 2026-11-22
+**Question:** Somebody who has joined a chapter by invitation and not yet said their name is named by their email address on the consent screen, where an app such as Claude asks for access. The screen promises both answers in the window down to 320 by 568 for the longest name a profile takes, 60 letters, but an address has no such limit: from about 75 letters, "Don't allow" lies below the window on the smallest phone and has to be scrolled to. Should the consent screen also wait for the name step?
+**Why it matters:** The consent screen is where a member decides what an app may see. Both answers in view is the rule that keeps "Don't allow" as easy as "Allow access". An address that long is rare, and a member with no name yet who connects an app before opening their chapter is rarer.
+**Options:** A the name step comes before the consent screen too, as it does before every chapter screen, so the screen always names a person by a name of at most 60 letters / B accept it in `docs/DESIGN.md`: for an address longer than about 75 letters, the second answer may need a scroll on the smallest window.
+**Meanwhile:** B, by the orchestrator, because it is rare and nothing is hidden: the address breaks inside the card, nothing scrolls sideways, and "Don't allow" is reached by a short scroll. A is about 30 lines and a test, and belongs with the next change to the consent screen.
+
 ## Answered
 
 ### A1 · Phase 0 · 2026-11-19
