@@ -100,23 +100,77 @@ export const text = {
     cancelFor: (email: string) => `Cancel the invitation to ${email}`,
     // Where no email can be sent: everywhere but the local app, for now (question Q49).
     notSwitchedOn: 'Invitations are not switched on yet. No email can be sent from here.',
-    // A member or a coordinator at the page's address.
-    forLeads: 'This page is for leads',
-    onlyLeads: (chapter: string) => `Only a lead of ${chapter} can invite people.`,
-    toHome: 'Back to home',
   },
   home: {
     title: 'Home',
     signedInAs: (name: string, role: string, chapter: string) =>
       `You are signed in as ${name}, ${role} of ${chapter}.`,
-    toCome: 'Your tasks, your week and the feed will be here.',
-    invite: 'Invite people',
     signOut: 'Sign out',
     stillSignedIn: 'You are still signed in. Try again.',
     noChapterHere: 'There is no chapter here for you',
     checkAddress: 'Check the address, or go to the chapter you belong to.',
     toYourChapter: 'Go to your chapter',
-    profile: 'Your profile',
+  },
+  // The places of a chapter, in the order of the rail. Until a place has content of its own it
+  // says what will appear there, and offers a first step that can be taken today, which for now is
+  // always a part of the member's profile (question Q57): to add it, or to change what was added.
+  places: {
+    home: {
+      name: 'Home',
+      toCome: 'Your tasks, your week and the feed will be here.',
+      firstStep: ['Fill in your profile', 'Change your profile'],
+    },
+    board: {
+      name: 'Board',
+      toCome: 'The chapter’s tasks will be here, from open to done.',
+      firstStep: ['Add your skills', 'Change your skills'],
+    },
+    focus: {
+      name: 'Focus',
+      toCome: 'Your focus sessions will be here, with who is working now.',
+      firstStep: ['Set your time zone', 'Change your time zone'],
+    },
+    rank: {
+      name: 'Rank',
+      toCome: 'The week’s board will be here, with the XP from finished work.',
+      firstStep: ['Add a photo', 'Change your photo'],
+    },
+    events: {
+      name: 'Events',
+      toCome: 'Your chapter’s events will be here, to join or to propose.',
+      firstStep: ['Say what you study', 'Change what you study'],
+    },
+    playbooks: {
+      name: 'Playbooks',
+      toCome: 'How your chapter does things will be here, step by step.',
+      firstStep: ['Add skills to build', 'Change skills to build'],
+    },
+    growth: {
+      name: 'Growth',
+      toCome: 'Your record, your goals and new opportunities will be here.',
+      firstStep: ['Add skills to build', 'Change skills to build'],
+    },
+  },
+  // What stands around every screen of a chapter: the rail on a computer, the bar on a phone, and
+  // the sheet behind More.
+  shell: {
+    places: 'Places',
+    more: 'More',
+    close: 'Close',
+    // Under the member's name in the sheet: "Lead of Gamma".
+    roleIn: (role: string, chapter: string) => `${role} of ${chapter}`,
+    // An address inside a chapter that is none of its pages.
+    noPage: 'There is no page here',
+    choosePlace: 'Check the address, or choose a place to go on.',
+  },
+  // A page that is not for the member's role. Who it is for, and why, come from the one
+  // permissions function: never a role written into a screen.
+  forRole: {
+    title: (who: string) => `This page is for ${who}`,
+    roles: { lead: 'leads', coordinator: 'coordinators', member: 'members' },
+    only: (who: string, chapter: string, to: string) => `Only ${who} of ${chapter} can ${to}.`,
+    youAre: (role: string) => `You are ${role}.`,
+    to: { invite: 'invite people' },
   },
   // A member's profile in one chapter: the step before Home on their first sign-in there, and
   // their profile page afterwards. The two share a form.
@@ -176,6 +230,8 @@ export const text = {
     // own chapter and in another's alike.
     nobody: 'There is nobody here',
     checkAddress: 'Nobody you can see has this address. Check it, or go to your chapter.',
+    // The same, in one's own chapter, beside the rail.
+    checkAddressHere: 'Nobody you can see has this address. Check it, or choose a place to go on.',
   },
   // A role as it stands in a sentence about one person, and as a word of its own.
   role: { lead: 'a lead', coordinator: 'a coordinator', member: 'a member' },
@@ -214,6 +270,8 @@ export const text = {
     failed: 'This screen could not be loaded',
     checkConnection: 'Check your connection and try again.',
     retry: 'Try again',
+    // Read out while a screen waits for its answer: its card has nothing else to say yet.
+    waiting: 'Loading',
   },
   toast: {
     undo: 'Undo',

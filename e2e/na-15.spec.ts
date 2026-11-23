@@ -234,11 +234,15 @@ const windows = [
   desktop.viewport,
 ];
 
-/** Where the logo and the card stand in the window: what must not move when an answer arrives. */
+/**
+ * Where the logo and the card stand in the window: what must not move when an answer arrives. The
+ * logo is the main content's first part; since story 2.7 a chapter's screen on a computer has the
+ * rail's symbol in its place, and the logo's part is not drawn there (no box, before and after).
+ */
 const placed = (page: Page) =>
   Promise.all(
     [
-      page.getByRole('img', { name: 'Nucleate' }),
+      page.getByRole('main').locator('> :first-child'),
       page.getByRole('main').locator('> :last-child'),
     ].map((part) => part.boundingBox()),
   );

@@ -2669,13 +2669,181 @@
       "story": "2.7",
       "title": "Move around the app",
       "parent": "NA-2",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-27-move-around-the-app",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-11-23T11:59",
+      "updates": 21,
+      "comments": [
+        {
+          "at": "2026-11-23T06:28",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-11-23T06:28",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from c82e110."
+        },
+        {
+          "at": "2026-11-23T07:06",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Stopped at the size cap after part 1; the ticket stays In Progress (the brief's rule). Part 1 is pushed for review from its commits: `2a75681` (the spec, tests first), `3229a90` (whoMay), `e63f9c7` (the shell), `d9bb56f` (a one-word fix and Q57). Base `c82e110`. About 1,250 added and 310 removed handwritten lines, 350 of them the spec: the shell could not be cut smaller and still prove any criterion.\n\n**Checks on `d9bb56f`:** `pnpm typecheck` pass, `pnpm lint` pass, `pnpm test` 613 passed (the two new permissions tests among them), `pnpm e2e e2e/na-25.spec.ts` 7 of 7 pass. **`pnpm e2e` (the whole suite): 25 fail, all expected from what part 1 removes on purpose, and they are part 2.** `pnpm check` and the recording not run yet.\n\n**Part 1, built (files):**\n- Routes: `apps/web/src/app.tsx`, TanStack Router 1.170.46 (decision S7; ARCHITECTURE section 7 names this story). Code-based routes, each route its own constant (made inside `addChildren` a route loses its type to `any`). `/<chapter>/<place>` for Home, Board, Focus, Rank, Events, Playbooks, Growth; `/<chapter>` goes to Home; `/<chapter>/profile`, `/invitations`, `/people/<id>`; anything else in a chapter is \"There is no page here\". The way in goes to a chapter's home in the page now, without loading it again.\n- The shell: `apps/web/src/shell/chapter-shell.tsx` (asks `/me` once, the one membership check; draws the rail or the bar while it waits so nothing moves; Home's card unseen as the skeleton; the name step and \"no chapter here\" stand alone), `shell/chapter.ts` (the member and the title's keyboard, as context), `shell/navigation.tsx` (rail from 480 wide, bar below it, the sheet behind More), `shell/places.tsx` (each place's empty state, the unknown address, the page for a role).\n- Shared: `ui/sheet.tsx` (native modal dialog; its open state is a history entry, so Back closes it; Escape and a press outside close it), `ui/symbol.tsx` (the brand symbol at the rail's top, read through the brand reader in `vite.config.ts`), `ui/empty-state.tsx` (a first-step button), `ui/avatar.tsx` (a small size), `ui/toast.tsx` (above the bar; an empty strip takes no room), `styles.css` (the bar's room, safe areas), `index.html` (`viewport-fit=cover`).\n- Words: `text.ts` `places`, `shell`, `forRole`; the invitations page's \"This page is for leads\", \"Only a lead…\" and every \"Back to home\" are gone.\n- `packages/shared/src/permissions.ts`: `whoMay(action)`, from the same table as `can`, with a test.\n- Home, Your profile, a member's page and the invitations page draw inside the shell (`home-screen.tsx`, `profile/profile-screens.tsx`, `invitations/invitations-screen.tsx`).\n\n**Part 2, left:**\n1. Earlier specs that are wrong about their own criterion now, each step changed only where the rail replaced what it named: `e2e/support/smoke.ts` and through it `smoke.spec.ts` and na-15 AC1, AC3, AC4 (Sign out is behind More now); na-15 \"The home screen fits…\" (Home's card and its skeleton are measured as centred under the logo); na-19 AC3, AC4 (Sign out); na-21 every test (its set-up waits for Sign out and \"Invite people\" on Home; AC4's \"no way to it on the home screen\" becomes \"not behind More\"); na-22 AC3 (closes up on \"Back to home\" at the end of a member's card). na-22 AC1 and AC2 pass only because \"Your profile\" also matches \"Fill in your profile\": they should open it from More.\n2. The bar's Focus as the centred disc `docs/DESIGN.md` section 4 describes; the empty state's sentence balanced (a word alone on a phone).\n3. The carried way-in items: a time limit on requests and words in the waiting card (only the shell and a member's page say \"Loading\" so far); the flicker after a demo person is pressed (the demo page still loads `/` anew).\n4. Documents: DESIGN sections 4, 5 and 10 (navigation as built, the sheet, the places, the symbol in the rail, the chapter screens from the top), ARCHITECTURE section 7 (the router is in, Query is not), the components page (the sheet), STATE's carried lines taken.\n5. Pictures at 320, 390 and 1440 of every place, and the recording.\n\n**Decisions made without asking:**\n- TanStack Router now, without TanStack Query (no data to keep fresh yet). Context7's quota was spent; the router's own types and its bundled skills documentation were read instead.\n- Behind More (Q13, A): on a computer the rail's foot is the member's photo labelled More; on a phone the bar's More. The sheet holds the member's name and role, on a phone Events, Playbooks and Growth, then Your profile, Invitations (a lead's, and only where email can be sent), and Sign out. People's row goes between Your profile and Invitations when story 2.5 returns; there is no link to it before. Sign out left Home.\n- The marked place: a black pill around the icon and `aria-current=\"page\"`; More is marked (`aria-current=\"true\"`) while the place is behind it. Black and not green, because green on white is under 3 to 1 for a state.\n- Rail from 480 pixels (the phone breakpoint), bar below it.\n- Chapter screens start at the top: on a phone under the logotype, on a computer beside the rail with the symbol and no logotype. This settles \"the logo at a different height\" for every chapter screen; the way-in screens are unchanged.\n- The sheet opens with the keyboard on its first link; after its last control Tab leaves for the browser's own controls, as the native modal dialog does, never to the page behind.\n- Each place's first step is a part of the member's profile (Q57, written to `docs/handoff/questions.md`).\n- The page for a role has no button: the rail is the way on. Its words come from `whoMay`.\n- Try again on \"This screen could not be loaded\" leaves the keyboard on the main content, which stays while the screen asks again; on the invitations list it goes to the list's heading.\n\n**For the product owner:** Q57. And whether More under one's own photo reads well on a computer, or the rail's foot should read \"You\"."
+        },
+        {
+          "at": "2026-11-23T08:58",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Part 2 and the first review's findings are built on `story/na-25`; In Review. Base `c82e110`; the epic branch was merged in once (`753719f`, `docs/handoff/questions.md` resolved keeping both sides: the epic's Open section, and Q57 in it). About 1,980 added and 540 removed handwritten lines of code and tests against the epic branch (660 added in specs), and about 50 of documents. Factory loop: part 1 two rounds; part 2 four rounds (the earlier specs; the clock and demo-door regressions; the sheet's padding found on the pictures; the role words found on a film).\n\n**Checks on the final head (`61a88a8`):** `pnpm typecheck` pass; `pnpm lint` pass; `pnpm test` 613 passed; `pnpm e2e` 128 passed (every earlier spec, the smoke test, and this story's 14); `pnpm check` pass, the shell 133.4 KB of 180.\n\n**Commits since part 1** (each review item in a commit of its own, test first):\n- `7e06035` the rail in a layer of its own (axe could not judge it on a page longer than the window); `ed1baea` the bar out of that layer.\n- `c7c7c21` the earlier specs. What each proved, and that it still proves it:\n  - `e2e/support/smoke.ts`, and through it `smoke.spec.ts` and na-15 AC1, AC3, AC4: signed out only the sign-in screen, signed in Home, Sign out back to sign-in. Sign out is now reached through More; every assertion kept.\n  - na-19 AC3 (a link works once) and AC4 (Sign out): the same, Sign out through More.\n  - na-21 set-up: waited for \"Invite people\" on Home to know Home was hers; now waits for Home's title. AC1 opens Invitations from More (link, exact name). AC4 \"no way to it on the home screen\" becomes \"no way to it behind More\": a close-up on Your profile and Sign out, where Invitations would stand between them, Invitations and \"Invite people\" counted 0 on the page; the address and the four 403s unchanged.\n  - na-22 AC1 and AC2: opened \"Your profile\" by a name that also matched \"Fill in your profile\" on Home; now the link in More, by its exact name. AC3: closed up on \"Back to home\" as the end of her card; now on the list that ends it, where her email would stand.\n  - na-15 \"The home screen fits…\": measured the logotype by role, which a chapter screen on a computer does not draw; now the main content's first part, whose box is none there, before and after.\n  - `c138d0d` na-14: the components page's twelfth block (Sheet) in its list and card count, as when Tags and Avatars came; its clock helper jumped an hour while the session was asked, which runs out the app's new 20-second wait: it stops the clock once the screen has its answer. `ae5956f` na-21 AC4 no longer presses Escape before its next goto.\n  - No assertion removed or loosened anywhere.\n- `fe5a2c6` **must-fix 1**, a saved profile is what every screen shows: the shell keeps one copy, updated from each save's answer (name step, Your profile, a photo's own answer), with no second `/me`. Test: \"What she saves is what she finds…\" (also counts `/me` GETs: none).\n- `4d2d392` **must-fix 2**, no More in the bar until the member is known (room kept). Test: \"On a phone, More is not there until the chapter has said who she is\" (holds `/me`, then no sheet and no history entry added).\n- `a04b99c` **must-fix 3**, Back after Sign out: a page the browser shows again from its back-forward cache loads anew (`apps/web/src/main.tsx`). Test: \"After Sign out, Back shows nothing of the chapter, also from the browser's cache\". The suite's Chromium runs with `--disable-back-forward-cache` and the local app's live reloading keeps pages out of that cache anyway, so the test sends the restored page's `pageshow` to a page whose session ended.\n- `5989a22` **should-fix**: `hide` steps back only from the sheet's entry and once (a double click on the dimmed page, mutation-checked); the keyboard on the first link that is drawn (Your profile on a computer); the chapter and route from the router (`useWhere`: `useParams`, `useMatches`); each first step opens Your profile with the keyboard on its part (`#skills` and so on; `toBeFocused`, `toBeInViewport` for all seven) and offers a change once filled (\"Change your skills\", \"Change your photo\"); the edge test holds `/me` to two asks and to none in three places further on, and nothing but the places in the rail while waiting; the name step at Board, Invitations and a member's page; the bar on the window's foot. `docs/DESIGN.md` and the shell's comment say what waits while `/me` is asked (the orchestrator's decision).\n- `60d314e` the carried way-in items: a 20-second limit on every request (a clock-controlled timer; then \"could not be loaded\", or \"no answer\" for a change), \"Loading\" for a screen reader on every waiting card, the keyboard on the main content after Try again on the way in, and a demo press straight to the chapter; `024672a` the demo press still returns to a request to connect (na-18).\n- `5dae0ee` Focus as the bar's raised disc, marked by a ring; empty-state lines balanced.\n- `cec621d` the components page (sheet, symbol, small avatar, a first step) and the documents; `a16c1a2` STATE's carried lines.\n- `6e22b4e` the sheet's bottom padding (found on the pictures); `8509cbc` the films' captions and close-ups; `61a88a8` the role page leaves out a role the server just denied (found on AC4's film).\n\n**The review's \"Part 2 must not get wrong\", point by point:**\n- Earlier specs through the rail or More, nothing removed, na-22 exact: as listed above. Sign out by keyboard and touch: the touch test reaches the sheet by keyboard (Enter on More, Tab through, Escape) and by press; Sign out is pressed by click in na-19, smoke and must-fix 3's test.\n- The Focus disc: still the link named exactly \"Focus\" with `aria-current`, centred (the \"closed twice\" test measures its centre at 195 of 390), at least 44 (the touch test's target sizes); AC1 unchanged.\n- No second `/me`: \"What she saves…\" counts GETs of `/me`, none.\n- `whoMay` gives only words; `can` is the only gate (the shell, InvitationsScreen, the sheet; the store unchanged).\n- ARCHITECTURE §7: lines 191 and 194 rewritten (router in, no Query, routes as constants, the shell asks once, no lazy routes until the first heavy screen).\n- DESIGN: §4 navigation (the photo labelled More at the rail's foot), line 132 (what waits), the sheet, the empty state, the avatar sizes; §5 a place, the page for a role, an unknown address; §10 the symbol. `/components` shows the sheet, the symbol, the small avatar and the empty state's button.\n- STATE \"Carried from reviews\": the avatar and Back-to-home line closed; the way-in line carried with what is left (the waiting card still changes to the rail when the session answers; Try again not tested on the link screen); the gate's line keeps the way in's one-card logo heights and an unknown one-word address at the root (\"There is no chapter here for you\"); the invitations line loses the jump to the role page, the keyboard after Try again and the empty band.\n\n**Decisions without asking (part 2):**\n- The time limit is 20 seconds, on a timer the page's clock controls, so it is tested with a controlled clock (TEST_STRATEGY §2); na-14's clock helper changed for it (above).\n- Back after Sign out is fixed for every restored page (`pageshow` with `persisted` reloads), not only for the sheet's entry.\n- Each first step lands on its part through the address's hash (`/alpha/profile#skills`), so a reload keeps it.\n- The rail alone lies in a layer above the page; the bar does not, because axe then took it for lying over the sheet.\n- The sheet's demo on `/components` stands outside the page's `main`.\n- Context7's quota was spent: the router's own `.d.ts` files and bundled docs, and Playwright's own source for its Chromium switches, were read instead.\n\n**Pictures** (in the session's scratchpad, not committed): every place, the role page, an unknown address and the sheet at 320, 390 and 1440, as a member and a lead. Found and fixed from them: the sheet's bottom padding. **Recording**: `pnpm e2e:evidence e2e/na-25.spec.ts` on `61a88a8`, 14 of 14 passed, no step left on the whole screen, none stopped; frames read at 390 wide.\n\n**For the product owner:** Q57 (settled as minor by the orchestrator, recorded at the merge). Whether \"More\" under one's own photo reads well on a computer (kept; the design reviewer judges it)."
+        },
+        {
+          "at": "2026-11-23T08:58",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-23T09:15",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. **Review: sent back, two must-fix.** Two passes of code review and a design review: rule 1 holds, the name step cannot be got round, `can` is the only gate, all four criteria ok, and the first pass's must-fix all fixed. The whole review is `docs/reviews/na-25-review.md`; its last section says what is taken and what is carried.\n\n4. When More opens low on a long page (Your profile), the page behind jumps to the top and jumps back when the sheet closes, at every size; likely the router's scroll restoration taking the sheet's history step for a new page. The page behind stays where it was while the sheet opens, stands and closes; a test at 390 and 1440.\n5. `docs/DESIGN.md:162` and the card inside one's own chapter: \"go to your chapter\" with no button, where the member already is. Words that fit inside the shell, and the guide says both cards.\n\nTaken with them, and nothing else: no `checkVisibility` (Safari before 17.4 would crash on More); the bar's focus ring inside the bar and the Focus disc ringed around itself; the rail's foot reachable at 1280 by 600; the specs that hold a request open recorded once at film pace under the 20-second limit, any hold the limit would break made safe without loosening an assertion; a page restored from the cache hidden on `pagehide`; DESIGN says the canvas stays empty while who is signed in is asked."
+        },
+        {
+          "at": "2026-11-23T09:16",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Fix round after the first return, started from fb485ee."
+        },
+        {
+          "at": "2026-11-23T10:25",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Fix round after the first return, from `fb485ee`; In Review. Lines against `61a88a8` (my code and tests): 114 added and 12 removed, of which 80 added are tests, in `e2e/na-25.spec.ts`; and 3 lines of `docs/DESIGN.md` changed. Factory loop: two rounds (the new tests red for the right reason, then all green), and the film-pace recordings below.\n\n**Checks on the final head (`fb7af0e`):** `pnpm typecheck` pass; `pnpm lint` pass; `pnpm test` 613 passed; `pnpm e2e` 131 passed; `pnpm check` pass, the shell 133.5 KB of 180.\n\n**Must-fix, each in a commit of its own, test first, and broken to see the test fail:**\n- 4, `5b44441`, the page behind the sheet stays where it was. The sheet's history step went to the browser past the router, whose scroll restoration took it for a new page (`scroll.n` true by default) and scrolled to the top. It now goes through `router.navigate({ href, state, resetScroll: false })`; Back restores the position the router keeps for the step before. Read in `@tanstack/router-core`'s own `scroll-restoration.js`, `router.js` and `link.d.ts` (Context7 has no quota). Test: \"Opened low on a long page, the sheet leaves the page behind it where it was\" (Your profile scrolled down at 390 and 1440: `scrollY` the same with the sheet open and after it closes). With `resetScroll: true` it fails at \"open at 390: expected 706, received 0\".\n- 5, `913e1d2`, nobody at a member's address: inside one's own chapter the card says \"Check it, or choose a place to go on.\" (`text.person.checkAddressHere`), the same for every case; outside it keeps \"Go to your chapter\" and its button. `docs/DESIGN.md` says both. Test: \"Nobody at a member's address: beside the rail, words for where she is; elsewhere, the way to her chapter\"; with the old words it fails (it was written and run before the fix).\n\n**Taken with them, `fb7af0e`:**\n- `apps/web/src/ui/sheet.tsx`: the first drawn link is found with `getClientRects().length > 0`, not `checkVisibility()`.\n- The bar's (and the rail's) focus rings are inside each way's edge (`-outline-offset-2`); the Focus disc's keyboard ring is around the disc, 4 pixels out, outside the marked ring. The link's own outline is off there.\n- The rail's foot is `sticky bottom-0` in the rail that scrolls: at 1280 by 600 More is whole in the window, and the places scroll above it.\n- `apps/web/src/main.tsx`: on `pagehide` with `persisted` the body is hidden, so a restored page paints nothing before it reloads.\n- `docs/DESIGN.md`: the canvas stays empty beside the rail while the chapter is asked; the foot in a short window; the rings.\n- Test: \"The rail's foot within reach at 1280 by 600, and the bar's focus rings inside the window\"; the cache test now also holds the body hidden on `pagehide`.\n\n**The 20-second limit at film pace** (`pnpm e2e:evidence`, each spec once, on `fb7af0e`): na-15 16 of 16 passed; na-17 12 passed and AC5 failed as expected (\"Only a rehearsal has run\": criterion 5 waits for the product owner's first real send-back comment, `notProvenBeforeTheMerge`, nothing to do with the limit); na-18 13 of 13; na-19 9 of 9; na-21 16 of 16; na-25 17 of 17 (below). No hold outlasted the 20-second limit, so no test was changed for it.\n\n**Pictures** (scratchpad, `pictures2/`): Your profile scrolled down with the sheet open at 320 by 568, 390 by 844, 1440 by 900 and 1280 by 600 (the page stays low); the nobody card at each; the keyboard on Home and on the Focus disc in the bar; the rail at 1280 by 600 with More whole.\n\n**Decisions without asking:** the foot stays put (sticky) rather than tightening the rail with `short:`: it holds at any height, and the places scroll above it; the disc's keyboard ring sits 4 pixels out so that it is not the marked ring.\n\n**Recording** of `e2e/na-25.spec.ts` on `fb7af0e`: 17 of 17 passed, no step left on the whole screen, none stopped; frames read at 390 wide (AC2's walk and Back, the nobody card).\n\nCarried, as decided: one map of the form's fields, the marked foot as a ring, the components page's Navigation block, the nits, and a check by hand on the preview in Chrome and Safari with the back-forward cache on."
+        },
+        {
+          "at": "2026-11-23T10:25",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-23T10:32",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. **Third look: two must-fix, the last return the method allows.** Must-fix 4 and 5 are fixed and every item taken with them is done; the whole is in `docs/reviews/na-25-review.md`, \"Third look\". Three items and nothing else:\n\n6. The page behind the open sheet still scrolls (a touch drag on the sheet or the dimmed page, the wheel, PageUp) and jumps back when it closes. The page cannot scroll while a sheet is open; a test at 390 and 1440 that drags or wheels while it is open and finds the page where it was.\n7. The rail's foot, kept in place, covers Growth at 1280 by 600 (and Playbooks at 1024 by 560): hidden, not shown as marked, and Tab lands on a covered link (WCAG 2.4.11). The places their own scroller above the foot with the current place scrolled into view, or the rail tightened under `short:` so that all seven and the foot fit down to 560. A test: Tab to Growth at 1280 by 600, and the element at its centre is Growth.\n8. `e2e/na-25.spec.ts`, \"Opened low on a long page…\": the Escape step waits until the history entry is the one before the sheet before it measures and before the next `goto`."
+        },
+        {
+          "at": "2026-11-23T10:32",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Second return, started from 1d341d9."
+        },
+        {
+          "at": "2026-11-23T11:30",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Second return, three items and nothing else, from `1d341d9`; In Review. Lines against `fb7af0e`: 176 added and 9 removed in code and tests, of which 152 added are in `e2e/na-25.spec.ts`; 2 lines of `docs/DESIGN.md` changed. Factory loop: two rounds, and one film fix after the first recording.\n\n**Checks on the final head (`0147449`):** `pnpm typecheck` pass; `pnpm lint` pass; `pnpm test` 613 passed; `pnpm e2e` 135 passed; `pnpm check` pass, the shell 133.5 KB of 180. The story's spec twice more: 21 passed, 21 passed. Recording of `e2e/na-25.spec.ts`: 21 of 21 passed, no step left on the whole screen, none stopped; frames read at 390 wide (the touch film's steps, Tab to Growth at both short sizes, AC2's walk).\n\n**Item 6, `cd5eac6`: the page behind an open sheet does not scroll.** `apps/web/src/styles.css`: `html:has(dialog[open]) { overflow: hidden }`, which holds the components page's sheet too; `scrollbar-gutter: stable` on `html` from 480 pixels wide (phones draw their scrollbars over the page, and at a phone's width in a desktop Chromium it moved the bar's centre by 7.5 pixels); `overscroll-contain` on the sheet's dialog. Support read in MDN's compatibility data, `@mdn/browser-compat-data` 8.1.10 from `npm pack`: `:has()` Chrome 105, Safari and iOS 15.4, Firefox 121; `scrollbar-gutter` Chrome 94, Firefox 97, Safari and iOS 18.2 (whose scrollbars lie over the page anyway); `overscroll-behavior` iOS 16, partial where there is no scrollable overflow. Tests: \"On a computer the wheel and PageUp leave the page behind the sheet where it was\" (1440; also holds `scrollbar-gutter: stable`, because the suite's Chromium draws no scrollbar at that width, so a sideways move cannot show), \"On a touch screen › a drag on the sheet or on the dimmed page leaves the page behind where it was\" (390, raw touch events through the DevTools protocol; `Input.synthesizeScrollGesture` moves nothing in this Chromium, so the test first proves its drag scrolls the page with no sheet), and \"The components page's sheet holds the page behind it too\". **Broken:** without the `:has()` rule the first two fail (the touch one at \"the dimmed page above the sheet: expected 706, received 198\"); with `scrollbar-gutter: auto` the first fails.\n\n**Item 7, `0d57432`: in a short window nothing lies over the rail's places.** I chose the tightened rail under `short:` (a window under 664 high): 4 pixels above and below each place instead of 8, no gap between icon and label or between places, 8 around the foot instead of 16. The symbol keeps its clear space of its own height (24); I did not take that room, which a first try did. All seven places and the foot fit down to 560. The foot is no longer kept in place, so in a shorter window the rail scrolls and nothing lies over a place. 1280 by 720 and 1440 by 900 are untouched (not under 664); the pictures show 1280 by 720 as before. Test: \"In a short window every place in the rail is whole: Tab to Growth finds Growth, and Growth's page marks it\", at 1280 by 600 and 1024 by 560: Tab from the top reaches Growth, the element at its centre (`elementFromPoint`) is Growth, and on Growth's page its marked link and More are whole in view. **Broken:** without the `short:` classes it fails, and so does \"The rail's foot within reach at 1280 by 600…\"; on the kept-in-place foot of `fb7af0e` it failed at \"at 1280 by 600\".\n\n**Item 8, `71c1604`:** \"Opened low on a long page…\" closes the sheet with `closeTheSheet`, which presses Escape and waits until `history.state` has no `more` before it measures `scrollY` and before the next `goto`. Run three times in a row, green each time.\n\n**`0147449`, the new tests' films:** the touch test first took the phone device whole, whose double pixel density drew its film's title card and captions too large for the frame, cut at the side (seen in its frames at 390). It now takes a phone's window with touch, as every phone step of this spec is filmed, and the four new tests say what they show in short steps of one line. Nothing asserted changed.\n\n**Pictures** (scratchpad, `pictures3/`): Your profile low with the sheet open after a wheel, at 320 by 568, 390 by 844, 1440 by 900, 1280 by 600, 1024 by 560 and 1280 by 720 (the page stays low); Growth's page with Growth marked and focused at 1280 by 600, 1024 by 560 and 1280 by 720.\n\nCarried, as decided: the Focus disc's keyboard ring like its marked ring, the cached position, the nits, and the check by hand in Chrome and Safari with the back-forward cache on."
+        },
+        {
+          "at": "2026-11-23T11:30",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-23T11:47",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA."
+        },
+        {
+          "at": "2026-11-23T11:47",
+          "author": "Claude",
+          "role": "AI Review",
+          "body": "**Approved after two returns.** Code review in four looks and a design review in three; the last look of each found no must-fix. The five checks are green on `2a00ccb` (613 unit tests, 135 end-to-end, `pnpm check`) and the story's spec once more alone (21 passed). The whole review is `docs/reviews/na-25-review.md`.\n\nCarried, among others: the short variant's spacing reaching the phone's bar on windows under 664 high (the next story that touches the navigation); a check by hand on the preview in Chrome and Safari with the back-forward cache on, and a drag behind the open sheet on a real phone."
+        },
+        {
+          "at": "2026-11-23T11:59",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — A rail on a computer; a bar and a More sheet on a phone: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "A rail on a computer; a bar and a More sheet on a phone",
+              "path": "evidence/NA-25/ac1.webm",
+              "bytes": 1031286
+            }
+          ]
+        },
+        {
+          "at": "2026-11-23T11:59",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — The current place is marked; Back works: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "The current place is marked; Back works",
+              "path": "evidence/NA-25/ac2.webm",
+              "bytes": 2154327
+            }
+          ]
+        },
+        {
+          "at": "2026-11-23T11:59",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Every place: what will appear, and a first step: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Every place: what will appear, and a first step",
+              "path": "evidence/NA-25/ac3.webm",
+              "bytes": 2537985
+            }
+          ]
+        },
+        {
+          "at": "2026-11-23T11:59",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — A page not for my role says so plainly: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "A page not for my role says so plainly",
+              "path": "evidence/NA-25/ac4.webm",
+              "bytes": 927430
+            }
+          ]
+        },
+        {
+          "at": "2026-11-23T11:59",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "**QA evidence: all four criteria pass.** Recorded once on `a3d0e62` with fresh demo data (`pnpm seed`), `pnpm e2e:evidence e2e/na-25.spec.ts`: 21 of 21 passed, the four `AC<n>` tests among them; no test failed in the recording. `test-results/results.json` has no `no close-up` note for any test. Frames cut every second and every quarter second where a close-up was short, read at full size and at 390 wide.\n\n- **AC1, pass.** On a computer the rail is filmed close up in three steps, Home and Board (4 s), Focus and Rank (about 2 s), Events, Playbooks and Growth (3 s), each label readable at 390 wide; on a phone the bar with Home, Board, the Focus disc, Rank and More (3 s), then the More sheet with Events, Playbooks and Growth (3 s).\n- **AC2, pass.** Close-ups at 390 wide show the black pill on Home, then Board, Focus, Rank and Events as she opens each (3 to 4 s apiece); Back four times returns Rank, Focus, Board and Home, each page and its mark again after a reload; on a phone More is marked while Playbooks is open, Back after the sheet leaves her on Playbooks, and Back again returns Home, marked in the bar.\n- **AC3, pass.** Each of the seven places is filmed close up on its empty-state sentence and its first-step button (Home \"Fill in your profile\", Board \"Add your skills\", Focus \"Set your time zone\", Rank \"Add a photo\", Events \"Say what you study\", Playbooks and Growth \"Add skills to build\"), 2.5 s or more each; each first step then lands on its part of Your profile with the keyboard on it; and Rank again on a phone.\n- **AC4, pass.** Alma (member) and Aksel (coordinator) each open More: a close-up on Your profile and Sign out, with nothing between them where Invitations would stand (3 s); at `/alpha/invitations` each gets \"This page is for leads. Only a lead of Alpha can invite people. You are a member / a coordinator.\" (3 s or more), with no error. Asta, a lead, gets the Invitations page; when the server refuses her, she gets the same plain page.\n\nPhotos are initials only; no face, no working link and no token in any frame. The only email seen is a demo `@nucleate.test` address, small on the whole screen in AC3.\n\n**Things a viewer on a phone may stumble over (not failures):**\n- AC2, \"The sheet marks Playbooks; Back closes the sheet\": the film never shows the sheet open, so the marked Playbooks in the sheet is never seen. Only the Playbooks page after Back is shown. The phone's mark is still proven by More (marked, 3 s) and by Home in the bar at the end.\n- AC2, \"Her profile, a member's page, and back\": Your profile and Alma's own page go by in about a second, a blank canvas and a skeleton, before Home. Only Home's return can be read.\n- AC1, Focus and Rank: the close-up holds for about 2.0 to 2.25 s, right at the limit.\n- AC3: the close-ups cut off the place's title at the top. The caption names the place.\n- AC4: the lead's sheet (with Invitations between Your profile and Sign out) is never shown, so the absence has nothing to compare against.\n- `board.mjs evidence` saves the MP4 as `evidence/NA-25/ac<n>.webm` (MP4 inside, a `.webm` name).\n\nVideos: https://nucleate-app-evidence.pages.dev/na-25/ (also `evidence/NA-25/`, frames in `evidence/NA-25/frames/`). Results kept in `evidence/test-results-na-25/`.\n\nRecord again: `pnpm seed && pnpm e2e:evidence e2e/na-25.spec.ts && pnpm evidence:publish`"
+        },
+        {
+          "at": "2026-11-23T11:59",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-25/"
     },
     {
       "key": "NA-26",

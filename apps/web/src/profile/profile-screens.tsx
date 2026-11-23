@@ -1,26 +1,17 @@
 import type { Me, OwnProfile } from '@nucleate/shared';
-import type { ReactNode } from 'react';
+import { useLocation, useNavigate } from '@tanstack/react-router';
+import { useContext, type ReactNode } from 'react';
 import { api, photoAt, useAnswer } from '../api';
-import {
-  Bar,
-  ChapterScreen,
-  CouldNotLoad,
-  NothingHere,
-  SignOut,
-  useTitleTakesKeyboard,
-} from '../home-screen';
+import { Bar, CouldNotLoadNotice, NothingHere, Notice, SignOut } from '../home-screen';
+import { KeepMe, useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
 import { Avatar } from '../ui/avatar';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
-import { Centred } from '../ui/centred';
 import { Page } from '../ui/page';
 import { ProfileForm } from './profile-form';
 
 const words = text.profile;
-const toHome = (chapter: string) => () => {
-  location.assign(`/${chapter}/home`);
-};
 
 /** The card a profile's form stands in: a title, a line or two under it, and the form. */
 function FormCard({
@@ -78,34 +69,31 @@ export function FirstSignIn({
 }
 
 /** `/<chapter>/profile`: a member's own profile in that chapter, to change whenever they like. */
-export function ProfileScreen({ chapter }: { chapter: string }) {
+export function ProfileScreen() {
+  const { chapter, member } = useMe();
+  const keep = useContext(KeepMe);
+  const navigate = useNavigate();
+  // A place's first step names a part of the form in the address: `#skills`.
+  const start = useLocation({ select: ({ hash }) => hash });
+  const asOthersSee = () => {
+    void navigate({
+      to: '/$chapter/people/$id',
+      params: { chapter: chapter.slug, id: member.id },
+    });
+  };
   return (
-    <ChapterScreen chapter={chapter}>
-      {({ chapter: ours, member }) => (
-        <Page>
-          <FormCard
-            title={words.title}
-            form={
-              <ProfileForm chapter={ours} member={member} onSaved={() => undefined}>
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    location.assign(`/${chapter}/people/${member.id}`);
-                  }}
-                >
-                  {words.asOthersSee}
-                </Button>
-              </ProfileForm>
-            }
-          >
-            <p className="text-body-sm text-ink-soft">{words.whatFor(ours.name)}</p>
-          </FormCard>
-          <Button variant="quiet" onClick={toHome(chapter)}>
-            {text.invitations.toHome}
+    <FormCard
+      title={words.title}
+      form={
+        <ProfileForm chapter={chapter} member={member} start={start} onSaved={keep}>
+          <Button variant="secondary" onClick={asOthersSee}>
+            {words.asOthersSee}
           </Button>
-        </Page>
-      )}
-    </ChapterScreen>
+        </ProfileForm>
+      }
+    >
+      <p className="text-body-sm text-ink-soft">{words.whatFor(chapter.name)}</p>
+    </FormCard>
   );
 }
 
@@ -122,64 +110,75 @@ function Said({ label, children }: { label: string; children: string }) {
 
 /** A person's card while it is on its way: their round photo, and a bar where their name will be. */
 const personWaiting = (
-  <Centred busy>
+  <Card aria-busy>
     <div aria-hidden className="grid grid-cols-1 justify-items-start gap-16">
       <span className="size-96 rounded-control bg-line" />
       <h1 className="text-title sm:text-title-lg">
         <Bar>{text.home.title}</Bar>
       </h1>
     </div>
-  </Centred>
+    <p className="sr-only">{text.load.waiting}</p>
+  </Card>
 );
 
-const nobodyHere = <NothingHere title={text.person.nobody} says={text.person.checkAddress} />;
+/**
+ * Nobody this person can see, at a member's page, the same card for every case. Outside the
+ * chapter's shell, for somebody who is not a member there, with the way to their own chapter; inside
+ * it, beside the rail, which is the way on there.
+ */
+export const nobodyHere = (
+  <NothingHere title={text.person.nobody} says={text.person.checkAddress} />
+);
+const nobodyInChapter = (
+  <Card>
+    <Notice title={text.person.nobody}>
+      <p className="text-body-sm text-ink-soft">{text.person.checkAddressHere}</p>
+    </Notice>
+  </Card>
+);
 
-/** A member of the chapter as its members see them, once the person who asks is known to be one. */
-function Person({ chapter, id }: { chapter: Me['chapter']; id: string }) {
+/**
+ * `/<chapter>/people/<id>`: another member of the chapter as its members see them, for the members
+ * of that chapter and nobody else.
+ */
+export function PersonScreen({ id }: { id: string }) {
+  const { chapter } = useMe();
   const asked = useAnswer(() => api.person(chapter.slug, id));
   const title = useTitleTakesKeyboard();
   const words = text.person;
   if (asked.state === 'loading') return personWaiting;
   if (asked.state === 'refused' && asked.refusal === 'failed') {
-    return <CouldNotLoad retry={asked.retry} />;
+    return (
+      <Card>
+        <CouldNotLoadNotice retry={asked.retry} />
+      </Card>
+    );
   }
   // A member with no name yet, nobody and another chapter's address: one card for all three.
-  if (asked.state === 'refused') return nobodyHere;
+  if (asked.state === 'refused') return nobodyInChapter;
   const person = asked.data;
   return (
-    <Centred>
-      <div className="grid grid-cols-1 gap-24">
-        <div className="grid grid-cols-1 justify-items-start gap-16">
-          <Avatar
-            size="large"
-            name={person.name}
-            src={photoAt(chapter.slug, person.photo)}
-            alt={words.photo(person.name)}
-          />
-          <div className="grid w-full grid-cols-1 gap-8">
-            <h1 {...title} className="text-title break-words sm:text-title-lg">
-              {person.name}
-            </h1>
-            {person.line && <p className="text-body break-words">{person.line}</p>}
-          </div>
+    <Card className="grid grid-cols-1 gap-24">
+      <div className="grid grid-cols-1 justify-items-start gap-16">
+        <Avatar
+          size="large"
+          name={person.name}
+          src={photoAt(chapter.slug, person.photo)}
+          alt={words.photo(person.name)}
+        />
+        <div className="grid w-full grid-cols-1 gap-8">
+          <h1 {...title} className="text-title break-words sm:text-title-lg">
+            {person.name}
+          </h1>
+          {person.line && <p className="text-body break-words">{person.line}</p>}
         </div>
-        <dl className="grid grid-cols-1 gap-16">
-          <Said label={words.work}>{person.work}</Said>
-          <Said label={words.skills}>{person.skills.join(', ')}</Said>
-          <Said label={words.wants}>{person.wants.join(', ')}</Said>
-          <Said label={words.email}>{person.email ?? ''}</Said>
-        </dl>
-        <Button onClick={toHome(chapter.slug)}>{text.invitations.toHome}</Button>
       </div>
-    </Centred>
-  );
-}
-
-/** `/<chapter>/people/<id>`: another member, for the members of that chapter and nobody else. */
-export function PersonScreen({ chapter, id }: { chapter: string; id: string }) {
-  return (
-    <ChapterScreen chapter={chapter} nothingHere={nobodyHere}>
-      {({ chapter: ours }) => <Person chapter={ours} id={id} />}
-    </ChapterScreen>
+      <dl className="grid grid-cols-1 gap-16">
+        <Said label={words.work}>{person.work}</Said>
+        <Said label={words.skills}>{person.skills.join(', ')}</Said>
+        <Said label={words.wants}>{person.wants.join(', ')}</Said>
+        <Said label={words.email}>{person.email ?? ''}</Said>
+      </dl>
+    </Card>
   );
 }

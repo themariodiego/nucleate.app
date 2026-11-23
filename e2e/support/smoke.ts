@@ -50,6 +50,8 @@ export async function smoke({
   });
 
   await test.step('A press on Sign out, and the sign-in screen is back', async () => {
+    // Behind More since story 2.7: the rail's on a computer, the bar's on a phone.
+    await page.getByRole('button', { name: 'More' }).click();
     await page.getByRole('button', { name: 'Sign out' }).click();
     await expect(signIn).toBeVisible();
     await expect(home).toBeHidden();

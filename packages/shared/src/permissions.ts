@@ -18,4 +18,8 @@ export const actions = Object.keys(allowed) as Action[];
  * store asks here before it does anything, and a screen only to leave out what would be refused.
  */
 export const can = (actor: { role: Role }, action: Action): boolean =>
-  (allowed[action] as readonly Role[]).includes(actor.role);
+  whoMay(action).includes(actor.role);
+
+/** The roles that may do something, in the order of `roles`: what a page that is not for everybody says it is for. */
+export const whoMay = (action: Action): readonly Role[] =>
+  roles.filter((role) => (allowed[action] as readonly Role[]).includes(role));
