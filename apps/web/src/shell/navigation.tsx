@@ -3,6 +3,7 @@ import { Link, useLocation, useMatches, useParams, useRouter } from '@tanstack/r
 import {
   BookOpen,
   CalendarDays,
+  Contact,
   Ellipsis,
   House,
   MailPlus,
@@ -139,9 +140,10 @@ function MoreButton({ icon, inside }: { icon: ReactNode; inside: (where: Where) 
   );
 }
 
-// Behind More, on every screen: the chapter's pages and the member's own. People (story 2.5) and
-// the leads' pages to come stand here too (question Q13).
+// Behind More, on every screen: the chapter's pages and the member's own. The leads' pages to come
+// stand here too (question Q13).
 const behindMore = ({ route }: Where) =>
+  route === '/$chapter/people' ||
   route === '/$chapter/teams' ||
   route === '/$chapter/teams/$team' ||
   route === '/$chapter/profile' ||
@@ -230,13 +232,13 @@ function Row({ icon: Glyph, children, ...to }: { icon: LucideIcon; children: str
 type Go =
   | { to: '/$chapter/$place'; params: { chapter: string; place: Place } }
   | {
-      to: '/$chapter/teams' | '/$chapter/profile' | '/$chapter/invitations';
+      to: '/$chapter/people' | '/$chapter/teams' | '/$chapter/profile' | '/$chapter/invitations';
       params: { chapter: string };
     };
 
 /**
  * What is behind More: the member, on a phone the places that are not in its bar, and everywhere
- * the chapter's pages (People, from story 2.5, goes first among them), the member's own pages, the
+ * the chapter's pages, People first, the member's own pages, the
  * pages their role opens, and Sign out.
  */
 export function MoreSheet({ me: { member, chapter } }: { me: Me }) {
@@ -270,6 +272,11 @@ export function MoreSheet({ me: { member, chapter } }: { me: Me }) {
               </Row>
             </li>
           ))}
+          <li className="grid">
+            <Row icon={Contact} to="/$chapter/people" params={params}>
+              {text.people.title}
+            </Row>
+          </li>
           <li className="grid">
             <Row icon={UsersRound} to="/$chapter/teams" params={params}>
               {text.teams.title}

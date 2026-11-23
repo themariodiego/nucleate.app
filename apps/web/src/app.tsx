@@ -11,7 +11,7 @@ import { useEffect, type ReactNode } from 'react';
 import { api, useAnswer } from './api';
 import { ConsentScreen } from './connector/consent-screen';
 import { requestKept } from './connector/pending';
-import { CouldNotLoad, HomeScreen } from './home-screen';
+import { CouldNotLoad, HomeScreen, Notice, SignOut } from './home-screen';
 import { InvitationScreen, invitedTo } from './invitation-screen';
 import { InvitationsScreen } from './invitations/invitations-screen';
 import { PersonScreen, ProfileScreen } from './profile/profile-screens';
@@ -20,6 +20,9 @@ import { isPlace } from './shell/navigation';
 import { NoPageHere, PlaceScreen } from './shell/places';
 import { SignInLinkScreen } from './sign-in-link-screen';
 import { SignInScreen } from './sign-in-screen';
+import { text } from './text';
+import { Centred } from './ui/centred';
+import { PeopleScreen } from './people/people-screen';
 import { TeamScreen } from './teams/team-screen';
 import { TeamsScreen } from './teams/teams-screen';
 
@@ -46,11 +49,19 @@ function Start() {
   if (session.state === 'refused' && session.refusal === 'failed') {
     return <CouldNotLoad retry={session.retry} />;
   }
+  // Signed in and in no chapter: removed or paused by a lead, or, in the local app, somebody who
+  // joined a demo chapter that a reset loaded again without them. They can only sign out.
+  if (chapters?.length === 0) {
+    return (
+      <Centred>
+        <Notice title={text.noChapter.title} action={<SignOut />}>
+          <p className="text-body-sm text-ink-soft">{text.noChapter.says}</p>
+        </Notice>
+      </Centred>
+    );
+  }
   // Signed out, the sign-in screen. While the answer is on its way, and on the way to the chapter,
-  // it waits: the logo and an empty card. A signed-in person who is in no chapter gets the
-  // sign-in screen too. Only the local app can hold such a person today: somebody who joined a
-  // demo chapter by invitation, after a reset of the demo data. Their screen comes with the story
-  // in which a lead can remove a member (carried in docs/STATE.md).
+  // it waits: the logo and an empty card.
   return <SignInScreen waiting={session.state === 'loading' || Boolean(chapters?.length)} />;
 }
 
@@ -59,8 +70,8 @@ const home = ({ slug }: { slug: string }) => ({ chapter: slug, place: 'home' });
 // What each address shows. `/authorize` is where an app such as Claude sends a person to approve
 // its access, `/sign-in` is where a sign-in link leads and `/invitation` where an invitation's
 // does. Every other address is a chapter's, `/<chapter>/…`, and stands in that chapter's shell:
-// its places, a member's own profile, its invitations, its teams and each team's page, another
-// member's page, and words of their
+// its places, a member's own profile, its invitations, its teams and each team's page, its people
+// and another member's page, and words of their
 // own for anything else there. `/` is the way in.
 const root = createRootRoute();
 const chapter = createRoute({
@@ -144,12 +155,26 @@ const teams = createRoute({
   component: TeamsScreen,
 });
 const team = createRoute({ getParentRoute: () => chapter, path: 'teams/$team', component: Team });
+const peopleOfChapter = createRoute({
+  getParentRoute: () => chapter,
+  path: 'people',
+  component: PeopleScreen,
+});
 const routes = root.addChildren([
   start,
   consent,
   signIn,
   invitation,
-  chapter.addChildren([chapterHome, place, profile, invitations, teams, team, person]),
+  chapter.addChildren([
+    chapterHome,
+    place,
+    profile,
+    invitations,
+    teams,
+    team,
+    peopleOfChapter,
+    person,
+  ]),
 ]);
 
 // A window that loads the page anew, or goes back, finds the screen where it was.

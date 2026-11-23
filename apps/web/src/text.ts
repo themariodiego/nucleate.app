@@ -172,6 +172,7 @@ export const text = {
     youAre: (role: string) => `You are ${role}.`,
     to: {
       invite: 'invite people',
+      'manage-members': 'change roles, pause memberships and remove people',
       'manage-teams': 'create teams and choose who is on them',
     },
   },
@@ -285,8 +286,71 @@ export const text = {
     // Nor could it be asked: what is shown may not be what is kept.
     photoUnknown: 'No answer. Reload the page.',
   },
+  // Somebody signed in whom no chapter has as a member now: removed, paused, or never joined.
+  noChapter: {
+    title: 'You are not in a chapter',
+    // True of somebody removed, whom a lead invites again, and of somebody paused, whom a lead resumes.
+    says: 'No chapter has you as a member now. A lead of your chapter can let you in again.',
+  },
+  // A chapter's people, for its members, and what a lead changes of one of them.
+  people: {
+    title: 'People',
+    whatFor: (chapter: string) => `Everyone in ${chapter}, and what they are good at.`,
+    search: 'Search by name or skill',
+    listOf: (chapter: string) => `People in ${chapter}`,
+    // Said to a screen reader as the list changes under the search.
+    found: (count: number) => (count === 1 ? '1 person' : `${count} people`),
+    noMatch: (typed: string) => `Nobody here matches “${typed}”.`,
+    notLoaded: 'The people could not be loaded.',
+    paused: 'Paused',
+    you: 'You',
+    onTeams: (teams: string) => `On ${teams}`,
+    noTeam: 'On no team yet',
+    onlyLead: 'You are the only lead. Make someone else a lead first.',
+    change: 'Change',
+    changeNamed: (name: string) => `Change ${name}`,
+    // The choices, each a button, and the question each leads to.
+    make: (role: string) => `Make ${role.toLowerCase()}`,
+    pause: 'Pause membership',
+    resume: 'Resume membership',
+    remove: (chapter: string) => `Remove from ${chapter}`,
+    cancel: 'Cancel',
+    ask: {
+      role: (name: string, role: string) => `Make ${name} ${role}?`,
+      ownRole: (role: string) => `Make yourself ${role}?`,
+      ownRoleMeans: (chapter: string) =>
+        `You will no longer be a lead of ${chapter}. Only a lead can make you one again.`,
+      pause: (name: string) => `Pause ${name}?`,
+      pauseMeans: (chapter: string) =>
+        `They cannot open ${chapter} until a lead resumes them, and an app they connected, such as Claude, is disconnected.`,
+      pauseButton: 'Pause',
+      resume: (name: string) => `Resume ${name}?`,
+      resumeMeans: (chapter: string) =>
+        `They can open ${chapter} again. An app they had connected, such as Claude, has to be connected again.`,
+      resumeButton: 'Resume',
+      remove: (name: string, chapter: string) => `Remove ${name} from ${chapter}?`,
+      removeMeans: (chapter: string) =>
+        `They can no longer open ${chapter}, and they leave its teams. What they did stays under their name.`,
+      removeButton: 'Remove',
+    },
+    // Toasts: one line, about thirty letters on the narrowest phone.
+    changed: {
+      role: 'Role changed.',
+      paused: 'Membership paused.',
+      active: 'Membership resumed.',
+      removed: 'Member removed.',
+    },
+    lastLead: 'A chapter needs a lead.',
+    gone: 'This person is no longer here.',
+    notALead: 'Only a lead can do that.',
+    notChanged: 'That did not work. Try again.',
+    // No answer came: the server may have made the change. The list is asked for anew.
+    noAnswer: 'No answer. Check the list.',
+  },
   // A member as the other members of their chapter see them.
   person: {
+    // Told to a lead alone, at the page of somebody a lead removed: their name stays.
+    removed: (chapter: string) => `No longer a member of ${chapter}.`,
     photo: (name: string) => `Photo of ${name}`,
     work: 'Studies or works on',
     skills: 'Skills',

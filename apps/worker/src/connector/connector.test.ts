@@ -1,7 +1,8 @@
 import { consentSchema, whoAmISchema } from '@nucleate/shared';
-import { createExecutionContext } from 'cloudflare:test';
+import { createExecutionContext, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { chapterStore, ChapterStore } from '../chapter/chapter-store';
 import { demoChapters } from '../demo/demo-data';
 import worker from '../index';
 
@@ -693,6 +694,22 @@ it('takes a member’s answer from a page of the app only, in the browser that o
   expect((await answer('alpha', cookies, handle)).status).toBe(400);
 });
 
+it('approves nothing for a member whom the chapter’s store no longer has, whatever the directory says', async () => {
+  const client = await clientAsking();
+  const session = await signIn('alpha.member2');
+  const { shown, cookies } = await consentScreen(session, 'alpha', client.request);
+  if (!shown || !('handle' in shown)) throw new Error('No consent screen was opened.');
+  // Paused in the store only, as when the directory's step has not been taken yet.
+  await runInDurableObject(chapterStore(env, 'demo-alpha'), (_, state) => {
+    state.storage.sql.exec(
+      "UPDATE members SET status = 'paused' WHERE user_id = ?",
+      'demo-alpha.member2',
+    );
+  });
+  expect((await answer('alpha', cookies, shown.handle)).status).toBe(404);
+  expect((await records()).filter(({ key }) => String(key).startsWith('grant:'))).toEqual([]);
+});
+
 it('takes an answer only from the member the screen was opened for', async () => {
   const client = await clientAsking();
   const asAlma = await signIn('alpha.member1');
@@ -818,6 +835,171 @@ it('stops at once when the member withdraws the approval, for the token and for 
   // Somebody else's approval is nobody else's to withdraw.
   expect((await call(other.tokens.access_token)).status).toBe(200);
 });
+
+const antonInAlpha = 'member-demo-alpha.member2';
+
+/** What a lead's page asks of the chapter's people, in the surroundings given, the real ones unless named. */
+async function changeAs(person: string) {
+  const session = await signIn(person);
+  return (id: string, body: object, surroundings = env) =>
+    askAt(
+      `${origin}/api/c/alpha/people/${id}`,
+      {
+        method: 'PATCH',
+        headers: { ...ownPage, ...json, Cookie: session },
+        body: JSON.stringify(body),
+      },
+      surroundings,
+    );
+}
+
+/** A client asking for a new access token with its refresh token. */
+const renewed = (refreshToken: string, clientId: string) =>
+  ask('/oauth/token', {
+    method: 'POST',
+    body: new URLSearchParams({
+      grant_type: 'refresh_token',
+      refresh_token: refreshToken,
+      client_id: clientId,
+    }),
+  });
+
+/** The directory, as the Worker is handed it, with every statement refused that `refuses` names. */
+function directoryRefusing(refuses: RegExp): typeof env {
+  const DIRECTORY = new Proxy(env.DIRECTORY, {
+    get: (target, key) => {
+      if (key === 'prepare') {
+        return (query: string) => {
+          if (refuses.test(query)) throw new Error('The directory is not answering.');
+          return target.prepare(query);
+        };
+      }
+      const kept: unknown = Reflect.get(target, key);
+      return typeof kept === 'function' ? (kept.bind(target) as unknown) : kept;
+    },
+  });
+  return { ...env, DIRECTORY };
+}
+
+/** The chapters the demo person's session lists. */
+async function chaptersOfSession(session: string) {
+  const listed = await ask('/api/session', { headers: { Cookie: session } });
+  return (await listed.json<{ chapters: { slug: string }[] }>()).chapters.map(({ slug }) => slug);
+}
+
+it.each(['paused', 'removed'] as const)(
+  'takes the directory step for a lead who is %s by their own hand, beside another lead',
+  async (status) => {
+    const asta = await changeAs('alpha.lead');
+    expect((await asta('member-demo-alpha.coordinator', { role: 'lead' })).status).toBe(200);
+    const { tokens, clientId, session } = await approvedBy('alpha.coordinator');
+    const aksel = await changeAs('alpha.coordinator');
+
+    expect((await aksel('member-demo-alpha.coordinator', { status })).status).toBe(200);
+    expect(await chaptersOfSession(session)).toEqual([]);
+    expect((await call(tokens.access_token)).status).toBe(401);
+    expect(await (await renewed(tokens.refresh_token, clientId)).json()).toMatchObject({
+      error: 'invalid_grant',
+    });
+  },
+);
+
+it('takes the directory step for a resumed member though the lead who asked is no lead a moment later', async () => {
+  const anton = await signIn('alpha.member2');
+  const asta = await changeAs('alpha.lead');
+  expect((await asta('member-demo-alpha.coordinator', { role: 'lead' })).status).toBe(200);
+  expect((await asta(antonInAlpha, { status: 'paused' })).status).toBe(200);
+  expect(await chaptersOfSession(anton)).toEqual([]);
+
+  // Aksel, the other lead, makes Asta a member the moment her resume is written.
+  // The store's own method, taken from its prototype before the spy stands in for it.
+  const write = Object.getOwnPropertyDescriptor(ChapterStore.prototype, 'changeMember')
+    ?.value as ChapterStore['changeMember'];
+  vi.spyOn(ChapterStore.prototype, 'changeMember').mockImplementation(function (
+    this: ChapterStore,
+    ...args
+  ) {
+    const answer = write.apply(this, args);
+    if (args[0] === 'demo-alpha.lead') {
+      this.ctx.storage.sql.exec(
+        "UPDATE members SET role = 'member' WHERE user_id = 'demo-alpha.lead'",
+      );
+    }
+    return answer;
+  });
+  expect((await asta(antonInAlpha, { status: 'active' })).status).toBe(200);
+  expect(await chaptersOfSession(anton)).toEqual(['alpha']);
+});
+
+it('finishes a removal on the next try when the directory failed the first time', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const { tokens, clientId, session } = await approvedBy('alpha.member2');
+  const change = await changeAs('alpha.lead');
+  const failing = directoryRefusing(/^delete from "memberships"/i);
+
+  expect((await change(antonInAlpha, { status: 'removed' }, failing)).status).toBe(500);
+  // The store has removed him, and refuses him by itself; the directory still lists the chapter.
+  expect(await chaptersOfSession(session)).toEqual(['alpha']);
+
+  expect((await change(antonInAlpha, { status: 'removed' })).status).toBe(200);
+  expect(await chaptersOfSession(session)).toEqual([]);
+  expect((await call(tokens.access_token)).status).toBe(401);
+  expect(await (await renewed(tokens.refresh_token, clientId)).json()).toMatchObject({
+    error: 'invalid_grant',
+  });
+});
+
+it('leaves the directory alone for a new role, and a removed member stays out', async () => {
+  const anton = await signIn('alpha.member2');
+  const change = await changeAs('alpha.lead');
+  const noMemberships = directoryRefusing(/^(insert into|delete from) "memberships"/i);
+  expect((await change(antonInAlpha, { role: 'coordinator' }, noMemberships)).status).toBe(200);
+
+  expect((await change(antonInAlpha, { status: 'removed' })).status).toBe(200);
+  expect((await change(antonInAlpha, { role: 'lead' })).status).toBe(404);
+  expect(await chaptersOfSession(anton)).toEqual([]);
+});
+
+it('leaves the directory as the store says, when a pause and a resume cross', async () => {
+  const anton = await signIn('alpha.member2');
+  const [asta, aksel] = [await changeAs('alpha.lead'), await changeAs('alpha.coordinator')];
+  // Aksel a lead too, so that two leads can ask at the same moment.
+  expect((await asta('member-demo-alpha.coordinator', { role: 'lead' })).status).toBe(200);
+  for (let round = 0; round < 5; round += 1) {
+    await Promise.all([
+      asta(antonInAlpha, { status: 'paused' }),
+      aksel(antonInAlpha, { status: 'active' }),
+    ]);
+    const opens = (await ask('/api/c/alpha/me', { headers: { Cookie: anton } })).status === 200;
+    expect(await chaptersOfSession(anton), `round ${round}`).toEqual(opens ? ['alpha'] : []);
+    // Back to where he started, for the next round.
+    expect((await asta(antonInAlpha, { status: 'active' })).status).toBe(200);
+  }
+});
+
+it.each(['paused', 'removed'] as const)(
+  'stops at once when a lead says a member is %s, and a member resumed must approve again',
+  async (status) => {
+    const { tokens, clientId } = await approvedBy('alpha.member2');
+    const other = await approvedBy('alpha.member3');
+    expect((await call(tokens.access_token)).status).toBe(200);
+    const change = await changeAs('alpha.lead');
+
+    expect((await change(antonInAlpha, { status })).status).toBe(200);
+    expect((await call(tokens.access_token)).status).toBe(401);
+    // His approval itself has ended, not only his way in: it renews nothing.
+    expect(await (await renewed(tokens.refresh_token, clientId)).json()).toMatchObject({
+      error: 'invalid_grant',
+    });
+    if (status === 'paused') {
+      expect((await change(antonInAlpha, { status: 'active' })).status).toBe(200);
+      // His approvals ended with the pause: the token from before lets nobody in.
+      expect((await call(tokens.access_token)).status).toBe(401);
+    }
+    // Another member's approval stands.
+    expect((await call(other.tokens.access_token)).status).toBe(200);
+  },
+);
 
 it('takes a token at the connector it was approved for, and nowhere else', async () => {
   const { tokens } = await approvedBy('beta.lead');

@@ -8,6 +8,7 @@ import { text } from '../text';
 import { Avatar } from '../ui/avatar';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
+import { Tag } from '../ui/tag';
 import { Page } from '../ui/page';
 import { ProfileForm } from './profile-form';
 
@@ -97,13 +98,21 @@ export function ProfileScreen() {
   );
 }
 
-/** One part of a person's profile, under its name, where they said something. */
-function Said({ label, children }: { label: string; children: string }) {
-  if (!children) return null;
+/** One part of a person's profile, under its name, where they said something: words, or a list as tags. */
+function Said({ label, children }: { label: string; children: string | string[] }) {
+  if (children.length === 0) return null;
   return (
     <div className="grid grid-cols-1 gap-4">
       <dt className="text-body-sm text-ink-soft">{label}</dt>
-      <dd className="text-body break-words">{children}</dd>
+      {typeof children === 'string' ? (
+        <dd className="text-body break-words">{children}</dd>
+      ) : (
+        <dd className="flex flex-wrap gap-4">
+          {children.map((one) => (
+            <Tag key={one}>{one}</Tag>
+          ))}
+        </dd>
+      )}
     </div>
   );
 }
@@ -170,13 +179,17 @@ export function PersonScreen({ id }: { id: string }) {
           <h1 {...title} className="text-title break-words sm:text-title-lg">
             {person.name}
           </h1>
+          {/* Told to a lead alone, who is told where memberships stand (answer A22). */}
+          {person.status === 'removed' && (
+            <p className="text-body text-ink-soft">{words.removed(chapter.name)}</p>
+          )}
           {person.line && <p className="text-body break-words">{person.line}</p>}
         </div>
       </div>
       <dl className="grid grid-cols-1 gap-16">
         <Said label={words.work}>{person.work}</Said>
-        <Said label={words.skills}>{person.skills.join(', ')}</Said>
-        <Said label={words.wants}>{person.wants.join(', ')}</Said>
+        <Said label={words.skills}>{person.skills}</Said>
+        <Said label={words.wants}>{person.wants}</Said>
         <Said label={words.email}>{person.email ?? ''}</Said>
       </dl>
     </Card>

@@ -45,6 +45,12 @@ export const profileSchema = z.object({
 export type Profile = z.infer<typeof profileSchema>;
 
 /**
+ * Where a membership stands. A paused member cannot open the chapter until a lead resumes them. A
+ * removed member cannot open it either, and is kept by their name alone, for what they did there.
+ */
+export const memberStatuses = ['active', 'paused', 'removed'] as const;
+
+/**
  * A member as the other members of their chapter see them. `photo` names the photo, which is asked
  * for at an address of its own, and is null where there is none; `email` is there only when its
  * owner chose to show it.
@@ -52,6 +58,9 @@ export type Profile = z.infer<typeof profileSchema>;
 export const personSchema = z.object({
   id: z.string(),
   name: z.string(),
+  role: z.enum(roles),
+  /** Where their membership stands, told to leads alone (answer A22). */
+  status: z.enum(memberStatuses).optional(),
   photo: z.string().nullable(),
   line: z.string(),
   work: z.string(),
@@ -67,7 +76,6 @@ export type Person = z.infer<typeof personSchema>;
  * is somebody who has not said it yet: their first sign-in.
  */
 export const ownProfileSchema = personSchema.extend({
-  role: z.enum(roles),
   email: z.string(),
   timeZone: z.string().nullable(),
   showEmail: z.boolean(),

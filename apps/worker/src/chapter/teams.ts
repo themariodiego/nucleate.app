@@ -8,6 +8,7 @@ import {
 } from '@nucleate/shared';
 import { and, eq, ne } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
+import { isActive } from './members';
 import { joinRequests, members, photos, teamMembers, teams } from './schema';
 
 type Member = typeof members.$inferSelect;
@@ -30,10 +31,10 @@ const byName = <Named extends { name: string }>(one: Named, other: Named) =>
 /**
  * Who a team can show, as the members of the chapter see each other: everybody who has said their
  * name, by name and photo only, never a whole row. Every team, its coordinator and who asks to
- * join is read through here, so that a member who is not to be shown is on no team's list.
- * (Story 2.5 adds that a paused or removed member is not shown.)
+ * join is read through here, so that a member who is not to be shown is on no team's list: one
+ * who has not said their name, and one who is paused or removed (story 2.5).
  */
-const shownOnTeams = ne(members.name, '');
+const shownOnTeams = and(ne(members.name, ''), isActive);
 function peopleShown(tx: Transaction) {
   const { id, name } = members;
   const rows = tx

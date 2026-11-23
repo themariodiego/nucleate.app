@@ -8,6 +8,7 @@ import { chapterStore } from '../chapter/chapter-store';
 import { consent } from '../connector/consent';
 import { chaptersOf, type OwnChapter } from '../directory/memberships';
 import { invitations } from './invitations';
+import { people } from './people';
 import { profiles } from './profiles';
 import { teams } from './teams';
 
@@ -39,6 +40,7 @@ const chapter = new Hono<InChapter>()
     return contents ? c.json<ChapterContents>(contents) : c.notFound();
   })
   .route('/', profiles)
+  .route('/', people)
   .route('/connector', consent)
   .route('/invitations', invitations)
   .route('/teams', teams);

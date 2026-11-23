@@ -41,6 +41,12 @@ export function keyboardToNeighbourOf(pressed: HTMLElement): boolean {
  * anything here: not `act`, and not what the button does of itself, such as sending its form. A
  * press of its own, a moment later, works as ever. `act` is handed the button that was pressed; a
  * button that sends its form needs none.
+ *
+ * Which to use: this one on every button that can be pressed twice in one gesture, where the
+ * second press would land on the same button or on what comes to stand in its place on the page.
+ * Where the press takes away the very surface the button stands on, as a sheet's answer does, the
+ * second click lands on the page under it, which this button never sees: that button uses this one
+ * for a held key, and `restOfGestureGoesNowhere` as it acts, for the click.
  */
 export const oncePerGesture = (act?: (pressed: HTMLElement) => void) => ({
   // A browser counts the clicks of one gesture: the second of a double click or tap is 2. A click
@@ -54,3 +60,29 @@ export const oncePerGesture = (act?: (pressed: HTMLElement) => void) => ({
     if (event.repeat) event.preventDefault();
   },
 });
+
+/** How long after a click the browser may still count the next one as the same gesture's. */
+const gestureTime = 600;
+
+/**
+ * For a press that takes away the control that was pressed and all around it, as a sheet's answer
+ * does: the rest of that gesture presses nothing anywhere. The second click of a double click or
+ * of two quick taps would land on whatever stood under the sheet, a link or another row's button;
+ * here it is let go of. A press of its own, a moment later, works as ever.
+ *
+ * Which to use: only for such a press, called as it acts, beside `oncePerGesture` on the same
+ * button, which keeps a held key from pressing it again. Everywhere else `oncePerGesture` alone:
+ * this one lets go of every second click on the page for a moment, which is right only when the
+ * place that was pressed is gone.
+ */
+export function restOfGestureGoesNowhere(): void {
+  const rest = (event: globalThis.MouseEvent) => {
+    if (event.detail < 2) return;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  window.addEventListener('click', rest, { capture: true });
+  setTimeout(() => {
+    window.removeEventListener('click', rest, { capture: true });
+  }, gestureTime);
+}

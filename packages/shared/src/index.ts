@@ -28,6 +28,16 @@ export {
   type PendingInvitations,
 } from './invitation';
 export {
+  isFoundBy,
+  leavesNoLead,
+  memberChangeRefusedSchema,
+  memberChangeSchema,
+  peopleSchema,
+  searchKey,
+  type MemberChange,
+  type People,
+} from './people';
+export {
   can,
   roles,
   whoMay,
@@ -55,6 +65,7 @@ export {
 } from './teams';
 export { deviceTimeZone, isTimeZone, timeZoneLabel, timeZoneNamed, timeZones } from './dates';
 export {
+  memberStatuses,
   ownProfileSchema,
   personSchema,
   photoLimits,

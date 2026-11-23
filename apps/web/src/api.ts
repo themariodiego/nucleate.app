@@ -4,7 +4,9 @@ import {
   invitationOpenedSchema,
   inviteRefusedSchema,
   meSchema,
+  memberChangeRefusedSchema,
   ownProfileSchema,
+  peopleSchema,
   pendingInvitationsSchema,
   personSchema,
   sessionSchema,
@@ -13,6 +15,7 @@ import {
   type ConsentDecision,
   type Invite,
   type NewTeam,
+  type MemberChange,
   type Profile,
 } from '@nucleate/shared';
 import { useEffect, useState } from 'react';
@@ -88,6 +91,21 @@ async function changeTeams(chapter: string, path: string, method: string, body?:
 }
 
 /**
+ * A lead's change to one member: the member as they are now, or `lastLead` (a 409) where the
+ * change would leave the chapter without a lead. Nobody there is `not-found`, and a change the
+ * member may not make `not-allowed`.
+ */
+async function changeMember(chapter: string, id: string, change: MemberChange) {
+  try {
+    const changed = await ask(`/api/c/${chapter}/people/${id}`, 'PATCH', change);
+    return personSchema.parse(await changed.json());
+  } catch (error) {
+    if (!(error instanceof Refused) || error.said?.status !== 409) throw error;
+    return memberChangeRefusedSchema.parse(await error.said.json());
+  }
+}
+
+/**
  * The one way the web app talks to its server. Each answer is checked against the schema in
  * `packages/shared` that its route is typed by, so the two cannot drift apart unseen.
  */
@@ -107,6 +125,10 @@ export const api = {
   removePhoto: async (chapter: string) => {
     await ask(`/api/c/${chapter}/me/photo`, 'DELETE');
   },
+  /** Everybody in a chapter a member may see, by name, as its members see them: for a lead, who is paused as well. */
+  people: async (chapter: string) =>
+    peopleSchema.parse(await (await ask(`/api/c/${chapter}/people`)).json()).people,
+  changeMember,
   /** Another member of a chapter, as its members see them. `not-found` is nobody there. */
   person: async (chapter: string, id: string) =>
     personSchema.parse(await (await ask(`/api/c/${chapter}/people/${id}`)).json()),

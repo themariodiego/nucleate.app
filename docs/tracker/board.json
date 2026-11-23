@@ -2641,13 +2641,257 @@
       "story": "2.5",
       "title": "Find people in my chapter",
       "parent": "NA-2",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-25-find-people-in-my-chapter",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-11-23T21:14",
+      "updates": 27,
+      "comments": [
+        {
+          "at": "2026-11-23T05:52",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-11-23T05:52",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from af4dcd9."
+        },
+        {
+          "at": "2026-11-23T06:24",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Paused In Progress for stories 2.7 and 2.6 (answer A4), at cff1c8a. The orchestrator sends this back to finish part 2 and part 3 on this branch, merged with the epic branch, once teams exist.\n\nBuilt and reviewed (first pass, docs: the orchestrator's review file):\n- Part 1, the server: dfcfd1a (shared rules), 0c02a8d (store, routes, tests). The spec e2e/na-23.spec.ts at 40a7b6c, one test per criterion.\n- The first pass's must-fix, one commit each, each with a test that failed before:\n  - 2 (cff1c8a): a new role leaves the directory alone; removing or pausing somebody so already answers as the first time, so a retry finishes the directory step and endApprovals; the route asks the store again and settles the directory. Tests in connector.test.ts. The crossing pause/resume test holds the rule but passed on the old code too.\n  - 3 (787e4b0): every store method answers a paused and a removed member as nobody, and a paused or removed lead may do nothing.\n  - 4 (930a943): removal sets the email to null; the test reads the row.\n  - 5 (130e414): a member with no name yet is gone before anything is written.\n  - 6 (117320e): two leads, one paused: the active one gets 409 four times.\n  - 7 (b1697b9): join refuses a paused member, listMembers leaves removed out, the consent answer asks the store first.\n  - Also taken: the connector test checks the refresh token (invalid_grant) after a pause and a removal.\n\nPart 2, as it stands (707a40c, cfc7abf): /<chapter>/people for every member with role, Paused, You, skills as tags, a 48-pixel avatar, search in the browser, its states; Home's People button; the screen for somebody in no chapter; a removed member's page keeping the name; a member's page and its placeholder from the top of the window. AC1 passed at 707a40c; AC2 to AC4 are red until part 3. Not built: teams (2.6), the rail (2.7), part 3 (confirm dialog, role, pause, resume, remove, rollback). cfc7abf moves the last-lead rule to the shared package for the screen.\n\nChecks at cff1c8a: pnpm test 636 passed, typecheck 0, lint 0. The whole browser suite was not run (part 2 unfinished); at 707a40c the specs of stories 2.1 to 2.4 passed (38)."
+        },
+        {
+          "at": "2026-11-23T17:34",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-23T17:35",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Hand-over: story 2.5 finished with teams and the shell. In Review.\n\nBase for the review: the merge of the epic branch at be5958d (epic head 30fc896). Part 1 and its first review's must-fix were reviewed before the pause (docs/reviews/na-23-review.md, first pass). What is new since is below, part by part.\n\n## Checks on the head (one round)\n- pnpm typecheck: exit 0. pnpm lint: exit 0. pnpm test: 45 files, 661 passed.\n- pnpm e2e: 162 passed (8.9 minutes), na-23's seven tests among them.\n- pnpm check: exit 0 (backlog, database, builds; shell 140.8 KB of 180 KB).\n- pnpm e2e:evidence e2e/na-23.spec.ts: 7 passed; no step stayed on the whole screen; frames cut from AC1, AC2 and AC4 and read at 390 wide.\n\n## Parts and files\n1. Merge be5958d: stories 2.7 and 2.6 brought in. The epic's 0003_teams stands; this story's status column is 0004_member_status with a fresh snapshot. 'manage-members' in 2.6's { roles } shape; can() stays the one function. One active condition (isActive, apps/worker/src/chapter/members.ts) for the store's reading of who asks and for the teams' projection. Story 2.7's shell, router and words taken whole; the part-2 page made before the shell was set aside and rebuilt.\n2. With teams, 8db0ba0: removal deletes the member's team_members and join_requests rows and clears any team's coordinatorId, in changeMember's transaction; a paused member (a paused team coordinator too) is on no team's list until resumed. apps/worker/src/chapter/chapter-store.ts, teams.ts; tests in apps/worker/src/api/people.test.ts. The removal test reads the rows themselves (the projection would hide a removed member anyway); the pause test fails without isActive in shownOnTeams.\n3. Answer A22, 6b41a39: status goes to leads only. A member who is no lead gets People without anybody paused and without status, and 404 for a paused member's page. personSchema.status is optional; seen(toLead). packages/shared/src/profile.ts, apps/worker/src/chapter/members.ts, chapter-store.ts; tests in people.test.ts. Two expectations changed because A22 changes what a member is told (people.test.ts's statuses, profiles.test.ts's exact answer).\n4. Spec, 76b69ff (written before the screens), with the films' close-ups in 6e5c8c9: e2e/na-23.spec.ts. One test per criterion and three beside them: by keyboard alone; a refusal, a lost answer and a double click; 320 wide with a one-word name of 60 letters and twelve skills.\n5. Screens, 6b2263f, 079790e, d1131c2: apps/web/src/people/people-screen.tsx (the page), change-sheet.tsx (what a lead changes, asked first), use-people.ts (show at once, server's answer in its place, toast and reload on any failure); apps/web/src/app.tsx (the route, the screen for somebody in no chapter); apps/web/src/shell/navigation.tsx (People first behind More); apps/web/src/profile/profile-screens.tsx (a removed member's page, skills as tags); apps/web/src/ui/keyboard.ts (restOfGestureGoesNowhere); apps/web/src/api.ts, text.ts.\n6. Documents, a45d650: docs/DESIGN.md (People, In no chapter, Person), docs/ARCHITECTURE.md (A22, removal and teams).\n\n## Decisions made without asking\n- One \"Change\" per row, beside the name, for a lead; everything else is in a sheet (the existing Sheet: the browser's modal dialog). Built for 320 from the start (story 2.6's lesson). Roles are buttons (\"Make lead\", \"Make coordinator\", \"Make member\"), not a select: Chromium fires change on every arrow press of a closed select, which would ask the question at the first arrow.\n- Every change is asked first: the choice gives way to its question (title, what it means where that is not plain, its own primary button, Cancel). KeyboardPlace puts the keyboard on that button, so Enter makes the change; Escape, Cancel and the dimmed page change nothing. oncePerGesture on every choice and on the answer, so a held Enter does not answer the question it opened.\n- The sheet closes as the answer is pressed and the change shows at once (NF7). So that the second click of that gesture presses nothing under the sheet, a new helper beside oncePerGesture in ui/keyboard.ts, restOfGestureGoesNowhere, lets go of any click that is the second of its gesture for 600 ms. It handles the pointer, not the keyboard: the keyboard uses the two existing mechanisms only. Its test listens on the page for such a click and fails without the helper.\n- A lead's own row: their role only (stepping down, asked plainly: \"You will no longer be a lead of Gamma. Only a lead can make you one again.\"), no pause and no remove of oneself. The only active lead's row has no Change and says why. After stepping down the shell's one copy of the member is told (KeepMe) and the list is asked anew; if another lead demotes them meanwhile, the list's own row tells the shell too.\n- Teams come from story 2.6's data (\"On Outreach\", \"On Events and Partnerships\", \"On no team yet\"). A paused member's row says nothing of teams: 2.6's projection hides a paused member, so \"On no team yet\" would be untrue. The list asks /people and /teams together.\n- Search in the browser over the server's list (packages/shared isFoundBy): name or skill, every word typed; capitals and accents folded, ø/æ/œ/ß/ł/đ as their nearest plain letters, spaces collapsed. With 150 people, nine keys and their filtering took 177 ms in all; a role change on the last row kept the window where it was and the keyboard on that row.\n- A removed member's page keeps the name; a lead is told \"No longer a member of Gamma.\"; anybody else sees the name alone (the review: \"does not say Removed to everybody\").\n- Pause and removal both end the member's connector approvals there; a resumed member connects again, and the Resume question says so. Sessions stay (other chapters); invitations a lead sent stay (they record nobody who sent them until story 2.8).\n- The More sheet's first drawn link on a computer is People now; e2e/na-25.spec.ts names it instead of Teams, keeping the test's point. e2e/na-22.spec.ts checks a member's skills as tags, each by its exact words with its close-up, instead of the comma paragraph that this story replaces (carried from 2.4's review).\n\n## Carried items\nTaken: every NA-23 line of STATE's \"Carried from reviews\": the photo's cascade test; People on the personFor projection (one projection, seen); the avatar in a list (32) beside names of 60 letters; skills as tags (list and member's page); the member's page and its placeholder from the top; \"There is nobody here\"; the screen for somebody in no chapter; a demo store's mark no lead can remove (member rows are never deleted); removal ends approvals; the five teams points (0004, the { roles } shape, one active condition, removal clears teams, paused hidden on teams).\nLeft, with the reason: a person who opened their invitation and has not said their name is invisible to leads, so nobody can pause or remove them (the first pass's should-fix). Showing them would name them by their address, which story 2.4 forbids; a count without names would do. A question for the product owner if it matters before Epic 3. The first pass's nit: endApprovals still lives in consent.ts beside the route that withdraws.\n\n## For the product owner and the reviewers\n- Size: about 1,030 handwritten lines since the merge (about 700 code and documents, the rest specs), on top of part 1. Over the guide. The parts are separate commits (server for teams, A22, spec, screens, fixes) and read in that order.\n- Look hardest at: the sheet's close sequence in people-screen.tsx (the change runs in an effect after the sheet has closed, so that the keyboard goes back to the row and, for a removal, on to the next row's Change); and the settle loop in apps/worker/src/api/people.ts when the acting lead stops being a lead between the change and the re-read (personFor then hides status and the loop stops; the store refuses the person anyway).\n- Once, during a full run, story 2.6's spec got a connection reset (ECONNRESET) on a request while story 1.1's fresh-clone test was building; the next two full runs passed whole.\n- Local machines: a checkout that ran this branch before the merge has chapter stores with the old 0003_member_status; delete apps/worker/.wrangler/state and run pnpm app:setup. Only this session's machine ran it; nothing was deployed from it."
+        },
+        {
+          "at": "2026-11-23T18:14",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. **Review: sent back, four must-fix.** All four criteria ok; nothing crosses chapters, `can` alone decides, A22 holds everywhere a reviewer looked, and my five checks are green on `414d2fe` (661 tests, 162 browser tests). The \"Second pass\" section of `docs/reviews/na-23-review.md` has the detail, and its last part says what is taken and what is carried.\n\n8. `apps/worker/src/api/people.ts:83`: `settle` reads the member's standing through the actor's role, so a lead who pauses or removes themselves, or an actor demoted before the re-read, skips the directory step and the route still answers 200. Read the standing by the member's id; Worker tests for both.\n9. After Resume the row says \"On no team yet\" though the member is on a team, until a reload; and no browser test presses Resume. Ask people and teams anew after a made resume; a step in AC2.\n10. One of two leads, own row, \"Make coordinator\" by keyboard and not made: the keyboard is left on the page. Tell the shell from the server's answer; the keyboard on the row's Change; a test.\n11. The empty search result: a long word without spaces runs out of the card at every size. Break it inside the card; a test.\n\nTaken with them: after a refused removal the keyboard on the returned row's Change; one test of the 403, 404 and 409 toasts; `photoFor` for active owners; the words to a paused person (resumed, not invited again) and `people.ts`' comment; no \"Go to your chapter\" for a removed or paused person; at 320 the role and team lines at the row's full width; every request in `use-people.ts` numbered; the two gesture helpers' comments. Nothing else."
+        },
+        {
+          "at": "2026-11-23T19:18",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-23T19:18",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Fix round after the second pass (the story's first return). In Review again.\n\nDiff for the review: 9a185b1..HEAD (the review's commit to this hand-over). One commit per item, each with its test; every test was seen to fail before its fix, and the fixes without a test of their own failing first were broken on purpose once (named below).\n\n## Must-fix\n- 8, 3181ccd (+ 3eb7a91, the test's lint): settle reads the member's standing by their id (standingOf, called only after changeMember allowed the change), not through the lead who asked. Tests in apps/worker/src/connector/connector.test.ts: \"takes the directory step for a lead who is paused / removed by their own hand, beside another lead\" (session lists no chapter, 401, invalid_grant) and \"takes the directory step for a resumed member though the lead who asked is no lead a moment later\" (the store's changeMember wrapped to demote her as it writes). Broken once: settle reading through personFor again fails all three.\n- 9, 53e4a1f: people and teams asked anew after a resume that was made. AC2 gains two steps after the reload: Resume Søren, the question says Claude has to be connected again, his row says Coordinator and On Outreach. It failed before (\"On no team yet\").\n- 10, 8f6b0ae: who the member is (whether they lead, what the shell is told) is read from the list as the server last answered (use-people's 'answered'), never from a change under way. Test \"A lead whose own step down is not made keeps the lead role on screen and the keyboard on her Change\": by keyboard, beside a second lead, answered 500 and then nothing; her row says Lead, the keyboard is on her Change, her More sheet still offers Invitations. It failed before (keyboard on nothing).\n- 11, a8e7289: the empty state's sentence takes wrap-anywhere (shared with the teams' page). Test \"A search for a long word without spaces, or a pasted address, …\" at 320, 390 and 1440; it failed before (page 443 wide at 320).\n\n## Taken with them\n- 403, 404, 409 toasts, ed25bc9: one test (\"A change refused as not a lead's, …\"). Broken once: a 404 told as \"That did not work\" fails it.\n- A refused removal gives the keyboard back to the returned row's Change, unless the member moved it: 0b98a95, test \"A removal that is refused gives the keyboard back to the row that returns\"; it failed before (keyboard on Søren's Change).\n- photoFor answers only for an active owner's photo: f7311fe, test in apps/worker/src/api/people.test.ts (404 to a member and a lead while paused, 200 once resumed); failed before.\n- Words to somebody in no chapter, true of a paused person too (\"A lead of your chapter can let you in again.\"), peopleSchema's comment, docs/DESIGN.md: 6020832; AC4 reads the sentence, failed on the old words.\n- No \"Go to your chapter\" for somebody in no chapter at a chapter's address: NothingHere asks who is signed in and offers Sign out with the no-chapter sentence, keeping the button's room while it asks: d5ad79a; AC4 gains a step, failed before. The specs of 2.2, 2.4, 2.6, 2.7 pass with it.\n- At 320 the role and team lines take the row's whole width (on a computer, under the name): 4a3a059. The row keeps the page's order (name, lines, Change) and is drawn with order; Change pulled in at head and foot so every row has one rhythm. The 320 test measures the left edges; failed before (80 against 36).\n- Every question of the page numbered, lists and changes alike: 6bf75d4 (+ 2212bc8, the test's gate written for lint). Test \"A list asked for before a change and answered after it does not take the change back\": without the numbering it failed four runs in four, with it passed five in five. On the way I found two faults of my own test (it held back the page's first list, and released the late list before the pause was answered) and fixed them before trusting it.\n- The two gesture helpers' comments say which is used when: 6ef72b9 (comments only).\n\n## Checks on the head (one round, on 6ef72b9; then a change to the film only)\n- pnpm typecheck exit 0; pnpm lint exit 0; pnpm test 665 passed; pnpm e2e 167 passed (9.5 minutes); pnpm check exit 0 (shell 141.0 KB of 180 KB).\n- pnpm e2e:evidence e2e/na-23.spec.ts: 12 passed, no step on the whole screen. Frames read at 390 wide: in AC2's new \"Resumed\" step the toast lay over \"On Outreach\", so the step now waits for the toast to leave before its close-up (one commit, assertions kept); recorded again, 12 passed, and the words read clear.\n\n## Not taken (carried by the review)\nBack closing the Change sheet; one press per gesture on the dimmed page and Cancel; the question tied to its button for a screen reader; \"Paused\" on a paused person's page for a lead; the keyboard after a removal above the only lead's row; the search's clear cross; the skeleton's row height; the name link's height; the questions resting on film; the nits; a count of people who joined without a name (Epic 3)."
+        },
+        {
+          "at": "2026-11-23T19:46",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Review -> In Progress. In Review -> In Progress: returned by the review, the story's second and last return. The whole list is in docs/reviews/na-23-review.md, \"Third pass\".\n\nChecks on 1ceafa8: typecheck, lint, test (665), e2e (167), check, all exit 0. Must-fix 8 to 11 are fixed.\n\nMust-fix:\n12. apps/web/src/people/people-screen.tsx:54-57 with :186 — after a refused removal, every search that hides and shows that row again pulls the keyboard from the search field to the row's Change. The Change takes the keyboard once, when the row returns; a test that types in the search afterwards.\n13. docs/DESIGN.md:163, docs/ARCHITECTURE.md:69 and :151 — the row's layout (4a3a059) and a paused member's photo served to nobody (f7311fe) are not what the documents say. Also the keyboard's return after a refused removal.\n\nTaken with them, each with a test:\n- use-people.ts:97: a made change is never dropped because another change was answered first; only when a list sent after it has been answered.\n- use-people.ts:109-110: nothing said of teams for a resumed row until the new list is in.\n- chapter-store.ts:462-473: photo null for a paused member in a lead's list.\n\nCarried, not for this round: the name's column at 320, the rhythm under a name, the no-chapter card's moment and titles, the toast over a low row, the stopped clock around AC2's toast."
+        },
+        {
+          "at": "2026-11-23T20:15",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-23T20:15",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Fix round after the third pass (the story's second and last return). In Review again.\n\nDiff for the review: 77b817c..HEAD. One commit per item; every test below was seen to fail on the code before its fix (the fix \"broken\" by its absence), and passes with it.\n\n## Must-fix\n- 12, e7bb6f4: a returned row's Change takes the keyboard once. The row says when its Change has taken the keyboard (onTookKeyboard), and the mark is cleared then. Test \"A removal that is refused gives the keyboard back to the row that returns\", extended: after the refusal, \"sør\" hides Mira's row, Backspace shows it again, \"ren\" follows; the search keeps the keyboard and holds \"søren\", and no sheet opens. Before the fix it failed (the keyboard on her Change).\n- 13, 39d6892: docs/DESIGN.md (People: where the role, team lines and tags stand on a computer and on a phone, the order a screen reader hears; a lead sees a paused member's letters and nothing of their teams; nothing of teams right after a resume; the keyboard taken once by a row whose removal was refused) and docs/ARCHITECTURE.md (the routes and \"A photo\": a paused member's photo served to nobody, a lead included, and named in no answer until a resume).\n\n## Taken with them\n- 21c58a7: a made change is never dropped for another change's answer. Lists and changes are counted apart: a list is kept only if nothing sent after it was kept; a change unless a list sent after it was kept. Each change's answer is applied through the state's own update, so two in one moment both stand. Test \"Two changes answered in the other order are both kept\" (Åse's role change held back until Søren's pause is answered): failed twice in two before; the test of a late list still passes.\n- 5652500: between a resume's answer and the teams asked anew, the row says nothing of teams (the hook keeps who was resumed since the last kept list). Test \"Between a resume and the teams asked for anew, the row says nothing of teams\" (the reload's teams held back): failed before (\"On no team yet\").\n- d39381a: a lead's list names no photo for a paused member (seen() names a photo only for an active member). The Worker test of the paused photo now also reads Anton in Asta's list: photo null while paused, his photo once resumed. Failed before.\n\n## Not taken (carried by the review)\nThe name's column at 320 for a lead; the rhythm under a name; the no-chapter card's moment and its three titles; the toast over a low row; the stopped clock around AC2's toast.\n\n## Checks on the head (one round, 39d6892)\npnpm typecheck exit 0; pnpm lint exit 0; pnpm test 665 passed; pnpm e2e 169 passed (9.7 minutes); pnpm check exit 0 (shell 141.1 KB of 180 KB); pnpm e2e:evidence e2e/na-23.spec.ts 14 passed, no step on the whole screen. No test was weakened, skipped or deleted; only e2e/na-23.spec.ts and apps/worker/src/api/people.test.ts gained tests."
+        },
+        {
+          "at": "2026-11-23T20:32",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. In Review -> In QA. **Review: approved after two returns.** Code review and design review both approve `ef5b1fe`; must-fix 8 to 13 are each fixed, with a test that fails without its fix where code changed. My five checks on `ef5b1fe`: typecheck, lint, test (665), e2e (169) and check, all green. One should-fix is carried: a resumed row says \"On no team yet\" from the press to the answer. The whole review, with what is carried, is `docs/reviews/na-23-review.md`."
+        },
+        {
+          "at": "2026-11-23T20:42",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — People: everyone with team and role; search by name or skill: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "People: everyone with team and role; search by name or skill",
+              "path": "evidence/NA-23/ac1.webm",
+              "bytes": 2066873
+            }
+          ]
+        },
+        {
+          "at": "2026-11-23T20:42",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — A lead changes role, pauses, removes, asked first: fail",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "fail",
+              "label": "A lead changes role, pauses, removes, asked first",
+              "path": "evidence/NA-23/ac2.webm",
+              "bytes": 2738422
+            }
+          ]
+        },
+        {
+          "at": "2026-11-23T20:42",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — The last lead cannot be removed or made a member: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "The last lead cannot be removed or made a member",
+              "path": "evidence/NA-23/ac3.webm",
+              "bytes": 988937
+            }
+          ]
+        },
+        {
+          "at": "2026-11-23T20:42",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — A removed member cannot open the chapter; her name stays: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "A removed member cannot open the chapter; her name stays",
+              "path": "evidence/NA-23/ac4.webm",
+              "bytes": 1410209
+            }
+          ]
+        },
+        {
+          "at": "2026-11-23T20:44",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "**QA evidence: 3 of 4 criteria pass; AC2 fails on its film, not in the product.** Recorded on `99803cf` (code `ef5b1fe`), fresh demo data, one run: 14 of 14 tests passed, no `no close-up` notes. Frames cut every two seconds, at ten a second where it mattered, and read at full size and at 390 wide. Gallery: https://nucleate-app-evidence.pages.dev/na-23/ (it shows all four films with \"test passed\"; AC2's is the film QA failed).\n\n- **AC1 pass** (https://nucleate-app-evidence.pages.dev/na-23/ac1.mp4). Mira, a member, opens People from More; each row is filmed close: Åse \"Member, On no team yet\", Greta \"Lead\", Mira \"Member · You, On Outreach\" with her tags, Søren \"Coordinator, On Outreach\"; no Change on any row; \"soren\" finds Søren, \"ase\" finds Åse, \"fundraising\" finds Mira, \"Astrophysics\" gives \"Nobody here matches “Astrophysics”.\" for six seconds. Weak: the step named \"SØREN\" never shows the capitals on film (the field reads \"soren\" by the time it is drawn, and only on the whole screen); Søren's own row close-up lasts about two seconds.\n- **AC2 fail: the film does not show two of the three questions** (https://nucleate-app-evidence.pages.dev/na-23/ac2.mp4). The step \"A new role asks first, and Escape changes nothing\" goes from the sheet of choices (12.0 to 12.5 s) straight to the list after Escape: \"Make Åse Example a coordinator?\" is in no frame at ten a second; its close-up is Åse's row, \"Member\". \"Asked again and confirmed\" shows the choices for a tenth of a second, then \"Coordinator\": no question. \"Pause Søren: asked, confirmed…\" shows \"Pause Søren Sample?\" in one frame at ten a second (about 0.1 s, 22.4 s), unreadable. Readable for two seconds and more: \"Remove Mira Exampleson from Gamma?\" with \"What they did stays under their name.\", \"Resume Søren Sample?\" with \"has to be connected again.\", the rows after each change (Coordinator; Coordinator · Paused; Mira gone between Greta and Søren; after a reload; after Resume, Coordinator and On Outreach, toast gone). The test asserts both questions and passed, and by hand in the local app \"Pause Aksel Example?\" with Pause and Cancel appears as asked: **the product asks; the film cannot show it.**\n- **AC3 pass** (https://nucleate-app-evidence.pages.dev/na-23/ac3.mp4). Greta's row \"Lead · You … You are the only lead. Make someone else a lead first.\" with no Change (about four seconds); a page of four answers \"409 PATCH {\"role\":\"member\"}\", coordinator, paused, removed; once Åse is a lead, \"Make yourself a coordinator?\" \"You will no longer be a lead of Gamma…\" for six seconds; then \"Coordinator · You\" and no Change.\n- **AC4 pass** (https://nucleate-app-evidence.pages.dev/na-23/ac4.mp4). After the removal the list holds Greta and Søren with \"Member removed.\"; Mira's page keeps \"Mira Exampleson\", \"No longer a member of Gamma.\" (six seconds); her browser gets 404 at /me, /people, her page and /teams, and \"Claude at /mcp: refused\" (about 3.5 s); signed in again, \"You are not in a chapter\" with Sign out; at Gamma's address \"There is no chapter here for you\" with Sign out and no \"Go to your chapter\". Weak: about eight seconds of blank page at the start, two of them under the caption \"Greta removes Mira\" (the recorder behind a sign-in), so the removal itself is not seen here (AC2 shows it). \"Past contributions\": nothing a member does is recorded before Epic 3, so the film can show only that her row and name are kept; a person should judge that half when tasks exist.\n\nChecked by hand in the local app (Alpha, demo people), beyond the films: with Aksel paused by Asta, Alma (member) sees four people, \"aksel\" finds nobody, his page says \"There is nobody here\", Events lists Anton and Asta only, and /api/c/alpha/people names no status, no email and no Aksel. Asta's Resume brought \"Coordinator\" and \"On Events\" back on his row without a reload, with the keyboard on his Change. No email showed anywhere; no demo person has chosen to show theirs, so the case of an email shown by choice was not tried. Demo data reset after.\n\nTo record again: `pnpm seed && pnpm e2e:evidence e2e/na-23.spec.ts`, then `pnpm evidence:publish`."
+        },
+        {
+          "at": "2026-11-23T20:44",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Progress. Back from QA: AC2 fails on its film. The product does what AC2 says (the test passed; checked by hand too); the film does not show it. This is the story's third time back, and the fault is in the recording of e2e/na-23.spec.ts, not in the app.\n\nAC2, \"as a lead I change a role, pause and remove, and each time I am asked to confirm\" (https://nucleate-app-evidence.pages.dev/na-23/ac2.mp4, evidence/NA-23/ac2.webm):\n- Step \"A new role asks first, and Escape changes nothing\": the film goes from the sheet of choices (12.0 to 12.5 s) to the list after Escape. \"Make Åse Example a coordinator?\" is in no frame at ten frames a second. The step's close-up is Åse's row (\"Member\"), so the caption speaks of a question the film never shows.\n- Step \"Asked again and confirmed: Åse is a coordinator\": the choices for about 0.1 s, then the row says Coordinator. No question.\n- Step \"Pause Søren: asked, confirmed, and his row says Paused\": \"Pause Søren Sample?\" is in one frame at ten a second (about 0.1 s at 22.4 s). It cannot be read.\n- Readable: the remove question with what it means, the resume question, and every row after its change.\nSo of \"change someone's role, pause their membership or remove them, and I am asked to confirm\", the film shows the question for removal only (and resume). A product owner cannot see on it that a role change or a pause asks first.\n\nWhat the film needs (the builder's choice): a step whose close-up is the question itself, held while it is on screen, for the role change and for the pause (the removal step already does this: question in one step, confirm in the next). The film runs about a second behind, so a question that is answered or dismissed in the same step is lost.\n\nNothing else to fix for the criteria: AC1, AC3 and AC4 pass. Weak moments are in the summary comment above."
+        },
+        {
+          "at": "2026-11-23T20:53",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-23T20:53",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "After QA: AC2's film, in e2e/na-23.spec.ts only. In Review.\n\nThe role question and the pause question each have a step of their own whose close-up is the question, the answer in the next step, as the Remove step does. The dismissed asking (\"Make Åse Example a coordinator?\", then Escape), the confirmed asking (asked again, then confirmed) and the pause (\"Pause Søren Sample?\" with its sentence, then confirmed) each rest on the question. The old checks of the question's words are now checks of the question's heading; no assertion is weaker and none is added beyond what the product does. No product file and no other spec changed.\n\nChecks: pnpm typecheck exit 0, pnpm lint exit 0, pnpm e2e e2e/na-23.spec.ts 14 passed. pnpm e2e:evidence e2e/na-23.spec.ts: 14 passed, no step on the whole screen.\n\nAC2's film at ten frames a second, close up and readable:\n- \"Make Åse Example a coordinator?\", dismissed: 14.0 s to 17.5 s, about 3.5 s (on the whole screen 12.4 s to 14.0 s before it). Escape then shows Åse still a member.\n- The same question, asked again and confirmed: 23.8 s to 26.0 s, about 2.2 s (whole screen from 22.2 s).\n- \"Pause Søren Sample?\" with \"They cannot open Gamma until a lead resumes them, …\": 31.8 s to 34.5 s, about 2.7 s (whole screen from 30.0 s)."
+        },
+        {
+          "at": "2026-11-23T21:06",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. In Review -> In QA. **Review: the short pass for the film of AC2 approved.** `7142be4` changes `e2e/na-23.spec.ts` only: the role question and the pause question each rest in a step of their own; no assertion is weaker. My five checks on `d4e0cd7`: typecheck, lint, test (665), e2e (169) and check, all green."
+        },
+        {
+          "at": "2026-11-23T21:13",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — People: everyone with team and role; search by name or skill: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "People: everyone with team and role; search by name or skill",
+              "path": "evidence/NA-23/ac1.webm",
+              "bytes": 2075162
+            }
+          ]
+        },
+        {
+          "at": "2026-11-23T21:13",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — A lead changes role, pauses, removes, asked first: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "A lead changes role, pauses, removes, asked first",
+              "path": "evidence/NA-23/ac2.webm",
+              "bytes": 3548673
+            }
+          ]
+        },
+        {
+          "at": "2026-11-23T21:13",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — The last lead cannot be removed or made a member: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "The last lead cannot be removed or made a member",
+              "path": "evidence/NA-23/ac3.webm",
+              "bytes": 991721
+            }
+          ]
+        },
+        {
+          "at": "2026-11-23T21:13",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — A removed member cannot open the chapter; her name stays: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "A removed member cannot open the chapter; her name stays",
+              "path": "evidence/NA-23/ac4.webm",
+              "bytes": 1401582
+            }
+          ]
+        },
+        {
+          "at": "2026-11-23T21:14",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "**QA evidence, second recording: all four criteria pass.** One recording on `7140fa6` (product code unchanged since `ef5b1fe`; `7142be4` changed `e2e/na-23.spec.ts` only), on fresh demo data: 14 of 14 tests passed, no `no close-up` notes. I cut frames every two seconds and read them at full size and at 390 wide. Around AC2's three questions I cut ten frames a second. Gallery (all four films from this one recording): https://nucleate-app-evidence.pages.dev/na-23/\n\n- **AC1 pass** (https://nucleate-app-evidence.pages.dev/na-23/ac1.mp4). It reads as before. Mira, a member, opens People from More. Each row is filmed close with its role and team: Åse \"Member, On no team yet\", Greta \"Lead\", Mira \"Member · You, On Outreach\" with her tags, Søren \"Coordinator, On Outreach\". No row has Change. \"soren\", \"ase\" and \"fundraising\" each find their person, and \"Nobody here matches “Astrophysics”.\" stays on screen to the end. Weak: the capitals of \"SØREN\" are not seen on film, and Søren's own row close-up lasts about two seconds.\n- **AC2 pass** (https://nucleate-app-evidence.pages.dev/na-23/ac2.mp4). Now readable:\n  - \"Make Åse Example a coordinator?\" with its button and Cancel: about 1.5 s on the whole screen, then about 3.5 s close. Escape follows, and her row still says \"Member\".\n  - Asked again, the same question: about 1.5 s whole, then about 2.2 s close, at the very least. Then \"Coordinator\".\n  - \"Pause Søren Sample?\" with \"They cannot open Gamma until a lead resumes them, and an app they connected, such as Claude, is disconnected.\": about 1.5 s whole, then about 2.8 s close. Then \"Coordinator · Paused\".\n  - As before: the Remove question with \"What they did stays under their name.\", Mira gone between Greta and Søren, the state after a reload, and the Resume question. After Resume the row says Coordinator and On Outreach, once the toast has gone.\n  - Weak: in the second role question's close-up the Cancel button is cut off at the foot. The question and its button are whole.\n- **AC3 pass** (https://nucleate-app-evidence.pages.dev/na-23/ac3.mp4). It reads as before. Greta's row says \"You are the only lead. Make someone else a lead first.\" and has no Change. A page shows four PATCH requests (member, coordinator, paused, removed), each answered 409. \"Make yourself a coordinator?\" is shown with what it means. Then \"Coordinator · You\".\n- **AC4 pass** (https://nucleate-app-evidence.pages.dev/na-23/ac4.mp4). It reads as before. Mira's page keeps \"Mira Exampleson\" with \"No longer a member of Gamma.\". Her browser gets 404 at four routes, and Claude at /mcp is refused. Signed in again she sees \"You are not in a chapter\". At Gamma's address she sees \"There is no chapter here for you\" with Sign out only.\n  - Weak: the film opens on the setup's consent screen (\"An app asks to see who you are\", Mira, demo data) for a moment, and \"Greta removes Mira\" starts on a blank page. The removal itself is in AC2's film.\n  - For the product owner: nothing a member does is recorded before Epic 3, so the film can show only that her row and name are kept, not past contributions.\n\nThe hand checks of the first QA round (paused person invisible to a member in the list, search, their page and teams; no email shown; Resume bringing back role and team without a reload) were not repeated: no product file changed since.\n\nTo record again: `pnpm seed && pnpm e2e:evidence e2e/na-23.spec.ts`, then `pnpm evidence:publish`."
+        },
+        {
+          "at": "2026-11-23T21:14",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-23/"
     },
     {
       "key": "NA-24",

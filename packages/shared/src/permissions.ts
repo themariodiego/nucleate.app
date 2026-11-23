@@ -15,11 +15,13 @@ export interface TeamSubject {
  * Who may do what, as a table: for each thing that can be asked, the roles that may, and whether
  * the team coordinator of the team it is asked for may too. `invite` is everything about a
  * chapter's invitations: sending one, seeing who is invited, sending one again and cancelling one.
- * `manage-teams` is creating a team, adding members to it or removing them, and naming its team
+ * `manage-members` is changing a member's role, pausing or resuming their membership, and
+ * removing them (story 2.5). `manage-teams` is creating a team, adding members to it or removing them, and naming its team
  * coordinator. `answer-join-requests` is accepting or declining a member who asked to join a team.
  */
 const allowed = {
   invite: { roles: ['lead'] },
+  'manage-members': { roles: ['lead'] },
   'manage-teams': { roles: ['lead'] },
   'answer-join-requests': { roles: ['lead'], teamCoordinator: true },
 } as const satisfies Record<string, { roles: readonly Role[]; teamCoordinator?: true }>;
