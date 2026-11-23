@@ -912,7 +912,9 @@ it('takes the directory step for a resumed member though the lead who asked is n
   expect(await chaptersOfSession(anton)).toEqual([]);
 
   // Aksel, the other lead, makes Asta a member the moment her resume is written.
-  const write = ChapterStore.prototype.changeMember;
+  // The store's own method, taken from its prototype before the spy stands in for it.
+  const write = Object.getOwnPropertyDescriptor(ChapterStore.prototype, 'changeMember')
+    ?.value as ChapterStore['changeMember'];
   vi.spyOn(ChapterStore.prototype, 'changeMember').mockImplementation(function (
     this: ChapterStore,
     ...args
