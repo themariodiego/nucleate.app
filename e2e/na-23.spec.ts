@@ -434,7 +434,7 @@ test('A refused change and one with no answer are taken back with a message; a d
   // of the gesture: the page counts every such click that reaches it.
   await page.evaluate(() => {
     document.addEventListener('click', (event) => {
-      if (event.detail > 1) document.body.dataset['secondClicks'] = 'heard';
+      if (event.detail > 1) document.body.dataset.secondClicks = 'heard';
     });
   });
   const at = page.url();
