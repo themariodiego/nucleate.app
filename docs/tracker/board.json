@@ -2669,12 +2669,12 @@
       "story": "2.7",
       "title": "Move around the app",
       "parent": "NA-2",
-      "status": "In Progress",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-27-move-around-the-app",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-23T09:16",
-      "updates": 7,
+      "updated": "2026-11-23T10:25",
+      "updates": 9,
       "comments": [
         {
           "at": "2026-11-23T06:28",
@@ -2717,6 +2717,18 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "Fix round after the first return, started from fb485ee."
+        },
+        {
+          "at": "2026-11-23T10:25",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Fix round after the first return, from `fb485ee`; In Review. Lines against `61a88a8` (my code and tests): 114 added and 12 removed, of which 80 added are tests, in `e2e/na-25.spec.ts`; and 3 lines of `docs/DESIGN.md` changed. Factory loop: two rounds (the new tests red for the right reason, then all green), and the film-pace recordings below.\n\n**Checks on the final head (`fb7af0e`):** `pnpm typecheck` pass; `pnpm lint` pass; `pnpm test` 613 passed; `pnpm e2e` 131 passed; `pnpm check` pass, the shell 133.5 KB of 180.\n\n**Must-fix, each in a commit of its own, test first, and broken to see the test fail:**\n- 4, `5b44441`, the page behind the sheet stays where it was. The sheet's history step went to the browser past the router, whose scroll restoration took it for a new page (`scroll.n` true by default) and scrolled to the top. It now goes through `router.navigate({ href, state, resetScroll: false })`; Back restores the position the router keeps for the step before. Read in `@tanstack/router-core`'s own `scroll-restoration.js`, `router.js` and `link.d.ts` (Context7 has no quota). Test: \"Opened low on a long page, the sheet leaves the page behind it where it was\" (Your profile scrolled down at 390 and 1440: `scrollY` the same with the sheet open and after it closes). With `resetScroll: true` it fails at \"open at 390: expected 706, received 0\".\n- 5, `913e1d2`, nobody at a member's address: inside one's own chapter the card says \"Check it, or choose a place to go on.\" (`text.person.checkAddressHere`), the same for every case; outside it keeps \"Go to your chapter\" and its button. `docs/DESIGN.md` says both. Test: \"Nobody at a member's address: beside the rail, words for where she is; elsewhere, the way to her chapter\"; with the old words it fails (it was written and run before the fix).\n\n**Taken with them, `fb7af0e`:**\n- `apps/web/src/ui/sheet.tsx`: the first drawn link is found with `getClientRects().length > 0`, not `checkVisibility()`.\n- The bar's (and the rail's) focus rings are inside each way's edge (`-outline-offset-2`); the Focus disc's keyboard ring is around the disc, 4 pixels out, outside the marked ring. The link's own outline is off there.\n- The rail's foot is `sticky bottom-0` in the rail that scrolls: at 1280 by 600 More is whole in the window, and the places scroll above it.\n- `apps/web/src/main.tsx`: on `pagehide` with `persisted` the body is hidden, so a restored page paints nothing before it reloads.\n- `docs/DESIGN.md`: the canvas stays empty beside the rail while the chapter is asked; the foot in a short window; the rings.\n- Test: \"The rail's foot within reach at 1280 by 600, and the bar's focus rings inside the window\"; the cache test now also holds the body hidden on `pagehide`.\n\n**The 20-second limit at film pace** (`pnpm e2e:evidence`, each spec once, on `fb7af0e`): na-15 16 of 16 passed; na-17 12 passed and AC5 failed as expected (\"Only a rehearsal has run\": criterion 5 waits for the product owner's first real send-back comment, `notProvenBeforeTheMerge`, nothing to do with the limit); na-18 13 of 13; na-19 9 of 9; na-21 16 of 16; na-25 17 of 17 (below). No hold outlasted the 20-second limit, so no test was changed for it.\n\n**Pictures** (scratchpad, `pictures2/`): Your profile scrolled down with the sheet open at 320 by 568, 390 by 844, 1440 by 900 and 1280 by 600 (the page stays low); the nobody card at each; the keyboard on Home and on the Focus disc in the bar; the rail at 1280 by 600 with More whole.\n\n**Decisions without asking:** the foot stays put (sticky) rather than tightening the rail with `short:`: it holds at any height, and the places scroll above it; the disc's keyboard ring sits 4 pixels out so that it is not the marked ring.\n\n**Recording** of `e2e/na-25.spec.ts` on `fb7af0e`: 17 of 17 passed, no step left on the whole screen, none stopped; frames read at 390 wide (AC2's walk and Back, the nobody card).\n\nCarried, as decided: one map of the form's fields, the marked foot as a ring, the components page's Navigation block, the nits, and a check by hand on the preview in Chrome and Safari with the back-forward cache on."
+        },
+        {
+          "at": "2026-11-23T10:25",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
         }
       ]
     },
