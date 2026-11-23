@@ -2669,12 +2669,12 @@
       "story": "2.7",
       "title": "Move around the app",
       "parent": "NA-2",
-      "status": "In Review",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-27-move-around-the-app",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-23T10:25",
-      "updates": 9,
+      "updated": "2026-11-23T10:32",
+      "updates": 10,
       "comments": [
         {
           "at": "2026-11-23T06:28",
@@ -2729,6 +2729,12 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-23T10:32",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. **Third look: two must-fix, the last return the method allows.** Must-fix 4 and 5 are fixed and every item taken with them is done; the whole is in `docs/reviews/na-25-review.md`, \"Third look\". Three items and nothing else:\n\n6. The page behind the open sheet still scrolls (a touch drag on the sheet or the dimmed page, the wheel, PageUp) and jumps back when it closes. The page cannot scroll while a sheet is open; a test at 390 and 1440 that drags or wheels while it is open and finds the page where it was.\n7. The rail's foot, kept in place, covers Growth at 1280 by 600 (and Playbooks at 1024 by 560): hidden, not shown as marked, and Tab lands on a covered link (WCAG 2.4.11). The places their own scroller above the foot with the current place scrolled into view, or the rail tightened under `short:` so that all seven and the foot fit down to 560. A test: Tab to Growth at 1280 by 600, and the element at its centre is Growth.\n8. `e2e/na-25.spec.ts`, \"Opened low on a long page…\": the Escape step waits until the history entry is the one before the sheet before it measures and before the next `goto`."
         }
       ]
     },

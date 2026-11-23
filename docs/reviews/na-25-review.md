@@ -100,3 +100,26 @@ Two must-fix: 4 and 5.
 
 - **Taken with them:** `checkVisibility` replaced by a check every supported browser has; the bar's focus ring kept inside the bar, and the Focus disc ringed around itself; the rail's foot always reachable at 1280 by 600 (the `short:` variant, or a foot that stays put); the specs that hold a request open recorded once at film pace with the 20-second limit, and any hold that the limit would break made safe, without loosening an assertion; a page restored from the cache hidden on `pagehide` until it reloads; `docs/DESIGN.md` says the canvas stays empty while who is signed in is asked.
 - **Carried:** one map of the form's fields for error focus, the name step and the first steps; the marked foot drawn as a ring; the components page's Navigation block; the nits; a check by hand on the preview, in Chrome and Safari with the back-forward cache on, that Back after Sign out shows nothing of the chapter.
+
+## Third look: the fix round only (`61a88a8..fb7af0e`, 114 added and 12 removed in code and tests)
+
+Both must-fix of the second pass are fixed. Must-fix 4: the sheet's history step goes through the router with `resetScroll: false`; it still adds one entry with the `more` state, its links still take its place, Back steps back once; opening and closing no longer move the page behind (706, 1018 and 503 stay put at 390, 320 and 1440), and the test fails without the fix. Must-fix 5: inside one's own chapter the card says "Check it, or choose a place to go on." beside the rail; at another chapter's address it stands alone with "Go to your chapter" and its button; `docs/DESIGN.md` says both. Taken and done: `getClientRects` for `checkVisibility`; every focus ring in the bar inside its item and whole at 390 and 320; a page kept in the back-forward cache hidden on `pagehide` (a page that is not restored cannot stay hidden); the empty canvas beside the rail while the chapter is asked, said in the guide. The earlier specs recorded at film pace under the 20-second limit all passed (story 1.5's criterion 5 waits, as before, for the product owner's first real comment); no earlier test changed.
+
+### Must-fix
+
+6. The page behind the open sheet still scrolls, on every size: a touch drag on the sheet or on the dimmed page, the wheel and PageUp move it (706 to 426 at 390; 1018 to 733 at 320), and it jumps back when the sheet closes. Right: the page cannot scroll while a sheet is open (for example `html:has(dialog[open]) { overflow: hidden }`, with `scrollbar-gutter: stable` on `html` so the page does not move sideways on a computer, and `overscroll-behavior: contain` on the dialog).
+7. The rail's foot, kept in place in a short window, covers what is under it: at 1280 by 600 it spans 500 to 600 and Growth 502 to 569, so Growth is hidden, is not shown as marked on its own page, and Tab puts the keyboard on a link that is entirely covered, which fails WCAG 2.2's focus-not-obscured (2.4.11), the guide's floor; at 1024 by 560 Playbooks is covered too. The new test checks only More. Right: the seven places their own scroller above the foot, with the current place scrolled into view; or the rail tightened under the `short:` variant so that all seven and the foot fit down to 560. A test: Tab to Growth at 1280 by 600, and the element at its centre is Growth.
+
+### Should-fix
+
+- `e2e/na-25.spec.ts`, "Opened low on a long page…", the Escape step: `toBeHidden()` passes as soon as Escape closes the dialog, before the history steps back and the router restores the position, so `scrollY` is read too early and the next `page.goto` races the step back. Wait until the entry is the one before the sheet.
+- Back restores a cached position, not where the page is: if the page behind changed height while the sheet stood, closing it jumps (must-fix 6 removes most of this).
+- The Focus disc's keyboard ring looks almost like its marked ring, so a keyboard user on Home who tabs to Focus reads "you are on Focus"; on Focus itself the two merge into one thick ring.
+
+### Nits
+
+`Object.assign` where the codebase spreads; two comments stacked on one element.
+
+## Verdict of the third look: sent back a second time, the last return the method allows
+
+To do for the builder, three items and nothing else: must-fix 6 and 7, each with its test; and the Escape step of "Opened low on a long page…" waiting for the step back before it measures and before the next `goto`. Carried: the Focus disc's keyboard ring, the cached position, the nits, and everything carried before; the check by hand in Chrome and Safari with the back-forward cache on, including the snapshot a phone shows during a swipe back.
