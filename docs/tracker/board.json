@@ -2641,12 +2641,12 @@
       "story": "2.5",
       "title": "Find people in my chapter",
       "parent": "NA-2",
-      "status": "In Progress",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-25-find-people-in-my-chapter",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-23T20:44",
-      "updates": 18,
+      "updated": "2026-11-23T20:53",
+      "updates": 20,
       "comments": [
         {
           "at": "2026-11-23T05:52",
@@ -2795,6 +2795,18 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Progress. Back from QA: AC2 fails on its film. The product does what AC2 says (the test passed; checked by hand too); the film does not show it. This is the story's third time back, and the fault is in the recording of e2e/na-23.spec.ts, not in the app.\n\nAC2, \"as a lead I change a role, pause and remove, and each time I am asked to confirm\" (https://nucleate-app-evidence.pages.dev/na-23/ac2.mp4, evidence/NA-23/ac2.webm):\n- Step \"A new role asks first, and Escape changes nothing\": the film goes from the sheet of choices (12.0 to 12.5 s) to the list after Escape. \"Make Åse Example a coordinator?\" is in no frame at ten frames a second. The step's close-up is Åse's row (\"Member\"), so the caption speaks of a question the film never shows.\n- Step \"Asked again and confirmed: Åse is a coordinator\": the choices for about 0.1 s, then the row says Coordinator. No question.\n- Step \"Pause Søren: asked, confirmed, and his row says Paused\": \"Pause Søren Sample?\" is in one frame at ten a second (about 0.1 s at 22.4 s). It cannot be read.\n- Readable: the remove question with what it means, the resume question, and every row after its change.\nSo of \"change someone's role, pause their membership or remove them, and I am asked to confirm\", the film shows the question for removal only (and resume). A product owner cannot see on it that a role change or a pause asks first.\n\nWhat the film needs (the builder's choice): a step whose close-up is the question itself, held while it is on screen, for the role change and for the pause (the removal step already does this: question in one step, confirm in the next). The film runs about a second behind, so a question that is answered or dismissed in the same step is lost.\n\nNothing else to fix for the criteria: AC1, AC3 and AC4 pass. Weak moments are in the summary comment above."
+        },
+        {
+          "at": "2026-11-23T20:53",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-23T20:53",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "After QA: AC2's film, in e2e/na-23.spec.ts only. In Review.\n\nThe role question and the pause question each have a step of their own whose close-up is the question, the answer in the next step, as the Remove step does. The dismissed asking (\"Make Åse Example a coordinator?\", then Escape), the confirmed asking (asked again, then confirmed) and the pause (\"Pause Søren Sample?\" with its sentence, then confirmed) each rest on the question. The old checks of the question's words are now checks of the question's heading; no assertion is weaker and none is added beyond what the product does. No product file and no other spec changed.\n\nChecks: pnpm typecheck exit 0, pnpm lint exit 0, pnpm e2e e2e/na-23.spec.ts 14 passed. pnpm e2e:evidence e2e/na-23.spec.ts: 14 passed, no step on the whole screen.\n\nAC2's film at ten frames a second, close up and readable:\n- \"Make Åse Example a coordinator?\", dismissed: 14.0 s to 17.5 s, about 3.5 s (on the whole screen 12.4 s to 14.0 s before it). Escape then shows Åse still a member.\n- The same question, asked again and confirmed: 23.8 s to 26.0 s, about 2.2 s (whole screen from 22.2 s).\n- \"Pause Søren Sample?\" with \"They cannot open Gamma until a lead resumes them, …\": 31.8 s to 34.5 s, about 2.7 s (whole screen from 30.0 s)."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-23/"
