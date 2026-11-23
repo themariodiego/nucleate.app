@@ -4,7 +4,7 @@ import { expect, type Cookie, type Page } from '@playwright/test';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { phone } from '../scripts/lib/screens.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
-import { closeUp, test } from './support/evidence';
+import { caption, closeUp, test } from './support/evidence';
 import { misfits } from './support/measure';
 
 // A lead starts and fills teams in a chapter of the test's own, started as `pnpm chapter:create`
@@ -196,15 +196,17 @@ test('AC1: as a lead, I create a team with a name and a purpose, and add members
   await test.step('Carl, a member, can create no team', async () => {
     await gamma.signInAs('carl');
     await page.goto(`/${gamma.slug}/teams`);
-    await expect(closeUp(teamRow(page, 'Outreach'))).toBeVisible();
-    // Where the form would stand: under the title and its line.
-    await expect(closeUp(title(page, 'Teams'))).toBeVisible();
+    // Where the form would stand: between the title's line and the list of teams.
+    await expect(closeUp(page.getByText(/^The teams of Gamma:/))).toBeVisible();
+    await expect(closeUp(teamList(page).getByRole('link', { name: 'Outreach' }))).toBeVisible();
     await expect(page.getByLabel('Team name')).toHaveCount(0);
     const refused = await page.request.post(`/api/c/${gamma.slug}/teams`, {
       headers: ownPage(),
       data: { name: 'Carl’s own', purpose: 'A team nobody asked for.' },
     });
     expect(refused.status()).toBe(403);
+    // The title card begins at the window's top, where a caption lies by default.
+    await caption(page, 'Carl, a member, can create no team', 'bottom');
   });
 });
 
@@ -216,18 +218,22 @@ test('AC2: everyone in the chapter can see the teams and who is in them', async 
     ['alpha.coordinator', 'Aksel, a coordinator'],
     ['alpha.member1', 'Alma, a member on no team'],
   ] as const) {
-    await test.step(`${who}: Alpha’s two teams, what each is for`, async () => {
+    await test.step(`${who}: Alpha’s two teams, Events and Partnerships`, async () => {
       await as(person);
       await page.goto('/alpha/teams');
-      await expect(teamList(page).getByRole('link')).toHaveText(['Events', 'Partnerships']);
-      await expect(closeUp(teamRow(page, 'Events'))).toContainText(
-        'Plans the chapter’s meetups, talks and socials.',
-      );
-      await expect(closeUp(teamRow(page, 'Partnerships'))).toContainText(
-        'Finds sponsors and partners, and keeps them close.',
-      );
+      await expect(closeUp(teamList(page).getByRole('link'))).toHaveText([
+        'Events',
+        'Partnerships',
+      ]);
     });
   }
+  await test.step('What each team is for, which Alma reads as everybody does', async () => {
+    const purposes = teamList(page).getByRole('listitem').locator('p:first-of-type');
+    await expect(closeUp(purposes)).toHaveText([
+      'Plans the chapter’s meetups, talks and socials.',
+      'Finds sponsors and partners, and keeps them close.',
+    ]);
+  });
   await test.step('Alma opens Events: Aksel coordinates, with Anton and Asta', async () => {
     await teamList(page).getByRole('link', { name: 'Events' }).click();
     await expect(title(page, 'Events')).toBeVisible();
