@@ -59,7 +59,8 @@ export const personSchema = z.object({
   id: z.string(),
   name: z.string(),
   role: z.enum(roles),
-  status: z.enum(memberStatuses),
+  /** Where their membership stands, told to leads alone (answer A22). */
+  status: z.enum(memberStatuses).optional(),
   photo: z.string().nullable(),
   line: z.string(),
   work: z.string(),

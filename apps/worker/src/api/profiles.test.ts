@@ -108,13 +108,12 @@ it('shows a member to the others of their chapter, and their email only while th
   const { id } = await alma.me();
   await alma.save(profile);
   const { name, line, work, skills, wants } = profile;
-  // Her role, and that she is a member who can open the chapter, as the chapter's people show
-  // them since story 2.5.
+  // Her role, as the chapter's people show it since story 2.5; where her membership stands is for
+  // leads alone (answer A22), and Anton is no lead.
   const seen = {
     id,
     name,
     role: 'member',
-    status: 'active',
     photo: null,
     line,
     work,

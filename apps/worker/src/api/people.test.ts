@@ -58,16 +58,17 @@ it('lists the chapter’s people by name for any member, as they show themselves
   const listed = await alma.people();
   expect(listed.status).toBe(200);
   expect(await namesIn(listed.clone())).toEqual([
-    ['Agnes Example', 'member', 'active'],
-    ['Aksel Example', 'coordinator', 'active'],
-    ['Alma Example', 'member', 'active'],
-    ['Anton Example', 'member', 'active'],
-    ['Asta Example', 'lead', 'active'],
+    ['Agnes Example', 'member', undefined],
+    ['Aksel Example', 'coordinator', undefined],
+    ['Alma Example', 'member', undefined],
+    ['Anton Example', 'member', undefined],
+    ['Asta Example', 'lead', undefined],
   ]);
-  // As it arrives, not as a schema reads it: no email, no user id, no time zone, no choices.
+  // As it arrives, not as a schema reads it: no email, no user id, no time zone, no choices, and,
+  // to a member who is no lead, nothing of where a membership stands (answer A22).
   const [first] = (await listed.json<{ people: object[] }>()).people;
   expect(Object.keys(first ?? {}).sort()).toEqual(
-    ['id', 'line', 'name', 'photo', 'role', 'skills', 'status', 'wants', 'work'].sort(),
+    ['id', 'line', 'name', 'photo', 'role', 'skills', 'wants', 'work'].sort(),
   );
 
   // An email is in the list only where its owner chose to show it.
@@ -145,6 +146,25 @@ it('refuses a paused member at every route of the chapter from their next reques
   expect((await asta.change(idOf('alpha.member2'), { status: 'active' })).status).toBe(200);
   expect(await anton.opens()).toEqual([200, 200, 200, 200]);
   expect(await anton.chapters()).toMatchObject([{ slug: 'alpha' }]);
+});
+
+it('tells leads alone that somebody is paused: to every other member a paused member is nobody', async () => {
+  const [asta, alma] = [await signedIn('alpha.lead'), await signedIn('alpha.member1')];
+  const anton = idOf('alpha.member2');
+  expect((await asta.change(anton, { status: 'paused' })).status).toBe(200);
+
+  expect(await namesIn(await asta.people())).toContainEqual(['Anton Example', 'member', 'paused']);
+  expect((await asta.person(anton)).status).toBe(200);
+
+  for (const person of ['alpha.member1', 'alpha.coordinator']) {
+    const somebody = await signedIn(person);
+    const listed = await somebody.people();
+    const raw = await listed.text();
+    expect(raw, person).not.toContain('Anton Example');
+    expect(raw, person).not.toContain('"status"');
+    expect((await somebody.person(anton)).status, person).toBe(404);
+  }
+  expect((await alma.person(idOf('alpha.member3'))).status).toBe(200);
 });
 
 it('refuses a removed member everywhere in the chapter, and keeps their name and nothing else', async () => {

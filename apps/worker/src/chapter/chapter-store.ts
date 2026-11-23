@@ -341,7 +341,7 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /** Members as the other members see them (`seen`), with a photo's name and never the photo. */
-  #seen(where: ReturnType<typeof and>): Person[] {
+  #seen(where: ReturnType<typeof and>, toLead: boolean): Person[] {
     const named = and(ne(members.name, ''), where);
     const rows = this.#db
       .select(seenColumns)
@@ -349,7 +349,7 @@ export class ChapterStore extends DurableObject<Env> {
       .leftJoin(photos, eq(photos.memberId, members.id))
       .where(named)
       .all();
-    return rows.map(seen);
+    return rows.map(seen(toLead));
   }
 
   /**
@@ -359,17 +359,29 @@ export class ChapterStore extends DurableObject<Env> {
    * by their id, by name and nothing else, for what they did here.
    */
   personFor(actor: string, memberId: string): Person | undefined {
-    if (!this.memberOf(actor)) return undefined;
-    return this.#seen(eq(members.id, memberId))[0];
+    const asking = this.#asking(actor);
+    if (!asking) return undefined;
+    // To a member who is no lead, a paused member is nobody (answer A22).
+    const shown = asking.lead ? undefined : ne(members.status, 'paused');
+    return this.#seen(and(eq(members.id, memberId), shown), asking.lead)[0];
+  }
+
+  /** Who asks to see the chapter's people, and whether they are told where memberships stand. */
+  #asking(actor: string) {
+    const member = this.#db.select().from(members).where(activeMember(actor)).get();
+    return member && { lead: can(member, 'manage-members') };
   }
 
   /**
-   * The chapter's people, for one of its members, by name: everybody who has said their name,
-   * paused or not, as `personFor` shows each. Nothing for anybody else.
+   * The chapter's people, for one of its members, by name, as `personFor` shows each: everybody
+   * who has said their name and can open the chapter, and, for a lead, who is paused as well.
+   * Nothing for anybody else.
    */
   peopleFor(actor: string): Person[] | undefined {
-    if (!this.memberOf(actor)) return undefined;
-    const people = this.#seen(ne(members.status, 'removed'));
+    const asking = this.#asking(actor);
+    if (!asking) return undefined;
+    const here = asking.lead ? ne(members.status, 'removed') : isActive;
+    const people = this.#seen(here, asking.lead);
     return people.sort((one, other) => one.name.localeCompare(other.name, 'en'));
   }
 
@@ -410,7 +422,7 @@ export class ChapterStore extends DurableObject<Env> {
           .where(eq(teams.coordinatorId, memberId))
           .run();
       }
-      const [person] = this.#seen(eq(members.id, memberId));
+      const [person] = this.#seen(eq(members.id, memberId), true);
       if (!person) throw new Error('A member who was just changed is not there.');
       return { userId: member.userId, person };
     });
