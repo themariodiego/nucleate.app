@@ -579,3 +579,27 @@ test('A search for a long word without spaces, or a pasted address, finds nobody
     }
   }
 });
+
+test('A change refused as not a lead’s, as somebody gone, or as leaving no lead says which', async ({
+  page,
+  playwright,
+}) => {
+  const chapter = await gamma(page, browserFor(playwright));
+  await page.goto(`/${chapter.slug}/people`);
+  const changes = '**/api/c/*/people/*';
+  for (const [status, body, said] of [
+    [403, '', 'Only a lead can do that.'],
+    [404, '', 'This person is no longer here.'],
+    [409, JSON.stringify({ refused: 'lastLead' }), 'A chapter needs a lead.'],
+  ] as const) {
+    await page.route(changes, (route) =>
+      route.fulfill({ status, body, contentType: 'application/json' }),
+    );
+    await change(page, 'Åse Example');
+    await sheet(page).getByRole('button', { name: 'Make coordinator' }).click();
+    await sheet(page).getByRole('button', { name: 'Make coordinator' }).click();
+    await expect(page.getByText(said), String(status)).toBeVisible();
+    await expect(rowOf(page, 'Åse')).toContainText('Member');
+    await page.unroute(changes);
+  }
+});
