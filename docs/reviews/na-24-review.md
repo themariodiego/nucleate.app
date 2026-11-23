@@ -138,3 +138,21 @@ Three must-fix: 8 to 10. This is the last return the run allows; after it the st
 
 - **Taken with them:** `pressed` cleared after the first render that follows the press; at 320 the member's name given the room Remove's padding leaves, so a two-word name stays on one line; the guide's "or before it, for the last row".
 - **Carried:** the two forms before the first member on a phone (taste: a question of the screen's order for the epic's design look); a test of the matching by words in `keyboard.ts` with rows that differ; a word when "Name team coordinator" is pressed with nothing changed; everything carried before.
+
+## Fourth pass: the second return, code head `e3b1f60` (`e2959e6..e3b1f60`)
+
+**Code review: approve.** Must-fix 8 is fixed: the server makes Carl's accept first, Ida's decline reaches the page first, and the test waits for Carl's own toast, which in 2ff52ad's hook shows in the same callback that applies his older answer, so the test now fails on the old `use-teams.ts` (the builder ran it three times each way). Must-fix 9 (`key` gone, `ChooseMember` follows `chosenFirst` through state worked out while drawing), 10 (the keyboard on "Everybody in … is on this team." when it is first drawn), `pressed` read once, the name's room at 320 and the guide's line each have a test that fails without its fix. `bcbf098` (Remove's box "not before the name's end" in place of "strictly after") is justified: the gap is now inside Remove's padding, and the name staying on one line is held by the new test at `e2e/na-24.spec.ts:790`. Should-fix: a refused Ask to join by keyboard loses the keyboard; `docs/DESIGN.md:175` says where the keyboard goes after a row leaves twice.
+
+**My checks on `e3b1f60`:** typecheck, lint, test (634), e2e (153 in 9.3 minutes) and check, all exit 0. A first run on `e2959e6` was stopped: 16 browser tests failed when the design reviewer stopped a dev server the suite was reusing; the rule now is the design look after the checks, never during.
+
+**Design review.** Held: must-fix 9 at all four sizes, and on a 500 the select goes back with the keyboard still on the button; must-fix 10; the keyboard after Ask and Leave stays where the member put it when the window comes back; "Carl Example", "Nora Example" and "Otto Example" on one line beside Remove at 320.
+
+Must-fix (design):
+
+11. A team's page, by keyboard, every size: a refused change drops the keyboard to the page. Ask to join refused (the sentence that had it empties and is hidden), Leave team refused ("Ask to join" gives way to "Leave team" again), adding the last member refused (the sentence gives way to the form). Right: when a change is taken back, the keyboard on the control back in its place; a test each.
+
+Should-fix (design): a change by somebody else can take the keyboard's place (a member leaves, a lead adds them back, the window comes back: "Ask to join" becomes "Leave team" and the keyboard falls to the page), which the same rule mends; at 320 and 390 Remove's focus ring crosses the card's edge onto the canvas, now that the button reaches it.
+
+## Verdict of the fourth pass: one short pass, by the product owner's choice
+
+Both returns the run allows are used. The product owner chose one short pass (23 November 2026), as for story 2.3: must-fix 11, with the rule that when the control holding the keyboard is replaced it moves to its replacement (which mends the code review's refused Ask and the design's change by somebody else), Remove's focus ring kept inside the card on a phone, and the guide's sentence said once. Then a narrow design look, the orchestrator's checks, and QA.
