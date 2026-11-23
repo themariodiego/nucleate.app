@@ -116,7 +116,7 @@ it('invites a list for a lead, each with a role: a hash and the store’s id in 
   });
 });
 
-it('answers nobody but a lead of the chapter, at any of the four routes, and nowhere that has no outbox', async () => {
+it('answers nobody but a lead of the chapter at any of its four routes, and neither they nor an invitation’s own link answer where there is no outbox', async () => {
   const asta = await signedIn('alpha.lead');
   await asta.invite(['nora@nucleate.test']);
   const [nora] = (await asta.pending()) as { id: string }[];
