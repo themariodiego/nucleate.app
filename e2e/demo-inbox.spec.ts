@@ -41,6 +41,10 @@ async function aDoorWithACode(page: Page) {
     change: () => {
       typed = false;
     },
+    /** The code is typed on this device elsewhere, in another tab: the page under test stays as it is. */
+    typeElsewhere: () => {
+      typed = true;
+    },
   };
 }
 /** A code as a deploy makes one. This one opens nothing anywhere. */
@@ -216,18 +220,20 @@ test('A lead on a device that has not typed the code: inviting and sending again
     data: { people: [{ email: nora, role: 'member' }] },
   });
   expect(invited.status()).toBe(201);
-  await aDoorWithACode(page);
+  const door = await aDoorWithACode(page);
   const closed = page
     .getByRole('alert')
     .filter({ hasText: /^An invitation is sent from here only by a device that has entered/ });
   const toTheCode = page.getByRole('link', { name: 'Enter the code' });
   const pending = page.getByRole('region', { name: 'Pending invitations' });
+  const send = page.getByRole('button', { name: 'Send invitations' });
+  const sendAgain = pending.getByRole('button', { name: `Send again to ${nora}` });
 
   await test.step('She adds Carl and sends: nothing is sent, and the page says why', async () => {
     await page.goto(`/${gamma.slug}/invitations`);
     await page.getByLabel('Email addresses').fill(carl);
     await page.getByLabel('Email addresses').press('Enter');
-    await page.getByRole('button', { name: 'Send invitations' }).click();
+    await send.click();
     await expect(closeUp(closed)).toBeVisible();
     // The keyboard is on the way to the code, which brings the sentence into view with it.
     await expect(toTheCode).toBeFocused();
@@ -242,14 +248,27 @@ test('A lead on a device that has not typed the code: inviting and sending again
     await expect(closeUp(rows)).toContainText(carl);
   });
   await test.step('Send again for Nora: the same words, and her invitation stays as it was', async () => {
-    await pending.getByRole('button', { name: `Send again to ${nora}` }).click();
-    // Said anew: the keyboard has left the button for the way to the code again.
+    const saidBefore = await closed.elementHandle({ timeout: 5000 });
+    await sendAgain.click();
+    // The keyboard has left the button for the way to the code again.
     await expect(toTheCode).toBeFocused();
     await expect(closeUp(closed)).toBeVisible();
+    // Said anew to somebody who hears the screen: the alert is a new one, drawn for this refusal.
+    expect(await saidBefore.evaluate((alert) => alert.isConnected)).toBe(false);
     await expect(page.getByText('That did not work. Try again.')).toHaveCount(0);
     await expect(pending.getByRole('listitem')).toContainText('14 days left');
   });
-  await test.step('The way leads to the demo page, where the code is typed', async () => {
+  await test.step('The code is typed on this device, in another tab: Carl is invited, and the sentence goes', async () => {
+    door.typeElsewhere();
+    await send.click();
+    await expect(closeUp(pending.getByRole('listitem').filter({ hasText: carl }))).toBeVisible();
+    await expect(closed).toHaveCount(0);
+    await expect(toTheCode).toHaveCount(0);
+  });
+  await test.step('The code changes: Send again says it once more, and the way leads to the code’s field', async () => {
+    door.change();
+    await sendAgain.click();
+    await expect(closed).toBeVisible();
     await toTheCode.click();
     await expect(page).toHaveURL('/demo');
     await expect(closeUp(page.getByRole('textbox', { name: 'Code' }))).toBeVisible();

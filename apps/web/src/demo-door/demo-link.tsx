@@ -69,8 +69,9 @@ export function ClosedToVisitors() {
 }
 
 /**
- * The same on a screen that stays, the invitations page: a lead whose browser has not typed the
- * code invited somebody or sent an invitation again, and the preview made no link. Said in the
+ * The same on a screen that stays, the invitations page: a lead who is signed in, and whose
+ * browser has not typed the code, invited somebody or sent an invitation again, and the preview
+ * made no link. Said in the
  * page's first card as an alert, each time anew (`times`), with the keyboard on the way to the
  * code, which brings the sentence into view wherever the press was. What was typed stays.
  */
@@ -80,7 +81,8 @@ export function ClosedHere({ times }: { times: number }) {
     toTheCode.current?.focus();
   }, [times]);
   return (
-    <div role="alert" className="grid grid-cols-1">
+    // A new alert for each refusal (its key): the same sentence is read out again.
+    <div key={times} role="alert" className="grid grid-cols-1">
       <p className="text-body-sm text-red-ink">{words.closed.invitation}</p>
       <LineLink ref={toTheCode} href="/demo">
         {words.closed.toTheCode}
