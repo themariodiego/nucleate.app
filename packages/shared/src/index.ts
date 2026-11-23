@@ -27,7 +27,7 @@ export {
   type InviteRefused,
   type PendingInvitations,
 } from './invitation';
-export { can, roles, type Role } from './permissions';
+export { can, roles, whoMay, type Action, type Role } from './permissions';
 export { deviceTimeZone, isTimeZone, timeZoneLabel, timeZoneNamed, timeZones } from './dates';
 export {
   ownProfileSchema,
