@@ -1,5 +1,5 @@
 import { can, type Team, type TeamPerson } from '@nucleate/shared';
-import { useCallback, useRef, type RefObject } from 'react';
+import { useRef, type RefObject } from 'react';
 import { api } from '../api';
 import { Bar, CouldNotLoadNotice, Notice } from '../home-screen';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
@@ -8,6 +8,7 @@ import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { EmptyState } from '../ui/empty-state';
 import { keyboardToNeighbourOf, oncePerGesture } from '../ui/keyboard';
+import { KeyboardPlace } from '../ui/keyboard-place';
 import { ChooseMember, PeopleCard, PersonRow, Standing } from './team-parts';
 import { onTeam, useTeams } from './use-teams';
 
@@ -46,12 +47,6 @@ export function TeamScreen({ id }: { id: string }) {
     useRef<HTMLHeadingElement>(null),
     useRef<HTMLHeadingElement>(null),
   ];
-  const lastAdded = useRef(false);
-  const takesTheKeyboard = useCallback((sentence: HTMLParagraphElement | null) => {
-    if (!sentence || !lastAdded.current) return;
-    lastAdded.current = false;
-    sentence.focus();
-  }, []);
   const team = teams?.teams.find((one) => one.id === id);
   if (!teams) {
     if (loaded.state === 'loading') return teamWaiting;
@@ -157,22 +152,25 @@ export function TeamScreen({ id }: { id: string }) {
         </PeopleCard>
       )}
       <PeopleCard title={words.members} heading={membersHeading}>
-        {lead && others.length > 0 && (
-          <ChooseMember
-            label={words.toAdd}
-            choices={others}
-            action={words.add}
-            onChoose={(one) => {
-              // The last one: the form gives way to a sentence, which takes the keyboard.
-              lastAdded.current = others.length === 1;
-              change(edit(withIt(one)), api.addToTeam(slug, team.id, one), words.added);
-            }}
-          />
-        )}
-        {lead && others.length === 0 && (
-          <p ref={takesTheKeyboard} tabIndex={-1} className="text-body-sm text-ink-soft">
-            {words.everybodyOnIt(chapter.name)}
-          </p>
+        {lead && (
+          // The form gives way to a sentence once everybody is on the team, and comes back when
+          // that add is refused: whichever stands here takes the keyboard (`KeyboardPlace`).
+          <KeyboardPlace>
+            {others.length > 0 ? (
+              <ChooseMember
+                label={words.toAdd}
+                choices={others}
+                action={words.add}
+                onChoose={(one) => {
+                  change(edit(withIt(one)), api.addToTeam(slug, team.id, one), words.added);
+                }}
+              />
+            ) : (
+              <p tabIndex={-1} className="text-body-sm text-ink-soft">
+                {words.everybodyOnIt(chapter.name)}
+              </p>
+            )}
+          </KeyboardPlace>
         )}
         {lead && shown.length > 0 && (
           <ChooseMember

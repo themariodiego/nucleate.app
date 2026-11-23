@@ -1,5 +1,5 @@
 import { can, type Team, type TeamPerson } from '@nucleate/shared';
-import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { photoAt } from '../api';
 import { useMe } from '../shell/chapter';
 import { text } from '../text';
@@ -7,6 +7,7 @@ import { Avatar } from '../ui/avatar';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { oncePerGesture } from '../ui/keyboard';
+import { KeyboardPlace } from '../ui/keyboard-place';
 import { Select } from '../ui/select';
 
 const words = text.teams;
@@ -71,8 +72,8 @@ export function PeopleCard({
 
 /**
  * Where the member stands with the team, said as it changes, and the one thing they can do about
- * it. After a press the keyboard goes to what takes the button's place: Ask to join after Leave
- * team, or, where no button does, the sentence that answers the press.
+ * it. Whatever takes the place of the control that has the keyboard, after a press, a refusal or
+ * somebody else's change, takes the keyboard (`KeyboardPlace`).
  */
 export function Standing({
   team,
@@ -84,57 +85,31 @@ export function Standing({
   onLeave: () => void;
 }) {
   const { member } = useMe();
-  // Set by a press, and read once, on the first drawing after it.
-  const pressed = useRef(false);
-  const [askButton, sentence] = [
-    useRef<HTMLButtonElement>(null),
-    useRef<HTMLParagraphElement>(null),
-  ];
   const onIt = team.members.includes(member.id);
   // A lead adds people, themselves among them: asking is for everybody else.
   const lead = can(member, 'manage-teams');
   const mayAsk = !onIt && team.request !== 'asked' && !lead;
   const notOnIt = lead ? words.leadNotOnIt : null;
   const said = onIt ? words.onIt : team.request ? words[team.request] : notOnIt;
-  useEffect(() => {
-    if (!pressed.current) return;
-    pressed.current = false;
-    (askButton.current ?? sentence.current)?.focus();
-  });
   return (
-    <div className="grid grid-cols-1 justify-items-start gap-16">
-      <p
-        ref={sentence}
-        tabIndex={-1}
-        role="status"
-        aria-label={words.standing}
-        className="text-body-sm text-ink-soft empty:hidden"
-      >
-        {said}
-      </p>
-      {mayAsk && (
-        <Button
-          ref={askButton}
-          {...oncePerGesture(() => {
-            pressed.current = true;
-            onAsk();
-          })}
+    <KeyboardPlace>
+      <div className="grid grid-cols-1 justify-items-start gap-16">
+        <p
+          tabIndex={-1}
+          role="status"
+          aria-label={words.standing}
+          className="text-body-sm text-ink-soft empty:hidden"
         >
-          {words.ask}
-        </Button>
-      )}
-      {onIt && (
-        <Button
-          variant="secondary"
-          {...oncePerGesture(() => {
-            pressed.current = true;
-            onLeave();
-          })}
-        >
-          {words.leave}
-        </Button>
-      )}
-    </div>
+          {said}
+        </p>
+        {mayAsk && <Button {...oncePerGesture(onAsk)}>{words.ask}</Button>}
+        {onIt && (
+          <Button variant="secondary" {...oncePerGesture(onLeave)}>
+            {words.leave}
+          </Button>
+        )}
+      </div>
+    </KeyboardPlace>
   );
 }
 

@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { outboxSchema } from '@nucleate/shared';
-import { expect, type Cookie, type Page } from '@playwright/test';
+import { expect, type Cookie, type Page, type Route } from '@playwright/test';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { phone } from '../scripts/lib/screens.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
@@ -823,4 +823,71 @@ test('At 320 a lead’s rows keep a two-word name on one line beside Remove', as
     ['Carl Example', 1],
   ]);
   expect(await misfits(page)).toEqual([]);
+});
+
+test('A change refused, or made by somebody else, hands the keyboard to the control back in its place', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page, { nora: 'member', carl: 'member' });
+  const outreach = await gamma.team('Outreach', 'Brings new members to the chapter’s events.', [
+    'carl',
+  ]);
+  const at = `**/api/c/${gamma.slug}/teams/${outreach}`;
+  const refused = (route: Route) => route.fulfill({ status: 500 });
+  const status = page.getByRole('status').getByText('That did not work. Try again.');
+  const askToJoin = page.getByRole('button', { name: 'Ask to join' });
+  const leave = page.getByRole('button', { name: 'Leave team' });
+
+  await test.step('Leave team refused: Leave team is back, with the keyboard', async () => {
+    await gamma.signInAs('carl');
+    await page.goto(`/${gamma.slug}/teams/${outreach}`);
+    await page.route(`${at}/members/*`, refused);
+    await leave.focus();
+    await page.keyboard.press('Enter');
+    await expect(status).toBeVisible();
+    await expect(leave).toBeFocused();
+    await page.unroute(`${at}/members/*`);
+  });
+  await test.step('Ask to join refused: Ask to join is back, with the keyboard', async () => {
+    await gamma.signInAs('nora');
+    await page.goto(`/${gamma.slug}/teams/${outreach}`);
+    await page.route(`${at}/requests`, refused);
+    await askToJoin.focus();
+    await page.keyboard.press('Enter');
+    await expect(status).toBeVisible();
+    await expect(askToJoin).toBeFocused();
+    await page.unroute(`${at}/requests`);
+  });
+  await test.step('Adding the last member refused: the form is back, with the keyboard', async () => {
+    await gamma.signInAs('lead');
+    await page.goto(`/${gamma.slug}/teams/${outreach}`);
+    // Nora and Gamma's lead are not on it: add the lead, then Nora last, refused.
+    await page.getByLabel('Member to add').selectOption({ label: 'Gamma Lead' });
+    await page.getByRole('button', { name: 'Add to team' }).click();
+    await expect(memberRow(page, 'Gamma Lead')).toBeVisible();
+    await page.route(`${at}/members`, refused);
+    await page.getByLabel('Member to add').selectOption({ label: 'Nora Example' });
+    await page.getByRole('button', { name: 'Add to team' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(status).toBeVisible();
+    await expect(page.getByLabel('Member to add')).toBeFocused();
+    await page.unroute(`${at}/members`);
+  });
+  await test.step('Somebody else adds Carl back: Leave team takes Ask to join’s place, and the keyboard', async () => {
+    await gamma.signInAs('carl');
+    await page.goto(`/${gamma.slug}/teams/${outreach}`);
+    await leave.focus();
+    await page.keyboard.press('Enter');
+    await expect(askToJoin).toBeFocused();
+    const carl = (await gamma.teams()).people.find(({ name }) => name === 'Carl Example');
+    await gamma.signInAs('lead');
+    const added = await page.request.post(`/api/c/${gamma.slug}/teams/${outreach}/members`, {
+      headers: ownPage(),
+      data: { members: [carl?.id] },
+    });
+    expect(added.status()).toBe(200);
+    await gamma.signInAs('carl');
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(leave).toBeFocused();
+  });
 });
