@@ -72,11 +72,13 @@ function addressesWithTheirHeaders() {
     // The page itself, and the two files beside it that tell Cloudflare how to serve the rest.
     .filter((path) => !['/index.html', '/_headers', '/.assetsignore'].includes(path));
   return [
-    ...['/', '/demo', '/components', '/alpha/home', '/no/such/address'].map((path) => ({
-      path,
-      as: /** @type {const} */ ('a page'),
-      wanted: ofAPage,
-    })),
+    ...['/', '/demo', '/demo/inbox', '/components', '/alpha/home', '/no/such/address'].map(
+      (path) => ({
+        path,
+        as: /** @type {const} */ ('a page'),
+        wanted: ofAPage,
+      }),
+    ),
     ...files.map((path) => ({ path, as: /** @type {const} */ ('a file'), wanted: ofAFile })),
     {
       path: '/api/health',
@@ -128,6 +130,24 @@ async function headersNotServedAt(origin) {
 }
 
 /**
+ * Hands a page the two answers a signed-in lead of Alpha gets. Nobody goes in on a build that is
+ * served here, so they are stood in for; the page, its files and the policy that judges what the
+ * page does are the build's own.
+ * @param {import('@playwright/test').Page} page
+ */
+async function asALeadOfAlpha(page) {
+  const alpha = { slug: 'alpha', name: 'Alpha' };
+  const profile = { id: 'member-1', email: 'alpha.lead@nucleate.test', photo: null, line: '' };
+  const said = { work: '', skills: [], wants: [], timeZone: null, showEmail: false };
+  const me = {
+    chapter: alpha,
+    member: { ...profile, ...said, name: 'Asta Example', role: 'lead' },
+  };
+  await page.route('**/api/session', (route) => route.fulfill({ json: { chapters: [alpha] } }));
+  await page.route('**/api/c/alpha/me', (route) => route.fulfill({ json: me }));
+}
+
+/**
  * Serves the build as Cloudflare would serve it and answers with what is wrong there: a header a
  * page or an answer is not served with (`unserved`), and everything the pages' content security
  * policy refused when a browser drew them (`refused`). The logo and the orb's grain are pictures
@@ -160,38 +180,80 @@ async function servedUnderItsHeaders(paths) {
       (/** @type {HTMLImageElement} */ image) => image.naturalWidth,
     );
     if (drawn === 0) refused.push('the logo is not drawn');
-    // Sign-in by link answers in the local app only (question Q49). A build for anywhere else
-    // says so and promises no email: no field to type one in, and the demo page as the way in.
-    const saysSo = await page.getByText('Sign-in links are not switched on yet.').isVisible();
+    // Sign-in by link answers on the preview since its demo inbox (answer A20): the build offers
+    // the form and the demo page. Asking needs the demo door's code there, and nobody has typed
+    // one into this build, which has none: the Worker must refuse, and the screen must say that
+    // the preview is closed and promise no email.
     const wayIn = await page.getByRole('link', { name: 'Try it with demo data' }).isVisible();
-    if (!saysSo || !wayIn || (await page.getByLabel('Email').count()) > 0) {
-      unserved.push('its sign-in screen offers a link by email, which only the local app sends');
+    if (!wayIn || (await page.getByLabel('Email').count()) !== 1) {
+      unserved.push('its sign-in screen does not offer a link by email and the demo page');
+    }
+    await page.getByLabel('Email').fill('alpha.lead@nucleate.test');
+    await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
+    const closed = page.getByRole('heading', { name: 'This preview is closed to visitors' });
+    await closed.waitFor({ timeout: 5000 }).catch(() => undefined);
+    if (!(await closed.isVisible()) || (await page.getByText('Check your email').count()) > 0) {
+      unserved.push('it takes a request for a sign-in link from a browser without the door’s code');
+    }
+    // Neither does the demo inbox show such a browser anything but the door's form.
+    await page.goto(`${served.origin}/demo/inbox`, { waitUntil: 'networkidle' });
+    const asksForCode = await page.getByRole('textbox', { name: 'Code' }).isVisible();
+    if (!asksForCode || (await page.getByRole('heading', { name: 'Demo inbox' }).count()) > 0) {
+      unserved.push('its demo inbox opens for a browser without the door’s code');
     }
     // A signed-in screen too (question Q45). Nobody goes in on a build for the preview without
     // the door's code, so the two answers a signed-in browser gets are stood in for. The page,
     // its files and the policy that judges what the page does are the build's own.
-    const alpha = { slug: 'alpha', name: 'Alpha' };
-    const profile = { id: 'member-1', email: 'alpha.lead@nucleate.test', photo: null, line: '' };
-    const said = { work: '', skills: [], wants: [], timeZone: null, showEmail: false };
-    const member = { ...profile, ...said, name: 'Asta Example', role: 'lead' };
-    const me = { chapter: alpha, member };
-    await page.route('**/api/session', (route) => route.fulfill({ json: { chapters: [alpha] } }));
-    await page.route('**/api/c/alpha/me', (route) => route.fulfill({ json: me }));
+    await asALeadOfAlpha(page);
     await page.goto(`${served.origin}/alpha/home`, { waitUntil: 'networkidle' });
     const home = page.getByText('You are signed in as Asta Example, a lead of Alpha.');
     if (!(await home.isVisible())) refused.push('the home of a signed-in person is not drawn');
-    // An invitation is an email, and no email is sent from anywhere but the local app. A lead's
-    // home does not lead to the invitations page there, and the page says so at its address and
-    // offers nothing that would need an email (questions Q49 and Q53).
-    if ((await page.getByRole('button', { name: 'Invite people' }).count()) > 0) {
-      unserved.push('its home offers a lead to invite people, which only the local app can');
+    // An invitation is an email too, and the preview keeps it in the demo inbox: a lead's page
+    // offers the form there, and says that no email is sent (answer A20). The list is stood in for.
+    await page.route('**/api/c/alpha/invitations', (route) =>
+      route.fulfill({ json: { invitations: [] } }),
+    );
+    await page.goto(`${served.origin}/alpha/invitations`, { waitUntil: 'networkidle' });
+    const noEmail = page.getByText('This is a preview: no email is sent.', { exact: false });
+    if (!(await noEmail.isVisible()) || (await page.getByLabel('Email addresses').count()) !== 1) {
+      unserved.push('its invitations page does not offer to invite and say where the email is');
     }
+    return { unserved, refused };
+  } finally {
+    await browser.close();
+    await served.stop();
+  }
+}
+
+/**
+ * Serves the build for no named environment and answers with what its screens promise that only
+ * a place with an outbox can keep. Where no email can be sent or kept, which is everywhere but
+ * the local app and the preview until a provider sends (question Q49), the sign-in screen says
+ * that sign-in links are not switched on and offers no field and no demo page, and a lead's
+ * invitations page says the same of invitations. The answers of a signed-in lead are stood in for.
+ */
+async function promisedWithoutAnOutbox() {
+  const served = await serveBuild();
+  const browser = await chromium.launch();
+  try {
+    /** @type {string[]} */
+    const promised = [];
+    const page = await browser.newPage();
+    await page.goto(served.origin, { waitUntil: 'networkidle' });
+    const saysSo = await page.getByText('Sign-in links are not switched on yet.').isVisible();
+    if (!saysSo || (await page.getByLabel('Email').count()) > 0) {
+      promised.push('its sign-in screen offers a link by email');
+    }
+    if ((await page.getByRole('link', { name: 'Try it with demo data' }).count()) > 0) {
+      promised.push('its sign-in screen leads to a demo page');
+    }
+    await asALeadOfAlpha(page);
     await page.goto(`${served.origin}/alpha/invitations`, { waitUntil: 'networkidle' });
     const notHere = page.getByText('Invitations are not switched on yet.', { exact: false });
     if (!(await notHere.isVisible()) || (await page.getByLabel('Email addresses').count()) > 0) {
-      unserved.push('its invitations page offers to invite, which only the local app can');
+      promised.push('its invitations page offers to invite');
     }
-    return { unserved, refused };
+    return promised;
   } finally {
     await browser.close();
     await served.stop();
@@ -235,7 +297,12 @@ if (handed.output.includes(anExample)) {
   say('wrong', `Wrangler printed the value of ${demoCodeName}, which a deploy must never show`);
 }
 
-const { unserved, refused } = await servedUnderItsHeaders(['/', '/demo', '/components']);
+const { unserved, refused } = await servedUnderItsHeaders([
+  '/',
+  '/demo',
+  '/demo/inbox',
+  '/components',
+]);
 for (const what of unserved) say('wrong', `a build for the preview: ${what}`);
 for (const what of refused) say('refused', `the content security policy of the pages: ${what}`);
 
@@ -257,6 +324,12 @@ if (real.targetEnvironment !== undefined || real.vars?.ENVIRONMENT !== undefined
 if (!refusalToDeployToPreview(real)) {
   say('wrong', 'pnpm deploy:preview would send a build for no named environment to the preview');
 }
+for (const what of await promisedWithoutAnOutbox()) {
+  say(
+    'wrong',
+    `a build for no named environment: ${what}, which no place without an outbox can keep`,
+  );
+}
 
 if (!process.exitCode) {
   say(
@@ -274,5 +347,9 @@ if (!process.exitCode) {
   say(
     'ok',
     'its pages, the files they load and its API are served with every one of their headers, a page alone forbids changing it on the way, and the pages draw the logo, the orb and the home of a signed-in person (its two answers stood in for) under their content security policy, which refused nothing',
+  );
+  say(
+    'ok',
+    'a build for the preview offers sign-in by link and invitations, refuses a request for a link from a browser without the demo door’s code and shows it no demo inbox; the build for no named environment says that neither is switched on',
   );
 }
