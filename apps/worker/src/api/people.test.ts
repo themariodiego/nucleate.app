@@ -167,6 +167,30 @@ it('tells leads alone that somebody is paused: to every other member a paused me
   expect((await alma.person(idOf('alpha.member3'))).status).toBe(200);
 });
 
+it('serves a paused member’s photo to nobody, until a lead resumes them', async () => {
+  const [asta, alma, anton] = [
+    await signedIn('alpha.lead'),
+    await signedIn('alpha.member1'),
+    await signedIn('alpha.member2'),
+  ];
+  const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 7, 7, 7]);
+  const sent = await ask('/api/c/alpha/me/photo', {
+    method: 'PUT',
+    headers: { ...anton.headers, 'Content-Type': 'image/jpeg' },
+    body: jpeg,
+  });
+  const { photo } = await sent.json<{ photo: string }>();
+  const photoAt = (person: { headers: Record<string, string> }) =>
+    ask(`/api/c/alpha/photos/${photo}`, { headers: person.headers });
+  expect((await photoAt(alma)).status).toBe(200);
+
+  expect((await asta.change(idOf('alpha.member2'), { status: 'paused' })).status).toBe(200);
+  expect([(await photoAt(alma)).status, (await photoAt(asta)).status]).toEqual([404, 404]);
+
+  expect((await asta.change(idOf('alpha.member2'), { status: 'active' })).status).toBe(200);
+  expect((await photoAt(alma)).status).toBe(200);
+});
+
 it('refuses a removed member everywhere in the chapter, and keeps their name and nothing else', async () => {
   const [asta, anton] = [await signedIn('alpha.lead'), await signedIn('alpha.member2')];
   const id = idOf('alpha.member2');

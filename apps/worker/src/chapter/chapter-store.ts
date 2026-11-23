@@ -458,10 +458,18 @@ export class ChapterStore extends DurableObject<Env> {
     return this.#db.select({ status }).from(members).where(eq(members.id, memberId)).get()?.status;
   }
 
-  /** A photo by its name, for a member here, and for nobody else. */
+  /** A photo by its name, of a member who can open the chapter, for a member here, and for nobody else. */
   photoFor(actor: string, photoId: string): ArrayBuffer | undefined {
     if (!this.memberOf(actor)) return undefined;
-    return this.#db.select().from(photos).where(eq(photos.id, photoId)).get()?.jpeg;
+    // Only an active member's: a paused member's photo is served to nobody, whoever kept its address.
+    const { jpeg } = photos;
+    const owned = and(eq(photos.id, photoId), isActive);
+    const kept = this.#db
+      .select({ jpeg })
+      .from(photos)
+      .innerJoin(members, eq(members.id, photos.memberId))
+      .where(owned);
+    return kept.get()?.jpeg;
   }
 
   /** What the chapter holds, for one of its members, and nothing for anybody else. */
