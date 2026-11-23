@@ -615,25 +615,29 @@ test('Two answers that come back out of order: the newer is kept', async ({ page
   await gamma.signInAs('lead');
   const { people } = await gamma.teams();
   const carl = people.find(({ name }) => name === 'Carl Example')?.id ?? '';
-  // Carl's accept is made first and answered last, after Ida's.
-  const ida: { answered: (value?: unknown) => void } = { answered: () => undefined };
-  const afterIda = new Promise((resolve) => {
-    ida.answered = resolve;
-  });
+  const toast = (words: string) => page.getByRole('status').getByText(words, { exact: true });
+  // The server takes Carl's accept first and Ida's decline second, so Carl's answer still has
+  // Ida asking. The page gets Ida's answer first, and Carl's only once it has shown Ida's.
+  const gate = { carlMade: () => undefined as unknown, idaShown: () => undefined as unknown };
+  const carlMade = new Promise((resolve) => (gate.carlMade = resolve));
+  const idaShown = new Promise((resolve) => (gate.idaShown = resolve));
   await page.route(`**/teams/${outreach}/requests/*`, async (route) => {
+    const isCarl = route.request().url().endsWith(carl);
+    if (!isCarl) await carlMade;
     const response = await route.fetch();
-    if (route.request().url().endsWith(carl)) await afterIda;
+    if (isCarl) gate.carlMade();
+    if (isCarl) await idaShown;
     await route.fulfill({ response });
-    if (!route.request().url().endsWith(carl)) ida.answered();
   });
   await page.goto(`/${gamma.slug}/teams/${outreach}`);
   await page.getByRole('button', { name: 'Accept Carl Example' }).click();
-  await page.getByRole('button', { name: 'Accept Ida Example' }).click();
-  await expect(members(page).getByRole('listitem')).toHaveCount(2);
-  // Carl's answer, older, came last: it would bring Ida back among those asking.
-  await page.waitForResponse((response) => response.url().endsWith(carl));
+  await page.getByRole('button', { name: 'Decline Ida Example' }).click();
+  await expect(toast('Request declined.')).toBeVisible();
+  gate.idaShown();
+  // Carl's toast is said once the page has taken his answer, the older of the two.
+  await expect(toast('Request accepted.')).toBeVisible();
   await expect(asking(page)).toHaveCount(0);
-  await expect(members(page).getByRole('listitem')).toHaveCount(2);
+  await expect(members(page).getByRole('listitem')).toHaveText([/Carl Example/]);
 });
 
 test('By keyboard: Leave team hands the keyboard to Ask to join, and Ask to join to the sentence that answers it', async ({
