@@ -14,19 +14,13 @@ The product owner answers in this file or in the conversation. An answered quest
 **Meanwhile:** what was built or assumed, and how hard it is to change.
 -->
 
-These wait for the product owner. Asked and answered on 23 November 2026: Q11, Q18, Q20, Q22, Q33, Q37, Q49, Q52, Q53, Q54 and Q56 (answers A20 to A29); Q47, Q48, Q50, Q51 and Q55 were minor and are settled below. Q19 needs an answer from HQ: who is responsible for members' data.
+These wait for the product owner. Asked and answered on 23 November 2026: Q11, Q18, Q20, Q22, Q33, Q37, Q49, Q52, Q53, Q54 and Q56 (answers A20 to A29); Q47, Q48, Q50, Q51, Q55 and Q57 were minor and are settled below. Q19 needs an answer from HQ: who is responsible for members' data.
 
 ### Q19 · NA-78 · 2026-11-19
 **Question:** The privacy page must say who is responsible for members' data. It should also say "stored in the EU", not "never leaves the EU", and that the email provider (Resend) keeps its account data in the United States. Who is responsible?
 **Why it matters:** Open item 2 in `DECISIONS.md`. Only HQ can settle it.
 **Options:** none: this needs an answer from HQ.
 **Meanwhile:** Nothing built yet. Needed in Epic 12.
-
-### Q57 · NA-25, the first step a place offers before it has content · 2026-11-23
-**Question:** Story 2.7 asks every place to say what will appear there and what I can do first. Board, Focus, Rank, Events, Playbooks and Growth come with Epics 3 to 9, so today none can do anything of its own. What should their first step be meanwhile?
-**Why it matters:** A button that leads to a place that does not exist yet would be a dead end, and words that tell a member to do what they cannot would be untrue. Every member sees these screens until each epic arrives.
-**Options:** A each place offers a part of the member's profile that serves it, in its own words: Home "Fill in your profile", Board "Add your skills", Focus "Set your time zone", Rank "Add a photo", Events "Say what you study", Playbooks and Growth "Add skills to build", each leading to Your profile / B each place says what will appear and offers no button until its epic, against the criterion's "what I can do first" / C a lead's places offer "Invite people", a member's their profile.
-**Meanwhile:** A, by the builder: every step is real today, opens Your profile with the keyboard on the part it names, and is offered as a change ("Change your skills") once the member has filled that part; and each epic replaces its place's step with its own (Board's becomes "Claim a task", and so on). The words are in `apps/web/src/text.ts`, under `places`; changing them is a line each.
 
 ## Answered
 
@@ -150,6 +144,13 @@ These wait for the product owner. Asked and answered on 23 November 2026: Q11, Q
 ## Settled by the orchestrator
 
 Minor questions, settled under A8. Each keeps its full text, because the builders of later stories read it. The product owner reopens any of them by saying so.
+
+### Q57 · NA-25, the first step a place offers before it has content · 2026-11-23
+**Question:** Story 2.7 asks every place to say what will appear there and what I can do first. Board, Focus, Rank, Events, Playbooks and Growth come with Epics 3 to 9, so today none can do anything of its own. What should their first step be meanwhile?
+**Why it matters:** A button that leads to a place that does not exist yet would be a dead end, and words that tell a member to do what they cannot would be untrue. Every member sees these screens until each epic arrives.
+**Options:** A each place offers a part of the member's profile that serves it, in its own words: Home "Fill in your profile", Board "Add your skills", Focus "Set your time zone", Rank "Add a photo", Events "Say what you study", Playbooks and Growth "Add skills to build", each leading to Your profile / B each place says what will appear and offers no button until its epic, against the criterion's "what I can do first" / C a lead's places offer "Invite people", a member's their profile.
+**Meanwhile:** A, by the builder: every step is real today, opens Your profile with the keyboard on the part it names, and is offered as a change ("Change your skills") once the member has filled that part; and each epic replaces its place's step with its own (Board's becomes "Claim a task", and so on). The words are in `apps/web/src/text.ts`, under `places`; changing them is a line each.
+**Settled:** as the builder chose meanwhile, by the orchestrator under A8 (a minor question): each place's first step offers the part of the member's profile that serves it, until the place's epic gives it content.
 
 ### Q47 · NA-19 · 2026-11-22
 **Question:** Story 2.1 speaks of an email that "has an invitation", and invitations arrive with story 2.3. Whose email has one until then?
