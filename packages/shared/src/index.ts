@@ -27,9 +27,19 @@ export {
   type InviteRefused,
   type PendingInvitations,
 } from './invitation';
+export {
+  isFoundBy,
+  memberChangeRefusedSchema,
+  memberChangeSchema,
+  peopleSchema,
+  searchKey,
+  type MemberChange,
+  type People,
+} from './people';
 export { can, roles, type Role } from './permissions';
 export { deviceTimeZone, isTimeZone, timeZoneLabel, timeZoneNamed, timeZones } from './dates';
 export {
+  memberStatuses,
   ownProfileSchema,
   personSchema,
   photoLimits,
