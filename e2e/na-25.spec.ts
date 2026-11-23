@@ -420,3 +420,39 @@ test('On a phone, More is not there until the chapter has said who she is', asyn
   await expect(sheet(page)).toBeHidden();
   expect(await page.evaluate(() => history.length)).toBe(entries);
 });
+
+// From the first review: Sign out from the sheet, and Back finds nothing of the session that ended.
+test('After Sign out, Back shows nothing of the chapter, also from the browser’s cache', async ({
+  page,
+  as,
+}) => {
+  await as('alpha.member1');
+  await page.goto('/alpha/board');
+  await rail(page).getByRole('link', { name: 'Home' }).click();
+  const signedIn = page.getByText('You are signed in as Alma Example, a member of Alpha.');
+  await expect(signedIn).toBeVisible();
+  await more(page).click();
+  await sheet(page).getByRole('button', { name: 'Sign out' }).click();
+  const signIn = page.getByRole('heading', { name: 'Sign in to your chapter' });
+  await expect(signIn).toBeVisible();
+  for (const step of [1, 2]) {
+    await page.goBack();
+    await expect(signIn, `Back ${step}`).toBeVisible();
+    await expect(page.getByText(/Alma|Alpha/)).toHaveCount(0);
+  }
+  // A browser keeps a page it leaves and shows it again on Back, as it was. The suite's Chromium
+  // keeps none, and the local app's live reloading keeps any browser from it, so the page is told
+  // what such a browser tells it, once its session has ended elsewhere.
+  await as('alpha.member1');
+  await page.goto('/alpha/home');
+  await expect(signedIn).toBeVisible();
+  const ended = await page.request.delete('/api/session', {
+    headers: { Origin: test.info().project.use.baseURL ?? '' },
+  });
+  expect(ended.status()).toBe(204);
+  await page.evaluate(() => {
+    dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+  });
+  await expect(signIn).toBeVisible();
+  await expect(page.getByText(/Alma|Alpha/)).toHaveCount(0);
+});

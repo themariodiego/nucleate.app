@@ -21,6 +21,11 @@ const root = document.getElementById('root');
 if (!root) throw new Error('index.html has no #root element.');
 
 loadBrandFont();
+// A page the browser kept when it was left and shows again as it was, on Back after Sign out for
+// one, asks everything anew: what it showed may be of a session that has ended since.
+addEventListener('pageshow', (event) => {
+  if (event.persisted) location.reload();
+});
 createRoot(root).render(
   <StrictMode>
     <ToastProvider>
