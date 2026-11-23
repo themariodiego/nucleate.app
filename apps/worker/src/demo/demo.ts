@@ -2,6 +2,7 @@ import {
   minutesPassSchema,
   signInRequestSchema,
   type ChapterList,
+  type DemoInbox,
   type DemoPeople,
   type Outbox,
   type Roster,
@@ -11,6 +12,7 @@ import { Hono } from 'hono';
 import { holderOf } from '../auth/machine-token';
 import { fromOwnPage } from '../auth/own-page';
 import { startSession } from '../auth/session';
+import { linkLifetime } from '../auth/sign-in';
 import { chapterStore } from '../chapter/chapter-store';
 import { clock } from '../clock';
 import { openDirectory } from '../directory/directory';
@@ -27,6 +29,7 @@ import {
 import { servedIn } from '../environment';
 import { demoChapters } from './demo-data';
 import { takeTheCode, typedTheCode } from './door-code';
+import { readInbox } from './inbox';
 
 const demoIds = demoChapters.map(({ id }) => id);
 
@@ -39,8 +42,9 @@ const demoIds = demoChapters.map(({ id }) => id);
  * that `pnpm chapter:create` made stays as it is, with its people, invitations and sessions, and a
  * demo person keeps their session, so a test that is signed in while another resets the data
  * notices nothing. Anywhere else, which is the preview, it empties the directory first: every
- * chapter, person, invitation, session and sign-in link. So the preview holds the demo chapters
- * only, and no session outlives a deploy. What does is a browser's proof that it typed the door's
+ * chapter, person, invitation, session and sign-in link, and every email of the demo inbox with
+ * the link it carries (answer A20). So the preview holds the demo chapters only, and no session
+ * and no email outlives a deploy. The local app's outbox is left to the tests that read it. What does is a browser's proof that it typed the door's
  * code (door-code.ts), with which it goes in again.
  *
  * `forgetConnector` also ends everything the connector kept: registrations, approvals and tokens.
@@ -54,7 +58,7 @@ export async function resetDemoData(env: Env, now: Date, forgetConnector = false
   const demoUsers = people.map(({ userId }) => userId);
   /** In the local app only the demo data's rows go. Anywhere else every row does. */
   const ofTheDemo = <Rows>(rows: Rows) => (env.ENVIRONMENT === 'local' ? rows : undefined);
-  const everything = [sessions, loginTokens].map((table) => directory.delete(table));
+  const everything = [sessions, loginTokens, outbox].map((table) => directory.delete(table));
   await directory.batch([
     // A batch is one transaction. Its foreign keys are checked at its end, so the sessions of demo
     // people can point at rows that are deleted and written again on the way.
@@ -126,6 +130,7 @@ const withSeedToken = holderOf('SEED_TOKEN');
  * one chapter, and the two that read, which the preview does not have. The
  * demo door asks for none. Behind it is nothing but the demo data, and it opens for demo people only:
  * to anybody in the local app, and on the preview to a browser that has typed the door's code once.
+ * The demo inbox stands behind the same code, and touches no chapter's data.
  */
 export const demo = new Hono<Demo>()
   .use(servedIn('local', 'preview'))
@@ -159,6 +164,12 @@ export const demo = new Hono<Demo>()
     await startSession(c, userId);
     return c.body(null, 204);
   })
+  // The demo inbox (answer A20): what would have been sent to demo addresses, with the links, for
+  // as long as a sign-in link works. On the preview it is the one way to read a link, and it asks
+  // for the door's code like the door itself. It reads the directory alone, and no chapter's store.
+  .get('/inbox', typedTheCode, async (c) =>
+    c.json<DemoInbox>(await readInbox(c.env, new Date(clock.now().getTime() - linkLifetime))),
+  )
   // What the outbox holds for one address, newest first: how a test reads a sign-in link, since no
   // email leaves the machine. It reads the directory alone.
   .get('/outbox', servedIn('local'), withSeedToken, async (c) => {

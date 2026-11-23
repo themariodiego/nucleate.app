@@ -26,6 +26,7 @@ const [alma, nora] = ['alpha.member1@nucleate.test', 'nora@nucleate.test'];
 /** An address that could be somebody's: not on the reserved domain of the demo data. */
 const elsewhere = 'friend@elsewhere.example';
 const invitationsOfAlpha = '/api/c/alpha/invitations';
+type Asked = Omit<RequestInit, 'headers'> & { headers?: Record<string, string> };
 
 /**
  * A browser: it asks as a page of the app does, keeps the cookies it is handed, and waits for what
@@ -33,12 +34,12 @@ const invitationsOfAlpha = '/api/c/alpha/invitations';
  */
 function browser(where = preview) {
   const cookies = new Map<string, string>();
-  const ask = async (path: string, init: RequestInit = {}, running = where) => {
+  const ask = async (path: string, { headers, ...init }: Asked = {}, running = where) => {
     const after = createExecutionContext();
     const kept = [...cookies].map(([name, value]) => `${name}=${value}`).join('; ');
     const asked = new Request(origin + path, {
       ...init,
-      headers: { Origin: origin, Cookie: kept },
+      headers: { Origin: origin, Cookie: kept, ...headers },
     });
     const answer = await worker.fetch(asked, running, after);
     await waitOnExecutionContext(after);
@@ -103,9 +104,7 @@ const minutesAfterNoon = (minutes: number) => new Date(noon.getTime() + minutes 
 
 beforeEach(async () => {
   await env.DIRECTORY.exec('DELETE FROM demo_devices; DELETE FROM outbox');
-  // `browser` sends no seed token of its own: the reset is asked for as a deploy asks.
-  const reset = new Request(`${origin}/api/demo/reset`, { method: 'POST', headers: seed });
-  expect((await worker.fetch(reset, preview)).status).toBe(204);
+  expect((await deploy()).status).toBe(204);
 });
 afterEach(() => {
   vi.restoreAllMocks();

@@ -2,12 +2,12 @@ import { inviteSchema, type InviteRefused, type PendingInvitations } from '@nucl
 import { and, eq, inArray } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import { invitationTo } from '../auth/invitation';
+import { mayHaveEmailWritten, outboxTakes, whereEmailIsKept } from '../auth/outbox';
 import { chapterStore } from '../chapter/chapter-store';
 import { clock } from '../clock';
 import { demoChapters } from '../demo/demo-data';
 import { openDirectory } from '../directory/directory';
 import { invitations as sent, users } from '../directory/schema';
-import { servedIn } from '../environment';
 import type { InChapter } from './api';
 
 const day = 24 * 60 * 60_000;
@@ -68,11 +68,13 @@ const ofThisChapter = (chapterId: string, ids: string[]) =>
  * session and the membership check like every route of a chapter; who may is decided in the
  * chapter's store, by the one permissions function, and anybody else is answered 403.
  *
- * It answers in the local app only, like signing in by link: an invitation is an email, and
- * elsewhere none can be sent and no link is kept (question Q49).
+ * It answers where the outbox is, like signing in by link: an invitation is an email, and
+ * elsewhere none can be sent and no link is kept (question Q49). On the preview the two routes
+ * that make a link ask for the demo door's code as well, and make one for a demo address only
+ * (answer A20, auth/outbox.ts).
  */
 export const invitations = new Hono<InChapter>()
-  .use(servedIn('local'))
+  .use(whereEmailIsKept)
   .get('/', async (c) => {
     const pending = await pendingIn(c);
     return pending ? c.json(pending) : c.body(null, 403);
@@ -81,7 +83,7 @@ export const invitations = new Hono<InChapter>()
   // one batch in the directory writes every link and its email, and if that fails the store takes
   // its rows back. Whether the directory knows an address is asked for every address alike, and
   // tells the store only who is a member here already: no answer says more of an address.
-  .post('/', async (c) => {
+  .post('/', mayHaveEmailWritten, async (c) => {
     const asked = inviteSchema.safeParse(await c.req.json().catch(() => undefined));
     if (!asked.success) return c.body(null, 400);
     const [{ id: chapterId }, { people }] = [c.var.chapter, asked.data];
@@ -96,7 +98,14 @@ export const invitations = new Hono<InChapter>()
       ...person,
       userId: known.find(({ email }) => email === person.email)?.id,
     }));
-    const answer = await store.invite(c.var.userId, withIds, now, ofTheDemo(chapterId, emails));
+    const barred = [
+      ...ofTheDemo(chapterId, emails),
+      // An address the outbox does not take here is refused like those, and nothing of it is kept.
+      ...emails
+        .filter((email) => !outboxTakes(c.env, email))
+        .map((email) => ({ email, reason: 'address' as const })),
+    ];
+    const answer = await store.invite(c.var.userId, withIds, now, barred);
     if (!answer) return c.body(null, 403);
     if ('refused' in answer) return c.json<InviteRefused>(answer, 409);
     const origin = new URL(c.req.url).origin;
@@ -117,12 +126,12 @@ export const invitations = new Hono<InChapter>()
   })
   // A new link in the old one's place, for fourteen days from now: only a hash of a link is kept,
   // so the same one cannot be sent twice, and the one before opens nothing from here on.
-  .post('/:id/resend', async (c) => {
+  .post('/:id/resend', mayHaveEmailWritten, async (c) => {
     const { id: chapterId } = c.var.chapter;
     const waiting = await chapterStore(c.env, chapterId).invitationsFor(c.var.userId);
     if (!waiting) return c.body(null, 403);
     const invited = waiting.find(({ id }) => id === c.req.param('id'));
-    if (!invited) return c.notFound();
+    if (!invited || !outboxTakes(c.env, invited.email)) return c.notFound();
     const directory = openDirectory(c.env);
     const [{ email, id: invitationId }, origin] = [invited, new URL(c.req.url).origin];
     await directory.batch([
