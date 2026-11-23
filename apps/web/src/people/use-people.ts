@@ -1,0 +1,102 @@
+import type { MemberChange, Person, Team } from '@nucleate/shared';
+import { useCallback, useRef, useState } from 'react';
+import { api, refusalOf, useAnswer, wasAnswered } from '../api';
+import { text } from '../text';
+import { useToast } from '../ui/toast';
+
+const words = text.people;
+
+/** A chapter's people as a screen shows them, with the teams each is on. */
+interface Loaded {
+  people: Person[];
+  teams: Team[];
+}
+
+/** What a change looks like on the list before the server has answered. */
+const shownAs =
+  (id: string, change: MemberChange) =>
+  (people: Person[]): Person[] =>
+    'status' in change && change.status === 'removed'
+      ? people.filter((one) => one.id !== id)
+      : people.map((one) => (one.id === id ? { ...one, ...change } : one));
+
+/** Why a change was not made, in the words a lead is told. */
+function whyNot(error: unknown): string {
+  if (!wasAnswered(error)) return words.noAnswer;
+  const refusal = refusalOf(error);
+  if (refusal === 'not-found') return words.gone;
+  if (refusal === 'not-allowed') return words.notALead;
+  return words.notChanged;
+}
+
+/**
+ * A chapter's people and their teams as the People page shows them, and the one way a lead changes
+ * a member there. A change shows at once, over the list as the server last answered it, and the
+ * server's answer then takes its place. A change the server refuses, or that has no answer, leaves
+ * the list with a toast that says why, and the list is asked for anew: somebody else may have
+ * changed it, and a change without an answer may have been made.
+ */
+export function usePeople(chapter: string) {
+  const question = useCallback(async (): Promise<Loaded> => {
+    const [people, teams] = await Promise.all([api.people(chapter), api.teams(chapter)]);
+    return { people, teams: teams.teams };
+  }, [chapter]);
+  const loaded = useAnswer(question);
+  const [answered, setAnswered] = useState<Loaded>();
+  const [underWay, setUnderWay] = useState<{ id: number; shown: (now: Person[]) => Person[] }[]>(
+    [],
+  );
+  const showToast = useToast();
+  // Every question is numbered as it is sent, and an older answer never replaces a newer one.
+  const [sent, kept, changes] = [useRef(0), useRef(0), useRef(0)];
+  const base = answered ?? (loaded.state === 'ready' ? loaded.data : undefined);
+  const latest = useRef(base);
+  latest.current = base;
+  const people = base && underWay.reduce((now, { shown }) => shown(now), base.people);
+
+  const reload = useCallback(() => {
+    sent.current += 1;
+    const number = sent.current;
+    question().then(
+      (answer) => {
+        if (number <= kept.current) return;
+        kept.current = number;
+        setAnswered(answer);
+      },
+      () => undefined,
+    );
+  }, [question]);
+
+  /** Shows `asked` at once and asks the server for it; answers whether it was made. */
+  const change = async (person: Person, asked: MemberChange, done: string) => {
+    changes.current += 1;
+    const id = changes.current;
+    const shown = shownAs(person.id, asked);
+    setUnderWay((now) => [...now, { id, shown }]);
+    const made = await api.changeMember(chapter, person.id, asked).then(
+      (answer) => {
+        if ('refused' in answer) {
+          showToast({ message: words.lastLead });
+          return false;
+        }
+        // The member as the server answered: the change no longer needs to be shown over it.
+        const now = latest.current;
+        const kept = (list: Person[]) =>
+          answer.status === 'removed'
+            ? list.filter((one) => one.id !== answer.id)
+            : list.map((one) => (one.id === answer.id ? answer : one));
+        if (now) setAnswered({ ...now, people: kept(now.people) });
+        showToast({ message: done });
+        return true;
+      },
+      (error: unknown) => {
+        showToast({ message: whyNot(error) });
+        return false;
+      },
+    );
+    setUnderWay((now) => now.filter((one) => one.id !== id));
+    if (!made) reload();
+    return made;
+  };
+  return { loaded, people, teams: base?.teams, change, reload };
+}

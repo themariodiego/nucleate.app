@@ -54,3 +54,25 @@ export const oncePerGesture = (act?: (pressed: HTMLElement) => void) => ({
     if (event.repeat) event.preventDefault();
   },
 });
+
+/** How long after a click the browser may still count the next one as the same gesture's. */
+const gestureTime = 600;
+
+/**
+ * For a press that takes away the control that was pressed and all around it, as a sheet's answer
+ * does: the rest of that gesture presses nothing anywhere. The second click of a double click or
+ * of two quick taps would land on whatever stood under the sheet, a link or another row's button;
+ * here it is let go of. A press of its own, a moment later, works as ever. A key that is held down
+ * is `oncePerGesture`'s.
+ */
+export function restOfGestureGoesNowhere(): void {
+  const rest = (event: globalThis.MouseEvent) => {
+    if (event.detail < 2) return;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  window.addEventListener('click', rest, { capture: true });
+  setTimeout(() => {
+    window.removeEventListener('click', rest, { capture: true });
+  }, gestureTime);
+}

@@ -1,0 +1,264 @@
+import {
+  can,
+  isFoundBy,
+  leavesNoLead,
+  type MemberChange,
+  type Person,
+  type Team,
+} from '@nucleate/shared';
+import { Link } from '@tanstack/react-router';
+import { useContext, useEffect, useRef, useState } from 'react';
+import { photoAt } from '../api';
+import { Bar } from '../home-screen';
+import { KeepMe, useMe, useTitleTakesKeyboard } from '../shell/chapter';
+import { text } from '../text';
+import { Avatar } from '../ui/avatar';
+import { Button } from '../ui/button';
+import { Card } from '../ui/card';
+import { EmptyState } from '../ui/empty-state';
+import { Field } from '../ui/field';
+import {
+  giveKeyboardTo,
+  keyboardToNeighbourOf,
+  oncePerGesture,
+  restOfGestureGoesNowhere,
+} from '../ui/keyboard';
+import { Tag } from '../ui/tag';
+import { ChangeSheet } from './change-sheet';
+import { usePeople } from './use-people';
+
+const words = text.people;
+const and = new Intl.ListFormat('en', { type: 'conjunction' });
+
+/**
+ * One person of the chapter: their photo, their name as the way to their page, their role (and,
+ * to a lead, Paused), their teams, and their skills as tags. A lead has one thing beside the name,
+ * Change, so that a row keeps its shape on the narrowest phone; what can be changed is in a sheet.
+ */
+function Row({
+  person,
+  teams,
+  isMe,
+  onlyLead,
+  onChange,
+}: {
+  person: Person;
+  teams: string[];
+  isMe: boolean;
+  onlyLead: boolean;
+  onChange: ((pressed: HTMLElement) => void) | undefined;
+}) {
+  const { chapter } = useMe();
+  const { id, name, photo, role, status, skills } = person;
+  const about = [text.roleName[role], status === 'paused' && words.paused, isMe && words.you];
+  return (
+    <li className="flex items-start gap-12 py-16 first:pt-0 last:pb-0">
+      <Avatar size="small" name={name} src={photoAt(chapter.slug, photo)} alt="" />
+      <div className="grid min-w-0 flex-1 grid-cols-1 gap-8">
+        <div className="grid grid-cols-1 gap-4">
+          <Link
+            to="/$chapter/people/$id"
+            params={{ chapter: chapter.slug, id }}
+            className="w-fit max-w-full text-body wrap-anywhere text-ink underline ease-brand hover:no-underline active:text-ink-soft motion-safe:transition-colors motion-safe:duration-fast"
+          >
+            {name}
+          </Link>
+          <span className="text-body-sm text-ink-soft">{about.filter(Boolean).join(' · ')}</span>
+          <span className="text-body-sm wrap-anywhere text-ink-soft">
+            {teams.length > 0 ? words.onTeams(and.format(teams)) : words.noTeam}
+          </span>
+          {onlyLead && <span className="text-body-sm">{words.onlyLead}</span>}
+        </div>
+        {skills.length > 0 && (
+          <div className="flex flex-wrap gap-4">
+            {skills.map((skill) => (
+              <Tag key={skill}>{skill}</Tag>
+            ))}
+          </div>
+        )}
+      </div>
+      {onChange && (
+        // Its own padding is the gap, and it reaches to the card's edge, as a team's Remove does.
+        <div className="-mt-8 -mr-16 shrink-0 max-sm:-mr-card *:focus-visible:-outline-offset-2">
+          <Button
+            variant="quiet"
+            dense
+            aria-label={words.changeNamed(name)}
+            aria-haspopup="dialog"
+            {...oncePerGesture(onChange)}
+          >
+            {words.change}
+          </Button>
+        </div>
+      )}
+    </li>
+  );
+}
+
+/** Three people in grey while the list is on its way: a disc, a name and two lines under it. */
+const waiting = (
+  <div aria-hidden className="grid grid-cols-1 gap-32">
+    {[0, 1, 2].map((at) => (
+      <div key={at} className="flex gap-12">
+        <span className="size-32 shrink-0 rounded-control bg-line" />
+        <div className="grid content-start gap-4">
+          <p className="text-body">
+            <Bar>{words.listOf(text.home.title)}</Bar>
+          </p>
+          <p className="text-body-sm">
+            <Bar>{words.noTeam}</Bar>
+          </p>
+        </div>
+      </div>
+    ))}
+  </div>
+);
+
+/** The names of the teams each member is on, by member. */
+const teamsByMember = (teams: Team[]) => (id: string) =>
+  teams.filter(({ members }) => members.includes(id)).map(({ name }) => name);
+
+/**
+ * `/<chapter>/people`: everybody in the chapter, for its members, by name, with a search by name or
+ * skill that runs in the browser over the list the server answered: a chapter has at most some
+ * hundred and fifty people, and every key answers at once. A lead changes a member's role, pauses
+ * or resumes them, or removes them, each asked first; the one permissions function says who may,
+ * and the server refuses anybody else whatever a screen shows. A paused member is listed to leads
+ * alone (answer A22).
+ */
+export function PeopleScreen() {
+  const { chapter, member } = useMe();
+  const keep = useContext(KeepMe);
+  const { loaded, people, teams, change, reload } = usePeople(chapter.slug);
+  const [typed, setTyped] = useState('');
+  const title = useTitleTakesKeyboard();
+  const searchField = useRef<HTMLInputElement>(null);
+  // Who the sheet is about, whether it is open, and the change it was answered with: the sheet
+  // closes first, and the change is made once the keyboard has gone back from it.
+  const [about, setAbout] = useState<{ person: Person; opener: HTMLElement }>();
+  const [open, setOpen] = useState(false);
+  const [confirmed, setConfirmed] = useState<MemberChange>();
+
+  // The member as the chapter answers now: a lead whom another lead made a member a moment ago is
+  // no lead here any more, and the shell's one copy of them is told so.
+  const mine = people?.find(({ id }) => id === member.id);
+  useEffect(() => {
+    if (mine && mine.role !== member.role) keep({ role: mine.role });
+  }, [mine, member.role, keep]);
+  const lead = can(mine ?? member, 'manage-members');
+
+  useEffect(() => {
+    if (open || !about || !confirmed) return;
+    const { person, opener } = about;
+    setConfirmed(undefined);
+    if ('status' in confirmed && confirmed.status === 'removed') {
+      // The row leaves with the button that opened the sheet: the keyboard goes to the same
+      // button of the row that takes its place, or to the search when there is none.
+      keyboardToNeighbourOf(opener);
+      if (document.activeElement === opener) giveKeyboardTo(searchField.current);
+    }
+    const done = 'role' in confirmed ? words.changed.role : words.changed[confirmed.status];
+    void change(person, confirmed, done).then((made) => {
+      // Somebody who gave up the lead role changes nobody now, and is no longer told who is
+      // paused: the list is asked for anew, and the keyboard goes to the search.
+      if (!made || person.id !== member.id) return;
+      reload();
+      giveKeyboardTo(searchField.current);
+    });
+  }, [open, about, confirmed, change, reload, member.id]);
+
+  const found = people?.filter((person) => isFoundBy(typed, person));
+  const teamsOf = teamsByMember(teams ?? []);
+  const isOnlyLead = (person: Person) =>
+    person.id === member.id &&
+    people !== undefined &&
+    leavesNoLead(people, person, { role: 'member' });
+  return (
+    <>
+      <Card className="grid grid-cols-1 gap-24">
+        <div className="grid grid-cols-1 gap-8">
+          <h1 {...title} className="text-title sm:text-title-lg">
+            {words.title}
+          </h1>
+          <p className="text-body-sm text-ink-soft">{words.whatFor(chapter.name)}</p>
+        </div>
+        <Field
+          ref={searchField}
+          label={words.search}
+          type="search"
+          value={typed}
+          onChange={(event) => {
+            setTyped(event.target.value);
+          }}
+        />
+      </Card>
+      <Card aria-busy={loaded.state === 'loading' || undefined} className="grid grid-cols-1 gap-16">
+        {/* Said to a screen reader as the list changes under the search. */}
+        <p role="status" className="sr-only">
+          {found && words.found(found.length)}
+        </p>
+        {found && found.length > 0 && (
+          <ul
+            aria-label={words.listOf(chapter.name)}
+            className="grid grid-cols-1 divide-y divide-line"
+          >
+            {found.map((person) => {
+              const isMe = person.id === member.id;
+              const onlyLead = isOnlyLead(person);
+              return (
+                <Row
+                  key={person.id}
+                  person={person}
+                  teams={teamsOf(person.id)}
+                  isMe={isMe}
+                  onlyLead={onlyLead && lead}
+                  onChange={
+                    lead && !onlyLead
+                      ? (opener) => {
+                          setAbout({ person, opener });
+                          setOpen(true);
+                        }
+                      : undefined
+                  }
+                />
+              );
+            })}
+          </ul>
+        )}
+        {found?.length === 0 && <EmptyState>{words.noMatch(typed.trim())}</EmptyState>}
+        {!people && loaded.state === 'loading' && waiting}
+        {!people && loaded.state === 'refused' && (
+          <div className="grid grid-cols-1 justify-items-start gap-16">
+            <p className="text-body-sm text-ink-soft">{words.notLoaded}</p>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                giveKeyboardTo(null);
+                loaded.retry();
+              }}
+            >
+              {text.load.retry}
+            </Button>
+          </div>
+        )}
+      </Card>
+      {about && (
+        <ChangeSheet
+          key={about.person.id}
+          person={about.person}
+          isMe={about.person.id === member.id}
+          chapter={chapter.name}
+          open={open}
+          onClose={() => {
+            setOpen(false);
+          }}
+          onConfirm={(asked) => {
+            restOfGestureGoesNowhere();
+            setConfirmed(asked);
+            setOpen(false);
+          }}
+        />
+      )}
+    </>
+  );
+}
