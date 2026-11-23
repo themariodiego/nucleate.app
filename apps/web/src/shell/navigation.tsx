@@ -40,12 +40,12 @@ const icons: Record<Place, LucideIcon> = {
 
 // The look of every way to a place. The place the member is in is marked by a black pill around
 // its icon, which is a shape as well as a colour, and by `aria-current`, which Link sets.
-// Its focus ring is inside its edge, so that the window's foot never cuts it under the bar. In a
-// window under 664 pixels high it is 12 pixels shorter: with less room between the places and
-// around the foot, all seven and the foot fit a window 560 pixels high, the symbol's clear space
-// kept, and nothing lies over another.
+// Its focus ring is inside its edge, so that the window's foot never cuts it under the bar. In the
+// rail, in a window under 664 pixels high, it is 12 pixels shorter: with less room between the
+// places and around the foot, all seven and the foot fit a window 560 pixels high, the symbol's
+// clear space kept, and nothing lies over another. A phone's bar keeps its room in any window.
 const item =
-  'group flex min-h-control flex-col items-center justify-center gap-4 short:gap-0 rounded-field px-4 py-8 short:py-4 text-caption text-ink-soft ease-brand hover:bg-line focus-visible:-outline-offset-2 motion-safe:transition motion-safe:duration-fast aria-[current]:text-ink';
+  'group flex min-h-control flex-col items-center justify-center gap-4 sm:short:gap-0 rounded-field px-4 py-8 sm:short:py-4 text-caption text-ink-soft ease-brand hover:bg-line focus-visible:-outline-offset-2 motion-safe:transition motion-safe:duration-fast aria-[current]:text-ink';
 const pill =
   'flex h-32 w-48 items-center justify-center rounded-control text-ink group-aria-[current]:bg-ink group-aria-[current]:text-surface';
 
@@ -128,6 +128,7 @@ function MoreButton({ icon, inside }: { icon: ReactNode; inside: (where: Where) 
   return (
     <button
       type="button"
+      aria-haspopup="dialog"
       aria-current={marked || undefined}
       onClick={show}
       className={`${item} w-full cursor-pointer`}

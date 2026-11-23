@@ -188,7 +188,7 @@
   }
   /* While a sheet is open the page behind it stays where it is: no wheel, key or finger scrolls it
      (apps/web/src/ui/sheet.tsx). The components page's sheet too. */
-  html:has(dialog[open]) {
+  html:has(dialog:modal) {
     overflow: hidden;
   }
   /* A phone's bar of places takes the foot of the window, a safe area under it included. */

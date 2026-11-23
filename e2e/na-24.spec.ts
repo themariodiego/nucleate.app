@@ -372,3 +372,40 @@ test('A change the server refuses is taken back, and a toast says so', async ({ 
   await expect(page.getByRole('button', { name: 'Ask to join' })).toBeVisible();
   expect((await gamma.teams()).teams[0]?.members).toEqual([]);
 });
+
+test('Carried from story 2.7: the bar keeps its room in a short phone window, More says it opens a dialog, only a modal one holds the page', async ({
+  page,
+  as,
+}) => {
+  await as('alpha.member1');
+  const barItems = async () =>
+    page
+      .getByRole('navigation', { name: 'Places' })
+      .getByRole('link')
+      .evaluateAll((links) => links.map((link) => Math.round(link.getBoundingClientRect().height)));
+  await page.setViewportSize(onPhone);
+  await page.goto('/alpha/home');
+  const tall = await barItems();
+  // A phone under 664 pixels high: the rail's tighter spacing is the rail's alone.
+  await page.setViewportSize({ width: 320, height: 568 });
+  expect(await barItems()).toEqual(tall);
+  expect(Math.min(...tall)).toBeGreaterThanOrEqual(64);
+
+  await expect(more(page)).toHaveAttribute('aria-haspopup', 'dialog');
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect(more(page)).toHaveAttribute('aria-haspopup', 'dialog');
+
+  // A dialog that is open and not modal leaves the page to scroll; the sheet, which is, holds it.
+  const overflow = () => page.evaluate(() => getComputedStyle(document.documentElement).overflow);
+  await page.evaluate(() => {
+    const note = document.createElement('dialog');
+    note.textContent = 'Not modal';
+    document.body.append(note);
+    note.show();
+  });
+  expect(await overflow()).toBe('visible');
+  await page.evaluate(() => document.querySelector('dialog:not([aria-label])')?.remove());
+  await more(page).click();
+  await expect(sheet(page)).toBeVisible();
+  expect(await overflow()).toBe('hidden');
+});
