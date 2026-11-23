@@ -98,7 +98,14 @@ const or = new Intl.ListFormat('en', { type: 'disjunction' });
  * is for, and what they are, in plain words and without an error. All three come from the one
  * permissions function. The rail beside it is the way on.
  */
-export function NotForYourRole({ action }: { action: Action }) {
+export function NotForYourRole({
+  action,
+  saidByTheServer = false,
+}: {
+  action: Action;
+  /** The server refused what the shell let through: the role the shell knows is no longer true. */
+  saidByTheServer?: boolean;
+}) {
   const { member, chapter } = useMe();
   const words = text.forRole;
   const who = whoMay(action);
@@ -110,8 +117,8 @@ export function NotForYourRole({ action }: { action: Action }) {
             or.format(who.map((role) => text.role[role])),
             chapter.name,
             words.to[action],
-            text.role[member.role],
           )}
+          {!saidByTheServer && ` ${words.youAre(text.role[member.role])}`}
         </p>
       </Notice>
     </Card>

@@ -168,8 +168,8 @@ export const text = {
   forRole: {
     title: (who: string) => `This page is for ${who}`,
     roles: { lead: 'leads', coordinator: 'coordinators', member: 'members' },
-    only: (who: string, chapter: string, to: string, you: string) =>
-      `Only ${who} of ${chapter} can ${to}. You are ${you}.`,
+    only: (who: string, chapter: string, to: string) => `Only ${who} of ${chapter} can ${to}.`,
+    youAre: (role: string) => `You are ${role}.`,
     to: { invite: 'invite people' },
   },
   // A member's profile in one chapter: the step before Home on their first sign-in there, and

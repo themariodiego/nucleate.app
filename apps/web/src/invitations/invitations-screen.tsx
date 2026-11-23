@@ -152,7 +152,7 @@ function Invitations({ chapter }: { chapter: Me['chapter'] }) {
 
   // The server has the last word on who may: its refusal is the same page as the screen's own.
   if (loaded.state === 'refused' && loaded.refusal === 'not-allowed') {
-    return <NotForYourRole action="invite" />;
+    return <NotForYourRole action="invite" saidByTheServer />;
   }
   return (
     <>

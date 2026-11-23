@@ -278,6 +278,8 @@ test('AC4: a page that is not for my role says so plainly instead of an error', 
     await page.reload();
     await expect(closeUp(forLeads)).toBeVisible();
     await expect(page.getByRole('main')).not.toContainText(/error|could not|403/i);
+    // What the page knew of her role a moment ago is not said: the server knows better.
+    await expect(page.getByRole('main')).not.toContainText('You are a lead');
   });
 });
 
