@@ -279,7 +279,6 @@ test('AC4: a member or coordinator cannot open the invitations page', async ({ p
       await expect(closeUp(sheet.getByRole('button', { name: 'Sign out' }))).toBeVisible();
       await expect(page.getByRole('link', { name: 'Invitations' })).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Invite people' })).toHaveCount(0);
-      await page.keyboard.press('Escape');
     });
     await test.step('At its address the page says that it is for leads', async () => {
       await page.goto('/alpha/invitations');
