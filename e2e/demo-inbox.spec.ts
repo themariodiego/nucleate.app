@@ -209,8 +209,9 @@ test('The demo inbox on a phone and a desktop: it waits without moving, says whe
   ];
 
   await test.step('While the inbox is asked for: its title and words, and the list on its way', async () => {
-    let arrive = () => undefined as void;
-    const held = new Promise<void>((resolve) => (arrive = resolve));
+    // The answer is held back until the waiting screen has been looked at.
+    const answer: { arrives?: () => void } = {};
+    const held = new Promise<void>((resolve) => (answer.arrives = resolve));
     await page.route(inbox, async (route) => {
       await held;
       await route.fulfill({ json: [] });
@@ -219,7 +220,7 @@ test('The demo inbox on a phone and a desktop: it waits without moving, says whe
     await expect(inboxTitle(page)).toBeVisible();
     await expect(page.getByRole('main')).toHaveAttribute('aria-busy', 'true');
     const waiting = await inboxTitle(page).boundingBox();
-    arrive();
+    answer.arrives?.();
     await expect(closeUp(page.getByText(/^No emails yet\./))).toBeVisible();
     await expect(page.getByRole('main')).not.toHaveAttribute('aria-busy');
     // The page starts at the top of the window: nothing above the list moved when it came.
@@ -231,7 +232,9 @@ test('The demo inbox on a phone and a desktop: it waits without moving, says whe
   await test.step('The server fails: the inbox says so, and Check again asks anew', async () => {
     await page.route(inbox, (route) => route.fulfill({ status: 500 }));
     await again.click();
-    await expect(closeUp(page.getByText('The inbox could not be loaded.'))).toBeVisible();
+    await expect(
+      closeUp(page.getByText('The inbox could not be loaded. Check again in a moment.')),
+    ).toBeVisible();
     await page.unroute(inbox);
     await page.route(inbox, (route) => route.fulfill({ json: listed }));
     await again.click();
@@ -247,14 +250,14 @@ test('The demo inbox on a phone and a desktop: it waits without moving, says whe
     await expectNoAccessibilityViolations(page);
   });
   await test.step('At 320, 390 and 1440 wide nothing sticks out, and the address breaks inside its card', async () => {
-    const card = page.getByRole('main').locator('> div > div').first();
+    const card = page.getByRole('region', { name: 'Emails' });
     for (const width of [320, 390, 1440]) {
       await page.setViewportSize({ width, height: 844 });
       await expect(emailTo(page, long)).toBeVisible();
       expect(await misfits(page), `at ${width}`).toEqual([]);
       const [around, address] = [
         await card.boundingBox(),
-        await emailTo(page, long).getByText(long).boundingBox(),
+        await emailTo(page, long).getByText(long, { exact: true }).boundingBox(),
       ];
       const [left, right] = [around?.x ?? 0, (around?.x ?? 0) + (around?.width ?? 0)];
       expect(address?.x, `at ${width}`).toBeGreaterThanOrEqual(left);
@@ -264,21 +267,21 @@ test('The demo inbox on a phone and a desktop: it waits without moving, says whe
       expect(target?.height, `at ${width}`).toBeGreaterThanOrEqual(44);
     }
   });
-  await test.step('By the keyboard: each email’s link in turn, named by whose it is, then Check again and the way back', async () => {
+  await test.step('By the keyboard: Check again and the way back, then each email’s link, named by whose it is', async () => {
     await page.reload();
     await expect(emails(page).getByRole('listitem')).toHaveCount(2);
-    const stops = [
+    const links = [
       page.getByRole('link', { name: `Open invitation to ${long}` }),
       page.getByRole('link', { name: 'Open sign-in link to alpha.member2@nucleate.test' }),
-      again,
-      page.getByRole('link', { name: 'Back to the demo people' }),
     ];
+    // What asks and leads away stands above the list, so it is reached first and never moves.
+    const stops = [again, page.getByRole('link', { name: 'Back to the demo people' }), ...links];
     for (const stop of stops) {
       await page.keyboard.press('Tab');
       await expect(stop).toBeFocused();
     }
     // A link leads into the app and nowhere else, token and all.
-    await expect(stops[0] ?? again).toHaveAttribute('href', `/invitation#${'a'.repeat(64)}`);
+    await expect(links[0] ?? again).toHaveAttribute('href', `/invitation#${'a'.repeat(64)}`);
   });
 });
 

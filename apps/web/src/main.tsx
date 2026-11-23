@@ -11,6 +11,8 @@ const localOrPreviewOnly = __LOCAL_OR_PREVIEW__
   ? {
       '/components': lazy(() => import('./components-page/components-page')),
       '/demo': lazy(() => import('./demo-door/demo-door')),
+      // The demo inbox is a part of the demo page, behind the same door.
+      '/demo/inbox': lazy(() => import('./demo-door/demo-door')),
     }
   : {};
 const LocalOrPreviewPage = Object.entries(localOrPreviewOnly).find(

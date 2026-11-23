@@ -1,6 +1,7 @@
 import { can, type Me, type PendingInvitations } from '@nucleate/shared';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { api, refusalOf, useAnswer } from '../api';
+import { NoEmailHere } from '../demo-door/demo-link';
 import { Bar, Notice } from '../home-screen';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { NotForYourRole } from '../shell/places';
@@ -157,6 +158,8 @@ function Invitations({ chapter }: { chapter: Me['chapter'] }) {
   return (
     <>
       <TitleCard says={words.whatFor(chapter.name)}>
+        {/* Where no email is sent, the demo inbox has it. Not in a production build. */}
+        {__LOCAL_OR_PREVIEW__ && <NoEmailHere of="invitation" />}
         <InviteForm chapter={chapter.slug} onInvited={setChanged} onUnsure={reload} />
       </TitleCard>
       <section aria-labelledby={headingId} aria-busy={loaded.state === 'loading' || undefined}>

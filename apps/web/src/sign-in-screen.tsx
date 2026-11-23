@@ -1,7 +1,7 @@
 import { signInRequestSchema } from '@nucleate/shared';
 import { useState, type SubmitEvent } from 'react';
 import { api, refusalOf } from './api';
-import { DemoLink } from './demo-door/demo-link';
+import { ClosedToVisitors, DemoLink, NoEmailHere } from './demo-door/demo-link';
 import { Notice } from './home-screen';
 import { text } from './text';
 import { Button } from './ui/button';
@@ -65,6 +65,8 @@ export function SignInScreen({ waiting = false }: { waiting?: boolean }) {
    * whoever saw a slip in it, and the keyboard is on the field, since the button it was on is gone.
    */
   const [back, setBack] = useState<string>();
+  /** The preview asks for its demo door's code before a link is made, and this browser has none. */
+  const [closed, setClosed] = useState(false);
 
   if (waiting) {
     return (
@@ -78,6 +80,13 @@ export function SignInScreen({ waiting = false }: { waiting?: boolean }) {
     return (
       <Centred>
         <Words />
+      </Centred>
+    );
+  }
+  if (__LOCAL_OR_PREVIEW__ && closed) {
+    return (
+      <Centred>
+        <ClosedToVisitors />
       </Centred>
     );
   }
@@ -98,6 +107,8 @@ export function SignInScreen({ waiting = false }: { waiting?: boolean }) {
           }
         >
           <p className="text-body-sm break-words text-ink-soft">{text.signIn.onItsWay(sentTo)}</p>
+          {/* Where no email is sent, the demo inbox has it. Not in a production build. */}
+          {__LOCAL_OR_PREVIEW__ && <NoEmailHere of="link" />}
         </Notice>
       </Centred>
     );
@@ -121,7 +132,9 @@ export function SignInScreen({ waiting = false }: { waiting?: boolean }) {
           setSentTo(email);
         },
         (error: unknown) => {
-          if (refusalOf(error) === 'unusable') setRefused((times) => times + 1);
+          const refusal = refusalOf(error);
+          if (refusal === 'unusable') setRefused((times) => times + 1);
+          else if (__LOCAL_OR_PREVIEW__ && refusal === 'signed-out') setClosed(true);
           else showToast({ message: text.signIn.notSent });
         },
       )

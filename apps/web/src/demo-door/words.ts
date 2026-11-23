@@ -1,5 +1,5 @@
 /**
- * The words of the demo page and of the link that leads to it. Like the components page's, they
+ * The words of the demo page, of its inbox, and of what leads to them from the product's screens. Like the components page's, they
  * are kept beside it and not in the app's catalogue: the page is not part of the product, and is
  * left out of production builds with its words.
  */
@@ -21,6 +21,37 @@ export const words = {
     none: 'Enter the code first.',
     wrong: 'That is not the code. Check it and try again.',
     changed: 'The code has changed. Enter the new one.',
+  },
+  // The demo inbox (answer A20): no email leaves the preview, and what it would have sent is listed
+  // behind the door's code, so that a sign-in link and an invitation can be opened there.
+  inbox: {
+    // The way to it, in the same words wherever it is offered.
+    link: 'Open the demo inbox',
+    title: 'Demo inbox',
+    intro:
+      'No email leaves this preview. What it would have sent to addresses that end in @nucleate.test is listed here for 15 minutes, newest first.',
+    again: 'Check again',
+    back: 'Back to the demo people',
+    emails: 'Emails',
+    empty:
+      'No emails yet. Ask for a sign-in link or send an invitation, and its email is listed here.',
+    notLoaded: 'The inbox could not be loaded. Check again in a moment.',
+    kind: { 'sign-in': 'Sign-in link', invitation: 'Invitation' },
+    open: { 'sign-in': 'Open sign-in link', invitation: 'Open invitation' },
+    // Read out after a link's words, and not drawn: whose email it is, which the row shows above.
+    to: (email: string) => ` to ${email}`,
+    // Under the product's own words, wherever those promise an email.
+    instead: {
+      link: 'This is a preview: no email is sent. A link to an address that ends in @nucleate.test is listed in the demo inbox.',
+      invitation:
+        'This is a preview: no email is sent. An invitation to an address that ends in @nucleate.test is listed in the demo inbox.',
+    },
+  },
+  // On the sign-in screen, where a link was asked for by a browser that has not typed the code.
+  closed: {
+    title: 'This preview is closed to visitors',
+    says: 'A sign-in link is made here only for a device that has entered the preview’s code. Enter it once, then ask again.',
+    toTheCode: 'Enter the code',
   },
   // Why a press did not sign anyone in, and what to do: each in words that fit it. They are said
   // in a toast, which is one line and cuts what does not fit: on a phone 320 wide that line holds
