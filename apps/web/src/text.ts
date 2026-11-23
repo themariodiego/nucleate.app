@@ -170,7 +170,11 @@ export const text = {
     roles: { lead: 'leads', coordinator: 'coordinators', member: 'members' },
     only: (who: string, chapter: string, to: string) => `Only ${who} of ${chapter} can ${to}.`,
     youAre: (role: string) => `You are ${role}.`,
-    to: { invite: 'invite people' },
+    to: {
+      invite: 'invite people',
+      'manage-teams': 'create teams and choose who is on them',
+      'answer-join-requests': 'answer requests to join a team',
+    },
   },
   // A member's profile in one chapter: the step before Home on their first sign-in there, and
   // their profile page afterwards. The two share a form.
