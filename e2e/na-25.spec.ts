@@ -561,7 +561,7 @@ test('The name step before Board, Invitations and a member’s page, and after i
   await expect(rail(page)).toBeVisible();
 });
 
-test('The sheet, closed twice in one gesture, steps back once; on a computer it starts on Your profile', async ({
+test('The sheet, closed twice in one gesture, steps back once; on a computer it starts on its first drawn link, Teams', async ({
   page,
   as,
 }) => {
@@ -569,7 +569,8 @@ test('The sheet, closed twice in one gesture, steps back once; on a computer it 
   await page.goto('/alpha/board');
   await rail(page).getByRole('link', { name: 'Home' }).click();
   await more(page).click();
-  await expect(sheet(page).getByRole('link', { name: 'Your profile', exact: true })).toBeFocused();
+  // The first of the chapter's pages since story 2.6: the places before it are in the rail.
+  await expect(sheet(page).getByRole('link', { name: 'Teams', exact: true })).toBeFocused();
   // A double click on the dimmed page: two closes before the first has stepped back.
   await page.mouse.dblclick(640, 16);
   await expect(sheet(page)).toBeHidden();
