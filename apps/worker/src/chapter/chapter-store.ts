@@ -95,7 +95,8 @@ export class ChapterStore extends DurableObject<Env> {
    * address alone. Asked again for somebody who has joined, it changes nothing, and nobody joins
    * without an invitation. The invitation's email becomes the member's, and their name is empty
    * until they say it, on their first sign-in (story 2.4). Somebody who was removed and is invited
-   * again comes back under the same row, with their name and the role of the new invitation.
+   * again comes back under the same row, with their name and the role of the new invitation. A
+   * paused member does not: they join nothing, and their invitation stays where it was.
    */
   join(
     { userId, email, invitationId }: { userId: string; email: string; invitationId: string | null },
@@ -103,7 +104,9 @@ export class ChapterStore extends DurableObject<Env> {
   ): boolean {
     return this.#db.transaction((tx) => {
       const before = tx.select().from(members).where(eq(members.userId, userId)).get();
-      if (before && before.status !== 'removed') return true;
+      if (before?.status === 'active') return true;
+      // A paused member comes back when a lead resumes them, and by no invitation.
+      if (before?.status === 'paused') return false;
       const theirs = eq(invitations.email, email);
       const named = invitationId ? and(theirs, eq(invitations.id, invitationId)) : theirs;
       const invited = tx.delete(invitations).where(named).returning().get();
@@ -227,10 +230,19 @@ export class ChapterStore extends DurableObject<Env> {
     });
   }
 
-  /** The chapter's people by name, for the demo roster: who and in what role, nothing of their profile. */
+  /**
+   * The chapter's people by name, for the demo roster: who and in what role, nothing of their
+   * profile. A removed member is not among them.
+   */
   listMembers(): Pick<typeof members.$inferSelect, 'id' | 'userId' | 'name' | 'role'>[] {
     const { id, userId, name, role } = members;
-    return this.#db.select({ id, userId, name, role }).from(members).orderBy(name).all();
+    const here = ne(members.status, 'removed');
+    return this.#db
+      .select({ id, userId, name, role })
+      .from(members)
+      .where(here)
+      .orderBy(name)
+      .all();
   }
 
   /**

@@ -435,6 +435,31 @@ it('changes nobody who has not said their name yet: nothing is written, and the 
   expect([row, photos]).toEqual([{ role: 'member', status: 'active' }, 1]);
 });
 
+it('lets no invitation in a paused member, and lists a removed one in no roster', async () => {
+  const chapter = newChapter();
+  const [asta, anton, alma] = [
+    leading('Asta Example'),
+    member('Anton Example'),
+    member('Alma Example'),
+  ];
+  await chapter.loadDemo([asta, anton, alma], now);
+  await chapter.changeMember(asta.userId, anton.id, { status: 'paused' }, now);
+  await chapter.changeMember(asta.userId, alma.id, { status: 'removed' }, now);
+
+  // An invitation in an address the directory had not tied to him, opened by him: no way back in.
+  const email = 'anton.other@nucleate.test';
+  const sent = await chapter.invite(asta.userId, [{ email, role: 'lead', userId: undefined }], now);
+  const invitationId = sent && 'invited' in sent ? (sent.invited[0]?.id ?? null) : null;
+  expect(await chapter.join({ userId: anton.userId, email, invitationId }, now)).toBe(false);
+  expect(await chapter.memberOf(anton.userId)).toBeUndefined();
+  expect(await chapter.invitationsFor(asta.userId)).toMatchObject([{ email }]);
+
+  expect((await chapter.listMembers()).map(({ name }) => name)).toEqual([
+    'Anton Example',
+    'Asta Example',
+  ]);
+});
+
 it('keeps a demo chapter a demo chapter whoever a lead removes: its people’s rows stay', async () => {
   const chapter = newChapter();
   const people = [leading('Asta Example'), member('Alma Example'), member('Anton Example')];

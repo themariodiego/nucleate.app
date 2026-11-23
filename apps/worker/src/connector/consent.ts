@@ -126,6 +126,10 @@ export const consent = new Hono<InChapter>()
     if (!decision.success) return c.body(null, 400);
     const { handle, allow } = decision.data;
     if (!(await shownTo(c, handle).isAnswering())) return c.body(null, 400);
+    // The chapter's store has the last word on who is a member there: a member a lead paused or
+    // removed a moment ago approves nothing, whatever the directory still says.
+    const member = await chapterStore(c.env, c.var.chapter.id).memberOf(c.var.userId);
+    if (!member) return c.notFound();
     const oauth = connectorHelpers(c.env, new URL(c.req.url).origin);
     if (!allow) {
       const refused = await oauth.denyConsent(c.req.raw, handle).catch(unusable);

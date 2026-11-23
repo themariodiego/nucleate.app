@@ -1,7 +1,8 @@
 import { consentSchema, whoAmISchema } from '@nucleate/shared';
-import { createExecutionContext } from 'cloudflare:test';
+import { createExecutionContext, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { chapterStore } from '../chapter/chapter-store';
 import { demoChapters } from '../demo/demo-data';
 import worker from '../index';
 
@@ -691,6 +692,22 @@ it('takes a member’s answer from a page of the app only, in the browser that o
 
   expect((await answer('alpha', cookies, handle)).status).toBe(200);
   expect((await answer('alpha', cookies, handle)).status).toBe(400);
+});
+
+it('approves nothing for a member whom the chapter’s store no longer has, whatever the directory says', async () => {
+  const client = await clientAsking();
+  const session = await signIn('alpha.member2');
+  const { shown, cookies } = await consentScreen(session, 'alpha', client.request);
+  if (!shown || !('handle' in shown)) throw new Error('No consent screen was opened.');
+  // Paused in the store only, as when the directory's step has not been taken yet.
+  await runInDurableObject(chapterStore(env, 'demo-alpha'), (_, state) => {
+    state.storage.sql.exec(
+      "UPDATE members SET status = 'paused' WHERE user_id = ?",
+      'demo-alpha.member2',
+    );
+  });
+  expect((await answer('alpha', cookies, shown.handle)).status).toBe(404);
+  expect((await records()).filter(({ key }) => String(key).startsWith('grant:'))).toEqual([]);
 });
 
 it('takes an answer only from the member the screen was opened for', async () => {
