@@ -547,3 +547,37 @@ test('A create whose answer is lost says so, and the list shows what the server 
   await expect(page.getByText('Not created. Try again.')).toHaveCount(0);
   await expect(teamRow(page, 'Outreach')).toBeVisible();
 });
+
+test('Two answers that come back out of order: the newer is kept', async ({ page }) => {
+  const gamma = await gammaWith(page, { carl: 'member', ida: 'member' });
+  const outreach = await gamma.team('Outreach', 'Brings new members to the chapter’s events.');
+  for (const who of ['carl', 'ida']) {
+    await gamma.signInAs(who);
+    const asked = await page.request.post(`/api/c/${gamma.slug}/teams/${outreach}/requests`, {
+      headers: ownPage(),
+    });
+    expect(asked.status()).toBe(200);
+  }
+  await gamma.signInAs('lead');
+  const { people } = await gamma.teams();
+  const carl = people.find(({ name }) => name === 'Carl Example')?.id ?? '';
+  // Carl's accept is made first and answered last, after Ida's.
+  let idaAnswered = () => undefined as void;
+  const afterIda = new Promise<void>((resolve) => {
+    idaAnswered = resolve;
+  });
+  await page.route(`**/teams/${outreach}/requests/*`, async (route) => {
+    const response = await route.fetch();
+    if (route.request().url().endsWith(carl)) await afterIda;
+    await route.fulfill({ response });
+    if (!route.request().url().endsWith(carl)) idaAnswered();
+  });
+  await page.goto(`/${gamma.slug}/teams/${outreach}`);
+  await page.getByRole('button', { name: 'Accept Carl Example' }).click();
+  await page.getByRole('button', { name: 'Accept Ida Example' }).click();
+  await expect(members(page).getByRole('listitem')).toHaveCount(2);
+  // Carl's answer, older, came last: it would bring Ida back among those asking.
+  await page.waitForResponse((response) => response.url().endsWith(carl));
+  await expect(asking(page)).toHaveCount(0);
+  await expect(members(page).getByRole('listitem')).toHaveCount(2);
+});

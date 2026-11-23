@@ -27,13 +27,27 @@ export function useTeams(chapter: string) {
   const [answered, setAnswered] = useState<Teams>();
   const [underWay, setUnderWay] = useState<{ id: number; shown: Shown }[]>([]);
   const changes = useRef(0);
+  // Every question is numbered as it is sent. An answer is kept only if no question sent after it
+  // has been answered already: an older answer that comes back last never replaces a newer one.
+  const [sent, kept] = [useRef(0), useRef(0)];
   const showToast = useToast();
   const base = answered ?? (loaded.state === 'ready' ? loaded.data : undefined);
   const teams = base && underWay.reduce((now, { shown }) => shown(now), base);
 
+  const numbered = useCallback(<Answer extends Teams | TeamRefused>(question: Promise<Answer>) => {
+    sent.current += 1;
+    const number = sent.current;
+    return question.then((answer) => {
+      if (!('refused' in answer) && number > kept.current) {
+        kept.current = number;
+        setAnswered(answer);
+      }
+      return answer;
+    });
+  }, []);
   const reload = useCallback(() => {
-    api.teams(chapter).then(setAnswered, () => undefined);
-  }, [chapter]);
+    numbered(api.teams(chapter)).catch(() => undefined);
+  }, [chapter, numbered]);
   useEffect(() => {
     const back = () => {
       if (document.visibilityState === 'visible') reload();
@@ -55,7 +69,7 @@ export function useTeams(chapter: string) {
       showToast({ message });
       reload();
     };
-    asked
+    numbered(asked)
       .then(
         (answer) => {
           if ('refused' in answer) {
@@ -63,7 +77,6 @@ export function useTeams(chapter: string) {
             failed(answer.refused === 'answered' ? words.answered : words.changedMeanwhile);
             return;
           }
-          setAnswered(answer);
           showToast({ message: done });
         },
         () => {
@@ -74,5 +87,5 @@ export function useTeams(chapter: string) {
         setUnderWay((now) => now.filter((one) => one.id !== id));
       });
   };
-  return { loaded, teams, change, keep: setAnswered, reload };
+  return { loaded, teams, change, numbered, reload };
 }

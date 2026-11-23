@@ -1,4 +1,12 @@
-import { can, newTeamSchema, teamLimits, type Team, type Teams } from '@nucleate/shared';
+import {
+  can,
+  newTeamSchema,
+  teamLimits,
+  type NewTeam as NewTeamAsked,
+  type Team,
+  type TeamRefused,
+  type Teams,
+} from '@nucleate/shared';
 import { Link } from '@tanstack/react-router';
 import { useRef, useState, type SubmitEvent } from 'react';
 import { api, wasAnswered } from '../api';
@@ -27,12 +35,11 @@ export const teamLink =
  * and a create whose answer was lost may have been made, which the list then shows.
  */
 function NewTeam({
-  chapter,
-  onCreated,
+  create: ask,
   onUnsure,
 }: {
-  chapter: string;
-  onCreated: (teams: Teams) => void;
+  /** Asks the server to start the team; its answer is kept by whoever hands this. */
+  create: (team: NewTeamAsked) => Promise<Teams | TeamRefused>;
   onUnsure: () => void;
 }) {
   const [typed, setTyped] = useState({ name: '', purpose: '' });
@@ -56,8 +63,7 @@ function NewTeam({
       return;
     }
     setSending(true);
-    api
-      .startTeam(chapter, newTeamSchema.parse(typed))
+    ask(newTeamSchema.parse(typed))
       .then(
         (answer) => {
           if ('refused' in answer) {
@@ -66,7 +72,6 @@ function NewTeam({
             onUnsure();
             return;
           }
-          onCreated(answer);
           setTyped({ name: '', purpose: '' });
           fields.name.current?.focus();
           showToast({ message: words.created });
@@ -179,7 +184,7 @@ const listWaiting = (
  */
 export function TeamsScreen() {
   const { chapter, member } = useMe();
-  const { loaded, teams, keep, reload } = useTeams(chapter.slug);
+  const { loaded, teams, numbered, reload } = useTeams(chapter.slug);
   const title = useTitleTakesKeyboard();
   return (
     <>
@@ -191,7 +196,10 @@ export function TeamsScreen() {
           <p className="text-body-sm text-ink-soft">{words.whatFor(chapter.name)}</p>
         </div>
         {can(member, 'manage-teams') && (
-          <NewTeam chapter={chapter.slug} onCreated={keep} onUnsure={reload} />
+          <NewTeam
+            create={(team) => numbered(api.startTeam(chapter.slug, team))}
+            onUnsure={reload}
+          />
         )}
       </Card>
       <Card aria-busy={loaded.state === 'loading' || undefined}>
