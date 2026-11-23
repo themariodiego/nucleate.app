@@ -8,7 +8,7 @@ import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { EmptyState } from '../ui/empty-state';
 import { keyboardToNeighbourOf, oncePerGesture } from '../ui/keyboard';
-import { AddMember, PeopleCard, PersonRow, Standing } from './team-parts';
+import { ChooseMember, PeopleCard, PersonRow, Standing } from './team-parts';
 import { NotLoaded } from './teams-screen';
 import { onTeam, useTeams } from './use-teams';
 
@@ -130,11 +130,30 @@ export function TeamScreen({ id }: { id: string }) {
         </div>
       </Card>
       <PeopleCard title={words.members} heading={membersHeading}>
-        {lead && (
-          <AddMember
-            others={others}
-            onAdd={(one) => {
+        {lead && others.length > 0 && (
+          <ChooseMember
+            label={words.toAdd}
+            choices={others}
+            action={words.add}
+            onChoose={(one) => {
               change(edit(withIt(one)), api.addToTeam(slug, team.id, one), words.added);
+            }}
+          />
+        )}
+        {lead && others.length === 0 && (
+          <p className="text-body-sm text-ink-soft">{words.everybodyOnIt(chapter.name)}</p>
+        )}
+        {lead && shown.length > 0 && (
+          <ChooseMember
+            key={coordinator ?? ''}
+            label={words.teamCoordinator}
+            choices={shown}
+            chosenFirst={coordinator ?? ''}
+            action={words.nameCoordinator}
+            onChoose={(one) => {
+              const named = edit((now) => ({ ...now, coordinator: one }));
+              const asked = api.nameTeamCoordinator(slug, team.id, one);
+              change(named, asked, words.coordinatorNamed);
             }}
           />
         )}
@@ -146,22 +165,8 @@ export function TeamScreen({ id }: { id: string }) {
                 key={one.id}
                 person={one}
                 note={one.id === coordinator ? words.teamCoordinator : undefined}
+                beside
               >
-                {lead && one.id !== coordinator && (
-                  <Button
-                    variant="quiet"
-                    dense
-                    aria-label={words.makeCoordinatorNamed(one.name)}
-                    {...oncePerGesture(() => {
-                      membersHeading.current?.focus();
-                      const named = edit((now) => ({ ...now, coordinator: one.id }));
-                      const asked = api.nameTeamCoordinator(slug, team.id, one.id);
-                      change(named, asked, words.coordinatorNamed);
-                    })}
-                  >
-                    {words.makeCoordinator}
-                  </Button>
-                )}
                 {lead && (
                   <Button
                     variant="quiet"

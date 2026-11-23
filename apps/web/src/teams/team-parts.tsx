@@ -11,28 +11,34 @@ import { Select } from '../ui/select';
 
 const words = text.teams;
 
-/** A member in a list of a team: their photo, their name, what they are on it, and what can be done. */
+/**
+ * A member in a list of a team: their photo, their name, what they are on it, and what can be
+ * done. One action stands `beside` the name, at the row's end, so that a row is one line whatever
+ * the width; two stand on one line under it. Every row of a list is drawn alike.
+ */
 export function PersonRow({
   person,
   note,
+  beside = false,
   children,
 }: {
   person: TeamPerson;
   note?: string | undefined;
+  beside?: boolean;
   children?: ReactNode;
 }) {
   const { chapter } = useMe();
+  const shape = beside ? 'flex items-center gap-12' : 'grid grid-cols-1 gap-8';
   return (
-    // What can be done stands under the name, on every row alike, whatever room the name leaves.
-    <li className="grid grid-cols-1 gap-8 py-12 first:pt-0 last:pb-0">
-      <div className="flex min-w-0 items-center gap-12">
+    <li className={`${shape} py-12 first:pt-0 last:pb-0`}>
+      <div className="flex min-w-0 flex-1 items-center gap-12">
         <Avatar size="small" name={person.name} src={photoAt(chapter.slug, person.photo)} alt="" />
         <div className="grid min-w-0 grid-cols-1">
           <span className="wrap-anywhere">{person.name}</span>
           {note && <span className="text-body-sm text-ink-soft">{note}</span>}
         </div>
       </div>
-      {children && <div className="flex flex-wrap gap-8">{children}</div>}
+      {children && <div className="flex shrink-0 flex-wrap gap-8">{children}</div>}
     </li>
   );
 }
@@ -94,38 +100,44 @@ export function Standing({
   );
 }
 
-/** Adds a member of the chapter who is not on the team, for a lead: one at a time, from a list. */
-export function AddMember({
-  others,
-  onAdd,
+/**
+ * Chooses one member and does something with them, for a lead: adding somebody who is not on the
+ * team, or naming the team coordinator among its members. The select and its button stand in a
+ * row from 480 pixels; on a phone the select takes the card's width, so that the longest name can
+ * be read in it, with the button under it. A press with nothing new chosen goes to the select.
+ */
+export function ChooseMember({
+  label,
+  choices,
+  chosenFirst = '',
+  action,
+  onChoose,
 }: {
-  others: TeamPerson[];
-  onAdd: (id: string) => void;
+  label: string;
+  choices: TeamPerson[];
+  /** Who is chosen when it is drawn: nobody, or the team coordinator who is named already. */
+  chosenFirst?: string;
+  action: string;
+  onChoose: (id: string) => void;
 }) {
-  const { chapter } = useMe();
-  const [chosen, setChosen] = useState('');
+  const [chosen, setChosen] = useState(chosenFirst);
   const select = useRef<HTMLSelectElement>(null);
   const id = useId();
-  if (others.length === 0) {
-    return <p className="text-body-sm text-ink-soft">{words.everybodyOnIt(chapter.name)}</p>;
-  }
   const options = {
     '': words.chooseMember,
-    ...Object.fromEntries(others.map(({ id, name }) => [id, name])),
+    ...Object.fromEntries(choices.map(({ id: one, name }) => [one, name])),
   };
   return (
-    // On a phone the select takes the card's whole width, so that the longest name can be read in
-    // it, with the button under it; from 480 pixels the two stand in one row.
     <div className="grid grid-cols-1 gap-8">
       <label htmlFor={id} className="text-body-sm">
-        {words.toAdd}
+        {label}
       </label>
       <div className="grid grid-cols-1 justify-items-start gap-8 sm:flex">
         <div className="grid w-full min-w-0 sm:flex-1">
           <Select
             id={id}
             ref={select}
-            label={words.toAdd}
+            label={label}
             options={options}
             value={chosen}
             onChange={(event) => {
@@ -137,15 +149,15 @@ export function AddMember({
           variant="secondary"
           dense
           onClick={() => {
-            if (!chosen) {
+            if (!chosen || chosen === chosenFirst) {
               select.current?.focus();
               return;
             }
-            onAdd(chosen);
-            setChosen('');
+            onChoose(chosen);
+            if (!chosenFirst) setChosen('');
           }}
         >
-          {words.add}
+          {action}
         </Button>
       </div>
     </div>

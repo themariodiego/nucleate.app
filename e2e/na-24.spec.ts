@@ -181,7 +181,10 @@ test('AC1: as a lead, I create a team with a name and a purpose, and add members
     await expect(choose.getByRole('option', { name: 'Nora Example' })).toHaveCount(0);
   });
   await test.step('She makes Nora the team coordinator', async () => {
-    await page.getByRole('button', { name: 'Make team coordinator: Nora Example' }).click();
+    await page
+      .getByLabel('Team coordinator', { exact: true })
+      .selectOption({ label: 'Nora Example' });
+    await page.getByRole('button', { name: 'Name team coordinator' }).click();
     const nora = memberRow(page, 'Nora Example');
     await expect(closeUp(nora)).toContainText('Team coordinator');
     await expect(members(page).getByRole('listitem').first()).toContainText('Nora Example');
@@ -497,7 +500,7 @@ test('A lead’s member select on a phone: labelled, as wide as the list, and Ad
   }
 });
 
-test('Remove by keyboard hands the keyboard to the same button of the next row, beside the team coordinator’s too', async ({
+test('Remove by keyboard hands the keyboard to the same button of the next row, and to the heading after the last', async ({
   page,
 }) => {
   const gamma = await gammaWith(page, { nora: 'member', carl: 'member', ida: 'member' });
@@ -510,19 +513,63 @@ test('Remove by keyboard hands the keyboard to the same button of the next row, 
   await page.goto(`/${gamma.slug}/teams/${outreach}`);
   const remove = (name: string) =>
     page.getByRole('button', { name: `Remove ${name} Example from the team` });
-  // The team coordinator's row, first, has Remove alone: its Remove leads to Carl's Remove, not
-  // to his first button.
+  // The team coordinator's row, first: its Remove leads to Carl's.
   await remove('Nora').focus();
   await page.keyboard.press('Enter');
   await expect(memberRow(page, 'Nora Example')).toHaveCount(0);
   await expect(remove('Carl')).toBeFocused();
   // Carl is the team coordinator now, above Ida: the last row's Remove leads to his.
-  await page.getByRole('button', { name: 'Make team coordinator: Carl Example' }).click();
+  await page
+    .getByLabel('Team coordinator', { exact: true })
+    .selectOption({ label: 'Carl Example' });
+  await page.getByRole('button', { name: 'Name team coordinator' }).click();
   await expect(memberRow(page, 'Carl Example')).toContainText('Team coordinator');
   await remove('Ida').focus();
   await page.keyboard.press('Enter');
   await expect(memberRow(page, 'Ida Example')).toHaveCount(0);
   await expect(remove('Carl')).toBeFocused();
+  // The last row: the keyboard goes to the list's heading.
+  await page.keyboard.press('Enter');
+  await expect(members(page)).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 2, name: 'Members' })).toBeFocused();
+});
+
+test('A lead’s rows on a phone: one line each, Remove beside the name; Accept and Decline on one line', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page, { nora: 'member', carl: 'member', ida: 'member' });
+  const outreach = await gamma.team(
+    'Outreach',
+    'Brings new members to the chapter’s events.',
+    ['nora', 'carl'],
+    'nora',
+  );
+  await gamma.signInAs('ida');
+  const asked = await page.request.post(`/api/c/${gamma.slug}/teams/${outreach}/requests`, {
+    headers: ownPage(),
+  });
+  expect(asked.status()).toBe(200);
+  await gamma.signInAs('lead');
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(`/${gamma.slug}/teams/${outreach}`);
+    await expect(members(page).getByRole('listitem')).toHaveCount(2);
+    for (const row of await members(page).getByRole('listitem').all()) {
+      const [name, remove] = [
+        await row.locator('span').filter({ hasText: 'Example' }).first().boundingBox(),
+        await row.getByRole('button', { name: /^Remove/ }).boundingBox(),
+      ];
+      // On the name's line, at its end.
+      expect(remove?.y ?? 0, `${width}`).toBeLessThan((name?.y ?? 0) + (name?.height ?? 0));
+      expect(remove?.x ?? 0, `${width}`).toBeGreaterThan((name?.x ?? 0) + (name?.width ?? 0));
+    }
+    const ida = askingRow(page, 'Ida Example');
+    const [accept, decline] = [
+      await ida.getByRole('button', { name: /^Accept/ }).boundingBox(),
+      await ida.getByRole('button', { name: /^Decline/ }).boundingBox(),
+    ];
+    expect(accept?.y, `${width}`).toBe(decline?.y);
+  }
 });
 
 test('A create whose answer is lost says so, and the list shows what the server made', async ({
