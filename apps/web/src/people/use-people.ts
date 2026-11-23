@@ -47,16 +47,23 @@ export function usePeople(chapter: string) {
     [],
   );
   const showToast = useToast();
-  // Every question, a list or a change, is numbered as it is sent, and an answer is kept only if no
-  // question sent after it has been answered already: an older answer never replaces a newer one.
-  const [sent, kept, changes] = [useRef(0), useRef(0), useRef(0)];
+  // Every question, a list or a change, is numbered as it is sent. A list is kept only if nothing
+  // sent after it has been kept already, a list or a change: it would take a newer change back. A
+  // change is kept unless a list sent after it has been kept, which holds it already; another
+  // change's answer never drops it, since each changes one member.
+  const [sent, listKept, changeKept, changes] = [useRef(0), useRef(0), useRef(0), useRef(0)];
   const send = () => {
     sent.current += 1;
     return sent.current;
   };
-  const isNewest = (number: number) => {
-    if (number <= kept.current) return false;
-    kept.current = number;
+  const isNewestList = (number: number) => {
+    if (number <= listKept.current || number <= changeKept.current) return false;
+    listKept.current = number;
+    return true;
+  };
+  const isNewerThanTheList = (number: number) => {
+    if (number <= listKept.current) return false;
+    changeKept.current = Math.max(changeKept.current, number);
     return true;
   };
   const base = answered ?? (loaded.state === 'ready' ? loaded.data : undefined);
@@ -68,7 +75,7 @@ export function usePeople(chapter: string) {
     const number = send();
     question().then(
       (answer) => {
-        if (isNewest(number)) setAnswered(answer);
+        if (isNewestList(number)) setAnswered(answer);
       },
       () => undefined,
     );
@@ -88,13 +95,18 @@ export function usePeople(chapter: string) {
           return false;
         }
         // The member as the server answered: the change no longer needs to be shown over it.
-        const now = latest.current;
         const kept = (list: Person[]) =>
           answer.status === 'removed'
             ? list.filter((one) => one.id !== answer.id)
             : list.map((one) => (one.id === answer.id ? answer : one));
-        // A list asked for after this change and answered already holds it.
-        if (now && isNewest(number)) setAnswered({ ...now, people: kept(now.people) });
+        // A list asked for after this change and answered already holds it. Two answers in one
+        // moment each change the list as the other left it.
+        if (isNewerThanTheList(number)) {
+          setAnswered((before) => {
+            const now = before ?? latest.current;
+            return now && { ...now, people: kept(now.people) };
+          });
+        }
         showToast({ message: done });
         return true;
       },

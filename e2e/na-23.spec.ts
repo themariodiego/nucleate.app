@@ -719,3 +719,31 @@ test('A list asked for before a change and answered after it does not take the c
   }
   await expect(rowOf(page, 'Søren')).toContainText('Paused', { timeout: 0 });
 });
+
+test('Two changes answered in the other order are both kept', async ({ page, playwright }) => {
+  const chapter = await gamma(page, browserFor(playwright));
+  await page.goto(`/${chapter.slug}/people`);
+  await expect(list(page).getByRole('listitem')).toHaveCount(4);
+  // Åse's new role is made at once and answered only after Søren's pause has been.
+  const opened: (() => void)[] = [];
+  const gate = new Promise<void>((open) => opened.push(open));
+  let first = true;
+  await page.route('**/api/c/*/people/*', async (route) => {
+    if (!first) return route.continue();
+    first = false;
+    const made = await route.fetch();
+    await gate;
+    await route.fulfill({ response: made });
+  });
+  await change(page, 'Åse Example');
+  await sheet(page).getByRole('button', { name: 'Make coordinator' }).click();
+  await sheet(page).getByRole('button', { name: 'Make coordinator' }).click();
+  await change(page, 'Søren Sample');
+  await sheet(page).getByRole('button', { name: 'Pause membership' }).click();
+  await sheet(page).getByRole('button', { name: 'Pause', exact: true }).click();
+  await expect(page.getByText('Membership paused.')).toBeVisible();
+  for (const open of opened) open();
+  await expect(page.getByText('Role changed.')).toBeVisible();
+  await expect(rowOf(page, 'Åse')).toContainText('Coordinator');
+  await expect(rowOf(page, 'Søren')).toContainText('Paused');
+});
