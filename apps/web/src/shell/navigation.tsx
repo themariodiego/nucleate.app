@@ -99,6 +99,8 @@ function MoreButton({ icon, inside }: { icon: ReactNode; inside: readonly string
 // the leads' pages to come stand here too (question Q13).
 const behindMore = ['profile', 'invitations', 'people'];
 
+// The rail and the bar lie in a layer above the page they stand beside, which scrolls under them.
+
 /**
  * The rail, on a computer: the symbol at the top, the seven places, and the member's photo at the
  * foot, which opens the sheet.
@@ -106,7 +108,7 @@ const behindMore = ['profile', 'invitations', 'people'];
 export function Rail({ me }: { me: Me | undefined }) {
   const chapter = useChapter();
   return (
-    <aside className="fixed inset-y-0 left-0 hidden w-96 flex-col items-center overflow-y-auto border-r border-line bg-surface pl-safe sm:flex">
+    <aside className="fixed inset-y-0 left-0 z-10 hidden w-96 flex-col items-center overflow-y-auto border-r border-line bg-surface pl-safe sm:flex">
       <Symbol />
       <nav aria-label={text.shell.places} className="grid w-full gap-4 px-8">
         {places.map((place) => (
@@ -141,7 +143,7 @@ export function Bar() {
     <nav
       data-bar
       aria-label={text.shell.places}
-      className="fixed inset-x-0 bottom-0 grid grid-cols-5 border-t border-line bg-surface px-8 pb-safe sm:hidden"
+      className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-line bg-surface px-8 pb-safe sm:hidden"
     >
       {[home, board, focus, rank].map((place) => (
         <PlaceLink key={place} chapter={chapter} place={place} />
