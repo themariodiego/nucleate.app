@@ -379,7 +379,8 @@ export class ChapterStore extends DurableObject<Env> {
    * leads who demote each other at the same moment the second finds that they no longer may. A
    * change that would leave the chapter without an active lead is refused, and a member who was
    * removed, or never was, is `gone`. Removing keeps the row and the name, and forgets the rest of
-   * the profile and the photo. Removing somebody removed already changes nothing and answers as the
+   * the profile, the photo, every team they are on, their requests to join one, and any team they
+   * coordinate. Removing somebody removed already changes nothing and answers as the
    * first time did, so that the directory's part, which may have failed then, can be done again.
    * Answers whose membership changed, for the directory's part.
    */
@@ -400,7 +401,14 @@ export class ChapterStore extends DurableObject<Env> {
       if (leavesNoLead(everybody, member, change)) return { refused: 'lastLead' };
       tx.update(members).set(changed(change, now)).where(eq(members.id, memberId)).run();
       if ('status' in change && change.status === 'removed') {
-        tx.delete(photos).where(eq(photos.memberId, memberId)).run();
+        // Off every team, with their requests, and coordinating none: in the same transaction.
+        for (const table of [photos, teamMembers, joinRequests]) {
+          tx.delete(table).where(eq(table.memberId, memberId)).run();
+        }
+        tx.update(teams)
+          .set({ coordinatorId: null })
+          .where(eq(teams.coordinatorId, memberId))
+          .run();
       }
       const [person] = this.#seen(eq(members.id, memberId));
       if (!person) throw new Error('A member who was just changed is not there.');

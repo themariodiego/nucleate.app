@@ -1,6 +1,8 @@
-import { peopleSchema, personSchema, sessionSchema } from '@nucleate/shared';
+import { peopleSchema, personSchema, sessionSchema, teamsSchema } from '@nucleate/shared';
 import { env } from 'cloudflare:workers';
+import { runInDurableObject } from 'cloudflare:test';
 import { beforeEach, expect, it } from 'vitest';
+import { chapterStore } from '../chapter/chapter-store';
 import worker from '../index';
 
 const origin = 'https://nucleate.test';
@@ -245,6 +247,75 @@ it('counts only a lead who can open the chapter: beside a paused lead, the activ
     expect((await asta.change(self, change)).status, JSON.stringify(change)).toBe(409);
   }
   expect(await namesIn(await asta.people())).toContainEqual(['Asta Example', 'lead', 'active']);
+});
+
+/** Alpha's teams as a member sees them: each team's members and coordinator, and who asks to join. */
+async function teamsSeenBy(person: { headers: Record<string, string> }) {
+  const answer = await ask('/api/c/alpha/teams', { headers: person.headers });
+  return teamsSchema.parse(await answer.json());
+}
+
+it('takes a removed member off every team, ends their requests, and a team they coordinated has no coordinator', async () => {
+  const [asta, agnes] = [await signedIn('alpha.lead'), await signedIn('alpha.member3')];
+  // Agnes coordinates Partnerships, and asks to join Events.
+  expect(
+    (
+      await ask('/api/c/alpha/teams/demo-alpha-team-1/requests', {
+        method: 'POST',
+        headers: agnes.headers,
+      })
+    ).status,
+  ).toBe(200);
+
+  expect((await asta.change(idOf('alpha.member3'), { status: 'removed' })).status).toBe(200);
+
+  // The rows themselves: the teams' own reading already leaves a removed member out.
+  const rows = await runInDurableObject(chapterStore(env, 'demo-alpha'), (_, state) => {
+    const of = (table: string) =>
+      state.storage.sql
+        .exec(`SELECT count(*) AS n FROM ${table} WHERE member_id = ?`, idOf('alpha.member3'))
+        .one().n;
+    const coordinating = state.storage.sql
+      .exec('SELECT count(*) AS n FROM teams WHERE coordinator_id = ?', idOf('alpha.member3'))
+      .one().n;
+    return [of('team_members'), of('join_requests'), coordinating];
+  });
+  expect(rows).toEqual([0, 0, 0]);
+  const partnerships = (await teamsSeenBy(asta)).teams.find(({ name }) => name === 'Partnerships');
+  expect(partnerships).toMatchObject({ coordinator: null });
+});
+
+it('shows a paused member, and a paused team coordinator, on no team until a lead resumes them', async () => {
+  const [asta, alma] = [await signedIn('alpha.lead'), await signedIn('alpha.member1')];
+  const events = async () => {
+    const { teams, people } = await teamsSeenBy(alma);
+    const team = teams.find(({ name }) => name === 'Events');
+    return {
+      members: team?.members,
+      coordinator: team?.coordinator,
+      people: people.map(({ id }) => id),
+    };
+  };
+  const [anton, aksel] = [idOf('alpha.member2'), idOf('alpha.coordinator')];
+  expect(await events()).toMatchObject({
+    members: [aksel, anton, idOf('alpha.lead')],
+    coordinator: aksel,
+  });
+
+  for (const paused of [anton, aksel]) {
+    expect((await asta.change(paused, { status: 'paused' })).status).toBe(200);
+  }
+  const whilePaused = await events();
+  expect(whilePaused).toMatchObject({ members: [idOf('alpha.lead')], coordinator: null });
+  expect(whilePaused.people).not.toContain(anton);
+
+  for (const resumed of [anton, aksel]) {
+    expect((await asta.change(resumed, { status: 'active' })).status).toBe(200);
+  }
+  expect(await events()).toMatchObject({
+    members: [aksel, anton, idOf('alpha.lead')],
+    coordinator: aksel,
+  });
 });
 
 it('takes a change from a page of the app only', async () => {
