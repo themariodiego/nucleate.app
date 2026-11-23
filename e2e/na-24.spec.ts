@@ -665,3 +665,48 @@ test('A team that could not be loaded has a title, and Try again loads it', asyn
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(title(page, 'Events')).toBeVisible();
 });
+
+test('A change somebody else made first: The team changed, and Answered already', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page, { nora: 'member', carl: 'member', ida: 'member' });
+  const outreach = await gamma.team(
+    'Outreach',
+    'Brings new members to the chapter’s events.',
+    ['nora', 'ida'],
+    'nora',
+  );
+  const at = `/api/c/${gamma.slug}/teams/${outreach}`;
+  const { people } = await gamma.teams();
+  const idOf = (name: string) => people.find((person) => person.name === name)?.id ?? '';
+  /** Somebody else does something on their own device, while the lead's page stands. */
+  const meanwhile = async (who: string, method: string, path: string, data?: unknown) => {
+    await gamma.signInAs(who);
+    const done = await page.request.fetch(at + path, { method, headers: ownPage(), data });
+    expect(done.status(), `${who} ${method} ${path}`).toBe(200);
+    await gamma.signInAs('lead');
+  };
+  await page.clock.install();
+
+  await page.goto(`/${gamma.slug}/teams/${outreach}`);
+  await expect(memberRow(page, 'Ida Example')).toBeVisible();
+  await meanwhile('ida', 'DELETE', `/members/${idOf('Ida Example')}`);
+  await page.getByLabel('Team coordinator', { exact: true }).selectOption({ label: 'Ida Example' });
+  await page.getByRole('button', { name: 'Name team coordinator' }).click();
+  await page.clock.pauseAt(Date.now() + 1_000);
+  await expect(
+    closeUp(page.getByRole('status').getByText('The team changed. See it now.')),
+  ).toBeVisible();
+  await expect(memberRow(page, 'Ida Example')).toHaveCount(0);
+  await expect(memberRow(page, 'Nora Example')).toContainText('Team coordinator');
+  await page.clock.resume();
+
+  await meanwhile('carl', 'POST', '/requests');
+  await page.reload();
+  await expect(askingRow(page, 'Carl Example')).toBeVisible();
+  await meanwhile('nora', 'POST', `/requests/${idOf('Carl Example')}`, { accept: true });
+  await page.getByRole('button', { name: 'Decline Carl Example' }).click();
+  await page.clock.pauseAt(Date.now() + 1_000);
+  await expect(closeUp(page.getByRole('status').getByText('Answered already.'))).toBeVisible();
+  await expect(closeUp(memberRow(page, 'Carl Example'))).toBeVisible();
+});
