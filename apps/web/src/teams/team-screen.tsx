@@ -47,7 +47,6 @@ export function TeamScreen({ id }: { id: string }) {
     useRef<HTMLHeadingElement>(null),
     useRef<HTMLHeadingElement>(null),
   ];
-  const standing = useRef<HTMLDivElement>(null);
   const team = teams?.teams.find((one) => one.id === id);
   if (!teams) {
     if (loaded.state === 'loading') return teamWaiting;
@@ -92,7 +91,6 @@ export function TeamScreen({ id }: { id: string }) {
     if (!keyboardToNeighbourOf(pressed)) heading.current?.focus();
   };
   const ask = () => {
-    standing.current?.focus();
     change(
       edit((now) => ({ ...now, request: 'asked' })),
       api.askToJoin(slug, team.id),
@@ -100,7 +98,6 @@ export function TeamScreen({ id }: { id: string }) {
     );
   };
   const leave = () => {
-    standing.current?.focus();
     change(edit(without(member.id)), api.removeFromTeam(slug, team.id, member.id), words.left);
   };
   const answer = (one: string, accept: boolean) => (pressed: HTMLElement) => {
@@ -124,10 +121,7 @@ export function TeamScreen({ id }: { id: string }) {
           </h1>
           <p className="text-body wrap-anywhere">{team.purpose}</p>
         </div>
-        {/* Where the keyboard goes when its button gives way to what the member asked for. */}
-        <div ref={standing} tabIndex={-1}>
-          <Standing team={team} onAsk={ask} onLeave={leave} />
-        </div>
+        <Standing team={team} onAsk={ask} onLeave={leave} />
       </Card>
       {/* While somebody asks to join, who may answer sees them first. */}
       {asking.length > 0 && (

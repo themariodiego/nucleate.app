@@ -1,5 +1,5 @@
 import { can, type Team, type TeamPerson } from '@nucleate/shared';
-import { useId, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { photoAt } from '../api';
 import { useMe } from '../shell/chapter';
 import { text } from '../text';
@@ -64,7 +64,11 @@ export function PeopleCard({
   );
 }
 
-/** Where the member stands with the team, said as it changes, and the one thing they can do about it. */
+/**
+ * Where the member stands with the team, said as it changes, and the one thing they can do about
+ * it. After a press the keyboard goes to what takes the button's place: Ask to join after Leave
+ * team, or, where no button does, the sentence that answers the press.
+ */
 export function Standing({
   team,
   onAsk,
@@ -75,24 +79,50 @@ export function Standing({
   onLeave: () => void;
 }) {
   const { member } = useMe();
+  const [pressed, setPressed] = useState<'ask' | 'leave'>();
+  const [askButton, sentence] = [
+    useRef<HTMLButtonElement>(null),
+    useRef<HTMLParagraphElement>(null),
+  ];
   const onIt = team.members.includes(member.id);
   // A lead adds people, themselves among them: asking is for everybody else.
   const lead = can(member, 'manage-teams');
   const mayAsk = !onIt && team.request !== 'asked' && !lead;
   const notOnIt = lead ? words.leadNotOnIt : null;
   const said = onIt ? words.onIt : team.request ? words[team.request] : notOnIt;
+  useEffect(() => {
+    if (pressed) (askButton.current ?? sentence.current)?.focus();
+  }, [pressed, mayAsk, said]);
   return (
     <div className="grid grid-cols-1 justify-items-start gap-16">
       <p
+        ref={sentence}
+        tabIndex={-1}
         role="status"
         aria-label={words.standing}
         className="text-body-sm text-ink-soft empty:hidden"
       >
         {said}
       </p>
-      {mayAsk && <Button {...oncePerGesture(onAsk)}>{words.ask}</Button>}
+      {mayAsk && (
+        <Button
+          ref={askButton}
+          {...oncePerGesture(() => {
+            setPressed('ask');
+            onAsk();
+          })}
+        >
+          {words.ask}
+        </Button>
+      )}
       {onIt && (
-        <Button variant="secondary" {...oncePerGesture(onLeave)}>
+        <Button
+          variant="secondary"
+          {...oncePerGesture(() => {
+            setPressed('leave');
+            onLeave();
+          })}
+        >
           {words.leave}
         </Button>
       )}

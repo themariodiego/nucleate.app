@@ -631,3 +631,21 @@ test('Two answers that come back out of order: the newer is kept', async ({ page
   await expect(asking(page)).toHaveCount(0);
   await expect(members(page).getByRole('listitem')).toHaveCount(2);
 });
+
+test('By keyboard: Leave team hands the keyboard to Ask to join, and Ask to join to the sentence that answers it', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page, { carl: 'member' });
+  const outreach = await gamma.team('Outreach', 'Brings new members to the chapter’s events.', [
+    'carl',
+  ]);
+  await gamma.signInAs('carl');
+  await page.goto(`/${gamma.slug}/teams/${outreach}`);
+  await page.getByRole('button', { name: 'Leave team' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Ask to join' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  const standing = page.getByRole('status', { name: 'Where you stand' });
+  await expect(standing).toHaveText(/^You asked to join\./);
+  await expect(standing).toBeFocused();
+});
