@@ -2673,8 +2673,8 @@
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-27-move-around-the-app",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-23T09:15",
-      "updates": 6,
+      "updated": "2026-11-23T09:16",
+      "updates": 7,
       "comments": [
         {
           "at": "2026-11-23T06:28",
@@ -2711,6 +2711,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In Progress. **Review: sent back, two must-fix.** Two passes of code review and a design review: rule 1 holds, the name step cannot be got round, `can` is the only gate, all four criteria ok, and the first pass's must-fix all fixed. The whole review is `docs/reviews/na-25-review.md`; its last section says what is taken and what is carried.\n\n4. When More opens low on a long page (Your profile), the page behind jumps to the top and jumps back when the sheet closes, at every size; likely the router's scroll restoration taking the sheet's history step for a new page. The page behind stays where it was while the sheet opens, stands and closes; a test at 390 and 1440.\n5. `docs/DESIGN.md:162` and the card inside one's own chapter: \"go to your chapter\" with no button, where the member already is. Words that fit inside the shell, and the guide says both cards.\n\nTaken with them, and nothing else: no `checkVisibility` (Safari before 17.4 would crash on More); the bar's focus ring inside the bar and the Focus disc ringed around itself; the rail's foot reachable at 1280 by 600; the specs that hold a request open recorded once at film pace under the 20-second limit, any hold the limit would break made safe without loosening an assertion; a page restored from the cache hidden on `pagehide`; DESIGN says the canvas stays empty while who is signed in is asked."
+        },
+        {
+          "at": "2026-11-23T09:16",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Fix round after the first return, started from fb485ee."
         }
       ]
     },
