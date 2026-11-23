@@ -1,7 +1,7 @@
 import { can, newTeamSchema, teamLimits, type Team, type Teams } from '@nucleate/shared';
 import { Link } from '@tanstack/react-router';
 import { useRef, useState, type SubmitEvent } from 'react';
-import { api } from '../api';
+import { api, wasAnswered } from '../api';
 import { Bar } from '../home-screen';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
@@ -23,8 +23,18 @@ export const teamLink =
  * Starts a team, for a lead: its name and one line on what it is for. Not shown at once, because a
  * name can be refused: the button is under way until the server answers, and takes no second press
  * meanwhile. Created, the form is empty again with the keyboard on the name, for the next team.
+ * Not created, the teams are asked for again (`onUnsure`): the name may be another's a moment ago,
+ * and a create whose answer was lost may have been made, which the list then shows.
  */
-function NewTeam({ chapter, onCreated }: { chapter: string; onCreated: (teams: Teams) => void }) {
+function NewTeam({
+  chapter,
+  onCreated,
+  onUnsure,
+}: {
+  chapter: string;
+  onCreated: (teams: Teams) => void;
+  onUnsure: () => void;
+}) {
   const [typed, setTyped] = useState({ name: '', purpose: '' });
   const [wrong, setWrong] = useState<{ name?: string | undefined; purpose?: string | undefined }>(
     {},
@@ -53,6 +63,7 @@ function NewTeam({ chapter, onCreated }: { chapter: string; onCreated: (teams: T
           if ('refused' in answer) {
             setWrong({ name: words.taken });
             fields.name.current?.focus();
+            onUnsure();
             return;
           }
           onCreated(answer);
@@ -60,8 +71,10 @@ function NewTeam({ chapter, onCreated }: { chapter: string; onCreated: (teams: T
           fields.name.current?.focus();
           showToast({ message: words.created });
         },
-        () => {
-          showToast({ message: words.notCreated });
+        (error: unknown) => {
+          // No answer at all: the server may have made it.
+          showToast({ message: wasAnswered(error) ? words.notCreated : words.noAnswer });
+          onUnsure();
         },
       )
       .finally(() => {
@@ -166,7 +179,7 @@ const listWaiting = (
  */
 export function TeamsScreen() {
   const { chapter, member } = useMe();
-  const { loaded, teams, keep } = useTeams(chapter.slug);
+  const { loaded, teams, keep, reload } = useTeams(chapter.slug);
   const title = useTitleTakesKeyboard();
   return (
     <>
@@ -177,7 +190,9 @@ export function TeamsScreen() {
           </h1>
           <p className="text-body-sm text-ink-soft">{words.whatFor(chapter.name)}</p>
         </div>
-        {can(member, 'manage-teams') && <NewTeam chapter={chapter.slug} onCreated={keep} />}
+        {can(member, 'manage-teams') && (
+          <NewTeam chapter={chapter.slug} onCreated={keep} onUnsure={reload} />
+        )}
       </Card>
       <Card aria-busy={loaded.state === 'loading' || undefined}>
         {teams?.teams.length === 0 && <EmptyState>{words.none}</EmptyState>}

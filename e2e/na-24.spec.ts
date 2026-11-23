@@ -524,3 +524,26 @@ test('Remove by keyboard hands the keyboard to the same button of the next row, 
   await expect(memberRow(page, 'Ida Example')).toHaveCount(0);
   await expect(remove('Carl')).toBeFocused();
 });
+
+test('A create whose answer is lost says so, and the list shows what the server made', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page, { carl: 'member' });
+  await page.clock.install();
+  await page.goto(`/${gamma.slug}/teams`);
+  // The server makes the team; its answer never reaches the page.
+  await page.route(`**/api/c/${gamma.slug}/teams`, async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    await route.fetch();
+    return route.abort();
+  });
+  await page.getByLabel('Team name').fill('Outreach');
+  await page.getByLabel('What the team is for').fill('Brings new members in.');
+  await page.getByRole('button', { name: 'Create team' }).click();
+  await page.clock.pauseAt(Date.now() + 1_000);
+  await expect(
+    closeUp(page.getByRole('status').getByText('No answer. Check the list.')),
+  ).toBeVisible();
+  await expect(page.getByText('Not created. Try again.')).toHaveCount(0);
+  await expect(teamRow(page, 'Outreach')).toBeVisible();
+});

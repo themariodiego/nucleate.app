@@ -224,6 +224,8 @@ export const text = {
     // Toasts: one line, about thirty letters on the narrowest phone.
     created: 'Team created.',
     notCreated: 'Not created. Try again.',
+    // No answer came: the server may have made it. The list below is asked for again.
+    noAnswer: 'No answer. Check the list.',
     askedToJoin: 'Request sent.',
     left: 'You left the team.',
     added: 'Added to the team.',

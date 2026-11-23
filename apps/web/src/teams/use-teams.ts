@@ -74,5 +74,5 @@ export function useTeams(chapter: string) {
         setUnderWay((now) => now.filter((one) => one.id !== id));
       });
   };
-  return { loaded, teams, change, keep: setAnswered };
+  return { loaded, teams, change, keep: setAnswered, reload };
 }
