@@ -43,6 +43,8 @@ async function typeTheCode(page: Page) {
 
 const inboxTitle = (page: Page) => page.getByRole('heading', { level: 1, name: 'Demo inbox' });
 const emails = (page: Page) => page.getByRole('list', { name: 'Emails' });
+/** What the inbox says aloud when its list has come or could not: a toast's place is another. */
+const heard = (page: Page) => page.getByRole('region', { name: 'Emails' }).getByRole('status');
 /** The newest email to an address: the tests beside this one fill the same inbox with theirs. */
 const emailTo = (page: Page, to: string) =>
   emails(page).getByRole('listitem').filter({ hasText: to }).first();
@@ -222,6 +224,7 @@ test('The demo inbox on a phone and a desktop: it waits without moving, says whe
     const waiting = await inboxTitle(page).boundingBox();
     answer.arrives?.();
     await expect(closeUp(page.getByText(/^No emails yet\./))).toBeVisible();
+    await expect(heard(page)).toHaveText('No emails');
     await expect(page.getByRole('main')).not.toHaveAttribute('aria-busy');
     // The page starts at the top of the window: nothing above the list moved when it came.
     expect(await inboxTitle(page).boundingBox()).toEqual(waiting);
@@ -229,18 +232,24 @@ test('The demo inbox on a phone and a desktop: it waits without moving, says whe
     await expectNoAccessibilityViolations(page);
     await page.unroute(inbox);
   });
-  await test.step('The server fails: the inbox says so, and Check again asks anew', async () => {
+  await test.step('The server fails: the inbox says so, and what to do', async () => {
     await page.route(inbox, (route) => route.fulfill({ status: 500 }));
     await again.click();
-    await expect(
-      closeUp(page.getByText('The inbox could not be loaded. Check again in a moment.')),
-    ).toBeVisible();
+    // Said as it comes, to somebody who hears the screen, by the place that says what a check led to.
+    await expect(closeUp(heard(page))).toHaveText(
+      'The inbox could not be loaded. Check again in a moment.',
+    );
+    await expect(heard(page)).toBeVisible();
     await page.unroute(inbox);
+  });
+  await test.step('Check again asks anew, and the emails are listed', async () => {
     await page.route(inbox, (route) => route.fulfill({ json: listed }));
     await again.click();
     await expect(emails(page).getByRole('listitem')).toHaveCount(2);
+    // How many came is said too, and drawn nowhere: the list shows it.
+    await expect(heard(page)).toHaveText('2 emails');
     // The button that asked keeps the keyboard through both answers.
-    await expect(again).toBeFocused();
+    await expect(closeUp(again)).toBeFocused();
   });
   await test.step('Two emails, one to an address of 60 letters without a break: each in its row', async () => {
     await expect(closeUp(emailTo(page, 'alpha.member2@nucleate.test'))).toContainText(

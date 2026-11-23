@@ -46,6 +46,7 @@ export function DemoInbox({ onShut }: { onShut: () => void }) {
     if (shut) onShut();
   }, [shut]);
   const waiting = emails.state === 'loading' || shut;
+  const failed = emails.state === 'refused' && !shut;
   return (
     <Page busy={waiting}>
       <Card className="grid grid-cols-1 gap-24">
@@ -77,9 +78,12 @@ export function DemoInbox({ onShut }: { onShut: () => void }) {
               <div className="h-control-dense" />
             </div>
           )}
-          {emails.state === 'refused' && !shut && (
-            <p className="text-body-sm text-ink-soft">{said.notLoaded}</p>
-          )}
+          {/* What Check again led to, said to a screen reader as it comes: how many emails, or,
+              for everybody to read, that the inbox could not be loaded. */}
+          <p role="status" className={failed ? 'text-body-sm text-ink-soft' : 'sr-only'}>
+            {failed && said.notLoaded}
+            {emails.state === 'ready' && said.count(emails.data.length)}
+          </p>
           {emails.state === 'ready' && emails.data.length === 0 && (
             <EmptyState>{said.empty}</EmptyState>
           )}

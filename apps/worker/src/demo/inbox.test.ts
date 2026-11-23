@@ -113,6 +113,7 @@ afterEach(() => {
 it('keeps a sign-in link asked for on the preview as an email of the demo inbox, with its link, which signs its owner in; no email leaves the machine', async () => {
   vi.spyOn(clock, 'now').mockReturnValue(noon);
   const sent = vi.spyOn(globalThis, 'fetch');
+  const reached = vi.spyOn(env.CHAPTER, 'getByName');
   const device = await withTheCode();
 
   expect((await device.askForALink(` ${alma.toUpperCase()} `)).status).toBe(204);
@@ -135,6 +136,8 @@ it('keeps a sign-in link asked for on the preview as an email of the demo inbox,
   expect(await device.chapters()).toEqual({ chapters: [{ slug: 'alpha', name: 'Alpha' }] });
   // The Worker asked nothing of anybody: what it would have sent is the row, and nothing more.
   expect(sent).not.toHaveBeenCalled();
+  // Nor did the link or the inbox touch a chapter's store: both are the directory's alone.
+  expect(reached).not.toHaveBeenCalled();
 });
 
 it('keeps an invitation that a demo lead sends on the preview as an email of the demo inbox, sent again as a new one, and its link makes its owner a member, signed in', async () => {

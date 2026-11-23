@@ -33,6 +33,9 @@ export const words = {
     again: 'Check again',
     back: 'Back to the demo people',
     emails: 'Emails',
+    // Read out when the list has come, and not drawn.
+    count: (emails: number) =>
+      emails === 0 ? 'No emails' : emails === 1 ? '1 email' : `${emails} emails`,
     empty:
       'No emails yet. Ask for a sign-in link or send an invitation, and its email is listed here.',
     notLoaded: 'The inbox could not be loaded. Check again in a moment.',
