@@ -2645,8 +2645,8 @@
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-25-find-people-in-my-chapter",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-23T05:52",
-      "updates": 2,
+      "updated": "2026-11-23T06:24",
+      "updates": 3,
       "comments": [
         {
           "at": "2026-11-23T05:52",
@@ -2659,6 +2659,12 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "Started from af4dcd9."
+        },
+        {
+          "at": "2026-11-23T06:24",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Paused In Progress for stories 2.7 and 2.6 (answer A4), at cff1c8a. The orchestrator sends this back to finish part 2 and part 3 on this branch, merged with the epic branch, once teams exist.\n\nBuilt and reviewed (first pass, docs: the orchestrator's review file):\n- Part 1, the server: dfcfd1a (shared rules), 0c02a8d (store, routes, tests). The spec e2e/na-23.spec.ts at 40a7b6c, one test per criterion.\n- The first pass's must-fix, one commit each, each with a test that failed before:\n  - 2 (cff1c8a): a new role leaves the directory alone; removing or pausing somebody so already answers as the first time, so a retry finishes the directory step and endApprovals; the route asks the store again and settles the directory. Tests in connector.test.ts. The crossing pause/resume test holds the rule but passed on the old code too.\n  - 3 (787e4b0): every store method answers a paused and a removed member as nobody, and a paused or removed lead may do nothing.\n  - 4 (930a943): removal sets the email to null; the test reads the row.\n  - 5 (130e414): a member with no name yet is gone before anything is written.\n  - 6 (117320e): two leads, one paused: the active one gets 409 four times.\n  - 7 (b1697b9): join refuses a paused member, listMembers leaves removed out, the consent answer asks the store first.\n  - Also taken: the connector test checks the refresh token (invalid_grant) after a pause and a removal.\n\nPart 2, as it stands (707a40c, cfc7abf): /<chapter>/people for every member with role, Paused, You, skills as tags, a 48-pixel avatar, search in the browser, its states; Home's People button; the screen for somebody in no chapter; a removed member's page keeping the name; a member's page and its placeholder from the top of the window. AC1 passed at 707a40c; AC2 to AC4 are red until part 3. Not built: teams (2.6), the rail (2.7), part 3 (confirm dialog, role, pause, resume, remove, rollback). cfc7abf moves the last-lead rule to the shared package for the screen.\n\nChecks at cff1c8a: pnpm test 636 passed, typecheck 0, lint 0. The whole browser suite was not run (part 2 unfinished); at 707a40c the specs of stories 2.1 to 2.4 passed (38)."
         }
       ]
     },
