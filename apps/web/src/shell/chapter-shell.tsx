@@ -98,7 +98,7 @@ export function ChapterShell({ chapter }: { chapter: string }) {
           )}
         </div>
       </main>
-      <Bar />
+      <Bar me={ready} />
       {ready && <MoreSheet me={ready} />}
     </>
   );

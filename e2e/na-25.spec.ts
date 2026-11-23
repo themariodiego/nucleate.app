@@ -399,3 +399,24 @@ test('What she saves is what she finds: her profile, Home, the sheet and the rai
   // Only the saves were sent: the chapter was not asked who she is again.
   expect(asked.filter((method) => method === 'GET')).toEqual([]);
 });
+
+// From the first review: More is the member's, and comes with them.
+test('On a phone, More is not there until the chapter has said who she is', async ({
+  page,
+  as,
+}) => {
+  await as('alpha.member1');
+  await page.setViewportSize(onPhone);
+  const held: Route[] = [];
+  await page.route('**/api/c/alpha/me', (route) => void held.push(route));
+  await page.goto('/alpha/home');
+  await expect(rail(page).getByRole('link', { name: 'Home' })).toBeVisible();
+  await expect(more(page)).toHaveCount(0);
+  const entries = await page.evaluate(() => history.length);
+  for (const route of held.splice(0)) await route.continue();
+  await page.unroute('**/api/c/alpha/me');
+  await expect(title(page, 'Home')).toBeVisible();
+  await expect(more(page)).toBeVisible();
+  await expect(sheet(page)).toBeHidden();
+  expect(await page.evaluate(() => history.length)).toBe(entries);
+});

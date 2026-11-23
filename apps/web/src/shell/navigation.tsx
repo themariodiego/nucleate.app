@@ -135,8 +135,11 @@ export function Rail({ me }: { me: Me | undefined }) {
   );
 }
 
-/** The bar, on a phone: Home, Board, Focus in the middle, Rank, and More. */
-export function Bar() {
+/**
+ * The bar, on a phone: Home, Board, Focus in the middle, Rank, and More, which comes when it is
+ * known who the member is, as in the rail: a sheet of a member nobody knows could not open.
+ */
+export function Bar({ me }: { me: Me | undefined }) {
   const chapter = useChapter();
   const [home, board, focus, rank, ...rest] = places;
   return (
@@ -148,10 +151,15 @@ export function Bar() {
       {[home, board, focus, rank].map((place) => (
         <PlaceLink key={place} chapter={chapter} place={place} />
       ))}
-      <MoreButton
-        inside={[...rest, ...behindMore]}
-        icon={<Ellipsis aria-hidden className="size-24" strokeWidth={1.5} />}
-      />
+      {me ? (
+        <MoreButton
+          inside={[...rest, ...behindMore]}
+          icon={<Ellipsis aria-hidden className="size-24" strokeWidth={1.5} />}
+        />
+      ) : (
+        // Its room is kept, so that nothing in the bar moves when it comes.
+        <span />
+      )}
     </nav>
   );
 }
