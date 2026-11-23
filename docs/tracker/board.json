@@ -2641,12 +2641,12 @@
       "story": "2.5",
       "title": "Find people in my chapter",
       "parent": "NA-2",
-      "status": "In Review",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-25-find-people-in-my-chapter",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-23T20:15",
-      "updates": 11,
+      "updated": "2026-11-23T20:32",
+      "updates": 12,
       "comments": [
         {
           "at": "2026-11-23T05:52",
@@ -2713,6 +2713,12 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "Fix round after the third pass (the story's second and last return). In Review again.\n\nDiff for the review: 77b817c..HEAD. One commit per item; every test below was seen to fail on the code before its fix (the fix \"broken\" by its absence), and passes with it.\n\n## Must-fix\n- 12, e7bb6f4: a returned row's Change takes the keyboard once. The row says when its Change has taken the keyboard (onTookKeyboard), and the mark is cleared then. Test \"A removal that is refused gives the keyboard back to the row that returns\", extended: after the refusal, \"sør\" hides Mira's row, Backspace shows it again, \"ren\" follows; the search keeps the keyboard and holds \"søren\", and no sheet opens. Before the fix it failed (the keyboard on her Change).\n- 13, 39d6892: docs/DESIGN.md (People: where the role, team lines and tags stand on a computer and on a phone, the order a screen reader hears; a lead sees a paused member's letters and nothing of their teams; nothing of teams right after a resume; the keyboard taken once by a row whose removal was refused) and docs/ARCHITECTURE.md (the routes and \"A photo\": a paused member's photo served to nobody, a lead included, and named in no answer until a resume).\n\n## Taken with them\n- 21c58a7: a made change is never dropped for another change's answer. Lists and changes are counted apart: a list is kept only if nothing sent after it was kept; a change unless a list sent after it was kept. Each change's answer is applied through the state's own update, so two in one moment both stand. Test \"Two changes answered in the other order are both kept\" (Åse's role change held back until Søren's pause is answered): failed twice in two before; the test of a late list still passes.\n- 5652500: between a resume's answer and the teams asked anew, the row says nothing of teams (the hook keeps who was resumed since the last kept list). Test \"Between a resume and the teams asked for anew, the row says nothing of teams\" (the reload's teams held back): failed before (\"On no team yet\").\n- d39381a: a lead's list names no photo for a paused member (seen() names a photo only for an active member). The Worker test of the paused photo now also reads Anton in Asta's list: photo null while paused, his photo once resumed. Failed before.\n\n## Not taken (carried by the review)\nThe name's column at 320 for a lead; the rhythm under a name; the no-chapter card's moment and its three titles; the toast over a low row; the stopped clock around AC2's toast.\n\n## Checks on the head (one round, 39d6892)\npnpm typecheck exit 0; pnpm lint exit 0; pnpm test 665 passed; pnpm e2e 169 passed (9.7 minutes); pnpm check exit 0 (shell 141.1 KB of 180 KB); pnpm e2e:evidence e2e/na-23.spec.ts 14 passed, no step on the whole screen. No test was weakened, skipped or deleted; only e2e/na-23.spec.ts and apps/worker/src/api/people.test.ts gained tests."
+        },
+        {
+          "at": "2026-11-23T20:32",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. In Review -> In QA. **Review: approved after two returns.** Code review and design review both approve `ef5b1fe`; must-fix 8 to 13 are each fixed, with a test that fails without its fix where code changed. My five checks on `ef5b1fe`: typecheck, lint, test (665), e2e (169) and check, all green. One should-fix is carried: a resumed row says \"On no team yet\" from the press to the answer. The whole review, with what is carried, is `docs/reviews/na-23-review.md`."
         }
       ]
     },

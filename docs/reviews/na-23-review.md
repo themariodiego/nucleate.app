@@ -128,3 +128,25 @@ Two must-fix: 12 and 13.
 
 - **Taken with them:** the three should-fix in `use-people.ts` and `chapter-store.ts` (a made change never dropped for another change's answer; nothing said of teams between a resume and its list; `photo: null` for a paused member), each with a test.
 - **Carried:** the name's column at 320 for a lead; the rhythm under a name; the no-chapter card's moment and its three titles; the toast over a low row; the stopped clock around AC2's toast.
+
+## Fourth pass: the second return, `77b817c..ef5b1fe`
+
+A narrow re-review by the same two reviewers, the screens at 1440, 390 and 320 after the checks had finished.
+
+**My checks on `ef5b1fe`:** typecheck, lint, test (665), e2e (169 in 9.4 minutes) and check (the shell 141.1 KB of 180 KB), all exit 0.
+
+### Held
+
+Must-fix 12 and 13 are fixed. After a refused removal the returned row's Change takes the keyboard once; six rounds of typing and deleting that hide and show the row left the keyboard and every letter in the search, at 1440 and 390, and a second refused removal gave the keyboard back once more. `docs/DESIGN.md:163` and `docs/ARCHITECTURE.md:69` say what the code does. Two changes whose answers cross both stay, in three pairs and after a reload; lists and changes are counted apart and the earlier late-list test is untouched. A lead's list names no photo for a paused member and asks for none; the photo is back after a resume without a reload. No route, store method or permission changed; no test was weakened, skipped or deleted.
+
+### Should-fix (carried)
+
+- `apps/web/src/people/use-people.ts:137` — only a resume that was made counts, so from the press to the answer the resumed row says "On no team yet" for one request (45 to 60 ms locally), then nothing of teams, then its teams: the row's height changes three times by 22 pixels. `docs/DESIGN.md:163`, "Right after a resume the row says nothing of teams", is true from the answer, not from the press. Right: no team line from the press until the new list, so the row grows once.
+
+### Nits
+
+`use-people.ts:129` a local `resumed` shadows the state of that name; `use-people.ts:62-66` a list asked after a resume is dropped if a later change is answered before it, and the row then says nothing of teams until a reload; `apps/worker/src/api/people.test.ts:195` asks the pause twice.
+
+## Verdict: approved after two returns; In QA
+
+Carried to the next story that touches People: the resumed row from the press (above) and the nits of this pass; from the third pass the name's column at 320 for a lead, the rhythm under a name, the no-chapter card's moment and its three titles, the toast over a low row, and the stopped clock around AC2's toast; and the second pass's carried list.

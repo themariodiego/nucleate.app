@@ -23,7 +23,7 @@ What waits for you is the line in bold under its epic. Change the board with `no
 | NA-20 | 2.2 Start a chapter workspace | In Acceptance | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-20/) |
 | NA-21 | 2.3 Invite members | In Acceptance | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-21/) |
 | NA-22 | 2.4 Set up my profile | In Acceptance | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-22/) |
-| NA-23 | 2.5 Find people in my chapter | In Review |  |
+| NA-23 | 2.5 Find people in my chapter | In QA |  |
 | NA-24 | 2.6 Organise teams | In Acceptance | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-24/) |
 | NA-25 | 2.7 Move around the app | In Acceptance | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-25/) |
 | NA-26 | 2.8 Change chapter settings | New |  |
