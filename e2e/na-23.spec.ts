@@ -430,12 +430,19 @@ test('A refused change and one with no answer are taken back with a message; a d
   page.on('request', (request) => {
     if (request.method() === 'PATCH') sent.push(request.url());
   });
+  // Whatever stands under the sheet, a link or another row's Change, would hear the second click
+  // of the gesture: the page counts every such click that reaches it.
+  await page.evaluate(() => {
+    document.addEventListener('click', (event) => {
+      if (event.detail > 1) document.body.dataset['secondClicks'] = 'heard';
+    });
+  });
   const at = page.url();
   await toCoordinator((button) => button.dblclick());
   await expect(rowOf(page, 'Åse')).toContainText('Coordinator');
   expect(sent).toHaveLength(1);
-  // The second click of the gesture landed under the sheet, and pressed nothing there.
   await expect(sheet(page)).toBeHidden();
+  await expect(page.locator('body')).not.toHaveAttribute('data-second-clicks');
   expect(page.url()).toBe(at);
 });
 
