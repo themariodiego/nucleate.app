@@ -79,7 +79,8 @@ export function Standing({
   onLeave: () => void;
 }) {
   const { member } = useMe();
-  const [pressed, setPressed] = useState<'ask' | 'leave'>();
+  // Set by a press, and read once, on the first drawing after it.
+  const pressed = useRef(false);
   const [askButton, sentence] = [
     useRef<HTMLButtonElement>(null),
     useRef<HTMLParagraphElement>(null),
@@ -91,8 +92,10 @@ export function Standing({
   const notOnIt = lead ? words.leadNotOnIt : null;
   const said = onIt ? words.onIt : team.request ? words[team.request] : notOnIt;
   useEffect(() => {
-    if (pressed) (askButton.current ?? sentence.current)?.focus();
-  }, [pressed, mayAsk, said]);
+    if (!pressed.current) return;
+    pressed.current = false;
+    (askButton.current ?? sentence.current)?.focus();
+  });
   return (
     <div className="grid grid-cols-1 justify-items-start gap-16">
       <p
@@ -108,7 +111,7 @@ export function Standing({
         <Button
           ref={askButton}
           {...oncePerGesture(() => {
-            setPressed('ask');
+            pressed.current = true;
             onAsk();
           })}
         >
@@ -119,7 +122,7 @@ export function Standing({
         <Button
           variant="secondary"
           {...oncePerGesture(() => {
-            setPressed('leave');
+            pressed.current = true;
             onLeave();
           })}
         >

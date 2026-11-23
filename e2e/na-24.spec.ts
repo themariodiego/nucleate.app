@@ -760,3 +760,30 @@ test('By keyboard: adding the last member hands the keyboard to the sentence tha
   await expect(page.getByLabel('Member to add')).toHaveCount(0);
   await expect(page.getByText('Everybody in Gamma is on this team.')).toBeFocused();
 });
+
+test('After Ask to join, a later change to where she stands leaves the keyboard where it is', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page, { carl: 'member' });
+  const outreach = await gamma.team('Outreach', 'Brings new members to the chapter’s events.');
+  const carl = (await gamma.teams()).people.find(({ name }) => name === 'Carl Example')?.id ?? '';
+  await gamma.signInAs('carl');
+  await page.goto(`/${gamma.slug}/teams/${outreach}`);
+  await page.getByRole('button', { name: 'Ask to join' }).focus();
+  await page.keyboard.press('Enter');
+  const standing = page.getByRole('status', { name: 'Where you stand' });
+  await expect(standing).toBeFocused();
+  // She moves on to the rail; the lead accepts on her own device; Carl's window comes back.
+  const home = page.getByRole('navigation', { name: 'Places' }).getByRole('link', { name: 'Home' });
+  await home.focus();
+  await gamma.signInAs('lead');
+  const accepted = await page.request.post(
+    `/api/c/${gamma.slug}/teams/${outreach}/requests/${carl}`,
+    { headers: ownPage(), data: { accept: true } },
+  );
+  expect(accepted.status()).toBe(200);
+  await gamma.signInAs('carl');
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(standing).toHaveText('You are on this team.');
+  await expect(home).toBeFocused();
+});
