@@ -1,0 +1,212 @@
+import { can, type Team, type TeamPerson } from '@nucleate/shared';
+import { useRef, type RefObject } from 'react';
+import { api } from '../api';
+import { Bar, Notice } from '../home-screen';
+import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
+import { text } from '../text';
+import { Button } from '../ui/button';
+import { Card } from '../ui/card';
+import { EmptyState } from '../ui/empty-state';
+import { keyboardToNeighbourOf, oncePerGesture } from '../ui/keyboard';
+import { AddMember, PeopleCard, PersonRow, Standing } from './team-parts';
+import { NotLoaded } from './teams-screen';
+import { onTeam, useTeams } from './use-teams';
+
+const words = text.teams;
+
+/** The ids of `people` among `ids`, in the order of `people`, which is by name. */
+const inOrder = (people: TeamPerson[], ids: string[]) =>
+  people.filter(({ id }) => ids.includes(id)).map(({ id }) => id);
+
+/** A team's page while it is on its way: its name and its line, in grey. */
+const teamWaiting = (
+  <Card aria-busy>
+    <div aria-hidden className="grid grid-cols-1 gap-8">
+      <h1 className="text-title sm:text-title-lg">
+        <Bar>{words.title}</Bar>
+      </h1>
+      <p className="text-body">
+        <Bar>{words.purposeHint}</Bar>
+      </p>
+    </div>
+    <p className="sr-only">{text.load.waiting}</p>
+  </Card>
+);
+
+/**
+ * `/<chapter>/teams/<id>`: one team, for every member of the chapter: what it is for, its team
+ * coordinator and its members, by name and photo. A member asks to join it, or leaves it. A lead
+ * adds and removes members and names the team coordinator; a lead or the team coordinator answers
+ * who asks to join. Each change shows at once and is taken back with a toast if the server refuses.
+ */
+export function TeamScreen({ id }: { id: string }) {
+  const { chapter, member } = useMe();
+  const { loaded, teams, change } = useTeams(chapter.slug);
+  const title = useTitleTakesKeyboard();
+  const [membersHeading, askingHeading] = [
+    useRef<HTMLHeadingElement>(null),
+    useRef<HTMLHeadingElement>(null),
+  ];
+  const standing = useRef<HTMLDivElement>(null);
+  const team = teams?.teams.find((one) => one.id === id);
+  if (!teams) {
+    if (loaded.state === 'loading') return teamWaiting;
+    return (
+      <Card>
+        <NotLoaded retry={loaded.retry} />
+      </Card>
+    );
+  }
+  if (!team) {
+    return (
+      <Card>
+        <Notice title={words.noTeam}>
+          <p className="text-body-sm text-ink-soft">{text.shell.choosePlace}</p>
+        </Notice>
+      </Card>
+    );
+  }
+  const lead = can(member, 'manage-teams');
+  const person = (one: string) => teams.people.find(({ id: who }) => who === one);
+  // The team coordinator first, and only while on the team: nobody else is ever marked so.
+  const coordinator =
+    team.coordinator && team.members.includes(team.coordinator) ? team.coordinator : null;
+  const ordered = [coordinator ?? '', ...team.members.filter((one) => one !== coordinator)];
+  const shown = ordered.flatMap((one) => person(one) ?? []);
+  const others = teams.people.filter(({ id: one }) => !team.members.includes(one));
+  const asking = team.asking?.flatMap((one) => person(one) ?? []) ?? [];
+
+  const slug = chapter.slug;
+  const edit = (to: (now: Team) => Team) => onTeam(team.id, to);
+  const without = (one: string) => (now: Team) => ({
+    ...now,
+    members: now.members.filter((other) => other !== one),
+    coordinator: now.coordinator === one ? null : now.coordinator,
+  });
+  const withIt = (one: string) => (now: Team) => ({
+    ...now,
+    members: inOrder(teams.people, [...now.members, one]),
+  });
+  /** The pressed button leaves with its row: the keyboard goes to the row after it, or the heading. */
+  const rowLeaves = (pressed: HTMLElement, heading: RefObject<HTMLHeadingElement | null>) => {
+    if (!keyboardToNeighbourOf(pressed)) heading.current?.focus();
+  };
+  const ask = () => {
+    standing.current?.focus();
+    change(
+      edit((now) => ({ ...now, request: 'asked' })),
+      api.askToJoin(slug, team.id),
+      words.askedToJoin,
+    );
+  };
+  const leave = () => {
+    standing.current?.focus();
+    change(edit(without(member.id)), api.removeFromTeam(slug, team.id, member.id), words.left);
+  };
+  const answer = (one: string, accept: boolean) => (pressed: HTMLElement) => {
+    // The last request leaves with its card: the keyboard goes to the members it may have joined.
+    rowLeaves(pressed, asking.length > 1 ? askingHeading : membersHeading);
+    const answered = (now: Team) => ({
+      ...now,
+      asking: now.asking?.filter((other) => other !== one),
+    });
+    const made = accept ? (now: Team) => withIt(one)(answered(now)) : answered;
+    const done = accept ? words.accepted : words.declinedIt;
+    change(edit(made), api.answerRequest(slug, team.id, one, accept), done);
+  };
+
+  return (
+    <>
+      <Card className="grid grid-cols-1 gap-24">
+        <div className="grid grid-cols-1 gap-8">
+          <h1 {...title} className="text-title break-words sm:text-title-lg">
+            {team.name}
+          </h1>
+          <p className="text-body break-words">{team.purpose}</p>
+        </div>
+        {/* Where the keyboard goes when its button gives way to what the member asked for. */}
+        <div ref={standing} tabIndex={-1}>
+          <Standing team={team} onAsk={ask} onLeave={leave} />
+        </div>
+      </Card>
+      <PeopleCard title={words.members} heading={membersHeading}>
+        {lead && (
+          <AddMember
+            others={others}
+            onAdd={(one) => {
+              change(edit(withIt(one)), api.addToTeam(slug, team.id, one), words.added);
+            }}
+          />
+        )}
+        {shown.length === 0 && <EmptyState>{words.nobodyOnIt}</EmptyState>}
+        {shown.length > 0 && (
+          <ul aria-label={words.members} className="grid grid-cols-1 divide-y divide-line">
+            {shown.map((one) => (
+              <PersonRow
+                key={one.id}
+                person={one}
+                note={one.id === coordinator ? words.teamCoordinator : undefined}
+              >
+                {lead && one.id !== coordinator && (
+                  <Button
+                    variant="quiet"
+                    dense
+                    aria-label={words.makeCoordinatorNamed(one.name)}
+                    {...oncePerGesture(() => {
+                      membersHeading.current?.focus();
+                      const named = edit((now) => ({ ...now, coordinator: one.id }));
+                      const asked = api.nameTeamCoordinator(slug, team.id, one.id);
+                      change(named, asked, words.coordinatorNamed);
+                    })}
+                  >
+                    {words.makeCoordinator}
+                  </Button>
+                )}
+                {lead && (
+                  <Button
+                    variant="quiet"
+                    dense
+                    aria-label={words.removeNamed(one.name)}
+                    {...oncePerGesture((pressed) => {
+                      rowLeaves(pressed, membersHeading);
+                      const asked = api.removeFromTeam(slug, team.id, one.id);
+                      change(edit(without(one.id)), asked, words.removed);
+                    })}
+                  >
+                    {words.remove}
+                  </Button>
+                )}
+              </PersonRow>
+            ))}
+          </ul>
+        )}
+      </PeopleCard>
+      {asking.length > 0 && (
+        <PeopleCard title={words.asking} heading={askingHeading}>
+          <ul aria-label={words.asking} className="grid grid-cols-1 divide-y divide-line">
+            {asking.map((one) => (
+              <PersonRow key={one.id} person={one}>
+                <Button
+                  variant="secondary"
+                  dense
+                  aria-label={words.acceptNamed(one.name)}
+                  {...oncePerGesture(answer(one.id, true))}
+                >
+                  {words.accept}
+                </Button>
+                <Button
+                  variant="quiet"
+                  dense
+                  aria-label={words.declineNamed(one.name)}
+                  {...oncePerGesture(answer(one.id, false))}
+                >
+                  {words.decline}
+                </Button>
+              </PersonRow>
+            ))}
+          </ul>
+        </PeopleCard>
+      )}
+    </>
+  );
+}

@@ -173,12 +173,15 @@ test('AC1: as a lead, I create a team with a name and a purpose, and add members
       await page.getByRole('button', { name: 'Add to team' }).click();
       await expect(memberRow(page, gamma.nameOf(who))).toBeVisible();
     }
-    await expect(closeUp(members(page))).toContainText(['Carl Example', 'Nora Example'].join(''));
+    await expect(closeUp(members(page)).getByRole('listitem')).toContainText([
+      'Carl Example',
+      'Nora Example',
+    ]);
     // Nobody who is on the team is offered again.
     await expect(choose.getByRole('option', { name: 'Nora Example' })).toHaveCount(0);
   });
   await test.step('She makes Nora the team coordinator', async () => {
-    await page.getByRole('button', { name: 'Make Nora Example team coordinator' }).click();
+    await page.getByRole('button', { name: 'Make team coordinator: Nora Example' }).click();
     const nora = memberRow(page, 'Nora Example');
     await expect(closeUp(nora)).toContainText('Team coordinator');
     await expect(members(page).getByRole('listitem').first()).toContainText('Nora Example');

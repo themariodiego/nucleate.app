@@ -20,6 +20,8 @@ import { isPlace } from './shell/navigation';
 import { NoPageHere, PlaceScreen } from './shell/places';
 import { SignInLinkScreen } from './sign-in-link-screen';
 import { SignInScreen } from './sign-in-screen';
+import { TeamScreen } from './teams/team-screen';
+import { TeamsScreen } from './teams/teams-screen';
 
 /**
  * The way in. A signed-in person goes on to their chapter's home, or back to the request to connect
@@ -57,7 +59,8 @@ const home = ({ slug }: { slug: string }) => ({ chapter: slug, place: 'home' });
 // What each address shows. `/authorize` is where an app such as Claude sends a person to approve
 // its access, `/sign-in` is where a sign-in link leads and `/invitation` where an invitation's
 // does. Every other address is a chapter's, `/<chapter>/…`, and stands in that chapter's shell:
-// its places, a member's own profile, its invitations, another member's page, and words of their
+// its places, a member's own profile, its invitations, its teams and each team's page, another
+// member's page, and words of their
 // own for anything else there. `/` is the way in.
 const root = createRootRoute();
 const chapter = createRoute({
@@ -84,6 +87,10 @@ function Place(): ReactNode {
   const { place: name } = getRouteApi('/$chapter/$place').useParams();
   if (!isPlace(name)) return <NoPageHere />;
   return name === 'home' ? <HomeScreen /> : <PlaceScreen key={name} place={name} />;
+}
+function Team(): ReactNode {
+  const { team: id } = getRouteApi('/$chapter/teams/$team').useParams();
+  return <TeamScreen key={id} id={id} />;
 }
 function Person(): ReactNode {
   const { id } = getRouteApi('/$chapter/people/$id').useParams();
@@ -131,12 +138,18 @@ const invitations = createRoute({
   path: 'invitations',
   component: InvitationsScreen,
 });
+const teams = createRoute({
+  getParentRoute: () => chapter,
+  path: 'teams',
+  component: TeamsScreen,
+});
+const team = createRoute({ getParentRoute: () => chapter, path: 'teams/$team', component: Team });
 const routes = root.addChildren([
   start,
   consent,
   signIn,
   invitation,
-  chapter.addChildren([chapterHome, place, profile, invitations, person]),
+  chapter.addChildren([chapterHome, place, profile, invitations, teams, team, person]),
 ]);
 
 // A window that loads the page anew, or goes back, finds the screen where it was.
