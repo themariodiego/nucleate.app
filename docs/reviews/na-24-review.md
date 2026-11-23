@@ -156,3 +156,22 @@ Should-fix (design): a change by somebody else can take the keyboard's place (a 
 ## Verdict of the fourth pass: one short pass, by the product owner's choice
 
 Both returns the run allows are used. The product owner chose one short pass (23 November 2026), as for story 2.3: must-fix 11, with the rule that when the control holding the keyboard is replaced it moves to its replacement (which mends the code review's refused Ask and the design's change by somebody else), Remove's focus ring kept inside the card on a phone, and the guide's sentence said once. Then a narrow design look, the orchestrator's checks, and QA.
+
+## Fifth pass: the short pass, code head `6508304` (`e3b1f60..6508304`)
+
+**Code review: approve.** `KeyboardPlace` (`apps/web/src/ui/keyboard-place.tsx`) remembers the control in its place that last had the keyboard and, after a render in which that control was removed or hidden while the keyboard is on the page or on it, gives the keyboard to the place's first button or select, or else its sentence. All four cases on a team's page work out; it has no listeners of its own and nothing to clean up; a Tab or click to another control clears what it remembers. It is not a second way of doing what `keyboardToNeighbourOf` does: that one acts before a row leaves a list, this one after a control in one place is swapped. The test at `e2e/na-24.spec.ts:828-891` loses the keyboard to the page in each of its four steps on `e3b1f60`. Remove's ring is drawn inside the button (`-outline-offset-2`), with a test at `:893-920` that fails on the old offset. The guide says once where the keyboard goes after a row leaves.
+
+**My checks on `6508304`:** typecheck, lint, test (634), e2e (155 in 9.5 minutes) and check, all exit 0, with nothing else running.
+
+**Design review: approve.** By keyboard at 1440, 1280 and 390, with the server answering 500 at once and after 1.2 seconds: Ask to join, Leave team and the last add, each refused, end with the keyboard on the control back in its place; after somebody else adds a member back, on "Leave team"; Remove's ring inside the card at 320 and 390.
+
+### Carried from this pass
+
+- After a refused last add, the keyboard is on "Member to add", not "Add to team" (Enter opens the select instead of trying again).
+- A click on the blank page keeps what `KeyboardPlace` remembers, so a later swap by somebody else takes the keyboard back and can scroll the page (`focus({ preventScroll: true })` when out of view, or treat that blur as leaving).
+- `keyboard.ts` and `keyboard-place.tsx` should each name the other in a comment, with when to use it.
+- Remove's ring sits 2 pixels inside the card's edge on a phone.
+
+## Verdict: approved after two returns and one short pass; In QA
+
+Every must-fix, 1 to 11, is fixed with a test that fails without its fix. Carried for the epic and the next story that touches teams: everything under "Carried" in each section above, story 2.5's items (written in `docs/STATE.md` at the merge), and at 320 a name wider than about 114 pixels or the "Team coordinator" note taking two lines beside Remove.
