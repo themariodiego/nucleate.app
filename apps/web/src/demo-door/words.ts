@@ -41,8 +41,9 @@ export const words = {
     // Read out when the list has come, and not drawn.
     count: (emails: number) =>
       emails === 0 ? 'No emails' : emails === 1 ? '1 email' : `${emails} emails`,
+    // An invitation works for 14 days and is listed for 15 minutes: how its email comes back.
     empty:
-      'No emails yet. Ask for a sign-in link or send an invitation, and its email is listed here.',
+      'No emails in the last 15 minutes. Ask for a sign-in link or send an invitation. “Send again” on Invitations lists an older invitation anew.',
     notLoaded: 'The inbox could not be loaded. Check again in a moment.',
     kind: { 'sign-in': 'Sign-in link', invitation: 'Invitation' },
     open: { 'sign-in': 'Open sign-in link', invitation: 'Open invitation' },
