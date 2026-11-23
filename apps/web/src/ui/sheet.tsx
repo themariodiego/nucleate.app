@@ -45,8 +45,9 @@ export function Sheet({
       }}
       className="m-0 mt-auto max-h-dvh w-full max-w-none bg-transparent backdrop:bg-ink/30 sm:m-auto sm:max-w-form"
     >
-      <div className="rounded-t-card bg-surface p-card pb-safe shadow-card sm:rounded-b-card">
-        {children}
+      {/* The card's own room on every side, and under it a phone's home indicator's. */}
+      <div className="rounded-t-card bg-surface pb-safe shadow-card sm:rounded-b-card">
+        <div className="p-card">{children}</div>
       </div>
     </dialog>
   );

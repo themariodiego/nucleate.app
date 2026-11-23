@@ -306,6 +306,9 @@ test('The More sheet by keyboard and by touch: in, around, out, and back where i
   // Every way in the bar and the sheet is at least 44 pixels each way.
   await page.goto('/alpha/home');
   await more(page).click();
+  // The sheet keeps its card's room under its last control.
+  const signOut = await sheet(page).getByRole('button', { name: 'Sign out' }).boundingBox();
+  expect(onPhone.height - (signOut?.y ?? 0) - (signOut?.height ?? 0)).toBeGreaterThanOrEqual(20);
   for (const target of await page.locator('nav a, nav button, dialog a, dialog button').all()) {
     if (!(await target.isVisible())) continue;
     const box = await target.boundingBox();
