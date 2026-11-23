@@ -168,3 +168,9 @@ Carried: on the consent screen at 320 by 568, an email address of more than abou
 `pnpm typecheck` exit 0, `pnpm lint` exit 0, `pnpm test` 612 passed, `pnpm e2e` 114 passed in 7.1 minutes, `pnpm check` exit 0 (the shell 104.2 KB of 180 KB), and the story's spec once more alone, 9 passed.
 
 **Moved to In QA.**
+
+## After QA: criterion 3's film, by the product owner's choice
+
+QA passed criteria 1 and 2 and failed criterion 3 on its film: the test proved that another member sees no email until she chooses to show it, but the close-up of the step "Her line and her skills, and no email" stopped at "Wants to build / Fundraising", and the end of the card, where an email would stand, was only ever on the whole screen, a few pixels high at 390 wide. The story had used both returns; the product owner chose one more change, to the film only.
+
+`06794c3` splits the step: "Her line and her skills" names the line and the skills as before, and "No email at the end of her card" names "Wants to build", "Fundraising" and "Back to home" with `closeUp`, in one close-up about 120 pixels of the window high; every earlier assertion is kept, and the two added are the visibility of the two parts it names. No app code changed. The orchestrator read the diff and looked at a frame at 390 wide: "Fundraising", then "Back to home", with no email between, under the step's caption, held for two seconds. The five checks on `06794c3`: `pnpm typecheck` exit 0, `pnpm lint` exit 0, `pnpm test` 612 passed, `pnpm e2e` 114 passed in 8.1 minutes, `pnpm check` exit 0. Back to In QA for a new recording of all three criteria.

@@ -2403,12 +2403,12 @@
       "story": "2.4",
       "title": "Set up my profile",
       "parent": "NA-2",
-      "status": "In Progress",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-24-set-up-my-profile",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-23T05:28",
-      "updates": 19,
+      "updated": "2026-11-23T05:39",
+      "updates": 22,
       "comments": [
         {
           "at": "2026-11-22T14:40",
@@ -2553,6 +2553,24 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "**QA's return on AC3 answered: the film now moves in on the end of her card, where no email stands.** One change, in `e2e/na-22.spec.ts` only; no app code changed.\n\n- The step \"Her line and her skills, and no email\" is two steps now. \"Her line and her skills\" names the line and \"Events, Writing\", as before. The new step \"No email at the end of her card\" names with `closeUp` \"Wants to build\", \"Fundraising\" and the \"Back to home\" button: together about 120 pixels of the window high, so one close-up holds all three under a one-line caption.\n- Every assertion is kept: \"Fundraising\" visible, `not.toContainText(gamma.lead)` on the whole card and the accessibility check moved into the new step. Two visibility checks were added so the step can name what it shows (\"Wants to build\" and \"Back to home\"); neither tests anything else.\n- Checks: `pnpm e2e e2e/na-22.spec.ts` 9 of 9 passed; `pnpm typecheck` and `pnpm lint` pass.\n- Recorded AC3 alone on fresh demo data (`pnpm e2e:evidence e2e/na-22.spec.ts -g \"AC3\"`): passed, no `no close-up` note, no stop. Cut at ten frames a second at 390 wide: under the caption \"No email at the end of her card\", \"Skills / Events, Writing\", \"Wants to build / Fundraising\", then \"Back to home\" and the card's rounded end, with nothing between \"Fundraising\" and the button, rest close up and readable for 2.0 seconds (34.0 to 35.9 s of the film), after a readable move-in of about 0.2 s.\n- Not done here: the AC2 stumbles QA listed (not failures) stay as they are; this return was criterion 3 only. The evidence in `evidence/NA-22/` is QA's earlier recording; QA records it again."
+        },
+        {
+          "at": "2026-11-23T05:39",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review. Criterion 3's film: one step split so that its close-up holds the end of her card, where no email stands (06794c3). No app code changed."
+        },
+        {
+          "at": "2026-11-23T05:39",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA."
+        },
+        {
+          "at": "2026-11-23T05:39",
+          "author": "Claude",
+          "role": "AI Review",
+          "body": "The film fix is checked: the diff keeps every assertion, a frame at 390 wide shows the end of her card with no email, and the five checks are green on 06794c3 (612 unit, 114 end-to-end, pnpm check). In QA again; all three criteria are recorded anew."
         }
       ]
     },
