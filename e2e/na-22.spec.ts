@@ -227,7 +227,8 @@ test('AC1: on my first sign-in I am asked for my name, and can add the rest', as
     await expect(closeUp(signedInAs(page, 'Gudrun Example'))).toBeVisible();
   });
   await test.step('Her profile: the photo she added is kept', async () => {
-    await page.getByRole('button', { name: 'Your profile' }).click();
+    await page.getByRole('button', { name: 'More' }).click();
+    await page.getByRole('link', { name: 'Your profile', exact: true }).click();
     await expect(closeUp(photoOf(page, 'Your photo'))).toHaveJSProperty('naturalWidth', 256);
     // Nobody chose a time zone for her: her profile shows her device's, and keeps none.
     const me = meSchema.parse(await (await page.request.get(`/api/c/${gamma.slug}/me`)).json());
@@ -261,7 +262,8 @@ test('AC2: I can change these later and choose my time zone', async ({ page }) =
   await expect(signedInAs(page, 'Gudrun Example')).toBeVisible();
 
   await test.step('Her profile: her time zone is her browser’s', async () => {
-    await page.getByRole('button', { name: 'Your profile' }).click();
+    await page.getByRole('button', { name: 'More' }).click();
+    await page.getByRole('link', { name: 'Your profile', exact: true }).click();
     await expect(page).toHaveURL(`/${gamma.slug}/profile`);
     await expect(closeUp(field(page, 'Name'))).toHaveValue('Gudrun Example');
     await expect(closeUp(field(page, 'Time zone'))).toHaveValue('Europe/Copenhagen');
@@ -440,12 +442,14 @@ test('AC3: other members see my name, photo, line and skills, and my email if I 
     await expect(closeUp(card.getByText('Here to make events people remember.'))).toBeVisible();
     await expect(closeUp(card.getByText('Events, Writing'))).toBeVisible();
   });
-  // The end of her card, from her last skills down to its button: where her email would stand.
+  // The end of her card, from her last skills down: where her email would stand.
   await test.step('No email at the end of her card', async () => {
     const card = page.getByRole('main');
     await expect(closeUp(card.getByText('Wants to build'))).toBeVisible();
     await expect(closeUp(card.getByText('Fundraising'))).toBeVisible();
-    await expect(closeUp(card.getByRole('button', { name: 'Back to home' }))).toBeVisible();
+    // The list is the end of her card since story 2.7, which gave its "Back to home" to the
+    // rail: under her last skills, where her email would stand, the card ends.
+    await expect(closeUp(card.locator('dl'))).toBeVisible();
     await expect(card).not.toContainText(gamma.lead);
     await expectNoAccessibilityViolations(page);
   });

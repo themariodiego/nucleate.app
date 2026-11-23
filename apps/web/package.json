@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@nucleate/shared": "workspace:*",
+    "@tanstack/react-router": "1.170.46",
     "lucide-react": "1.76.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"

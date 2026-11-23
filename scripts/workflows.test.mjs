@@ -124,11 +124,16 @@ describe('every workflow', () => {
   });
 
   it('ends every job after minutes, not hours, on the system a builder’s session has', () => {
+    // Twenty minutes for every job but the checks, whose browser tests run one at a time and grow
+    // with every story: they came to about 17 minutes by story 2.4 (23 November 2026).
+    const mostMinutes = (/** @type {string} */ named) => (named === 'checks.yml checks' ? 45 : 20);
     for (const { named, head } of jobs) {
       expect(head, named).toMatch(/^runs-on: ubuntu-24\.04$/m);
       const [, minutes] = /^timeout-minutes: (\d+)$/m.exec(head) ?? [];
       expect(Number(minutes), `The minutes ${named} may take`).toBeGreaterThan(0);
-      expect(Number(minutes), `The minutes ${named} may take`).toBeLessThanOrEqual(20);
+      expect(Number(minutes), `The minutes ${named} may take`).toBeLessThanOrEqual(
+        mostMinutes(named),
+      );
     }
   });
 });

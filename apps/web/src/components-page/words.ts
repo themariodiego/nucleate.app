@@ -77,6 +77,14 @@ export const words = {
     name: 'Gudrun Example',
     photo: 'Photo of Gudrun Example',
   },
+  sheet: {
+    title: 'Sheet',
+    symbol: 'The symbol, at the top of the rail, where no logotype is beside it',
+    what: 'Rises from the bottom on a phone, in the middle on a computer, over the page dimmed',
+    open: 'Open a sheet',
+    inside: 'Escape, Close or a press on the dimmed page closes it.',
+    link: 'A link in the sheet',
+  },
   inputs: {
     title: 'Inputs',
     taskTitle: 'Task title',
@@ -86,6 +94,7 @@ export const words = {
     emailError: 'Enter the whole address, like sam@example.org.',
     chapter: 'Chapter',
     chapterName: 'Alpha',
+    firstStep: 'Add your skills',
     oneOfAFew: 'One of a few, in a row of a list; and a list that holds nothing yet',
     role: 'Role',
     roles: { member: 'Member', coordinator: 'Coordinator', lead: 'Lead' },

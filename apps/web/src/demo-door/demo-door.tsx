@@ -1,6 +1,7 @@
 import { demoPeopleSchema } from '@nucleate/shared';
 import { useEffect, useRef, useState } from 'react';
 import { ask, refusalOf, useAnswer } from '../api';
+import { requestKept } from '../connector/pending';
 import { CouldNotLoad } from '../home-screen';
 import { Button } from '../ui/button';
 import { Centred } from '../ui/centred';
@@ -190,13 +191,14 @@ export default function DemoDoor() {
     // The form is gone, and the keyboard with it: it goes to the screen that took its place.
     giveKeyboardTo(null);
   }, [chapters.state, drawn, door]);
-  const enter = (person: string) => {
+  const enter = (person: string, chapter: string) => {
     if (performance.now() < pressFrom.current) return;
     setEntering(person);
     signInAs(person).then(
-      // The way in takes a signed-in person on to their chapter.
+      // Back to the request to connect they came to sign in for, or straight to their chapter's
+      // home: by the way in, its waiting card would come and go first.
       () => {
-        location.assign('/');
+        location.assign(requestKept() ?? `/${chapter}/home`);
       },
       (error: unknown) => {
         setEntering(undefined);
@@ -268,7 +270,7 @@ export default function DemoDoor() {
                 dense
                 loading={entering === person}
                 onClick={() => {
-                  if (!entering) enter(person);
+                  if (!entering) enter(person, slug);
                 }}
               >
                 {words.person(who, role)}

@@ -1,5 +1,12 @@
 import type { MemberChange, Person } from '@nucleate/shared';
+import { eq } from 'drizzle-orm';
 import { members, photos } from './schema';
+
+/**
+ * A member who can open the chapter: neither paused nor removed. The one condition for it, which
+ * the store asks of whoever asks for anything and the teams ask of whoever they show.
+ */
+export const isActive = eq(members.status, 'active');
 
 type Member = typeof members.$inferSelect;
 

@@ -21,6 +21,15 @@ const root = document.getElementById('root');
 if (!root) throw new Error('index.html has no #root element.');
 
 loadBrandFont();
+// A page the browser keeps when it is left, and shows again as it was, on Back after Sign out for
+// one, asks everything anew: what it showed may be of a session that has ended since. It hides
+// what it shows as it is kept, so that nothing of it is painted again before it is loaded anew.
+addEventListener('pagehide', (event) => {
+  if (event.persisted) document.body.hidden = true;
+});
+addEventListener('pageshow', (event) => {
+  if (event.persisted) location.reload();
+});
 createRoot(root).render(
   <StrictMode>
     <ToastProvider>

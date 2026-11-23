@@ -10,7 +10,9 @@ import { Field } from '../ui/field';
 import { Logo } from '../ui/logo';
 import { Orb } from '../ui/orb';
 import { Select } from '../ui/select';
+import { Sheet } from '../ui/sheet';
 import { Stat } from '../ui/stat';
+import { Symbol } from '../ui/symbol';
 import { Tag } from '../ui/tag';
 import { Toast, useToast } from '../ui/toast';
 import { words } from './words';
@@ -111,230 +113,273 @@ export default function ComponentsPage() {
     };
   }, [sending]);
 
+  const [sheet, setSheet] = useState(false);
   return (
-    <main className="mx-auto grid max-w-board gap-48 px-16 pb-96">
-      <header className="grid justify-items-center gap-16 pb-16 text-center">
-        <Logo />
-        <h1 className="text-display sm:text-display-lg">{words.title}</h1>
-        <p className="max-w-reading text-ink-soft">
-          {words.intro} {words.whereItLives}
-        </p>
-      </header>
+    <>
+      <main className="mx-auto grid max-w-board gap-48 px-16 pb-96">
+        <header className="grid justify-items-center gap-16 pb-16 text-center">
+          <Logo />
+          <h1 className="text-display sm:text-display-lg">{words.title}</h1>
+          <p className="max-w-reading text-ink-soft">
+            {words.intro} {words.whereItLives}
+          </p>
+        </header>
 
-      <div className={columns}>
-        <div className={wide}>
-          <Block title={words.orb.title}>
-            <figure className="grid justify-items-center gap-12 text-center">
-              <div className="w-1/2">
-                <Orb variant="focus" />
+        <div className={columns}>
+          <div className={wide}>
+            <Block title={words.orb.title}>
+              <figure className="grid justify-items-center gap-12 text-center">
+                <div className="w-1/2">
+                  <Orb variant="focus" />
+                </div>
+                <figcaption className="text-body-sm text-ink-soft">{words.orb.session}</figcaption>
+              </figure>
+              <div className="grid grid-cols-3 justify-items-center gap-16">
+                {(['focus', 'rank', 'events'] as const).map((variant) => (
+                  <figure key={variant} className="grid w-full max-w-96 gap-12 text-center">
+                    <Orb variant={variant} />
+                    <figcaption className="text-body-sm text-ink-soft">
+                      {words.orb[variant]}
+                    </figcaption>
+                  </figure>
+                ))}
               </div>
-              <figcaption className="text-body-sm text-ink-soft">{words.orb.session}</figcaption>
-            </figure>
-            <div className="grid grid-cols-3 justify-items-center gap-16">
-              {(['focus', 'rank', 'events'] as const).map((variant) => (
-                <figure key={variant} className="grid w-full max-w-96 gap-12 text-center">
-                  <Orb variant={variant} />
-                  <figcaption className="text-body-sm text-ink-soft">
-                    {words.orb[variant]}
-                  </figcaption>
-                </figure>
-              ))}
-            </div>
-          </Block>
+            </Block>
 
-          <Block title={words.buttons.title}>
-            <Row label={words.buttons.kinds}>
-              <Button>{words.buttons.start}</Button>
-              <Button variant="secondary">{words.buttons.giveBack}</Button>
-              <Button variant="quiet">{words.buttons.skip}</Button>
-            </Row>
-            <Row label={words.buttons.dense}>
-              <Button dense>{words.buttons.claim}</Button>
-              <Button dense variant="secondary">
-                {words.buttons.askForChanges}
-              </Button>
-            </Row>
-            <Row label={words.buttons.off}>
-              <Button disabled>{words.buttons.publish}</Button>
-              <Button disabled variant="secondary">
-                {words.buttons.approve}
-              </Button>
-              <Button disabled variant="quiet">
-                {words.buttons.remove}
-              </Button>
-            </Row>
-            <Row label={words.buttons.underWay}>
-              <Button
-                loading={sending}
-                onClick={() => {
-                  setSending(true);
-                }}
-              >
-                {words.buttons.sendForReview}
-              </Button>
-            </Row>
-          </Block>
-
-          <Block title={words.chips.title}>
-            <Row>
-              {filters.map(({ name, icon }) => (
-                <Chip
-                  key={name}
-                  icon={icon}
-                  selected={chosen.includes(name)}
+            <Block title={words.buttons.title}>
+              <Row label={words.buttons.kinds}>
+                <Button>{words.buttons.start}</Button>
+                <Button variant="secondary">{words.buttons.giveBack}</Button>
+                <Button variant="quiet">{words.buttons.skip}</Button>
+              </Row>
+              <Row label={words.buttons.dense}>
+                <Button dense>{words.buttons.claim}</Button>
+                <Button dense variant="secondary">
+                  {words.buttons.askForChanges}
+                </Button>
+              </Row>
+              <Row label={words.buttons.off}>
+                <Button disabled>{words.buttons.publish}</Button>
+                <Button disabled variant="secondary">
+                  {words.buttons.approve}
+                </Button>
+                <Button disabled variant="quiet">
+                  {words.buttons.remove}
+                </Button>
+              </Row>
+              <Row label={words.buttons.underWay}>
+                <Button
+                  loading={sending}
                   onClick={() => {
-                    setChosen(
-                      chosen.includes(name)
-                        ? chosen.filter((other) => other !== name)
-                        : [...chosen, name],
-                    );
+                    setSending(true);
                   }}
                 >
-                  {name}
-                </Chip>
-              ))}
-            </Row>
-            <Row label={words.chips.off}>
-              <Chip icon={Archive} disabled>
-                {words.chips.archive}
-              </Chip>
-              <Chip icon={Pin} selected disabled>
-                {words.chips.pinned}
-              </Chip>
-            </Row>
-          </Block>
-
-          <Block title={words.tags.title}>
-            <Row label={words.tags.labels}>
-              <Tag>{words.tags.design}</Tag>
-              <Tag>{words.tags.events}</Tag>
-              <Tag>{words.tags.partnersAndGrowth}</Tag>
-            </Row>
-          </Block>
-
-          <Block title={words.avatars.title}>
-            <Row label={words.avatars.kinds}>
-              <Avatar name={words.avatars.name} src="/icon.svg" alt={words.avatars.photo} />
-              <Avatar name={words.avatars.name} src={undefined} alt={words.avatars.photo} />
-              <Avatar
-                size="large"
-                name={words.avatars.name}
-                src={undefined}
-                alt={words.avatars.photo}
-              />
-            </Row>
-          </Block>
-        </div>
-
-        <div className={narrow}>
-          <Block title={words.inputs.title}>
-            <div className="grid max-w-form gap-24">
-              <Field label={words.inputs.taskTitle} hint={words.inputs.taskTitleHint} />
-              <Field
-                label={words.inputs.email}
-                type="email"
-                defaultValue={words.inputs.emailTyped}
-                error={words.inputs.emailError}
-                // Keeps two lines under the input on a phone, whichever sentence stands there.
-                steady
-              />
-              <Field
-                label={words.inputs.chapter}
-                defaultValue={words.inputs.chapterName}
-                disabled
-              />
-              <Row label={words.inputs.oneOfAFew}>
-                <Select label={words.inputs.role} options={words.inputs.roles} />
-                <Select label={words.inputs.role} options={words.inputs.roles} disabled />
+                  {words.buttons.sendForReview}
+                </Button>
               </Row>
-              <EmptyState>{words.inputs.nothingYet}</EmptyState>
-            </div>
-          </Block>
+            </Block>
 
-          <Block title={words.numbers.title}>
-            <div className="flex flex-wrap gap-x-48 gap-y-24">
-              <Stat figure={words.numbers.days} label={words.numbers.streak} />
-              <Stat figure={words.numbers.points} label={words.numbers.xp} tone="accent" />
-              <Stat figure={words.numbers.third} label={words.numbers.place} />
-            </div>
-          </Block>
-
-          <Block title={words.cards.title}>
-            <div className="grid gap-8">
-              <h3 className="text-title">{words.cards.task}</h3>
-              <p className="text-ink-soft">{words.cards.why}</p>
-            </div>
-            <div className="flex gap-48">
-              <Stat figure={words.cards.days} label={words.cards.daysLeft} />
-              <Stat figure={words.cards.points} label={words.cards.xp} tone="purple" />
-            </div>
-          </Block>
-
-          <Block title={words.toast.title}>
-            <div className="flex">
-              <Toast message={words.toast.givenBack} onUndo={undo} />
-            </div>
-            <Row label={words.toast.keys}>
-              <Button
-                dense
-                variant="secondary"
-                onClick={() => {
-                  showToast({ message: words.toast.saved });
-                }}
-              >
-                {words.toast.show}
-              </Button>
-              <Button
-                dense
-                variant="secondary"
-                onClick={() => {
-                  showToast({ message: words.toast.givenBack, onUndo: undo });
-                }}
-              >
-                {words.toast.showWithUndo}
-              </Button>
-            </Row>
-          </Block>
-        </div>
-      </div>
-
-      <div className={columns}>
-        <div className={wide}>
-          <Block title={words.colour.title}>
-            <div className="grid gap-12">
-              <p className="text-caption text-ink-soft">{words.colour.carries}</p>
-              <div className="grid grid-cols-2 gap-16 sm:grid-cols-4">
-                {colours.carries.map((token) => (
-                  <Swatch key={token} token={token} />
+            <Block title={words.chips.title}>
+              <Row>
+                {filters.map(({ name, icon }) => (
+                  <Chip
+                    key={name}
+                    icon={icon}
+                    selected={chosen.includes(name)}
+                    onClick={() => {
+                      setChosen(
+                        chosen.includes(name)
+                          ? chosen.filter((other) => other !== name)
+                          : [...chosen, name],
+                      );
+                    }}
+                  >
+                    {name}
+                  </Chip>
                 ))}
+              </Row>
+              <Row label={words.chips.off}>
+                <Chip icon={Archive} disabled>
+                  {words.chips.archive}
+                </Chip>
+                <Chip icon={Pin} selected disabled>
+                  {words.chips.pinned}
+                </Chip>
+              </Row>
+            </Block>
+
+            <Block title={words.tags.title}>
+              <Row label={words.tags.labels}>
+                <Tag>{words.tags.design}</Tag>
+                <Tag>{words.tags.events}</Tag>
+                <Tag>{words.tags.partnersAndGrowth}</Tag>
+              </Row>
+            </Block>
+
+            <Block title={words.avatars.title}>
+              <Row label={words.avatars.kinds}>
+                <Avatar
+                  size="small"
+                  name={words.avatars.name}
+                  src={undefined}
+                  alt={words.avatars.photo}
+                />
+                <Avatar name={words.avatars.name} src="/icon.svg" alt={words.avatars.photo} />
+                <Avatar name={words.avatars.name} src={undefined} alt={words.avatars.photo} />
+                <Avatar
+                  size="large"
+                  name={words.avatars.name}
+                  src={undefined}
+                  alt={words.avatars.photo}
+                />
+              </Row>
+            </Block>
+
+            <Block title={words.sheet.title}>
+              <Row label={words.sheet.symbol}>
+                <Symbol />
+              </Row>
+              <Row label={words.sheet.what}>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setSheet(true);
+                  }}
+                >
+                  {words.sheet.open}
+                </Button>
+              </Row>
+            </Block>
+          </div>
+
+          <div className={narrow}>
+            <Block title={words.inputs.title}>
+              <div className="grid max-w-form gap-24">
+                <Field label={words.inputs.taskTitle} hint={words.inputs.taskTitleHint} />
+                <Field
+                  label={words.inputs.email}
+                  type="email"
+                  defaultValue={words.inputs.emailTyped}
+                  error={words.inputs.emailError}
+                  // Keeps two lines under the input on a phone, whichever sentence stands there.
+                  steady
+                />
+                <Field
+                  label={words.inputs.chapter}
+                  defaultValue={words.inputs.chapterName}
+                  disabled
+                />
+                <Row label={words.inputs.oneOfAFew}>
+                  <Select label={words.inputs.role} options={words.inputs.roles} />
+                  <Select label={words.inputs.role} options={words.inputs.roles} disabled />
+                </Row>
+                <EmptyState>{words.inputs.nothingYet}</EmptyState>
+                <EmptyState action={<Button variant="secondary">{words.inputs.firstStep}</Button>}>
+                  {words.inputs.nothingYet}
+                </EmptyState>
               </div>
-            </div>
-            <div className="grid gap-12">
-              <p className="text-caption text-ink-soft">{words.colour.partners}</p>
-              <div className="grid grid-cols-3 gap-16">
-                {colours.partners.map((token) => (
-                  <Swatch key={token} token={token} />
-                ))}
+            </Block>
+
+            <Block title={words.numbers.title}>
+              <div className="flex flex-wrap gap-x-48 gap-y-24">
+                <Stat figure={words.numbers.days} label={words.numbers.streak} />
+                <Stat figure={words.numbers.points} label={words.numbers.xp} tone="accent" />
+                <Stat figure={words.numbers.third} label={words.numbers.place} />
               </div>
-            </div>
-          </Block>
+            </Block>
+
+            <Block title={words.cards.title}>
+              <div className="grid gap-8">
+                <h3 className="text-title">{words.cards.task}</h3>
+                <p className="text-ink-soft">{words.cards.why}</p>
+              </div>
+              <div className="flex gap-48">
+                <Stat figure={words.cards.days} label={words.cards.daysLeft} />
+                <Stat figure={words.cards.points} label={words.cards.xp} tone="purple" />
+              </div>
+            </Block>
+
+            <Block title={words.toast.title}>
+              <div className="flex">
+                <Toast message={words.toast.givenBack} onUndo={undo} />
+              </div>
+              <Row label={words.toast.keys}>
+                <Button
+                  dense
+                  variant="secondary"
+                  onClick={() => {
+                    showToast({ message: words.toast.saved });
+                  }}
+                >
+                  {words.toast.show}
+                </Button>
+                <Button
+                  dense
+                  variant="secondary"
+                  onClick={() => {
+                    showToast({ message: words.toast.givenBack, onUndo: undo });
+                  }}
+                >
+                  {words.toast.showWithUndo}
+                </Button>
+              </Row>
+            </Block>
+          </div>
         </div>
 
-        <div className={narrow}>
-          <Block title={words.type.title}>
-            <div className="grid gap-4">
-              <p className="text-caption text-ink-soft">{words.type.typeface}</p>
-              <p>{hasRoobert ? words.type.roobert : words.type.fallback}</p>
-            </div>
-            {typeScale.map(({ name, size }) => (
-              <div key={name} className="grid gap-4">
-                <p className={size}>{words.type.sample}</p>
-                <p className="text-caption text-ink-soft">{name}</p>
+        <div className={columns}>
+          <div className={wide}>
+            <Block title={words.colour.title}>
+              <div className="grid gap-12">
+                <p className="text-caption text-ink-soft">{words.colour.carries}</p>
+                <div className="grid grid-cols-2 gap-16 sm:grid-cols-4">
+                  {colours.carries.map((token) => (
+                    <Swatch key={token} token={token} />
+                  ))}
+                </div>
               </div>
-            ))}
-          </Block>
+              <div className="grid gap-12">
+                <p className="text-caption text-ink-soft">{words.colour.partners}</p>
+                <div className="grid grid-cols-3 gap-16">
+                  {colours.partners.map((token) => (
+                    <Swatch key={token} token={token} />
+                  ))}
+                </div>
+              </div>
+            </Block>
+          </div>
+
+          <div className={narrow}>
+            <Block title={words.type.title}>
+              <div className="grid gap-4">
+                <p className="text-caption text-ink-soft">{words.type.typeface}</p>
+                <p>{hasRoobert ? words.type.roobert : words.type.fallback}</p>
+              </div>
+              {typeScale.map(({ name, size }) => (
+                <div key={name} className="grid gap-4">
+                  <p className={size}>{words.type.sample}</p>
+                  <p className="text-caption text-ink-soft">{name}</p>
+                </div>
+              ))}
+            </Block>
+          </div>
         </div>
-      </div>
-    </main>
+      </main>
+      {/* Outside the page's main content: the browser's top layer is where it is drawn. */}
+      <Sheet
+        label={words.sheet.title}
+        open={sheet}
+        onClose={() => {
+          setSheet(false);
+        }}
+      >
+        <div className="grid gap-16">
+          <p className="text-body">{words.sheet.inside}</p>
+          <a href="#top" className="underline">
+            {words.sheet.link}
+          </a>
+        </div>
+      </Sheet>
+    </>
   );
 }

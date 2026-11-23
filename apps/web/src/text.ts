@@ -100,42 +100,144 @@ export const text = {
     cancelFor: (email: string) => `Cancel the invitation to ${email}`,
     // Where no email can be sent: everywhere but the local app, for now (question Q49).
     notSwitchedOn: 'Invitations are not switched on yet. No email can be sent from here.',
-    // A member or a coordinator at the page's address.
-    forLeads: 'This page is for leads',
-    onlyLeads: (chapter: string) => `Only a lead of ${chapter} can invite people.`,
-    toHome: 'Back to home',
   },
   home: {
     title: 'Home',
     signedInAs: (name: string, role: string, chapter: string) =>
       `You are signed in as ${name}, ${role} of ${chapter}.`,
-    toCome: 'Your tasks, your week and the feed will be here.',
-    invite: 'Invite people',
     signOut: 'Sign out',
     stillSignedIn: 'You are still signed in. Try again.',
     noChapterHere: 'There is no chapter here for you',
     checkAddress: 'Check the address, or go to the chapter you belong to.',
     toYourChapter: 'Go to your chapter',
-    profile: 'Your profile',
-    people: 'People',
   },
-  // Somebody signed in whom no chapter has as a member now: removed, paused, or never joined.
-  noChapter: {
-    title: 'You are not in a chapter',
-    says: 'No chapter has you as a member now. A lead of your chapter can invite you again.',
+  // The places of a chapter, in the order of the rail. Until a place has content of its own it
+  // says what will appear there, and offers a first step that can be taken today, which for now is
+  // always a part of the member's profile (question Q57): to add it, or to change what was added.
+  places: {
+    home: {
+      name: 'Home',
+      toCome: 'Your tasks, your week and the feed will be here.',
+      firstStep: ['Fill in your profile', 'Change your profile'],
+    },
+    board: {
+      name: 'Board',
+      toCome: 'The chapter’s tasks will be here, from open to done.',
+      firstStep: ['Add your skills', 'Change your skills'],
+    },
+    focus: {
+      name: 'Focus',
+      toCome: 'Your focus sessions will be here, with who is working now.',
+      firstStep: ['Set your time zone', 'Change your time zone'],
+    },
+    rank: {
+      name: 'Rank',
+      toCome: 'The week’s board will be here, with the XP from finished work.',
+      firstStep: ['Add a photo', 'Change your photo'],
+    },
+    events: {
+      name: 'Events',
+      toCome: 'Your chapter’s events will be here, to join or to propose.',
+      firstStep: ['Say what you study', 'Change what you study'],
+    },
+    playbooks: {
+      name: 'Playbooks',
+      toCome: 'How your chapter does things will be here, step by step.',
+      firstStep: ['Add skills to build', 'Change skills to build'],
+    },
+    growth: {
+      name: 'Growth',
+      toCome: 'Your record, your goals and new opportunities will be here.',
+      firstStep: ['Add skills to build', 'Change skills to build'],
+    },
   },
-  // A chapter's people, for its members.
-  people: {
-    title: 'People',
-    whatFor: (chapter: string) => `Everyone in ${chapter}, and what they are good at.`,
-    search: 'Search by name or skill',
-    listOf: (chapter: string) => `People in ${chapter}`,
-    // Said to a screen reader as the list changes under the search.
-    found: (count: number) => (count === 1 ? '1 person' : `${count} people`),
-    noMatch: (typed: string) => `Nobody here matches “${typed}”.`,
-    notLoaded: 'The people could not be loaded.',
-    paused: 'Paused',
-    you: 'You',
+  // What stands around every screen of a chapter: the rail on a computer, the bar on a phone, and
+  // the sheet behind More.
+  shell: {
+    places: 'Places',
+    more: 'More',
+    close: 'Close',
+    // Under the member's name in the sheet: "Lead of Gamma".
+    roleIn: (role: string, chapter: string) => `${role} of ${chapter}`,
+    // An address inside a chapter that is none of its pages.
+    noPage: 'There is no page here',
+    choosePlace: 'Check the address, or choose a place to go on.',
+  },
+  // A page that is not for the member's role. Who it is for, and why, come from the one
+  // permissions function: never a role written into a screen.
+  forRole: {
+    title: (who: string) => `This page is for ${who}`,
+    roles: { lead: 'leads', coordinator: 'coordinators', member: 'members' },
+    only: (who: string, chapter: string, to: string) => `Only ${who} of ${chapter} can ${to}.`,
+    youAre: (role: string) => `You are ${role}.`,
+    to: {
+      invite: 'invite people',
+      'manage-members': 'change roles, pause memberships and remove people',
+      'manage-teams': 'create teams and choose who is on them',
+    },
+  },
+  // A chapter's teams, which everybody sees and a lead starts and fills. A team's coordinator is a
+  // "team coordinator" wherever it is named, so that it is never read as the chapter's role.
+  teams: {
+    title: 'Teams',
+    whatFor: (chapter: string) => `The teams of ${chapter}: what each is for and who is in it.`,
+    name: 'Team name',
+    nameHint: (most: number) => `Up to ${most} letters.`,
+    purpose: 'What the team is for',
+    purposeHint: 'One line, such as what it does for the chapter.',
+    create: 'Create team',
+    noName: 'Enter the team’s name.',
+    noPurpose: 'Say what the team is for.',
+    taken: 'There is a team of this name already. Choose another.',
+    none: 'Teams will be listed here, each with what it is for and who is in it.',
+    notLoaded: 'The teams could not be loaded.',
+    coordinatedBy: (name: string) => `Team coordinator: ${name}`,
+    noCoordinator: 'No team coordinator yet',
+    count: (members: number) =>
+      members === 0 ? 'No members yet' : members === 1 ? '1 member' : `${members} members`,
+    askingCount: (asking: number) => `${asking} asking to join`,
+    // A team's own page.
+    noTeam: 'There is no team here',
+    standing: 'Where you stand',
+    onIt: 'You are on this team.',
+    // A lead asks nobody: they add people, themselves among them.
+    leadNotOnIt: 'You are not on this team. To join it, add yourself below.',
+    asked: 'You asked to join. A lead or the team coordinator will answer.',
+    declined: 'Your request was not accepted. You can ask again.',
+    ask: 'Ask to join',
+    leave: 'Leave team',
+    members: 'Members',
+    teamCoordinator: 'Team coordinator',
+    nobodyOnIt: 'Nobody is on this team yet.',
+    toAdd: 'Member to add',
+    chooseMember: 'Choose a member',
+    add: 'Add to team',
+    everybodyOnIt: (chapter: string) => `Everybody in ${chapter} is on this team.`,
+    nameCoordinator: 'Name team coordinator',
+    remove: 'Remove',
+    removeNamed: (name: string) => `Remove ${name} from the team`,
+    asking: 'Asking to join',
+    accept: 'Accept',
+    acceptNamed: (name: string) => `Accept ${name}`,
+    decline: 'Decline',
+    declineNamed: (name: string) => `Decline ${name}`,
+    // Toasts: one line, about thirty letters on the narrowest phone.
+    created: 'Team created.',
+    notCreated: 'Not created. Try again.',
+    // No answer came: the server may have made it. The list below is asked for again.
+    noAnswer: 'No answer. Check the list.',
+    askedToJoin: 'Request sent.',
+    left: 'You left the team.',
+    added: 'Added to the team.',
+    removed: 'Removed from the team.',
+    coordinatorNamed: 'Team coordinator named.',
+    accepted: 'Request accepted.',
+    declinedIt: 'Request declined.',
+    notChanged: 'That did not work. Try again.',
+    // Somebody else answered it a moment ago, or it was made already.
+    answered: 'Answered already.',
+    // Who was named left the team or the chapter a moment ago: the team is shown as it is now.
+    changedMeanwhile: 'The team changed. See it now.',
   },
   // A member's profile in one chapter: the step before Home on their first sign-in there, and
   // their profile page afterwards. The two share a form.
@@ -193,10 +295,10 @@ export const text = {
     email: 'Email',
     // At an address of a member's page where there is nobody this person can see: true in their
     // own chapter and in another's alike.
-    // Somebody a lead removed, found by their address: their name stays for what they did.
-    removed: (chapter: string) => `No longer a member of ${chapter}.`,
     nobody: 'There is nobody here',
     checkAddress: 'Nobody you can see has this address. Check it, or go to your chapter.',
+    // The same, in one's own chapter, beside the rail.
+    checkAddressHere: 'Nobody you can see has this address. Check it, or choose a place to go on.',
   },
   // A role as it stands in a sentence about one person, and as a word of its own.
   role: { lead: 'a lead', coordinator: 'a coordinator', member: 'a member' },
@@ -235,6 +337,8 @@ export const text = {
     failed: 'This screen could not be loaded',
     checkConnection: 'Check your connection and try again.',
     retry: 'Try again',
+    // Read out while a screen waits for its answer: its card has nothing else to say yet.
+    waiting: 'Loading',
   },
   toast: {
     undo: 'Undo',

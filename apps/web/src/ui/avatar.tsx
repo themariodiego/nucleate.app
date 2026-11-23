@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 const sizes = {
-  small: 'size-48 text-body',
+  small: 'size-32 text-caption',
   medium: 'size-64 text-title-sm',
   large: 'size-96 text-title',
 };
@@ -17,7 +17,7 @@ export const initialsOf = (name: string) =>
     .toLocaleUpperCase();
 
 /**
- * A member's photo, round and in black and white: 48 pixels in a list, 64 in a form, 96 on a person's page, which makes many different photos look like
+ * A member's photo, round and in black and white, which makes many different photos look like
  * one team (docs/DESIGN.md, section 2). Without a photo, the first letters of their name on the
  * green tint, which a screen reader leaves out: the name stands beside it, and a name that is not
  * said yet has no letters. `alt` says whose photo.

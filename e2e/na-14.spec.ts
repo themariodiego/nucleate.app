@@ -75,6 +75,9 @@ async function bringToTop(block: Locator) {
 async function openWithClockStopped(page: Page, path: string) {
   await page.clock.install({ time: new Date('2026-11-19T09:00:00') });
   await page.goto(path);
+  // Once the screen has its answer: the hour the clock jumps would run out the 20 seconds the app
+  // waits for one (story 2.7), and the screen would say it could not be loaded.
+  await expect(page.locator('main[aria-busy="true"]')).toHaveCount(0);
   await page.clock.pauseAt(new Date('2026-11-19T10:00:00'));
 }
 
@@ -140,6 +143,7 @@ test('AC1: the components page shows buttons, cards, chips, inputs, big numbers,
       'Chips',
       'Tags',
       'Avatars',
+      'Sheet',
       'Inputs',
       'Big numbers',
       'Cards',
@@ -901,7 +905,7 @@ test('AC5: the page looks right at 360, 768 and 1440 pixels wide', async ({ page
           return [{ borderRadius, paddingLeft, paddingTop, left, right }];
         }),
       );
-      expect(cards.length, 'A card in each of the eleven blocks').toBe(11);
+      expect(cards.length, 'A card in each of the twelve blocks').toBe(12);
       for (const card of cards) {
         expect(card).toMatchObject({
           borderRadius: radius,

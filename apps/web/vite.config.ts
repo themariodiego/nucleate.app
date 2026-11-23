@@ -55,6 +55,8 @@ export default defineConfig(({ command, mode }) => {
   // or that draws in white, stops the build with a message that names it. The preview is built and
   // deployed without a test being run, and this is what keeps such a file from reaching it.
   brandDrawing('Nucleate-Logotype-RGB-Positive.svg', 'black');
+  // And the symbol, which the rail carries the same way (apps/web/src/ui/symbol.tsx).
+  brandDrawing('Nucleate-Symbol-RGB-Positive.svg', 'black');
 
   // The Cloudflare environment the app is built for is read once, here, the way Cloudflare's plugin
   // reads it: from the process, or else from Vite's settings files for this mode. It is then handed
