@@ -1,0 +1,313 @@
+import { randomBytes } from 'node:crypto';
+import { demoInboxSchema, outboxSchema, type DemoInbox } from '@nucleate/shared';
+import { expect, type Page } from '@playwright/test';
+import { readSettings } from '../scripts/lib/local-settings.mjs';
+import { expectNoAccessibilityViolations } from './support/accessibility';
+import { closeUp, test } from './support/evidence';
+import { misfits } from './support/measure';
+
+// The preview's demo inbox (answer A20), which is a change of its own and no story's: on the
+// preview no email leaves the machine, and what it would have sent is listed on the demo page,
+// behind the demo door's code, so that sign-in by link and invitations can be tried there.
+//
+// The app on this machine asks for no code. So where a test is about a door that has one, the page
+// is handed the preview's refusals until the code is typed: 401 from everything that asks for the
+// code there. From then on the app on this machine answers for itself, and the emails are its own.
+// That the Worker refuses so, and whom, is held by apps/worker/src/demo/inbox.test.ts.
+async function aDoorWithACode(page: Page) {
+  let typed = false;
+  for (const behindTheDoor of ['people', 'inbox'].map((route) => `**/api/demo/${route}`)) {
+    await page.route(behindTheDoor, (route) =>
+      typed ? route.fallback() : route.fulfill({ status: 401 }),
+    );
+  }
+  await page.route('**/api/sign-in/links', (route) =>
+    typed ? route.fallback() : route.fulfill({ status: 401 }),
+  );
+  await page.route('**/api/demo/code', (route) => {
+    typed = true;
+    return route.fulfill({ status: 204 });
+  });
+  return {
+    /** The code changes, as a deploy or the dashboard changes it: every device is asked again. */
+    change: () => {
+      typed = false;
+    },
+  };
+}
+/** A code as a deploy makes one. This one opens nothing anywhere. */
+async function typeTheCode(page: Page) {
+  await page.getByRole('textbox', { name: 'Code' }).fill('k7mq-x2vd-9hpn');
+  await page.getByRole('button', { name: 'Open the preview' }).click();
+}
+
+const inboxTitle = (page: Page) => page.getByRole('heading', { level: 1, name: 'Demo inbox' });
+const emails = (page: Page) => page.getByRole('list', { name: 'Emails' });
+/** The newest email to an address: the tests beside this one fill the same inbox with theirs. */
+const emailTo = (page: Page, to: string) =>
+  emails(page).getByRole('listitem').filter({ hasText: to }).first();
+/**
+ * Waits until the app has written an email to the address. It writes after it has answered, so
+ * that the answer's time says nothing of whose address it is: an inbox opened at once may not
+ * hold the email yet. Asked beside the page, as nothing of the page's is: on this machine the
+ * door has no code.
+ */
+async function written(page: Page, to: string) {
+  const sentTo = async () =>
+    demoInboxSchema
+      .parse(await (await page.request.get('/api/demo/inbox')).json())
+      .filter((email) => email.to === to).length;
+  await expect.poll(sentTo).toBeGreaterThan(0);
+}
+
+test('Where the door has a code, a demo person asks for a sign-in link, finds it in the demo inbox behind the code, and is signed in by it', async ({
+  page,
+}) => {
+  const email = 'alpha.lead@nucleate.test';
+  const send = page.getByRole('button', { name: 'Email me a sign-in link' });
+  await aDoorWithACode(page);
+
+  await test.step('Asta asks for a sign-in link on a device that has not typed the code', async () => {
+    await page.goto('/');
+    await page.getByLabel('Email').fill(email);
+    await send.click();
+    const closed = page.getByRole('heading', { name: 'This preview is closed to visitors' });
+    // The button she pressed is gone: the keyboard is on the title that took the form's place.
+    await expect(closeUp(closed)).toBeFocused();
+    await expect(page.getByText(/^A sign-in link is made here only for a device/)).toBeVisible();
+    // Nothing says a link is on its way, to her address or to anybody's.
+    await expect(page.getByRole('heading', { name: 'Check your email' })).toHaveCount(0);
+    await expectNoAccessibilityViolations(page);
+  });
+  await test.step('The screen leads to the demo page, where she types the code once', async () => {
+    await page.getByRole('link', { name: 'Enter the code' }).click();
+    await expect(page).toHaveURL('/demo');
+    await typeTheCode(page);
+    await expect(closeUp(page.getByRole('button', { name: 'Asta Example, lead' }))).toBeVisible();
+  });
+  await test.step('She asks again: the screen says no email is sent, and where the link is', async () => {
+    await page.getByRole('link', { name: 'Back to sign-in' }).click();
+    await page.getByLabel('Email').fill(email);
+    await send.click();
+    await expect(page.getByRole('heading', { name: 'Check your email' })).toBeFocused();
+    await expect(
+      closeUp(page.getByText(/^This is a preview: no email is sent\. A link to an address/)),
+    ).toBeVisible();
+    await expectNoAccessibilityViolations(page);
+    await written(page, email);
+  });
+  await test.step('The demo inbox lists the email: to whom, what it is, when, and its link', async () => {
+    await page.getByRole('link', { name: 'Open the demo inbox' }).click();
+    await expect(page).toHaveURL('/demo/inbox');
+    await expect(inboxTitle(page)).toBeVisible();
+    await expect(closeUp(emailTo(page, email))).toContainText(/Sign-in link · \d\d:\d\d/);
+    await expect(emailTo(page, email).locator('time')).toHaveAttribute('datetime', /T.+Z$/);
+  });
+  await test.step('She follows the link: signed in, at Alpha’s home', async () => {
+    // The link's name says whose it is, for somebody who hears the list and does not see it.
+    await emailTo(page, email)
+      .getByRole('link', { name: `Open sign-in link to ${email}` })
+      .click();
+    await expect(page).toHaveURL('/alpha/home');
+    await expect(
+      closeUp(page.getByText('You are signed in as Asta Example, a lead of Alpha.')),
+    ).toBeVisible();
+  });
+});
+
+// A lead invites into a chapter of the test's own, as every browser test that invites does
+// (docs/TEST_STRATEGY.md, section 2): a reset of the demo data, which another spec asks for while
+// this one runs, takes the invitations into Alpha and Beta with it. On the preview the lead is a
+// demo lead, and that a demo lead's invitation is kept, listed and opened there is the Worker
+// test's (apps/worker/src/demo/inbox.test.ts). The screens are the same ones.
+const { SEED_TOKEN, OPERATOR_TOKEN } = readSettings();
+const bearer = (token = '') => ({ Authorization: `Bearer ${token}` });
+
+/** Starts a chapter and signs its lead in by her invitation, with her name said as her first screen asks. */
+async function chapterWithItsLead(page: Page) {
+  const mark = randomBytes(3).toString('hex');
+  const [slug, lead] = [`gamma-${mark}`, `lead.${mark}@nucleate.test`];
+  const started = await page.request.post('/api/operator/chapters', {
+    headers: bearer(OPERATOR_TOKEN),
+    data: { name: 'Gamma', slug, lead },
+  });
+  expect(started.status()).toBe(201);
+  const headers = bearer(SEED_TOKEN);
+  const outbox = await page.request.get(`/api/demo/outbox?to=${lead}`, { headers });
+  await page.goto(outboxSchema.parse(await outbox.json())[0]?.link ?? '');
+  await expect(page).toHaveURL(`/${slug}/home`);
+  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  const said = { line: '', work: '', skills: [], wants: [], timeZone: null, showEmail: false };
+  const named = await page.request.put(`/api/c/${slug}/me`, {
+    headers: { Origin: test.info().project.use.baseURL ?? '' },
+    data: { ...said, name: 'Gamma Lead' },
+  });
+  expect(named.status()).toBe(200);
+  return { slug, person: (first: string) => `${first}.${mark}@nucleate.test` };
+}
+
+test('Where the door has a code, a lead invites a demo address, finds the invitation in the demo inbox, and its link makes its owner a member, signed in', async ({
+  page,
+}) => {
+  const gamma = await chapterWithItsLead(page);
+  const carl = gamma.person('carl');
+  await aDoorWithACode(page);
+
+  await test.step('On a device that has typed the code, Gamma’s lead opens Invitations', async () => {
+    await page.goto('/demo');
+    await typeTheCode(page);
+    await expect(page.getByRole('link', { name: 'Open the demo inbox' })).toBeVisible();
+    await page.goto(`/${gamma.slug}/invitations`);
+    // The page says that no email is sent, and which addresses the inbox lists.
+    await expect(
+      closeUp(page.getByText(/^This is a preview: no email is sent\. An invitation to an address/)),
+    ).toBeVisible();
+    await expectNoAccessibilityViolations(page);
+  });
+  await test.step('She invites Carl, at an address of the demo data’s kind', async () => {
+    await page.getByLabel('Email addresses').fill(carl);
+    await page.getByLabel('Email addresses').press('Enter');
+    await page.getByRole('button', { name: 'Send invitations' }).click();
+    const pending = page.getByRole('region', { name: 'Pending invitations' });
+    await expect(closeUp(pending.getByRole('listitem'))).toContainText(carl);
+    await written(page, carl);
+  });
+  await test.step('The demo inbox lists the invitation to Carl, with its link', async () => {
+    await page.getByRole('link', { name: 'Open the demo inbox' }).click();
+    await expect(page).toHaveURL('/demo/inbox');
+    await expect(closeUp(emailTo(page, carl))).toContainText(/Invitation · \d\d:\d\d/);
+  });
+  await test.step('The link is followed as Carl would: he is a member of Gamma, signed in', async () => {
+    await emailTo(page, carl)
+      .getByRole('link', { name: `Open invitation to ${carl}` })
+      .click();
+    await expect(page).toHaveURL(`/${gamma.slug}/home`);
+    await expect(
+      closeUp(page.getByText(`You are signed in as ${carl}, a member of Gamma.`)),
+    ).toBeVisible();
+  });
+});
+
+/** An email of the inbox as its route answers one, sent now. The tokens open nothing. */
+const anEmail = (to: string, kind: DemoInbox[number]['kind'], digit: string) => ({
+  to,
+  kind,
+  link: `/${kind}#${digit.repeat(64)}`,
+  sentAt: new Date().toISOString(),
+});
+
+test('The demo inbox on a phone and a desktop: it waits without moving, says when it is empty or could not be loaded, and keeps a long address inside its card', async ({
+  page,
+}) => {
+  const inbox = '**/api/demo/inbox';
+  const again = page.getByRole('button', { name: 'Check again' });
+  // An address with a run of 60 letters that has no place to break, and one of the usual kind.
+  const long = `${'a'.repeat(60)}@nucleate.test`;
+  const listed = [
+    anEmail(long, 'invitation', 'a'),
+    anEmail('alpha.member2@nucleate.test', 'sign-in', 'b'),
+  ];
+
+  await test.step('While the inbox is asked for: its title and words, and the list on its way', async () => {
+    let arrive = () => undefined as void;
+    const held = new Promise<void>((resolve) => (arrive = resolve));
+    await page.route(inbox, async (route) => {
+      await held;
+      await route.fulfill({ json: [] });
+    });
+    await page.goto('/demo/inbox');
+    await expect(inboxTitle(page)).toBeVisible();
+    await expect(page.getByRole('main')).toHaveAttribute('aria-busy', 'true');
+    const waiting = await inboxTitle(page).boundingBox();
+    arrive();
+    await expect(closeUp(page.getByText(/^No emails yet\./))).toBeVisible();
+    await expect(page.getByRole('main')).not.toHaveAttribute('aria-busy');
+    // The page starts at the top of the window: nothing above the list moved when it came.
+    expect(await inboxTitle(page).boundingBox()).toEqual(waiting);
+    await expect(page.getByText(/^No email leaves this preview\./)).toBeVisible();
+    await expectNoAccessibilityViolations(page);
+    await page.unroute(inbox);
+  });
+  await test.step('The server fails: the inbox says so, and Check again asks anew', async () => {
+    await page.route(inbox, (route) => route.fulfill({ status: 500 }));
+    await again.click();
+    await expect(closeUp(page.getByText('The inbox could not be loaded.'))).toBeVisible();
+    await page.unroute(inbox);
+    await page.route(inbox, (route) => route.fulfill({ json: listed }));
+    await again.click();
+    await expect(emails(page).getByRole('listitem')).toHaveCount(2);
+    // The button that asked keeps the keyboard through both answers.
+    await expect(again).toBeFocused();
+  });
+  await test.step('Two emails, one to an address of 60 letters without a break: each in its row', async () => {
+    await expect(closeUp(emailTo(page, 'alpha.member2@nucleate.test'))).toContainText(
+      /Sign-in link · \d\d:\d\d/,
+    );
+    await expect(emailTo(page, long)).toContainText(/Invitation · \d\d:\d\d/);
+    await expectNoAccessibilityViolations(page);
+  });
+  await test.step('At 320, 390 and 1440 wide nothing sticks out, and the address breaks inside its card', async () => {
+    const card = page.getByRole('main').locator('> div > div').first();
+    for (const width of [320, 390, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect(emailTo(page, long)).toBeVisible();
+      expect(await misfits(page), `at ${width}`).toEqual([]);
+      const [around, address] = [
+        await card.boundingBox(),
+        await emailTo(page, long).getByText(long).boundingBox(),
+      ];
+      const [left, right] = [around?.x ?? 0, (around?.x ?? 0) + (around?.width ?? 0)];
+      expect(address?.x, `at ${width}`).toBeGreaterThanOrEqual(left);
+      expect((address?.x ?? 0) + (address?.width ?? 0), `at ${width}`).toBeLessThanOrEqual(right);
+      // Each link is a target of 44 pixels, whatever the window.
+      const target = await emails(page).getByRole('link').first().boundingBox();
+      expect(target?.height, `at ${width}`).toBeGreaterThanOrEqual(44);
+    }
+  });
+  await test.step('By the keyboard: each email’s link in turn, named by whose it is, then Check again and the way back', async () => {
+    await page.reload();
+    await expect(emails(page).getByRole('listitem')).toHaveCount(2);
+    const stops = [
+      page.getByRole('link', { name: `Open invitation to ${long}` }),
+      page.getByRole('link', { name: 'Open sign-in link to alpha.member2@nucleate.test' }),
+      again,
+      page.getByRole('link', { name: 'Back to the demo people' }),
+    ];
+    for (const stop of stops) {
+      await page.keyboard.press('Tab');
+      await expect(stop).toBeFocused();
+    }
+    // A link leads into the app and nowhere else, token and all.
+    await expect(stops[0] ?? again).toHaveAttribute('href', `/invitation#${'a'.repeat(64)}`);
+  });
+});
+
+test('The demo inbox is behind the door: it asks for the code at its own address, opens with it, and asks again when the code has changed', async ({
+  page,
+}) => {
+  const door = await aDoorWithACode(page);
+  const field = page.getByRole('textbox', { name: 'Code' });
+
+  await test.step('A device that has not typed the code opens the inbox: the code is asked for', async () => {
+    await page.goto('/demo/inbox');
+    await expect(closeUp(field)).toBeVisible();
+    await expect(inboxTitle(page)).toHaveCount(0);
+    await expect(emails(page)).toHaveCount(0);
+  });
+  await test.step('With the code typed, the inbox opens where the form stood', async () => {
+    await typeTheCode(page);
+    await expect(closeUp(inboxTitle(page))).toBeVisible();
+    await expect(page).toHaveURL('/demo/inbox');
+    // The form took the keyboard with it: it is on the screen that took its place, not on nothing.
+    await expect(page.getByRole('main')).toBeFocused();
+  });
+  await test.step('The code changes while the inbox is open: Check again asks for the new one', async () => {
+    door.change();
+    await page.getByRole('button', { name: 'Check again' }).click();
+    await expect(closeUp(page.getByRole('alert'))).toHaveText(
+      'The code has changed. Enter the new one.',
+    );
+    await expect(field).toBeFocused();
+    await expect(inboxTitle(page)).toHaveCount(0);
+  });
+});

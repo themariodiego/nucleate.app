@@ -189,6 +189,13 @@ const everyRoute = () => [
   new Request(address('/people')),
   new Request(address('/session/alpha.lead'), { method: 'POST', headers: ownPage }),
   new Request(address('/code'), { method: 'POST', headers: ownPage }),
+  new Request(address('/inbox')),
+  new Request(address('/outbox?to=alpha.lead@nucleate.test'), { headers: seedToken }),
+  new Request(address('/minutes-pass'), {
+    method: 'POST',
+    headers: seedToken,
+    body: JSON.stringify({ email: 'alpha.lead@nucleate.test', minutes: 1 }),
+  }),
 ];
 const statuses = async (running: Env) =>
   Promise.all(everyRoute().map(async (request) => (await worker.fetch(request, running)).status));
@@ -203,16 +210,23 @@ function named(environment: string | undefined): Env {
 it.each(['production', 'staging', '', undefined])(
   'does not exist where the environment is %j',
   async (environment) => {
-    expect(await statuses(named(environment))).toEqual([404, 404, 404, 404, 404, 404]);
+    const answers = await statuses(named(environment));
+    expect(answers).toEqual(answers.map(() => 404));
+    expect(answers).toHaveLength(9);
   },
 );
 
-it('resets on the preview, has no route there that reads, and names and signs in nobody who has not typed the code', async () => {
+it('resets on the preview, has no route there that reads for the seed token or lets time pass, and names nobody, signs nobody in and shows no email to who has not typed the code', async () => {
   // The local runtime has no jurisdictions, so the EU's stores are stood in for by its own.
   const CHAPTER = { jurisdiction: () => env.CHAPTER } as unknown as Env['CHAPTER'];
 
   // The door's code has tests of its own: door-code.test.ts.
-  expect(await statuses({ ...named('preview'), CHAPTER })).toEqual([404, 404, 204, 401, 401, 401]);
+  expect(await statuses({ ...named('preview'), CHAPTER })).toEqual([
+    ...[404, 404, 204, 401, 401, 401],
+    ...[401, 404, 404],
+  ]);
+  // In the local app every one of them answers its rightful caller; the code's route has no code to take.
+  expect(await statuses(env)).toEqual([200, 200, 204, 200, 204, 401, 200, 200, 204]);
 });
 
 /**

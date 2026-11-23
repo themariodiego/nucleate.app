@@ -116,7 +116,7 @@ it('invites a list for a lead, each with a role: a hash and the store’s id in 
   });
 });
 
-it('answers nobody but a lead of the chapter, at any of the four routes, and in the local app alone', async () => {
+it('answers nobody but a lead of the chapter, at any of the four routes, and nowhere that has no outbox', async () => {
   const asta = await signedIn('alpha.lead');
   await asta.invite(['nora@nucleate.test']);
   const [nora] = (await asta.pending()) as { id: string }[];
@@ -137,9 +137,11 @@ it('answers nobody but a lead of the chapter, at any of the four routes, and in 
   for (const person of ['alpha.member1', 'alpha.coordinator']) {
     expect(await statuses(await signedIn(person), nora?.id), person).toEqual([403, 403, 403, 403]);
   }
-  // Where no email can be sent the routes do not answer, a lead's session or not (question Q49).
+  // Where no email can be sent or kept the routes do not answer, a lead's session or not
+  // (question Q49). The preview keeps them in its demo inbox since answer A20, and answers a
+  // browser that has typed its door's code (demo/inbox.test.ts).
   const door = await ask('/api/demo/session/alpha.lead', { method: 'POST' });
-  for (const ENVIRONMENT of ['preview', 'production', undefined]) {
+  for (const ENVIRONMENT of ['production', 'staging', '', undefined]) {
     const elsewhere = inChapter({ Cookie: cookieOf(door) }, 'alpha', {
       ...env,
       ENVIRONMENT,
