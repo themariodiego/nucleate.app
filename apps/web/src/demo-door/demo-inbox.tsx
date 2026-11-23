@@ -70,7 +70,7 @@ export function DemoInbox({ onShut }: { onShut: () => void }) {
             // An email in grey: an address, a line under it, and the room of its link.
             <div aria-hidden className="grid gap-4">
               <p>
-                <Bar>{said.back}</Bar>
+                <Bar>{said.anAddress}</Bar>
               </p>
               <p className="text-body-sm">
                 <Bar>{said.kind.invitation}</Bar>
