@@ -1,6 +1,7 @@
 import { demoPeopleSchema } from '@nucleate/shared';
 import { useEffect, useRef, useState } from 'react';
 import { ask, refusalOf, useAnswer } from '../api';
+import { requestKept } from '../connector/pending';
 import { CouldNotLoad } from '../home-screen';
 import { Button } from '../ui/button';
 import { Centred } from '../ui/centred';
@@ -194,9 +195,10 @@ export default function DemoDoor() {
     if (performance.now() < pressFrom.current) return;
     setEntering(person);
     signInAs(person).then(
-      // Straight to their chapter's home: by the way in, its waiting card would come and go first.
+      // Back to the request to connect they came to sign in for, or straight to their chapter's
+      // home: by the way in, its waiting card would come and go first.
       () => {
-        location.assign(`/${chapter}/home`);
+        location.assign(requestKept() ?? `/${chapter}/home`);
       },
       (error: unknown) => {
         setEntering(undefined);
