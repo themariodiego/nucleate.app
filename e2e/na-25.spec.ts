@@ -704,3 +704,98 @@ test('The rail’s foot within reach at 1280 by 600, and the bar’s focus rings
     if (place === 'Focus') expect(ring?.onTheDisc).toBe(true);
   }
 });
+
+// From the third look: while a sheet is open the page behind it cannot be scrolled.
+/** Scrolls Your profile to its foot, opens More, and answers where the page stands. */
+async function sheetOpenLow(page: Page) {
+  await page.goto('/alpha/profile');
+  await expect(title(page, 'Your profile')).toBeVisible();
+  await page.evaluate(() => {
+    scrollTo(0, document.documentElement.scrollHeight);
+  });
+  const low = await page.evaluate(() => scrollY);
+  expect(low).toBeGreaterThan(100);
+  const card = await page.getByRole('main').locator('> :last-child').boundingBox();
+  await more(page).click();
+  await expect(sheet(page)).toBeVisible();
+  return { low, card };
+}
+
+/** Closes the sheet with Escape, and waits for the step back to the page under it. */
+async function closeTheSheet(page: Page) {
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !('more' in (history.state ?? {})));
+  await expect(sheet(page)).toBeHidden();
+}
+
+test('On a computer the wheel and PageUp leave the page behind the sheet where it was', async ({
+  page,
+  as,
+}) => {
+  await as('alpha.member1');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { low, card } = await sheetOpenLow(page);
+  // Nothing moves sideways as the page's scrollbar goes. The suite's Chromium draws none, so the
+  // room a scrollbar takes is held as well: kept on a computer whether or not there is one.
+  expect(await page.getByRole('main').locator('> :last-child').boundingBox()).toEqual(card);
+  expect(
+    await page.evaluate(() => getComputedStyle(document.documentElement).scrollbarGutter),
+  ).toBe('stable');
+  await page.mouse.move(100, 100);
+  await page.mouse.wheel(0, -400);
+  await page.keyboard.press('PageUp');
+  await page.waitForTimeout(300); // a wheel's scroll is animated: give it the time it would take
+  expect(await page.evaluate(() => scrollY)).toBe(low);
+  await closeTheSheet(page);
+  expect(await page.evaluate(() => scrollY)).toBe(low);
+});
+
+test.describe('On a touch screen', () => {
+  test.use({ ...phone });
+  test('a drag on the sheet or on the dimmed page leaves the page behind where it was', async ({
+    page,
+    as,
+  }) => {
+    await as('alpha.member1');
+    const touch = await page.context().newCDPSession(page);
+    /** A finger put down at one height and moved to another, as the browser receives it. */
+    const drag = async (from: number, to: number) => {
+      const at = (y: number) => [{ x: 195, y }];
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(from) });
+      for (let step = 1; step <= 10; step += 1) {
+        const y = from + ((to - from) * step) / 10;
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(y) });
+      }
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    // The same drag, with no sheet, does scroll the page: the test can see a scroll.
+    await page.goto('/alpha/profile');
+    await expect(title(page, 'Your profile')).toBeVisible();
+    await drag(600, 200);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
+    const { low } = await sheetOpenLow(page);
+    for (const [from, to, where] of [
+      [60, 400, 'the dimmed page above the sheet'],
+      [700, 820, 'the sheet itself'],
+    ] as const) {
+      await drag(from, to);
+      await page.waitForTimeout(600); // a drag's scroll runs on after the finger lifts
+      expect(await page.evaluate(() => scrollY), where).toBe(low);
+    }
+    await closeTheSheet(page);
+    expect(await page.evaluate(() => scrollY)).toBe(low);
+  });
+});
+
+test('The components page’s sheet holds the page behind it too', async ({ page }) => {
+  await page.goto('/components');
+  const open = page.getByRole('button', { name: 'Open a sheet' });
+  await open.scrollIntoViewIfNeeded();
+  const at = await page.evaluate(() => scrollY);
+  expect(at).toBeGreaterThan(100);
+  await open.click();
+  await expect(page.getByRole('dialog', { name: 'Sheet' })).toBeVisible();
+  await page.mouse.wheel(0, 600);
+  await page.waitForTimeout(300); // a wheel's scroll is animated: give it the time it would take
+  expect(await page.evaluate(() => scrollY)).toBe(at);
+});

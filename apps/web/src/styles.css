@@ -178,6 +178,19 @@
      */
     scroll-padding-block: var(--spacing-32) calc(var(--spacing-96) + var(--bar-room, 0px));
   }
+  /* On a computer the room of a scrollbar is kept whether or not there is one, so that nothing
+     moves sideways when it comes or goes, as when a sheet opens. A phone draws its scrollbar over
+     the page, and keeps no room for it. */
+  @media (width >= 480px) {
+    html {
+      scrollbar-gutter: stable;
+    }
+  }
+  /* While a sheet is open the page behind it stays where it is: no wheel, key or finger scrolls it
+     (apps/web/src/ui/sheet.tsx). The components page's sheet too. */
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
   /* A phone's bar of places takes the foot of the window, a safe area under it included. */
   @media (width < 480px) {
     :root:has([data-bar]) {
