@@ -1,0 +1,106 @@
+# Review: NA-24, story 2.6, organise teams
+
+Base `55686f1`, branch `story/na-24`. Built before story 2.5's screens, by answer A4. The builder stopped at the size cap after part 1 (the server); one branch, reviewed in passes while it is built.
+
+## First pass: part 1, as it stood at `6fa1eda`
+
+The spec (`e2e/na-24.spec.ts`, written first); the rules (`can()` with a team as subject for `answer-join-requests`, `manage-teams` for leads; `packages/shared/src/teams.ts`); the store (migration `0003_teams`, `apps/worker/src/chapter/teams.ts` with one projection of members, `teamsFor` and `changeTeams`), seven routes in `apps/worker/src/api/teams.ts`, two demo teams per demo chapter, and a test that walks every chapter route at another chapter's address. About 1,420 handwritten lines with the spec. Read from git objects by a reviewer who did not see the build.
+
+**Verdict: two must-fix and one weak criterion; taken by the builder with part 2, not a formal return.**
+
+### Criteria → tests (`e2e/na-24.spec.ts`)
+
+- AC1: ok — "AC1: as a lead, I create a team with a name and a purpose, and add members and a coordinator". In a chapter of its own, so its opening empty state also shows that a chapter made by `pnpm chapter:create` gets no demo teams; the server side in `apps/worker/src/api/teams.test.ts:87-184`.
+- AC2: **weak** — "AC2: everyone in the chapter can see the teams and who is in them" (:210-245): a member, a coordinator and a lead are shown the teams' names and purposes, but "who is in them" (a team opened, its members, its coordinator marked, no `@`) only to the lead, the last in the loop; the member never opens a team on a phone either. The Worker test proves it for a member at the route; the film does not.
+- AC3: ok — "AC3: as a member, I ask to join a team, and a lead or its coordinator accepts": the chapter's coordinator who coordinates another team sees no requests on this one; a member who coordinates this team accepts; the lead declines, and accepts a second request.
+
+### Must-fix
+
+1. `docs/ARCHITECTURE.md:172` — "Today it is `can(actor, action)` with one action, `invite`" is untrue: three actions now, and `can(actor, action, team)` for `answer-join-requests`, where the team's own coordinator may answer whatever their role. Say so, and name the table's `teamCoordinator` column.
+2. `apps/worker/src/chapter/teams.ts:116-127` — "Whoever asked to join is answered by it" (adding somebody answers their request) has no test: deleting those lines fails nothing. A test: a member asks, the lead adds her, her request is null and nobody's list of askers holds her.
+3. AC2 (from the map above): open a team as an ordinary member on no team, and close up on its members.
+
+### Should-fix
+
+- `apps/worker/src/chapter/teams.ts:170` against `:74` — two readings of who coordinates a team: the list counts a coordinator only if they are on the team and shown; answering a request passes the raw `coordinatorId` to `can`. They agree today; once story 2.5 keeps paused and removed rows, a hidden coordinator would be refused on screen but pass in the answer, and come back as coordinator when resumed. One helper, "the coordinator of this team as shown", in both places.
+- `apps/web/src/text.ts:176` with `apps/web/src/shell/places.tsx:111` — the page for a role would say "Only a lead … can answer requests to join a team", which is untrue: a team coordinator can. Keep that action out of the page for a role, or name the team coordinator.
+- `teams.test.ts:195` — nothing checks that a coordinator who is not a lead gets each asker in `people`, which is how the screen names who asks.
+- `apps/worker/src/api/teams.ts:57-68` — the `:team` and `:member` path parameters reach the store unvalidated; parse them at the edge.
+- `docs/ARCHITECTURE.md:69` — the paragraph of each story's routes lacks the seven team routes.
+- What story 2.5 must change when it returns (the orchestrator writes it in `docs/STATE.md` at the merge): its migration `0003_member_status` collides with `0003_teams` and becomes `0004` with a fresh snapshot; its `allowed` table takes this story's `{ roles }` shape; `shownOnTeams` uses 2.5's active-member condition, one condition and not two; removing a member deletes their team rows and requests and clears any team they coordinate, in the same transaction; a paused member is hidden by the projection.
+
+### Nits
+
+`plain` repeats `profile.ts`' normalising, and `teamNameKey` will be a second folding rule beside 2.5's search rule; `max(most)` counts UTF-16 units, not letters, and `\s` misses U+200B; a create does not say which team is new, and the spec finds it by the name as typed; the route walk leaves out `ALL` routes and the bare chapter path (already carried); `e2e/na-24.spec.ts:367` asserts `members` where `request: null` says what is meant; `docs/TEST_STRATEGY.md:94` could add the demo teams.
+
+### Part 2 must not get wrong
+
+1. The coordinator first in a team's list, in one place, from `team.coordinator`; never mark somebody coordinator who is not in its members.
+2. Names from the answer's `people` only (name and photo); never `/people/:id` for a list or a request row (it carries line, skills and sometimes email).
+3. The answer buttons by `can(me.member, 'answer-join-requests', { coordinator: team.coordinator })`, or by the server's `asking` being present; never a hand comparison such as `team.coordinator === me.id` or `role === 'lead'` in a component. Create and add controls by `can(me.member, 'manage-teams')`.
+4. Never the page for a role for `answer-join-requests`: a team's page is for everybody.
+5. Every refusal in words in `text.ts`: 409 `taken` ("There is a team of this name already. Choose another."), `notMember`, `notOnTeam`, `answered` (answered a moment ago by somebody else; reload the list). A 404 on a team's address, no such team or another chapter's id, is one "no team here" state.
+6. Every change (create, add, make coordinator, leave, ask, accept, decline) shows at once, then takes the server's whole answer, and rolls back with a toast on failure; never a stale optimistic state merged over the answer.
+7. Leaving is `DELETE …/members/<own member id>`; a coordinator who leaves is no longer coordinator, as the answer says.
+8. No "Withdraw request": there is no route for it.
+9. The add list offers `people` minus the team's members; people with no name yet are absent by design.
+10. `e2e/na-24.spec.ts:176` matches "Carl ExampleNora Example" exactly, with nothing between: initials or any text in a row would fail it; match per list item without weakening it. A close-up of a whole members list must fit about 448 by 211; if three rows do not, name a row.
+11. Teams in the More sheet changes story 2.7's places: `docs/DESIGN.md` (the places and a Teams entry) and `e2e/na-25.spec.ts` kept true without weakening it.
+12. `docs/ARCHITECTURE.md:69` and `:172`.
+
+### The first pass's items, as the builder took them with part 2
+
+Must-fix 1 (`1e52f83`: the architecture describes three actions, `teamCoordinator`, both call shapes); must-fix 2 (`9c7e8fc`: adding a member answers her request, `apps/worker/src/api/teams.test.ts:321-331`); must-fix 3 (AC2: a member on no team opens two teams and reads who is in them in close-up). Should-fix: one helper `coordinatorAsShown` for the list and for answering; ids checked at the edge (400, no store reached); askers in `people` for a team coordinator who is no lead; the seven routes in the architecture; the page for a role kept from team actions by its type. Not taken: the lines about story 2.5's return, which are the orchestrator's.
+
+## Second pass: part 2, code head `2ff52ad` (`6fa1eda..2ff52ad`; about 2,345 handwritten lines in all)
+
+### Criteria → tests
+
+- AC1: ok — the empty state in a chapter of its own; spaces refused; a duplicate name refused whatever its capitals and spaces; members added one at a time and read row by row; the team coordinator named and shown first; the page reloaded; a member gets no form and a 403.
+- AC2: ok (was weak) — a member on no team reads the purposes in close-up and opens two teams, with the team coordinator marked and the members in close-up; on a phone; another chapter's address 404.
+- AC3: ok — and a new test of a request accepted while the asker's page stands open.
+
+### The twelve points for part 2
+
+Held: the team coordinator first; names from `people` only, no `/people/:id`, no email; answer buttons from the server's `asking`, create, add and remove by `can(member, 'manage-teams')`, no role compared by hand; the page for a role kept from team actions by its type; the refusal `taken` in words, tested; a change shown at once, the whole answer replacing the state, rolled back with a toast (tested for asking); no withdraw; the add list leaving out the team's members; the row-by-row match; Teams first among the chapter's pages in the More sheet, with story 2.7's "first link drawn" test still proving it; the documents. Not held by a test: leaving, a lead's Remove, and the no-team card (must-fix 4); the words "Answered already." and "The team changed. See it now."
+
+### Code review: must-fix
+
+4. `docs/DESIGN.md:175` with `apps/web/src/teams/team-screen.tsx:102-105`, `:165-178`, `:60-68` — three things the page promises have no browser test, each with its own code path: Leave team (only its visibility is checked), a lead's Remove on a row, and "There is no team here" for an unknown or another chapter's team id. One short step each.
+
+### Design review
+
+A reviewer who did not see the build looked at Teams and a team's page as a lead, a member and a coordinator, at 320 by 568 and 390 by 844 by touch and 1440 by 900 and 1280 by 600 by keyboard and mouse, in every state. Held as built: no email anywhere; a double tap or double click on Create sends one request; every change shows at once and is taken back with a toast; a wrong team id shows one plain card; Teams first among the chapter's pages in the sheet, More with `aria-haspopup`; the carried fix of story 2.7 holds (at 320 by 568 the bar's items are as tall as at 390, icons clear of their labels, the Focus disc with its gap); "Team coordinator" reads apart from the chapter role "Coordinator of …" (question Q59).
+
+**Must-fix (design)**
+
+5. A team's page, a lead's member select, at 320 and 390 — cut off: "Choose", "Choose a membe", and a chosen "Gamma Lead" shows "Gamma", so the lead cannot see who they are about to add. Right: the select at full width with "Add to team" under it below 480, and a visible label.
+6. A team's page, a lead's Remove on the last row when the row above is the team coordinator's, every size — the keyboard falls to the page: `keyboardToNeighbourOf` (`apps/web/src/ui/keyboard.ts:23-29`) looks for the pressed button by its position, and the coordinator's row has only Remove; the same mismatch puts the keyboard on the next row's "Make team coordinator" when the coordinator's own Remove is pressed. Right: the same button by what it does, or the list's heading when there is none; a test for each case.
+7. Teams, a lead's Create when the answer is lost after the server made the team — the toast says "Not created. Try again." though the team was made; trying again says the name is taken while the list does not show it, because a failed create does not ask for the teams again: a dead end. Right: words for no answer, as the profile has, and the teams asked for again after any failed create.
+
+**Should-fix (design)**
+
+- A lead's member rows at 320 and 390: "Make team coordinator" and "Remove" stack on lines of their own, set in from the name, so a team of 40 is about 7,000 pixels tall on a phone. Both on one line under the name.
+- "Asking to join" stands under the whole member list; while somebody asks, the card belongs above "Members" (a guide change).
+- After Leave team or Ask to join by keyboard, the keyboard goes to the wrapper around the standing line and button, drawing a square outline across the card, where Enter does nothing.
+- The team coordinator leaves in one press, and nothing on the team's page says it has no team coordinator now.
+- A team that could not be loaded: a card with no title, so the screen has no `h1`.
+- Another chapter's team address shows the shell's "There is no chapter here for you", which shows nothing of that chapter; the guide's Team entry should say so.
+
+**Nits (design):** "3 / members" breaks between number and word at 320; the demo team "Events" shares its name with the Events place; the list's first team name sits lower than the title above; the team link's focus ring touches the purpose under it; after Back from a team, Tab goes to "Team name", not the link followed; "Answered already." could say who answered.
+
+### Code review: should-fix and nits
+
+- `apps/web/src/teams/use-teams.ts:34-36, :66` — whichever answer arrives last wins, even if it is older: with two changes in flight (accepting two askers quickly), the first change's answer can come back after the second's and bring the second asker back into "Asking to join" until the next focus; the same for a reload. Number every request and keep an answer only if nothing sent later has been answered.
+- `TeamScreen` is about 170 lines against about 50; the Members card and the Asking card as components of their own.
+- The words "Answered already." and "The team changed. See it now." are drawn by no test.
+- Nits: the screen works out again who coordinates (use the server's value); "a lead asks nothing" is a screen rule the store does not hold; two locators that depend on markup; part 2 alone is about 950 lines; the first pass's nits.
+
+## Verdict of the second pass: sent back, the story's first return
+
+Four must-fix: 4 to 7.
+
+### Decided by the orchestrator for the fix round
+
+- **Taken with them:** the ordering of answers in `use-teams.ts` (numbered, an older answer never replacing a newer one), with a test of two changes answered out of order; a lead's member rows with both actions on one line under the name; the "Asking to join" card above "Members" while somebody asks, and the guide with it; after Leave team or Ask to join, the keyboard on the button that takes the pressed one's place; a title on the card of a team that could not be loaded; the guide's Team entry saying what another chapter's team address shows; the two refusal words drawn by a test.
+- **Carried:** `TeamScreen`'s length (the two cards may come out as the round's fixes touch them); a sentence when a team is left without a team coordinator, and an Undo on Leave; the nits; what story 2.5 must change when it returns, written in `docs/STATE.md` at the merge.
