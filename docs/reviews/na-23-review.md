@@ -54,3 +54,42 @@ The shared rules (`can(actor, 'manage-members')`; member statuses active, paused
 ### The first pass's must-fix, as the builder took them before the pause
 
 Each in a commit of its own, each with a test that failed without it: `cff1c8a` must-fix 2 (a role change leaves the directory alone; a removal or pause asked again answers as the first time did, so a retry finishes the directory step and ends the approvals; the route asks the store again after its step until the directory matches; the refresh token is refused after a pause or removal); `787e4b0` must-fix 3 (a store test for a paused and a removed member, rows intact); `930a943` must-fix 4 (removal sets the email to null, read from the row); `130e414` must-fix 5 (a member with no name yet is `gone` before anything is written); `117320e` must-fix 6 (only active leads count, two leads with one paused); `b1697b9` must-fix 7 (`join` turns away a paused member, the demo roster leaves out removed members, the consent answer asks the store). One test, of a pause and a resume at the same moment, checks the rule but did not fail on the old code. `cfc7abf` begins part 3 (the last-lead rule in the shared package as `leavesNoLead`). Worker tests 636 passed, typecheck and lint at `2fab63b`; part 2 (`707a40c`) holds the People page, a screen for somebody in no chapter, and a removed member's page. The second pass reads all of it when the story returns.
+
+## Second pass: with teams, answer A22 and the screens, head `414d2fe` (`be5958d..414d2fe`; about 1,080 lines added, the story 2,433)
+
+### Criteria → tests (`e2e/na-23.spec.ts`)
+
+- AC1: ok — as a member: four rows with role and team, search by name (capitals, an accent, spaces) and by skill, and the empty state.
+- AC2: ok — a new role, a pause and a removal, each asked, confirmed and still there after a reload; Escape changes nothing. Resume is never pressed (must-fix 9).
+- AC3: ok — no Change on the only lead's row, and the route answers 409 to all four changes.
+- AC4: ok — four routes 404, Claude refused, the no-chapter screen, and her name at her page.
+
+**My checks on `414d2fe`:** typecheck, lint, test (661), e2e (162 in 9.4 minutes) and check, all exit 0.
+
+### Held
+
+Rule 1: both routes behind `inChapter`, only `c.var.chapter.id` opened, both in the walk of every route. Permissions through `can` in the store and on the screen. A22 for the list, a person's page, the teams' people, the search, the page source and the API answers; a lead who steps down loses the paused rows at once. Migration 0004 and its snapshot; a removal clears teams in one transaction, with a test that reads the rows; a paused member on no team's list through the one `isActive` condition. No email but its owner's chosen one, on their page only. The sheet's keyboard after open, choose, confirm, Escape, Cancel, a 500, a 409 and no answer on another person's row; a removal passes to the next row's Change. Double click, triple click, double tap and held Enter each send one request. Names of 60 letters and skills of 40 inside their cards at 320. `e2e/na-22.spec.ts` and `e2e/na-25.spec.ts` not weakened.
+
+### Must-fix
+
+8. `apps/worker/src/api/people.ts:83` (with `:40`, `chapter-store.ts:361-373`) — `settle` reads the member's standing through the actor's role, which answers none once the actor is no active lead; it then returns before any directory step and the route answers 200. A lead who pauses or removes themselves beside a second lead keeps their directory row and connector approvals (`/api/session` still lists the chapter); an actor demoted before the re-read leaves a resumed member with no row. `docs/ARCHITECTURE.md:69` promises the opposite. Right: read the standing by the member's id, in a store method called only after `changeMember` allowed the change; Worker tests: of two leads one pauses and one removes themselves, then the session lists no chapter, the token gets 401 and the refresh `invalid_grant`; and an actor demoted before the re-read still has the directory step taken.
+9. `apps/web/src/people/use-people.ts:88` (with `people-screen.tsx:69-73`, `:167-173`) — after Resume on a page loaded while the member was paused, the row says "On no team yet" though they are on a team, until a reload (seen at 390 and 1440); and no browser test presses Resume. Right: people and teams asked anew after a made resume; a step in AC2: resume Søren, the question says Claude has to be connected again, his row says "Coordinator" and "On Outreach".
+10. People as one of two leads, own row, "Make coordinator" confirmed by keyboard and not made (500, no answer, a late answer; `people-screen.tsx:150-153`) — the shell is told of the step down before the server answers, every Change leaves and returns, and the keyboard is left on the page. Right: the shell told from the server's answer; the keyboard on the row's Change when the change is taken back; a test.
+11. People, the empty search result, every size — a typed word without spaces (from 32 letters at 320; a pasted address) runs out of the card and off the screen. Right: the echoed text breaks inside the card, as names do; a test.
+
+### Should-fix
+
+Code: `restOfGestureGoesNowhere` is no second way of `oncePerGesture`, but the two comments should say which is used when; the toasts for 403, 404 and 409 are tested nowhere; the questions for a new role and a pause never rest on film; `photoFor` still serves a paused member's photo to anybody who kept its address; only reloads are numbered in `use-people.ts`, and a failed reload is silent; the size (this should have been two changes).
+
+Design: after a refused removal the keyboard is on the next person's Change, not the returned row's; Back leaves People instead of closing the Change sheet; the second press of a double press on Change or a choice can close the sheet; the question is not tied to its button for a screen reader; at 320 the role and team lines break beside Change; a paused person's page says nothing of the pause to a lead; a removal above the only lead's row sends the keyboard to the search; a removed or paused person at the chapter's address is offered "Go to your chapter", which leads nowhere; the search's clear cross is the browser's own; the skeleton's rows are a line short; the name link is 20 pixels high.
+
+Nits: `packages/shared/src/people.ts:6-7` "paused or not" is untrue since A22; "A lead of your chapter can invite you again" is untrue of a paused person; " · " written in two components; a coordinator cleared without `updatedAt`; `chapter-store.ts` at 499 lines; a removed member's former role in the answer; a ref written while drawing; "On A and B and C" when a team's name holds "and"; the lead's More sheet at 320 by 568 scrolls.
+
+## Verdict of the second pass: sent back, the story's first return
+
+Four must-fix: 8 to 11.
+
+### Decided by the orchestrator for the fix round
+
+- **Taken with them:** after a refused removal the keyboard on the returned row's Change; one test of the 403, 404 and 409 toasts; `photoFor` answers for active owners (a paused member's photo to leads only, or to nobody); the words to a paused person ("A lead of your chapter can resume you", not "invite you again") and `people.ts`' comment; a removed or paused person at the chapter's address not offered "Go to your chapter"; at 320 the role and team lines at the row's full width; every request in `use-people.ts` numbered, as `use-teams.ts` does; the two gesture helpers' comments.
+- **Carried:** Back closing the Change sheet; one press per gesture on the dimmed page and Cancel; the question tied to its button for a screen reader; "Paused" on a paused person's page for a lead; the keyboard after a removal above the only lead's row; the search's clear cross; the skeleton's row height; the name link's height (with Teams'); the questions resting on film; the nits. A person who joined and has not said their name stays invisible to leads (showing them would name them by their address, against story 2.4); the builder's question, a count of them for leads, is settled as minor: not built, carried to Epic 3's first story that touches People.
