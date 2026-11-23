@@ -566,9 +566,12 @@ test('A lead’s rows on a phone: one line each, Remove beside the name; Accept 
         await row.locator('span').filter({ hasText: 'Example' }).first().boundingBox(),
         await row.getByRole('button', { name: /^Remove/ }).boundingBox(),
       ];
-      // On the name's line, at its end.
+      // On the name's line, at its end. The button's own padding is the gap, so its box may begin
+      // where the name's column ends.
       expect(remove?.y ?? 0, `${width}`).toBeLessThan((name?.y ?? 0) + (name?.height ?? 0));
-      expect(remove?.x ?? 0, `${width}`).toBeGreaterThan((name?.x ?? 0) + (name?.width ?? 0));
+      expect(remove?.x ?? 0, `${width}`).toBeGreaterThanOrEqual(
+        (name?.x ?? 0) + (name?.width ?? 0),
+      );
     }
     const ida = askingRow(page, 'Ida Example');
     const [accept, decline] = [
