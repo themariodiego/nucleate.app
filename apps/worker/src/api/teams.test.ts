@@ -317,3 +317,15 @@ it('loads the demo teams again with every reset, and nothing a lead added to the
   expect(teams.map(({ name }) => name)).toEqual(['Events', 'Partnerships']);
   expect((await teamIn({ people: [], teams }, events))?.members).not.toContain(id('alpha.member1'));
 });
+
+it('answers a member’s request when a lead adds her: she no longer asks, and nobody is told she does', async () => {
+  const alma = await signedIn('alpha.member1');
+  await alma.askToJoin(partnerships);
+  const asta = await signedIn('alpha.lead');
+  const added = await teamIn(await asta.add(partnerships, id('alpha.member1')), partnerships);
+  expect(added?.members).toContain(id('alpha.member1'));
+  expect(added?.asking).toEqual([]);
+  expect(await teamIn(await alma.teams(), partnerships)).toMatchObject({ request: null });
+  const agnes = await signedIn('alpha.member3');
+  expect((await teamIn(await agnes.teams(), partnerships))?.asking).toEqual([]);
+});
