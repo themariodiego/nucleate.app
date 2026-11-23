@@ -346,15 +346,17 @@ export class ChapterStore extends DurableObject<Env> {
     return this.#db.transaction((tx) => {
       if (!this.#may(tx, actor, 'manage-members')) return undefined;
       const everybody = tx.select().from(members).where(ne(members.status, 'removed')).all();
-      const member = everybody.find(({ id }) => id === memberId);
+      // Somebody who has not said their name is shown to nobody, and changed by nobody either.
+      const member = everybody.find(({ id, name }) => id === memberId && name !== '');
       if (!member) return { refused: 'gone' };
       if (leavesNoLead(everybody, member, change)) return { refused: 'lastLead' };
       tx.update(members).set(changed(change, now)).where(eq(members.id, memberId)).run();
       if ('status' in change && change.status === 'removed') {
         tx.delete(photos).where(eq(photos.memberId, memberId)).run();
       }
-      const person = this.#seen(eq(members.id, memberId))[0];
-      return person ? { userId: member.userId, person } : { refused: 'gone' };
+      const [person] = this.#seen(eq(members.id, memberId));
+      if (!person) throw new Error('A member who was just changed is not there.');
+      return { userId: member.userId, person };
     });
   }
 

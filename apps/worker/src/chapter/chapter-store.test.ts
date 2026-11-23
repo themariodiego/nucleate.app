@@ -418,6 +418,23 @@ it.each(['paused', 'removed'] as const)(
   },
 );
 
+it('changes nobody who has not said their name yet: nothing is written, and the answer is gone', async () => {
+  const chapter = newChapter();
+  const [asta, nora] = [leading('Asta Example'), member('')];
+  await chapter.loadDemo([asta, nora], now);
+  await chapter.keepPhoto(nora.userId, jpeg, now);
+  for (const change of [{ role: 'lead' }, { status: 'paused' }, { status: 'removed' }] as const) {
+    expect(await chapter.changeMember(asta.userId, nora.id, change, now)).toEqual({
+      refused: 'gone',
+    });
+  }
+  const [row, photos] = await runInDurableObject(chapter, (_: ChapterStore, state) => [
+    state.storage.sql.exec('SELECT role, status FROM members WHERE id = ?', nora.id).one(),
+    state.storage.sql.exec('SELECT count(*) AS n FROM photos').one().n,
+  ]);
+  expect([row, photos]).toEqual([{ role: 'member', status: 'active' }, 1]);
+});
+
 it('keeps a demo chapter a demo chapter whoever a lead removes: its people’s rows stay', async () => {
   const chapter = newChapter();
   const people = [leading('Asta Example'), member('Alma Example'), member('Anton Example')];
