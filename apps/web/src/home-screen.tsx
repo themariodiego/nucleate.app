@@ -150,9 +150,9 @@ export function NothingHere({
   );
 }
 
-// Room for three buttons, whoever is signed in: a lead has a third one, and the card of a member,
+// Room for four buttons, whoever is signed in: a lead has a fourth one, and the card of a member,
 // or of somebody whose answer is still on its way, is as tall as a lead's.
-const actions = 'grid grid-rows-3 gap-12';
+const actions = 'grid grid-rows-4 gap-12';
 
 /**
  * The card while it is asked who the person is in the chapter, before it is known which screen
@@ -234,6 +234,9 @@ export function HomeScreen({ chapter }: { chapter: string }) {
               title={text.home.title}
               action={
                 <div className={actions}>
+                  <Button variant="secondary" onClick={go('people')}>
+                    {text.home.people}
+                  </Button>
                   {/* Left out for whoever would be refused: the one permissions function says who.
                       And where no invitation can be sent, which the page it leads to would only say. */}
                   {__SIGN_IN_LINKS__ && can(member, 'invite') && (

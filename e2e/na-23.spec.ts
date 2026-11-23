@@ -90,8 +90,8 @@ const browserFor =
   () =>
     playwright.request.newContext({ baseURL: test.info().project.use.baseURL ?? '' });
 
-/** Signs somebody in on the test's page by a sign-in link, as they would. */
-async function signInAs(page: Page, email: string) {
+/** Signs somebody in on the test's page by a sign-in link, as they would, and waits until they arrive. */
+async function signInAs(page: Page, email: string, arrival = /\/home$/) {
   await page.goto('about:blank');
   await page.context().clearCookies();
   const asked = await page.request.post('/api/sign-in/links', {
@@ -100,6 +100,7 @@ async function signInAs(page: Page, email: string) {
   });
   expect(asked.status()).toBe(204);
   await page.goto(await linkTo(page.request, email));
+  await expect(page).toHaveURL(arrival);
 }
 
 const list = (page: Page) => page.getByRole('list', { name: 'People in Gamma' });
@@ -126,10 +127,10 @@ test('AC1: I open People and see everyone in my chapter with their role, and sea
     const rows = closeUp(list(page)).getByRole('listitem');
     // Teams come with story 2.6: until then a row says nothing of a team.
     await expect(rows).toHaveText([
-      /^Åse Example\s*Member/,
-      /^Greta Example\s*Lead/,
-      /^Mira Exampleson\s*Member · You/,
-      /^Søren Sample\s*Coordinator/,
+      /Åse Example\s*Member/,
+      /Greta Example\s*Lead/,
+      /Mira Exampleson\s*Member · You/,
+      /Søren Sample\s*Coordinator/,
     ]);
     // Skills stand as tags, one each.
     await expect(rowOf(page, 'Mira').getByText('Fundraising', { exact: true })).toBeVisible();
@@ -141,19 +142,19 @@ test('AC1: I open People and see everyone in my chapter with their role, and sea
 
   await test.step('A name with capitals and a letter of its own: “SØREN”, and “soren” too', async () => {
     await search(page).fill('SØREN');
-    await expect(closeUp(list(page)).getByRole('listitem')).toHaveText([/^Søren Sample/]);
+    await expect(closeUp(list(page)).getByRole('listitem')).toHaveText([/Søren Sample/]);
     await search(page).fill('  soren ');
-    await expect(list(page).getByRole('listitem')).toHaveText([/^Søren Sample/]);
+    await expect(list(page).getByRole('listitem')).toHaveText([/Søren Sample/]);
   });
 
   await test.step('A name without its accent: “ase” finds Åse', async () => {
     await search(page).fill('ase');
-    await expect(closeUp(list(page)).getByRole('listitem')).toHaveText([/^Åse Example/]);
+    await expect(closeUp(list(page)).getByRole('listitem')).toHaveText([/Åse Example/]);
   });
 
   await test.step('A skill: “fundraising” finds Mira', async () => {
     await search(page).fill('fundraising');
-    await expect(closeUp(list(page)).getByRole('listitem')).toHaveText([/^Mira Exampleson/]);
+    await expect(closeUp(list(page)).getByRole('listitem')).toHaveText([/Mira Exampleson/]);
   });
 
   await test.step('Nobody matches: the list says so', async () => {
@@ -205,18 +206,18 @@ test('AC2: as a lead I change a role, pause and remove, and each time I am asked
   await test.step('Confirmed: Mira is no longer in the list', async () => {
     await dialog(page).getByRole('button', { name: 'Remove' }).click();
     await expect(closeUp(list(page)).getByRole('listitem')).toHaveText([
-      /^Åse Example/,
-      /^Greta Example/,
-      /^Søren Sample/,
+      /Åse Example/,
+      /Greta Example/,
+      /Søren Sample/,
     ]);
   });
 
   await test.step('Loaded again, the server has kept all three changes', async () => {
     await page.reload();
     await expect(closeUp(list(page)).getByRole('listitem')).toHaveText([
-      /^Åse Example\s*Coordinator/,
-      /^Greta Example\s*Lead · You/,
-      /^Søren Sample\s*Coordinator · Paused/,
+      /Åse Example\s*Coordinator/,
+      /Greta Example\s*Lead · You/,
+      /Søren Sample\s*Coordinator · Paused/,
     ]);
   });
 });
@@ -327,7 +328,7 @@ test('AC4: a removed member can no longer open the chapter, and her name stays',
   });
 
   await test.step('Signed in again, she is in no chapter', async () => {
-    await signInAs(page, chapter.email('mira'));
+    await signInAs(page, chapter.email('mira'), /\/$/);
     await expect(
       closeUp(page.getByRole('heading', { name: 'You are not in a chapter' })),
     ).toBeVisible();

@@ -117,6 +117,25 @@ export const text = {
     checkAddress: 'Check the address, or go to the chapter you belong to.',
     toYourChapter: 'Go to your chapter',
     profile: 'Your profile',
+    people: 'People',
+  },
+  // Somebody signed in whom no chapter has as a member now: removed, paused, or never joined.
+  noChapter: {
+    title: 'You are not in a chapter',
+    says: 'No chapter has you as a member now. A lead of your chapter can invite you again.',
+  },
+  // A chapter's people, for its members.
+  people: {
+    title: 'People',
+    whatFor: (chapter: string) => `Everyone in ${chapter}, and what they are good at.`,
+    search: 'Search by name or skill',
+    listOf: (chapter: string) => `People in ${chapter}`,
+    // Said to a screen reader as the list changes under the search.
+    found: (count: number) => (count === 1 ? '1 person' : `${count} people`),
+    noMatch: (typed: string) => `Nobody here matches “${typed}”.`,
+    notLoaded: 'The people could not be loaded.',
+    paused: 'Paused',
+    you: 'You',
   },
   // A member's profile in one chapter: the step before Home on their first sign-in there, and
   // their profile page afterwards. The two share a form.
@@ -174,6 +193,8 @@ export const text = {
     email: 'Email',
     // At an address of a member's page where there is nobody this person can see: true in their
     // own chapter and in another's alike.
+    // Somebody a lead removed, found by their address: their name stays for what they did.
+    removed: (chapter: string) => `No longer a member of ${chapter}.`,
     nobody: 'There is nobody here',
     checkAddress: 'Nobody you can see has this address. Check it, or go to your chapter.',
   },

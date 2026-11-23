@@ -13,7 +13,6 @@ import { text } from '../text';
 import { Avatar } from '../ui/avatar';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
-import { Centred } from '../ui/centred';
 import { Page } from '../ui/page';
 import { ProfileForm } from './profile-form';
 
@@ -120,16 +119,20 @@ function Said({ label, children }: { label: string; children: string }) {
   );
 }
 
-/** A person's card while it is on its way: their round photo, and a bar where their name will be. */
+/**
+ * A person's card while it is on its way: their round photo, and a bar where their name will be,
+ * from the top of the window where the card will stand, so that neither the logo nor the card
+ * moves when it comes.
+ */
 const personWaiting = (
-  <Centred busy>
-    <div aria-hidden className="grid grid-cols-1 justify-items-start gap-16">
+  <Page busy>
+    <Card aria-hidden className="grid grid-cols-1 justify-items-start gap-16">
       <span className="size-96 rounded-control bg-line" />
       <h1 className="text-title sm:text-title-lg">
         <Bar>{text.home.title}</Bar>
       </h1>
-    </div>
-  </Centred>
+    </Card>
+  </Page>
 );
 
 const nobodyHere = <NothingHere title={text.person.nobody} says={text.person.checkAddress} />;
@@ -147,8 +150,8 @@ function Person({ chapter, id }: { chapter: Me['chapter']; id: string }) {
   if (asked.state === 'refused') return nobodyHere;
   const person = asked.data;
   return (
-    <Centred>
-      <div className="grid grid-cols-1 gap-24">
+    <Page>
+      <Card className="grid grid-cols-1 gap-24">
         <div className="grid grid-cols-1 justify-items-start gap-16">
           <Avatar
             size="large"
@@ -160,6 +163,9 @@ function Person({ chapter, id }: { chapter: Me['chapter']; id: string }) {
             <h1 {...title} className="text-title break-words sm:text-title-lg">
               {person.name}
             </h1>
+            {person.status === 'removed' && (
+              <p className="text-body text-ink-soft">{words.removed(chapter.name)}</p>
+            )}
             {person.line && <p className="text-body break-words">{person.line}</p>}
           </div>
         </div>
@@ -170,8 +176,8 @@ function Person({ chapter, id }: { chapter: Me['chapter']; id: string }) {
           <Said label={words.email}>{person.email ?? ''}</Said>
         </dl>
         <Button onClick={toHome(chapter.slug)}>{text.invitations.toHome}</Button>
-      </div>
-    </Centred>
+      </Card>
+    </Page>
   );
 }
 

@@ -10,7 +10,7 @@ export function EmptyState({ children }: { children: string }) {
         <span className="-ml-8 size-32 rounded-control bg-blue-tint mix-blend-multiply" />
         <span className="-ml-4 size-16 rounded-control bg-purple-tint mix-blend-multiply" />
       </div>
-      <p className="text-body-sm text-ink-soft">{children}</p>
+      <p className="text-body-sm break-words text-ink-soft">{children}</p>
     </div>
   );
 }

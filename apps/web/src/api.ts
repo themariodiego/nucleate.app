@@ -5,6 +5,7 @@ import {
   inviteRefusedSchema,
   meSchema,
   ownProfileSchema,
+  peopleSchema,
   pendingInvitationsSchema,
   personSchema,
   sessionSchema,
@@ -77,6 +78,9 @@ export const api = {
   removePhoto: async (chapter: string) => {
     await ask(`/api/c/${chapter}/me/photo`, 'DELETE');
   },
+  /** Everybody in a chapter who has said their name, by name, as its members see them. */
+  people: async (chapter: string) =>
+    peopleSchema.parse(await (await ask(`/api/c/${chapter}/people`)).json()).people,
   /** Another member of a chapter, as its members see them. `not-found` is nobody there. */
   person: async (chapter: string, id: string) =>
     personSchema.parse(await (await ask(`/api/c/${chapter}/people/${id}`)).json()),
