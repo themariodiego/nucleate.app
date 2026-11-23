@@ -339,6 +339,68 @@ it('keeps a removed member’s name for what they did, forgets the rest, and let
   });
 });
 
+it.each(['paused', 'removed'] as const)(
+  'answers a %s member as nobody, from the store alone, whatever the directory still says',
+  async (status) => {
+    const chapter = newChapter();
+    const [asta, aksel, anton] = [
+      leading('Asta Example'),
+      leading('Aksel Example'),
+      member('Anton Example'),
+    ];
+    await chapter.loadDemo([asta, aksel, anton], now);
+    const photo = await chapter.keepPhoto(anton.userId, jpeg, now);
+    const contents = await chapter.contentsFor(anton.userId);
+    expect(contents).toBeDefined();
+
+    for (const who of [anton, aksel]) {
+      expect(await chapter.changeMember(asta.userId, who.id, { status }, now)).toMatchObject({
+        person: { status },
+      });
+    }
+    // Their rows are there, in the store: only where they stand has changed.
+    const rows = await runInDurableObject(chapter, (_: ChapterStore, state) =>
+      state.storage.sql.exec('SELECT name, status FROM members ORDER BY name').toArray(),
+    );
+    expect(rows).toEqual([
+      { name: 'Aksel Example', status },
+      { name: 'Anton Example', status },
+      { name: 'Asta Example', status: 'active' },
+    ]);
+
+    const said = {
+      name: 'Anton B. Example',
+      line: '',
+      work: '',
+      skills: [],
+      wants: [],
+      timeZone: null,
+      showEmail: false,
+    };
+    expect([
+      await chapter.memberOf(anton.userId),
+      await chapter.profileOf(anton.userId),
+      await chapter.saveProfile(anton.userId, said, now),
+      await chapter.keepPhoto(anton.userId, jpeg, now),
+      await chapter.personFor(anton.userId, asta.id),
+      await chapter.peopleFor(anton.userId),
+      await chapter.photoFor(anton.userId, photo ?? ''),
+      await chapter.contentsFor(anton.userId),
+    ]).toEqual(Array.from({ length: 8 }, () => undefined));
+    expect(await chapter.removePhoto(anton.userId)).toBe(false);
+    expect((await chapter.personFor(asta.userId, anton.id))?.name).toBe('Anton Example');
+
+    // A lead who is paused or removed may do nothing a lead may.
+    const invited = { email: 'nora@nucleate.test', role: 'member' as const, userId: undefined };
+    expect([
+      await chapter.invite(aksel.userId, [invited], now),
+      await chapter.invitationsFor(aksel.userId),
+      await chapter.cancelInvitations(aksel.userId, []),
+      await chapter.changeMember(aksel.userId, asta.id, { role: 'member' }, now),
+    ]).toEqual([undefined, undefined, undefined, undefined]);
+  },
+);
+
 it('keeps a demo chapter a demo chapter whoever a lead removes: its people’s rows stay', async () => {
   const chapter = newChapter();
   const people = [leading('Asta Example'), member('Alma Example'), member('Anton Example')];
