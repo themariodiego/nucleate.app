@@ -83,8 +83,14 @@ export function useMoreSheet() {
   }, [open]);
   return {
     open,
+    // A step in the history, through the router, which would otherwise take it for a new page and
+    // scroll to the top: the page behind the sheet stays where it was.
     show: () => {
-      router.history.push(location, { more: true });
+      void router.navigate({
+        href: location,
+        state: (now) => Object.assign({}, now, { more: true }),
+        resetScroll: false,
+      });
     },
     hide: () => {
       if (leaving.current || !('more' in router.history.location.state)) return;

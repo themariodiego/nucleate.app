@@ -624,3 +624,27 @@ test('A press on a demo person goes straight to their chapter, not by the way in
   expect(went).not.toContain('/');
   expect(went.at(-1)).toBe('/alpha/home');
 });
+
+// From the second review: the page behind the sheet stays where it was.
+test('Opened low on a long page, the sheet leaves the page behind it where it was', async ({
+  page,
+  as,
+}) => {
+  await as('alpha.member1');
+  for (const window of [onPhone, { width: 1440, height: 900 }]) {
+    await page.setViewportSize(window);
+    await page.goto('/alpha/profile');
+    await expect(title(page, 'Your profile')).toBeVisible();
+    await page.evaluate(() => {
+      scrollTo(0, document.documentElement.scrollHeight);
+    });
+    const low = await page.evaluate(() => scrollY);
+    expect(low, `scrolled down at ${window.width}`).toBeGreaterThan(100);
+    await more(page).click();
+    await expect(sheet(page)).toBeVisible();
+    expect(await page.evaluate(() => scrollY), `open at ${window.width}`).toBe(low);
+    await page.keyboard.press('Escape');
+    await expect(sheet(page)).toBeHidden();
+    expect(await page.evaluate(() => scrollY), `closed at ${window.width}`).toBe(low);
+  }
+});
