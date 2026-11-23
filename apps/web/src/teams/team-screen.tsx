@@ -1,5 +1,5 @@
 import { can, type Team, type TeamPerson } from '@nucleate/shared';
-import { useRef, type RefObject } from 'react';
+import { useCallback, useRef, type RefObject } from 'react';
 import { api } from '../api';
 import { Bar, CouldNotLoadNotice, Notice } from '../home-screen';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
@@ -46,6 +46,12 @@ export function TeamScreen({ id }: { id: string }) {
     useRef<HTMLHeadingElement>(null),
     useRef<HTMLHeadingElement>(null),
   ];
+  const lastAdded = useRef(false);
+  const takesTheKeyboard = useCallback((sentence: HTMLParagraphElement | null) => {
+    if (!sentence || !lastAdded.current) return;
+    lastAdded.current = false;
+    sentence.focus();
+  }, []);
   const team = teams?.teams.find((one) => one.id === id);
   if (!teams) {
     if (loaded.state === 'loading') return teamWaiting;
@@ -157,12 +163,16 @@ export function TeamScreen({ id }: { id: string }) {
             choices={others}
             action={words.add}
             onChoose={(one) => {
+              // The last one: the form gives way to a sentence, which takes the keyboard.
+              lastAdded.current = others.length === 1;
               change(edit(withIt(one)), api.addToTeam(slug, team.id, one), words.added);
             }}
           />
         )}
         {lead && others.length === 0 && (
-          <p className="text-body-sm text-ink-soft">{words.everybodyOnIt(chapter.name)}</p>
+          <p ref={takesTheKeyboard} tabIndex={-1} className="text-body-sm text-ink-soft">
+            {words.everybodyOnIt(chapter.name)}
+          </p>
         )}
         {lead && shown.length > 0 && (
           <ChooseMember

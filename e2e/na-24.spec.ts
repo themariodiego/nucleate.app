@@ -741,3 +741,22 @@ test('By keyboard: Name team coordinator keeps the keyboard on its button', asyn
   const carl = (await gamma.teams()).people.find(({ name: who }) => who === 'Carl Example');
   await expect(coordinator).toHaveValue(carl?.id ?? '');
 });
+
+test('By keyboard: adding the last member hands the keyboard to the sentence that says so', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page, { nora: 'member', carl: 'member' });
+  const outreach = await gamma.team('Outreach', 'Brings new members to the chapter’s events.', [
+    'nora',
+  ]);
+  await page.goto(`/${gamma.slug}/teams/${outreach}`);
+  // Gamma's lead and Carl are not on it: two to add, the second the last.
+  for (const who of ['Gamma Lead', 'Carl Example']) {
+    await page.getByLabel('Member to add').selectOption({ label: who });
+    await page.getByRole('button', { name: 'Add to team' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(memberRow(page, who)).toBeVisible();
+  }
+  await expect(page.getByLabel('Member to add')).toHaveCount(0);
+  await expect(page.getByText('Everybody in Gamma is on this team.')).toBeFocused();
+});
