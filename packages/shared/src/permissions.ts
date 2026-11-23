@@ -3,23 +3,51 @@ export const roles = ['lead', 'coordinator', 'member'] as const;
 export type Role = (typeof roles)[number];
 
 /**
- * Who may do what, as a table: for each thing that can be asked, the roles that may. `invite` is
- * everything about a chapter's invitations: sending one, seeing who is invited, sending one again
- * and cancelling one.
+ * A team, as far as who may decide for it: the member who coordinates it, by their id in the
+ * chapter, or nobody. A team coordinator is a member named on one team, whatever their role in the
+ * chapter; the chapter's role "coordinator" gives nothing on a team.
+ */
+export interface TeamSubject {
+  coordinator: string | null;
+}
+
+/**
+ * Who may do what, as a table: for each thing that can be asked, the roles that may, and whether
+ * the team coordinator of the team it is asked for may too. `invite` is everything about a
+ * chapter's invitations: sending one, seeing who is invited, sending one again and cancelling one.
+ * `manage-teams` is creating a team, adding members to it or removing them, and naming its team
+ * coordinator. `answer-join-requests` is accepting or declining a member who asked to join a team.
  */
 const allowed = {
-  invite: ['lead'],
-} as const satisfies Record<string, readonly Role[]>;
+  invite: { roles: ['lead'] },
+  'manage-teams': { roles: ['lead'] },
+  'answer-join-requests': { roles: ['lead'], teamCoordinator: true },
+} as const satisfies Record<string, { roles: readonly Role[]; teamCoordinator?: true }>;
 export type Action = keyof typeof allowed;
 export const actions = Object.keys(allowed) as Action[];
+
+/** The actions that are asked for one team, which its team coordinator may take as well. */
+export type TeamAction = {
+  [A in Action]: (typeof allowed)[A] extends { teamCoordinator: true } ? A : never;
+}[Action];
 
 /**
  * Whether a member of a chapter may do something there. The one place that decides it: a chapter's
  * store asks here before it does anything, and a screen only to leave out what would be refused.
+ * An action asked for one team is asked with the team, and the member's id in the chapter.
  */
-export const can = (actor: { role: Role }, action: Action): boolean =>
-  whoMay(action).includes(actor.role);
+export function can(actor: { role: Role }, action: Exclude<Action, TeamAction>): boolean;
+export function can(
+  actor: { id: string; role: Role },
+  action: TeamAction,
+  team: TeamSubject,
+): boolean;
+export function can(actor: { id?: string; role: Role }, action: Action, team?: TeamSubject) {
+  if (whoMay(action).includes(actor.role)) return true;
+  const forTheTeam = 'teamCoordinator' in allowed[action];
+  return Boolean(forTheTeam && team?.coordinator && team.coordinator === actor.id);
+}
 
 /** The roles that may do something, in the order of `roles`: what a page that is not for everybody says it is for. */
 export const whoMay = (action: Action): readonly Role[] =>
-  roles.filter((role) => (allowed[action] as readonly Role[]).includes(role));
+  roles.filter((role) => (allowed[action].roles as readonly Role[]).includes(role));

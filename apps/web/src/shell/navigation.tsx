@@ -11,6 +11,7 @@ import {
   Timer,
   Trophy,
   UserRound,
+  UsersRound,
   X,
   type LucideIcon,
 } from 'lucide-react';
@@ -39,12 +40,12 @@ const icons: Record<Place, LucideIcon> = {
 
 // The look of every way to a place. The place the member is in is marked by a black pill around
 // its icon, which is a shape as well as a colour, and by `aria-current`, which Link sets.
-// Its focus ring is inside its edge, so that the window's foot never cuts it under the bar. In a
-// window under 664 pixels high it is 12 pixels shorter: with less room between the places and
-// around the foot, all seven and the foot fit a window 560 pixels high, the symbol's clear space
-// kept, and nothing lies over another.
+// Its focus ring is inside its edge, so that the window's foot never cuts it under the bar. In the
+// rail, in a window under 664 pixels high, it is 12 pixels shorter: with less room between the
+// places and around the foot, all seven and the foot fit a window 560 pixels high, the symbol's
+// clear space kept, and nothing lies over another. A phone's bar keeps its room in any window.
 const item =
-  'group flex min-h-control flex-col items-center justify-center gap-4 short:gap-0 rounded-field px-4 py-8 short:py-4 text-caption text-ink-soft ease-brand hover:bg-line focus-visible:-outline-offset-2 motion-safe:transition motion-safe:duration-fast aria-[current]:text-ink';
+  'group flex min-h-control flex-col items-center justify-center gap-4 sm:short:gap-0 rounded-field px-4 py-8 sm:short:py-4 text-caption text-ink-soft ease-brand hover:bg-line focus-visible:-outline-offset-2 motion-safe:transition motion-safe:duration-fast aria-[current]:text-ink';
 const pill =
   'flex h-32 w-48 items-center justify-center rounded-control text-ink group-aria-[current]:bg-ink group-aria-[current]:text-surface';
 
@@ -127,6 +128,7 @@ function MoreButton({ icon, inside }: { icon: ReactNode; inside: (where: Where) 
   return (
     <button
       type="button"
+      aria-haspopup="dialog"
       aria-current={marked || undefined}
       onClick={show}
       className={`${item} w-full cursor-pointer`}
@@ -137,9 +139,11 @@ function MoreButton({ icon, inside }: { icon: ReactNode; inside: (where: Where) 
   );
 }
 
-// Behind More, on every screen: the member's own pages and the chapter's. People (story 2.5) and
+// Behind More, on every screen: the chapter's pages and the member's own. People (story 2.5) and
 // the leads' pages to come stand here too (question Q13).
 const behindMore = ({ route }: Where) =>
+  route === '/$chapter/teams' ||
+  route === '/$chapter/teams/$team' ||
   route === '/$chapter/profile' ||
   route === '/$chapter/invitations' ||
   route === '/$chapter/people/$id';
@@ -225,11 +229,15 @@ function Row({ icon: Glyph, children, ...to }: { icon: LucideIcon; children: str
 }
 type Go =
   | { to: '/$chapter/$place'; params: { chapter: string; place: Place } }
-  | { to: '/$chapter/profile' | '/$chapter/invitations'; params: { chapter: string } };
+  | {
+      to: '/$chapter/teams' | '/$chapter/profile' | '/$chapter/invitations';
+      params: { chapter: string };
+    };
 
 /**
- * What is behind More: on a phone the places that are not in its bar, and everywhere the member,
- * their own pages, the chapter's pages their role opens, and Sign out.
+ * What is behind More: the member, on a phone the places that are not in its bar, and everywhere
+ * the chapter's pages (People, from story 2.5, goes first among them), the member's own pages, the
+ * pages their role opens, and Sign out.
  */
 export function MoreSheet({ me: { member, chapter } }: { me: Me }) {
   const { open, hide } = useMoreSheet();
@@ -254,14 +262,19 @@ export function MoreSheet({ me: { member, chapter } }: { me: Me }) {
             <X aria-hidden className="size-24" strokeWidth={1.5} />
           </button>
         </div>
-        <ul className="grid grid-cols-1 gap-4 sm:hidden">
+        <ul className="grid grid-cols-1 gap-4">
           {places.slice(4).map((place) => (
-            <li key={place} className="grid">
+            <li key={place} className="grid sm:hidden">
               <Row icon={icons[place]} to="/$chapter/$place" params={{ ...params, place }}>
                 {text.places[place].name}
               </Row>
             </li>
           ))}
+          <li className="grid">
+            <Row icon={UsersRound} to="/$chapter/teams" params={params}>
+              {text.teams.title}
+            </Row>
+          </li>
         </ul>
         <ul className="grid grid-cols-1 gap-4 border-t border-line pt-16">
           <li className="grid">

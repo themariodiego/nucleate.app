@@ -27,7 +27,32 @@ export {
   type InviteRefused,
   type PendingInvitations,
 } from './invitation';
-export { can, roles, whoMay, type Action, type Role } from './permissions';
+export {
+  can,
+  roles,
+  whoMay,
+  type Action,
+  type Role,
+  type TeamAction,
+  type TeamSubject,
+} from './permissions';
+export {
+  addToTeamSchema,
+  coordinatorSchema,
+  idInChapterSchema,
+  joinAnswerSchema,
+  newTeamSchema,
+  teamLimits,
+  teamNameKey,
+  teamRefusedSchema,
+  teamsSchema,
+  type NewTeam,
+  type Team,
+  type TeamPerson,
+  type TeamRefusal,
+  type TeamRefused,
+  type Teams,
+} from './teams';
 export { deviceTimeZone, isTimeZone, timeZoneLabel, timeZoneNamed, timeZones } from './dates';
 export {
   ownProfileSchema,

@@ -1,5 +1,5 @@
 import { roles } from '@nucleate/shared';
-import { customType, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { customType, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
 const id = text().primaryKey();
 const createdAt = integer({ mode: 'timestamp_ms' }).notNull();
@@ -81,3 +81,49 @@ export const tasks = sqliteTable('tasks', {
   example: integer({ mode: 'boolean' }).notNull().default(false),
   createdAt,
 });
+
+/**
+ * A chapter's teams (story 2.6). `nameKey` is the name as two names are compared
+ * (`teamNameKey`): its unique index is what keeps a chapter to one team of each name. The team
+ * coordinator is one of the team's members, or nobody: a member named on this team, whatever
+ * their role in the chapter.
+ */
+export const teams = sqliteTable('teams', {
+  id,
+  name: text().notNull(),
+  nameKey: text().notNull().unique(),
+  purpose: text().notNull(),
+  coordinatorId: text().references(() => members.id, { onDelete: 'set null' }),
+  createdAt,
+  updatedAt: integer({ mode: 'timestamp_ms' }),
+});
+
+// A member on a team, and a member's request to join one, are each a pair and named by it: a
+// member is on a team once, and asks to join it once.
+const ofTeamAndMember = {
+  teamId: text()
+    .notNull()
+    .references(() => teams.id, { onDelete: 'cascade' }),
+  memberId: text()
+    .notNull()
+    .references(() => members.id, { onDelete: 'cascade' }),
+  createdAt,
+};
+
+export const teamMembers = sqliteTable('team_members', ofTeamAndMember, (row) => [
+  primaryKey({ columns: [row.teamId, row.memberId] }),
+]);
+
+/**
+ * Who asked to join a team and is not on it: waiting for an answer (`asked`), or `declined`, which
+ * the member is told, and which asking again turns back into `asked`. Accepting removes the row.
+ */
+export const joinRequests = sqliteTable(
+  'join_requests',
+  {
+    ...ofTeamAndMember,
+    status: text({ enum: ['asked', 'declined'] }).notNull(),
+    updatedAt: integer({ mode: 'timestamp_ms' }),
+  },
+  (row) => [primaryKey({ columns: [row.teamId, row.memberId] })],
+);

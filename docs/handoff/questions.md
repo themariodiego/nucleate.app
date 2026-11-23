@@ -14,7 +14,13 @@ The product owner answers in this file or in the conversation. An answered quest
 **Meanwhile:** what was built or assumed, and how hard it is to change.
 -->
 
-These wait for the product owner. Asked and answered on 23 November 2026: Q11, Q18, Q20, Q22, Q33, Q37, Q49, Q52, Q53, Q54 and Q56 (answers A20 to A29); Q47, Q48, Q50, Q51, Q55 and Q57 were minor and are settled below. Q19 needs an answer from HQ: who is responsible for members' data.
+These wait for the product owner. Asked and answered on 23 November 2026: Q11, Q18, Q20, Q22, Q33, Q37, Q49, Q52, Q53, Q54 and Q56 (answers A20 to A29); Q47, Q48, Q50, Q51, Q55, Q57 and Q59 were minor and are settled below. Q58 (renaming or deleting a team, withdrawing a request) would add a story, so it waits for the product owner. Q19 needs an answer from HQ: who is responsible for members' data.
+
+### Q58 · NA-24 · 2026-11-23
+**Question:** Story 2.6 asks for creating a team, adding members and a coordinator, and asking to join. It does not ask to rename a team, change what it is for, delete it, or take back a request to join. Should a later story add them?
+**Why it matters:** Without them a team made by mistake stays, with its name, until somebody builds a way to change it; a member who asked by mistake waits until a lead or the team coordinator declines.
+**Options:** A a small story in Epic 2 or 3: a lead renames, re-describes and deletes a team, and a member withdraws a request / B leave it until a chapter asks.
+**Meanwhile:** Not built. Nothing in the data stands in the way: a team's row has `updated_at`, and a request is one row.
 
 ### Q19 · NA-78 · 2026-11-19
 **Question:** The privacy page must say who is responsible for members' data. It should also say "stored in the EU", not "never leaves the EU", and that the email provider (Resend) keeps its account data in the United States. Who is responsible?
@@ -144,6 +150,13 @@ These wait for the product owner. Asked and answered on 23 November 2026: Q11, Q
 ## Settled by the orchestrator
 
 Minor questions, settled under A8. Each keeps its full text, because the builders of later stories read it. The product owner reopens any of them by saying so.
+
+### Q59 · NA-24, the word for a team's coordinator · 2026-11-23
+**Question:** A team's coordinator and the chapter's role "coordinator" share a word. The app says "team coordinator" for the first wherever it is named, and "coordinator" only for the role. Is that the word you want?
+**Why it matters:** One word for one thing (`docs/DESIGN.md`, section 7). A member who coordinates a team is no coordinator of the chapter, and a coordinator of the chapter has no say on a team they do not coordinate.
+**Options:** A "team coordinator" / B another word for the team's, such as "team lead" or "convenor".
+**Meanwhile:** A, in `apps/web/src/text.ts` under `teams`. B is a few strings.
+**Settled:** A, by the orchestrator under A8 (a minor question): "team coordinator" wherever a team's coordinator is named, and "coordinator" only for the chapter role. Another word is a few strings in `apps/web/src/text.ts`.
 
 ### Q57 · NA-25, the first step a place offers before it has content · 2026-11-23
 **Question:** Story 2.7 asks every place to say what will appear there and what I can do first. Board, Focus, Rank, Events, Playbooks and Growth come with Epics 3 to 9, so today none can do anything of its own. What should their first step be meanwhile?

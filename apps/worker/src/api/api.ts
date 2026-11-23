@@ -9,6 +9,7 @@ import { consent } from '../connector/consent';
 import { chaptersOf, type OwnChapter } from '../directory/memberships';
 import { invitations } from './invitations';
 import { profiles } from './profiles';
+import { teams } from './teams';
 
 /** What a route under `/api/c/:chapter` is handed: who is signed in, and the chapter, confirmed as theirs. */
 export interface InChapter {
@@ -39,7 +40,8 @@ const chapter = new Hono<InChapter>()
   })
   .route('/', profiles)
   .route('/connector', consent)
-  .route('/invitations', invitations);
+  .route('/invitations', invitations)
+  .route('/teams', teams);
 
 /** What a browser asks the app. Mounted at `/api`. */
 export const api = new Hono<{ Bindings: Env }>()

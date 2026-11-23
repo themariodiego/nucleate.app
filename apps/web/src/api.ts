@@ -8,8 +8,11 @@ import {
   pendingInvitationsSchema,
   personSchema,
   sessionSchema,
+  teamRefusedSchema,
+  teamsSchema,
   type ConsentDecision,
   type Invite,
+  type NewTeam,
   type Profile,
 } from '@nucleate/shared';
 import { useEffect, useState } from 'react';
@@ -71,6 +74,20 @@ export async function ask(path: string, method = 'GET', body?: unknown): Promise
 }
 
 /**
+ * A change to a chapter's teams: the teams as they are now, or why it was not made (a 409). A team
+ * that is not there is `not-found`, and a change the member may not make `not-allowed`.
+ */
+async function changeTeams(chapter: string, path: string, method: string, body?: unknown) {
+  try {
+    const changed = await ask(`/api/c/${chapter}/teams${path}`, method, body);
+    return teamsSchema.parse(await changed.json());
+  } catch (error) {
+    if (!(error instanceof Refused) || error.said?.status !== 409) throw error;
+    return teamRefusedSchema.parse(await error.said.json());
+  }
+}
+
+/**
  * The one way the web app talks to its server. Each answer is checked against the schema in
  * `packages/shared` that its route is typed by, so the two cannot drift apart unseen.
  */
@@ -125,6 +142,20 @@ export const api = {
   cancelInvitation: async (chapter: string, id: string) => {
     await ask(`/api/c/${chapter}/invitations/${id}`, 'DELETE');
   },
+  /** A chapter's teams, with the people they name. */
+  teams: async (chapter: string) =>
+    teamsSchema.parse(await (await ask(`/api/c/${chapter}/teams`)).json()),
+  startTeam: (chapter: string, team: NewTeam) => changeTeams(chapter, '', 'POST', team),
+  addToTeam: (chapter: string, team: string, member: string) =>
+    changeTeams(chapter, `/${team}/members`, 'POST', { members: [member] }),
+  /** Takes a member off a team: a lead removes them, or the member leaves. */
+  removeFromTeam: (chapter: string, team: string, member: string) =>
+    changeTeams(chapter, `/${team}/members/${member}`, 'DELETE'),
+  nameTeamCoordinator: (chapter: string, team: string, member: string) =>
+    changeTeams(chapter, `/${team}/coordinator`, 'PUT', { member }),
+  askToJoin: (chapter: string, team: string) => changeTeams(chapter, `/${team}/requests`, 'POST'),
+  answerRequest: (chapter: string, team: string, member: string, accept: boolean) =>
+    changeTeams(chapter, `/${team}/requests/${member}`, 'POST', { accept }),
   /** Opens an invitation with its link's token: the chapter joined, and whether this browser is signed in now. `not-found` is one that no longer works. */
   openInvitation: async (token: string) =>
     invitationOpenedSchema.parse(await (await ask('/api/invitation', 'POST', { token })).json()),
