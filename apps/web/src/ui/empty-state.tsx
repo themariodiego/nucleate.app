@@ -13,8 +13,9 @@ export function EmptyState({ children, action }: { children: string; action?: Re
         <span className="-ml-8 size-32 rounded-control bg-blue-tint mix-blend-multiply" />
         <span className="-ml-4 size-16 rounded-control bg-purple-tint mix-blend-multiply" />
       </div>
-      {/* Lines of about one length: a centred line never leaves one word alone under it. */}
-      <p className="text-body-sm text-balance break-words text-ink-soft">{children}</p>
+      {/* Lines of about one length: a centred line never leaves one word alone under it. A word
+          longer than the card, such as a pasted address echoed back, breaks inside it. */}
+      <p className="text-body-sm text-balance wrap-anywhere text-ink-soft">{children}</p>
       {action}
     </div>
   );

@@ -560,3 +560,22 @@ test('A lead whose own step down is not made keeps the lead role on screen and t
     page.getByRole('dialog', { name: 'More' }).getByRole('link', { name: 'Invitations' }),
   ).toBeVisible();
 });
+
+test('A search for a long word without spaces, or a pasted address, finds nobody inside its card at every size', async ({
+  page,
+  playwright,
+}) => {
+  const chapter = await gamma(page, browserFor(playwright));
+  await page.goto(`/${chapter.slug}/people`);
+  for (const typed of [
+    'Supercalifragilisticexpialidocious',
+    'bartholomew.exampleton@biochemistry.university.example',
+  ]) {
+    for (const width of [320, 390, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      await search(page).fill(typed);
+      await expect(page.getByText(`Nobody here matches “${typed}”.`)).toBeVisible();
+      expect(await misfits(page), `${typed} at ${width}`).toEqual([]);
+    }
+  }
+});
