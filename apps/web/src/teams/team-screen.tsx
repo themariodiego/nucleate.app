@@ -1,7 +1,7 @@
 import { can, type Team, type TeamPerson } from '@nucleate/shared';
 import { useRef, type RefObject } from 'react';
 import { api } from '../api';
-import { Bar, Notice } from '../home-screen';
+import { Bar, CouldNotLoadNotice, Notice } from '../home-screen';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
 import { Button } from '../ui/button';
@@ -9,7 +9,6 @@ import { Card } from '../ui/card';
 import { EmptyState } from '../ui/empty-state';
 import { keyboardToNeighbourOf, oncePerGesture } from '../ui/keyboard';
 import { ChooseMember, PeopleCard, PersonRow, Standing } from './team-parts';
-import { NotLoaded } from './teams-screen';
 import { onTeam, useTeams } from './use-teams';
 
 const words = text.teams;
@@ -50,9 +49,10 @@ export function TeamScreen({ id }: { id: string }) {
   const team = teams?.teams.find((one) => one.id === id);
   if (!teams) {
     if (loaded.state === 'loading') return teamWaiting;
+    // The whole screen could not be loaded: a card of its own, with the screen's title.
     return (
       <Card>
-        <NotLoaded retry={loaded.retry} />
+        <CouldNotLoadNotice retry={loaded.retry} />
       </Card>
     );
   }

@@ -144,7 +144,7 @@ function TeamRow({ team, people }: { team: Team; people: Teams['people'] }) {
  * What a card of teams says when they could not be loaded, under the screen's own title: one line,
  * and Try again, which leaves with the line and hands the keyboard to the screen's main content.
  */
-export function NotLoaded({ retry }: { retry: () => void }) {
+function NotLoaded({ retry }: { retry: () => void }) {
   return (
     <div className="grid grid-cols-1 justify-items-start gap-16">
       <p className="text-body-sm text-ink-soft">{words.notLoaded}</p>

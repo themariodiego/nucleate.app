@@ -649,3 +649,19 @@ test('By keyboard: Leave team hands the keyboard to Ask to join, and Ask to join
   await expect(standing).toHaveText(/^You asked to join\./);
   await expect(standing).toBeFocused();
 });
+
+test('A team that could not be loaded has a title, and Try again loads it', async ({
+  page,
+  as,
+}) => {
+  await as('alpha.member1');
+  let fail = true;
+  await page.route('**/api/c/alpha/teams', (route) =>
+    fail ? route.fulfill({ status: 500 }) : route.fallback(),
+  );
+  await page.goto('/alpha/teams/demo-alpha-team-1');
+  await expect(title(page, 'This screen could not be loaded')).toBeVisible();
+  fail = false;
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(title(page, 'Events')).toBeVisible();
+});
