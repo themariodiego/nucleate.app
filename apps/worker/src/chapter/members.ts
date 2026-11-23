@@ -34,10 +34,22 @@ export function seen({
   return showEmail && email ? { ...shown, email } : shown;
 }
 
-/** What a member's row becomes with a change: a removed member keeps their name and nothing else they said. */
+/**
+ * What a member's row becomes with a change. A removed member keeps their name, for what they did
+ * here, and who they are to the directory, so that they can be invited back; nothing else they
+ * gave, their email least of all.
+ */
 export function changed(change: MemberChange, now: Date): Partial<Member> {
   if ('role' in change) return { role: change.role, updatedAt: now };
   if (change.status !== 'removed') return { status: change.status, updatedAt: now };
-  const forgotten = { line: '', work: '', skills: [], wants: [], timeZone: null, showEmail: false };
+  const forgotten = {
+    email: null,
+    line: '',
+    work: '',
+    skills: [],
+    wants: [],
+    timeZone: null,
+    showEmail: false,
+  };
   return { ...forgotten, status: 'removed', updatedAt: now };
 }

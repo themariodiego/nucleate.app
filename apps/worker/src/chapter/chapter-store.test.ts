@@ -295,7 +295,7 @@ it('removes a member’s photo with the member: the store enforces its foreign k
 it('keeps a removed member’s name for what they did, forgets the rest, and lets them be invited back', async () => {
   const chapter = newChapter();
   const [asta, anton] = [leading('Asta Example'), member('Anton Example')];
-  await chapter.loadDemo([asta, anton], now);
+  await chapter.loadDemo([asta, { ...anton, email: 'anton@nucleate.test' }], now);
   const said = {
     name: 'Anton Example',
     line: 'Events.',
@@ -303,7 +303,11 @@ it('keeps a removed member’s name for what they did, forgets the rest, and let
     skills: ['Design'],
     wants: [],
   };
-  await chapter.saveProfile(anton.userId, { ...said, timeZone: null, showEmail: true }, now);
+  await chapter.saveProfile(
+    anton.userId,
+    { ...said, timeZone: 'Europe/Copenhagen', showEmail: true },
+    now,
+  );
   await chapter.keepPhoto(anton.userId, jpeg, now);
 
   const removed = await chapter.changeMember(asta.userId, anton.id, { status: 'removed' }, now);
@@ -320,10 +324,23 @@ it('keeps a removed member’s name for what they did, forgets the rest, and let
     skills: [],
     wants: [],
   });
-  const photos = await runInDurableObject(
-    chapter,
-    (_: ChapterStore, state) => state.storage.sql.exec('SELECT count(*) AS n FROM photos').one().n,
-  );
+  // The row itself: his name and who he is to the directory, and nothing else he gave.
+  const [row, photos] = await runInDurableObject(chapter, (_: ChapterStore, state) => [
+    state.storage.sql.exec('SELECT * FROM members WHERE id = ?', anton.id).one(),
+    state.storage.sql.exec('SELECT count(*) AS n FROM photos').one().n,
+  ]);
+  expect(row).toMatchObject({
+    user_id: anton.userId,
+    name: 'Anton Example',
+    status: 'removed',
+    email: null,
+    line: '',
+    work: '',
+    skills: '[]',
+    wants: '[]',
+    time_zone: null,
+    show_email: 0,
+  });
   expect(photos).toBe(0);
 
   // Invited again, he comes back under the same row, in the role of the new invitation.
