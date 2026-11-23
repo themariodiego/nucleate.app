@@ -528,6 +528,11 @@ test('After Sign out, Back shows nothing of the chapter, also from the browser�
       headers: { Origin: test.info().project.use.baseURL ?? '' },
     });
     expect(ended.status()).toBe(204);
+    // Left for the cache, the page hides what it shows, so that nothing of it is painted again.
+    await page.evaluate(() => {
+      dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
+    });
+    await expect(page.locator('body')).toBeHidden();
     await page.evaluate(() => {
       dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
     });
@@ -667,4 +672,35 @@ test('Nobody at a member’s address: beside the rail, words for where she is; e
   await expect(title(page, 'There is nobody here')).toBeVisible();
   await expect(rail(page)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Go to your chapter' })).toBeVisible();
+});
+
+// From the second review: what the bar's and the rail's edges must not cut.
+test('The rail’s foot within reach at 1280 by 600, and the bar’s focus rings inside the window', async ({
+  page,
+  as,
+}) => {
+  await as('alpha.member1');
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await page.goto('/alpha/home');
+  await expect(more(page)).toBeInViewport({ ratio: 1 });
+
+  await page.setViewportSize(onPhone);
+  for (const place of ['Home', 'Focus']) {
+    const link = rail(page).getByRole('link', { name: place, exact: true });
+    await link.focus();
+    // The ring's box: an outline drawn inside the link, or around the disc, never past the window.
+    const ring = await link.evaluate((element) => {
+      const drawn = [element, ...element.querySelectorAll('*')].find(
+        (part) => getComputedStyle(part).outlineStyle !== 'none',
+      );
+      if (!drawn) return undefined;
+      const style = getComputedStyle(drawn);
+      const out = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+      const box = drawn.getBoundingClientRect();
+      return { bottom: box.bottom + out, onTheDisc: drawn !== element };
+    });
+    expect(ring, place).toBeDefined();
+    expect(ring?.bottom ?? Infinity, place).toBeLessThanOrEqual(onPhone.height);
+    if (place === 'Focus') expect(ring?.onTheDisc).toBe(true);
+  }
 });

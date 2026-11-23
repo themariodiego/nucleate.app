@@ -39,15 +39,17 @@ const icons: Record<Place, LucideIcon> = {
 
 // The look of every way to a place. The place the member is in is marked by a black pill around
 // its icon, which is a shape as well as a colour, and by `aria-current`, which Link sets.
+// Its focus ring is inside its edge, so that the window's foot never cuts it under the bar.
 const item =
-  'group flex min-h-control flex-col items-center justify-center gap-4 rounded-field px-4 py-8 text-caption text-ink-soft ease-brand hover:bg-line motion-safe:transition motion-safe:duration-fast aria-[current]:text-ink';
+  'group flex min-h-control flex-col items-center justify-center gap-4 rounded-field px-4 py-8 text-caption text-ink-soft ease-brand hover:bg-line focus-visible:-outline-offset-2 motion-safe:transition motion-safe:duration-fast aria-[current]:text-ink';
 const pill =
   'flex h-32 w-48 items-center justify-center rounded-control text-ink group-aria-[current]:bg-ink group-aria-[current]:text-surface';
 
 // In the middle of a phone's bar, Focus is a black disc raised over the bar's edge, where sessions
 // will start (Epic 7). Marked, it has a black ring around it, a white one between.
+// The keyboard's ring is around the disc too, outside the marked one.
 const disc =
-  'flex size-48 -mt-16 items-center justify-center rounded-control bg-ink text-surface shadow-card group-aria-[current]:ring-2 group-aria-[current]:ring-ink group-aria-[current]:ring-offset-2 group-aria-[current]:ring-offset-surface';
+  'flex size-48 -mt-16 items-center justify-center rounded-control bg-ink text-surface shadow-card group-aria-[current]:ring-2 group-aria-[current]:ring-ink group-aria-[current]:ring-offset-2 group-aria-[current]:ring-offset-surface group-focus-visible:outline-2 group-focus-visible:outline-offset-4 group-focus-visible:outline-ink group-focus-visible:outline-solid';
 
 /** A way to one place: its icon over its name, or in a raised disc. */
 function PlaceLink({
@@ -61,7 +63,11 @@ function PlaceLink({
 }) {
   const Glyph = icons[place];
   return (
-    <Link to="/$chapter/$place" params={{ chapter, place }} className={item}>
+    <Link
+      to="/$chapter/$place"
+      params={{ chapter, place }}
+      className={`${item} ${raised ? 'focus-visible:outline-none' : ''}`}
+    >
       <span className={raised ? disc : pill}>
         <Glyph aria-hidden className="size-24" strokeWidth={1.5} />
       </span>
@@ -152,7 +158,9 @@ export function Rail({ me }: { me: Me | undefined }) {
         ))}
       </nav>
       {/* Not drawn until it is known who the member is, so that nothing in it changes then. */}
-      <div className="mt-auto w-full px-8 py-16">
+      {/* It stays at the foot of a short window while the places scroll above it: it is the only
+          way to the member's own pages and Sign out on a computer. */}
+      <div className="sticky bottom-0 mt-auto w-full bg-surface px-8 py-16">
         {me && (
           <MoreButton
             inside={behindMore}
