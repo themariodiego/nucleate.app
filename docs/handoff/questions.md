@@ -112,6 +112,12 @@ These wait for the product owner. Each is asked in the conversation, as options 
 **Options:** A the name step comes before the consent screen too, as it does before every chapter screen, so the screen always names a person by a name of at most 60 letters / B accept it in `docs/DESIGN.md`: for an address longer than about 75 letters, the second answer may need a scroll on the smallest window.
 **Meanwhile:** B, by the orchestrator, because it is rare and nothing is hidden: the address breaks inside the card, nothing scrolls sideways, and "Don't allow" is reached by a short scroll. A is about 30 lines and a test, and belongs with the next change to the consent screen.
 
+### Q56 · NA-23, who sees that a member is paused · 2026-11-23
+**Question:** A lead can pause somebody's membership (story 2.5). Should every member of the chapter see on People that somebody is paused, or only the leads?
+**Why it matters:** A pause may be personal: leave, illness, a dispute. Leads need to see it, to resume the person; the other members need only to know who is in the chapter. Once shown, it is seen by everybody in the chapter.
+**Options:** A only leads see that somebody is paused; to everybody else a paused member is not listed, or listed without a mark / B every member sees "Paused" on the person's row, as built in the story's first part.
+**Meanwhile:** B, as built, until the story returns after stories 2.7 and 2.6; the orchestrator recommends A, and the story's screens take whichever you answer. A is a filter in the store's projection for anybody who may not manage members, and a test.
+
 ## Answered
 
 ### A1 · Phase 0 · 2026-11-19
