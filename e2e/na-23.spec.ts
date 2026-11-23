@@ -603,3 +603,22 @@ test('A change refused as not a lead’s, as somebody gone, or as leaving no lea
     await page.unroute(changes);
   }
 });
+
+test('A removal that is refused gives the keyboard back to the row that returns', async ({
+  page,
+  playwright,
+}) => {
+  const chapter = await gamma(page, browserFor(playwright));
+  await page.goto(`/${chapter.slug}/people`);
+  await page.route('**/api/c/*/people/*', (route) => route.fulfill({ status: 500 }));
+  const changeMira = page.getByRole('button', { name: 'Change Mira Exampleson' });
+  await changeMira.focus();
+  await page.keyboard.press('Enter');
+  for (let tab = 0; tab < 3; tab += 1) await page.keyboard.press('Tab');
+  await expect(sheet(page).getByRole('button', { name: 'Remove from Gamma' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('That did not work. Try again.')).toBeVisible();
+  await expect(rowOf(page, 'Mira')).toBeVisible();
+  await expect(changeMira).toBeFocused();
+});

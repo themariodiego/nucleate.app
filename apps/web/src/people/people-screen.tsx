@@ -41,13 +41,20 @@ function Row({
   isMe,
   onlyLead,
   onChange,
+  takesKeyboard = false,
 }: {
   person: Person;
   teams: string[];
   isMe: boolean;
   onlyLead: boolean;
   onChange: ((pressed: HTMLElement) => void) | undefined;
+  /** The row came back after a refused removal, and its Change takes the keyboard again. */
+  takesKeyboard?: boolean;
 }) {
+  const changeButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (takesKeyboard) changeButton.current?.focus();
+  }, [takesKeyboard]);
   const { chapter } = useMe();
   const { id, name, photo, role, status, skills } = person;
   const about = [text.roleName[role], status === 'paused' && words.paused, isMe && words.you];
@@ -81,6 +88,7 @@ function Row({
               dense
               aria-label={words.changeNamed(name)}
               aria-haspopup="dialog"
+              ref={changeButton}
               {...oncePerGesture(onChange)}
             >
               {words.change}
@@ -144,6 +152,8 @@ export function PeopleScreen() {
   const [about, setAbout] = useState<{ person: Person; opener: HTMLElement }>();
   const [open, setOpen] = useState(false);
   const [confirmed, setConfirmed] = useState<MemberChange>();
+  // The member whose removal was taken back, whose Change takes the keyboard as their row returns.
+  const [returning, setReturning] = useState<string>();
 
   // The member as the server last answered, never as a change under way shows them: a lead whom
   // another lead made a member a moment ago is no lead here any more, and the shell's one copy of
@@ -165,8 +175,13 @@ export function PeopleScreen() {
       keyboardToNeighbourOf(opener);
       if (document.activeElement === opener) giveKeyboardTo(searchField.current);
     }
+    // Where the keyboard was put: a removal taken back hands it to the row that returns, unless
+    // the member has moved it since.
+    const putOn = document.activeElement;
     const done = 'role' in confirmed ? words.changed.role : words.changed[confirmed.status];
     void change(person, confirmed, done).then((made) => {
+      const removal = 'status' in confirmed && confirmed.status === 'removed';
+      if (!made && removal && document.activeElement === putOn) setReturning(person.id);
       // Somebody who gave up the lead role changes nobody now, and is no longer told who is
       // paused: the list is asked for anew, and the keyboard goes to the search.
       if (!made || person.id !== member.id) return;
@@ -220,6 +235,7 @@ export function PeopleScreen() {
                   teams={teamsOf(person.id)}
                   isMe={isMe}
                   onlyLead={onlyLead && lead}
+                  takesKeyboard={returning === person.id}
                   onChange={
                     lead && !onlyLead
                       ? (opener) => {
@@ -262,6 +278,7 @@ export function PeopleScreen() {
           }}
           onConfirm={(asked) => {
             restOfGestureGoesNowhere();
+            setReturning(undefined);
             setConfirmed(asked);
             setOpen(false);
           }}
