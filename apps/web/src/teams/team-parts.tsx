@@ -34,7 +34,11 @@ export function PersonRow({
   // 16 into it from 480 pixels, where the card's padding is 32; the photo stands
   // 8 from the name. At 320 that keeps a two-word name of about 114 pixels on one line.
   const shape = beside ? 'flex items-center' : 'grid grid-cols-1 gap-8';
-  const actions = beside ? '-mr-16 shrink-0 max-sm:-mr-card' : 'flex flex-wrap gap-8';
+  // Its keyboard ring is drawn inside its edge, as the bar's are, so that on a phone, where the
+  // button reaches the card's edge, the ring stays inside the card.
+  const actions = beside
+    ? '-mr-16 shrink-0 max-sm:-mr-card *:focus-visible:-outline-offset-2'
+    : 'flex flex-wrap gap-8';
   return (
     <li className={`${shape} py-12 first:pt-0 last:pb-0`}>
       <div className={`flex min-w-0 flex-1 items-center ${beside ? 'gap-8' : 'gap-12'}`}>

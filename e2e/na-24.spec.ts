@@ -891,3 +891,30 @@ test('A change refused, or made by somebody else, hands the keyboard to the cont
     await expect(leave).toBeFocused();
   });
 });
+
+test('On a phone, Remove’s focus ring stays inside the card', async ({ page }) => {
+  const gamma = await gammaWith(page, { carl: 'member' });
+  const outreach = await gamma.team('Outreach', 'Brings new members to the chapter’s events.', [
+    'carl',
+  ]);
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(`/${gamma.slug}/teams/${outreach}`);
+    await page.getByRole('button', { name: 'Name team coordinator' }).focus();
+    await page.keyboard.press('Tab');
+    const remove = page.getByRole('button', { name: 'Remove Carl Example from the team' });
+    await expect(remove).toBeFocused();
+    const [ring, card] = await remove.evaluate((button) => {
+      const style = getComputedStyle(button);
+      const reach = parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
+      const box = button.getBoundingClientRect();
+      const around = button.closest('[class*="rounded-card"]')?.getBoundingClientRect();
+      return [
+        { left: box.left - reach, right: box.right + reach },
+        { left: around?.left ?? 0, right: around?.right ?? 0 },
+      ];
+    });
+    expect(ring.right, `${width}`).toBeLessThanOrEqual(card.right);
+    expect(ring.left, `${width}`).toBeGreaterThanOrEqual(card.left);
+  }
+});
