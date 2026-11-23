@@ -64,9 +64,13 @@ function Row({
             {name}
           </Link>
           <span className="text-body-sm text-ink-soft">{about.filter(Boolean).join(' · ')}</span>
-          <span className="text-body-sm wrap-anywhere text-ink-soft">
-            {teams.length > 0 ? words.onTeams(and.format(teams)) : words.noTeam}
-          </span>
+          {/* A paused member is on no team's list until resumed (story 2.6's projection), and
+              "On no team yet" would be untrue of them: the row says nothing of teams. */}
+          {status !== 'paused' && (
+            <span className="text-body-sm wrap-anywhere text-ink-soft">
+              {teams.length > 0 ? words.onTeams(and.format(teams)) : words.noTeam}
+            </span>
+          )}
           {onlyLead && <span className="text-body-sm">{words.onlyLead}</span>}
         </div>
         {onChange && (
