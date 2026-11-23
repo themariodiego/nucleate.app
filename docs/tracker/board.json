@@ -2641,12 +2641,12 @@
       "story": "2.5",
       "title": "Find people in my chapter",
       "parent": "NA-2",
-      "status": "In QA",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-25-find-people-in-my-chapter",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-23T20:32",
-      "updates": 12,
+      "updated": "2026-11-23T20:44",
+      "updates": 18,
       "comments": [
         {
           "at": "2026-11-23T05:52",
@@ -2719,8 +2719,85 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In QA. In Review -> In QA. **Review: approved after two returns.** Code review and design review both approve `ef5b1fe`; must-fix 8 to 13 are each fixed, with a test that fails without its fix where code changed. My five checks on `ef5b1fe`: typecheck, lint, test (665), e2e (169) and check, all green. One should-fix is carried: a resumed row says \"On no team yet\" from the press to the answer. The whole review, with what is carried, is `docs/reviews/na-23-review.md`."
+        },
+        {
+          "at": "2026-11-23T20:42",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — People: everyone with team and role; search by name or skill: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "People: everyone with team and role; search by name or skill",
+              "path": "evidence/NA-23/ac1.webm",
+              "bytes": 2066873
+            }
+          ]
+        },
+        {
+          "at": "2026-11-23T20:42",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — A lead changes role, pauses, removes, asked first: fail",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "fail",
+              "label": "A lead changes role, pauses, removes, asked first",
+              "path": "evidence/NA-23/ac2.webm",
+              "bytes": 2738422
+            }
+          ]
+        },
+        {
+          "at": "2026-11-23T20:42",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — The last lead cannot be removed or made a member: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "The last lead cannot be removed or made a member",
+              "path": "evidence/NA-23/ac3.webm",
+              "bytes": 988937
+            }
+          ]
+        },
+        {
+          "at": "2026-11-23T20:42",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — A removed member cannot open the chapter; her name stays: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "A removed member cannot open the chapter; her name stays",
+              "path": "evidence/NA-23/ac4.webm",
+              "bytes": 1410209
+            }
+          ]
+        },
+        {
+          "at": "2026-11-23T20:44",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "**QA evidence: 3 of 4 criteria pass; AC2 fails on its film, not in the product.** Recorded on `99803cf` (code `ef5b1fe`), fresh demo data, one run: 14 of 14 tests passed, no `no close-up` notes. Frames cut every two seconds, at ten a second where it mattered, and read at full size and at 390 wide. Gallery: https://nucleate-app-evidence.pages.dev/na-23/ (it shows all four films with \"test passed\"; AC2's is the film QA failed).\n\n- **AC1 pass** (https://nucleate-app-evidence.pages.dev/na-23/ac1.mp4). Mira, a member, opens People from More; each row is filmed close: Åse \"Member, On no team yet\", Greta \"Lead\", Mira \"Member · You, On Outreach\" with her tags, Søren \"Coordinator, On Outreach\"; no Change on any row; \"soren\" finds Søren, \"ase\" finds Åse, \"fundraising\" finds Mira, \"Astrophysics\" gives \"Nobody here matches “Astrophysics”.\" for six seconds. Weak: the step named \"SØREN\" never shows the capitals on film (the field reads \"soren\" by the time it is drawn, and only on the whole screen); Søren's own row close-up lasts about two seconds.\n- **AC2 fail: the film does not show two of the three questions** (https://nucleate-app-evidence.pages.dev/na-23/ac2.mp4). The step \"A new role asks first, and Escape changes nothing\" goes from the sheet of choices (12.0 to 12.5 s) straight to the list after Escape: \"Make Åse Example a coordinator?\" is in no frame at ten a second; its close-up is Åse's row, \"Member\". \"Asked again and confirmed\" shows the choices for a tenth of a second, then \"Coordinator\": no question. \"Pause Søren: asked, confirmed…\" shows \"Pause Søren Sample?\" in one frame at ten a second (about 0.1 s, 22.4 s), unreadable. Readable for two seconds and more: \"Remove Mira Exampleson from Gamma?\" with \"What they did stays under their name.\", \"Resume Søren Sample?\" with \"has to be connected again.\", the rows after each change (Coordinator; Coordinator · Paused; Mira gone between Greta and Søren; after a reload; after Resume, Coordinator and On Outreach, toast gone). The test asserts both questions and passed, and by hand in the local app \"Pause Aksel Example?\" with Pause and Cancel appears as asked: **the product asks; the film cannot show it.**\n- **AC3 pass** (https://nucleate-app-evidence.pages.dev/na-23/ac3.mp4). Greta's row \"Lead · You … You are the only lead. Make someone else a lead first.\" with no Change (about four seconds); a page of four answers \"409 PATCH {\"role\":\"member\"}\", coordinator, paused, removed; once Åse is a lead, \"Make yourself a coordinator?\" \"You will no longer be a lead of Gamma…\" for six seconds; then \"Coordinator · You\" and no Change.\n- **AC4 pass** (https://nucleate-app-evidence.pages.dev/na-23/ac4.mp4). After the removal the list holds Greta and Søren with \"Member removed.\"; Mira's page keeps \"Mira Exampleson\", \"No longer a member of Gamma.\" (six seconds); her browser gets 404 at /me, /people, her page and /teams, and \"Claude at /mcp: refused\" (about 3.5 s); signed in again, \"You are not in a chapter\" with Sign out; at Gamma's address \"There is no chapter here for you\" with Sign out and no \"Go to your chapter\". Weak: about eight seconds of blank page at the start, two of them under the caption \"Greta removes Mira\" (the recorder behind a sign-in), so the removal itself is not seen here (AC2 shows it). \"Past contributions\": nothing a member does is recorded before Epic 3, so the film can show only that her row and name are kept; a person should judge that half when tasks exist.\n\nChecked by hand in the local app (Alpha, demo people), beyond the films: with Aksel paused by Asta, Alma (member) sees four people, \"aksel\" finds nobody, his page says \"There is nobody here\", Events lists Anton and Asta only, and /api/c/alpha/people names no status, no email and no Aksel. Asta's Resume brought \"Coordinator\" and \"On Events\" back on his row without a reload, with the keyboard on his Change. No email showed anywhere; no demo person has chosen to show theirs, so the case of an email shown by choice was not tried. Demo data reset after.\n\nTo record again: `pnpm seed && pnpm e2e:evidence e2e/na-23.spec.ts`, then `pnpm evidence:publish`."
+        },
+        {
+          "at": "2026-11-23T20:44",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Progress. Back from QA: AC2 fails on its film. The product does what AC2 says (the test passed; checked by hand too); the film does not show it. This is the story's third time back, and the fault is in the recording of e2e/na-23.spec.ts, not in the app.\n\nAC2, \"as a lead I change a role, pause and remove, and each time I am asked to confirm\" (https://nucleate-app-evidence.pages.dev/na-23/ac2.mp4, evidence/NA-23/ac2.webm):\n- Step \"A new role asks first, and Escape changes nothing\": the film goes from the sheet of choices (12.0 to 12.5 s) to the list after Escape. \"Make Åse Example a coordinator?\" is in no frame at ten frames a second. The step's close-up is Åse's row (\"Member\"), so the caption speaks of a question the film never shows.\n- Step \"Asked again and confirmed: Åse is a coordinator\": the choices for about 0.1 s, then the row says Coordinator. No question.\n- Step \"Pause Søren: asked, confirmed, and his row says Paused\": \"Pause Søren Sample?\" is in one frame at ten a second (about 0.1 s at 22.4 s). It cannot be read.\n- Readable: the remove question with what it means, the resume question, and every row after its change.\nSo of \"change someone's role, pause their membership or remove them, and I am asked to confirm\", the film shows the question for removal only (and resume). A product owner cannot see on it that a role change or a pause asks first.\n\nWhat the film needs (the builder's choice): a step whose close-up is the question itself, held while it is on screen, for the role change and for the pause (the removal step already does this: question in one step, confirm in the next). The film runs about a second behind, so a question that is answered or dismissed in the same step is lost.\n\nNothing else to fix for the criteria: AC1, AC3 and AC4 pass. Weak moments are in the summary comment above."
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-23/"
     },
     {
       "key": "NA-24",
