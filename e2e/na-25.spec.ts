@@ -735,24 +735,31 @@ test('On a computer the wheel and PageUp leave the page behind the sheet where i
 }) => {
   await as('alpha.member1');
   await page.setViewportSize({ width: 1440, height: 900 });
-  const { low, card } = await sheetOpenLow(page);
-  // Nothing moves sideways as the page's scrollbar goes. The suite's Chromium draws none, so the
-  // room a scrollbar takes is held as well: kept on a computer whether or not there is one.
-  expect(await page.getByRole('main').locator('> :last-child').boundingBox()).toEqual(card);
-  expect(
-    await page.evaluate(() => getComputedStyle(document.documentElement).scrollbarGutter),
-  ).toBe('stable');
-  await page.mouse.move(100, 100);
-  await page.mouse.wheel(0, -400);
-  await page.keyboard.press('PageUp');
-  await page.waitForTimeout(300); // a wheel's scroll is animated: give it the time it would take
-  expect(await page.evaluate(() => scrollY)).toBe(low);
-  await closeTheSheet(page);
-  expect(await page.evaluate(() => scrollY)).toBe(low);
+  const { low, card } = await test.step('Her profile, low, and More open', () =>
+    sheetOpenLow(page));
+  await test.step('The wheel and PageUp: the page stays', async () => {
+    // Nothing moves sideways as the page's scrollbar goes. The suite's Chromium draws none, so the
+    // room a scrollbar takes is held as well: kept on a computer whether or not there is one.
+    expect(await page.getByRole('main').locator('> :last-child').boundingBox()).toEqual(card);
+    expect(
+      await page.evaluate(() => getComputedStyle(document.documentElement).scrollbarGutter),
+    ).toBe('stable');
+    await page.mouse.move(100, 100);
+    await page.mouse.wheel(0, -400);
+    await page.keyboard.press('PageUp');
+    await page.waitForTimeout(300); // a wheel's scroll is animated: give it the time it would take
+    expect(await page.evaluate(() => scrollY)).toBe(low);
+  });
+  await test.step('Closed: still where it was', async () => {
+    await closeTheSheet(page);
+    expect(await page.evaluate(() => scrollY)).toBe(low);
+  });
 });
 
 test.describe('On a touch screen', () => {
-  test.use({ ...phone });
+  // A window of a phone's size that takes touch; at the computer's own pixel density, as every
+  // phone step of this spec is filmed, so that the film's captions are drawn for its frame.
+  test.use({ hasTouch: true, viewport: onPhone });
   test('a drag on the sheet or on the dimmed page leaves the page behind where it was', async ({
     page,
     as,
@@ -769,36 +776,43 @@ test.describe('On a touch screen', () => {
       }
       await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     };
-    // The same drag, with no sheet, does scroll the page: the test can see a scroll.
-    await page.goto('/alpha/profile');
-    await expect(title(page, 'Your profile')).toBeVisible();
-    await drag(600, 200);
-    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
-    const { low } = await sheetOpenLow(page);
-    for (const [from, to, where] of [
-      [60, 400, 'the dimmed page above the sheet'],
-      [700, 820, 'the sheet itself'],
-    ] as const) {
-      await drag(from, to);
-      await page.waitForTimeout(600); // a drag's scroll runs on after the finger lifts
-      expect(await page.evaluate(() => scrollY), where).toBe(low);
-    }
-    await closeTheSheet(page);
-    expect(await page.evaluate(() => scrollY)).toBe(low);
+    await test.step('With no sheet, a drag scrolls her profile', async () => {
+      await page.goto('/alpha/profile');
+      await expect(title(page, 'Your profile')).toBeVisible();
+      await drag(600, 200);
+      await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
+    });
+    const { low } = await test.step('Low on her profile, More open', () => sheetOpenLow(page));
+    await test.step('A drag on the dimmed page, then on the sheet', async () => {
+      for (const [from, to, where] of [
+        [60, 400, 'the dimmed page above the sheet'],
+        [700, 820, 'the sheet itself'],
+      ] as const) {
+        await drag(from, to);
+        await page.waitForTimeout(600); // a drag's scroll runs on after the finger lifts
+        expect(await page.evaluate(() => scrollY), where).toBe(low);
+      }
+    });
+    await test.step('Closed: the page where it was', async () => {
+      await closeTheSheet(page);
+      expect(await page.evaluate(() => scrollY)).toBe(low);
+    });
   });
 });
 
 test('The components page’s sheet holds the page behind it too', async ({ page }) => {
-  await page.goto('/components');
-  const open = page.getByRole('button', { name: 'Open a sheet' });
-  await open.scrollIntoViewIfNeeded();
-  const at = await page.evaluate(() => scrollY);
-  expect(at).toBeGreaterThan(100);
-  await open.click();
-  await expect(page.getByRole('dialog', { name: 'Sheet' })).toBeVisible();
-  await page.mouse.wheel(0, 600);
-  await page.waitForTimeout(300); // a wheel's scroll is animated: give it the time it would take
-  expect(await page.evaluate(() => scrollY)).toBe(at);
+  await test.step('The components page’s sheet, and the wheel', async () => {
+    await page.goto('/components');
+    const open = page.getByRole('button', { name: 'Open a sheet' });
+    await open.scrollIntoViewIfNeeded();
+    const at = await page.evaluate(() => scrollY);
+    expect(at).toBeGreaterThan(100);
+    await open.click();
+    await expect(page.getByRole('dialog', { name: 'Sheet' })).toBeVisible();
+    await page.mouse.wheel(0, 600);
+    await page.waitForTimeout(300); // a wheel's scroll is animated: give it the time it would take
+    expect(await page.evaluate(() => scrollY)).toBe(at);
+  });
 });
 
 // From the third look: in a short window nothing lies over the rail's places.
@@ -811,30 +825,32 @@ test('In a short window every place in the rail is whole: Tab to Growth finds Gr
     { width: 1280, height: 600 },
     { width: 1024, height: 560 },
   ]) {
-    await page.setViewportSize(window);
-    await page.goto('/alpha/home');
-    await expect(title(page, 'Home')).toBeVisible();
-    const growth = rail(page).getByRole('link', { name: 'Growth' });
-    // By the keyboard, as a person would: from the top of the page, through the rail.
-    await page.keyboard.press('Tab');
-    for (
-      let press = 0;
-      press < 12 && !(await growth.evaluate((link) => link === document.activeElement));
-      press += 1
-    ) {
+    await test.step(`${window.width} by ${window.height}: Tab to Growth`, async () => {
+      await page.setViewportSize(window);
+      await page.goto('/alpha/home');
+      await expect(title(page, 'Home')).toBeVisible();
+      const growth = rail(page).getByRole('link', { name: 'Growth' });
+      // By the keyboard, as a person would: from the top of the page, through the rail.
       await page.keyboard.press('Tab');
-    }
-    await expect(growth).toBeFocused();
-    const atItsCentre = await growth.evaluate((link) => {
-      const box = link.getBoundingClientRect();
-      const there = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-      return there !== null && link.contains(there);
+      for (
+        let press = 0;
+        press < 12 && !(await growth.evaluate((link) => link === document.activeElement));
+        press += 1
+      ) {
+        await page.keyboard.press('Tab');
+      }
+      await expect(growth).toBeFocused();
+      const atItsCentre = await growth.evaluate((link) => {
+        const box = link.getBoundingClientRect();
+        const there = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        return there !== null && link.contains(there);
+      });
+      expect(atItsCentre, `at ${window.width} by ${window.height}`).toBe(true);
+      await growth.press('Enter');
+      await expect(title(page, 'Growth')).toBeVisible();
+      await expect(growth).toHaveAttribute('aria-current', 'page');
+      await expect(closeUp(growth)).toBeInViewport({ ratio: 1 });
+      await expect(more(page)).toBeInViewport({ ratio: 1 });
     });
-    expect(atItsCentre, `at ${window.width} by ${window.height}`).toBe(true);
-    await growth.press('Enter');
-    await expect(title(page, 'Growth')).toBeVisible();
-    await expect(growth).toHaveAttribute('aria-current', 'page');
-    await expect(growth).toBeInViewport({ ratio: 1 });
-    await expect(more(page)).toBeInViewport({ ratio: 1 });
   }
 });
