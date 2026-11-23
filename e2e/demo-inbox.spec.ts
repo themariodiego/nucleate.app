@@ -166,6 +166,13 @@ test('Where the door has a code, a lead invites a demo address, finds the invita
   await test.step('On a device that has typed the code, Gamma’s lead opens Invitations', async () => {
     await page.goto('/demo');
     await typeTheCode(page);
+    // The demo page names its inbox where it says what the page is, above the people: the link
+    // itself stands under them, below the first screen.
+    await expect(
+      page.getByText(
+        /Choose who to be\. The emails it would have sent are in the demo inbox, below\.$/,
+      ),
+    ).toBeVisible();
     await expect(page.getByRole('link', { name: 'Open the demo inbox' })).toBeVisible();
     await page.goto(`/${gamma.slug}/invitations`);
     // The page says that no email is sent, and which addresses the inbox lists.

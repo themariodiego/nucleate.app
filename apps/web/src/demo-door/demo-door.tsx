@@ -245,7 +245,8 @@ export default function DemoDoor() {
     // This browser has typed the code, so the people follow: their page in grey, with their room.
     return (
       <Centred busy>
-        <div aria-hidden className="grid gap-24">
+        {/* One column as wide as the card, as the people's page has: the words break alike. */}
+        <div aria-hidden className="grid grid-cols-1 gap-24">
           <Words />
           {/* A bar for each person: two chapters of five. */}
           {[0, 1].map((chapter) => (
@@ -267,7 +268,10 @@ export default function DemoDoor() {
   }
   return (
     <Centred>
-      <div className="grid gap-24">
+      {/* One column as wide as the card. On the narrowest phone the longest name's button is a
+          few pixels wider than that, and would widen the words with it: they would then break
+          otherwise than in the room that was kept for them, and the page would move as it came. */}
+      <div className="grid grid-cols-1 gap-24">
         <Words />
         {chapters.data.map(({ slug, name, people }) => (
           <section key={slug} aria-labelledby={`demo-${slug}`} className="grid gap-8">

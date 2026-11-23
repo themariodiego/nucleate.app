@@ -7,7 +7,7 @@ export const words = {
   link: 'Try it with demo data',
   title: 'Try it with demo data',
   intro:
-    'This is a preview. It holds two invented chapters and nothing real, and starts afresh with each new version. Choose who to be.',
+    'This is a preview. It holds two invented chapters and nothing real, and starts afresh with each new version. Choose who to be. The emails it would have sent are in the demo inbox, below.',
   person: (name: string, role: string) => `${name}, ${role}`,
   back: 'Back to sign-in',
   // Where the door has a code, which is on the preview (answer A18): asked for before anybody is named.
