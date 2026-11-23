@@ -193,6 +193,12 @@ test('AC1: as a lead, I create a team with a name and a purpose, and add members
     await expect(memberRow(page, 'Carl Example')).not.toContainText('Team coordinator');
     await expectNoAccessibilityViolations(page);
   });
+  await test.step('She removes Carl: he leaves the team, and stays off it', async () => {
+    await page.getByRole('button', { name: 'Remove Carl Example from the team' }).click();
+    await expect(memberRow(page, 'Carl Example')).toHaveCount(0);
+    await page.reload();
+    await expect(closeUp(members(page).getByRole('listitem'))).toHaveText([/Nora Example/]);
+  });
   await test.step('Carl, a member, can create no team', async () => {
     await gamma.signInAs('carl');
     await page.goto(`/${gamma.slug}/teams`);
@@ -266,6 +272,13 @@ test('AC2: everyone in the chapter can see the teams and who is in them', async 
     expect(await misfits(page)).toEqual([]);
     await expectNoAccessibilityViolations(page);
   });
+  await test.step('A team Alpha does not have, or Beta’s, at Alpha’s address: no team here', async () => {
+    for (const team of ['no-such-team', 'demo-beta-team-1']) {
+      await page.goto(`/alpha/teams/${team}`);
+      await expect(closeUp(title(page, 'There is no team here'))).toBeVisible();
+      await expect(page.getByRole('main')).not.toContainText('Outreach');
+    }
+  });
   await test.step('Beta’s teams, at Beta’s address: nothing of them', async () => {
     await page.goto('/beta/teams');
     await expect(closeUp(title(page, 'There is no chapter here for you'))).toBeVisible();
@@ -334,6 +347,13 @@ test('AC3: as a member, I ask to join a team, and a lead or its coordinator acce
     await expect(closeUp(standing)).toHaveText('You are on this team.');
     await expect(page.getByRole('button', { name: 'Leave team' })).toBeVisible();
   });
+  await test.step('He leaves it: off the list, and he may ask again', async () => {
+    await page.getByRole('button', { name: 'Leave team' }).click();
+    await expect(memberRow(page, 'Carl Example')).toHaveCount(0);
+    await expect(closeUp(askToJoin)).toBeVisible();
+    await page.reload();
+    await expect(memberRow(page, 'Carl Example')).toHaveCount(0);
+  });
   await test.step('Ida asks; Gamma’s lead declines', async () => {
     await gamma.signInAs('ida');
     await page.goto(`/${gamma.slug}/teams/${outreach}`);
@@ -357,7 +377,8 @@ test('AC3: as a member, I ask to join a team, and a lead or its coordinator acce
     await page.goto(`/${gamma.slug}/teams/${outreach}`);
     await page.getByRole('button', { name: 'Accept Ida Example' }).click();
     await expect(closeUp(memberRow(page, 'Ida Example'))).toBeVisible();
-    await expect(members(page).getByRole('listitem')).toHaveCount(3);
+    // Nora and Ida: Carl left a moment ago.
+    await expect(members(page).getByRole('listitem')).toHaveCount(2);
   });
 });
 
