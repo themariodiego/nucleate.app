@@ -337,6 +337,9 @@ test('AC3: as a member, I ask to join a team, and a lead or its coordinator acce
     await gamma.signInAs('nora');
     await page.goto(`/${gamma.slug}/teams/${outreach}`);
     await expect(closeUp(askingRow(page, 'Carl Example'))).toBeVisible();
+    // While somebody asks, the requests come before the members.
+    const [requests, team] = [await asking(page).boundingBox(), await members(page).boundingBox()];
+    expect(requests?.y ?? 0).toBeLessThan(team?.y ?? 0);
     await expectNoAccessibilityViolations(page);
   });
   await test.step('She accepts: Carl is on the team', async () => {

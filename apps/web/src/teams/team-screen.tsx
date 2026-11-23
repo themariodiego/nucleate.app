@@ -129,6 +129,33 @@ export function TeamScreen({ id }: { id: string }) {
           <Standing team={team} onAsk={ask} onLeave={leave} />
         </div>
       </Card>
+      {/* While somebody asks to join, who may answer sees them first. */}
+      {asking.length > 0 && (
+        <PeopleCard title={words.asking} heading={askingHeading}>
+          <ul aria-label={words.asking} className="grid grid-cols-1 divide-y divide-line">
+            {asking.map((one) => (
+              <PersonRow key={one.id} person={one}>
+                <Button
+                  variant="secondary"
+                  dense
+                  aria-label={words.acceptNamed(one.name)}
+                  {...oncePerGesture(answer(one.id, true))}
+                >
+                  {words.accept}
+                </Button>
+                <Button
+                  variant="quiet"
+                  dense
+                  aria-label={words.declineNamed(one.name)}
+                  {...oncePerGesture(answer(one.id, false))}
+                >
+                  {words.decline}
+                </Button>
+              </PersonRow>
+            ))}
+          </ul>
+        </PeopleCard>
+      )}
       <PeopleCard title={words.members} heading={membersHeading}>
         {lead && others.length > 0 && (
           <ChooseMember
@@ -186,32 +213,6 @@ export function TeamScreen({ id }: { id: string }) {
           </ul>
         )}
       </PeopleCard>
-      {asking.length > 0 && (
-        <PeopleCard title={words.asking} heading={askingHeading}>
-          <ul aria-label={words.asking} className="grid grid-cols-1 divide-y divide-line">
-            {asking.map((one) => (
-              <PersonRow key={one.id} person={one}>
-                <Button
-                  variant="secondary"
-                  dense
-                  aria-label={words.acceptNamed(one.name)}
-                  {...oncePerGesture(answer(one.id, true))}
-                >
-                  {words.accept}
-                </Button>
-                <Button
-                  variant="quiet"
-                  dense
-                  aria-label={words.declineNamed(one.name)}
-                  {...oncePerGesture(answer(one.id, false))}
-                >
-                  {words.decline}
-                </Button>
-              </PersonRow>
-            ))}
-          </ul>
-        </PeopleCard>
-      )}
     </>
   );
 }
