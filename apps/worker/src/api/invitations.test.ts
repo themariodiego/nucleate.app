@@ -20,8 +20,8 @@ const rows = async (table: string) =>
   (await env.DIRECTORY.prepare(`SELECT * FROM ${table}`).all()).results;
 const cookieOf = (answer: Response) => (answer.headers.get('Set-Cookie') ?? '').split(';')[0] ?? '';
 const tokenOf = (email?: Record<string, unknown>) => String(email?.link).split('#')[1] ?? '';
-const open = (token: string) =>
-  ask('/api/invitation', { method: 'POST', body: JSON.stringify({ token }) });
+const open = (token: string, where?: Env) =>
+  ask('/api/invitation', { method: 'POST', body: JSON.stringify({ token }) }, where);
 
 /** A demo person's browser, and what it asks of a chapter's invitations. */
 async function signedIn(person: string, chapter = person.split('.')[0]) {
@@ -120,6 +120,7 @@ it('answers nobody but a lead of the chapter, at any of the four routes, and now
   const asta = await signedIn('alpha.lead');
   await asta.invite(['nora@nucleate.test']);
   const [nora] = (await asta.pending()) as { id: string }[];
+  const noras = tokenOf((await rows('outbox')).find(({ to }) => to === 'nora@nucleate.test'));
   const before = await written();
   const reached = vi.spyOn(env.CHAPTER, 'getByName');
 
@@ -147,10 +148,19 @@ it('answers nobody but a lead of the chapter, at any of the four routes, and now
       ENVIRONMENT,
     } as Env);
     expect(await statuses(elsewhere, nora?.id), String(ENVIRONMENT)).toEqual([404, 404, 404, 404]);
+    // Nor does an invitation's own link open there: the route it leads to is not there either.
+    const opened = await open(noras, { ...env, ENVIRONMENT } as Env);
+    expect([opened.status, opened.headers.get('Set-Cookie')], String(ENVIRONMENT)).toEqual([
+      404,
+      null,
+    ]);
   }
   // Nothing of Alpha's changed: Beta's lead invited one person into Beta, and that is all.
   expect(await written()).toEqual(before.map((count) => count + 1));
   expect(await asta.pending()).toMatchObject([{ id: nora?.id, daysLeft: 14 }]);
+  // Refused elsewhere, the link was not spent: in the local app it still opens, once.
+  expect((await open(noras)).status).toBe(200);
+  expect(await asta.pending()).toEqual([]);
 });
 
 it('invites nobody when one address of a list cannot be invited, and says which and why', async () => {
