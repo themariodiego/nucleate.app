@@ -8,6 +8,7 @@ import { chapterStore } from '../chapter/chapter-store';
 import { consent } from '../connector/consent';
 import { chaptersOf, type OwnChapter } from '../directory/memberships';
 import { invitations } from './invitations';
+import { people } from './people';
 import { profiles } from './profiles';
 
 /** What a route under `/api/c/:chapter` is handed: who is signed in, and the chapter, confirmed as theirs. */
@@ -38,6 +39,7 @@ const chapter = new Hono<InChapter>()
     return contents ? c.json<ChapterContents>(contents) : c.notFound();
   })
   .route('/', profiles)
+  .route('/', people)
   .route('/connector', consent)
   .route('/invitations', invitations);
 

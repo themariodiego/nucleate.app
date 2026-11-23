@@ -29,7 +29,7 @@ it('migrates when it wakes, and a second wake changes nothing', async () => {
   await chapter.loadDemo([member('Asta Example')], now);
   const first = await wake(chapter);
   expect(first.schema.map((entry) => entry.name)).toContain('members');
-  expect(first.applied).toHaveLength(3);
+  expect(first.applied).toHaveLength(4);
 
   await evictDurableObject(chapter);
   const second = await wake(chapter);
@@ -275,6 +275,83 @@ it('has no way to swap a chapter’s people but the demo data’s, which never e
       await chapter.join({ ...lead, userId: 'user-x', email: 'invited@nucleate.test' }, now),
     ).toBe(false);
   }
+});
+
+const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 7]).buffer;
+const leading = (name: string) => ({ ...member(name), role: 'lead' as const });
+
+it('removes a member’s photo with the member: the store enforces its foreign keys', async () => {
+  const chapter = newChapter();
+  const alma = member('Alma Example');
+  await chapter.loadDemo([alma], now);
+  expect(await chapter.keepPhoto(alma.userId, jpeg, now)).toEqual(expect.any(String));
+  const photosLeft = await runInDurableObject(chapter, (_: ChapterStore, state) => {
+    state.storage.sql.exec('DELETE FROM members WHERE id = ?', alma.id);
+    return state.storage.sql.exec('SELECT count(*) AS n FROM photos').one().n;
+  });
+  expect(photosLeft).toBe(0);
+});
+
+it('keeps a removed member’s name for what they did, forgets the rest, and lets them be invited back', async () => {
+  const chapter = newChapter();
+  const [asta, anton] = [leading('Asta Example'), member('Anton Example')];
+  await chapter.loadDemo([asta, anton], now);
+  const said = {
+    name: 'Anton Example',
+    line: 'Events.',
+    work: 'Physics',
+    skills: ['Design'],
+    wants: [],
+  };
+  await chapter.saveProfile(anton.userId, { ...said, timeZone: null, showEmail: true }, now);
+  await chapter.keepPhoto(anton.userId, jpeg, now);
+
+  const removed = await chapter.changeMember(asta.userId, anton.id, { status: 'removed' }, now);
+  expect(removed).toMatchObject({ userId: anton.userId, person: { status: 'removed' } });
+  expect(await chapter.memberOf(anton.userId)).toBeUndefined();
+  expect(await chapter.personFor(asta.userId, anton.id)).toEqual({
+    id: anton.id,
+    name: 'Anton Example',
+    role: 'member',
+    status: 'removed',
+    photo: null,
+    line: '',
+    work: '',
+    skills: [],
+    wants: [],
+  });
+  const photos = await runInDurableObject(
+    chapter,
+    (_: ChapterStore, state) => state.storage.sql.exec('SELECT count(*) AS n FROM photos').one().n,
+  );
+  expect(photos).toBe(0);
+
+  // Invited again, he comes back under the same row, in the role of the new invitation.
+  const email = 'anton@nucleate.test';
+  expect(
+    await chapter.invite(asta.userId, [{ email, role: 'coordinator', userId: anton.userId }], now),
+  ).toMatchObject({ invited: [{ email }] });
+  expect(await chapter.join({ userId: anton.userId, email, invitationId: null }, now)).toBe(true);
+  expect(await chapter.personFor(asta.userId, anton.id)).toMatchObject({
+    name: 'Anton Example',
+    role: 'coordinator',
+    status: 'active',
+  });
+});
+
+it('keeps a demo chapter a demo chapter whoever a lead removes: its people’s rows stay', async () => {
+  const chapter = newChapter();
+  const people = [leading('Asta Example'), member('Alma Example'), member('Anton Example')];
+  const [asta, ...others] = people;
+  await chapter.loadDemo(people, now);
+  for (const other of others) {
+    expect(
+      await chapter.changeMember(asta?.userId ?? '', other.id, { status: 'removed' }, now),
+    ).toMatchObject({ person: { status: 'removed' } });
+  }
+  // A demo person who is no longer listed is still the mark: the demo data loads again.
+  expect(await chapter.loadDemo(others, now)).toBe(true);
+  expect(await chapter.listMembers()).toHaveLength(2);
 });
 
 it('finds text with FTS5 in the chapter store', async () => {

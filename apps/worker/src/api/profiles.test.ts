@@ -108,9 +108,21 @@ it('shows a member to the others of their chapter, and their email only while th
   const { id } = await alma.me();
   await alma.save(profile);
   const { name, line, work, skills, wants } = profile;
-  const seen = { id, name, photo: null, line, work, skills, wants };
+  // Her role, and that she is a member who can open the chapter, as the chapter's people show
+  // them since story 2.5.
+  const seen = {
+    id,
+    name,
+    role: 'member',
+    status: 'active',
+    photo: null,
+    line,
+    work,
+    skills,
+    wants,
+  };
 
-  // Exactly this, as it arrives: no field more, such as the time zone, the role or the email.
+  // Exactly this, as it arrives: no field more, such as the time zone, her choices or the email.
   expect(await (await anton.person(id)).json()).toEqual(seen);
 
   await alma.save({ ...profile, showEmail: true });

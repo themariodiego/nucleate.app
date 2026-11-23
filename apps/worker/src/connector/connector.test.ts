@@ -819,6 +819,32 @@ it('stops at once when the member withdraws the approval, for the token and for 
   expect((await call(other.tokens.access_token)).status).toBe(200);
 });
 
+it.each(['paused', 'removed'] as const)(
+  'stops at once when a lead says a member is %s, and a member resumed must approve again',
+  async (status) => {
+    const { tokens } = await approvedBy('alpha.member2');
+    const other = await approvedBy('alpha.member3');
+    expect((await call(tokens.access_token)).status).toBe(200);
+    const lead = await signIn('alpha.lead');
+    const change = (to: string) =>
+      ask('/api/c/alpha/people/member-demo-alpha.member2', {
+        method: 'PATCH',
+        headers: { ...ownPage, ...json, Cookie: lead },
+        body: JSON.stringify({ status: to }),
+      });
+
+    expect((await change(status)).status).toBe(200);
+    expect((await call(tokens.access_token)).status).toBe(401);
+    if (status === 'paused') {
+      expect((await change('active')).status).toBe(200);
+      // His approvals ended with the pause: the token from before lets nobody in.
+      expect((await call(tokens.access_token)).status).toBe(401);
+    }
+    // Another member's approval stands.
+    expect((await call(other.tokens.access_token)).status).toBe(200);
+  },
+);
+
 it('takes a token at the connector it was approved for, and nowhere else', async () => {
   const { tokens } = await approvedBy('beta.lead');
 
