@@ -2641,12 +2641,12 @@
       "story": "2.5",
       "title": "Find people in my chapter",
       "parent": "NA-2",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-25-find-people-in-my-chapter",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-23T21:06",
-      "updates": 21,
+      "updated": "2026-11-23T21:14",
+      "updates": 27,
       "comments": [
         {
           "at": "2026-11-23T05:52",
@@ -2813,6 +2813,82 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In QA. In Review -> In QA. **Review: the short pass for the film of AC2 approved.** `7142be4` changes `e2e/na-23.spec.ts` only: the role question and the pause question each rest in a step of their own; no assertion is weaker. My five checks on `d4e0cd7`: typecheck, lint, test (665), e2e (169) and check, all green."
+        },
+        {
+          "at": "2026-11-23T21:13",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — People: everyone with team and role; search by name or skill: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "People: everyone with team and role; search by name or skill",
+              "path": "evidence/NA-23/ac1.webm",
+              "bytes": 2075162
+            }
+          ]
+        },
+        {
+          "at": "2026-11-23T21:13",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — A lead changes role, pauses, removes, asked first: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "A lead changes role, pauses, removes, asked first",
+              "path": "evidence/NA-23/ac2.webm",
+              "bytes": 3548673
+            }
+          ]
+        },
+        {
+          "at": "2026-11-23T21:13",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — The last lead cannot be removed or made a member: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "The last lead cannot be removed or made a member",
+              "path": "evidence/NA-23/ac3.webm",
+              "bytes": 991721
+            }
+          ]
+        },
+        {
+          "at": "2026-11-23T21:13",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — A removed member cannot open the chapter; her name stays: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "A removed member cannot open the chapter; her name stays",
+              "path": "evidence/NA-23/ac4.webm",
+              "bytes": 1401582
+            }
+          ]
+        },
+        {
+          "at": "2026-11-23T21:14",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "**QA evidence, second recording: all four criteria pass.** One recording on `7140fa6` (product code unchanged since `ef5b1fe`; `7142be4` changed `e2e/na-23.spec.ts` only), on fresh demo data: 14 of 14 tests passed, no `no close-up` notes. I cut frames every two seconds and read them at full size and at 390 wide. Around AC2's three questions I cut ten frames a second. Gallery (all four films from this one recording): https://nucleate-app-evidence.pages.dev/na-23/\n\n- **AC1 pass** (https://nucleate-app-evidence.pages.dev/na-23/ac1.mp4). It reads as before. Mira, a member, opens People from More. Each row is filmed close with its role and team: Åse \"Member, On no team yet\", Greta \"Lead\", Mira \"Member · You, On Outreach\" with her tags, Søren \"Coordinator, On Outreach\". No row has Change. \"soren\", \"ase\" and \"fundraising\" each find their person, and \"Nobody here matches “Astrophysics”.\" stays on screen to the end. Weak: the capitals of \"SØREN\" are not seen on film, and Søren's own row close-up lasts about two seconds.\n- **AC2 pass** (https://nucleate-app-evidence.pages.dev/na-23/ac2.mp4). Now readable:\n  - \"Make Åse Example a coordinator?\" with its button and Cancel: about 1.5 s on the whole screen, then about 3.5 s close. Escape follows, and her row still says \"Member\".\n  - Asked again, the same question: about 1.5 s whole, then about 2.2 s close, at the very least. Then \"Coordinator\".\n  - \"Pause Søren Sample?\" with \"They cannot open Gamma until a lead resumes them, and an app they connected, such as Claude, is disconnected.\": about 1.5 s whole, then about 2.8 s close. Then \"Coordinator · Paused\".\n  - As before: the Remove question with \"What they did stays under their name.\", Mira gone between Greta and Søren, the state after a reload, and the Resume question. After Resume the row says Coordinator and On Outreach, once the toast has gone.\n  - Weak: in the second role question's close-up the Cancel button is cut off at the foot. The question and its button are whole.\n- **AC3 pass** (https://nucleate-app-evidence.pages.dev/na-23/ac3.mp4). It reads as before. Greta's row says \"You are the only lead. Make someone else a lead first.\" and has no Change. A page shows four PATCH requests (member, coordinator, paused, removed), each answered 409. \"Make yourself a coordinator?\" is shown with what it means. Then \"Coordinator · You\".\n- **AC4 pass** (https://nucleate-app-evidence.pages.dev/na-23/ac4.mp4). It reads as before. Mira's page keeps \"Mira Exampleson\" with \"No longer a member of Gamma.\". Her browser gets 404 at four routes, and Claude at /mcp is refused. Signed in again she sees \"You are not in a chapter\". At Gamma's address she sees \"There is no chapter here for you\" with Sign out only.\n  - Weak: the film opens on the setup's consent screen (\"An app asks to see who you are\", Mira, demo data) for a moment, and \"Greta removes Mira\" starts on a blank page. The removal itself is in AC2's film.\n  - For the product owner: nothing a member does is recorded before Epic 3, so the film can show only that her row and name are kept, not past contributions.\n\nThe hand checks of the first QA round (paused person invisible to a member in the list, search, their page and teams; no email shown; Resume bringing back role and team without a reload) were not repeated: no product file changed since.\n\nTo record again: `pnpm seed && pnpm e2e:evidence e2e/na-23.spec.ts`, then `pnpm evidence:publish`."
+        },
+        {
+          "at": "2026-11-23T21:14",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-23/"
