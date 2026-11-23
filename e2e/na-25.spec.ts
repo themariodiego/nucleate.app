@@ -648,8 +648,9 @@ test('Opened low on a long page, the sheet leaves the page behind it where it wa
     await more(page).click();
     await expect(sheet(page)).toBeVisible();
     expect(await page.evaluate(() => scrollY), `open at ${window.width}`).toBe(low);
-    await page.keyboard.press('Escape');
-    await expect(sheet(page)).toBeHidden();
+    // Once the step back has landed on the page under the sheet: before it, the position is read
+    // too early, and the next address would race the step.
+    await closeTheSheet(page);
     expect(await page.evaluate(() => scrollY), `closed at ${window.width}`).toBe(low);
   }
 });
