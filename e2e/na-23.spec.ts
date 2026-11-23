@@ -127,26 +127,36 @@ test('AC1: I open People and see everyone in my chapter with their team and role
   // A member's view: Mira, signed in on this page.
   await signInAs(page, chapter.email('mira'));
 
-  await test.step('People is the first of the chapter’s pages behind More', async () => {
+  await test.step('More: People is the first of the chapter’s pages', async () => {
     await page.getByRole('button', { name: 'More' }).click();
-    const first = sheet(page).getByRole('link', { name: 'People' });
-    await expect(closeUp(first)).toBeFocused();
-    await first.click();
-    await expect(page).toHaveURL(`/${chapter.slug}/people`);
-    await expect(page.getByRole('heading', { level: 1, name: 'People' })).toBeVisible();
+    await expect(closeUp(sheet(page).getByRole('link', { name: 'People' }))).toBeFocused();
   });
 
-  await test.step('Everyone in Gamma, by name, each with their role and their team', async () => {
-    const rows = closeUp(list(page)).getByRole('listitem');
-    await expect(rows).toHaveText([
+  await test.step('People: everyone in Gamma, by name', async () => {
+    await sheet(page).getByRole('link', { name: 'People' }).click();
+    await expect(page).toHaveURL(`/${chapter.slug}/people`);
+    await expect(page.getByRole('heading', { level: 1, name: 'People' })).toBeVisible();
+    await expect(list(page).getByRole('listitem')).toHaveText([
       /Åse Example\s*Member\s*On no team yet/,
       /Greta Example\s*Lead\s*On no team yet/,
       /Mira Exampleson\s*Member · You\s*On Outreach/,
       /Søren Sample\s*Coordinator\s*On Outreach/,
     ]);
-    // Skills stand as tags, one each.
-    await expect(rowOf(page, 'Mira').getByText('Fundraising', { exact: true })).toBeVisible();
   });
+
+  // One person a step: a row with its role and its team is what a close-up has room for.
+  for (const [name, says] of [
+    ['Åse', 'Åse: a member, on no team yet'],
+    ['Greta', 'Greta: the lead, on no team yet'],
+    ['Mira', 'Mira herself: a member, on Outreach, her skills as tags'],
+    ['Søren', 'Søren: a coordinator, on Outreach'],
+  ] as const) {
+    await test.step(says, async () => {
+      await rowOf(page, name).scrollIntoViewIfNeeded();
+      await expect(closeUp(rowOf(page, name))).toBeVisible();
+    });
+  }
+  await expect(rowOf(page, 'Mira').getByText('Fundraising', { exact: true })).toBeVisible();
 
   await test.step('A member changes nobody: no Change on any row', async () => {
     await expect(closeUp(rowOf(page, 'Søren'))).toBeVisible();
@@ -188,7 +198,10 @@ test('AC2: as a lead I change a role, pause and remove, and each time I am asked
 
   await test.step('Åse: a lead chooses what to change', async () => {
     await change(page, 'Åse Example');
-    await expect(closeUp(sheet(page))).toContainText('Make coordinator');
+    await expect(closeUp(sheet(page).getByRole('heading', { name: 'Åse Example' }))).toBeVisible();
+    await expect(
+      closeUp(sheet(page).getByRole('button', { name: 'Make coordinator' })),
+    ).toBeVisible();
     await expect(sheet(page).getByRole('button', { name: 'Remove from Gamma' })).toBeVisible();
   });
 
@@ -219,26 +232,41 @@ test('AC2: as a lead I change a role, pause and remove, and each time I am asked
   await test.step('Remove Mira: asked, with what it means', async () => {
     await change(page, 'Mira Exampleson');
     await sheet(page).getByRole('button', { name: 'Remove from Gamma' }).click();
-    await expect(closeUp(sheet(page))).toContainText('Remove Mira Exampleson from Gamma?');
-    await expect(sheet(page)).toContainText('What they did stays under their name.');
+    const question = sheet(page).getByRole('heading', {
+      name: 'Remove Mira Exampleson from Gamma?',
+    });
+    await expect(closeUp(question)).toBeVisible();
+    await expect(
+      closeUp(sheet(page).getByText(/What they did stays under their name\./)),
+    ).toBeVisible();
   });
 
-  await test.step('Confirmed: Mira is no longer in the list', async () => {
+  await test.step('Confirmed: Mira is no longer in the list, between Greta and Søren', async () => {
     await sheet(page).getByRole('button', { name: 'Remove', exact: true }).click();
-    await expect(closeUp(list(page)).getByRole('listitem')).toHaveText([
+    await expect(list(page).getByRole('listitem')).toHaveText([
       /Åse Example/,
       /Greta Example/,
       /Søren Sample/,
     ]);
+    await expect(closeUp(rowOf(page, 'Greta').getByText(/^You are the only lead/))).toBeVisible();
+    await expect(closeUp(page.getByRole('link', { name: 'Søren Sample' }))).toBeVisible();
   });
 
-  await test.step('Loaded again, the server has kept all three changes', async () => {
+  await test.step('Loaded again: Åse is still a coordinator', async () => {
     await page.reload();
-    await expect(closeUp(list(page)).getByRole('listitem')).toHaveText([
+    await expect(list(page).getByRole('listitem')).toHaveText([
       /Åse Example\s*Coordinator/,
       /Greta Example\s*Lead · You/,
       /Søren Sample\s*Coordinator · Paused/,
     ]);
+    await expect(closeUp(rowOf(page, 'Åse'))).toContainText('Coordinator');
+  });
+
+  await test.step('And Søren is still paused, with nobody between him and Greta', async () => {
+    await expect(closeUp(rowOf(page, 'Greta').getByText(/^You are the only lead/))).toBeVisible();
+    await expect(closeUp(rowOf(page, 'Søren'))).toContainText('Coordinator · Paused');
+    // He is on no team's list while paused, and the row says nothing of teams.
+    await expect(rowOf(page, 'Søren')).not.toContainText('team');
   });
 });
 
@@ -287,7 +315,9 @@ test('AC3: the last lead of a chapter cannot be removed or made a member', async
     await sheet(page).getByRole('button', { name: 'Make lead' }).click();
     await change(page, 'Greta Example');
     await sheet(page).getByRole('button', { name: 'Make coordinator' }).click();
-    await expect(closeUp(sheet(page))).toContainText('Make yourself a coordinator?');
+    const question = sheet(page).getByRole('heading', { name: 'Make yourself a coordinator?' });
+    await expect(closeUp(question)).toBeVisible();
+    await expect(closeUp(sheet(page).getByText(/You will no longer be a lead/))).toBeVisible();
   });
 
   await test.step('Confirmed: she is a coordinator, and changes nobody now', async () => {
@@ -322,7 +352,10 @@ test('AC4: a removed member can no longer open the chapter, and her name stays',
     await change(page, 'Mira Exampleson');
     await sheet(page).getByRole('button', { name: 'Remove from Gamma' }).click();
     await sheet(page).getByRole('button', { name: 'Remove', exact: true }).click();
-    await expect(closeUp(list(page))).not.toContainText('Mira');
+    await expect(list(page)).not.toContainText('Mira');
+    // Where she stood: between Greta's last line and Søren.
+    await expect(closeUp(rowOf(page, 'Greta').getByText(/^You are the only lead/))).toBeVisible();
+    await expect(closeUp(page.getByRole('link', { name: 'Søren Sample' }))).toBeVisible();
   });
 
   await test.step('Her page keeps her name, and tells a lead she is no longer a member', async () => {
