@@ -268,6 +268,22 @@ test('AC2: as a lead I change a role, pause and remove, and each time I am asked
     // He is on no team's list while paused, and the row says nothing of teams.
     await expect(rowOf(page, 'Søren')).not.toContainText('team');
   });
+
+  await test.step('Resume Søren: asked, with what it means for Claude', async () => {
+    await change(page, 'Søren Sample');
+    await sheet(page).getByRole('button', { name: 'Resume membership' }).click();
+    await expect(
+      closeUp(sheet(page).getByRole('heading', { name: 'Resume Søren Sample?' })),
+    ).toBeVisible();
+    await expect(closeUp(sheet(page).getByText(/has to be connected again\./))).toBeVisible();
+  });
+
+  await test.step('Resumed: a coordinator again, on Outreach again', async () => {
+    await sheet(page).getByRole('button', { name: 'Resume', exact: true }).click();
+    await expect(closeUp(rowOf(page, 'Søren'))).toContainText('On Outreach');
+    await expect(rowOf(page, 'Søren')).toContainText('Coordinator');
+    await expect(rowOf(page, 'Søren')).not.toContainText('Paused');
+  });
 });
 
 test('AC3: the last lead of a chapter cannot be removed or made a member', async ({

@@ -95,7 +95,10 @@ export function usePeople(chapter: string) {
       },
     );
     setUnderWay((now) => now.filter((one) => one.id !== id));
-    if (!made) reload();
+    // A refusal or no answer: somebody else may have changed the list. A resume: the member is on
+    // their teams again, which the teams did not show while they were paused.
+    const resumed = 'status' in asked && asked.status === 'active';
+    if (!made || resumed) reload();
     return made;
   };
   return { loaded, people, teams: base?.teams, change, reload };
