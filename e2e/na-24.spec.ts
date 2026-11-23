@@ -612,15 +612,15 @@ test('Two answers that come back out of order: the newer is kept', async ({ page
   const { people } = await gamma.teams();
   const carl = people.find(({ name }) => name === 'Carl Example')?.id ?? '';
   // Carl's accept is made first and answered last, after Ida's.
-  let idaAnswered = () => undefined as void;
-  const afterIda = new Promise<void>((resolve) => {
-    idaAnswered = resolve;
+  const ida: { answered: (value?: unknown) => void } = { answered: () => undefined };
+  const afterIda = new Promise((resolve) => {
+    ida.answered = resolve;
   });
   await page.route(`**/teams/${outreach}/requests/*`, async (route) => {
     const response = await route.fetch();
     if (route.request().url().endsWith(carl)) await afterIda;
     await route.fulfill({ response });
-    if (!route.request().url().endsWith(carl)) idaAnswered();
+    if (!route.request().url().endsWith(carl)) ida.answered();
   });
   await page.goto(`/${gamma.slug}/teams/${outreach}`);
   await page.getByRole('button', { name: 'Accept Carl Example' }).click();
