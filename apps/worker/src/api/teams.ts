@@ -1,6 +1,7 @@
 import {
   addToTeamSchema,
   coordinatorSchema,
+  idInChapterSchema,
   joinAnswerSchema,
   newTeamSchema,
   type Teams,
@@ -20,13 +21,20 @@ async function bodyOf<Body>(
   return read.success ? read.data : undefined;
 }
 
+/** Whether the team and the member a change names, from the address or the body, have an id's form. */
+const namesIds = (asked: TeamChange) =>
+  [asked.kind !== 'start' && asked.team, 'member' in asked && asked.member].every(
+    (named) => named === false || idInChapterSchema.safeParse(named).success,
+  );
+
 /**
  * Asks the chapter's store for a change and answers as it did: the teams as they are now; 403 for
  * a member who may not; 404 for a team that is not there; 409 with the reason for anything else
- * it refused. An unusable body is 400, before any store is asked.
+ * it refused. An unusable body, or a team or member named in no id's form, is 400, before any
+ * store is asked.
  */
 async function change(c: Context<InChapter>, asked: TeamChange | undefined) {
-  if (!asked) return c.body(null, 400);
+  if (!asked || !namesIds(asked)) return c.body(null, 400);
   const store = chapterStore(c.env, c.var.chapter.id);
   const answer = await store.changeTeams(c.var.userId, asked, clock.now());
   if (!answer) return c.body(null, 403);

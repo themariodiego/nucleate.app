@@ -45,6 +45,13 @@ function peopleShown(tx: Transaction) {
   return rows.sort(byName);
 }
 
+/**
+ * Who coordinates a team as it is shown: its coordinator while they are on it and shown, or nobody.
+ * The one reading of it, for what the teams say and for who may answer a team's requests.
+ */
+const coordinatorAsShown = (coordinatorId: string | null, isOnIt: (member: string) => boolean) =>
+  coordinatorId && isOnIt(coordinatorId) ? coordinatorId : null;
+
 const pair = (table: typeof teamMembers | typeof joinRequests, team: string, member: string) =>
   and(eq(table.teamId, team), eq(table.memberId, member));
 
@@ -71,7 +78,7 @@ export function teamsFor(tx: Transaction, actor: Member): Teams {
       const of = (rows: { teamId: string; memberId: string }[]) =>
         rows.filter(({ teamId }) => teamId === id).map(({ memberId }) => memberId);
       const onIt = inOrder(of(onTeams));
-      const coordinator = coordinatorId && onIt.includes(coordinatorId) ? coordinatorId : null;
+      const coordinator = coordinatorAsShown(coordinatorId, (member) => onIt.includes(member));
       const own = requests.find(({ teamId, memberId }) => teamId === id && memberId === actor.id);
       const team = { id, name, purpose, coordinator, members: onIt, request: own?.status ?? null };
       if (!can(actor, 'answer-join-requests', { coordinator })) return team;
@@ -167,8 +174,8 @@ const changes: {
   // answered again.
   answer: (on, { member, accept }) => {
     const { tx, team, now } = on;
-    if (!can(on.actor, 'answer-join-requests', { coordinator: team.coordinatorId }))
-      return undefined;
+    const coordinator = coordinatorAsShown(team.coordinatorId, (one) => Boolean(isOnIt(on, one)));
+    if (!can(on.actor, 'answer-join-requests', { coordinator })) return undefined;
     const waiting = and(pair(joinRequests, team.id, member), eq(joinRequests.status, 'asked'));
     if (!tx.select().from(joinRequests).where(waiting).get()) return { refused: 'answered' };
     if (!on.shown.has(member)) return { refused: 'notMember' };

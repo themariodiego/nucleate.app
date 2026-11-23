@@ -39,6 +39,7 @@ export {
 export {
   addToTeamSchema,
   coordinatorSchema,
+  idInChapterSchema,
   joinAnswerSchema,
   newTeamSchema,
   teamLimits,

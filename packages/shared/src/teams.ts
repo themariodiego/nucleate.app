@@ -21,8 +21,9 @@ export type NewTeam = z.infer<typeof newTeamSchema>;
  */
 export const teamNameKey = (name: string) => plain(name).normalize('NFC').toLocaleLowerCase('en');
 
-/** A member of the chapter, as a team names them: by their id there. */
-const memberId = z.string().min(1).max(64);
+/** A team or a member of the chapter, named by their id there, in a request's body or its address. */
+export const idInChapterSchema = z.string().min(1).max(64);
+const memberId = idInChapterSchema;
 
 /** Who a lead adds to a team: members of the chapter, by id, each once, fifty at most. */
 export const addToTeamSchema = z.object({

@@ -1,4 +1,4 @@
-import { whoMay, type Action, type Me } from '@nucleate/shared';
+import { whoMay, type Action, type Me, type TeamAction } from '@nucleate/shared';
 import { useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { Notice } from '../home-screen';
@@ -102,7 +102,11 @@ export function NotForYourRole({
   action,
   saidByTheServer = false,
 }: {
-  action: Action;
+  /**
+   * Never an action asked of one team: a team's page is for everybody, and who may answer its
+   * requests is its team coordinator as well as a lead, which no role says.
+   */
+  action: Exclude<Action, TeamAction>;
   /** The server refused what the shell let through: the role the shell knows is no longer true. */
   saidByTheServer?: boolean;
 }) {

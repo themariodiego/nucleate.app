@@ -329,3 +329,33 @@ it('answers a member’s request when a lead adds her: she no longer asks, and n
   const agnes = await signedIn('alpha.member3');
   expect((await teamIn(await agnes.teams(), partnerships))?.asking).toEqual([]);
 });
+
+it('names each asker among the people for a team coordinator who is no lead, and only the askers she may answer', async () => {
+  await (await signedIn('alpha.member1')).askToJoin(partnerships);
+  await (await signedIn('alpha.member2')).askToJoin(partnerships);
+  const { people, teams } = await (await signedIn('alpha.member3')).teams();
+  expect(teams.find(({ id: one }) => one === partnerships)?.asking).toEqual([
+    id('alpha.member1'),
+    id('alpha.member2'),
+  ]);
+  expect(people.map(({ id: one }) => one)).toEqual(
+    expect.arrayContaining([id('alpha.member1'), id('alpha.member2')]),
+  );
+  expect(teams.find(({ id: one }) => one === events)?.asking).toBeUndefined();
+});
+
+it('refuses a team or a member named in the address in a form no id has, before any store is asked', async () => {
+  const asta = await signedIn('alpha.lead');
+  const reached = vi.spyOn(env.CHAPTER, 'getByName');
+  const long = 'x'.repeat(65);
+  const asked = [
+    await asta.add(long, id('alpha.member1')),
+    await asta.remove(long, id('alpha.member1')),
+    await asta.remove(events, long),
+    await asta.coordinate(long, id('alpha.member2')),
+    await asta.askToJoin(long),
+    await asta.answer(events, long, true),
+  ];
+  expect(asked.map(({ status }) => status)).toEqual([400, 400, 400, 400, 400, 400]);
+  expect(reached).not.toHaveBeenCalled();
+});

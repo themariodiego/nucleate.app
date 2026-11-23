@@ -173,7 +173,6 @@ export const text = {
     to: {
       invite: 'invite people',
       'manage-teams': 'create teams and choose who is on them',
-      'answer-join-requests': 'answer requests to join a team',
     },
   },
   // A member's profile in one chapter: the step before Home on their first sign-in there, and
