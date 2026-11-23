@@ -34,6 +34,9 @@ export const refusalOf = (error: unknown): Refusal =>
 /** Whether the server answered at all, refusing: a request with no answer may have been carried out. */
 export const wasAnswered = (error: unknown) => error instanceof Refused && error.said !== undefined;
 
+/** How long an answer of the server is waited for, in milliseconds. */
+const answerWithin = 20_000;
+
 /**
  * Asks the server one thing, sending `body` along if there is one: a file as it is, anything else
  * as JSON. Every answer but a good one becomes a `Refusal`.
@@ -46,7 +49,17 @@ export async function ask(path: string, method = 'GET', body?: unknown): Promise
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
         };
-  const response = await fetch(path, { method, ...sent }).catch(() => undefined);
+  // An answer that does not come in 20 seconds is not waited for: the screen says it could not be
+  // loaded, and a change says that no answer came, rather than wait with nothing said.
+  const stop = new AbortController();
+  const limit = setTimeout(() => {
+    stop.abort();
+  }, answerWithin);
+  const response = await fetch(path, { method, ...sent, signal: stop.signal })
+    .catch(() => undefined)
+    .finally(() => {
+      clearTimeout(limit);
+    });
   if (response?.ok) return response;
   const refusals: Record<number, Refusal> = {
     400: 'unusable',

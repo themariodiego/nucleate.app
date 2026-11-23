@@ -63,13 +63,16 @@ export function Bar({ children }: { children: string }) {
 
 /**
  * What a screen says when the server could not be asked. Nothing is guessed: the person can ask
- * again. Try again leaves the keyboard on the screen's main content, which stays while the screen
- * asks once more, and not on nothing.
+ * again. Try again leaves the keyboard on the main content of the screen that asks once more, and
+ * not on nothing.
  */
 export function CouldNotLoadNotice({ retry }: { retry: () => void }) {
   const again = () => {
     retry();
-    giveKeyboardTo(null);
+    // Once the screen that asks again is drawn: on the way in that is a screen of its own.
+    requestAnimationFrame(() => {
+      giveKeyboardTo(null);
+    });
   };
   return (
     <Notice title={text.load.failed} action={<Button onClick={again}>{text.load.retry}</Button>}>

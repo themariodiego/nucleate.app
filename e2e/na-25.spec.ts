@@ -554,3 +554,41 @@ test('The sheet, closed twice in one gesture, steps back once; on a computer it 
   const bar = await rail(page).boundingBox();
   expect((bar?.y ?? 0) + (bar?.height ?? 0)).toBe(onPhone.height);
 });
+
+// Carried to this story from the reviews of story 1.3 and the gate of Epic 1: the way in.
+test('The way in: words while it waits, a limit to the wait, and the keyboard after Try again', async ({
+  page,
+}) => {
+  await page.clock.install();
+  const held: Route[] = [];
+  await page.route('**/api/session', (route) => void held.push(route));
+  await page.goto('/');
+  await expect(page.locator('main[aria-busy="true"]')).toBeVisible();
+  // A screen reader hears that the card is on its way; nothing is drawn for it.
+  await expect(page.getByText('Loading', { exact: true })).toHaveCount(1);
+  await expect(page.getByText('Loading', { exact: true })).not.toBeInViewport();
+  // No answer in 20 seconds: the screen says so, and offers another try.
+  await page.clock.fastForward(20_000);
+  await expect(title(page, 'This screen could not be loaded')).toBeVisible();
+  await page.unroute('**/api/session');
+  for (const route of held.splice(0)) await route.abort().catch(() => undefined);
+  await page.getByRole('button', { name: 'Try again' }).press('Enter');
+  await expect(page.getByRole('heading', { name: 'Sign in to your chapter' })).toBeVisible();
+  await expect(page.getByRole('main')).toBeFocused();
+});
+
+test('A press on a demo person goes straight to their chapter, not by the way in', async ({
+  page,
+}) => {
+  const went: string[] = [];
+  page.on('framenavigated', (frame) => {
+    if (frame === page.mainFrame()) went.push(new URL(frame.url()).pathname);
+  });
+  await page.goto('/demo');
+  await page.getByRole('button', { name: /^Alma Example/ }).click();
+  await expect(page).toHaveURL('/alpha/home');
+  await expect(title(page, 'Home')).toBeVisible();
+  // The page and the router each note an address once more, in the page: never the way in.
+  expect(went).not.toContain('/');
+  expect(went.at(-1)).toBe('/alpha/home');
+});

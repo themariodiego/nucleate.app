@@ -190,13 +190,13 @@ export default function DemoDoor() {
     // The form is gone, and the keyboard with it: it goes to the screen that took its place.
     giveKeyboardTo(null);
   }, [chapters.state, drawn, door]);
-  const enter = (person: string) => {
+  const enter = (person: string, chapter: string) => {
     if (performance.now() < pressFrom.current) return;
     setEntering(person);
     signInAs(person).then(
-      // The way in takes a signed-in person on to their chapter.
+      // Straight to their chapter's home: by the way in, its waiting card would come and go first.
       () => {
-        location.assign('/');
+        location.assign(`/${chapter}/home`);
       },
       (error: unknown) => {
         setEntering(undefined);
@@ -268,7 +268,7 @@ export default function DemoDoor() {
                 dense
                 loading={entering === person}
                 onClick={() => {
-                  if (!entering) enter(person);
+                  if (!entering) enter(person, slug);
                 }}
               >
                 {words.person(who, role)}

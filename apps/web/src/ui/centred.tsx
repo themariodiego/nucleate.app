@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Card } from './card';
+import { text } from '../text';
 import { Logo } from './logo';
 
 /**
@@ -32,7 +33,11 @@ export function Centred({
       ) : (
         <Logo />
       )}
-      <Card className="w-full max-w-form">{children}</Card>
+      <Card className="w-full max-w-form">
+        {children}
+        {/* A screen reader hears that the card is on its way. Nothing is drawn for it. */}
+        {busy && <p className="sr-only">{text.load.waiting}</p>}
+      </Card>
     </main>
   );
 }
