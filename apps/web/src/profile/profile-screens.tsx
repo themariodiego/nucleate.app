@@ -1,5 +1,5 @@
 import type { Me, OwnProfile } from '@nucleate/shared';
-import { useNavigate } from '@tanstack/react-router';
+import { useLocation, useNavigate } from '@tanstack/react-router';
 import { useContext, type ReactNode } from 'react';
 import { api, photoAt, useAnswer } from '../api';
 import { Bar, CouldNotLoadNotice, NothingHere, Notice, SignOut } from '../home-screen';
@@ -73,6 +73,8 @@ export function ProfileScreen() {
   const { chapter, member } = useMe();
   const keep = useContext(KeepMe);
   const navigate = useNavigate();
+  // A place's first step names a part of the form in the address: `#skills`.
+  const start = useLocation({ select: ({ hash }) => hash });
   const asOthersSee = () => {
     void navigate({
       to: '/$chapter/people/$id',
@@ -83,7 +85,7 @@ export function ProfileScreen() {
     <FormCard
       title={words.title}
       form={
-        <ProfileForm chapter={chapter} member={member} onSaved={keep}>
+        <ProfileForm chapter={chapter} member={member} start={start} onSaved={keep}>
           <Button variant="secondary" onClick={asOthersSee}>
             {words.asOthersSee}
           </Button>

@@ -1,5 +1,5 @@
 import { can, type Me } from '@nucleate/shared';
-import { Link, useLocation, useRouter } from '@tanstack/react-router';
+import { Link, useLocation, useMatches, useParams, useRouter } from '@tanstack/react-router';
 import {
   BookOpen,
   CalendarDays,
@@ -14,7 +14,7 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { photoAt } from '../api';
 import { SignOut } from '../home-screen';
 import { text } from '../text';
@@ -62,26 +62,40 @@ export function useMoreSheet() {
   const router = useRouter();
   const open = useLocation({ select: ({ state }) => 'more' in state });
   const location = useLocation({ select: ({ href }) => href });
+  // A step back is under way: a second way of closing in the same moment, a double tap on the
+  // dimmed page or Close and then Escape, must not take a second step, out of the page it was on.
+  const leaving = useRef(false);
+  useEffect(() => {
+    leaving.current = false;
+  }, [open]);
   return {
     open,
     show: () => {
       router.history.push(location, { more: true });
     },
     hide: () => {
+      if (leaving.current || !('more' in router.history.location.state)) return;
+      leaving.current = true;
       router.history.back();
     },
   };
 }
 
+/** Where in the chapter the address is, as the router matched it. */
+export function useWhere() {
+  const { chapter = '', place } = useParams({ strict: false });
+  const route = useMatches({ select: (matches) => matches.at(-1)?.routeId });
+  return { chapter, place, route };
+}
+type Where = ReturnType<typeof useWhere>;
+
 /**
  * The button that opens the sheet: in the rail the member's photo, in the bar three dots. It is
  * marked while the member is in a place behind it.
  */
-function MoreButton({ icon, inside }: { icon: ReactNode; inside: readonly string[] }) {
+function MoreButton({ icon, inside }: { icon: ReactNode; inside: (where: Where) => boolean }) {
   const { show } = useMoreSheet();
-  const marked = useLocation({
-    select: ({ pathname }) => inside.includes(pathname.split('/')[2] ?? ''),
-  });
+  const marked = inside(useWhere());
   return (
     <button
       type="button"
@@ -97,7 +111,10 @@ function MoreButton({ icon, inside }: { icon: ReactNode; inside: readonly string
 
 // Behind More, on every screen: the member's own pages and the chapter's. People (story 2.5) and
 // the leads' pages to come stand here too (question Q13).
-const behindMore = ['profile', 'invitations', 'people'];
+const behindMore = ({ route }: Where) =>
+  route === '/$chapter/profile' ||
+  route === '/$chapter/invitations' ||
+  route === '/$chapter/people/$id';
 
 // The rail lies in a layer above the page beside it, which scrolls while the rail stands still.
 
@@ -106,7 +123,7 @@ const behindMore = ['profile', 'invitations', 'people'];
  * foot, which opens the sheet.
  */
 export function Rail({ me }: { me: Me | undefined }) {
-  const chapter = useChapter();
+  const { chapter } = useWhere();
   return (
     <aside className="fixed inset-y-0 left-0 z-10 hidden w-96 flex-col items-center overflow-y-auto border-r border-line bg-surface pl-safe sm:flex">
       <Symbol />
@@ -140,7 +157,7 @@ export function Rail({ me }: { me: Me | undefined }) {
  * known who the member is, as in the rail: a sheet of a member nobody knows could not open.
  */
 export function Bar({ me }: { me: Me | undefined }) {
-  const chapter = useChapter();
+  const { chapter } = useWhere();
   const [home, board, focus, rank, ...rest] = places;
   return (
     <nav
@@ -153,7 +170,7 @@ export function Bar({ me }: { me: Me | undefined }) {
       ))}
       {me ? (
         <MoreButton
-          inside={[...rest, ...behindMore]}
+          inside={(where) => rest.some((place) => place === where.place) || behindMore(where)}
           icon={<Ellipsis aria-hidden className="size-24" strokeWidth={1.5} />}
         />
       ) : (
@@ -235,9 +252,4 @@ export function MoreSheet({ me: { member, chapter } }: { me: Me }) {
       </div>
     </Sheet>
   );
-}
-
-/** The chapter of the address, which every screen inside the shell is a screen of. */
-function useChapter() {
-  return useLocation({ select: ({ pathname }) => pathname.split('/')[1] ?? '' });
 }

@@ -113,42 +113,42 @@ export const text = {
   },
   // The places of a chapter, in the order of the rail. Until a place has content of its own it
   // says what will appear there, and offers a first step that can be taken today, which for now is
-  // always a part of the member's profile (question Q57).
+  // always a part of the member's profile (question Q57): to add it, or to change what was added.
   places: {
     home: {
       name: 'Home',
       toCome: 'Your tasks, your week and the feed will be here.',
-      firstStep: 'Fill in your profile',
+      firstStep: ['Fill in your profile', 'Change your profile'],
     },
     board: {
       name: 'Board',
       toCome: 'The chapter’s tasks will be here, from open to done.',
-      firstStep: 'Add your skills',
+      firstStep: ['Add your skills', 'Change your skills'],
     },
     focus: {
       name: 'Focus',
       toCome: 'Your focus sessions will be here, with who is working now.',
-      firstStep: 'Set your time zone',
+      firstStep: ['Set your time zone', 'Change your time zone'],
     },
     rank: {
       name: 'Rank',
       toCome: 'The week’s board will be here, with the XP from finished work.',
-      firstStep: 'Add a photo',
+      firstStep: ['Add a photo', 'Change your photo'],
     },
     events: {
       name: 'Events',
       toCome: 'Your chapter’s events will be here, to join or to propose.',
-      firstStep: 'Say what you study',
+      firstStep: ['Say what you study', 'Change what you study'],
     },
     playbooks: {
       name: 'Playbooks',
       toCome: 'How your chapter does things will be here, step by step.',
-      firstStep: 'Add skills to build',
+      firstStep: ['Add skills to build', 'Change skills to build'],
     },
     growth: {
       name: 'Growth',
       toCome: 'Your record, your goals and new opportunities will be here.',
-      firstStep: 'Add skills to build',
+      firstStep: ['Add skills to build', 'Change skills to build'],
     },
   },
   // What stands around every screen of a chapter: the rail on a computer, the bar on a phone, and

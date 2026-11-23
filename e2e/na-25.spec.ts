@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { outboxSchema } from '@nucleate/shared';
+import { meSchema, outboxSchema } from '@nucleate/shared';
 import { expect, type Page, type Route } from '@playwright/test';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { phone } from '../scripts/lib/screens.mjs';
@@ -9,14 +9,44 @@ import { misfits } from './support/measure';
 
 const places = ['Home', 'Board', 'Focus', 'Rank', 'Events', 'Playbooks', 'Growth'] as const;
 // What each place says will appear there, and the first step it offers.
-const emptyStates: Record<(typeof places)[number], [string, string]> = {
-  Home: ['Your tasks, your week and the feed will be here.', 'Fill in your profile'],
-  Board: ['The chapter’s tasks will be here, from open to done.', 'Add your skills'],
-  Focus: ['Your focus sessions will be here, with who is working now.', 'Set your time zone'],
-  Rank: ['The week’s board will be here, with the XP from finished work.', 'Add a photo'],
-  Events: ['Your chapter’s events will be here, to join or to propose.', 'Say what you study'],
-  Playbooks: ['How your chapter does things will be here, step by step.', 'Add skills to build'],
-  Growth: ['Your record, your goals and new opportunities will be here.', 'Add skills to build'],
+// What each place says will appear there, the first step it offers to a member who has not taken
+// it, and the part of her profile the step opens with the keyboard on it.
+const emptyStates: Record<(typeof places)[number], [string, string, string]> = {
+  Home: [
+    'Your tasks, your week and the feed will be here.',
+    'Fill in your profile',
+    'A line about you',
+  ],
+  Board: [
+    'The chapter’s tasks will be here, from open to done.',
+    'Add your skills',
+    'Skills you have',
+  ],
+  Focus: [
+    'Your focus sessions will be here, with who is working now.',
+    'Set your time zone',
+    'Time zone',
+  ],
+  Rank: [
+    'The week’s board will be here, with the XP from finished work.',
+    'Add a photo',
+    'Add a photo',
+  ],
+  Events: [
+    'Your chapter’s events will be here, to join or to propose.',
+    'Say what you study',
+    'What you study or work on',
+  ],
+  Playbooks: [
+    'How your chapter does things will be here, step by step.',
+    'Add skills to build',
+    'Skills you want to build',
+  ],
+  Growth: [
+    'Your record, your goals and new opportunities will be here.',
+    'Add skills to build',
+    'Skills you want to build',
+  ],
 };
 const onPhone = { width: phone.viewport.width, height: phone.viewport.height };
 
@@ -170,13 +200,20 @@ test('AC3: every place says what will appear there and what I can do first', asy
       await expectNoAccessibilityViolations(page);
     });
   }
-  await test.step('Growth’s first step leads to her profile', async () => {
-    await page.getByRole('button', { name: 'Add skills to build' }).click();
-    await expect(page).toHaveURL('/alpha/profile');
-    await expect(
-      closeUp(page.getByLabel('Skills you want to build', { exact: true })),
-    ).toBeVisible();
-  });
+  for (const place of places) {
+    await test.step(`${place}’s first step: her profile, at what it names`, async () => {
+      await page.goto(`/alpha/${place.toLowerCase()}`);
+      const [, firstStep, part] = emptyStates[place];
+      await page.getByRole('button', { name: firstStep, exact: true }).click();
+      await expect(page).toHaveURL(/\/alpha\/profile#/);
+      const named =
+        part === 'Add a photo'
+          ? page.getByRole('button', { name: part, exact: true })
+          : page.getByLabel(part, { exact: true });
+      await expect(closeUp(named)).toBeFocused();
+      await expect(named).toBeInViewport();
+    });
+  }
   await test.step('On a phone too: Rank, under the logo', async () => {
     await page.setViewportSize(onPhone);
     await page.goto('/alpha/rank');
@@ -293,8 +330,11 @@ test('A place while the chapter answers, when it fails, and after Try again: the
     'aria-current',
     'page',
   );
-  // In the local app React asks twice, to show that asking again changes nothing.
+  // Nothing of the chapter stands in the rail while it waits: the places, and nothing else.
+  await expect(page.locator('aside')).toHaveText(places.join(''));
+  // In the local app React asks twice, to show that asking again changes nothing; never more.
   await expect.poll(() => held.length).toBeGreaterThan(0);
+  expect(held.length).toBeLessThanOrEqual(2);
   for (const route of held.splice(0)) await route.abort();
 
   await expect(title(page, 'This screen could not be loaded')).toBeVisible();
@@ -305,6 +345,17 @@ test('A place while the chapter answers, when it fails, and after Try again: the
   // The keyboard is on the screen's main content, never on nothing.
   await expect(page.getByRole('main')).toBeFocused();
   expect(await rail(page).boundingBox()).toEqual(before);
+
+  // Asked once for the chapter: three places further on, it is not asked again.
+  const asked: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().endsWith('/api/c/alpha/me')) asked.push(request.url());
+  });
+  for (const place of ['Focus', 'Events', 'Growth']) {
+    await rail(page).getByRole('link', { name: place }).click();
+    await expect(title(page, place)).toBeVisible();
+  }
+  expect(asked).toEqual([]);
 });
 
 // A chapter of its own, started as `pnpm chapter:create` does, with the longest names it takes.
@@ -396,6 +447,11 @@ test('What she saves is what she finds: her profile, Home, the sheet and the rai
   await sheet(page).getByRole('link', { name: 'Your profile', exact: true }).click();
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Gudrun Sample');
   await expect(page.getByLabel('Skills you have', { exact: true })).toHaveValue('Writing');
+  // Each place's first step now offers a change of what she added.
+  await rail(page).getByRole('link', { name: 'Board' }).click();
+  await expect(page.getByRole('button', { name: 'Change your skills', exact: true })).toBeVisible();
+  await rail(page).getByRole('link', { name: 'Rank' }).click();
+  await expect(page.getByRole('button', { name: 'Change your photo', exact: true })).toBeVisible();
   // Only the saves were sent: the chapter was not asked who she is again.
   expect(asked.filter((method) => method === 'GET')).toEqual([]);
 });
@@ -455,4 +511,46 @@ test('After Sign out, Back shows nothing of the chapter, also from the browser�
   });
   await expect(signIn).toBeVisible();
   await expect(page.getByText(/Alma|Alpha/)).toHaveCount(0);
+});
+
+// From the first review: the step for a name stands before every address of the chapter.
+test('The name step before Board, Invitations and a member’s page, and after it that page', async ({
+  page,
+}) => {
+  const slug = await ownChapter(page);
+  const lead = meSchema.parse(await (await page.request.get(`/api/c/${slug}/me`)).json());
+  // At each address the step, with nothing around it that leads past it.
+  for (const address of ['board', 'invitations', `people/${lead.member.id}`]) {
+    await page.goto(`/${slug}/${address}`);
+    await expect(title(page, 'Welcome to Gamma'), address).toBeVisible();
+    await expect(page.getByRole('navigation')).toHaveCount(0);
+    await expect(more(page)).toHaveCount(0);
+  }
+  // Her name said at the last: the page she asked for, her own, with the keyboard on its title.
+  await page.getByLabel('Name', { exact: true }).fill('Gudrun Example');
+  await page.keyboard.press('Enter');
+  await expect(title(page, 'Gudrun Example')).toBeFocused();
+  await expect(rail(page)).toBeVisible();
+});
+
+test('The sheet, closed twice in one gesture, steps back once; on a computer it starts on Your profile', async ({
+  page,
+  as,
+}) => {
+  await as('alpha.member1');
+  await page.goto('/alpha/board');
+  await rail(page).getByRole('link', { name: 'Home' }).click();
+  await more(page).click();
+  await expect(sheet(page).getByRole('link', { name: 'Your profile', exact: true })).toBeFocused();
+  // A double click on the dimmed page: two closes before the first has stepped back.
+  await page.mouse.dblclick(640, 16);
+  await expect(sheet(page)).toBeHidden();
+  await expect(page).toHaveURL('/alpha/home');
+  await page.goBack();
+  await expect(page).toHaveURL('/alpha/board');
+
+  // On a phone the bar stands on the foot of the window.
+  await page.setViewportSize(onPhone);
+  const bar = await rail(page).boundingBox();
+  expect((bar?.y ?? 0) + (bar?.height ?? 0)).toBe(onPhone.height);
 });

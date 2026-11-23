@@ -1,5 +1,6 @@
 import type { OwnProfile } from '@nucleate/shared';
 import { Outlet, useLocation } from '@tanstack/react-router';
+import { Bar, MoreSheet, Rail, useWhere } from './navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { api, useAnswer } from '../api';
 import { CouldNotLoadNotice, NothingHere } from '../home-screen';
@@ -8,7 +9,6 @@ import { text } from '../text';
 import { Card } from '../ui/card';
 import { Logo } from '../ui/logo';
 import { KeepMe, MeInChapter, TitleTakesKeyboard } from './chapter';
-import { Bar, MoreSheet, Rail } from './navigation';
 import { PlaceCard } from './places';
 
 /**
@@ -29,18 +29,19 @@ const waiting = (
 /**
  * Every screen of one chapter stands in this shell: the rail on a computer, the bar on a phone, and
  * the sheet behind More around the screen of the address. It asks the chapter once who the person
- * is there, the one membership check, and draws the rail and the bar while it waits: they are the
- * same for every member, so nothing moves when the answer comes. Everything a screen inside it
- * shows comes from that one chapter's store.
+ * is there, the one membership check, and draws the rail and the bar while it waits, with nothing
+ * of the chapter in them, but the places every chapter has: so nothing moves for a member when the
+ * answer comes. Everything a screen inside it shows comes from that one chapter's store.
  *
  * Nobody signed in is taken to the way in, and somebody who is not a member there is told so,
- * with nothing of the chapter around it. A member who has not said their name in this chapter is
+ * with nothing of the chapter around it: they see the rail or the bar come and go. A member who has not said their name in this chapter is
  * asked it first, whichever of its addresses they open, with nothing around the step that leads
  * past it. Once it is saved, the screen they came for, with the keyboard on its title.
  */
 export function ChapterShell({ chapter }: { chapter: string }) {
   const me = useAnswer(() => api.me(chapter));
   const pathname = useLocation({ select: (location) => location.pathname });
+  const { route } = useWhere();
   // What the member saved since the chapter answered, and where the name step was saved.
   const [kept, setKept] = useState<Partial<OwnProfile>>({});
   const [namedAt, setNamedAt] = useState<string>();
@@ -54,7 +55,7 @@ export function ChapterShell({ chapter }: { chapter: string }) {
 
   if (me.state === 'refused' && me.refusal !== 'failed' && !signedOut) {
     // One card for every way of not being there, as a member's page has its own (story 2.4).
-    return /^\/[^/]+\/people\//.test(pathname) ? nobodyHere : <NothingHere />;
+    return route === '/$chapter/people/$id' ? nobodyHere : <NothingHere />;
   }
   const member = me.state === 'ready' ? { ...me.data.member, ...kept } : undefined;
   if (me.state === 'ready' && !member?.name) {

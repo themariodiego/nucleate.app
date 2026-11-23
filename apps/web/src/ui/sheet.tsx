@@ -26,8 +26,8 @@ export function Sheet({
     const dialog = sheet.current;
     if (open && !dialog?.open) {
       dialog?.showModal();
-      // The keyboard starts on its first way somewhere, past the title and its Close.
-      dialog?.querySelector('a')?.focus();
+      // The keyboard starts on its first way somewhere that is drawn, past the title and its Close.
+      [...(dialog?.querySelectorAll('a') ?? [])].find((link) => link.checkVisibility())?.focus();
     }
     if (!open && dialog?.open) dialog.close();
   }, [open]);

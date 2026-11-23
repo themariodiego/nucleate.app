@@ -1,4 +1,4 @@
-import { whoMay, type Action } from '@nucleate/shared';
+import { whoMay, type Action, type Me } from '@nucleate/shared';
 import { useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { Notice } from '../home-screen';
@@ -16,14 +16,18 @@ import type { Place } from './navigation';
  */
 export function PlaceCard({
   place,
+  done = false,
   children,
   onFirstStep,
 }: {
   place: Place;
+  /** The member has taken the first step before: it is offered as a change. */
+  done?: boolean;
   children?: ReactNode;
   onFirstStep: () => void;
 }) {
   const words = text.places[place];
+  const [add, change] = words.firstStep;
   return (
     <Card className="grid grid-cols-1 gap-24">
       <div className="grid grid-cols-1 gap-8">
@@ -35,7 +39,7 @@ export function PlaceCard({
       <EmptyState
         action={
           <Button variant="secondary" onClick={onFirstStep}>
-            {words.firstStep}
+            {done ? change : add}
           </Button>
         }
       >
@@ -45,15 +49,31 @@ export function PlaceCard({
   );
 }
 
-/** A place of a chapter, for one of its members. Each first step today is a part of their profile. */
+type Member = Me['member'];
+/** The part of the profile each place's first step leads to, and whether the member has filled it. */
+const firstSteps: Record<Place, [part: string, done: (member: Member) => boolean]> = {
+  home: ['line', ({ line }) => line !== ''],
+  board: ['skills', ({ skills }) => skills.length > 0],
+  focus: ['timeZone', ({ timeZone }) => timeZone !== null],
+  rank: ['photo', ({ photo }) => photo !== null],
+  events: ['work', ({ work }) => work !== ''],
+  playbooks: ['wants', ({ wants }) => wants.length > 0],
+  growth: ['wants', ({ wants }) => wants.length > 0],
+};
+
+/**
+ * A place of a chapter, for one of its members. Each first step today is a part of their profile,
+ * which it opens with the keyboard on that part.
+ */
 export function PlaceScreen({ place, children }: { place: Place; children?: ReactNode }) {
-  const { chapter } = useMe();
+  const { chapter, member } = useMe();
   const navigate = useNavigate();
+  const [part, done] = firstSteps[place];
   const toProfile = () => {
-    void navigate({ to: '/$chapter/profile', params: { chapter: chapter.slug } });
+    void navigate({ to: '/$chapter/profile', params: { chapter: chapter.slug }, hash: part });
   };
   return (
-    <PlaceCard place={place} onFirstStep={toProfile}>
+    <PlaceCard place={place} done={done(member)} onFirstStep={toProfile}>
       {children}
     </PlaceCard>
   );

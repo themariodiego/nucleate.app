@@ -103,6 +103,7 @@ function PhotoField({
         <div className="grid min-w-0 justify-items-start gap-8">
           <Button
             ref={photoButton}
+            name="photo"
             variant="secondary"
             dense
             loading={busy}
@@ -159,6 +160,7 @@ function Choice<Value extends string>({
 }: {
   label: string;
   hint: string;
+  name: string;
   value: Value;
   options: Record<Value, string>;
   onChange: (value: Value) => void;
@@ -173,6 +175,7 @@ function Choice<Value extends string>({
         id={id}
         label={label}
         aria-describedby={note}
+        name={rest.name}
         value={rest.value}
         options={rest.options}
         onChange={(event) => {
@@ -213,12 +216,15 @@ export function ProfileForm({
   chapter,
   member,
   first = false,
+  start,
   onSaved,
   children,
 }: {
   chapter: Chapter;
   member: OwnProfile;
   first?: boolean;
+  /** The part of the form that a first step of a place named: the keyboard starts there. */
+  start?: string;
   onSaved: (saved: OwnProfile) => void;
   /** What stands beside the button that saves. */
   children?: ReactNode;
@@ -240,6 +246,12 @@ export function ProfileForm({
   useEffect(() => {
     if (first) fields.name.current?.focus({ preventScroll: true });
   }, [first]);
+  // Each control has the name of its part. The keyboard brings it into view, clear of the edges.
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    const part = start && form.current?.elements.namedItem(start);
+    if (part instanceof HTMLElement) part.focus();
+  }, [start]);
   const shownZone = said.timeZone ?? deviceTimeZone();
   const zones = useMemo(
     // By the words they are read in, so that typing a place's first letters finds it.
@@ -253,6 +265,7 @@ export function ProfileForm({
   );
 
   const typed = (part: 'name' | 'line' | 'work' | 'skills' | 'wants') => ({
+    name: part,
     value: said[part],
     onChange: (event: { target: { value: string } }) => {
       setSaid({ ...said, [part]: event.target.value });
@@ -303,7 +316,13 @@ export function ProfileForm({
   };
 
   return (
-    <form aria-label={words.title} noValidate onSubmit={save} className="grid grid-cols-1 gap-24">
+    <form
+      ref={form}
+      aria-label={words.title}
+      noValidate
+      onSubmit={save}
+      className="grid grid-cols-1 gap-24"
+    >
       <PhotoField chapter={chapter} member={member} name={keptName} />
       <Field
         ref={fields.name}
@@ -342,6 +361,7 @@ export function ProfileForm({
       {!first && (
         <>
           <Choice
+            name="timeZone"
             label={words.timeZone}
             hint={words.timeZoneHint}
             value={shownZone}
@@ -351,6 +371,7 @@ export function ProfileForm({
             }}
           />
           <Choice
+            name="showEmail"
             label={words.emailSeenBy}
             hint={words.emailHint(member.email)}
             value={said.showEmail ? 'members' : 'only-me'}
