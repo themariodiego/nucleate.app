@@ -747,3 +747,36 @@ test('Two changes answered in the other order are both kept', async ({ page, pla
   await expect(rowOf(page, 'Åse')).toContainText('Coordinator');
   await expect(rowOf(page, 'Søren')).toContainText('Paused');
 });
+
+test('Between a resume and the teams asked for anew, the row says nothing of teams', async ({
+  page,
+  playwright,
+}) => {
+  const chapter = await gamma(page, browserFor(playwright));
+  const paused = await page.request.patch(
+    `/api/c/${chapter.slug}/people/${chapter.idOf('soren')}`,
+    {
+      headers: ownPage(),
+      data: { status: 'paused' },
+    },
+  );
+  expect(paused.status()).toBe(200);
+  await page.goto(`/${chapter.slug}/people`);
+  await expect(rowOf(page, 'Søren')).toContainText('Paused');
+  // The teams asked for anew after the resume are answered only when the test says so.
+  const opened: (() => void)[] = [];
+  const gate = new Promise<void>((open) => opened.push(open));
+  await page.route(`**/api/c/${chapter.slug}/teams`, async (route) => {
+    const read = await route.fetch();
+    await gate;
+    await route.fulfill({ response: read });
+  });
+  await change(page, 'Søren Sample');
+  await sheet(page).getByRole('button', { name: 'Resume membership' }).click();
+  await sheet(page).getByRole('button', { name: 'Resume', exact: true }).click();
+  await expect(page.getByText('Membership resumed.')).toBeVisible();
+  await expect(rowOf(page, 'Søren')).not.toContainText('Paused');
+  await expect(rowOf(page, 'Søren')).not.toContainText('team');
+  for (const open of opened) open();
+  await expect(rowOf(page, 'Søren')).toContainText('On Outreach');
+});

@@ -45,7 +45,8 @@ function Row({
   onTookKeyboard,
 }: {
   person: Person;
-  teams: string[];
+  /** The names of the teams they are on, or nothing where that is not known yet. */
+  teams: string[] | undefined;
   isMe: boolean;
   onlyLead: boolean;
   onChange: ((pressed: HTMLElement) => void) | undefined;
@@ -81,8 +82,9 @@ function Row({
       <div className="order-2 grid basis-full grid-cols-1 gap-4 sm:pl-48">
         <span className="text-body-sm text-ink-soft">{about.filter(Boolean).join(' · ')}</span>
         {/* A paused member is on no team's list until resumed (story 2.6's projection), and
-            "On no team yet" would be untrue of them: the row says nothing of teams. */}
-        {status !== 'paused' && (
+            "On no team yet" would be untrue of them: the row says nothing of teams, nor for one
+            resumed a moment ago until the teams are asked for anew. */}
+        {status !== 'paused' && teams && (
           <span className="text-body-sm wrap-anywhere text-ink-soft">
             {teams.length > 0 ? words.onTeams(and.format(teams)) : words.noTeam}
           </span>
@@ -150,7 +152,7 @@ const teamsByMember = (teams: Team[]) => (id: string) =>
 export function PeopleScreen() {
   const { chapter, member } = useMe();
   const keep = useContext(KeepMe);
-  const { loaded, people, answered, teams, change, reload } = usePeople(chapter.slug);
+  const { loaded, people, answered, teams, teamsKnown, change, reload } = usePeople(chapter.slug);
   const [typed, setTyped] = useState('');
   const title = useTitleTakesKeyboard();
   const searchField = useRef<HTMLInputElement>(null);
@@ -242,7 +244,7 @@ export function PeopleScreen() {
                 <Row
                   key={person.id}
                   person={person}
-                  teams={teamsOf(person.id)}
+                  teams={teamsKnown(person.id) ? teamsOf(person.id) : undefined}
                   isMe={isMe}
                   onlyLead={onlyLead && lead}
                   takesKeyboard={returning === person.id}

@@ -47,6 +47,9 @@ export function usePeople(chapter: string) {
     [],
   );
   const showToast = useToast();
+  // Who was resumed since the list was last kept: the teams hid them while paused, and say where
+  // they stand again only in the next list.
+  const [resumed, setResumed] = useState<string[]>([]);
   // Every question, a list or a change, is numbered as it is sent. A list is kept only if nothing
   // sent after it has been kept already, a list or a change: it would take a newer change back. A
   // change is kept unless a list sent after it has been kept, which holds it already; another
@@ -75,7 +78,9 @@ export function usePeople(chapter: string) {
     const number = send();
     question().then(
       (answer) => {
-        if (isNewestList(number)) setAnswered(answer);
+        if (!isNewestList(number)) return;
+        setAnswered(answer);
+        setResumed([]);
       },
       () => undefined,
     );
@@ -106,6 +111,9 @@ export function usePeople(chapter: string) {
             const now = before ?? latest.current;
             return now && { ...now, people: kept(now.people) };
           });
+          if ('status' in asked && asked.status === 'active') {
+            setResumed((before) => [...before, answer.id]);
+          }
         }
         showToast({ message: done });
         return true;
@@ -124,5 +132,8 @@ export function usePeople(chapter: string) {
   };
   // `answered` is the list as the server last said it, without the changes still under way: what
   // decides who the member is, which a change shown at once must not.
-  return { loaded, people, answered: base?.people, teams: base?.teams, change, reload };
+  // `teamsKnown` says whether the teams as last answered say where a member stands: not for one
+  // resumed since, until the next list.
+  const teamsKnown = (id: string) => !resumed.includes(id);
+  return { loaded, people, answered: base?.people, teams: base?.teams, teamsKnown, change, reload };
 }
