@@ -207,10 +207,11 @@ test('AC1: as a lead, I create a team with a name and a purpose, and add members
 
 test('AC2: everyone in the chapter can see the teams and who is in them', async ({ page, as }) => {
   // Alpha's two teams are the demo data's: a reset gives them again as they were.
+  // Alma, a member on no team, comes last: she is the one who opens the teams after.
   for (const [person, who] of [
-    ['alpha.member1', 'Alma, a member on no team'],
-    ['alpha.coordinator', 'Aksel, a coordinator'],
     ['alpha.lead', 'Asta, a lead'],
+    ['alpha.coordinator', 'Aksel, a coordinator'],
+    ['alpha.member1', 'Alma, a member on no team'],
   ] as const) {
     await test.step(`${who}: Alpha’s two teams, what each is for`, async () => {
       await as(person);
@@ -224,7 +225,7 @@ test('AC2: everyone in the chapter can see the teams and who is in them', async 
       );
     });
   }
-  await test.step('Events: Aksel coordinates, with Anton and Asta', async () => {
+  await test.step('Alma opens Events: Aksel coordinates, with Anton and Asta', async () => {
     await teamList(page).getByRole('link', { name: 'Events' }).click();
     await expect(title(page, 'Events')).toBeVisible();
     await expect(members(page).getByRole('listitem')).toHaveCount(3);
@@ -237,11 +238,13 @@ test('AC2: everyone in the chapter can see the teams and who is in them', async 
     await expect(closeUp(members(page))).not.toContainText('@');
     await expectNoAccessibilityViolations(page);
   });
-  await test.step('Partnerships: Agnes, a member, is its team coordinator', async () => {
+  await test.step('She opens Partnerships: Agnes, a member, coordinates it', async () => {
     await page.goBack();
     await teamList(page).getByRole('link', { name: 'Partnerships' }).click();
     await expect(closeUp(memberRow(page, 'Agnes Example'))).toContainText('Team coordinator');
+    await expect(closeUp(memberRow(page, 'Asta Example'))).toBeVisible();
     await expect(members(page).getByRole('listitem')).toHaveCount(2);
+    await expect(members(page)).not.toContainText('@');
   });
   await test.step('On a phone: Teams behind More, and the same teams', async () => {
     await as('alpha.member1');
