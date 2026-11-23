@@ -47,21 +47,28 @@ export function usePeople(chapter: string) {
     [],
   );
   const showToast = useToast();
-  // Every question is numbered as it is sent, and an older answer never replaces a newer one.
+  // Every question, a list or a change, is numbered as it is sent, and an answer is kept only if no
+  // question sent after it has been answered already: an older answer never replaces a newer one.
   const [sent, kept, changes] = [useRef(0), useRef(0), useRef(0)];
+  const send = () => {
+    sent.current += 1;
+    return sent.current;
+  };
+  const isNewest = (number: number) => {
+    if (number <= kept.current) return false;
+    kept.current = number;
+    return true;
+  };
   const base = answered ?? (loaded.state === 'ready' ? loaded.data : undefined);
   const latest = useRef(base);
   latest.current = base;
   const people = base && underWay.reduce((now, { shown }) => shown(now), base.people);
 
   const reload = useCallback(() => {
-    sent.current += 1;
-    const number = sent.current;
+    const number = send();
     question().then(
       (answer) => {
-        if (number <= kept.current) return;
-        kept.current = number;
-        setAnswered(answer);
+        if (isNewest(number)) setAnswered(answer);
       },
       () => undefined,
     );
@@ -73,6 +80,7 @@ export function usePeople(chapter: string) {
     const id = changes.current;
     const shown = shownAs(person.id, asked);
     setUnderWay((now) => [...now, { id, shown }]);
+    const number = send();
     const made = await api.changeMember(chapter, person.id, asked).then(
       (answer) => {
         if ('refused' in answer) {
@@ -85,7 +93,8 @@ export function usePeople(chapter: string) {
           answer.status === 'removed'
             ? list.filter((one) => one.id !== answer.id)
             : list.map((one) => (one.id === answer.id ? answer : one));
-        if (now) setAnswered({ ...now, people: kept(now.people) });
+        // A list asked for after this change and answered already holds it.
+        if (now && isNewest(number)) setAnswered({ ...now, people: kept(now.people) });
         showToast({ message: done });
         return true;
       },

@@ -656,3 +656,49 @@ test('A removal that is refused gives the keyboard back to the row that returns'
   await expect(rowOf(page, 'Mira')).toBeVisible();
   await expect(changeMira).toBeFocused();
 });
+
+test('A list asked for before a change and answered after it does not take the change back', async ({
+  page,
+  playwright,
+}) => {
+  const chapter = await gamma(page, browserFor(playwright));
+  await page.goto(`/${chapter.slug}/people`);
+  // The page's own first list is in before anything is held back.
+  await expect(list(page).getByRole('listitem')).toHaveCount(4);
+  // A refused change asks for the list anew; this list is read at once and answered late.
+  await page.route('**/api/c/*/people/*', (route) => route.fulfill({ status: 500 }), { times: 1 });
+  let answerLate = true;
+  let release = () => undefined as void;
+  const gate = new Promise<void>((open) => {
+    release = open;
+  });
+  await page.route(`**/api/c/${chapter.slug}/people`, async (route) => {
+    if (!answerLate) return route.continue();
+    answerLate = false;
+    const read = await route.fetch();
+    // Answered once the server has answered the pause below.
+    await gate;
+    await route.fulfill({ response: read });
+  });
+  const late = page.waitForResponse((response) =>
+    response.url().endsWith(`/api/c/${chapter.slug}/people`),
+  );
+  await change(page, 'Åse Example');
+  await sheet(page).getByRole('button', { name: 'Make coordinator' }).click();
+  await sheet(page).getByRole('button', { name: 'Make coordinator' }).click();
+  await expect(page.getByText('That did not work. Try again.')).toBeVisible();
+
+  await change(page, 'Søren Sample');
+  await sheet(page).getByRole('button', { name: 'Pause membership' }).click();
+  await sheet(page).getByRole('button', { name: 'Pause', exact: true }).click();
+  await expect(rowOf(page, 'Søren')).toContainText('Paused');
+  await expect(page.getByText('Membership paused.')).toBeVisible();
+  release();
+  // The late list, read before the pause, arrives now: once the page has read it and drawn ten
+  // frames, the pause is where it was.
+  await (await late).finished();
+  for (let frame = 0; frame < 10; frame += 1) {
+    await page.evaluate(() => new Promise((drawn) => requestAnimationFrame(drawn)));
+  }
+  await expect(rowOf(page, 'Søren')).toContainText('Paused', { timeout: 0 });
+});
