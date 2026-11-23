@@ -41,7 +41,12 @@ export const seen =
     ...person
   }: Pick<Member, 'id' | 'name' | 'role' | 'status' | 'line' | 'work' | 'skills' | 'wants'> &
     Pick<Member, 'email' | 'showEmail'> & { photo: string | null }): Person => {
-    const shown = { ...person, photo, ...(toLead && { status }) };
+    // A paused member's photo is served to nobody (photoFor), so none is named.
+    const shown = {
+      ...person,
+      photo: status === 'active' ? photo : null,
+      ...(toLead && { status }),
+    };
     return showEmail && email ? { ...shown, email } : shown;
   };
 

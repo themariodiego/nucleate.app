@@ -187,8 +187,17 @@ it('serves a paused member’s photo to nobody, until a lead resumes them', asyn
   expect((await asta.change(idOf('alpha.member2'), { status: 'paused' })).status).toBe(200);
   expect([(await photoAt(alma)).status, (await photoAt(asta)).status]).toEqual([404, 404]);
 
+  // A lead's list names no photo for him while he is paused: there is none to ask for.
+  const antonIn = async () =>
+    peopleSchema
+      .parse(await (await asta.people()).json())
+      .people.find(({ id }) => id === idOf('alpha.member2'));
+  expect((await asta.change(idOf('alpha.member2'), { status: 'paused' })).status).toBe(200);
+  expect(await antonIn()).toMatchObject({ status: 'paused', photo: null });
+
   expect((await asta.change(idOf('alpha.member2'), { status: 'active' })).status).toBe(200);
   expect((await photoAt(alma)).status).toBe(200);
+  expect(await antonIn()).toMatchObject({ status: 'active', photo });
 });
 
 it('refuses a removed member everywhere in the chapter, and keeps their name and nothing else', async () => {
