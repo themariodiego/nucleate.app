@@ -2,6 +2,7 @@ import {
   can,
   leavesNoLead,
   type Action,
+  type memberStatuses,
   type ChapterContents,
   type InviteRefused,
   type MemberChange,
@@ -445,6 +446,16 @@ export class ChapterStore extends DurableObject<Env> {
       const actor = this.#actor(tx, userId);
       return actor && changeTeams(tx, actor, change, now);
     });
+  }
+
+  /**
+   * Where one member's membership stands, named by their id, whoever asks: for the route that has
+   * just had a change of it allowed by `changeMember`, to make the directory say the same. Never
+   * for anything a person is shown, which goes through `personFor` and its asker.
+   */
+  standingOf(memberId: string): (typeof memberStatuses)[number] | undefined {
+    const { status } = members;
+    return this.#db.select({ status }).from(members).where(eq(members.id, memberId)).get()?.status;
   }
 
   /** A photo by its name, for a member here, and for nobody else. */

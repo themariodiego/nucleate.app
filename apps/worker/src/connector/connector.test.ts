@@ -2,7 +2,7 @@ import { consentSchema, whoAmISchema } from '@nucleate/shared';
 import { createExecutionContext, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { chapterStore } from '../chapter/chapter-store';
+import { chapterStore, ChapterStore } from '../chapter/chapter-store';
 import { demoChapters } from '../demo/demo-data';
 import worker from '../index';
 
@@ -886,6 +886,48 @@ async function chaptersOfSession(session: string) {
   const listed = await ask('/api/session', { headers: { Cookie: session } });
   return (await listed.json<{ chapters: { slug: string }[] }>()).chapters.map(({ slug }) => slug);
 }
+
+it.each(['paused', 'removed'] as const)(
+  'takes the directory step for a lead who is %s by their own hand, beside another lead',
+  async (status) => {
+    const asta = await changeAs('alpha.lead');
+    expect((await asta('member-demo-alpha.coordinator', { role: 'lead' })).status).toBe(200);
+    const { tokens, clientId, session } = await approvedBy('alpha.coordinator');
+    const aksel = await changeAs('alpha.coordinator');
+
+    expect((await aksel('member-demo-alpha.coordinator', { status })).status).toBe(200);
+    expect(await chaptersOfSession(session)).toEqual([]);
+    expect((await call(tokens.access_token)).status).toBe(401);
+    expect(await (await renewed(tokens.refresh_token, clientId)).json()).toMatchObject({
+      error: 'invalid_grant',
+    });
+  },
+);
+
+it('takes the directory step for a resumed member though the lead who asked is no lead a moment later', async () => {
+  const anton = await signIn('alpha.member2');
+  const asta = await changeAs('alpha.lead');
+  expect((await asta('member-demo-alpha.coordinator', { role: 'lead' })).status).toBe(200);
+  expect((await asta(antonInAlpha, { status: 'paused' })).status).toBe(200);
+  expect(await chaptersOfSession(anton)).toEqual([]);
+
+  // Aksel, the other lead, makes Asta a member the moment her resume is written.
+  const write = ChapterStore.prototype.changeMember;
+  vi.spyOn(ChapterStore.prototype, 'changeMember').mockImplementation(function (
+    this: ChapterStore,
+    ...args
+  ) {
+    const answer = write.apply(this, args);
+    if (args[0] === 'demo-alpha.lead') {
+      this.ctx.storage.sql.exec(
+        "UPDATE members SET role = 'member' WHERE user_id = 'demo-alpha.lead'",
+      );
+    }
+    return answer;
+  });
+  expect((await asta(antonInAlpha, { status: 'active' })).status).toBe(200);
+  expect(await chaptersOfSession(anton)).toEqual(['alpha']);
+});
 
 it('finishes a removal on the next try when the directory failed the first time', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined);

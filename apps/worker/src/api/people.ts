@@ -80,7 +80,9 @@ export const people = new Hono<InChapter>()
       return answer.refused === 'gone' ? c.notFound() : c.json({ refused: answer.refused }, 409);
     }
     if ('status' in asked.data) {
-      const standing = async () => (await store.personFor(actor, id))?.status;
+      // Read by the member's id, not through the asker: a lead who paused themselves, or who was
+      // made a member a moment ago, still has the directory say what the store says.
+      const standing = () => store.standingOf(id);
       const theirs = { userId: answer.userId, chapterId };
       await settle(c.env, new URL(c.req.url).origin, theirs, standing);
     }
