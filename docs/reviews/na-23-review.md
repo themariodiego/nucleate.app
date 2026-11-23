@@ -93,3 +93,38 @@ Four must-fix: 8 to 11.
 
 - **Taken with them:** after a refused removal the keyboard on the returned row's Change; one test of the 403, 404 and 409 toasts; `photoFor` answers for active owners (a paused member's photo to leads only, or to nobody); the words to a paused person ("A lead of your chapter can resume you", not "invite you again") and `people.ts`' comment; a removed or paused person at the chapter's address not offered "Go to your chapter"; at 320 the role and team lines at the row's full width; every request in `use-people.ts` numbered, as `use-teams.ts` does; the two gesture helpers' comments.
 - **Carried:** Back closing the Change sheet; one press per gesture on the dimmed page and Cancel; the question tied to its button for a screen reader; "Paused" on a paused person's page for a lead; the keyboard after a removal above the only lead's row; the search's clear cross; the skeleton's row height; the name link's height (with Teams'); the questions resting on film; the nits. A person who joined and has not said their name stays invisible to leads (showing them would name them by their address, against story 2.4); the builder's question, a count of them for leads, is settled as minor: not built, carried to Epic 3's first story that touches People.
+
+## Third pass: the first return, `9a185b1..1ceafa8`
+
+A narrow re-review by the same two reviewers, the code from git objects and the screens at 320, 390 and 1440 after the checks had finished.
+
+**My checks on `1ceafa8`:** typecheck, lint, test (665), e2e (167 in 9.9 minutes) and check (the shell 141.0 KB of 180 KB), all exit 0.
+
+### Held
+
+Must-fix 8 to 11 are fixed, each with a test that fails on the old line. `standingOf` is called from one place, on the store of the confirmed chapter, only after `changeMember` answered a made change; a retry is still safe. A made resume asks for people and teams again. Who the member is comes from the server's last answer: with 500, 403, 409, no answer and a late answer the row says "Lead · You" and the keyboard stays on the lead's own Change. An 89-letter word, a pasted address and a 60-letter name break inside the card at the three sizes, on the team page too. A paused member's photo is served to nobody. The words to somebody in no chapter are true of a removed and of a paused person, and Sign out is the right single action. No test was weakened, skipped or deleted; no spec but `e2e/na-23.spec.ts` was touched. Isolation, `can` as the only permissions function, words in `text.ts` and tokens: no finding.
+
+### Must-fix
+
+12. `apps/web/src/people/people-screen.tsx:54-57` with `:186` — `returning` stays set after a refused removal, and the row's effect runs on every mount. From then on every search that hides that row and shows it again pulls the keyboard out of the search field onto that row's Change: at 1440, "ag" then Backspace put the keyboard on "Change Alma Example", the next letters went to the button and a space opened her sheet. It lasts until another change is confirmed or the page is loaded again. Right: the returned row's Change takes the keyboard once, when the row returns, and never again; a test that types in the search after a refused removal.
+13. `docs/DESIGN.md:163`, `docs/ARCHITECTURE.md:69` and `:151` — two behaviours changed and the documents say otherwise (rule 11). DESIGN says the skills stand "as tags across the row's width"; the role, team lines and tags now stand under the name on a computer and take the row's width on a phone. ARCHITECTURE says any member reads a photo at `GET …/photos/:id`; a paused member's photo is now served to nobody, a lead included, and DESIGN's People paragraph does not say a lead sees the letters for a paused member. Say both where they stand, and the keyboard's return to a row whose removal was refused.
+
+### Should-fix
+
+- `apps/web/src/people/use-people.ts:97` — a change's answer is dropped when anything sent later was answered first, another change included; the older change, which was made, is gone from the list until the next load, under a toast that says it was made. Drop it only when a list sent after it has been answered.
+- `apps/web/src/people/use-people.ts:109-110` — between a resume's answer and the new list the row says "On no team yet": 60 to 70 ms locally, 1.6 seconds with a slow list, beside "Membership resumed.". Say nothing of teams for that row until the new list is in.
+- `apps/worker/src/chapter/chapter-store.ts:462-473` — a lead's list still names a paused member's photo, which answers 404 on every load. Answer `photo: null` for a paused member.
+- At 320 as a lead the name's column beside Change is 94 pixels: "Agnes Example" takes two lines, a 60-letter name six. Nothing leaves the card.
+
+### Nits
+
+`e2e/na-23.spec.ts:285` waits about four real seconds for the toast where `docs/TEST_STRATEGY.md`, section 2, asks for a stopped clock; a one-line name has 16 pixels down to its role line and a name of several lines 4; while the no-chapter card asks who the person is it shows the other sentence for a moment and its title moves 9 pixels; that state has three titles by address over one sentence; a toast lies over the team line of a row in the lowest 110 pixels at 390 and 320 for four seconds.
+
+## Verdict of the third pass: sent back, the story's second and last return
+
+Two must-fix: 12 and 13.
+
+### Decided by the orchestrator for the fix round
+
+- **Taken with them:** the three should-fix in `use-people.ts` and `chapter-store.ts` (a made change never dropped for another change's answer; nothing said of teams between a resume and its list; `photo: null` for a paused member), each with a test.
+- **Carried:** the name's column at 320 for a lead; the rhythm under a name; the no-chapter card's moment and its three titles; the toast over a low row; the stopped clock around AC2's toast.
