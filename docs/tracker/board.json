@@ -2669,12 +2669,12 @@
       "story": "2.7",
       "title": "Move around the app",
       "parent": "NA-2",
-      "status": "In Progress",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-27-move-around-the-app",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-23T10:32",
-      "updates": 11,
+      "updated": "2026-11-23T11:30",
+      "updates": 13,
       "comments": [
         {
           "at": "2026-11-23T06:28",
@@ -2741,6 +2741,18 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "Second return, started from 1d341d9."
+        },
+        {
+          "at": "2026-11-23T11:30",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Second return, three items and nothing else, from `1d341d9`; In Review. Lines against `fb7af0e`: 176 added and 9 removed in code and tests, of which 152 added are in `e2e/na-25.spec.ts`; 2 lines of `docs/DESIGN.md` changed. Factory loop: two rounds, and one film fix after the first recording.\n\n**Checks on the final head (`0147449`):** `pnpm typecheck` pass; `pnpm lint` pass; `pnpm test` 613 passed; `pnpm e2e` 135 passed; `pnpm check` pass, the shell 133.5 KB of 180. The story's spec twice more: 21 passed, 21 passed. Recording of `e2e/na-25.spec.ts`: 21 of 21 passed, no step left on the whole screen, none stopped; frames read at 390 wide (the touch film's steps, Tab to Growth at both short sizes, AC2's walk).\n\n**Item 6, `cd5eac6`: the page behind an open sheet does not scroll.** `apps/web/src/styles.css`: `html:has(dialog[open]) { overflow: hidden }`, which holds the components page's sheet too; `scrollbar-gutter: stable` on `html` from 480 pixels wide (phones draw their scrollbars over the page, and at a phone's width in a desktop Chromium it moved the bar's centre by 7.5 pixels); `overscroll-contain` on the sheet's dialog. Support read in MDN's compatibility data, `@mdn/browser-compat-data` 8.1.10 from `npm pack`: `:has()` Chrome 105, Safari and iOS 15.4, Firefox 121; `scrollbar-gutter` Chrome 94, Firefox 97, Safari and iOS 18.2 (whose scrollbars lie over the page anyway); `overscroll-behavior` iOS 16, partial where there is no scrollable overflow. Tests: \"On a computer the wheel and PageUp leave the page behind the sheet where it was\" (1440; also holds `scrollbar-gutter: stable`, because the suite's Chromium draws no scrollbar at that width, so a sideways move cannot show), \"On a touch screen › a drag on the sheet or on the dimmed page leaves the page behind where it was\" (390, raw touch events through the DevTools protocol; `Input.synthesizeScrollGesture` moves nothing in this Chromium, so the test first proves its drag scrolls the page with no sheet), and \"The components page's sheet holds the page behind it too\". **Broken:** without the `:has()` rule the first two fail (the touch one at \"the dimmed page above the sheet: expected 706, received 198\"); with `scrollbar-gutter: auto` the first fails.\n\n**Item 7, `0d57432`: in a short window nothing lies over the rail's places.** I chose the tightened rail under `short:` (a window under 664 high): 4 pixels above and below each place instead of 8, no gap between icon and label or between places, 8 around the foot instead of 16. The symbol keeps its clear space of its own height (24); I did not take that room, which a first try did. All seven places and the foot fit down to 560. The foot is no longer kept in place, so in a shorter window the rail scrolls and nothing lies over a place. 1280 by 720 and 1440 by 900 are untouched (not under 664); the pictures show 1280 by 720 as before. Test: \"In a short window every place in the rail is whole: Tab to Growth finds Growth, and Growth's page marks it\", at 1280 by 600 and 1024 by 560: Tab from the top reaches Growth, the element at its centre (`elementFromPoint`) is Growth, and on Growth's page its marked link and More are whole in view. **Broken:** without the `short:` classes it fails, and so does \"The rail's foot within reach at 1280 by 600…\"; on the kept-in-place foot of `fb7af0e` it failed at \"at 1280 by 600\".\n\n**Item 8, `71c1604`:** \"Opened low on a long page…\" closes the sheet with `closeTheSheet`, which presses Escape and waits until `history.state` has no `more` before it measures `scrollY` and before the next `goto`. Run three times in a row, green each time.\n\n**`0147449`, the new tests' films:** the touch test first took the phone device whole, whose double pixel density drew its film's title card and captions too large for the frame, cut at the side (seen in its frames at 390). It now takes a phone's window with touch, as every phone step of this spec is filmed, and the four new tests say what they show in short steps of one line. Nothing asserted changed.\n\n**Pictures** (scratchpad, `pictures3/`): Your profile low with the sheet open after a wheel, at 320 by 568, 390 by 844, 1440 by 900, 1280 by 600, 1024 by 560 and 1280 by 720 (the page stays low); Growth's page with Growth marked and focused at 1280 by 600, 1024 by 560 and 1280 by 720.\n\nCarried, as decided: the Focus disc's keyboard ring like its marked ring, the cached position, the nits, and the check by hand in Chrome and Safari with the back-forward cache on."
+        },
+        {
+          "at": "2026-11-23T11:30",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
         }
       ]
     },
