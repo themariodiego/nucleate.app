@@ -16,6 +16,18 @@ The product owner answers in this file or in the conversation. An answered quest
 
 These wait for the product owner. Asked and answered on 23 November 2026: Q11, Q18, Q20, Q22, Q33, Q37, Q49, Q52, Q53, Q54 and Q56 (answers A20 to A29); Q47, Q48, Q50, Q51, Q55 and Q57 were minor and are settled below. Q19 needs an answer from HQ: who is responsible for members' data.
 
+### Q58 · NA-24 · 2026-11-23
+**Question:** Story 2.6 asks for creating a team, adding members and a coordinator, and asking to join. It does not ask to rename a team, change what it is for, delete it, or take back a request to join. Should a later story add them?
+**Why it matters:** Without them a team made by mistake stays, with its name, until somebody builds a way to change it; a member who asked by mistake waits until a lead or the team coordinator declines.
+**Options:** A a small story in Epic 2 or 3: a lead renames, re-describes and deletes a team, and a member withdraws a request / B leave it until a chapter asks.
+**Meanwhile:** Not built. Nothing in the data stands in the way: a team's row has `updated_at`, and a request is one row.
+
+### Q59 · NA-24 · 2026-11-23
+**Question:** A team's coordinator and the chapter's role "coordinator" share a word. The app says "team coordinator" for the first wherever it is named, and "coordinator" only for the role. Is that the word you want?
+**Why it matters:** One word for one thing (`docs/DESIGN.md`, section 7). A member who coordinates a team is no coordinator of the chapter, and a coordinator of the chapter has no say on a team they do not coordinate.
+**Options:** A "team coordinator" / B another word for the team's, such as "team lead" or "convenor".
+**Meanwhile:** A, in `apps/web/src/text.ts` under `teams`. B is a few strings.
+
 ### Q19 · NA-78 · 2026-11-19
 **Question:** The privacy page must say who is responsible for members' data. It should also say "stored in the EU", not "never leaves the EU", and that the email provider (Resend) keeps its account data in the United States. Who is responsible?
 **Why it matters:** Open item 2 in `DECISIONS.md`. Only HQ can settle it.
