@@ -901,6 +901,27 @@ test('The preview keeps shut what must be shut, and says so in its headers', asy
       });
     },
   );
+  // Since the demo inbox (answer A20). Looked at last and by itself, so that a preview from
+  // before that change, which answers 404 here, still shows everything above.
+  await outside(
+    page,
+    'On the preview, the demo inbox and asking for a sign-in link are for a browser that has typed the code',
+    async () => {
+      await expectThePreviewToAnswer(request);
+      const before = answers.length;
+      // What each answer must be is said with it: a preview from before the inbox says 404 here.
+      const inbox = await ask('GET', '/api/demo/inbox');
+      expect(inbox.status(), 'The demo inbox, asked without the code, answers 401').toBe(401);
+      // Asked as the preview's own page would ask, as any program can, and whatever the address.
+      const link = await ask('POST', '/api/sign-in/links', { Origin: preview });
+      expect(link.status(), 'Asking for a sign-in link without the code answers 401').toBe(401);
+      // The outbox that the seed token reads on a builder's machine is not on the preview at all.
+      const outbox = await ask('GET', '/api/demo/outbox?to=alpha.lead@nucleate.test', guessed);
+      expect(outbox.status(), 'The outbox of the seed token is not there: 404').toBe(404);
+      await show(page, preview, answers.slice(before).join('\n'));
+      return undefined;
+    },
+  );
 });
 
 /**
