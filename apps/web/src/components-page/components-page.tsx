@@ -10,7 +10,9 @@ import { Field } from '../ui/field';
 import { Logo } from '../ui/logo';
 import { Orb } from '../ui/orb';
 import { Select } from '../ui/select';
+import { Sheet } from '../ui/sheet';
 import { Stat } from '../ui/stat';
+import { Symbol } from '../ui/symbol';
 import { Tag } from '../ui/tag';
 import { Toast, useToast } from '../ui/toast';
 import { words } from './words';
@@ -111,6 +113,7 @@ export default function ComponentsPage() {
     };
   }, [sending]);
 
+  const [sheet, setSheet] = useState(false);
   return (
     <main className="mx-auto grid max-w-board gap-48 px-16 pb-96">
       <header className="grid justify-items-center gap-16 pb-16 text-center">
@@ -214,6 +217,12 @@ export default function ComponentsPage() {
 
           <Block title={words.avatars.title}>
             <Row label={words.avatars.kinds}>
+              <Avatar
+                size="small"
+                name={words.avatars.name}
+                src={undefined}
+                alt={words.avatars.photo}
+              />
               <Avatar name={words.avatars.name} src="/icon.svg" alt={words.avatars.photo} />
               <Avatar name={words.avatars.name} src={undefined} alt={words.avatars.photo} />
               <Avatar
@@ -223,6 +232,36 @@ export default function ComponentsPage() {
                 alt={words.avatars.photo}
               />
             </Row>
+          </Block>
+
+          <Block title={words.sheet.title}>
+            <Row label={words.sheet.symbol}>
+              <Symbol />
+            </Row>
+            <Row label={words.sheet.what}>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setSheet(true);
+                }}
+              >
+                {words.sheet.open}
+              </Button>
+            </Row>
+            <Sheet
+              label={words.sheet.title}
+              open={sheet}
+              onClose={() => {
+                setSheet(false);
+              }}
+            >
+              <div className="grid gap-16">
+                <p className="text-body">{words.sheet.inside}</p>
+                <a href="#top" className="underline">
+                  {words.sheet.link}
+                </a>
+              </div>
+            </Sheet>
           </Block>
         </div>
 
@@ -248,6 +287,9 @@ export default function ComponentsPage() {
                 <Select label={words.inputs.role} options={words.inputs.roles} disabled />
               </Row>
               <EmptyState>{words.inputs.nothingYet}</EmptyState>
+              <EmptyState action={<Button variant="secondary">{words.inputs.firstStep}</Button>}>
+                {words.inputs.nothingYet}
+              </EmptyState>
             </div>
           </Block>
 
