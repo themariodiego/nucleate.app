@@ -2403,12 +2403,12 @@
       "story": "2.4",
       "title": "Set up my profile",
       "parent": "NA-2",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-24-set-up-my-profile",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-23T05:39",
-      "updates": 22,
+      "updated": "2026-11-23T05:47",
+      "updates": 27,
       "comments": [
         {
           "at": "2026-11-22T14:40",
@@ -2571,8 +2571,69 @@
           "author": "Claude",
           "role": "AI Review",
           "body": "The film fix is checked: the diff keeps every assertion, a frame at 390 wide shows the end of her card with no email, and the five checks are green on 06794c3 (612 unit, 114 end-to-end, pnpm check). In QA again; all three criteria are recorded anew."
+        },
+        {
+          "at": "2026-11-23T05:46",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Asked for my name first; what I add is kept: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Asked for my name first; what I add is kept",
+              "path": "evidence/NA-22/ac1.webm",
+              "bytes": 3336396
+            }
+          ]
+        },
+        {
+          "at": "2026-11-23T05:46",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Change it later and choose my time zone: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Change it later and choose my time zone",
+              "path": "evidence/NA-22/ac2.webm",
+              "bytes": 3126150
+            }
+          ]
+        },
+        {
+          "at": "2026-11-23T05:46",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Members see name, photo, line, skills; email only if shown: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Members see name, photo, line, skills; email only if shown",
+              "path": "evidence/NA-22/ac3.webm",
+              "bytes": 2014000
+            }
+          ]
+        },
+        {
+          "at": "2026-11-23T05:47",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "**QA evidence, NA-22, recorded anew on fresh demo data: all three criteria pass.** `pnpm e2e:evidence e2e/na-22.spec.ts`: 9 of 9 passed, the three `AC<n>` tests among them; no `no close-up` note in `test-results/results.json`. Frames judged at full size and at 390 wide.\n\n- **AC1 — pass.** A new lead opens her invitation and gets \"Welcome to Gamma … Only your name is needed now\"; an empty save says \"Enter your name.\" close up; a file that is not a photo and one over 10 MB are refused in words; her photo (a generated pattern), line, studies and skills are added, and on her profile later the photo, \"Here to make events people remember.\", \"Biochemistry\", \"Events, writing\" and \"Fundraising\" are each held close up and readable at 390 for about two seconds or more; a member who has a name goes straight to Home.\n- **AC2 — pass.** She chooses Tokyo and saves (\"Profile saved.\" close up); after the reload, under \"Back on her profile later, the change is kept\", \"Tokyo (GMT+9)\" is held close up for about four seconds; the new line \"Events, from Copenhagen and now Tokyo.\" is readable close up later in the film (from about 43 s), and too many skills, a failed save, refused and lost photo answers each say so in words.\n- **AC3 — pass.** Mads, a member, opens her page: her photo, \"Gudrun Example\", her line, \"Biochemistry\", \"Events, Writing\" and \"Fundraising\" read close up; the new step \"No email at the end of her card\" holds \"Wants to build / Fundraising\" and \"Back to home\", with nothing between, readable at 390 from 34.1 s to 36.0 s (2.0 s); after she chooses to show it, \"Email lead.12c6e6@nucleate.test\" reads close up for about three seconds; a member of another chapter at the same address gets \"There is nobody here\".\n\nNo real face, working link or token in any frame; every name and address is demo data.\n\n**Stumbles for a viewer on a phone (not failures):**\n- AC2, \"Her profile: her time zone is her browser's\": the close-up stays on Name; the browser's time zone (Copenhagen) is never on screen in that step.\n- AC2, \"Back on her profile later, the change is kept\": the step names the line too, but the page comes back scrolled down and the close-up shows only the time zone; the kept line is first read close up under the photo captions that follow.\n- AC2, \"She changes her line and chooses Tokyo\": the line she types is never shown close up as she types it.\n- AC3, \"No email at the end of her card\": the close-up rests exactly two seconds, the shortest that counts.\n\nVideos: https://nucleate-app-evidence.pages.dev/na-22/ (and `evidence/NA-22/ac1.mp4` to `ac3.mp4` on this machine).\n\nTo record again: `pnpm seed && pnpm e2e:evidence e2e/na-22.spec.ts`"
+        },
+        {
+          "at": "2026-11-23T05:47",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-22/"
     },
     {
       "key": "NA-23",
