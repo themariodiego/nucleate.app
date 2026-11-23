@@ -136,6 +136,24 @@
  */
 @custom-variant short (@media (height < 664px));
 
+/*
+ * The foot of the window on a phone holds the bar of places (apps/web/src/shell/navigation.tsx),
+ * whose height is `--bar-room` and 0 everywhere else. A toast stands above it, a screen keeps the
+ * room a toast takes above it, and nothing is drawn under a phone's own marks at the window's edges.
+ */
+@utility bottom-bar {
+  bottom: var(--bar-room, 0px);
+}
+@utility pb-toast {
+  padding-bottom: calc(var(--spacing-96) + var(--bar-room, 0px));
+}
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+@utility pl-safe {
+  padding-left: env(safe-area-inset-left);
+}
+
 /* A press scales a control to 0.98, where motion is welcome. */
 @utility scale-pressed {
   scale: 0.98;
@@ -158,11 +176,19 @@
      * a focus ring needs, at the bottom by the room a toast takes, so that a toast never comes up
      * over the control the keyboard is on.
      */
-    scroll-padding-block: var(--spacing-32) var(--spacing-96);
+    scroll-padding-block: var(--spacing-32) calc(var(--spacing-96) + var(--bar-room, 0px));
+  }
+  /* A phone's bar of places takes the foot of the window, a safe area under it included. */
+  @media (width < 480px) {
+    :root:has([data-bar]) {
+      --bar-room: calc(var(--spacing-64) + env(safe-area-inset-bottom));
+    }
   }
 
   /* Body text of the type scale is where every text starts from. */
   body {
+    /* Clear of a phone's notch in a window turned sideways: the page reaches the window's edges. */
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
     color: var(--color-ink);
     font-family: var(--font-sans);
     font-size: var(--text-body);

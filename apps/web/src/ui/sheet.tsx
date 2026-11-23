@@ -1,0 +1,53 @@
+import { useEffect, useRef, type ReactNode } from 'react';
+
+/**
+ * A sheet: it rises from the bottom on a phone and stands in the middle on a computer, over the
+ * page dimmed by 30%. It is the browser's own modal dialog, so the page behind it cannot be reached
+ * by keyboard or pointer, Escape closes it, and the keyboard goes back to where it came from when
+ * it closes. It opens with the keyboard on its first link.
+ *
+ * Whether it is open is the caller's (`open`): the shell keeps it in the browser's history, so that
+ * the back button closes it. Every way of closing it, Escape and a press on the dimmed page among
+ * them, asks the caller with `onClose`.
+ */
+export function Sheet({
+  label,
+  open,
+  onClose,
+  children,
+}: {
+  label: string;
+  open: boolean;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const sheet = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = sheet.current;
+    if (open && !dialog?.open) {
+      dialog?.showModal();
+      // The keyboard starts on its first way somewhere, past the title and its Close.
+      dialog?.querySelector('a')?.focus();
+    }
+    if (!open && dialog?.open) dialog.close();
+  }, [open]);
+  return (
+    <dialog
+      ref={sheet}
+      aria-label={label}
+      // The browser closed it, on Escape: the caller is told, unless it closed it itself.
+      onClose={() => {
+        if (open) onClose();
+      }}
+      // A press on the dimmed page lands on the dialog itself, outside its card.
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+      className="m-0 mt-auto max-h-dvh w-full max-w-none bg-transparent backdrop:bg-ink/30 sm:m-auto sm:max-w-form"
+    >
+      <div className="rounded-t-card bg-surface p-card pb-safe shadow-card sm:rounded-b-card">
+        {children}
+      </div>
+    </dialog>
+  );
+}

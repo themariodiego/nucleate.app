@@ -1,41 +1,12 @@
-import { can, type Me, type OwnProfile } from '@nucleate/shared';
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
-import { api, useAnswer } from './api';
-import { FirstSignIn } from './profile/profile-screens';
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { api } from './api';
+import { TitleTakesKeyboard, useMe } from './shell/chapter';
+import { PlaceScreen } from './shell/places';
 import { text } from './text';
 import { Button } from './ui/button';
 import { Centred } from './ui/centred';
+import { giveKeyboardTo } from './ui/keyboard';
 import { useToast } from './ui/toast';
-
-/**
- * Whether the name step stood in front of this screen a moment ago. The step and its keyboard are
- * gone, so the screen that follows puts the keyboard on its title, as a notice that takes a
- * screen's place does.
- */
-const AfterTheNameStep = createContext(false);
-
-/**
- * What a screen of a chapter gives its title, so that the title takes the keyboard when the name
- * step stood in front of the screen a moment ago, and not otherwise.
- */
-export function useTitleTakesKeyboard() {
-  const after = useContext(AfterTheNameStep);
-  const ref = useCallback(
-    (title: HTMLHeadingElement | null) => {
-      if (after) title?.focus();
-    },
-    [after],
-  );
-  return { ref, tabIndex: after ? -1 : undefined };
-}
 
 /**
  * A title, a line or two under it, and one button: what every state of these short screens is made of.
@@ -52,11 +23,11 @@ export function Notice({
 }: {
   title: ReactNode;
   children: ReactNode;
-  action: ReactNode;
+  action?: ReactNode;
   takesKeyboard?: boolean;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
-  const afterTheStep = useContext(AfterTheNameStep);
+  const afterTheStep = useContext(TitleTakesKeyboard);
   const takes = takesKeyboard || afterTheStep;
   useEffect(() => {
     if (takes) heading.current?.focus();
@@ -90,13 +61,28 @@ export function Bar({ children }: { children: string }) {
   );
 }
 
-/** Shown when the server could not be asked. Nothing is guessed: the person can ask again. */
+/**
+ * What a screen says when the server could not be asked. Nothing is guessed: the person can ask
+ * again. Try again leaves the keyboard on the screen's main content, which stays while the screen
+ * asks once more, and not on nothing.
+ */
+export function CouldNotLoadNotice({ retry }: { retry: () => void }) {
+  const again = () => {
+    retry();
+    giveKeyboardTo(null);
+  };
+  return (
+    <Notice title={text.load.failed} action={<Button onClick={again}>{text.load.retry}</Button>}>
+      <p className="text-body-sm text-ink-soft">{text.load.checkConnection}</p>
+    </Notice>
+  );
+}
+
+/** A screen of one card that could not be loaded. */
 export function CouldNotLoad({ retry }: { retry: () => void }) {
   return (
     <Centred>
-      <Notice title={text.load.failed} action={<Button onClick={retry}>{text.load.retry}</Button>}>
-        <p className="text-body-sm text-ink-soft">{text.load.checkConnection}</p>
-      </Notice>
+      <CouldNotLoadNotice retry={retry} />
     </Centred>
   );
 }
@@ -150,114 +136,20 @@ export function NothingHere({
   );
 }
 
-// Room for three buttons, whoever is signed in: a lead has a third one, and the card of a member,
-// or of somebody whose answer is still on its way, is as tall as a lead's.
-const actions = 'grid grid-rows-3 gap-12';
-
 /**
- * The card while it is asked who the person is in the chapter, before it is known which screen
- * follows, the name step or the screen asked for: the logo and an empty card, as on the way in. It
- * has the room of Home's card, so that Home, the screen most often opened, does not move.
+ * A chapter's home: who is signed in and in which chapter, and what will be here. The real home
+ * screen is Epic 4's.
  */
-const asking = (
-  <Centred busy>
-    <div aria-hidden className="invisible">
-      <Notice
-        title={text.home.title}
-        action={
-          <div className={actions}>
-            <div className="h-control" />
-          </div>
-        }
-      >
-        <p className="min-h-two-lines text-body" />
-        <p className="text-body-sm">{text.home.toCome}</p>
-      </Notice>
-    </div>
-  </Centred>
-);
-
-/**
- * A screen of one chapter, for one of its members. It asks who the person is there, and holds
- * every state before the answer: an empty card while it is on its way, the way to sign in for
- * nobody, and plain words for a chapter that is not there for this person (`nothingHere`, where a
- * screen has words of its own for that). Everything such a screen shows
- * comes from that one chapter's store.
- *
- * A member who has not said their name in this chapter is asked it first, whichever of its screens
- * they open: until then the screen would name them by their address. Once it is saved, the screen
- * they came for, with the keyboard on its title (`useTitleTakesKeyboard`).
- */
-export function ChapterScreen({
-  chapter,
-  nothingHere = <NothingHere />,
-  children,
-}: {
-  chapter: string;
-  nothingHere?: ReactNode;
-  children: (me: Me) => ReactNode;
-}) {
-  const me = useAnswer(() => api.me(chapter));
-  const [saved, setSaved] = useState<OwnProfile>();
-  const signedOut = me.state === 'refused' && me.refusal === 'signed-out';
-  useEffect(() => {
-    if (signedOut) location.replace('/');
-  }, [signedOut]);
-
-  if (me.state === 'loading' || signedOut) return asking;
-  if (me.state === 'refused' && me.refusal === 'failed') return <CouldNotLoad retry={me.retry} />;
-  if (me.state === 'refused') return nothingHere;
-  const member = saved ?? me.data.member;
-  if (!member.name) return <FirstSignIn me={me.data} onSaved={setSaved} />;
+export function HomeScreen() {
+  const { member, chapter } = useMe();
   return (
-    <AfterTheNameStep value={saved !== undefined}>
-      {children({ ...me.data, member })}
-    </AfterTheNameStep>
-  );
-}
-
-/**
- * A chapter's home. For now it says who is signed in and in which chapter, leads a lead to the
- * chapter's invitations, and lets anybody sign out: the real home screen is Epic 4's, and the
- * ways from screen to screen are story 2.7's.
- */
-export function HomeScreen({ chapter }: { chapter: string }) {
-  return (
-    <ChapterScreen chapter={chapter}>
-      {({ member, chapter: { slug, name } }) => {
-        const go = (screen: string) => () => {
-          location.assign(`/${slug}/${screen}`);
-        };
-        return (
-          <Centred>
-            <Notice
-              title={text.home.title}
-              action={
-                <div className={actions}>
-                  {/* Left out for whoever would be refused: the one permissions function says who.
-                      And where no invitation can be sent, which the page it leads to would only say. */}
-                  {__SIGN_IN_LINKS__ && can(member, 'invite') && (
-                    <Button variant="secondary" onClick={go('invitations')}>
-                      {text.home.invite}
-                    </Button>
-                  )}
-                  <Button variant="secondary" onClick={go('profile')}>
-                    {text.home.profile}
-                  </Button>
-                  <SignOut />
-                </div>
-              }
-            >
-              {/* Two lines are kept for the sentence, which is how many most names give it on any
-                  screen. A name of any length breaks inside the card. */}
-              <p className="min-h-two-lines text-body break-words">
-                {text.home.signedInAs(member.name, text.role[member.role], name)}
-              </p>
-              <p className="text-body-sm text-ink-soft">{text.home.toCome}</p>
-            </Notice>
-          </Centred>
-        );
-      }}
-    </ChapterScreen>
+    <PlaceScreen place="home">
+      {/* Two lines are kept for the sentence, which is how many most names give it on any screen,
+          and the card waits with them (apps/web/src/shell/chapter-shell.tsx). A name of any
+          length breaks inside the card. */}
+      <p className="min-h-two-lines text-body break-words">
+        {text.home.signedInAs(member.name, text.role[member.role], chapter.name)}
+      </p>
+    </PlaceScreen>
   );
 }

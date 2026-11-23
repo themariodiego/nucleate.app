@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 const sizes = {
+  small: 'size-32 text-caption',
   medium: 'size-64 text-title-sm',
   large: 'size-96 text-title',
 };

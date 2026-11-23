@@ -1,14 +1,14 @@
 import { can, type Me, type PendingInvitations } from '@nucleate/shared';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { api, refusalOf, useAnswer } from '../api';
-import { Bar, ChapterScreen, Notice, useTitleTakesKeyboard } from '../home-screen';
+import { Bar, Notice } from '../home-screen';
+import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
+import { NotForYourRole } from '../shell/places';
 import { text } from '../text';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
-import { Centred } from '../ui/centred';
 import { EmptyState } from '../ui/empty-state';
 import { keyboardToNeighbourOf, oncePerGesture } from '../ui/keyboard';
-import { Page } from '../ui/page';
 import { useToast } from '../ui/toast';
 import { InviteForm } from './invite-form';
 
@@ -74,20 +74,6 @@ function Row({
         </Button>
       </div>
     </li>
-  );
-}
-
-/** What a member or a coordinator finds at the page's address: whose page it is, and the way back. */
-function ForLeads({ chapter: { slug, name } }: { chapter: Me['chapter'] }) {
-  const toHome = () => {
-    location.assign(`/${slug}/home`);
-  };
-  return (
-    <Centred>
-      <Notice title={words.forLeads} action={<Button onClick={toHome}>{words.toHome}</Button>}>
-        <p className="text-body-sm text-ink-soft">{words.onlyLeads(name)}</p>
-      </Notice>
-    </Centred>
   );
 }
 
@@ -166,10 +152,10 @@ function Invitations({ chapter }: { chapter: Me['chapter'] }) {
 
   // The server has the last word on who may: its refusal is the same page as the screen's own.
   if (loaded.state === 'refused' && loaded.refusal === 'not-allowed') {
-    return <ForLeads chapter={chapter} />;
+    return <NotForYourRole action="invite" />;
   }
   return (
-    <Page>
+    <>
       <TitleCard says={words.whatFor(chapter.name)}>
         <InviteForm chapter={chapter.slug} onInvited={setChanged} onUnsure={reload} />
       </TitleCard>
@@ -198,7 +184,15 @@ function Invitations({ chapter }: { chapter: Me['chapter'] }) {
           {!list && loaded.state === 'refused' && (
             <>
               <p className="text-body-sm text-ink-soft">{words.notLoaded}</p>
-              <Button variant="secondary" onClick={loaded.retry}>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  // The button leaves with the words it stands under: the keyboard goes to the
+                  // list's heading, from where it is one Tab to the first row.
+                  heading.current?.focus();
+                  loaded.retry();
+                }}
+              >
                 {text.load.retry}
               </Button>
             </>
@@ -217,15 +211,7 @@ function Invitations({ chapter }: { chapter: Me['chapter'] }) {
           )}
         </Card>
       </section>
-      <Button
-        variant="quiet"
-        onClick={() => {
-          location.assign(`/${chapter.slug}/home`);
-        }}
-      >
-        {words.toHome}
-      </Button>
-    </Page>
+    </>
   );
 }
 
@@ -235,24 +221,16 @@ function Invitations({ chapter }: { chapter: Me['chapter'] }) {
  * whatever a screen shows. The one permissions function says who may. Where no email can be sent,
  * the page says that and offers nothing that would need one.
  */
-export function InvitationsScreen({ chapter }: { chapter: string }) {
-  const toHome = () => {
-    location.assign(`/${chapter}/home`);
-  };
+export function InvitationsScreen() {
+  const me = useMe();
+  if (!can(me.member, 'invite')) return <NotForYourRole action="invite" />;
+  if (__SIGN_IN_LINKS__) return <Invitations chapter={me.chapter} />;
+  // One card, and the rail beside it: there is nothing to do here.
   return (
-    <ChapterScreen chapter={chapter}>
-      {(me) => {
-        if (!can(me.member, 'invite')) return <ForLeads chapter={me.chapter} />;
-        if (__SIGN_IN_LINKS__) return <Invitations chapter={me.chapter} />;
-        // One card with its way back inside it, like the page for leads: there is nothing to do here.
-        return (
-          <Centred>
-            <Notice title={words.title} action={<Button onClick={toHome}>{words.toHome}</Button>}>
-              <p className="text-body-sm text-ink-soft">{words.notSwitchedOn}</p>
-            </Notice>
-          </Centred>
-        );
-      }}
-    </ChapterScreen>
+    <Card>
+      <Notice title={words.title}>
+        <p className="text-body-sm text-ink-soft">{words.notSwitchedOn}</p>
+      </Notice>
+    </Card>
   );
 }

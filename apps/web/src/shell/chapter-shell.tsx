@@ -1,0 +1,93 @@
+import type { OwnProfile } from '@nucleate/shared';
+import { Outlet, useLocation } from '@tanstack/react-router';
+import { useEffect, useState } from 'react';
+import { api, useAnswer } from '../api';
+import { CouldNotLoadNotice, NothingHere } from '../home-screen';
+import { FirstSignIn, nobodyHere } from '../profile/profile-screens';
+import { text } from '../text';
+import { Card } from '../ui/card';
+import { Logo } from '../ui/logo';
+import { MeInChapter, TitleTakesKeyboard } from './chapter';
+import { Bar, MoreSheet, Rail } from './navigation';
+import { PlaceCard } from './places';
+
+/**
+ * While the chapter is asked who the member is, Home's card unseen: it takes the room Home will
+ * take, the screen most often opened, so that nothing moves when the answer comes.
+ */
+const waiting = (
+  <>
+    <div aria-hidden className="invisible">
+      <PlaceCard place="home" onFirstStep={() => undefined}>
+        <p className="min-h-two-lines text-body" />
+      </PlaceCard>
+    </div>
+    <p className="sr-only">{text.load.waiting}</p>
+  </>
+);
+
+/**
+ * Every screen of one chapter stands in this shell: the rail on a computer, the bar on a phone, and
+ * the sheet behind More around the screen of the address. It asks the chapter once who the person
+ * is there, the one membership check, and draws the rail and the bar while it waits: they are the
+ * same for every member, so nothing moves when the answer comes. Everything a screen inside it
+ * shows comes from that one chapter's store.
+ *
+ * Nobody signed in is taken to the way in, and somebody who is not a member there is told so,
+ * with nothing of the chapter around it. A member who has not said their name in this chapter is
+ * asked it first, whichever of its addresses they open, with nothing around the step that leads
+ * past it. Once it is saved, the screen they came for, with the keyboard on its title.
+ */
+export function ChapterShell({ chapter }: { chapter: string }) {
+  const me = useAnswer(() => api.me(chapter));
+  const pathname = useLocation({ select: (location) => location.pathname });
+  const [saved, setSaved] = useState<{ profile: OwnProfile; at: string }>();
+  const signedOut = me.state === 'refused' && me.refusal === 'signed-out';
+  useEffect(() => {
+    if (signedOut) location.replace('/');
+  }, [signedOut]);
+
+  if (me.state === 'refused' && me.refusal !== 'failed' && !signedOut) {
+    // One card for every way of not being there, as a member's page has its own (story 2.4).
+    return /^\/[^/]+\/people\//.test(pathname) ? nobodyHere : <NothingHere />;
+  }
+  const member = me.state === 'ready' ? (saved?.profile ?? me.data.member) : undefined;
+  if (me.state === 'ready' && !member?.name) {
+    const onSaved = (profile: OwnProfile) => {
+      setSaved({ profile, at: pathname });
+    };
+    return <FirstSignIn me={me.data} onSaved={onSaved} />;
+  }
+  const ready = me.state === 'ready' && member ? { ...me.data, member } : undefined;
+  return (
+    <>
+      <Rail me={ready} />
+      <main
+        aria-busy={me.state === 'loading' || signedOut || undefined}
+        className="flex min-h-dvh flex-col items-center gap-16 px-16 pb-toast sm:ml-96 sm:pt-32"
+      >
+        {/* On a phone the logotype heads every screen; on a computer the rail carries the symbol. */}
+        <div className="sm:hidden">
+          <Logo />
+        </div>
+        <div className="grid w-full max-w-form grid-cols-1 gap-16">
+          {me.state === 'refused' && !signedOut ? (
+            <Card>
+              <CouldNotLoadNotice retry={me.retry} />
+            </Card>
+          ) : ready ? (
+            <MeInChapter value={ready}>
+              <TitleTakesKeyboard value={saved?.at === pathname}>
+                <Outlet />
+              </TitleTakesKeyboard>
+            </MeInChapter>
+          ) : (
+            waiting
+          )}
+        </div>
+      </main>
+      <Bar />
+      {ready && <MoreSheet me={ready} />}
+    </>
+  );
+}

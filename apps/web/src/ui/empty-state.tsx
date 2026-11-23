@@ -1,8 +1,11 @@
+import type { ReactNode } from 'react';
+
 /**
- * What a list says while it holds nothing: a small still cluster of spheres, and one line on what
- * will appear here. The spheres are decoration and hidden from screen readers.
+ * What a list or a place says while it holds nothing: a small still cluster of spheres, one line on
+ * what will appear here, and the button for a first step, where it is not on the screen already.
+ * The spheres are decoration and hidden from screen readers.
  */
-export function EmptyState({ children }: { children: string }) {
+export function EmptyState({ children, action }: { children: string; action?: ReactNode }) {
   return (
     <div className="grid justify-items-center gap-12 py-8 text-center">
       <div aria-hidden className="flex items-end">
@@ -11,6 +14,7 @@ export function EmptyState({ children }: { children: string }) {
         <span className="-ml-4 size-16 rounded-control bg-purple-tint mix-blend-multiply" />
       </div>
       <p className="text-body-sm text-ink-soft">{children}</p>
+      {action}
     </div>
   );
 }
