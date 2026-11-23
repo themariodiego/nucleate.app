@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { api } from './api';
+import { api, useAnswer } from './api';
 import { TitleTakesKeyboard, useMe } from './shell/chapter';
 import { PlaceScreen } from './shell/places';
 import { text } from './text';
@@ -118,7 +118,9 @@ export function SignOut() {
  * What a screen of a chapter says when there is nothing there for this person, with a way to their
  * own chapter. One card for every case of a screen, so that nothing tells them which it was: by
  * default a chapter they are not in; a screen that shows one thing of a chapter has words that are
- * true inside one's own chapter too.
+ * true inside one's own chapter too. Somebody who is in no chapter at all, such as a member a
+ * lead removed or paused, is told so and offered Sign out: a way to their chapter would lead
+ * nowhere. The button's room is kept while that is asked.
  */
 export function NothingHere({
   title = text.home.noChapterHere,
@@ -127,13 +129,23 @@ export function NothingHere({
   title?: string;
   says?: string;
 }) {
+  const session = useAnswer(api.session);
+  const inNone = session.state === 'ready' && session.data.chapters.length === 0;
   const toStart = () => {
     location.assign('/');
   };
+  const action =
+    session.state === 'loading' ? (
+      <div className="h-control" />
+    ) : inNone ? (
+      <SignOut />
+    ) : (
+      <Button onClick={toStart}>{text.home.toYourChapter}</Button>
+    );
   return (
     <Centred>
-      <Notice title={title} action={<Button onClick={toStart}>{text.home.toYourChapter}</Button>}>
-        <p className="text-body-sm text-ink-soft">{says}</p>
+      <Notice title={title} action={action}>
+        <p className="text-body-sm text-ink-soft">{inNone ? text.noChapter.says : says}</p>
       </Notice>
     </Centred>
   );

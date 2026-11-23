@@ -423,6 +423,11 @@ test('AC4: a removed member can no longer open the chapter, and her name stays',
       closeUp(page.getByRole('heading', { name: 'There is no chapter here for you' })),
     ).toBeVisible();
   });
+
+  await test.step('In no chapter at all, she is offered Sign out, not a chapter to go to', async () => {
+    await expect(closeUp(page.getByRole('button', { name: 'Sign out' }))).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Go to your chapter' })).toHaveCount(0);
+  });
 });
 
 test('By keyboard alone a lead pauses and removes, and the keyboard is never left on nothing', async ({
