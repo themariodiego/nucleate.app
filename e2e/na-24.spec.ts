@@ -409,3 +409,28 @@ test('Carried from story 2.7: the bar keeps its room in a short phone window, Mo
   await expect(sheet(page)).toBeVisible();
   expect(await overflow()).toBe('hidden');
 });
+
+test('A request accepted while the asker looks shows when the window is in use again', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page, { carl: 'member' });
+  const outreach = await gamma.team('Outreach', 'Brings new members to the chapter’s events.');
+  const carl = (await gamma.teams()).people.find(({ name }) => name === 'Carl Example')?.id ?? '';
+  await gamma.signInAs('carl');
+  await page.goto(`/${gamma.slug}/teams/${outreach}`);
+  await page.getByRole('button', { name: 'Ask to join' }).click();
+  const standing = page.getByRole('status', { name: 'Where you stand' });
+  await expect(standing).toHaveText(/^You asked to join\./);
+  // Gamma's lead accepts on her own device, while Carl's page stands open.
+  await gamma.signInAs('lead');
+  const accepted = await page.request.post(
+    `/api/c/${gamma.slug}/teams/${outreach}/requests/${carl}`,
+    { headers: ownPage(), data: { accept: true } },
+  );
+  expect(accepted.status()).toBe(200);
+  await gamma.signInAs('carl');
+  await expect(standing).toHaveText(/^You asked to join\./);
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(standing).toHaveText('You are on this team.');
+  await expect(memberRow(page, 'Carl Example')).toBeVisible();
+});
