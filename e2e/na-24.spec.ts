@@ -618,7 +618,10 @@ test('Two answers that come back out of order: the newer is kept', async ({ page
   const toast = (words: string) => page.getByRole('status').getByText(words, { exact: true });
   // The server takes Carl's accept first and Ida's decline second, so Carl's answer still has
   // Ida asking. The page gets Ida's answer first, and Carl's only once it has shown Ida's.
-  const gate = { carlMade: () => undefined as unknown, idaShown: () => undefined as unknown };
+  const gate: Record<'carlMade' | 'idaShown', (value?: unknown) => void> = {
+    carlMade: () => undefined,
+    idaShown: () => undefined,
+  };
   const carlMade = new Promise((resolve) => (gate.carlMade = resolve));
   const idaShown = new Promise((resolve) => (gate.idaShown = resolve));
   await page.route(`**/teams/${outreach}/requests/*`, async (route) => {
