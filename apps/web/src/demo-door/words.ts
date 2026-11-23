@@ -30,6 +30,9 @@ export const words = {
     title: 'Demo inbox',
     intro:
       'No email leaves this preview. What it would have sent to addresses that end in @nucleate.test is listed here for 15 minutes, newest first.',
+    // What a press on a link does: in a lead's browser an invitation's link signs the lead out.
+    opening:
+      'Opening a link signs this browser in as that person, in place of whoever is signed in. A link works once.',
     again: 'Check again',
     back: 'Back to the demo people',
     emails: 'Emails',

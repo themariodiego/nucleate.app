@@ -94,6 +94,7 @@ export function DemoInbox({ onShut }: { onShut: () => void }) {
         <div className="grid gap-8">
           <h1 className="text-title sm:text-title-lg">{said.title}</h1>
           <p className="text-body-sm text-ink-soft">{said.intro}</p>
+          <p className="text-body-sm text-ink-soft">{said.opening}</p>
         </div>
         <div className="grid grid-cols-1 gap-8">
           <Button
