@@ -24,7 +24,9 @@ jobs:
     name: Checks
     # The system a builder's cloud session has, so both machines draw and cut videos alike.
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # The browser tests run one at a time and grow with every story: about 17 minutes of a 20-minute
+    # limit by story 2.4. 45 leaves room for Epic 2 and is still minutes, not hours.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

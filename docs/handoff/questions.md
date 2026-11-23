@@ -14,19 +14,7 @@ The product owner answers in this file or in the conversation. An answered quest
 **Meanwhile:** what was built or assumed, and how hard it is to change.
 -->
 
-These wait for the product owner. Each is asked in the conversation, as options to click, when its epic comes near: Q11 before Epic 6, and Q18, Q20 and Q22 before Epic 12. Q19 needs an answer from HQ. Q32 is answered (A18). Q33 before production gets a home (Epic 12). Q34 is answered (A10 and A11). Q35 is answered (A14). Q37 is from story 1.6, the Claude connector: which assistants may connect. It has a choice made meanwhile, does not block trying the connector in Claude, and is asked before Epic 11 builds on it. Q36 and Q38 (story 1.6), Q42 and Q43 (the pass before the gate of Epic 1), Q44 and Q45 (the demo door's code, before story 2.1), and Q46 (the films' close-ups, before story 2.1) were minor and are settled below. Q47 and Q48 are from story 2.1, sign-in by link, each with a choice made meanwhile: whose email has an invitation before invitations exist, which story 2.3 settles, and where sign-in answers until email is really sent, before Epic 12. Q49 is from the first review of story 2.1: whether the preview offers sign-in by link, and how a link is read there. It is asked before story 2.3. Q50 and Q51 are from story 2.2, each with a choice made meanwhile: how far "the operator cannot open the chapter" holds on a developer's machine, where the outbox is the lead's mailbox, and whether a token of the machine is the right way to be the operator. Q52 is from the second review of story 2.2: what an invitation does for an email that already has an account. It is asked before story 2.3. Q53 is from story 2.3: whether a lead on the preview can try the invitations page.
-
-### Q11 · NA-47 · 2026-11-19
-**Question:** A budget above "the chapter's limit" needs a second lead. No story sets that limit, and budgets need a currency. What are they?
-**Why it matters:** Without a limit the rule cannot work, and a chapter with one lead can never pass it.
-**Options:** A both become chapter settings, starting with Danish kroner and a limit you name / B a fixed limit in the code.
-**Meanwhile:** Nothing built yet. I would choose A. Needed before Epic 6.
-
-### Q18 · NA-75 · 2026-11-19
-**Question:** Install on Windows, Mac, Android and iPhone can be proven here only in Chromium. Are the four real devices part of your walk-through?
-**Why it matters:** A cloud machine has no iPhone.
-**Options:** A yes, in story 12.10 / B someone tests each device before 12.1 is accepted.
-**Meanwhile:** Nothing built yet. I would choose A.
+These wait for the product owner. Asked and answered on 23 November 2026: Q11, Q18, Q20, Q22, Q33, Q37, Q49, Q52, Q53, Q54 and Q56 (answers A20 to A29); Q47, Q48, Q50, Q51 and Q55 were minor and are settled below. Q19 needs an answer from HQ: who is responsible for members' data.
 
 ### Q19 · NA-78 · 2026-11-19
 **Question:** The privacy page must say who is responsible for members' data. It should also say "stored in the EU", not "never leaves the EU", and that the email provider (Resend) keeps its account data in the United States. Who is responsible?
@@ -34,95 +22,11 @@ These wait for the product owner. Each is asked in the conversation, as options 
 **Options:** none: this needs an answer from HQ.
 **Meanwhile:** Nothing built yet. Needed in Epic 12.
 
-### Q20 · NA-79 · 2026-11-19
-**Question:** The setup guide has two paths. The session can follow the shared-deployment path from nothing. The own-deployment path needs a person with a new Cloudflare account. Who follows it?
-**Why it matters:** "Done" for the whole build says the guide has been followed from nothing.
-**Options:** A you, once, in Epic 12 / B only the shared path is tested.
-**Meanwhile:** Nothing built yet.
-
-### Q22 · Epic 12 · 2026-11-19
-**Question:** `dk.nucleate.app` is the preview for now, with demo data. Which address do real members use in the pilot?
-**Why it matters:** If it is `dk.nucleate.app`, the preview moves and the connector is added again. A Cloudflare token cannot be limited to one Worker, so preview and production under one domain share an account.
-**Options:** A `dk.nucleate.app` for the pilot, and the preview moves to another address / B `nucleate.app` for real members, and `dk` stays the preview.
-**Meanwhile:** Nothing depends on it before Epic 12. The security review of story 1.3 adds a reason to settle it then: for a browser, `dk.nucleate.app` and `link-dk.nucleate.app` are the same site as `nucleate.app`, so a page on either could make a signed-in member's browser send requests to the app. The app closes that itself from story 2.1 on, by refusing any write whose origin is not its own. Keeping the preview and real members on different domains would be a second lock. Until real members exist there is no risk, so the preview stays at `dk.nucleate.app` as the product owner asked.
-
-### Q33 · NA-17, Epic 12 · 2026-11-20
-**Question:** Should production live in a Cloudflare account of its own, apart from the account that holds the preview and the gallery?
-**Why it matters:** Cloudflare limits an API token to an account, not to one Worker or one database. The token GitHub holds to deploy the preview, and the one the build sessions use, can replace any Worker and read or change any D1 database in the account they are for. Today that account holds demo data only. If production's Worker and directory are created in the same account, anything that reaches an epic branch, and every build session, could reach real members' data, whatever the workflow and the hooks say. `docs/SECURITY_PRIVACY.md`, section 6, has the detail.
-**Options:** A a second Cloudflare account for production, whose token no session and no workflow of this repository ever holds; a person deploys there, as `docs/ARCHITECTURE.md`, section 11, already says / B one account, and the two tokens are revoked for good before the first real chapter is created, so that the preview stops being deployed by GitHub from then on / C one account and the tokens stay, accepting that risk.
-**Meanwhile:** Nothing is built that decides it: there is no production section in the Worker's configuration and no production resource in the account. I would choose A. It costs a second free account and moving the zone's production records there, or a second zone setup, which is worth planning before Epic 12 rather than in it.
-
-### Q37 · NA-18 · 2026-11-21
-**Question:** The connector lets a member's access be sent to Claude (`claude.ai`) and to an app on the member's own device, such as Claude Code, and to nothing else. Should other assistants be able to connect?
-**Why it matters:** With any address allowed, a member could be talked into approving an app that sends their access to another site, and the consent screen would be the only guard. With Claude alone, ChatGPT, Cursor on the web or a tool of a member's own cannot use the connector.
-**Options:** A Claude and the member's own device only / B a list you extend, one named assistant at a time / C any address, with a plain warning on the consent screen.
-**Meanwhile:** A, as decision S22. B is one more line in one function (`mayBeSentAccess`).
-
-### Q47 · NA-19 · 2026-11-22
-**Question:** Story 2.1 speaks of an email that "has an invitation", and invitations arrive with story 2.3. Whose email has one until then?
-**Why it matters:** It decides who gets a link today, which is the demo people, and what story 2.3 has to change.
-**Options:** A an email the directory knows as a person's / B nobody until story 2.3, so that no link could be opened or tested.
-**Meanwhile:** A. It is one lookup in `apps/worker/src/auth/sign-in.ts`. Story 2.3 did not add "or has an open invitation" there, to keep its size: somebody whose invitation is unopened and who asks for a sign-in link is sent nothing, though the screen's sentence says a link is on its way if the email has an invitation. Meanwhile a lead sends the invitation again from the invitations page. What it would take, about 50 lines with its test: for an email the directory does not know, send each unexpired invitation again, with a new link and the end it had.
-
-### Q48 · NA-19 · 2026-11-22
-**Question:** No provider sends email yet, and nothing limits asking for links. Where does signing in by link answer until both exist, and where are the email's words?
-**Why it matters:** A provider needs an account and a key, which a session does not have. Without a limit anybody could have links sent to an invited address without end.
-**Options:** A the two routes answer where an email is a row of an outbox that a test reads (the address and the link, no words); production is named with the provider, the limiter and the email's words, in Epic 12 / B build a limiter and the words now, for a provider that is not there.
-**Meanwhile:** A, in the local app only since the first review (question Q49): an outbox row is a link that works, so no other environment has one, and on the preview the sign-in screen says that sign-in links are not switched on. Before real email is sent, three things besides the provider, the limiter and the words: a link is opened by a press, or is tied to the browser that asked for it, because today the page sends the token as it loads (an invitation's page, `/invitation`, does the same since story 2.3), which a mail scanner that runs scripts would use up, and which lets somebody sign another person in as themselves with their own link; the link's origin comes from configuration, not from the request that asked, and says https; and where links answer is said in two places that must change together, `servedIn` in `apps/worker/src/auth/sign-in.ts` and `__SIGN_IN_LINKS__` in `apps/web/vite.config.ts`.
-
-### Q49 · NA-19, sign-in links on the preview · 2026-11-22
-**Question:** On the preview no email leaves the machine and nobody can read the outbox, so a sign-in link asked for there can never be opened. Should the preview offer sign-in by link, and if so, how do you read the link?
-**Why it matters:** Without a way to read the link, the first criterion of story 2.1 can be watched in its video but not tried on the preview, and the invitations of stories 2.2 and 2.3 arrive the same way. But an outbox that can be read holds working links in plain text, where the architecture says only their hashes are kept; the first review of NA-19 found the preview keeping such links with no way to read them.
-**Options:** A sign-in by link answers in the local app only: on the preview the sign-in screen says that sign-in links are not switched on there, and the demo door stays the way in / B the preview's demo page, behind the door's code, lists the emails the preview would have sent, with their links, so that sign-in and invitations can be tried there; asking for a link on the preview needs the door's code too; demo people only, emptied with each deploy / C real email on the preview, to addresses you name, once there is an email provider (Epic 12).
-**Meanwhile:** A, by the orchestrator, because it keeps no working link anywhere but on a developer's machine. B is one route, one list on the demo page and their tests, about 150 lines; it is worth deciding before story 2.3, whose invitations you would otherwise also only watch.
-
-### Q50 · NA-20 · 2026-11-22
-**Question:** "The person who ran the command cannot open the chapter's content afterwards." In the local app, the only place the command works, the invitation is a row of the outbox, and whoever is at the keyboard holds the seed token that reads it. How far must the criterion hold there?
-**Why it matters:** The outbox stands in for the lead's mailbox, so on a developer's machine the person who ran the command can read the invitation and open the chapter as the lead. Only a real email, sent to the lead and to nobody else, proves that the operator never sees the link.
-**Options:** A accept it for the local app: the tests prove that the operator's token is refused by every route of the chapter, that the command prints no link and no token, that the operator is no member, and that the demo routes read no chapter but Alpha and Beta; the rest is proven when email is really sent (Epic 12) / B keep an invitation out of the outbox, so that no test and no person can open one before Epic 12 / C a second outbox for invitations behind a token the operator does not hold, which on one machine is the same person's.
-**Meanwhile:** A. It is how sign-in links already work (Q49), and B would leave criteria 1 and 2 with nothing to show.
-
-### Q51 · NA-20 · 2026-11-22
-**Question:** The architecture planned a table `operators`, users who may create chapters, and allowed no new route that touches a chapter's store without a membership check unless it was a question first. Story 2.2 needs such a route. Is a token of the machine the right way to be the operator?
-**Why it matters:** It decides what the person who runs the app holds. A user who is an operator would sign in by email and act from a page; a token is held by a command, belongs to no person, and is not in anybody's browser.
-**Options:** A the operator is whoever holds the operator's token, a secret of the machine: one route, which takes the token from a command and from no page, starts a chapter that did not exist, and reads none / B operators are users of the directory who sign in, with a screen to start a chapter.
-**Meanwhile:** A, because the story says "with one command". The route is `POST /api/operator/chapters`, in the local app only; `docs/ARCHITECTURE.md`, section 4, says what it runs as and what it can reach. The story brought a second route that writes to a store before there is a member to check: `POST /api/sign-in`, when it opens an invitation, which makes the invited person a member. The same section says what bounds it: the chapter is the invitation's own, never the request's. B would be a table, a check and a screen on top, and the route's own rules would stay.
-
-### Q52 · NA-20, an invitation to somebody who already has an account · 2026-11-22
-**Question:** Opening an invitation signs its opener in. For an email that already has an account, in another chapter, that makes the invitation's link a way into all of that person's chapters for the 14 days it lasts, where a sign-in link lasts 15 minutes. What should an invitation to a known email do?
-**Why it matters:** An invitation sits in a mailbox for days. Whoever reads that mailbox in those days, or is forwarded the email, gets into everything its owner belongs to, not only the chapter that invited them. Today only the person who runs the app can cause it, with `pnpm chapter:create`; from story 2.3 any lead can, by inviting an address.
-**Options:** A an invitation to a known email, when opened, adds the membership and then asks for the usual sign-in by link; only an invitation to a new email signs its opener in, into the one chapter that invited them / B as built: any invitation signs its opener in for all their chapters, and the 14 days are accepted and written into the threat table / C invitations to known emails last a day.
-**Meanwhile:** A, since story 2.3, by the orchestrator's choice until you answer. "Known" is known to the directory: an invitation signs in only somebody whose email the directory did not hold until the invitation was opened. Anybody else becomes a member of the chapter that invited, is told so, and signs in with a link to their email; the way in then leads to that chapter. One cost: if opening an invitation fails half-way and is tried again, the directory knows the person by then, so the second try makes them a member and does not sign them in. B is one line (`signedIn` in `apps/worker/src/auth/invitation.ts`).
-
-### Q53 · NA-21, the invitations page on the preview · 2026-11-22
-**Question:** On the preview no email is sent (Q49), so an invitation made there could never arrive. Should a lead on the preview be able to try the invitations page all the same?
-**Why it matters:** You accept story 2.3 from its videos. On the preview, signed in as a lead through the demo door, you find the page and cannot press anything on it: nothing can be invited, so nothing is pending, and sending again, cancelling and "Expired" cannot be seen there.
-**Options:** A as built: a lead's home does not offer the page there, and at its address one card says "Invitations are not switched on yet. No email can be sent from here.", with the way back and no form / B the page works on the preview with nothing sent and no link kept: the list fills, a sentence says that nobody receives anything, and a deploy empties it. About 60 lines and their tests; what a visitor types there is kept until the next deploy / C with Q49's option B, the demo page lists the emails the preview would have sent, and the page works whole.
-**Meanwhile:** A, because it keeps nothing on the preview and promises nothing that cannot come. The four routes answer in the local app only, like sign-in (`servedIn('local')` in `apps/worker/src/api/invitations.ts`), and `pnpm check` holds the page's sentence, and that a lead's home does not lead to it, in the build for the preview.
-
-### Q54 · NA-22, what the other members see of a profile · 2026-11-22
-**Question:** Story 2.4's third criterion says the other members of a chapter see a member's "name, photo, line and skills". Should they also see what the member studies or works on, which the first criterion asks for?
-**Why it matters:** A member fills it in on their first sign-in. If nobody else ever sees it, the form asks for something with no use today; if everybody in the chapter sees it, the profile says more than the criterion names.
-**Options:** A as built: the members of the chapter see it beside the line, under "Studies or works on"; nobody outside the chapter sees anything / B only the member, and leads once tasks are matched to people (Epic 3).
-**Meanwhile:** A, because the story's reason is "so that others can find me", and what somebody studies is how a volunteer team finds its biochemist. The email stays the one part that is hidden until its owner chooses.
-
-### Q55 · NA-22, the consent screen for somebody with no name yet · 2026-11-22
-**Question:** Somebody who has joined a chapter by invitation and not yet said their name is named by their email address on the consent screen, where an app such as Claude asks for access. The screen promises both answers in the window down to 320 by 568 for the longest name a profile takes, 60 letters, but an address has no such limit: from about 75 letters, "Don't allow" lies below the window on the smallest phone and has to be scrolled to. Should the consent screen also wait for the name step?
-**Why it matters:** The consent screen is where a member decides what an app may see. Both answers in view is the rule that keeps "Don't allow" as easy as "Allow access". An address that long is rare, and a member with no name yet who connects an app before opening their chapter is rarer.
-**Options:** A the name step comes before the consent screen too, as it does before every chapter screen, so the screen always names a person by a name of at most 60 letters / B accept it in `docs/DESIGN.md`: for an address longer than about 75 letters, the second answer may need a scroll on the smallest window.
-**Meanwhile:** B, by the orchestrator, because it is rare and nothing is hidden: the address breaks inside the card, nothing scrolls sideways, and "Don't allow" is reached by a short scroll. A is about 30 lines and a test, and belongs with the next change to the consent screen.
-
-### Q56 · NA-23, who sees that a member is paused · 2026-11-23
-**Question:** A lead can pause somebody's membership (story 2.5). Should every member of the chapter see on People that somebody is paused, or only the leads?
-**Why it matters:** A pause may be personal: leave, illness, a dispute. Leads need to see it, to resume the person; the other members need only to know who is in the chapter. Once shown, it is seen by everybody in the chapter.
-**Options:** A only leads see that somebody is paused; to everybody else a paused member is not listed, or listed without a mark / B every member sees "Paused" on the person's row, as built in the story's first part.
-**Meanwhile:** B, as built, until the story returns after stories 2.7 and 2.6; the orchestrator recommends A, and the story's screens take whichever you answer. A is a filter in the store's projection for anybody who may not manage members, and a test.
-
 ### Q57 · NA-25, the first step a place offers before it has content · 2026-11-23
 **Question:** Story 2.7 asks every place to say what will appear there and what I can do first. Board, Focus, Rank, Events, Playbooks and Growth come with Epics 3 to 9, so today none can do anything of its own. What should their first step be meanwhile?
 **Why it matters:** A button that leads to a place that does not exist yet would be a dead end, and words that tell a member to do what they cannot would be untrue. Every member sees these screens until each epic arrives.
 **Options:** A each place offers a part of the member's profile that serves it, in its own words: Home "Fill in your profile", Board "Add your skills", Focus "Set your time zone", Rank "Add a photo", Events "Say what you study", Playbooks and Growth "Add skills to build", each leading to Your profile / B each place says what will appear and offers no button until its epic, against the criterion's "what I can do first" / C a lead's places offer "Invite people", a member's their profile.
-**Meanwhile:** A, by the builder: every step is real today, and each epic replaces its place's step with its own (Board's becomes "Claim a task", and so on). The words are in `apps/web/src/text.ts`, under `places`; changing them is a line each.
+**Meanwhile:** A, by the builder: every step is real today, opens Your profile with the keyboard on the part it names, and is offered as a change ("Change your skills") once the member has filled that part; and each epic replaces its place's step with its own (Board's becomes "Claim a task", and so on). The words are in `apps/web/src/text.ts`, under `places`; changing them is a line each.
 
 ## Answered
 
@@ -203,9 +107,84 @@ These wait for the product owner. Each is asked in the conversation, as options 
 **Question:** At the gate of Epic 1: captions and title cards read well on a phone, but text inside the app is tiny when a 1280-wide film is watched at phone width. Leave the films as they are, add close-ups from Epic 2 on, or add them and record Epic 1 again?
 **Answer:** "Close-ups from Epic 2." From Epic 2 on a film zooms in on the part of the app each step is about, so that its words can be read on a phone. Built once in the films' support code before story 2.1 is recorded. Epic 1's films stay as they are.
 
+### A20 · NA-19 and NA-21 (was Q49 and Q53) · 2026-11-23
+**Question:** On the preview no email leaves the machine and nobody can read the outbox, so a sign-in link asked for there can never be opened. Should the preview offer sign-in by link, and if so, how do you read the link?
+**Answer:** "Demo inbox." The preview's demo page, behind the door's code, lists the emails the preview would have sent, demo people only, emptied at each deploy, with their links, so that sign-in by link and invitations can be tried on the preview. Asking for a link there needs the door's code too. Built as a change of its own with or right after story 2.6; until then they work in the local app only.
+
+### A21 · NA-20 and NA-21 (was Q52) · 2026-11-23
+**Question:** Opening an invitation signs its opener in. For an email that already has an account, in another chapter, that makes the invitation's link a way into all of that person's chapters for the 14 days it lasts, where a sign-in link lasts 15 minutes. What should an invitation to a known email do?
+**Answer:** "Join, then sign in." As built in story 2.3: an invitation to an email the directory already knows adds the membership and asks for the usual sign-in by link; only an invitation to a new email signs its opener in, into the one chapter that invited them.
+
+### A22 · NA-23 (was Q56) · 2026-11-23
+**Question:** A lead can pause somebody's membership (story 2.5). Should every member of the chapter see on People that somebody is paused, or only the leads?
+**Answer:** "Leads only." Only leads see that somebody is paused, so that they can resume them; to other members a paused member is not listed on People. Story 2.5 builds it when it returns.
+
+### A23 · NA-22 (was Q54) · 2026-11-23
+**Question:** Story 2.4's third criterion says the other members of a chapter see a member's "name, photo, line and skills". Should they also see what the member studies or works on, which the first criterion asks for?
+**Answer:** "Members see it." As built: the members of a chapter see what a member studies or works on, beside the line; nobody outside the chapter sees anything, and the email stays hidden until its owner chooses.
+
+### A24 · NA-17, Epic 12 (was Q33) · 2026-11-23
+**Question:** Should production live in a Cloudflare account of its own, apart from the account that holds the preview and the gallery?
+**Answer:** "Separate account." Production gets a Cloudflare account of its own, whose token no session and no workflow of this repository ever holds; a person deploys there. To be set up before Epic 12.
+
+### A25 · Epic 12 (was Q22) · 2026-11-23
+**Question:** `dk.nucleate.app` is the preview for now, with demo data. Which address do real members use in the pilot?
+**Answer:** The product owner's own answer: "I want preview to be at demo.nucleate.app, then real members at dk.nucleate.app. nucleate.app will only be available to real users afterwards when I choose." So the preview moves from `dk.nucleate.app` to `demo.nucleate.app`, as a change of its own with a review, and `dk.nucleate.app` is kept for the pilot's real members in production (Epic 12, in the separate account of A24). The connector `nucleate.app (preview)` is added again once the preview has moved.
+
+### A26 · NA-18 (was Q37) · 2026-11-23
+**Question:** The connector lets a member's access be sent to Claude (`claude.ai`) and to an app on the member's own device, such as Claude Code, and to nothing else. Should other assistants be able to connect?
+**Answer:** "Claude and the member's own device." As built (decision S22): the connector sends a member's access to Claude at claude.ai and to an app on the member's own device, and to nothing else.
+
+### A27 · NA-47 (was Q11) · 2026-11-23
+**Question:** A budget above "the chapter's limit" needs a second lead. No story sets that limit, and budgets need a currency. What are they?
+**Answer:** "Chapter settings." The budget limit that needs a second lead and the currency become chapter settings a lead can change, starting with Danish kroner and a limit the product owner names.
+
+### A28 · NA-75 (was Q18) · 2026-11-23
+**Question:** Install on Windows, Mac, Android and iPhone can be proven here only in Chromium. Are the four real devices part of your walk-through?
+**Answer:** "You, in 12.10." The product owner installs the app on Windows, a Mac, Android and an iPhone during the final walk-through, story 12.10, with a short checklist the build prepares.
+
+### A29 · NA-79 (was Q20) · 2026-11-23
+**Question:** The setup guide has two paths. The session can follow the shared-deployment path from nothing. The own-deployment path needs a person with a new Cloudflare account. Who follows it?
+**Answer:** "You, once." The product owner follows the own-deployment path of the setup guide once in Epic 12, with a fresh Cloudflare account.
+
 ## Settled by the orchestrator
 
 Minor questions, settled under A8. Each keeps its full text, because the builders of later stories read it. The product owner reopens any of them by saying so.
+
+### Q47 · NA-19 · 2026-11-22
+**Question:** Story 2.1 speaks of an email that "has an invitation", and invitations arrive with story 2.3. Whose email has one until then?
+**Why it matters:** It decides who gets a link today, which is the demo people, and what story 2.3 has to change.
+**Options:** A an email the directory knows as a person's / B nobody until story 2.3, so that no link could be opened or tested.
+**Meanwhile:** A. It is one lookup in `apps/worker/src/auth/sign-in.ts`. Story 2.3 did not add "or has an open invitation" there, to keep its size: somebody whose invitation is unopened and who asks for a sign-in link is sent nothing, though the screen's sentence says a link is on its way if the email has an invitation. Meanwhile a lead sends the invitation again from the invitations page. What it would take, about 50 lines with its test: for an email the directory does not know, send each unexpired invitation again, with a new link and the end it had.
+**Settled:** A, by the orchestrator under A8: an email the directory knows as a person's gets a sign-in link. Somebody whose invitation is unopened and who asks for a link is sent nothing; a lead sends the invitation again. Sending the open invitation again in that case (about 50 lines) is carried to the next story that touches sign-in.
+
+### Q48 · NA-19 · 2026-11-22
+**Question:** No provider sends email yet, and nothing limits asking for links. Where does signing in by link answer until both exist, and where are the email's words?
+**Why it matters:** A provider needs an account and a key, which a session does not have. Without a limit anybody could have links sent to an invited address without end.
+**Options:** A the two routes answer where an email is a row of an outbox that a test reads (the address and the link, no words); production is named with the provider, the limiter and the email's words, in Epic 12 / B build a limiter and the words now, for a provider that is not there.
+**Meanwhile:** A, in the local app only since the first review (question Q49): an outbox row is a link that works, so no other environment has one, and on the preview the sign-in screen says that sign-in links are not switched on. Before real email is sent, three things besides the provider, the limiter and the words: a link is opened by a press, or is tied to the browser that asked for it, because today the page sends the token as it loads (an invitation's page, `/invitation`, does the same since story 2.3), which a mail scanner that runs scripts would use up, and which lets somebody sign another person in as themselves with their own link; the link's origin comes from configuration, not from the request that asked, and says https; and where links answer is said in two places that must change together, `servedIn` in `apps/worker/src/auth/sign-in.ts` and `__SIGN_IN_LINKS__` in `apps/web/vite.config.ts`.
+**Settled:** A, by the orchestrator under A8: sign-in links answer where an email is a row of an outbox (the local app, and the preview's demo inbox of A20); production is named with the email provider, the limiter and the email's words in Epic 12, with the three things the meanwhile lists.
+
+### Q50 · NA-20 · 2026-11-22
+**Question:** "The person who ran the command cannot open the chapter's content afterwards." In the local app, the only place the command works, the invitation is a row of the outbox, and whoever is at the keyboard holds the seed token that reads it. How far must the criterion hold there?
+**Why it matters:** The outbox stands in for the lead's mailbox, so on a developer's machine the person who ran the command can read the invitation and open the chapter as the lead. Only a real email, sent to the lead and to nobody else, proves that the operator never sees the link.
+**Options:** A accept it for the local app: the tests prove that the operator's token is refused by every route of the chapter, that the command prints no link and no token, that the operator is no member, and that the demo routes read no chapter but Alpha and Beta; the rest is proven when email is really sent (Epic 12) / B keep an invitation out of the outbox, so that no test and no person can open one before Epic 12 / C a second outbox for invitations behind a token the operator does not hold, which on one machine is the same person's.
+**Meanwhile:** A. It is how sign-in links already work (Q49), and B would leave criteria 1 and 2 with nothing to show.
+**Settled:** A, by the orchestrator under A8: accepted for the local app; the rest is proven when email is really sent (Epic 12).
+
+### Q51 · NA-20 · 2026-11-22
+**Question:** The architecture planned a table `operators`, users who may create chapters, and allowed no new route that touches a chapter's store without a membership check unless it was a question first. Story 2.2 needs such a route. Is a token of the machine the right way to be the operator?
+**Why it matters:** It decides what the person who runs the app holds. A user who is an operator would sign in by email and act from a page; a token is held by a command, belongs to no person, and is not in anybody's browser.
+**Options:** A the operator is whoever holds the operator's token, a secret of the machine: one route, which takes the token from a command and from no page, starts a chapter that did not exist, and reads none / B operators are users of the directory who sign in, with a screen to start a chapter.
+**Meanwhile:** A, because the story says "with one command". The route is `POST /api/operator/chapters`, in the local app only; `docs/ARCHITECTURE.md`, section 4, says what it runs as and what it can reach. The story brought a second route that writes to a store before there is a member to check: `POST /api/sign-in`, when it opens an invitation, which makes the invited person a member. The same section says what bounds it: the chapter is the invitation's own, never the request's. B would be a table, a check and a screen on top, and the route's own rules would stay.
+**Settled:** A, by the orchestrator under A8: the operator is whoever holds the operator's token, a secret of the machine, as built; operators who sign in with a screen can come later if wanted.
+
+### Q55 · NA-22, the consent screen for somebody with no name yet · 2026-11-22
+**Question:** Somebody who has joined a chapter by invitation and not yet said their name is named by their email address on the consent screen, where an app such as Claude asks for access. The screen promises both answers in the window down to 320 by 568 for the longest name a profile takes, 60 letters, but an address has no such limit: from about 75 letters, "Don't allow" lies below the window on the smallest phone and has to be scrolled to. Should the consent screen also wait for the name step?
+**Why it matters:** The consent screen is where a member decides what an app may see. Both answers in view is the rule that keeps "Don't allow" as easy as "Allow access". An address that long is rare, and a member with no name yet who connects an app before opening their chapter is rarer.
+**Options:** A the name step comes before the consent screen too, as it does before every chapter screen, so the screen always names a person by a name of at most 60 letters / B accept it in `docs/DESIGN.md`: for an address longer than about 75 letters, the second answer may need a scroll on the smallest window.
+**Meanwhile:** B, by the orchestrator, because it is rare and nothing is hidden: the address breaks inside the card, nothing scrolls sideways, and "Don't allow" is reached by a short scroll. A is about 30 lines and a test, and belongs with the next change to the consent screen.
+**Settled:** B, by the orchestrator under A8: accepted in `docs/DESIGN.md` for an address longer than about 75 letters; the name step before the consent screen goes with the next change to that screen.
 
 ### Q1 · NA-13, NA-17, NA-25, NA-39, NA-42, NA-60, NA-67, NA-76, NA-78 · 2026-11-19
 **Question:** These stories cannot be built in 600 changed lines. Do you want to split them, or shall each be built as one ticket in ordered commits?
