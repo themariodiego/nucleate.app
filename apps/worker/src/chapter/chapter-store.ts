@@ -347,7 +347,9 @@ export class ChapterStore extends DurableObject<Env> {
    * leads who demote each other at the same moment the second finds that they no longer may. A
    * change that would leave the chapter without an active lead is refused, and a member who was
    * removed, or never was, is `gone`. Removing keeps the row and the name, and forgets the rest of
-   * the profile and the photo. Answers whose membership changed, for the directory's part.
+   * the profile and the photo. Removing somebody removed already changes nothing and answers as the
+   * first time did, so that the directory's part, which may have failed then, can be done again.
+   * Answers whose membership changed, for the directory's part.
    */
   changeMember(
     actor: string,
@@ -357,10 +359,12 @@ export class ChapterStore extends DurableObject<Env> {
   ): { userId: string; person: Person } | { refused: 'gone' | 'lastLead' } | undefined {
     return this.#db.transaction((tx) => {
       if (!this.#may(tx, actor, 'manage-members')) return undefined;
-      const everybody = tx.select().from(members).where(ne(members.status, 'removed')).all();
+      const everybody = tx.select().from(members).all();
       // Somebody who has not said their name is shown to nobody, and changed by nobody either.
       const member = everybody.find(({ id, name }) => id === memberId && name !== '');
-      if (!member) return { refused: 'gone' };
+      const again =
+        member?.status === 'removed' && 'status' in change && change.status === 'removed';
+      if (!member || (member.status === 'removed' && !again)) return { refused: 'gone' };
       if (leavesNoLead(everybody, member, change)) return { refused: 'lastLead' };
       tx.update(members).set(changed(change, now)).where(eq(members.id, memberId)).run();
       if ('status' in change && change.status === 'removed') {
