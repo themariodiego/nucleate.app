@@ -28,17 +28,22 @@ export function PersonRow({
   children?: ReactNode;
 }) {
   const { chapter } = useMe();
-  const shape = beside ? 'flex items-center gap-12' : 'grid grid-cols-1 gap-8';
+  // Beside the name, a quiet button's own padding is the gap, and it reaches through the card's
+  // padding on a phone (20, `-mr-card`) to the card's edge, its word 4 pixels inside the row, and
+  // 16 into it from 480 pixels, where the card's padding is 32; the photo stands
+  // 8 from the name. At 320 that keeps a two-word name of about 114 pixels on one line.
+  const shape = beside ? 'flex items-center' : 'grid grid-cols-1 gap-8';
+  const actions = beside ? '-mr-16 shrink-0 max-sm:-mr-card' : 'flex flex-wrap gap-8';
   return (
     <li className={`${shape} py-12 first:pt-0 last:pb-0`}>
-      <div className="flex min-w-0 flex-1 items-center gap-12">
+      <div className={`flex min-w-0 flex-1 items-center ${beside ? 'gap-8' : 'gap-12'}`}>
         <Avatar size="small" name={person.name} src={photoAt(chapter.slug, person.photo)} alt="" />
         <div className="grid min-w-0 grid-cols-1">
           <span className="wrap-anywhere">{person.name}</span>
           {note && <span className="text-body-sm text-ink-soft">{note}</span>}
         </div>
       </div>
-      {children && <div className="flex shrink-0 flex-wrap gap-8">{children}</div>}
+      {children && <div className={actions}>{children}</div>}
     </li>
   );
 }

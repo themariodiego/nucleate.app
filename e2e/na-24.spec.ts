@@ -787,3 +787,37 @@ test('After Ask to join, a later change to where she stands leaves the keyboard 
   await expect(standing).toHaveText('You are on this team.');
   await expect(home).toBeFocused();
 });
+
+test('At 320 a lead’s rows keep a two-word name on one line beside Remove', async ({ page }) => {
+  const gamma = await gammaWith(page, { nora: 'member', carl: 'member' });
+  const outreach = await gamma.team(
+    'Outreach',
+    'Brings new members to the chapter’s events.',
+    ['nora', 'carl'],
+    'nora',
+  );
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(`/${gamma.slug}/teams/${outreach}`);
+  await expect(members(page).getByRole('listitem')).toHaveCount(2);
+  const lines = await members(page)
+    .getByRole('listitem')
+    .locator('span:not([aria-hidden]):not(:has(*))')
+    .evaluateAll((words) =>
+      words
+        .filter((one) => !one.closest('button'))
+        .map((one) => {
+          const height = one.getBoundingClientRect().height;
+          return [
+            one.textContent,
+            Math.round(height / parseFloat(getComputedStyle(one).lineHeight)),
+          ];
+        }),
+    );
+  // A name of about 114 pixels or less keeps one line; the note under the team coordinator's
+  // name may take a second.
+  expect(lines.filter(([words]) => words !== 'Team coordinator')).toEqual([
+    ['Nora Example', 1],
+    ['Carl Example', 1],
+  ]);
+  expect(await misfits(page)).toEqual([]);
+});
