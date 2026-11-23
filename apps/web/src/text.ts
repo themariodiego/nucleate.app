@@ -289,7 +289,8 @@ export const text = {
   // Somebody signed in whom no chapter has as a member now: removed, paused, or never joined.
   noChapter: {
     title: 'You are not in a chapter',
-    says: 'No chapter has you as a member now. A lead of your chapter can invite you again.',
+    // True of somebody removed, whom a lead invites again, and of somebody paused, whom a lead resumes.
+    says: 'No chapter has you as a member now. A lead of your chapter can let you in again.',
   },
   // A chapter's people, for its members, and what a lead changes of one of them.
   people: {

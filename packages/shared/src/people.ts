@@ -3,8 +3,9 @@ import { memberStatuses, personSchema, type Person } from './profile';
 import { z } from './zod';
 
 /**
- * A chapter's people as its members see them, by name: everybody who has joined and said their
- * name, paused or not. Somebody who was removed is not among them.
+ * A chapter's people as its members see them, by name: everybody who has joined, said their name
+ * and can open the chapter, and, for a lead, who is paused as well (answer A22). Somebody who was
+ * removed is not among them.
  */
 export const peopleSchema = z.object({ people: z.array(personSchema) });
 export type People = z.infer<typeof peopleSchema>;

@@ -405,6 +405,14 @@ test('AC4: a removed member can no longer open the chapter, and her name stays',
     await expect(
       closeUp(page.getByRole('heading', { name: 'You are not in a chapter' })),
     ).toBeVisible();
+    // True of somebody removed and of somebody paused, whom a lead resumes.
+    await expect(
+      closeUp(
+        page.getByText(
+          'No chapter has you as a member now. A lead of your chapter can let you in again.',
+        ),
+      ),
+    ).toBeVisible();
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
     await expectNoAccessibilityViolations(page);
   });
