@@ -47,7 +47,7 @@ async function chapterWithItsLead(page: Page, name = 'Gamma') {
   });
   expect(named.status()).toBe(200);
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Invite people' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
   return { name, slug, lead, person: (first: string) => `${first}.${mark}@nucleate.test` };
 }
 type Chapter = Awaited<ReturnType<typeof chapterWithItsLead>>;
@@ -96,7 +96,9 @@ test('AC1: I invite one person or paste a list of emails, and choose a role for 
   const send = page.getByRole('button', { name: 'Send invitations' });
 
   await test.step('A lead of Gamma opens Invitations from her home', async () => {
-    await page.getByRole('button', { name: 'Invite people' }).click();
+    // Behind More since story 2.7, where the rail's photo or the bar's More opens it.
+    await page.getByRole('button', { name: 'More' }).click();
+    await page.getByRole('link', { name: 'Invitations', exact: true }).click();
     await expect(page).toHaveURL(`/${gamma.slug}/invitations`);
     await expect(
       closeUp(page.getByRole('heading', { level: 1, name: 'Invitations' })),
@@ -267,13 +269,17 @@ test('AC4: a member or coordinator cannot open the invitations page', async ({ p
     ['alpha.member1', 'Alma, a member of Alpha'],
     ['alpha.coordinator', 'Aksel, a coordinator'],
   ] as const) {
-    await test.step(`${who}: no way to it on the home screen`, async () => {
+    await test.step(`${who}: no way to it behind More`, async () => {
       await as(person);
       await page.goto('/alpha/home');
-      // Your profile and Sign out, and no more: a lead's card has "Invite people" above them.
-      await expect(closeUp(page.getByText(/^You are signed in as A/))).toBeVisible();
-      await expect(closeUp(page.getByRole('button', { name: 'Sign out' }))).toBeVisible();
+      await page.getByRole('button', { name: 'More' }).click();
+      // Your profile and Sign out, and no more: a lead has Invitations between them (story 2.7).
+      const sheet = page.getByRole('dialog', { name: 'More' });
+      await expect(closeUp(sheet.getByRole('link', { name: 'Your profile' }))).toBeVisible();
+      await expect(closeUp(sheet.getByRole('button', { name: 'Sign out' }))).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Invitations' })).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Invite people' })).toHaveCount(0);
+      await page.keyboard.press('Escape');
     });
     await test.step('At its address the page says that it is for leads', async () => {
       await page.goto('/alpha/invitations');

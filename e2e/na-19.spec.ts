@@ -104,6 +104,8 @@ test('AC3: a link works once and for 15 minutes; an old link says so and offers 
       return link;
     });
   await test.step('She signs out and opens the same link again: it no longer works', async () => {
+    // Sign out is behind More since story 2.7.
+    await page.getByRole('button', { name: 'More' }).click();
     await page.getByRole('button', { name: 'Sign out' }).click();
     await expect(sendButton(page)).toBeVisible();
     await page.goto(link);
@@ -155,6 +157,8 @@ test('AC4: I stay signed in when I close and reopen the app, and I can sign out'
     ).toBeVisible();
   });
   await test.step('He presses Sign out: the sign-in screen is back', async () => {
+    // Sign out is behind More since story 2.7.
+    await page.getByRole('button', { name: 'More' }).click();
     await page.getByRole('button', { name: 'Sign out' }).click();
     await expect(closeUp(sendButton(page))).toBeVisible();
     await page.goto('/beta/home');
