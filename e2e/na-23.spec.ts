@@ -205,26 +205,44 @@ test('AC2: as a lead I change a role, pause and remove, and each time I am asked
     await expect(sheet(page).getByRole('button', { name: 'Remove from Gamma' })).toBeVisible();
   });
 
-  await test.step('A new role asks first, and Escape changes nothing', async () => {
+  // Each question has a step of its own, and rests on film while it is asked: the film runs about a
+  // second behind the page, and a question answered in the same step would never reach it.
+  const question = (asked: string) => sheet(page).getByRole('heading', { name: asked });
+
+  await test.step('A new role asks first: “Make Åse Example a coordinator?”', async () => {
     await sheet(page).getByRole('button', { name: 'Make coordinator' }).click();
-    await expect(closeUp(sheet(page))).toContainText('Make Åse Example a coordinator?');
+    await expect(closeUp(question('Make Åse Example a coordinator?'))).toBeVisible();
+    await expect(
+      closeUp(sheet(page).getByRole('button', { name: 'Make coordinator' })),
+    ).toBeVisible();
+  });
+
+  await test.step('Escape changes nothing: Åse is still a member', async () => {
     await page.keyboard.press('Escape');
     await expect(sheet(page)).toBeHidden();
     await expect(closeUp(rowOf(page, 'Åse'))).toContainText('Member');
   });
 
-  await test.step('Asked again and confirmed: Åse is a coordinator', async () => {
+  await test.step('Asked again, the same question', async () => {
     await change(page, 'Åse Example');
     await sheet(page).getByRole('button', { name: 'Make coordinator' }).click();
+    await expect(closeUp(question('Make Åse Example a coordinator?'))).toBeVisible();
+  });
+
+  await test.step('Confirmed: Åse is a coordinator', async () => {
     await sheet(page).getByRole('button', { name: 'Make coordinator' }).click();
     await expect(sheet(page)).toBeHidden();
     await expect(closeUp(rowOf(page, 'Åse'))).toContainText('Coordinator');
   });
 
-  await test.step('Pause Søren: asked, confirmed, and his row says Paused', async () => {
+  await test.step('Pause Søren: asked first, with what it means', async () => {
     await change(page, 'Søren Sample');
     await sheet(page).getByRole('button', { name: 'Pause membership' }).click();
-    await expect(closeUp(sheet(page))).toContainText('Pause Søren Sample?');
+    await expect(closeUp(question('Pause Søren Sample?'))).toBeVisible();
+    await expect(closeUp(sheet(page).getByText(/until a lead resumes them/))).toBeVisible();
+  });
+
+  await test.step('Confirmed: his row says Paused', async () => {
     await sheet(page).getByRole('button', { name: 'Pause', exact: true }).click();
     await expect(closeUp(rowOf(page, 'Søren'))).toContainText('Coordinator · Paused');
   });
