@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode, type Ref } from 'react';
 import { Notice } from '../home-screen';
 import { words } from './words';
 
@@ -6,9 +6,18 @@ import { words } from './words';
  * A link on a line of its own. A link in a line of text is underlined; under the pointer the
  * underline goes, and a press turns it the colour of secondary text (docs/DESIGN.md, section 4).
  */
-export function LineLink({ href, children }: { href: string; children: ReactNode }) {
+export function LineLink({
+  href,
+  children,
+  ref,
+}: {
+  href: string;
+  children: ReactNode;
+  ref?: Ref<HTMLAnchorElement>;
+}) {
   return (
     <a
+      ref={ref}
       href={href}
       className="inline-flex h-control-dense items-center justify-self-start text-body-sm text-ink underline ease-brand hover:no-underline active:text-ink-soft motion-safe:transition-colors motion-safe:duration-fast"
     >
@@ -56,5 +65,26 @@ export function ClosedToVisitors() {
     >
       <p className="text-body-sm text-ink-soft">{words.closed.says}</p>
     </Notice>
+  );
+}
+
+/**
+ * The same on a screen that stays, the invitations page: a lead whose browser has not typed the
+ * code invited somebody or sent an invitation again, and the preview made no link. Said in the
+ * page's first card as an alert, each time anew (`times`), with the keyboard on the way to the
+ * code, which brings the sentence into view wherever the press was. What was typed stays.
+ */
+export function ClosedHere({ times }: { times: number }) {
+  const toTheCode = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    toTheCode.current?.focus();
+  }, [times]);
+  return (
+    <div role="alert" className="grid grid-cols-1">
+      <p className="text-body-sm text-red-ink">{words.closed.invitation}</p>
+      <LineLink ref={toTheCode} href="/demo">
+        {words.closed.toTheCode}
+      </LineLink>
+    </div>
   );
 }

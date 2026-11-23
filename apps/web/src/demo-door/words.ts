@@ -52,10 +52,13 @@ export const words = {
         'This is a preview: no email is sent. An invitation to an address that ends in @nucleate.test is listed in the demo inbox.',
     },
   },
-  // On the sign-in screen, where a link was asked for by a browser that has not typed the code.
+  // Where a link was asked for by a browser that has not typed the code. On the sign-in screen:
   closed: {
     title: 'This preview is closed to visitors',
     says: 'A sign-in link is made here only for a device that has entered the preview’s code. Enter it once, then ask again.',
+    // On the invitations page, for a lead in such a browser who invited or sent again.
+    invitation:
+      'An invitation is sent from here only by a device that has entered the preview’s code. Enter it once, then send again.',
     toTheCode: 'Enter the code',
   },
   // Why a press did not sign anyone in, and what to do: each in words that fit it. They are said

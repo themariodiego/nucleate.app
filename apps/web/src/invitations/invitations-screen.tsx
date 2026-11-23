@@ -1,7 +1,7 @@
 import { can, type Me, type PendingInvitations } from '@nucleate/shared';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { api, refusalOf, useAnswer } from '../api';
-import { NoEmailHere } from '../demo-door/demo-link';
+import { ClosedHere, NoEmailHere } from '../demo-door/demo-link';
 import { Bar, Notice } from '../home-screen';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { NotForYourRole } from '../shell/places';
@@ -90,6 +90,14 @@ function Invitations({ chapter }: { chapter: Me['chapter'] }) {
   const showToast = useToast();
   const [headingId, heading] = [useId(), useRef<HTMLHeadingElement>(null)];
   const list = changed ?? (loaded.state === 'ready' ? loaded.data : undefined);
+  // How often the preview has refused to make a link, because this browser has not typed its demo
+  // door's code: the first card says so, each time anew. Never in a production build.
+  const [closed, setClosed] = useState(0);
+  const closedToThisBrowser = (error: unknown) => {
+    if (!__LOCAL_OR_PREVIEW__ || refusalOf(error) !== 'signed-out') return false;
+    setClosed((times) => times + 1);
+    return true;
+  };
 
   const reload = () => {
     void api.invitations(chapter.slug).then(setChanged, () => undefined);
@@ -106,6 +114,7 @@ function Invitations({ chapter }: { chapter: Me['chapter'] }) {
     [make, undo]: ((now: Pending) => Pending)[],
     answer: Promise<void>,
     done: string,
+    saysWhy: (error: unknown) => boolean = () => false,
   ) => {
     const onTheList = (step?: (now: Pending) => Pending) => {
       setChanged((now) => step?.(now ?? list ?? []) ?? now);
@@ -120,6 +129,7 @@ function Invitations({ chapter }: { chapter: Me['chapter'] }) {
         (error: unknown) => {
           onTheList(undo);
           asked.current.refused = true;
+          if (saysWhy(error)) return;
           showToast({ message: refusalOf(error) === 'not-found' ? words.gone : words.notChanged });
         },
       )
@@ -133,8 +143,11 @@ function Invitations({ chapter }: { chapter: Me['chapter'] }) {
   const sendAgain = ({ id, daysLeft }: Pending[number]) => {
     const withDays = (days: number) => (now: Pending) =>
       now.map((invited) => (invited.id === id ? { ...invited, daysLeft: days } : invited));
-    const again = api.resendInvitation(chapter.slug, id);
-    change([withDays(14), withDays(daysLeft)], again, words.sentAgain);
+    // Sent, so the door is open by now: what said it was shut goes.
+    const again = api.resendInvitation(chapter.slug, id).then(() => {
+      setClosed(0);
+    });
+    change([withDays(14), withDays(daysLeft)], again, words.sentAgain, closedToThisBrowser);
   };
   const cancel = (row: Pending[number], pressed: HTMLElement) => {
     // The button that was pressed goes with its row. The keyboard goes to the row that takes its
@@ -160,7 +173,16 @@ function Invitations({ chapter }: { chapter: Me['chapter'] }) {
       <TitleCard says={words.whatFor(chapter.name)}>
         {/* Where no email is sent, the demo inbox has it. Not in a production build. */}
         {__LOCAL_OR_PREVIEW__ && <NoEmailHere of="invitation" />}
-        <InviteForm chapter={chapter.slug} onInvited={setChanged} onUnsure={reload} />
+        {__LOCAL_OR_PREVIEW__ && closed > 0 && <ClosedHere times={closed} />}
+        <InviteForm
+          chapter={chapter.slug}
+          onInvited={(pending) => {
+            setChanged(pending);
+            setClosed(0);
+          }}
+          onUnsure={reload}
+          saysWhy={closedToThisBrowser}
+        />
       </TitleCard>
       <section aria-labelledby={headingId} aria-busy={loaded.state === 'loading' || undefined}>
         <Card className="grid grid-cols-1 gap-16">

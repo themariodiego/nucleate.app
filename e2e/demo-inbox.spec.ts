@@ -24,6 +24,14 @@ async function aDoorWithACode(page: Page) {
   await page.route('**/api/sign-in/links', (route) =>
     typed ? route.fallback() : route.fulfill({ status: 401 }),
   );
+  // Of a chapter's invitations, the two routes that make a link: inviting and sending again.
+  for (const makesALink of ['', '/*/resend'].map((rest) => `**/api/c/*/invitations${rest}`)) {
+    await page.route(makesALink, (route) =>
+      typed || route.request().method() !== 'POST'
+        ? route.fallback()
+        : route.fulfill({ status: 401 }),
+    );
+  }
   await page.route('**/api/demo/code', (route) => {
     typed = true;
     return route.fulfill({ status: 204 });
@@ -187,6 +195,57 @@ test('Where the door has a code, a lead invites a demo address, finds the invita
     await expect(
       closeUp(page.getByText(`You are signed in as ${carl}, a member of Gamma.`)),
     ).toBeVisible();
+  });
+});
+
+test('A lead on a device that has not typed the code: inviting and sending again say that the preview is closed, lead to the code, and keep what was typed', async ({
+  page,
+}) => {
+  const gamma = await chapterWithItsLead(page);
+  const [nora, carl] = [gamma.person('nora'), gamma.person('carl')];
+  // Nora is invited already, asked for beside the page: on this machine the door has no code.
+  const invited = await page.request.post(`/api/c/${gamma.slug}/invitations`, {
+    headers: { Origin: test.info().project.use.baseURL ?? '' },
+    data: { people: [{ email: nora, role: 'member' }] },
+  });
+  expect(invited.status()).toBe(201);
+  await aDoorWithACode(page);
+  const closed = page
+    .getByRole('alert')
+    .filter({ hasText: /^An invitation is sent from here only by a device that has entered/ });
+  const toTheCode = page.getByRole('link', { name: 'Enter the code' });
+  const pending = page.getByRole('region', { name: 'Pending invitations' });
+
+  await test.step('She adds Carl and sends: nothing is sent, and the page says why', async () => {
+    await page.goto(`/${gamma.slug}/invitations`);
+    await page.getByLabel('Email addresses').fill(carl);
+    await page.getByLabel('Email addresses').press('Enter');
+    await page.getByRole('button', { name: 'Send invitations' }).click();
+    await expect(closeUp(closed)).toBeVisible();
+    // The keyboard is on the way to the code, which brings the sentence into view with it.
+    await expect(toTheCode).toBeFocused();
+    await expect(closed).toBeInViewport();
+    // The server answered, and refused: nothing says that no answer came.
+    await expect(page.getByText('No answer. Check the list below.')).toHaveCount(0);
+    await expect(pending.getByRole('listitem')).toHaveCount(1);
+    await expectNoAccessibilityViolations(page);
+  });
+  await test.step('What she typed is kept: Carl’s row, with its role, waits for the code', async () => {
+    const rows = page.getByRole('list', { name: 'People to invite' }).getByRole('listitem');
+    await expect(closeUp(rows)).toContainText(carl);
+  });
+  await test.step('Send again for Nora: the same words, and her invitation stays as it was', async () => {
+    await pending.getByRole('button', { name: `Send again to ${nora}` }).click();
+    // Said anew: the keyboard has left the button for the way to the code again.
+    await expect(toTheCode).toBeFocused();
+    await expect(closeUp(closed)).toBeVisible();
+    await expect(page.getByText('That did not work. Try again.')).toHaveCount(0);
+    await expect(pending.getByRole('listitem')).toContainText('14 days left');
+  });
+  await test.step('The way leads to the demo page, where the code is typed', async () => {
+    await toTheCode.click();
+    await expect(page).toHaveURL('/demo');
+    await expect(closeUp(page.getByRole('textbox', { name: 'Code' }))).toBeVisible();
   });
 });
 
