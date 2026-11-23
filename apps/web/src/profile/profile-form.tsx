@@ -10,6 +10,7 @@ import {
   type OwnProfile,
 } from '@nucleate/shared';
 import {
+  useContext,
   useEffect,
   useId,
   useMemo,
@@ -19,6 +20,7 @@ import {
   type SubmitEvent,
 } from 'react';
 import { api, photoAt, wasAnswered } from '../api';
+import { KeepMe } from '../shell/chapter';
 import { text } from '../text';
 import { Avatar } from '../ui/avatar';
 import { Button } from '../ui/button';
@@ -54,11 +56,16 @@ function PhotoField({
   const note = useId();
   const showToast = useToast();
 
-  const change = (next: string | undefined, send: () => Promise<unknown>) => {
+  // What the server keeps is told to the chapter's shell, which shows it in the rail and the sheet.
+  const keep = useContext(KeepMe);
+  const change = (next: string | undefined, send: () => Promise<string | null>) => {
     const before = shown;
     setShown(next);
     setBusy(true);
     send()
+      .then((photo) => {
+        keep({ photo });
+      })
       .catch(async (error: unknown) => {
         if (wasAnswered(error)) {
           setShown(before);
@@ -67,6 +74,7 @@ function PhotoField({
         }
         const kept = await api.me(chapter.slug).catch(() => undefined);
         setShown(kept ? photoAt(chapter.slug, kept.member.photo) : before);
+        if (kept) keep({ photo: kept.member.photo });
         showToast({ message: kept ? words.photoAsKept : words.photoUnknown });
       })
       .finally(() => {
@@ -110,7 +118,7 @@ function PhotoField({
               onClick={() => {
                 // The button goes as it is pressed: the keyboard goes to the one that adds a photo.
                 photoButton.current?.focus();
-                change(undefined, () => api.removePhoto(chapter.slug));
+                change(undefined, () => api.removePhoto(chapter.slug).then(() => null));
               }}
             >
               {words.removePhoto}

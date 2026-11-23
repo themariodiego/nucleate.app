@@ -1,9 +1,9 @@
 import type { Me, OwnProfile } from '@nucleate/shared';
 import { useNavigate } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
 import { api, photoAt, useAnswer } from '../api';
 import { Bar, CouldNotLoadNotice, NothingHere, Notice, SignOut } from '../home-screen';
-import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
+import { KeepMe, useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
 import { Avatar } from '../ui/avatar';
 import { Button } from '../ui/button';
@@ -71,6 +71,7 @@ export function FirstSignIn({
 /** `/<chapter>/profile`: a member's own profile in that chapter, to change whenever they like. */
 export function ProfileScreen() {
   const { chapter, member } = useMe();
+  const keep = useContext(KeepMe);
   const navigate = useNavigate();
   const asOthersSee = () => {
     void navigate({
@@ -82,7 +83,7 @@ export function ProfileScreen() {
     <FormCard
       title={words.title}
       form={
-        <ProfileForm chapter={chapter} member={member} onSaved={() => undefined}>
+        <ProfileForm chapter={chapter} member={member} onSaved={keep}>
           <Button variant="secondary" onClick={asOthersSee}>
             {words.asOthersSee}
           </Button>

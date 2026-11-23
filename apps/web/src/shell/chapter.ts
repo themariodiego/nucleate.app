@@ -1,4 +1,4 @@
-import type { Me } from '@nucleate/shared';
+import type { Me, OwnProfile } from '@nucleate/shared';
 import { createContext, useCallback, useContext } from 'react';
 
 /**
@@ -13,6 +13,13 @@ export function useMe(): Me {
   if (!me) throw new Error('A screen of a chapter is drawn outside its shell.');
   return me;
 }
+
+/**
+ * Takes what the member saved into the shell's one copy of them, so that every screen of the
+ * chapter shows it from then on, without asking the chapter again: a whole profile from a save, a
+ * photo from its own answer.
+ */
+export const KeepMe = createContext<(saved: Partial<OwnProfile>) => void>(() => undefined);
 
 /**
  * Whether the screen that is drawn now takes the keyboard on its title: the name step stood in its

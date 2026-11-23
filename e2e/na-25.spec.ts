@@ -312,21 +312,27 @@ const { SEED_TOKEN, OPERATOR_TOKEN } = readSettings();
 const longChapter = 'The Biochemistry and Life Sciences Society of Copenhagen Uni';
 const longName = 'Maximiliane Alexandra Konstantinopoulou-Wolfeschlegelsteiner';
 
-test('The name step stands alone, and the longest names fit the sheet at 320, 390 and 1440', async ({
-  page,
-}) => {
+/** Starts a chapter and opens its lead's invitation: she stands at its name step. */
+async function ownChapter(page: Page, name = 'Gamma') {
   const mark = randomBytes(3).toString('hex');
   const [slug, lead] = [`gamma-${mark}`, `lead.${mark}@nucleate.test`];
   const started = await page.request.post('/api/operator/chapters', {
     headers: { Authorization: `Bearer ${OPERATOR_TOKEN}` },
-    data: { name: longChapter, slug, lead },
+    data: { name, slug, lead },
   });
   expect(started.status()).toBe(201);
   const outbox = await page.request.get(`/api/demo/outbox?to=${lead}`, {
     headers: { Authorization: `Bearer ${SEED_TOKEN}` },
   });
   await page.goto(outboxSchema.parse(await outbox.json())[0]?.link ?? '');
-  await expect(title(page, `Welcome to ${longChapter}`)).toBeVisible();
+  await expect(title(page, `Welcome to ${name}`)).toBeVisible();
+  return slug;
+}
+
+test('The name step stands alone, and the longest names fit the sheet at 320, 390 and 1440', async ({
+  page,
+}) => {
+  await ownChapter(page, longChapter);
   // Nothing around the step leads past it.
   await expect(page.getByRole('navigation')).toHaveCount(0);
   await expect(more(page)).toHaveCount(0);
@@ -347,4 +353,49 @@ test('The name step stands alone, and the longest names fit the sheet at 320, 39
     expect(await misfits(page), `the sheet at ${width}`).toEqual([]);
     await page.keyboard.press('Escape');
   }
+});
+
+// From the first review: moving between places loads nothing anew, so what a member saves is what
+// every screen of the shell shows from then on, without the chapter being asked again.
+test('What she saves is what she finds: her profile, Home, the sheet and the rail', async ({
+  page,
+}) => {
+  await ownChapter(page);
+  await page.getByLabel('Name', { exact: true }).fill('Gudrun Example');
+  await page.keyboard.press('Enter');
+  await expect(title(page, 'Home')).toBeFocused();
+  const asked: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().endsWith('/me')) asked.push(request.method());
+  });
+
+  await page.getByRole('button', { name: 'Fill in your profile' }).click();
+  await page.getByLabel('Name', { exact: true }).fill('Gudrun Sample');
+  await page.getByLabel('Skills you have', { exact: true }).fill('Writing');
+  await page.getByLabel('Add a photo').setInputFiles({
+    name: 'grey.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNoAAAAggCBd81ytgAAAABJRU5ErkJggg==',
+      'base64',
+    ),
+  });
+  await expect(page.getByRole('button', { name: 'Remove photo' })).toBeVisible();
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByText('Profile saved.')).toBeVisible();
+
+  await rail(page).getByRole('link', { name: 'Rank' }).click();
+  await rail(page).getByRole('link', { name: 'Home' }).click();
+  await expect(
+    page.getByText('You are signed in as Gudrun Sample, a lead of Gamma.'),
+  ).toBeVisible();
+  // Her photo at the rail's foot, on More.
+  await expect(more(page).locator('img')).toHaveCount(1);
+  await more(page).click();
+  await expect(sheet(page).getByText('Gudrun Sample')).toBeVisible();
+  await sheet(page).getByRole('link', { name: 'Your profile', exact: true }).click();
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Gudrun Sample');
+  await expect(page.getByLabel('Skills you have', { exact: true })).toHaveValue('Writing');
+  // Only the saves were sent: the chapter was not asked who she is again.
+  expect(asked.filter((method) => method === 'GET')).toEqual([]);
 });

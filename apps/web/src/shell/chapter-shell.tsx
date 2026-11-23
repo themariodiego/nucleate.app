@@ -1,13 +1,13 @@
 import type { OwnProfile } from '@nucleate/shared';
 import { Outlet, useLocation } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { api, useAnswer } from '../api';
 import { CouldNotLoadNotice, NothingHere } from '../home-screen';
 import { FirstSignIn, nobodyHere } from '../profile/profile-screens';
 import { text } from '../text';
 import { Card } from '../ui/card';
 import { Logo } from '../ui/logo';
-import { MeInChapter, TitleTakesKeyboard } from './chapter';
+import { KeepMe, MeInChapter, TitleTakesKeyboard } from './chapter';
 import { Bar, MoreSheet, Rail } from './navigation';
 import { PlaceCard } from './places';
 
@@ -41,7 +41,12 @@ const waiting = (
 export function ChapterShell({ chapter }: { chapter: string }) {
   const me = useAnswer(() => api.me(chapter));
   const pathname = useLocation({ select: (location) => location.pathname });
-  const [saved, setSaved] = useState<{ profile: OwnProfile; at: string }>();
+  // What the member saved since the chapter answered, and where the name step was saved.
+  const [kept, setKept] = useState<Partial<OwnProfile>>({});
+  const [namedAt, setNamedAt] = useState<string>();
+  const keep = useCallback((saved: Partial<OwnProfile>) => {
+    setKept((before) => ({ ...before, ...saved }));
+  }, []);
   const signedOut = me.state === 'refused' && me.refusal === 'signed-out';
   useEffect(() => {
     if (signedOut) location.replace('/');
@@ -51,12 +56,17 @@ export function ChapterShell({ chapter }: { chapter: string }) {
     // One card for every way of not being there, as a member's page has its own (story 2.4).
     return /^\/[^/]+\/people\//.test(pathname) ? nobodyHere : <NothingHere />;
   }
-  const member = me.state === 'ready' ? (saved?.profile ?? me.data.member) : undefined;
+  const member = me.state === 'ready' ? { ...me.data.member, ...kept } : undefined;
   if (me.state === 'ready' && !member?.name) {
     const onSaved = (profile: OwnProfile) => {
-      setSaved({ profile, at: pathname });
+      keep(profile);
+      setNamedAt(pathname);
     };
-    return <FirstSignIn me={me.data} onSaved={onSaved} />;
+    return (
+      <KeepMe value={keep}>
+        <FirstSignIn me={me.data} onSaved={onSaved} />
+      </KeepMe>
+    );
   }
   const ready = me.state === 'ready' && member ? { ...me.data, member } : undefined;
   return (
@@ -77,9 +87,11 @@ export function ChapterShell({ chapter }: { chapter: string }) {
             </Card>
           ) : ready ? (
             <MeInChapter value={ready}>
-              <TitleTakesKeyboard value={saved?.at === pathname}>
-                <Outlet />
-              </TitleTakesKeyboard>
+              <KeepMe value={keep}>
+                <TitleTakesKeyboard value={namedAt === pathname}>
+                  <Outlet />
+                </TitleTakesKeyboard>
+              </KeepMe>
             </MeInChapter>
           ) : (
             waiting
