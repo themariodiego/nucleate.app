@@ -135,7 +135,7 @@ const teamsByMember = (teams: Team[]) => (id: string) =>
 export function PeopleScreen() {
   const { chapter, member } = useMe();
   const keep = useContext(KeepMe);
-  const { loaded, people, teams, change, reload } = usePeople(chapter.slug);
+  const { loaded, people, answered, teams, change, reload } = usePeople(chapter.slug);
   const [typed, setTyped] = useState('');
   const title = useTitleTakesKeyboard();
   const searchField = useRef<HTMLInputElement>(null);
@@ -145,9 +145,11 @@ export function PeopleScreen() {
   const [open, setOpen] = useState(false);
   const [confirmed, setConfirmed] = useState<MemberChange>();
 
-  // The member as the chapter answers now: a lead whom another lead made a member a moment ago is
-  // no lead here any more, and the shell's one copy of them is told so.
-  const mine = people?.find(({ id }) => id === member.id);
+  // The member as the server last answered, never as a change under way shows them: a lead whom
+  // another lead made a member a moment ago is no lead here any more, and the shell's one copy of
+  // them is told so; a lead whose own step down is not made yet keeps every Change, and the
+  // keyboard goes back to their own when the sheet closes.
+  const mine = answered?.find(({ id }) => id === member.id);
   useEffect(() => {
     if (mine && mine.role !== member.role) keep({ role: mine.role });
   }, [mine, member.role, keep]);

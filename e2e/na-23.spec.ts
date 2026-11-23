@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { UnauthorizedError } from '@modelcontextprotocol/client';
 import { meSchema, outboxSchema, peopleSchema, teamsSchema, type Profile } from '@nucleate/shared';
-import { expect, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, type APIRequestContext, type Page, type Route } from '@playwright/test';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import { atTheClient, connectorClient } from './support/connector-client';
@@ -520,4 +520,43 @@ test('On a phone of 320, a lead’s list keeps names of 60 letters, many skills 
   await sheet(page).getByRole('button', { name: 'Remove from Gamma' }).click();
   await expect(sheet(page).getByRole('button', { name: 'Remove', exact: true })).toBeInViewport();
   expect(await misfits(page)).toEqual([]);
+});
+
+test('A lead whose own step down is not made keeps the lead role on screen and the keyboard on her Change', async ({
+  page,
+  playwright,
+}) => {
+  const chapter = await gamma(page, browserFor(playwright));
+  const makeLead = await page.request.patch(
+    `/api/c/${chapter.slug}/people/${chapter.idOf('ase')}`,
+    {
+      headers: ownPage(),
+      data: { role: 'lead' },
+    },
+  );
+  expect(makeLead.status()).toBe(200);
+  await page.goto(`/${chapter.slug}/people`);
+  const own = page.getByRole('button', { name: 'Change Greta Example' });
+  const changes = '**/api/c/*/people/*';
+  for (const fails of [
+    (route: Route) => route.fulfill({ status: 500 }),
+    (route: Route) => route.abort(),
+  ]) {
+    await page.route(changes, fails);
+    await own.focus();
+    await page.keyboard.press('Enter');
+    await expect(sheet(page).getByRole('button', { name: 'Make coordinator' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(sheet(page).getByRole('button', { name: 'Make coordinator' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(sheet(page)).toBeHidden();
+    await expect(rowOf(page, 'Greta')).toContainText('Lead · You');
+    await expect(own).toBeFocused();
+    await page.unroute(changes);
+  }
+  // Still a lead to the shell: the way to the invitations, a lead's page, is in her More sheet.
+  await page.getByRole('button', { name: 'More' }).click();
+  await expect(
+    page.getByRole('dialog', { name: 'More' }).getByRole('link', { name: 'Invitations' }),
+  ).toBeVisible();
 });

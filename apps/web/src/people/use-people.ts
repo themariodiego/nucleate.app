@@ -101,5 +101,7 @@ export function usePeople(chapter: string) {
     if (!made || resumed) reload();
     return made;
   };
-  return { loaded, people, teams: base?.teams, change, reload };
+  // `answered` is the list as the server last said it, without the changes still under way: what
+  // decides who the member is, which a change shown at once must not.
+  return { loaded, people, answered: base?.people, teams: base?.teams, change, reload };
 }
