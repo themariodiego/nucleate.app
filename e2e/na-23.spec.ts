@@ -668,10 +668,11 @@ test('A list asked for before a change and answered after it does not take the c
   // A refused change asks for the list anew; this list is read at once and answered late.
   await page.route('**/api/c/*/people/*', (route) => route.fulfill({ status: 500 }), { times: 1 });
   let answerLate = true;
-  let release = () => undefined as void;
-  const gate = new Promise<void>((open) => {
-    release = open;
-  });
+  const opened: (() => void)[] = [];
+  const gate = new Promise<void>((open) => opened.push(open));
+  const release = () => {
+    for (const open of opened) open();
+  };
   await page.route(`**/api/c/${chapter.slug}/people`, async (route) => {
     if (!answerLate) return route.continue();
     answerLate = false;
