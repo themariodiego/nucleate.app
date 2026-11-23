@@ -199,6 +199,8 @@ export const text = {
     noTeam: 'There is no team here',
     standing: 'Where you stand',
     onIt: 'You are on this team.',
+    // A lead asks nobody: they add people, themselves among them.
+    leadNotOnIt: 'You are not on this team. To join it, add yourself below.',
     asked: 'You asked to join. A lead or the team coordinator will answer.',
     declined: 'Your request was not accepted. You can ask again.',
     ask: 'Ask to join',

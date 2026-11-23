@@ -119,10 +119,10 @@ export function TeamScreen({ id }: { id: string }) {
     <>
       <Card className="grid grid-cols-1 gap-24">
         <div className="grid grid-cols-1 gap-8">
-          <h1 {...title} className="text-title break-words sm:text-title-lg">
+          <h1 {...title} className="text-title wrap-anywhere sm:text-title-lg">
             {team.name}
           </h1>
-          <p className="text-body break-words">{team.purpose}</p>
+          <p className="text-body wrap-anywhere">{team.purpose}</p>
         </div>
         {/* Where the keyboard goes when its button gives way to what the member asked for. */}
         <div ref={standing} tabIndex={-1}>

@@ -23,11 +23,12 @@ export function PersonRow({
 }) {
   const { chapter } = useMe();
   return (
-    <li className="flex flex-wrap items-center gap-x-12 gap-y-8 py-12 first:pt-0 last:pb-0">
-      <div className="flex min-w-0 flex-1 basis-96 items-center gap-12">
+    // What can be done stands under the name, on every row alike, whatever room the name leaves.
+    <li className="grid grid-cols-1 gap-8 py-12 first:pt-0 last:pb-0">
+      <div className="flex min-w-0 items-center gap-12">
         <Avatar size="small" name={person.name} src={photoAt(chapter.slug, person.photo)} alt="" />
         <div className="grid min-w-0 grid-cols-1">
-          <span className="break-words">{person.name}</span>
+          <span className="wrap-anywhere">{person.name}</span>
           {note && <span className="text-body-sm text-ink-soft">{note}</span>}
         </div>
       </div>
@@ -70,8 +71,10 @@ export function Standing({
   const { member } = useMe();
   const onIt = team.members.includes(member.id);
   // A lead adds people, themselves among them: asking is for everybody else.
-  const mayAsk = !onIt && team.request !== 'asked' && !can(member, 'manage-teams');
-  const said = onIt ? words.onIt : team.request && words[team.request];
+  const lead = can(member, 'manage-teams');
+  const mayAsk = !onIt && team.request !== 'asked' && !lead;
+  const notOnIt = lead ? words.leadNotOnIt : null;
+  const said = onIt ? words.onIt : team.request ? words[team.request] : notOnIt;
   return (
     <div className="grid grid-cols-1 justify-items-start gap-16">
       <p

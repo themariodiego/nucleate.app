@@ -17,7 +17,7 @@ const words = text.teams;
 
 /** A link to a team, the size of a target: its name in the type of a small title. */
 export const teamLink =
-  'inline-flex min-h-control-dense w-fit items-center text-title-sm break-words underline underline-offset-4 hover:no-underline active:text-ink-soft';
+  'inline-flex min-h-control-dense w-fit max-w-full items-center text-title-sm wrap-anywhere underline underline-offset-4 hover:no-underline active:text-ink-soft';
 
 /**
  * Starts a team, for a lead: its name and one line on what it is for. Not shown at once, because a
@@ -116,7 +116,7 @@ function TeamRow({ team, people }: { team: Team; people: Teams['people'] }) {
       >
         {team.name}
       </Link>
-      <p className="text-body break-words">{team.purpose}</p>
+      <p className="text-body wrap-anywhere">{team.purpose}</p>
       <p className="text-body-sm break-words text-ink-soft">{about.join(' · ')}</p>
     </li>
   );
@@ -152,7 +152,7 @@ const listWaiting = (
           <Bar>{words.title}</Bar>
         </p>
         <p>
-          <Bar>{words.none.slice(0, 32)}</Bar>
+          <Bar>{words.purposeHint}</Bar>
         </p>
       </div>
     ))}
