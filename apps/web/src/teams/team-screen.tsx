@@ -166,7 +166,6 @@ export function TeamScreen({ id }: { id: string }) {
         )}
         {lead && shown.length > 0 && (
           <ChooseMember
-            key={coordinator ?? ''}
             label={words.teamCoordinator}
             choices={shown}
             chosenFirst={coordinator ?? ''}

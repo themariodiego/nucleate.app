@@ -721,3 +721,23 @@ test('A change somebody else made first: The team changed, and Answered already'
   await expect(closeUp(page.getByRole('status').getByText('Answered already.'))).toBeVisible();
   await expect(closeUp(memberRow(page, 'Carl Example'))).toBeVisible();
 });
+
+test('By keyboard: Name team coordinator keeps the keyboard on its button', async ({ page }) => {
+  const gamma = await gammaWith(page, { nora: 'member', carl: 'member' });
+  const outreach = await gamma.team(
+    'Outreach',
+    'Brings new members to the chapter’s events.',
+    ['nora', 'carl'],
+    'nora',
+  );
+  await page.goto(`/${gamma.slug}/teams/${outreach}`);
+  const coordinator = page.getByLabel('Team coordinator', { exact: true });
+  await coordinator.selectOption({ label: 'Carl Example' });
+  const name = page.getByRole('button', { name: 'Name team coordinator' });
+  await name.focus();
+  await page.keyboard.press('Enter');
+  await expect(memberRow(page, 'Carl Example')).toContainText('Team coordinator');
+  await expect(name).toBeFocused();
+  const carl = (await gamma.teams()).people.find(({ name: who }) => who === 'Carl Example');
+  await expect(coordinator).toHaveValue(carl?.id ?? '');
+});

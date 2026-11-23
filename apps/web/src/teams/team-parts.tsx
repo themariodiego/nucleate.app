@@ -151,6 +151,13 @@ export function ChooseMember({
   onChoose: (id: string) => void;
 }) {
   const [chosen, setChosen] = useState(chosenFirst);
+  // The control stays where it is when who is chosen first changes, as when the team coordinator
+  // is named: its button keeps the keyboard, and the select follows.
+  const [first, setFirst] = useState(chosenFirst);
+  if (first !== chosenFirst) {
+    setFirst(chosenFirst);
+    setChosen(chosenFirst);
+  }
   const select = useRef<HTMLSelectElement>(null);
   const id = useId();
   const options = {
