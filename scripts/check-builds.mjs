@@ -34,7 +34,17 @@ import { wrangler } from './lib/wrangler.mjs';
 /** What a build that carries them has in it, for each part of a build. */
 const marks = {
   // The components page and the demo page: the names of their code, and the addresses they use.
-  client: ['components-page', '/components', 'demo-door', '/api/demo'],
+  // The last two are of what the demo page puts on the product's own screens, the way to its
+  // inbox and its words: that code is loaded with those screens, not with the demo page, so only
+  // a mark of its own would see it in the first file of a build that must not have it.
+  client: [
+    'components-page',
+    '/components',
+    'demo-door',
+    '/api/demo',
+    '/demo/inbox',
+    'Open the demo inbox',
+  ],
   // The demo routes: the door of the demo sign-in, the domain of the demo people's emails, and the
   // variable of the door's code. Each is written in the demo module alone. (The Worker's first file
   // names `/api/demo`, and a source map quotes that file whole, so that address would be found in a
