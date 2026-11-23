@@ -435,11 +435,17 @@ test('AC3: other members see my name, photo, line and skills, and my email if I 
       closeUp(page.getByRole('heading', { level: 1, name: 'Gudrun Example' })),
     ).toBeVisible();
   });
-  await test.step('Her line and her skills, and no email', async () => {
+  await test.step('Her line and her skills', async () => {
     const card = page.getByRole('main');
     await expect(closeUp(card.getByText('Here to make events people remember.'))).toBeVisible();
     await expect(closeUp(card.getByText('Events, Writing'))).toBeVisible();
-    await expect(card.getByText('Fundraising')).toBeVisible();
+  });
+  // The end of her card, from her last skills down to its button: where her email would stand.
+  await test.step('No email at the end of her card', async () => {
+    const card = page.getByRole('main');
+    await expect(closeUp(card.getByText('Wants to build'))).toBeVisible();
+    await expect(closeUp(card.getByText('Fundraising'))).toBeVisible();
+    await expect(closeUp(card.getByRole('button', { name: 'Back to home' }))).toBeVisible();
     await expect(card).not.toContainText(gamma.lead);
     await expectNoAccessibilityViolations(page);
   });
