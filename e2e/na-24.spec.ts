@@ -496,3 +496,31 @@ test('A lead’s member select on a phone: labelled, as wide as the list, and Ad
     expect(room, `${width}`).toBeGreaterThan(48);
   }
 });
+
+test('Remove by keyboard hands the keyboard to the same button of the next row, beside the team coordinator’s too', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page, { nora: 'member', carl: 'member', ida: 'member' });
+  const outreach = await gamma.team(
+    'Outreach',
+    'Brings new members to the chapter’s events.',
+    ['nora', 'carl', 'ida'],
+    'nora',
+  );
+  await page.goto(`/${gamma.slug}/teams/${outreach}`);
+  const remove = (name: string) =>
+    page.getByRole('button', { name: `Remove ${name} Example from the team` });
+  // The team coordinator's row, first, has Remove alone: its Remove leads to Carl's Remove, not
+  // to his first button.
+  await remove('Nora').focus();
+  await page.keyboard.press('Enter');
+  await expect(memberRow(page, 'Nora Example')).toHaveCount(0);
+  await expect(remove('Carl')).toBeFocused();
+  // Carl is the team coordinator now, above Ida: the last row's Remove leads to his.
+  await page.getByRole('button', { name: 'Make team coordinator: Carl Example' }).click();
+  await expect(memberRow(page, 'Carl Example')).toContainText('Team coordinator');
+  await remove('Ida').focus();
+  await page.keyboard.press('Enter');
+  await expect(memberRow(page, 'Ida Example')).toHaveCount(0);
+  await expect(remove('Carl')).toBeFocused();
+});

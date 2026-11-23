@@ -17,16 +17,19 @@ export function giveKeyboardTo(place: HTMLElement | null): void {
 /**
  * For a row that is about to leave its list with the button that was pressed in it: puts the
  * keyboard on the same button of the row after it, or of the row before it for the last row, and
- * leaves the window where it is. Answers false for the only row: the list will be empty, and the
- * caller knows where the keyboard goes then.
+ * leaves the window where it is. The same button is the one that does the same, known by its
+ * words: rows of one list need not have the same buttons, as a team coordinator's row has no
+ * "Make team coordinator". Answers false where it put the keyboard nowhere: for the only row, the
+ * list will be empty, and for a neighbour with no such button; the caller knows where it goes then.
  */
 export function keyboardToNeighbourOf(pressed: HTMLElement): boolean {
   const row = pressed.closest('li');
   const neighbour = row?.nextElementSibling ?? row?.previousElementSibling;
-  if (!row || !neighbour) return false;
-  const at = [...row.querySelectorAll('button')].findIndex((button) => button === pressed);
-  neighbour.querySelectorAll('button')[at]?.focus({ preventScroll: true });
-  return true;
+  const same = [...(neighbour?.querySelectorAll('button') ?? [])].find(
+    (button) => button.textContent === pressed.textContent,
+  );
+  same?.focus({ preventScroll: true });
+  return same !== undefined;
 }
 
 /**
