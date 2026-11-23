@@ -1,11 +1,12 @@
 import { randomBytes } from 'node:crypto';
-import { meSchema, outboxSchema, peopleSchema, type Profile } from '@nucleate/shared';
-import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import { UnauthorizedError } from '@modelcontextprotocol/client';
+import { meSchema, outboxSchema, peopleSchema, teamsSchema, type Profile } from '@nucleate/shared';
+import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import { atTheClient, connectorClient } from './support/connector-client';
 import { closeUp, openEvidencePage, show, test } from './support/evidence';
+import { misfits } from './support/measure';
 
 // Each test starts a chapter of its own, as `pnpm chapter:create` does: a lead here changes roles
 // and removes people, which nobody may do to the demo people every spec shares. People join by
@@ -37,9 +38,9 @@ const people = {
 type Who = keyof typeof people;
 
 /**
- * Gamma, a chapter of the test's own: its lead, Greta, signed in on the test's page, and the three
- * people above, each joined by their invitation and named. Each of them is also signed in to a
- * browser of their own, kept as `browsers`, which a test asks the server with as they would.
+ * Gamma, a chapter of the test's own: its lead, Greta, signed in on the test's page; the three
+ * people above, each joined by their invitation and named, and each signed in to a browser of
+ * their own (`browsers`); and a team, Outreach, with Mira and Søren on it.
  */
 async function gamma(page: Page, newBrowser: () => Promise<APIRequestContext>) {
   const mark = randomBytes(3).toString('hex');
@@ -53,13 +54,11 @@ async function gamma(page: Page, newBrowser: () => Promise<APIRequestContext>) {
   await page.goto(await linkTo(page.request, email('greta')));
   await expect(page).toHaveURL(`/${slug}/home`);
   const asPage = { headers: ownPage() };
-  const named = await page.request.put(`/api/c/${slug}/me`, {
-    ...asPage,
-    data: said('Greta Example'),
-  });
+  const at = `/api/c/${slug}`;
+  const named = await page.request.put(`${at}/me`, { ...asPage, data: said('Greta Example') });
   expect(named.status()).toBe(200);
   const invite = Object.entries(people).map(([who, { role }]) => ({ email: email(who), role }));
-  const invited = await page.request.post(`/api/c/${slug}/invitations`, {
+  const invited = await page.request.post(`${at}/invitations`, {
     ...asPage,
     data: { people: invite },
   });
@@ -68,19 +67,24 @@ async function gamma(page: Page, newBrowser: () => Promise<APIRequestContext>) {
   for (const [who, { name, skills }] of Object.entries(people) as [Who, (typeof people)[Who]][]) {
     const browser = await newBrowser();
     const token = (await linkTo(browser, email(who))).split('#')[1];
-    expect((await browser.post('/api/invitation', { ...asPage, data: { token } })).status()).toBe(
-      200,
-    );
-    const saved = await browser.put(`/api/c/${slug}/me`, {
-      ...asPage,
-      data: said(name, [...skills]),
-    });
+    const opened = await browser.post('/api/invitation', { ...asPage, data: { token } });
+    expect(opened.status()).toBe(200);
+    const saved = await browser.put(`${at}/me`, { ...asPage, data: said(name, [...skills]) });
     expect(saved.status()).toBe(200);
     browsers[who] = browser;
   }
-  const listed = await page.request.get(`/api/c/${slug}/people`);
-  const ids = peopleSchema.parse(await listed.json()).people;
-  const idOf = (who: Who) => ids.find(({ name }) => name === people[who].name)?.id ?? '';
+  const listed = peopleSchema.parse(await (await page.request.get(`${at}/people`)).json());
+  const idOf = (who: Who) => listed.people.find(({ name }) => name === people[who].name)?.id ?? '';
+  const team = { name: 'Outreach', purpose: 'Brings new members in.' };
+  const made = await page.request.post(`${at}/teams`, { ...asPage, data: team });
+  const outreach = teamsSchema.parse(await made.json()).teams[0]?.id ?? '';
+  const members = [idOf('mira'), idOf('soren')];
+  const added = await page.request.post(`${at}/teams/${outreach}/members`, {
+    ...asPage,
+    data: { members },
+  });
+  expect(added.status()).toBe(200);
+  await page.reload();
   return { slug, email, browsers, idOf };
 }
 
@@ -107,9 +111,15 @@ const list = (page: Page) => page.getByRole('list', { name: 'People in Gamma' })
 const rowOf = (page: Page, name: string) =>
   list(page).getByRole('listitem').filter({ hasText: name });
 const search = (page: Page) => page.getByLabel('Search by name or skill');
-const dialog = (page: Page) => page.getByRole('dialog');
+const sheet = (page: Page) => page.getByRole('dialog');
 
-test('AC1: I open People and see everyone in my chapter with their role, and search by name or skill', async ({
+/** Opens what a lead can change of one person, from their row. */
+async function change(page: Page, name: string) {
+  await page.getByRole('button', { name: `Change ${name}` }).click();
+  await expect(sheet(page)).toBeVisible();
+}
+
+test('AC1: I open People and see everyone in my chapter with their team and role, and search by name or skill', async ({
   page,
   playwright,
 }) => {
@@ -117,25 +127,29 @@ test('AC1: I open People and see everyone in my chapter with their role, and sea
   // A member's view: Mira, signed in on this page.
   await signInAs(page, chapter.email('mira'));
 
-  await test.step('Home leads to People', async () => {
-    await page.getByRole('button', { name: 'People' }).click();
+  await test.step('People is the first of the chapter’s pages behind More', async () => {
+    await page.getByRole('button', { name: 'More' }).click();
+    const first = sheet(page).getByRole('link', { name: 'People' });
+    await expect(closeUp(first)).toBeFocused();
+    await first.click();
     await expect(page).toHaveURL(`/${chapter.slug}/people`);
     await expect(page.getByRole('heading', { level: 1, name: 'People' })).toBeVisible();
   });
 
-  await test.step('Everyone in Gamma, by name, each with their role', async () => {
+  await test.step('Everyone in Gamma, by name, each with their role and their team', async () => {
     const rows = closeUp(list(page)).getByRole('listitem');
-    // Teams come with story 2.6: until then a row says nothing of a team.
     await expect(rows).toHaveText([
-      /Åse Example\s*Member/,
-      /Greta Example\s*Lead/,
-      /Mira Exampleson\s*Member · You/,
-      /Søren Sample\s*Coordinator/,
+      /Åse Example\s*Member\s*On no team yet/,
+      /Greta Example\s*Lead\s*On no team yet/,
+      /Mira Exampleson\s*Member · You\s*On Outreach/,
+      /Søren Sample\s*Coordinator\s*On Outreach/,
     ]);
     // Skills stand as tags, one each.
     await expect(rowOf(page, 'Mira').getByText('Fundraising', { exact: true })).toBeVisible();
-    // A member changes nobody: no role to choose, nothing to pause or remove.
-    await expect(list(page).getByRole('combobox')).toHaveCount(0);
+  });
+
+  await test.step('A member changes nobody: no Change on any row', async () => {
+    await expect(closeUp(rowOf(page, 'Søren'))).toBeVisible();
     await expect(list(page).getByRole('button')).toHaveCount(0);
     await expectNoAccessibilityViolations(page);
   });
@@ -171,40 +185,46 @@ test('AC2: as a lead I change a role, pause and remove, and each time I am asked
 }) => {
   const chapter = await gamma(page, browserFor(playwright));
   await page.goto(`/${chapter.slug}/people`);
-  const role = page.getByLabel('Role for Åse Example');
 
-  await test.step('A new role for Åse asks first, and Escape changes nothing', async () => {
-    await role.selectOption('coordinator');
-    await expect(closeUp(dialog(page))).toContainText('Make Åse Example a coordinator?');
+  await test.step('Åse: a lead chooses what to change', async () => {
+    await change(page, 'Åse Example');
+    await expect(closeUp(sheet(page))).toContainText('Make coordinator');
+    await expect(sheet(page).getByRole('button', { name: 'Remove from Gamma' })).toBeVisible();
+  });
+
+  await test.step('A new role asks first, and Escape changes nothing', async () => {
+    await sheet(page).getByRole('button', { name: 'Make coordinator' }).click();
+    await expect(closeUp(sheet(page))).toContainText('Make Åse Example a coordinator?');
     await page.keyboard.press('Escape');
-    await expect(dialog(page)).toHaveCount(0);
-    await expect(closeUp(role)).toHaveValue('member');
+    await expect(sheet(page)).toBeHidden();
+    await expect(closeUp(rowOf(page, 'Åse'))).toContainText('Member');
   });
 
   await test.step('Asked again and confirmed: Åse is a coordinator', async () => {
-    await role.selectOption('coordinator');
-    await dialog(page).getByRole('button', { name: 'Make coordinator' }).click();
-    await expect(dialog(page)).toHaveCount(0);
+    await change(page, 'Åse Example');
+    await sheet(page).getByRole('button', { name: 'Make coordinator' }).click();
+    await sheet(page).getByRole('button', { name: 'Make coordinator' }).click();
+    await expect(sheet(page)).toBeHidden();
     await expect(closeUp(rowOf(page, 'Åse'))).toContainText('Coordinator');
-    await expect(role).toHaveValue('coordinator');
   });
 
   await test.step('Pause Søren: asked, confirmed, and his row says Paused', async () => {
-    await page.getByRole('button', { name: 'Pause Søren Sample' }).click();
-    await expect(closeUp(dialog(page))).toContainText('Pause Søren Sample?');
-    await dialog(page).getByRole('button', { name: 'Pause' }).click();
+    await change(page, 'Søren Sample');
+    await sheet(page).getByRole('button', { name: 'Pause membership' }).click();
+    await expect(closeUp(sheet(page))).toContainText('Pause Søren Sample?');
+    await sheet(page).getByRole('button', { name: 'Pause', exact: true }).click();
     await expect(closeUp(rowOf(page, 'Søren'))).toContainText('Coordinator · Paused');
-    await expect(page.getByRole('button', { name: 'Resume Søren Sample' })).toBeVisible();
   });
 
   await test.step('Remove Mira: asked, with what it means', async () => {
-    await page.getByRole('button', { name: 'Remove Mira Exampleson' }).click();
-    await expect(closeUp(dialog(page))).toContainText('Remove Mira Exampleson from Gamma?');
-    await expect(dialog(page)).toContainText('What they did stays under their name.');
+    await change(page, 'Mira Exampleson');
+    await sheet(page).getByRole('button', { name: 'Remove from Gamma' }).click();
+    await expect(closeUp(sheet(page))).toContainText('Remove Mira Exampleson from Gamma?');
+    await expect(sheet(page)).toContainText('What they did stays under their name.');
   });
 
   await test.step('Confirmed: Mira is no longer in the list', async () => {
-    await dialog(page).getByRole('button', { name: 'Remove' }).click();
+    await sheet(page).getByRole('button', { name: 'Remove', exact: true }).click();
     await expect(closeUp(list(page)).getByRole('listitem')).toHaveText([
       /Åse Example/,
       /Greta Example/,
@@ -230,11 +250,10 @@ test('AC3: the last lead of a chapter cannot be removed or made a member', async
   await page.goto(`/${chapter.slug}/people`);
   const greta = rowOf(page, 'Greta');
 
-  await test.step('Greta is the only lead: her own role cannot be changed, and she cannot be removed', async () => {
+  await test.step('Greta is the only lead: nothing on her row changes her', async () => {
     await expect(closeUp(greta)).toContainText(
       'You are the only lead. Make someone else a lead first.',
     );
-    await expect(page.getByLabel('Role for Greta Example')).toBeDisabled();
     await expect(greta.getByRole('button')).toHaveCount(0);
   });
 
@@ -261,16 +280,20 @@ test('AC3: the last lead of a chapter cannot be removed or made a member', async
     );
   });
 
-  await test.step('Once Åse is a lead too, Greta may step down', async () => {
+  await test.step('Once Åse is a lead too, Greta may step down, and is told what it means', async () => {
     await page.goto(`/${chapter.slug}/people`);
-    await page.getByLabel('Role for Åse Example').selectOption('lead');
-    await dialog(page).getByRole('button', { name: 'Make lead' }).click();
-    await expect(page.getByLabel('Role for Greta Example')).toBeEnabled();
-    await page.getByLabel('Role for Greta Example').selectOption('coordinator');
-    await dialog(page).getByRole('button', { name: 'Make coordinator' }).click();
+    await change(page, 'Åse Example');
+    await sheet(page).getByRole('button', { name: 'Make lead' }).click();
+    await sheet(page).getByRole('button', { name: 'Make lead' }).click();
+    await change(page, 'Greta Example');
+    await sheet(page).getByRole('button', { name: 'Make coordinator' }).click();
+    await expect(closeUp(sheet(page))).toContainText('Make yourself a coordinator?');
+  });
+
+  await test.step('Confirmed: she is a coordinator, and changes nobody now', async () => {
+    await sheet(page).getByRole('button', { name: 'Make coordinator' }).click();
     await expect(closeUp(greta)).toContainText('Coordinator · You');
-    // No longer a lead, she changes nobody: Åse is now the last lead.
-    await expect(list(page).getByRole('combobox')).toHaveCount(0);
+    await expect(list(page).getByRole('button')).toHaveCount(0);
   });
 });
 
@@ -296,23 +319,24 @@ test('AC4: a removed member can no longer open the chapter, and her name stays',
   await test.step('Greta removes Mira', async () => {
     await signInAs(page, chapter.email('greta'));
     await page.goto(`/${chapter.slug}/people`);
-    await page.getByRole('button', { name: 'Remove Mira Exampleson' }).click();
-    await dialog(page).getByRole('button', { name: 'Remove' }).click();
+    await change(page, 'Mira Exampleson');
+    await sheet(page).getByRole('button', { name: 'Remove from Gamma' }).click();
+    await sheet(page).getByRole('button', { name: 'Remove', exact: true }).click();
     await expect(closeUp(list(page))).not.toContainText('Mira');
   });
 
-  await test.step('Her page keeps her name, and says she is no longer a member', async () => {
+  await test.step('Her page keeps her name, and tells a lead she is no longer a member', async () => {
     await page.goto(`/${chapter.slug}/people/${mira.id}`);
     await expect(closeUp(page.getByRole('heading', { level: 1 }))).toHaveText('Mira Exampleson');
     await expect(closeUp(page.getByText('No longer a member of Gamma.'))).toBeVisible();
   });
 
   await test.step('The browser she was signed in on is refused at every route of Gamma, and Claude at /mcp', async () => {
-    const routes = ['/me', '/people', `/people/${mira.id}`];
+    const routes = ['/me', '/people', `/people/${mira.id}`, '/teams'];
     const statuses = await Promise.all(
       routes.map(async (route) => (await mira.browser.get(`${at}${route}`)).status()),
     );
-    expect(statuses).toEqual([404, 404, 404]);
+    expect(statuses).toEqual([404, 404, 404, 404]);
     const connector = await client.connect().then(
       () => 'let in',
       (error: unknown) => (error instanceof UnauthorizedError ? 'refused' : String(error)),
@@ -342,4 +366,102 @@ test('AC4: a removed member can no longer open the chapter, and her name stays',
       closeUp(page.getByRole('heading', { name: 'There is no chapter here for you' })),
     ).toBeVisible();
   });
+});
+
+test('By keyboard alone a lead pauses and removes, and the keyboard is never left on nothing', async ({
+  page,
+  playwright,
+}) => {
+  await gamma(page, browserFor(playwright));
+  await page.goto(page.url().replace(/\/home$/, '/people'));
+  const changeSoren = page.getByRole('button', { name: 'Change Søren Sample' });
+  await changeSoren.focus();
+  await page.keyboard.press('Enter');
+  // Søren is a coordinator: Make lead, Make member, then Pause membership.
+  await expect(sheet(page).getByRole('button', { name: 'Make lead' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(sheet(page).getByRole('button', { name: 'Pause membership' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(sheet(page).getByRole('button', { name: 'Pause', exact: true })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(sheet(page)).toBeHidden();
+  await expect(rowOf(page, 'Søren')).toContainText('Coordinator · Paused');
+  await expect(changeSoren).toBeFocused();
+
+  await page.keyboard.press('Enter');
+  for (let tab = 0; tab < 3; tab += 1) await page.keyboard.press('Tab');
+  await expect(sheet(page).getByRole('button', { name: 'Remove from Gamma' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await expect(rowOf(page, 'Søren')).toHaveCount(0);
+  // The last row left: the keyboard is on the same button of the row before it.
+  await expect(page.getByRole('button', { name: 'Change Mira Exampleson' })).toBeFocused();
+});
+
+test('A refused change and one with no answer are taken back with a message; a double click makes one', async ({
+  page,
+  playwright,
+}) => {
+  await gamma(page, browserFor(playwright));
+  await page.goto(page.url().replace(/\/home$/, '/people'));
+  const toCoordinator = async (
+    confirm = (button: ReturnType<Page['getByRole']>) => button.click(),
+  ) => {
+    await change(page, 'Åse Example');
+    await sheet(page).getByRole('button', { name: 'Make coordinator' }).click();
+    await confirm(sheet(page).getByRole('button', { name: 'Make coordinator' }));
+  };
+  const changes = '**/api/c/*/people/*';
+
+  await page.route(changes, (route) => route.fulfill({ status: 500 }));
+  await toCoordinator();
+  await expect(page.getByText('That did not work. Try again.')).toBeVisible();
+  await expect(rowOf(page, 'Åse')).toContainText('Member');
+
+  await page.unroute(changes);
+  await page.route(changes, (route) => route.abort());
+  await toCoordinator();
+  await expect(page.getByText('No answer. Check the list.')).toBeVisible();
+  await expect(rowOf(page, 'Åse')).toContainText('Member');
+  await page.unroute(changes);
+
+  const sent: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'PATCH') sent.push(request.url());
+  });
+  const at = page.url();
+  await toCoordinator((button) => button.dblclick());
+  await expect(rowOf(page, 'Åse')).toContainText('Coordinator');
+  expect(sent).toHaveLength(1);
+  // The second click of the gesture landed under the sheet, and pressed nothing there.
+  await expect(sheet(page)).toBeHidden();
+  expect(page.url()).toBe(at);
+});
+
+test('On a phone of 320, a lead’s list keeps names of 60 letters, many skills and Change inside each card', async ({
+  page,
+  playwright,
+}) => {
+  const chapter = await gamma(page, browserFor(playwright));
+  const longest = 'Maximilianealexandrakonstantinopouloswolfeschlegelsteinerinx';
+  expect(longest).toHaveLength(60);
+  const skills = Array.from({ length: 12 }, (_, at) => `Skill number ${at + 1}`);
+  const renamed = await chapter.browsers.ase.put(`/api/c/${chapter.slug}/me`, {
+    headers: ownPage(),
+    data: said(longest, skills),
+  });
+  expect(renamed.status()).toBe(200);
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(`/${chapter.slug}/people`);
+  await expect(rowOf(page, longest)).toBeVisible();
+  const avatar = rowOf(page, longest).locator('img, [aria-hidden]').first();
+  expect(await avatar.boundingBox()).toMatchObject({ width: 32, height: 32 });
+  const changeIt = page.getByRole('button', { name: `Change ${longest}` });
+  await expect(changeIt).toBeInViewport();
+  expect(await misfits(page)).toEqual([]);
+  await changeIt.click();
+  await sheet(page).getByRole('button', { name: 'Remove from Gamma' }).click();
+  await expect(sheet(page).getByRole('button', { name: 'Remove', exact: true })).toBeInViewport();
+  expect(await misfits(page)).toEqual([]);
 });
