@@ -1,0 +1,346 @@
+import { randomBytes } from 'node:crypto';
+import { outboxSchema } from '@nucleate/shared';
+import { expect, type Page, type Route } from '@playwright/test';
+import { readSettings } from '../scripts/lib/local-settings.mjs';
+import { phone } from '../scripts/lib/screens.mjs';
+import { expectNoAccessibilityViolations } from './support/accessibility';
+import { closeUp, test } from './support/evidence';
+import { misfits } from './support/measure';
+
+const places = ['Home', 'Board', 'Focus', 'Rank', 'Events', 'Playbooks', 'Growth'] as const;
+// What each place says will appear there, and the first step it offers.
+const emptyStates: Record<(typeof places)[number], [string, string]> = {
+  Home: ['Your tasks, your week and the feed will be here.', 'Fill in your profile'],
+  Board: ['The chapter’s tasks will be here, from open to done.', 'Add your skills'],
+  Focus: ['Your focus sessions will be here, with who is working now.', 'Set your time zone'],
+  Rank: ['The week’s board will be here, with the XP from finished work.', 'Add a photo'],
+  Events: ['Your chapter’s events will be here, to join or to propose.', 'Say what you study'],
+  Playbooks: ['How your chapter does things will be here, step by step.', 'Add skills to build'],
+  Growth: ['Your record, your goals and new opportunities will be here.', 'Add skills to build'],
+};
+const onPhone = { width: phone.viewport.width, height: phone.viewport.height };
+
+const rail = (page: Page) => page.getByRole('navigation', { name: 'Places' });
+const more = (page: Page) => page.getByRole('button', { name: 'More' });
+const sheet = (page: Page) => page.getByRole('dialog', { name: 'More' });
+const title = (page: Page, words: string) => page.getByRole('heading', { level: 1, name: words });
+
+test('AC1: a rail with the seven places on a computer, a bottom bar and a More sheet on a phone', async ({
+  page,
+  as,
+}) => {
+  await as('alpha.member1');
+  await page.goto('/alpha/home');
+
+  await test.step('On a computer: Home, Board, Focus and Rank in the rail', async () => {
+    const links = rail(page).getByRole('link');
+    await expect(links).toHaveText([...places]);
+    for (const place of places.slice(0, 4))
+      await expect(closeUp(links.getByText(place))).toBeVisible();
+    await expectNoAccessibilityViolations(page);
+  });
+  await test.step('Then Events, Playbooks and Growth, and no bar', async () => {
+    for (const place of places.slice(4)) {
+      await expect(closeUp(rail(page).getByRole('link', { name: place }))).toBeVisible();
+    }
+    await expect(more(page)).toHaveCount(1);
+  });
+  await test.step('Her photo at the foot of the rail: her profile and Sign out', async () => {
+    await more(page).click();
+    await expect(closeUp(sheet(page).getByText('Alma Example'))).toBeVisible();
+    await expect(closeUp(sheet(page).getByRole('link', { name: 'Your profile' }))).toBeVisible();
+    await expect(sheet(page).getByRole('button', { name: 'Sign out' })).toBeVisible();
+    // The places are in the rail, and not offered twice.
+    await expect(sheet(page).getByRole('link', { name: 'Events' })).toBeHidden();
+    await page.keyboard.press('Escape');
+  });
+  await test.step('On a phone: Home, Board, Focus, Rank and More in a bar', async () => {
+    await page.setViewportSize(onPhone);
+    const bar = rail(page);
+    await expect(bar.getByRole('link')).toHaveText(places.slice(0, 4));
+    await expect(closeUp(bar)).toBeVisible();
+    await expect(closeUp(more(page))).toBeVisible();
+    await expectNoAccessibilityViolations(page);
+  });
+  await test.step('More opens a sheet: Events, Playbooks and Growth', async () => {
+    await more(page).click();
+    for (const place of places.slice(4)) {
+      await expect(closeUp(sheet(page).getByRole('link', { name: place }))).toBeVisible();
+    }
+    await expect(sheet(page).getByRole('link', { name: 'Your profile' })).toBeVisible();
+    await expectNoAccessibilityViolations(page);
+  });
+});
+
+test('AC2: the place I am in is marked, and the back button works everywhere', async ({
+  page,
+  as,
+}) => {
+  await as('alpha.member1');
+  await page.goto('/alpha/home');
+  const marked = (place: string) => rail(page).getByRole('link', { name: place });
+  const walk = ['Board', 'Focus', 'Rank', 'Events'] as const;
+
+  await test.step('At Home, Home is marked in the rail', async () => {
+    await expect(closeUp(marked('Home'))).toHaveAttribute('aria-current', 'page');
+    await expect(rail(page).locator('[aria-current="page"]')).toHaveCount(1);
+  });
+  for (const place of walk) {
+    await test.step(`She opens ${place}: it is marked, at its own address`, async () => {
+      await marked(place).click();
+      await expect(page).toHaveURL(`/alpha/${place.toLowerCase()}`);
+      await expect(closeUp(title(page, place))).toBeVisible();
+      await expect(closeUp(marked(place))).toHaveAttribute('aria-current', 'page');
+    });
+  }
+  for (const [at, place] of ['Rank', 'Focus', 'Board', 'Home'].entries()) {
+    await test.step(`Back ${at + 1} of 4: ${place}, marked, and again after a reload`, async () => {
+      await page.goBack();
+      await expect(page).toHaveURL(`/alpha/${place.toLowerCase()}`);
+      await page.reload();
+      await expect(closeUp(title(page, place))).toBeVisible();
+      await expect(closeUp(marked(place))).toHaveAttribute('aria-current', 'page');
+    });
+  }
+  await test.step('Her profile, a member’s page, and back', async () => {
+    await page.goto('/alpha/profile');
+    await expect(title(page, 'Your profile')).toBeVisible();
+    await page.getByRole('button', { name: 'See how others see you' }).click();
+    await expect(title(page, 'Alma Example')).toBeVisible();
+    await page.goBack();
+    await expect(closeUp(title(page, 'Your profile'))).toBeVisible();
+    await page.goBack();
+    await expect(closeUp(title(page, 'Home'))).toBeVisible();
+  });
+  await test.step('An address Alpha does not have: words of its own, and back', async () => {
+    await page.goto('/alpha/somewhere');
+    await expect(closeUp(title(page, 'There is no page here'))).toBeVisible();
+    await expect(closeUp(page.getByText('Choose a place to go on.'))).toBeVisible();
+    await expect(rail(page)).toBeVisible();
+    await page.goBack();
+    await expect(title(page, 'Home')).toBeVisible();
+  });
+  await test.step('Another chapter’s address: nothing of it, as ever', async () => {
+    await page.goto('/beta/board');
+    await expect(closeUp(title(page, 'There is no chapter here for you'))).toBeVisible();
+    await expect(rail(page)).toHaveCount(0);
+  });
+  await page.goto('/alpha/home');
+  await page.setViewportSize(onPhone);
+  await test.step('On a phone: Playbooks, behind More, and More marked', async () => {
+    await more(page).click();
+    await sheet(page).getByRole('link', { name: 'Playbooks' }).click();
+    await expect(page).toHaveURL('/alpha/playbooks');
+    await expect(sheet(page)).toBeHidden();
+    await expect(closeUp(title(page, 'Playbooks'))).toBeVisible();
+    await expect(closeUp(more(page))).toHaveAttribute('aria-current', 'true');
+  });
+  await test.step('The sheet marks Playbooks; Back closes the sheet', async () => {
+    await more(page).click();
+    const playbooks = sheet(page).getByRole('link', { name: 'Playbooks' });
+    await expect(closeUp(playbooks)).toHaveAttribute('aria-current', 'page');
+    await page.goBack();
+    await expect(sheet(page)).toBeHidden();
+    await expect(page).toHaveURL('/alpha/playbooks');
+    await expect(closeUp(title(page, 'Playbooks'))).toBeVisible();
+  });
+  await test.step('Back again: Home, where she came from', async () => {
+    await page.goBack();
+    await expect(page).toHaveURL('/alpha/home');
+    await expect(closeUp(rail(page).getByRole('link', { name: 'Home' }))).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  });
+});
+
+test('AC3: every place says what will appear there and what I can do first', async ({
+  page,
+  as,
+}) => {
+  await as('alpha.member2');
+  await page.goto('/alpha/home');
+  for (const place of places) {
+    await test.step(`${place}: what will appear, and a first step`, async () => {
+      await rail(page).getByRole('link', { name: place }).click();
+      await expect(title(page, place)).toBeVisible();
+      const [toCome, firstStep] = emptyStates[place];
+      await expect(closeUp(page.getByText(toCome, { exact: true }))).toBeVisible();
+      await expect(closeUp(page.getByRole('button', { name: firstStep }))).toBeVisible();
+      await expectNoAccessibilityViolations(page);
+    });
+  }
+  await test.step('Growth’s first step leads to her profile', async () => {
+    await page.getByRole('button', { name: 'Add skills to build' }).click();
+    await expect(page).toHaveURL('/alpha/profile');
+    await expect(
+      closeUp(page.getByLabel('Skills you want to build', { exact: true })),
+    ).toBeVisible();
+  });
+  await test.step('On a phone too: Rank, under the logo', async () => {
+    await page.setViewportSize(onPhone);
+    await page.goto('/alpha/rank');
+    await expect(closeUp(page.getByText(emptyStates.Rank[0]))).toBeVisible();
+    await expect(closeUp(page.getByRole('button', { name: 'Add a photo' }))).toBeVisible();
+    expect(await misfits(page)).toEqual([]);
+  });
+});
+
+test('AC4: a page that is not for my role says so plainly instead of an error', async ({
+  page,
+  as,
+}) => {
+  const forLeads = title(page, 'This page is for leads');
+  for (const [person, who] of [
+    ['alpha.member1', 'Alma, a member'],
+    ['alpha.coordinator', 'Aksel, a coordinator'],
+  ] as const) {
+    await test.step(`${who}: no Invitations behind More`, async () => {
+      await as(person);
+      await page.goto('/alpha/home');
+      await more(page).click();
+      // Where the way to the page would stand: between her profile and Sign out.
+      await expect(closeUp(sheet(page).getByRole('link', { name: 'Your profile' }))).toBeVisible();
+      await expect(closeUp(sheet(page).getByRole('button', { name: 'Sign out' }))).toBeVisible();
+      await expect(sheet(page).getByRole('link', { name: 'Invitations' })).toHaveCount(0);
+    });
+    await test.step('At its address: whose page it is, in plain words', async () => {
+      await page.goto('/alpha/invitations');
+      await expect(closeUp(forLeads)).toBeVisible();
+      await expect(
+        closeUp(page.getByText(/^Only a lead of Alpha can invite people\./)),
+      ).toBeVisible();
+      await expect(page.getByRole('main')).not.toContainText(/error|could not|403/i);
+      await expect(rail(page)).toBeVisible();
+      await expect(page.getByLabel('Email addresses')).toHaveCount(0);
+      await expectNoAccessibilityViolations(page);
+    });
+  }
+  await test.step('Asta, a lead: Invitations behind More, and the page is hers', async () => {
+    await as('alpha.lead');
+    await page.goto('/alpha/home');
+    await more(page).click();
+    await sheet(page).getByRole('link', { name: 'Invitations' }).click();
+    await expect(closeUp(title(page, 'Invitations'))).toBeVisible();
+    await expect(closeUp(page.getByLabel('Email addresses'))).toBeEditable();
+  });
+  await test.step('Should the server say it is not hers, the same plain page', async () => {
+    await page.route('**/api/c/alpha/invitations', (route) => route.fulfill({ status: 403 }));
+    await page.reload();
+    await expect(closeUp(forLeads)).toBeVisible();
+    await expect(page.getByRole('main')).not.toContainText(/error|could not|403/i);
+  });
+});
+
+test('The More sheet by keyboard and by touch: in, around, out, and back where it was', async ({
+  page,
+  as,
+}) => {
+  await as('alpha.member1');
+  await page.setViewportSize(onPhone);
+  await page.goto('/alpha/home');
+  await more(page).focus();
+  await page.keyboard.press('Enter');
+  await expect(sheet(page)).toBeVisible();
+  await expect(sheet(page).getByRole('link', { name: 'Events' })).toBeFocused();
+  // The keyboard stays in the sheet: the page behind it cannot be reached.
+  for (let press = 0; press < 12; press += 1) {
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => document.activeElement?.closest('dialog') !== null)).toBe(
+      true,
+    );
+  }
+  await page.keyboard.press('Escape');
+  await expect(sheet(page)).toBeHidden();
+  await expect(more(page)).toBeFocused();
+  await expect(page).toHaveURL('/alpha/home');
+
+  await more(page).click();
+  await expect(sheet(page)).toBeVisible();
+  // A press on the dimmed page above the sheet.
+  await page.mouse.click(onPhone.width / 2, 24);
+  await expect(sheet(page)).toBeHidden();
+  await page.goBack();
+  await expect(page).not.toHaveURL('/alpha/home');
+
+  // Every way in the bar and the sheet is at least 44 pixels each way.
+  await page.goto('/alpha/home');
+  await more(page).click();
+  for (const target of await page.locator('nav a, nav button, dialog a, dialog button').all()) {
+    if (!(await target.isVisible())) continue;
+    const box = await target.boundingBox();
+    expect(
+      Math.min(box?.width ?? 0, box?.height ?? 0),
+      await target.innerText(),
+    ).toBeGreaterThanOrEqual(44);
+  }
+});
+
+test('A place while the chapter answers, when it fails, and after Try again: the rail stays put', async ({
+  page,
+  as,
+}) => {
+  await as('alpha.member1');
+  const held: Route[] = [];
+  await page.route('**/api/c/alpha/me', (route) => void held.push(route));
+  await page.goto('/alpha/board');
+  await expect(page.locator('main[aria-busy="true"]')).toBeVisible();
+  const before = await rail(page).boundingBox();
+  await expect(rail(page).getByRole('link', { name: 'Board' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await expect.poll(() => held.length).toBe(1);
+  for (const route of held.splice(0)) await route.abort();
+
+  await expect(title(page, 'This screen could not be loaded')).toBeVisible();
+  expect(await rail(page).boundingBox()).toEqual(before);
+  await page.unroute('**/api/c/alpha/me');
+  await page.getByRole('button', { name: 'Try again' }).press('Enter');
+  await expect(title(page, 'Board')).toBeVisible();
+  // The keyboard is on the screen's main content, never on nothing.
+  await expect(page.getByRole('main')).toBeFocused();
+  expect(await rail(page).boundingBox()).toEqual(before);
+});
+
+// A chapter of its own, started as `pnpm chapter:create` does, with the longest names it takes.
+const { SEED_TOKEN, OPERATOR_TOKEN } = readSettings();
+const longChapter = 'The Biochemistry and Life Sciences Society of Copenhagen Uni';
+const longName = 'Maximiliane Alexandra Konstantinopoulou-Wolfeschlegelsteiner';
+
+test('The name step stands alone, and the longest names fit the sheet at 320, 390 and 1440', async ({
+  page,
+}) => {
+  const mark = randomBytes(3).toString('hex');
+  const [slug, lead] = [`gamma-${mark}`, `lead.${mark}@nucleate.test`];
+  const started = await page.request.post('/api/operator/chapters', {
+    headers: { Authorization: `Bearer ${OPERATOR_TOKEN}` },
+    data: { name: longChapter, slug, lead },
+  });
+  expect(started.status()).toBe(201);
+  const outbox = await page.request.get(`/api/demo/outbox?to=${lead}`, {
+    headers: { Authorization: `Bearer ${SEED_TOKEN}` },
+  });
+  await page.goto(outboxSchema.parse(await outbox.json())[0]?.link ?? '');
+  await expect(title(page, `Welcome to ${longChapter}`)).toBeVisible();
+  // Nothing around the step leads past it.
+  await expect(page.getByRole('navigation')).toHaveCount(0);
+  await expect(more(page)).toHaveCount(0);
+
+  await page.getByLabel('Name', { exact: true }).fill(longName);
+  await page.keyboard.press('Enter');
+  await expect(title(page, 'Home')).toBeFocused();
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [1440, 900],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(page.getByText(`You are signed in as ${longName}`)).toBeVisible();
+    expect(await misfits(page), `Home at ${width}`).toEqual([]);
+    await more(page).click();
+    await expect(sheet(page).getByText(longName)).toBeVisible();
+    expect(await misfits(page), `the sheet at ${width}`).toEqual([]);
+    await page.keyboard.press('Escape');
+  }
+});
