@@ -93,9 +93,23 @@ function Invitations({ chapter }: { chapter: Me['chapter'] }) {
   // How often the preview has refused to make a link, because this browser has not typed its demo
   // door's code: the first card says so, each time anew. Never in a production build.
   const [closed, setClosed] = useState(0);
+  /**
+   * Takes a 401 to inviting or sending again, in a build that has the demo page. Two things
+   * answer so there: the session has ended, as everybody's does at each deploy of the preview,
+   * or this browser has not typed the door's code. Who is signed in tells them apart. Nobody: the
+   * way in, as for any screen of a chapter (chapter-shell.tsx). Somebody: it was the door.
+   */
   const closedToThisBrowser = (error: unknown) => {
     if (!__LOCAL_OR_PREVIEW__ || refusalOf(error) !== 'signed-out') return false;
-    setClosed((times) => times + 1);
+    api.session().then(
+      () => {
+        setClosed((times) => times + 1);
+      },
+      (unanswered: unknown) => {
+        if (refusalOf(unanswered) === 'signed-out') location.replace('/');
+        else showToast({ message: words.notChanged });
+      },
+    );
     return true;
   };
 

@@ -275,6 +275,33 @@ test('A lead on a device that has not typed the code: inviting and sending again
   });
 });
 
+// The same refusal, 401, is what a lead gets whose session has ended, as everybody's does at each
+// deploy of the preview, while the device keeps its proof of the code. The page asks who is
+// signed in before it speaks of a code. Here the door has no code at all, as in the local app.
+test('A lead whose session has ended while Invitations was open is taken to sign in, and is not told to enter a code', async ({
+  page,
+}) => {
+  const gamma = await chapterWithItsLead(page);
+  await page.goto(`/${gamma.slug}/invitations`);
+  await page.getByLabel('Email addresses').fill(gamma.person('carl'));
+  await page.getByLabel('Email addresses').press('Enter');
+
+  await test.step('Her session ends, as a deploy ends it, and she presses Send invitations', async () => {
+    const ended = await page.request.delete('/api/session', {
+      headers: { Origin: test.info().project.use.baseURL ?? '' },
+    });
+    expect(ended.status()).toBe(204);
+    await page.getByRole('button', { name: 'Send invitations' }).click();
+    await expect(page).toHaveURL('/');
+    await expect(
+      closeUp(page.getByRole('heading', { name: 'Sign in to your chapter' })),
+    ).toBeVisible();
+    // Nothing spoke of a code: the device may well have typed it, and here there is none.
+    await expect(page.getByText(/entered the preview’s code/)).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Enter the code' })).toHaveCount(0);
+  });
+});
+
 test('Invitations on the smallest phone, 320 by 568: “Send invitations” stands above the bar as it opens, and the way to the demo inbox is in view after a send', async ({
   page,
 }) => {
