@@ -150,3 +150,13 @@ Must-fix 12 and 13 are fixed. After a refused removal the returned row's Change 
 ## Verdict: approved after two returns; In QA
 
 Carried to the next story that touches People: the resumed row from the press (above) and the nits of this pass; from the third pass the name's column at 320 for a lead, the rhythm under a name, the no-chapter card's moment and its three titles, the toast over a low row, and the stopped clock around AC2's toast; and the second pass's carried list.
+
+## The short pass: AC2's film, `c80343a..d4e0cd7`
+
+QA passed AC1, AC3 and AC4 and returned AC2 for its film alone: the role question was in no frame and the pause question in one. Both returns were used; the orchestrator took one short pass in `e2e/na-23.spec.ts` only, as the product owner chose for stories 2.3, 2.4 and 2.6, and wrote it down as a decision made without asking.
+
+`7142be4`: the role question (dismissed, and asked again) and the pause question each have a step of their own whose close-up is the question; the answer comes in the next step. Read by the orchestrator: 28 lines in the spec, no product file, no assertion weaker (the question is matched as a heading by its exact words, and the pause's sentence is asserted as well).
+
+**My checks on `d4e0cd7`:** typecheck, lint, test (665), e2e (169 in 10.1 minutes) and check, all exit 0.
+
+**Verdict: approved; In QA again.**
