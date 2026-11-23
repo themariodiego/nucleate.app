@@ -2641,12 +2641,12 @@
       "story": "2.5",
       "title": "Find people in my chapter",
       "parent": "NA-2",
-      "status": "In Progress",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-25-find-people-in-my-chapter",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-23T19:46",
-      "updates": 9,
+      "updated": "2026-11-23T20:15",
+      "updates": 11,
       "comments": [
         {
           "at": "2026-11-23T05:52",
@@ -2701,6 +2701,18 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "In Review -> In Progress. In Review -> In Progress: returned by the review, the story's second and last return. The whole list is in docs/reviews/na-23-review.md, \"Third pass\".\n\nChecks on 1ceafa8: typecheck, lint, test (665), e2e (167), check, all exit 0. Must-fix 8 to 11 are fixed.\n\nMust-fix:\n12. apps/web/src/people/people-screen.tsx:54-57 with :186 — after a refused removal, every search that hides and shows that row again pulls the keyboard from the search field to the row's Change. The Change takes the keyboard once, when the row returns; a test that types in the search afterwards.\n13. docs/DESIGN.md:163, docs/ARCHITECTURE.md:69 and :151 — the row's layout (4a3a059) and a paused member's photo served to nobody (f7311fe) are not what the documents say. Also the keyboard's return after a refused removal.\n\nTaken with them, each with a test:\n- use-people.ts:97: a made change is never dropped because another change was answered first; only when a list sent after it has been answered.\n- use-people.ts:109-110: nothing said of teams for a resumed row until the new list is in.\n- chapter-store.ts:462-473: photo null for a paused member in a lead's list.\n\nCarried, not for this round: the name's column at 320, the rhythm under a name, the no-chapter card's moment and titles, the toast over a low row, the stopped clock around AC2's toast."
+        },
+        {
+          "at": "2026-11-23T20:15",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-23T20:15",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Fix round after the third pass (the story's second and last return). In Review again.\n\nDiff for the review: 77b817c..HEAD. One commit per item; every test below was seen to fail on the code before its fix (the fix \"broken\" by its absence), and passes with it.\n\n## Must-fix\n- 12, e7bb6f4: a returned row's Change takes the keyboard once. The row says when its Change has taken the keyboard (onTookKeyboard), and the mark is cleared then. Test \"A removal that is refused gives the keyboard back to the row that returns\", extended: after the refusal, \"sør\" hides Mira's row, Backspace shows it again, \"ren\" follows; the search keeps the keyboard and holds \"søren\", and no sheet opens. Before the fix it failed (the keyboard on her Change).\n- 13, 39d6892: docs/DESIGN.md (People: where the role, team lines and tags stand on a computer and on a phone, the order a screen reader hears; a lead sees a paused member's letters and nothing of their teams; nothing of teams right after a resume; the keyboard taken once by a row whose removal was refused) and docs/ARCHITECTURE.md (the routes and \"A photo\": a paused member's photo served to nobody, a lead included, and named in no answer until a resume).\n\n## Taken with them\n- 21c58a7: a made change is never dropped for another change's answer. Lists and changes are counted apart: a list is kept only if nothing sent after it was kept; a change unless a list sent after it was kept. Each change's answer is applied through the state's own update, so two in one moment both stand. Test \"Two changes answered in the other order are both kept\" (Åse's role change held back until Søren's pause is answered): failed twice in two before; the test of a late list still passes.\n- 5652500: between a resume's answer and the teams asked anew, the row says nothing of teams (the hook keeps who was resumed since the last kept list). Test \"Between a resume and the teams asked for anew, the row says nothing of teams\" (the reload's teams held back): failed before (\"On no team yet\").\n- d39381a: a lead's list names no photo for a paused member (seen() names a photo only for an active member). The Worker test of the paused photo now also reads Anton in Asta's list: photo null while paused, his photo once resumed. Failed before.\n\n## Not taken (carried by the review)\nThe name's column at 320 for a lead; the rhythm under a name; the no-chapter card's moment and its three titles; the toast over a low row; the stopped clock around AC2's toast.\n\n## Checks on the head (one round, 39d6892)\npnpm typecheck exit 0; pnpm lint exit 0; pnpm test 665 passed; pnpm e2e 169 passed (9.7 minutes); pnpm check exit 0 (shell 141.1 KB of 180 KB); pnpm e2e:evidence e2e/na-23.spec.ts 14 passed, no step on the whole screen. No test was weakened, skipped or deleted; only e2e/na-23.spec.ts and apps/worker/src/api/people.test.ts gained tests."
         }
       ]
     },
