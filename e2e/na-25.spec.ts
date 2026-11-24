@@ -84,9 +84,11 @@ test('AC1: a rail with the seven places on a computer, a bottom bar and a More s
   });
   await test.step('Her photo at the foot of the rail: her profile and Sign out', async () => {
     await more(page).click();
-    await expect(closeUp(sheet(page).getByText('Alma Example'))).toBeVisible();
+    // Since stories 2.5 and 2.6, People and Teams stand between her name and her profile, which no
+    // one close-up holds any more. The close-up is on the two things the step is about.
+    await expect(sheet(page).getByText('Alma Example')).toBeVisible();
     await expect(closeUp(sheet(page).getByRole('link', { name: 'Your profile' }))).toBeVisible();
-    await expect(sheet(page).getByRole('button', { name: 'Sign out' })).toBeVisible();
+    await expect(closeUp(sheet(page).getByRole('button', { name: 'Sign out' }))).toBeVisible();
     // The places are in the rail, and not offered twice.
     await expect(sheet(page).getByRole('link', { name: 'Events' })).toBeHidden();
   });
