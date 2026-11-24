@@ -238,7 +238,7 @@
    * the accent its leads chose (apps/web/src/shell/chapter-shell.tsx), and the three accent tokens
    * are that colour's there: the colour, its light partner and its dark one. The brand green needs
    * no rule: it is what the tokens are. The dark yellow is no colour for text (docs/DESIGN.md,
-   * section 8), so yellow's text is black.
+   * section 8), so yellow's text is black. Red is no accent: it is the colour of an error.
    */
   [data-accent='blue'] {
     --color-accent: var(--color-blue);
@@ -254,11 +254,6 @@
     --color-accent: var(--color-yellow);
     --color-accent-tint: var(--color-yellow-tint);
     --color-accent-ink: var(--color-ink);
-  }
-  [data-accent='red'] {
-    --color-accent: var(--color-red);
-    --color-accent-tint: var(--color-red-tint);
-    --color-accent-ink: var(--color-red-ink);
   }
 
   :focus-visible {

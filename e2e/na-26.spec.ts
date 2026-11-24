@@ -135,8 +135,13 @@ test('AC1: as a lead, I set the chapter’s name, time zone, the day the week st
     await swatches.scrollIntoViewIfNeeded();
     await expect(chosenIn(closeUp(weekStart))).toHaveText('Monday');
   });
-  await test.step('Its accent is the brand green, one of the palette’s five', async () => {
-    await expect(closeUp(swatches).getByRole('radio')).toHaveCount(5);
+  await test.step('Its accent is the brand green, one of four from the palette', async () => {
+    await expect(closeUp(swatches).getByRole('radio')).toHaveCount(4);
+    // Red is the colour of an error, and no chapter's accent.
+    await expect(swatches.getByText('Red')).toHaveCount(0);
+    await expect(
+      page.getByText('It colours small details, such as people’s initials.'),
+    ).toBeVisible();
     await expect(accent(page, 'Green')).toBeChecked();
   });
   await test.step('Spaces alone are no name: nothing is saved', async () => {
@@ -449,11 +454,11 @@ test('Every accent of the palette keeps a member’s letters readable, and the c
     await expect(page.locator('[data-accent]').first()).toHaveAttribute('data-accent', one);
   }
   // Colour never carries the choice alone: each has its name, and the chosen one says so.
-  await expect(page.getByRole('radiogroup', { name: 'Accent' }).getByRole('radio')).toHaveCount(5);
-  for (const label of ['Green', 'Blue', 'Purple', 'Yellow', 'Red']) {
+  await expect(page.getByRole('radiogroup', { name: 'Accent' }).getByRole('radio')).toHaveCount(4);
+  for (const label of ['Green', 'Blue', 'Purple', 'Yellow']) {
     await expect(page.getByRole('radiogroup', { name: 'Accent' }).getByText(label)).toBeVisible();
   }
-  await expect(accent(page, 'Red')).toBeChecked();
+  await expect(accent(page, 'Yellow')).toBeChecked();
   await expectNoAccessibilityViolations(page);
 });
 

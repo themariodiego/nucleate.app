@@ -14,10 +14,12 @@ export const weekDays = [
 ] as const;
 
 /**
- * The accents a chapter chooses from: the brand green and the four colours of the Nucleate
- * palette. An accent is named, never given as a colour: the web app's tokens say what each is.
+ * The accents a chapter chooses from: the brand green and three colours of the Nucleate palette.
+ * An accent is a colour of small details, such as people's initials. Red is not among them: it is
+ * the colour of an error. An accent is named, never given as a colour: the web app's tokens say
+ * what each is.
  */
-export const accents = ['green', 'blue', 'purple', 'yellow', 'red'] as const;
+export const accents = ['green', 'blue', 'purple', 'yellow'] as const;
 export type Accent = (typeof accents)[number];
 
 /** How the leaderboard works: everyone is listed and may opt out, only who opts in is, or there is none. */

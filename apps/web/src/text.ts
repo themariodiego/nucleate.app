@@ -263,8 +263,9 @@ export const text = {
       sunday: 'Sunday',
     },
     accent: 'Accent',
-    accentHint: 'From the Nucleate palette. Every screen of the chapter is drawn with it.',
-    accents: { green: 'Green', blue: 'Blue', purple: 'Purple', yellow: 'Yellow', red: 'Red' },
+    // What it does today, and no more: it is a colour of details.
+    accentHint: 'From the Nucleate palette. It colours small details, such as people’s initials.',
+    accents: { green: 'Green', blue: 'Blue', purple: 'Purple', yellow: 'Yellow' },
     leaderboard: 'Leaderboard',
     leaderboardHint: 'Who is listed on Rank, the week’s board.',
     leaderboards: {

@@ -5,6 +5,7 @@ import {
   startingSettings,
   type SettingsChange,
 } from '@nucleate/shared';
+import { runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { chapterStore } from '../chapter/chapter-store';
@@ -191,6 +192,8 @@ it('refuses with 400 whatever cannot be a setting, before any store is asked, an
     { timeZone: '' },
     { weekStart: 'someday' },
     { accent: 'pink' },
+    // Red was a choice while the story was built. It is the colour of an error, and no accent.
+    { accent: 'red' },
     { accent: '#13D6B0' },
     { leaderboard: 'on' },
     { xpSmall: 0 },
@@ -291,6 +294,22 @@ it('tells every member the chapter’s accent with who they are, and nothing els
   expect(told.chapter).toStrictEqual({ slug: 'alpha', name: 'Alpha', accent: 'yellow' });
 });
 
+it('reads an accent that is no longer among the choices as the brand green, and lets a lead choose anew', async () => {
+  const [asta, alma] = [await signedIn('alpha.lead'), await signedIn('alpha.member1')];
+  await changed(await asta.change({ accent: 'purple' }));
+  // As a store could hold it from the days when red was offered: demo and test chapters only.
+  await runInDurableObject(chapterStore(env, 'demo-alpha'), (_, { storage }) => {
+    storage.sql.exec("UPDATE settings SET accent = 'red'");
+  });
+
+  // Neither the chapter's every screen nor the settings page is stopped by it.
+  expect((await alma.me()).chapter.accent).toBe('green');
+  expect((await asta.settings()).settings.accent).toBe('green');
+  const anew = await changed(await asta.change({ accent: 'blue' }));
+  expect(anew.settings.accent).toBe('blue');
+  expect(anew.history[0]).toMatchObject({ setting: 'accent', from: 'green', to: 'blue' });
+});
+
 it('keeps the changes of two leads, to the same setting too, each under the name of who made it', async () => {
   const asta = await signedIn('alpha.lead');
   expect((await asta.changeMember('alpha.coordinator', { role: 'lead' })).status).toBe(200);
@@ -326,8 +345,8 @@ it('keeps a lead’s name in the history when they are paused, and when they are
       { by: 'Aksel Example', setting: 'accent', from: 'green', to: 'blue' },
     ]);
     // And he changes nothing more, also asked of the store itself, whatever the directory says.
-    expect((await aksel.change({ accent: 'red' })).status, status).toBe(404);
-    const change: SettingsChange = { accent: 'red' };
+    expect((await aksel.change({ accent: 'yellow' })).status, status).toBe(404);
+    const change: SettingsChange = { accent: 'yellow' };
     const store = chapterStore(env, 'demo-alpha');
     expect(
       await store.changeSettings('demo-alpha.coordinator', change, 'Alpha', clock.now()),
@@ -343,7 +362,7 @@ it('answers nobody who is not a member of the chapter, asked of the store itself
   // Beta's lead is a lead, and nobody in Alpha.
   expect(await store.settingsFor('demo-beta.lead', 'Alpha')).toBeUndefined();
   expect(
-    await store.changeSettings('demo-beta.lead', { accent: 'red' }, 'Alpha', clock.now()),
+    await store.changeSettings('demo-beta.lead', { accent: 'yellow' }, 'Alpha', clock.now()),
   ).toBeUndefined();
   expect(await store.nameKept()).toBeUndefined();
 });
@@ -364,7 +383,7 @@ it('answers the hundred newest changes, and says that older ones are kept', asyn
 
 it('goes back to what a chapter starts with when the demo data is loaded again', async () => {
   const asta = await signedIn('alpha.lead');
-  await changed(await asta.change({ name: 'Alpha Copenhagen', accent: 'red', xpSmall: 12 }));
+  await changed(await asta.change({ name: 'Alpha Copenhagen', accent: 'purple', xpSmall: 12 }));
 
   expect((await ask('/api/demo/reset', { method: 'POST', headers: seed })).status).toBe(204);
   expect(await asta.settings()).toEqual({

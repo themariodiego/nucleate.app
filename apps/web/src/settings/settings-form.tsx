@@ -34,7 +34,6 @@ const swatches: Record<Accent, string> = {
   blue: 'bg-blue',
   purple: 'bg-purple',
   yellow: 'bg-yellow',
-  red: 'bg-red',
 };
 // A pill like a chip: white with an edge, and black when it is the one chosen. The radio button in
 // it is the browser's own, drawn nowhere, so the keyboard's ring is the pill's.

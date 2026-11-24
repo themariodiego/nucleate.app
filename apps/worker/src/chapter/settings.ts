@@ -1,4 +1,5 @@
 import {
+  accents,
   historyShown,
   settingNames,
   startingSettings,
@@ -13,7 +14,16 @@ import { auditLog, members, settings } from './schema';
 
 const { name, timeZone, weekStart, accent, leaderboard, xpSmall, xpMedium, xpLarge } = settings;
 const asSet = { name, timeZone, weekStart, accent, leaderboard, xpSmall, xpMedium, xpLarge };
-const kept = (tx: Transaction) => tx.select(asSet).from(settings).get();
+/**
+ * The settings row, if a lead has changed anything yet. An accent in it that is no longer among
+ * the choices reads as the one every chapter starts with: red was a choice while story 2.8 was
+ * built, in demo and test chapters only, and what cannot be an accent must stop no screen.
+ */
+function kept(tx: Transaction) {
+  const row = tx.select(asSet).from(settings).get();
+  const accent = accents.find((one) => one === row?.accent) ?? startingSettings.accent;
+  return row && { ...row, accent };
+}
 
 /**
  * The chapter's settings: as a lead last set them, or, while no lead has set anything, what every

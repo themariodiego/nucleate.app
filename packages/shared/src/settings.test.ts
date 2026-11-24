@@ -82,8 +82,9 @@ it('takes XP as a whole number within its bounds, and nothing else', () => {
 
 it('takes the days, the accents and the leaderboards there are, and no other', () => {
   expect(weekDays).toHaveLength(7);
-  // The Nucleate palette: the brand green and its four colours of detail.
-  expect(accents).toEqual(['green', 'blue', 'purple', 'yellow', 'red']);
+  // From the Nucleate palette: the brand green and three of its colours of detail. Red is none of
+  // them: it is the colour of an error, and the guide keeps it off Rank.
+  expect(accents).toEqual(['green', 'blue', 'purple', 'yellow']);
   expect(leaderboards).toEqual(['opt-out', 'opt-in', 'off']);
   for (const [setting, offered] of Object.entries({
     weekStart: weekDays,
@@ -91,7 +92,7 @@ it('takes the days, the accents and the leaderboards there are, and no other', (
     leaderboard: leaderboards,
   })) {
     for (const one of offered) expect(takes({ [setting]: one }), one).toBe(true);
-    for (const refused of ['', 'Monday', 'pink', '#13D6B0', 'on', 1, null]) {
+    for (const refused of ['', 'Monday', 'pink', 'red', '#13D6B0', 'on', 1, null]) {
       expect(takes({ [setting]: refused }), `${setting} ${String(refused)}`).toBe(false);
     }
   }
