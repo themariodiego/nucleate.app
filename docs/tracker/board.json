@@ -3059,12 +3059,12 @@
       "story": "2.7",
       "title": "Move around the app",
       "parent": "NA-2",
-      "status": "In Acceptance",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-27-move-around-the-app",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-23T11:59",
-      "updates": 21,
+      "updated": "2026-11-24T21:19",
+      "updates": 22,
       "comments": [
         {
           "at": "2026-11-23T06:28",
@@ -3231,6 +3231,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-11-24T21:19",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Acceptance -> In Progress. Returned by the gate of Epic 2, design pass across the epic: one must-fix, one sentence. The Rank place says \"The week's board will be here, with the XP from finished work.\" (apps/web/src/text.ts:136, and the same string in e2e/na-25.spec.ts:31). docs/DESIGN.md, written with story 2.8, says the week's ranking is \"Rank\" wherever a hint names it, and never \"board\", which is where the tasks are. Right: the ranking named as Rank or \"the week's ranking\". Nothing else of this story is asked for. The story had its two returns; this is one short pass for one string, taken by the orchestrator on the product owner's earlier choices of a short pass."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-25/"
