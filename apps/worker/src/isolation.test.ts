@@ -98,7 +98,11 @@ const taken: Record<string, () => unknown> = {
   'POST /api/c/:chapter/teams/:team/requests/:member': () => ({ accept: true }),
 };
 
-/** Every table of Beta's store with its rows, and Beta's rows of the directory: all that is Beta's. */
+/**
+ * All that is Beta's: every table of its store with its rows, and of the directory its own rows
+ * and its people's: who they are, their sessions, what they approved for the connector, and the
+ * emails that wait for them and for whom they invited.
+ */
 async function allOfBeta() {
   const store = await runInDurableObject(env.CHAPTER.getByName(beta.id), (_, { storage }) => {
     const tables = storage.sql
@@ -110,15 +114,68 @@ async function allOfBeta() {
       tables.map(({ name }) => [name, storage.sql.exec(`SELECT * FROM "${name}"`).toArray()]),
     );
   });
-  const theirs = async (table: string, column: string) =>
-    (await env.DIRECTORY.prepare(`SELECT * FROM ${table} WHERE ${column} = ?`).bind(beta.id).all())
-      .results;
+  const people = beta.people.map(({ userId }) => userId);
+  const rows = async (table: string, column: string, values: string[]) =>
+    (
+      await env.DIRECTORY.prepare(
+        `SELECT * FROM ${table} WHERE "${column}" IN (${values.map(() => '?').join()}) ORDER BY "${column}", 1`,
+      )
+        .bind(...values)
+        .all()
+    ).results;
+  const kept = await env.DIRECTORY.prepare('SELECT * FROM connector_records ORDER BY key').all();
   const directory = {
-    chapters: await theirs('chapters', 'id'),
-    memberships: await theirs('memberships', 'chapter_id'),
-    invitations: await theirs('invitations', 'chapter_id'),
+    chapters: await rows('chapters', 'id', [beta.id]),
+    memberships: await rows('memberships', 'chapter_id', [beta.id]),
+    invitations: await rows('invitations', 'chapter_id', [beta.id]),
+    users: await rows('users', 'id', people),
+    sessions: await rows('sessions', 'user_id', people),
+    // What the connector keeps of a member is under a key that names them: `grant:<user>:…`.
+    approvals: kept.results.filter(({ key }) => people.includes(String(key).split(':')[1] ?? '')),
+    outbox: await rows('outbox', 'to', [guest, ...beta.people.map(({ email }) => email)]),
   };
   return { store, directory };
+}
+
+/**
+ * A member lets a client in through the connector, as far as the directory keeps it: a client
+ * registers, the consent screen is opened for the member, and the member allows it.
+ */
+async function approvedFor(member: Record<string, string>, chapter: string) {
+  const redirectUri = 'http://127.0.0.1:8976/callback';
+  const registered = await ask('/oauth/register', {
+    method: 'POST',
+    headers: json,
+    body: JSON.stringify({
+      client_name: 'Claude',
+      redirect_uris: [redirectUri],
+      token_endpoint_auth_method: 'none',
+    }),
+  });
+  const { client_id: clientId } = await registered.json<{ client_id: string }>();
+  const verifier = new TextEncoder().encode(crypto.randomUUID() + crypto.randomUUID());
+  const challenge = new Uint8Array(await crypto.subtle.digest('SHA-256', verifier));
+  const request = new URLSearchParams({
+    response_type: 'code',
+    client_id: clientId,
+    redirect_uri: redirectUri,
+    code_challenge: btoa(String.fromCharCode(...challenge)).replace(/[+/=]/g, (sign) =>
+      sign === '+' ? '-' : sign === '/' ? '_' : '',
+    ),
+    code_challenge_method: 'S256',
+    state: 'the-state-the-client-set-out-with',
+    resource: `${origin}/mcp`,
+    scope: 'identity',
+  });
+  const consent = `/api/c/${chapter}/connector/consent`;
+  const screen = await ask(`${consent}?${request.toString()}`, { headers: member });
+  const { handle } = await screen.json<{ handle: string }>();
+  const kept = screen.headers.getSetCookie().map((cookie) => cookie.split(';', 1).join());
+  return ask(consent, {
+    method: 'POST',
+    headers: { ...member, ...json, Cookie: [member.Cookie, ...kept].join('; ') },
+    body: JSON.stringify({ handle, allow: true }),
+  });
 }
 
 let before: Awaited<ReturnType<typeof allOfBeta>>;
@@ -160,6 +217,7 @@ beforeAll(async () => {
     body: JSON.stringify({ people: [{ email: guest, role: 'member' }] }),
   });
   expect([photo.status, request.status, invited.status]).toEqual([200, 200, 201]);
+  expect((await approvedFor(birk, beta.slug)).status).toBe(200);
   ofBeta.photos = (await photo.json<{ photo: string }>()).photo;
   ofBeta.invitations =
     (await invited.json<{ invitations: { id: string }[] }>()).invitations[0]?.id ?? '';
@@ -403,6 +461,17 @@ it('is refused at Beta’s address with a session that an email link started, as
 it('would see a change: the picture of Beta holds every table of a chapter’s store, and differs once Beta’s own lead changes a setting', async () => {
   const tables = Object.values(storeSchema).filter((table) => isTable(table));
   expect(Object.keys(before.store)).toEqual(expect.arrayContaining(tables.map(getTableName)));
+  // And of the directory, what is Beta's and its people's: who they are, where they are signed
+  // in, what they approved for the connector, and the emails that wait for them and their guest.
+  expect(before.directory).toMatchObject({
+    chapters: [{ id: beta.id }],
+    memberships: beta.people.map(() => ({ chapter_id: beta.id })),
+    invitations: [{ email: guest }],
+    users: beta.people.map(() => ({})),
+    sessions: [{ user_id: 'demo-beta.lead' }, { user_id: 'demo-beta.member1' }],
+    approvals: [{ key: expect.stringMatching(/^grant:demo-beta\.member1:/) as string }],
+    outbox: [{ to: guest }],
+  });
 
   const betasLead = await signedInAs('beta.lead');
   const changed = await ask('/api/c/beta/settings', {
