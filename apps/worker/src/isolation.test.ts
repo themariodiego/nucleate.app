@@ -352,14 +352,17 @@ it('asks the routes of every story so far, and a tool', () => {
 });
 
 describe('Alpha’s lead, at Beta’s address, is answered as at an address of no chapter, and no store is reached', () => {
-  it.each(ofAChapter)('%s', async (_, { method, path }) => {
+  it.each(ofAChapter)('%s', async (route, { method, path }) => {
+    const body = taken[route]?.();
     const [refused, nowhere] = [
-      await asked(lead, method, addressOf(path, beta.slug)),
-      await asked(lead, method, addressOf(path, 'gamma')),
+      await asked(lead, method, addressOf(path, beta.slug), body),
+      await asked(lead, method, addressOf(path, 'gamma'), body),
     ];
 
     expect([refused.status, nowhere.status]).toEqual([404, 404]);
+    // Nothing tells the two apart: not the words, and not what the answer is sent with.
     expect(await refused.text()).toBe(await nowhere.text());
+    expect([...refused.headers]).toEqual([...nowhere.headers]);
     expect(reached()).toEqual([]);
   });
 });
