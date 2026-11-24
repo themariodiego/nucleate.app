@@ -289,6 +289,10 @@ export const text = {
       xpLarge: 'A large task earns at least as much as a medium one.',
     },
     save: 'Save changes',
+    // Above the button, and said to a screen reader as it changes: what the form holds that is not
+    // saved, so that a chosen accent or a typed name is never taken for the chapter's own.
+    notSavedYet: (what: string) => `Not saved yet: ${what}.`,
+    allSaved: 'No changes to save.',
     notLoaded: 'The settings could not be loaded.',
     // Toasts: one line, about thirty letters on the narrowest phone.
     saved: 'Settings saved.',

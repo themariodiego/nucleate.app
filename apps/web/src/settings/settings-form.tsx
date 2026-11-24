@@ -19,7 +19,9 @@ import { Button } from '../ui/button';
 import { Choice } from '../ui/choice';
 import { Field } from '../ui/field';
 import { oncePerGesture } from '../ui/keyboard';
-import { changeFrom, sizes, type Typed, type Wrong } from './change';
+import { changeFrom, sizes, unsavedIn, type Typed, type Wrong } from './change';
+
+const and = new Intl.ListFormat('en-GB', { type: 'conjunction' });
 
 const words = text.settings;
 
@@ -124,6 +126,7 @@ export function SettingsForm({
       setWrong((before) => ({ ...before, [setting]: undefined }));
     },
   });
+  const unsaved = unsavedIn(typed, kept, fresh);
   const zones = useMemo((): Record<string, string> => {
     // This device's zone and UTC first: among four hundred places, the two a lead most likely
     // means. Then every place by the words it is read in, so that typing its first letters finds it.
@@ -226,10 +229,22 @@ export function SettingsForm({
           />
         ))}
       </div>
-      {/* One press for each gesture: a second click would find nothing changed, and say so. */}
-      <Button type="submit" loading={saving} {...oncePerGesture()}>
-        {words.save}
-      </Button>
+      <div className="grid grid-cols-1 gap-8">
+        {/* What a save would send, named, so that a chosen pill or a typed name is not taken for
+            saved. The room of two lines is kept, so that the button under it stays where it is. */}
+        <p
+          role="status"
+          className={`min-h-two-lines text-body-sm ${unsaved.length > 0 ? '' : 'text-ink-soft'}`}
+        >
+          {unsaved.length > 0
+            ? words.notSavedYet(and.format(unsaved.map((setting) => words.what[setting])))
+            : words.allSaved}
+        </p>
+        {/* One press for each gesture: a second click would ask again, and say so. */}
+        <Button type="submit" loading={saving} {...oncePerGesture()}>
+          {words.save}
+        </Button>
+      </div>
     </form>
   );
 }

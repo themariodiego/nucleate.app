@@ -66,3 +66,19 @@ export function changeFrom(
   );
   return { change: Object.fromEntries(differing) };
 }
+
+/**
+ * The settings whose controls hold what is not saved, in the order of the page: what differs from
+ * what the chapter keeps, what cannot be the setting at all, and what no lead has saved yet
+ * (`fresh`). A name is compared without its outer spaces, as it would be kept.
+ */
+export function unsavedIn(typed: Typed, kept: Settings, fresh: Typed = {}): SettingName[] {
+  const held = new Map<string, string | number>(
+    carried({ ...fresh, ...typed }).map(([setting, value]) => [String(setting), value ?? '']),
+  );
+  return settingNames.filter((setting) => {
+    const value = held.get(setting);
+    const asKept = typeof value === 'string' ? value.trim() : value;
+    return value !== undefined && (setting in fresh || asKept !== kept[setting]);
+  });
+}

@@ -117,6 +117,7 @@ test('AC1: as a lead, I set the chapter’s name, time zone, the day the week st
   const zone = page.getByLabel('Time zone');
   const weekStart = page.getByLabel('Week starts on');
   const swatches = page.getByRole('radiogroup', { name: 'Accent' });
+  const unsaved = page.getByRole('form').getByRole('status');
 
   await test.step('Behind More, Gamma’s lead is offered Settings', async () => {
     await page.goto(`/${gamma.slug}/home`);
@@ -131,6 +132,7 @@ test('AC1: as a lead, I set the chapter’s name, time zone, the day the week st
     // This browser is on UTC, which is also where a chapter starts.
     await expect(chosenIn(closeUp(zone))).toHaveText(/^UTC \(GMT/);
     await expect(page.getByText('Not saved yet: this is your device’s time zone.')).toBeVisible();
+    await expect(unsaved).toHaveText('Not saved yet: the time zone.');
     await expectNoAccessibilityViolations(page);
   });
   await test.step('A chapter’s week starts on Monday', async () => {
@@ -171,8 +173,18 @@ test('AC1: as a lead, I set the chapter’s name, time zone, the day the week st
     await expect(closeUp(swatches)).toBeVisible();
     await expect(accent(page, 'Purple')).toBeChecked();
   });
+  await test.step('Near Save the page says what is not saved yet: the purple pill is a choice, not the chapter’s accent', async () => {
+    await save(page).scrollIntoViewIfNeeded();
+    await expect(closeUp(unsaved)).toHaveText(
+      'Not saved yet: the chapter’s name, the time zone, the week’s first day and the accent.',
+    );
+    // Said to a screen reader as it changes, without the keyboard being moved.
+    await expect(unsaved).toHaveRole('status');
+    expect((await gamma.kept()).settings.accent).toBe('green');
+  });
   await test.step('She saves: at once the page speaks of Gamma Copenhagen', async () => {
     await saved(page);
+    await expect(unsaved).toHaveText('No changes to save.');
     const says = page.getByText(/^How Gamma Copenhagen works\./);
     await says.scrollIntoViewIfNeeded();
     await expect(closeUp(says)).toBeVisible();
@@ -509,7 +521,8 @@ test('A second lead’s change, made while the first lead’s page is open, is k
     await save(page).click();
     await expect(entries).toHaveCount(6);
     // One toast for one save: the words are of what the server did, which was nothing.
-    await expect(page.getByRole('status')).toHaveText('Nothing has changed.');
+    await expect(page.getByText('Nothing has changed.')).toBeVisible();
+    await expect(page.getByText('Settings saved.')).toHaveCount(0);
     await expect(entries.first()).toContainText('Nora Example changed the accent');
     await expect(accent(page, 'Blue')).toBeChecked();
   });

@@ -1,6 +1,6 @@
 import { startingSettings, type Settings } from '@nucleate/shared';
 import { expect, it } from 'vitest';
-import { changeFrom } from './change';
+import { changeFrom, unsavedIn } from './change';
 
 const kept: Settings = { ...startingSettings, name: 'Gamma' };
 
@@ -56,4 +56,22 @@ it('sends what no lead has saved yet whatever it is: this device’s time zone, 
   expect(changeFrom({ timeZone: 'UTC' }, kept, { timeZone: 'Europe/Copenhagen' })).toEqual({
     change: { timeZone: 'UTC' },
   });
+});
+
+it('names the settings whose controls hold what is not saved, in the order of the page', () => {
+  expect(unsavedIn({}, kept)).toEqual([]);
+  // Put back, or the same with spaces around it, is saved already.
+  expect(unsavedIn({ name: ' Gamma ', xpSmall: '10', accent: 'green' }, kept)).toEqual([]);
+  expect(unsavedIn({ accent: 'purple', name: 'Gamma Aarhus', xpLarge: '60' }, kept)).toEqual([
+    'name',
+    'accent',
+    'xpLarge',
+  ]);
+  // What cannot be the setting at all is not saved either.
+  expect(unsavedIn({ name: '  ', xpSmall: 'ten' }, kept)).toEqual(['name', 'xpSmall']);
+  // Nor is what no lead has saved yet, though it be what the chapter started on.
+  expect(unsavedIn({}, kept, { timeZone: 'UTC' })).toEqual(['timeZone']);
+  expect(unsavedIn({ timeZone: 'UTC' }, kept, { timeZone: 'Europe/Copenhagen' })).toEqual([
+    'timeZone',
+  ]);
 });
