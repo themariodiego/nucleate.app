@@ -89,6 +89,7 @@ export {
   timeOfDay,
   timeZoneLabel,
   timeZoneNamed,
+  timeZoneOrDevice,
   timeZones,
 } from './dates';
 export {

@@ -34,6 +34,14 @@ export const timeZoneSchema = z
 export const deviceTimeZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 /**
+ * The time zone a person's dates are told in: their own, if they have chosen one and this
+ * platform knows it, and otherwise their device's. A zone that the server keeps and an older
+ * browser has never heard of would stop every helper below.
+ */
+export const timeZoneOrDevice = (zone: string | null): string =>
+  zone !== null && isTimeZone(zone) ? zone : deviceTimeZone();
+
+/**
  * Every time zone the platform offers, A to Z by name, with each of `also` among them where the
  * platform knows it only as an alias (a device can be set to `UTC`, which the list leaves out).
  */

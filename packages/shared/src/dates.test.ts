@@ -1,5 +1,12 @@
 import { expect, it } from 'vitest';
-import { dayOf, isTimeZone, timeOfDay, timeZoneNamed } from './dates';
+import {
+  dayOf,
+  deviceTimeZone,
+  isTimeZone,
+  timeOfDay,
+  timeZoneNamed,
+  timeZoneOrDevice,
+} from './dates';
 
 it('says a time of day by the clock of the zone it is asked for, in two digits each', () => {
   const moment = new Date('2026-11-23T08:05:00Z');
@@ -25,4 +32,14 @@ it('knows a time zone by a name the platform has for it, and never by an offset 
   // The platform itself takes an offset for a zone ("+01:00"): it has no place and no summer time.
   for (const offset of ['+01:00', '-2359', '+23']) expect(isTimeZone(offset), offset).toBe(false);
   expect(isTimeZone('Mars/Olympus_Mons')).toBe(false);
+});
+
+it('tells a reader’s dates in their own time zone, and in their device’s when this platform does not know theirs', () => {
+  expect(timeZoneOrDevice('Asia/Tokyo')).toBe('Asia/Tokyo');
+  expect(timeZoneOrDevice(null)).toBe(deviceTimeZone());
+  // A zone the server keeps and this browser has never heard of would stop the date helper.
+  const unknown = 'Mars/Olympus_Mons';
+  expect(() => dayOf(new Date(), unknown)).toThrow(RangeError);
+  expect(timeZoneOrDevice(unknown)).toBe(deviceTimeZone());
+  expect(dayOf(new Date('2026-11-19T12:00:00Z'), timeZoneOrDevice(unknown))).toMatch(/Nov/);
 });

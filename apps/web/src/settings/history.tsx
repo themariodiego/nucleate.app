@@ -1,6 +1,7 @@
 import {
   dayOf,
   timeOfDay,
+  timeZoneOrDevice,
   type ChapterSettings,
   type SettingChanged,
   type SettingName,
@@ -29,10 +30,11 @@ function valueWords(setting: SettingName, value: SettingChanged['from']): string
 /**
  * The history of a chapter's settings, newest first: for each change who made it, what it changed
  * from what to what, and when, all three as the server says them. The day and the time are told in
- * the reader's own time zone, or their device's until they have chosen one.
+ * the reader's own time zone, or their device's until they have chosen one, and also when this
+ * browser does not know the one they chose.
  */
 export function History({ history, older }: Pick<ChapterSettings, 'history' | 'older'>) {
-  const zone = useMe().member.timeZone ?? undefined;
+  const zone = timeZoneOrDevice(useMe().member.timeZone);
   if (history.length === 0) return <EmptyState>{words.noHistory}</EmptyState>;
   return (
     <>
