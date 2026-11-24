@@ -71,10 +71,13 @@ export function changeSettings(
     return to === undefined || to === from ? [] : [{ setting, from, to }];
   });
   if (changed.length > 0) {
-    const row = { ...before, ...change, updatedAt: now };
+    // The row is written once, with what the chapter had until now, and changed from then on.
     tx.insert(settings)
-      .values({ id: 'chapter', ...row })
-      .onConflictDoUpdate({ target: settings.id, set: row })
+      .values({ id: 'chapter', ...before, updatedAt: now })
+      .onConflictDoNothing()
+      .run();
+    tx.update(settings)
+      .set({ ...change, updatedAt: now })
       .run();
     for (const detail of changed) {
       const entry = { id: crypto.randomUUID(), memberId, kind: 'setting' as const, detail };

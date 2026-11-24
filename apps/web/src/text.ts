@@ -175,6 +175,7 @@ export const text = {
       invite: 'invite people',
       'manage-members': 'change roles, pause memberships and remove people',
       'manage-teams': 'create teams and choose who is on them',
+      'change-settings': 'change the chapter’s settings',
     },
   },
   // A chapter's teams, which everybody sees and a lead starts and fills. A team's coordinator is a
@@ -239,6 +240,73 @@ export const text = {
     answered: 'Answered already.',
     // Who was named left the team or the chapter a moment ago: the team is shown as it is now.
     changedMeanwhile: 'The team changed. See it now.',
+  },
+  // A chapter's settings, for its leads, and the history of their changes.
+  settings: {
+    title: 'Settings',
+    whatFor: (chapter: string) => `How ${chapter} works. Each change is listed in the history.`,
+    name: 'Chapter name',
+    // Two lines at most on the narrowest phone, like the sentence that takes its place.
+    nameHint: (most: number) => `Up to ${most} letters. The chapter’s address stays as it is.`,
+    noName: 'Enter the chapter’s name.',
+    timeZone: 'Time zone',
+    timeZoneHint: 'The chapter’s week starts and ends by its clock.',
+    weekStart: 'Week starts on',
+    weekStartHint: 'The week’s board starts again on this day.',
+    days: {
+      monday: 'Monday',
+      tuesday: 'Tuesday',
+      wednesday: 'Wednesday',
+      thursday: 'Thursday',
+      friday: 'Friday',
+      saturday: 'Saturday',
+      sunday: 'Sunday',
+    },
+    accent: 'Accent',
+    accentHint: 'From the Nucleate palette. Every screen of the chapter is drawn with it.',
+    accents: { green: 'Green', blue: 'Blue', purple: 'Purple', yellow: 'Yellow', red: 'Red' },
+    leaderboard: 'Leaderboard',
+    leaderboardHint: 'Who is listed on Rank, the week’s board.',
+    leaderboards: {
+      'opt-out': 'Everyone, with an opt-out',
+      'opt-in': 'Only members who opt in',
+      off: 'Off',
+    },
+    xp: 'XP for a finished task',
+    xpHint: 'What an approved task earns, by its size.',
+    sizes: { xpSmall: 'Small task', xpMedium: 'Medium task', xpLarge: 'Large task' },
+    notXp: (least: number, most: number) => `Enter a whole number from ${least} to ${most}.`,
+    save: 'Save changes',
+    notLoaded: 'The settings could not be loaded.',
+    // Toasts: one line, about thirty letters on the narrowest phone.
+    saved: 'Settings saved.',
+    nothingChanged: 'Nothing has changed.',
+    notSaved: 'Not saved. Try again.',
+    // No answer came: the server may have saved it. The history, asked for anew, says whether.
+    noAnswer: 'No answer. Check the history.',
+    history: 'History',
+    noHistory:
+      'No setting has been changed yet. Each change will be listed here, with who made it and when.',
+    // "Greta Example changed the accent from “Green” to “Purple”."
+    changed: (who: string, what: string, from: string, to: string) =>
+      `${who} changed ${what} from ${from} to ${to}.`,
+    // A value that is words, not a number, as it stands in that sentence.
+    quoted: (value: string) => `“${value}”`,
+    // Whoever changed something through the server before saying their name.
+    someone: 'A lead',
+    what: {
+      name: 'the chapter’s name',
+      timeZone: 'the time zone',
+      weekStart: 'the week’s first day',
+      accent: 'the accent',
+      leaderboard: 'the leaderboard',
+      xpSmall: 'the XP for a small task',
+      xpMedium: 'the XP for a medium task',
+      xpLarge: 'the XP for a large task',
+    },
+    // "Tue 24 Nov, 14:05", in the reader's own time zone.
+    when: (day: string, time: string) => `${day}, ${time}`,
+    older: (shown: number) => `These are the ${shown} newest changes. Older ones are kept.`,
   },
   // A member's profile in one chapter: the step before Home on their first sign-in there, and
   // their profile page afterwards. The two share a form.

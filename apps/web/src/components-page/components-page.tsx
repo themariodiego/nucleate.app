@@ -49,7 +49,8 @@ function Row({ label, children }: { label?: string; children: ReactNode }) {
 const colours = {
   carries: ['canvas', 'surface', 'line', 'line-strong', 'ink-soft', 'ink-hover', 'ink'],
   // Each colour of the brand, then its light and its dark partner.
-  partners: ['accent', 'blue', 'purple', 'yellow', 'red'].flatMap((colour) => [
+  // The accent first: the brand green, unless a chapter's leads chose another for its screens.
+  partners: ['accent', 'green', 'blue', 'purple', 'yellow', 'red'].flatMap((colour) => [
     colour,
     `${colour}-tint`,
     `${colour}-ink`,

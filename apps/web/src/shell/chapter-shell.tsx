@@ -1,4 +1,4 @@
-import type { OwnProfile } from '@nucleate/shared';
+import type { Me, OwnProfile } from '@nucleate/shared';
 import { Outlet, useLocation } from '@tanstack/react-router';
 import { Bar, MoreSheet, Rail, useWhere } from './navigation';
 import { useCallback, useEffect, useState } from 'react';
@@ -8,7 +8,7 @@ import { FirstSignIn, nobodyHere } from '../profile/profile-screens';
 import { text } from '../text';
 import { Card } from '../ui/card';
 import { Logo } from '../ui/logo';
-import { KeepMe, MeInChapter, TitleTakesKeyboard } from './chapter';
+import { KeepChapter, KeepMe, MeInChapter, TitleTakesKeyboard } from './chapter';
 import { PlaceCard } from './places';
 
 /**
@@ -37,6 +37,10 @@ const waiting = (
  * with nothing of the chapter around it: they see the rail or the bar come and go. A member who has not said their name in this chapter is
  * asked it first, whichever of its addresses they open, with nothing around the step that leads
  * past it. Once it is saved, the screen they came for, with the keyboard on its title.
+ *
+ * The shell names the chapter's accent on the element around everything it draws, which is what
+ * makes the accent tokens that colour's on every screen of the chapter (`styles.css`). The element
+ * has no box of its own: the rail, the screen and the bar are laid out as if it were not there.
  */
 export function ChapterShell({ chapter }: { chapter: string }) {
   const me = useAnswer(() => api.me(chapter));
@@ -44,9 +48,13 @@ export function ChapterShell({ chapter }: { chapter: string }) {
   const { route } = useWhere();
   // What the member saved since the chapter answered, and where the name step was saved.
   const [kept, setKept] = useState<Partial<OwnProfile>>({});
+  const [keptOfChapter, setKeptOfChapter] = useState<Partial<Me['chapter']>>({});
   const [namedAt, setNamedAt] = useState<string>();
   const keep = useCallback((saved: Partial<OwnProfile>) => {
     setKept((before) => ({ ...before, ...saved }));
+  }, []);
+  const keepChapter = useCallback((saved: Partial<Me['chapter']>) => {
+    setKeptOfChapter((before) => ({ ...before, ...saved }));
   }, []);
   const signedOut = me.state === 'refused' && me.refusal === 'signed-out';
   useEffect(() => {
@@ -69,9 +77,10 @@ export function ChapterShell({ chapter }: { chapter: string }) {
       </KeepMe>
     );
   }
-  const ready = me.state === 'ready' && member ? { ...me.data, member } : undefined;
+  const chapterNow = me.state === 'ready' && { ...me.data.chapter, ...keptOfChapter };
+  const ready = chapterNow && member ? { chapter: chapterNow, member } : undefined;
   return (
-    <>
+    <div data-accent={ready?.chapter.accent} className="contents">
       <Rail me={ready} />
       <main
         aria-busy={me.state === 'loading' || signedOut || undefined}
@@ -89,9 +98,11 @@ export function ChapterShell({ chapter }: { chapter: string }) {
           ) : ready ? (
             <MeInChapter value={ready}>
               <KeepMe value={keep}>
-                <TitleTakesKeyboard value={namedAt === pathname}>
-                  <Outlet />
-                </TitleTakesKeyboard>
+                <KeepChapter value={keepChapter}>
+                  <TitleTakesKeyboard value={namedAt === pathname}>
+                    <Outlet />
+                  </TitleTakesKeyboard>
+                </KeepChapter>
               </KeepMe>
             </MeInChapter>
           ) : (
@@ -101,6 +112,6 @@ export function ChapterShell({ chapter }: { chapter: string }) {
       </main>
       <Bar me={ready} />
       {ready && <MoreSheet me={ready} />}
-    </>
+    </div>
   );
 }

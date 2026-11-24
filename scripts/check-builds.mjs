@@ -150,7 +150,7 @@ async function asALeadOfAlpha(page) {
   const profile = { id: 'member-1', email: 'alpha.lead@nucleate.test', photo: null, line: '' };
   const said = { work: '', skills: [], wants: [], timeZone: null, showEmail: false };
   const me = {
-    chapter: alpha,
+    chapter: { ...alpha, accent: 'green' },
     member: { ...profile, ...said, name: 'Asta Example', role: 'lead' },
   };
   await page.route('**/api/session', (route) => route.fulfill({ json: { chapters: [alpha] } }));

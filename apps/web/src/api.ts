@@ -1,4 +1,5 @@
 import {
+  chapterSettingsSchema,
   consentAnswerSchema,
   consentSchema,
   invitationOpenedSchema,
@@ -17,6 +18,7 @@ import {
   type NewTeam,
   type MemberChange,
   type Profile,
+  type SettingsChange,
 } from '@nucleate/shared';
 import { useEffect, useState } from 'react';
 
@@ -178,6 +180,14 @@ export const api = {
   askToJoin: (chapter: string, team: string) => changeTeams(chapter, `/${team}/requests`, 'POST'),
   answerRequest: (chapter: string, team: string, member: string, accept: boolean) =>
     changeTeams(chapter, `/${team}/requests/${member}`, 'POST', { accept }),
+  /** A chapter's settings with the history of their changes. For a lead: `not-allowed` for anybody else. */
+  settings: async (chapter: string) =>
+    chapterSettingsSchema.parse(await (await ask(`/api/c/${chapter}/settings`)).json()),
+  /** Changes one setting or several, and answers them all, with their history, as they are then. */
+  changeSettings: async (chapter: string, change: SettingsChange) => {
+    const changed = await ask(`/api/c/${chapter}/settings`, 'PATCH', change);
+    return chapterSettingsSchema.parse(await changed.json());
+  },
   /** Opens an invitation with its link's token: the chapter joined, and whether this browser is signed in now. `not-found` is one that no longer works. */
   openInvitation: async (token: string) =>
     invitationOpenedSchema.parse(await (await ask('/api/invitation', 'POST', { token })).json()),

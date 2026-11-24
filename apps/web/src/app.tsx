@@ -15,6 +15,7 @@ import { CouldNotLoad, HomeScreen, Notice, SignOut } from './home-screen';
 import { InvitationScreen, invitedTo } from './invitation-screen';
 import { InvitationsScreen } from './invitations/invitations-screen';
 import { PersonScreen, ProfileScreen } from './profile/profile-screens';
+import { SettingsScreen } from './settings/settings-screen';
 import { ChapterShell } from './shell/chapter-shell';
 import { isPlace } from './shell/navigation';
 import { NoPageHere, PlaceScreen } from './shell/places';
@@ -70,9 +71,9 @@ const home = ({ slug }: { slug: string }) => ({ chapter: slug, place: 'home' });
 // What each address shows. `/authorize` is where an app such as Claude sends a person to approve
 // its access, `/sign-in` is where a sign-in link leads and `/invitation` where an invitation's
 // does. Every other address is a chapter's, `/<chapter>/…`, and stands in that chapter's shell:
-// its places, a member's own profile, its invitations, its teams and each team's page, its people
-// and another member's page, and words of their
-// own for anything else there. `/` is the way in.
+// its places, a member's own profile, its invitations, its settings, its teams and each team's
+// page, its people and another member's page, and words of their own for anything else there.
+// `/` is the way in.
 const root = createRootRoute();
 const chapter = createRoute({
   getParentRoute: () => root,
@@ -149,6 +150,11 @@ const invitations = createRoute({
   path: 'invitations',
   component: InvitationsScreen,
 });
+const settings = createRoute({
+  getParentRoute: () => chapter,
+  path: 'settings',
+  component: SettingsScreen,
+});
 const teams = createRoute({
   getParentRoute: () => chapter,
   path: 'teams',
@@ -170,6 +176,7 @@ const routes = root.addChildren([
     place,
     profile,
     invitations,
+    settings,
     teams,
     team,
     peopleOfChapter,

@@ -25,6 +25,7 @@ const bearer = (token = '') => ({ Authorization: `Bearer ${token}` });
 const ownPage = () => ({ Origin: test.info().project.use.baseURL ?? '' });
 const names = { greta: 'Greta Example', nora: 'Nora Example', carl: 'Carl Example' };
 type Who = keyof typeof names;
+const noProfile = { line: '', work: '', skills: [], wants: [], timeZone: null, showEmail: false };
 
 /**
  * Starts Gamma with Greta, its lead, and whoever else is named, each in their role, and signs the
@@ -53,8 +54,7 @@ async function gammaWith(page: Page, others: Partial<Record<Who, Role>> = {}, na
     });
     const token = outboxSchema.parse(await outbox.json())[0]?.link.split('#')[1];
     await send('POST', '/api/invitation', { token });
-    const said = { line: '', work: '', skills: [], wants: [], timeZone: null, showEmail: false };
-    await send('PUT', `${at}/me`, { ...said, name: names[who] });
+    await send('PUT', `${at}/me`, { ...noProfile, name: names[who] });
     signedIn.set(who, await page.context().cookies());
   };
   const signInAs = async (who: Who) => {
@@ -146,7 +146,8 @@ test('AC1: as a lead, I set the chapter’s name, time zone, the day the week st
   });
   await test.step('The week starts on Sunday, and the accent is purple', async () => {
     await weekStart.selectOption({ label: 'Sunday' });
-    await accent(page, 'Purple').check();
+    // As a person does: a press on the pill, which is the radio button's label.
+    await swatches.getByText('Purple').click();
     await expect(chosenIn(closeUp(weekStart))).toHaveText('Sunday');
     await expect(closeUp(swatches)).toBeVisible();
     await expect(accent(page, 'Purple')).toBeChecked();
@@ -402,27 +403,24 @@ test('Every accent of the palette keeps a member’s letters readable, and the c
     await gamma.change({ accent: one });
     await openSettings(page, gamma.slug);
     const letters = more(page).getByText('GE');
-    const [ink, tint] = await letters.evaluate((disc) => {
+    const drawn = await letters.evaluate((disc) => {
       const { color, backgroundColor } = getComputedStyle(disc);
-      return [color, backgroundColor];
+      // The accent as text on a card, as a highlighted figure is set.
+      const probe = document.createElement('i');
+      probe.style.color = 'var(--color-accent-ink)';
+      probe.style.backgroundColor = 'var(--color-surface)';
+      disc.append(probe);
+      const onCard = getComputedStyle(probe);
+      const colours = { color, backgroundColor, ink: onCard.color, card: onCard.backgroundColor };
+      probe.remove();
+      return colours;
     });
     expect(
-      contrast(rgb(ink ?? ''), rgb(tint ?? '')),
+      contrast(rgb(drawn.color), rgb(drawn.backgroundColor)),
       `${one}: the letters on their tint`,
     ).toBeGreaterThanOrEqual(4.5);
-    // The accent as text on a card, as a highlighted figure is set.
-    const onCard = await page.evaluate(() => {
-      const root = getComputedStyle(document.querySelector('[data-accent]') ?? document.body);
-      const probe = document.createElement('i');
-      probe.style.color = root.getPropertyValue('--color-accent-ink');
-      probe.style.backgroundColor = root.getPropertyValue('--color-surface');
-      document.body.append(probe);
-      const { color, backgroundColor } = getComputedStyle(probe);
-      probe.remove();
-      return [color, backgroundColor];
-    });
     expect(
-      contrast(rgb(onCard[0] ?? ''), rgb(onCard[1] ?? '')),
+      contrast(rgb(drawn.ink), rgb(drawn.card)),
       `${one}: as text on a card`,
     ).toBeGreaterThanOrEqual(4.5);
     await expect(page.locator('[data-accent]').first()).toHaveAttribute('data-accent', one);
@@ -515,11 +513,11 @@ for (const width of [320, phone.viewport.width, 1440]) {
   test(`At ${width} pixels wide the longest names and a long history fit the settings page`, async ({
     page,
   }) => {
-    const longest = `${'Gammelby-Vesterhavsk '.repeat(3)}`.trim().slice(0, 60);
+    const longest = 'Gammelby-Vesterhavsk '.repeat(3).slice(0, 60);
     expect(longest).toHaveLength(60);
     const gamma = await gammaWith(page, {}, longest);
     await gamma.send('PUT', `/api/c/${gamma.slug}/me`, {
-      ...{ line: '', work: '', skills: [], wants: [], timeZone: null, showEmail: false },
+      ...noProfile,
       name: 'Maximiliane-Alexandrine Exampleberger-Sampleholm von Example',
     });
     // Forty changes, the name among them, from one sixty letters to another.

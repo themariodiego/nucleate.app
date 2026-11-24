@@ -22,6 +22,12 @@ export function useMe(): Me {
 export const KeepMe = createContext<(saved: Partial<OwnProfile>) => void>(() => undefined);
 
 /**
+ * Takes what a lead saved of the chapter itself, its name and its accent, into the shell's one
+ * copy of it, so that every screen of the chapter shows it from then on.
+ */
+export const KeepChapter = createContext<(saved: Partial<Me['chapter']>) => void>(() => undefined);
+
+/**
  * Whether the screen that is drawn now takes the keyboard on its title: the name step stood in its
  * place a moment ago, and the step and its keyboard are gone.
  */
