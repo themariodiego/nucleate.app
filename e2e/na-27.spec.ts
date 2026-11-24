@@ -63,7 +63,7 @@ test('AC1: signed in to Alpha, when I change the address to a Beta page I see no
   });
 
   const atBeta = await page.locator('body').ariaSnapshot();
-  /** Opens an address of Beta's, and holds that it is that screen again, to the word. */
+  /** Opens an address, and holds that it is that screen again, to the word, once its button has come. */
   const sameScreenAt = async (address: string) => {
     await page.goto(address);
     await expect(closeUp(title(page, notFound))).toBeVisible();
@@ -85,6 +85,7 @@ test('AC1: signed in to Alpha, when I change the address to a Beta page I see no
   await test.step('A person of Beta, by their own address: there is nobody here', async () => {
     await page.goto('/beta/people/member-demo-beta.lead');
     await expect(closeUp(title(page, 'There is nobody here'))).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Go to your chapter' })).toBeVisible();
     await expect(page.locator('body')).not.toContainText(ofBeta);
   });
 
@@ -99,9 +100,7 @@ test('AC1: signed in to Alpha, when I change the address to a Beta page I see no
   });
 
   await test.step('An address that no chapter has is the same screen, word for word', async () => {
-    await page.goto('/no-such-chapter/home');
-    await expect(closeUp(title(page, notFound))).toBeVisible();
-    expect(await page.locator('body').ariaSnapshot()).toBe(atBeta);
+    await sameScreenAt('/no-such-chapter/home');
   });
 
   await test.step('“Go to your chapter” takes her back to Alpha', async () => {
