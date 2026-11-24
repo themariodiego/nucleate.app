@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
 import { preview, previewBefore } from './published.mjs';
@@ -10,12 +11,13 @@ import { preview, previewBefore } from './published.mjs';
 //
 // The address moved once, on 24 November 2026, from `dk.nucleate.app` to `demo.nucleate.app`
 // (answer A25). The old one is kept for the pilot's real members, so nothing that runs may send
-// the preview there again.
+// the preview there again. `previewBefore`, and what is asked of it here, go in the change of
+// Epic 12 that puts production there; the build's refusal of that address stays.
 
 const repository = fileURLToPath(new URL('../..', import.meta.url));
 const hostOf = (/** @type {string} */ address) => new URL(address).host;
 /** @param {string} file a file of the repository, named from its root */
-const textOf = (file) => readFileSync(new URL(file, `file://${repository}`), 'utf8');
+const textOf = (file) => readFileSync(join(repository, file), 'utf8');
 
 /** Every file git keeps under the folders whose files run: the app, the scripts, the specs, the workflows. */
 const filesThatRun = () =>
