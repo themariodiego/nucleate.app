@@ -345,6 +345,8 @@ test('AC3: pnpm check:isolation passes, and fails when a route reaches chapter d
     const { exitCode, output } = await run(page, ['pnpm', 'check:isolation'], clone);
     expect(exitCode).toBe(1);
     expect(output).toMatch(theRoute);
+    // The door threw, so the route answered with a fault where the suite holds it to 404.
+    expect(output).toContain('expected [ 500, 500 ] to deeply equal [ 404, 404 ]');
     expect(output).toContain('Each chapter is not on its own.');
     await show(page, 'What it said of the route', lineOf(output, theRoute));
   });
@@ -358,7 +360,11 @@ test('AC3: pnpm check:isolation passes, and fails when a route reaches chapter d
     expect(exitCode).toBe(1);
     expect(output).not.toContain('The Worker’s source reaches a chapter’s store');
     expect(output).toMatch(theRouteOutside);
+    // What the route answered Alpha's lead, as the suite read it: the address Beta's lead invited.
+    const toldHer = /expected '.*guest@nucleate\.test.*' not to match/;
+    expect(output).toMatch(toldHer);
     expect(output).toContain('Each chapter is not on its own.');
     await show(page, 'What it said of the route', lineOf(output, theRouteOutside));
+    await show(page, 'And of its answer', lineOf(output, toldHer).split(' not to match')[0] ?? '');
   });
 });
