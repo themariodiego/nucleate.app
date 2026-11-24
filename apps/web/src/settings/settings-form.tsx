@@ -108,6 +108,8 @@ export function SettingsForm({
     onChange: (to: string | { target: { value: string } }) => {
       const value = typeof to === 'string' ? to : to.target.value;
       setTyped((before) => ({ ...before, [setting]: value }));
+      // What was said of this setting was said of what stood here before.
+      setWrong((before) => before.filter((one) => one !== setting));
     },
   });
   const zones = useMemo(

@@ -131,9 +131,11 @@ test('AC1: as a lead, I set the chapter’s name, time zone, the day the week st
     await expect(chosenIn(closeUp(zone))).toHaveText(/^UTC \(GMT/);
     await expectNoAccessibilityViolations(page);
   });
-  await test.step('A chapter starts with its week from Monday, in the brand green', async () => {
+  await test.step('A chapter’s week starts on Monday', async () => {
     await swatches.scrollIntoViewIfNeeded();
     await expect(chosenIn(closeUp(weekStart))).toHaveText('Monday');
+  });
+  await test.step('Its accent is the brand green, one of the palette’s five', async () => {
     await expect(closeUp(swatches).getByRole('radio')).toHaveCount(5);
     await expect(accent(page, 'Green')).toBeChecked();
   });
@@ -146,21 +148,27 @@ test('AC1: as a lead, I set the chapter’s name, time zone, the day the week st
   });
   await test.step('She names it Gamma Copenhagen, on Copenhagen’s clock', async () => {
     await name.fill('Gamma Copenhagen');
+    // What was said of the name before leaves with it.
+    await expect(page.getByText('Enter the chapter’s name.')).toHaveCount(0);
     await zone.selectOption('Europe/Copenhagen');
     await expect(closeUp(name)).toHaveValue('Gamma Copenhagen');
     await expect(chosenIn(closeUp(zone))).toHaveText(/^Copenhagen \(GMT\+[12]\)$/);
   });
-  await test.step('The week starts on Sunday, and the accent is purple', async () => {
+  await test.step('She sets the week to start on Sunday', async () => {
     await weekStart.selectOption({ label: 'Sunday' });
+    await expect(chosenIn(closeUp(weekStart))).toHaveText('Sunday');
+  });
+  await test.step('And chooses purple as the accent', async () => {
     // As a person does: a press on the pill, which is the radio button's label.
     await swatches.getByText('Purple').click();
-    await expect(chosenIn(closeUp(weekStart))).toHaveText('Sunday');
     await expect(closeUp(swatches)).toBeVisible();
     await expect(accent(page, 'Purple')).toBeChecked();
   });
   await test.step('She saves: at once the page speaks of Gamma Copenhagen', async () => {
     await saved(page);
-    await expect(closeUp(page.getByText(/^How Gamma Copenhagen works\./))).toBeVisible();
+    const says = page.getByText(/^How Gamma Copenhagen works\./);
+    await says.scrollIntoViewIfNeeded();
+    await expect(closeUp(says)).toBeVisible();
     // The page begins at the window's top, where a caption lies by default.
     await caption(page, 'She saves: at once the page speaks of Gamma Copenhagen', 'bottom');
   });
@@ -184,9 +192,11 @@ test('AC1: as a lead, I set the chapter’s name, time zone, the day the week st
       accent: 'purple',
     });
   });
-  await test.step('And so are the week’s first day and the accent', async () => {
+  await test.step('So is the week’s first day, Sunday', async () => {
     await swatches.scrollIntoViewIfNeeded();
     await expect(chosenIn(closeUp(weekStart))).toHaveText('Sunday');
+  });
+  await test.step('And the accent, purple', async () => {
     await expect(closeUp(swatches)).toBeVisible();
     await expect(accent(page, 'Purple')).toBeChecked();
     await expectNoAccessibilityViolations(page);
@@ -231,7 +241,7 @@ test('AC2: I choose how the leaderboard works: everyone with an opt-out, opt-in,
   await test.step('A chapter starts with everyone on the leaderboard, with an opt-out', async () => {
     await openSettings(page, gamma.slug);
     await leaderboard.scrollIntoViewIfNeeded();
-    await expect(closeUp(chosenIn(leaderboard))).toHaveText('Everyone, with an opt-out');
+    await expect(chosenIn(closeUp(leaderboard))).toHaveText('Everyone, with an opt-out');
     await expect(closeUp(page.getByText('Who is listed on Rank, the week’s board.'))).toBeVisible();
     expect((await gamma.kept()).settings.leaderboard).toBe('opt-out');
   });
@@ -256,7 +266,7 @@ test('AC2: I choose how the leaderboard works: everyone with an opt-out, opt-in,
       await saved(page);
       await reloaded(page);
       await leaderboard.scrollIntoViewIfNeeded();
-      await expect(closeUp(chosenIn(leaderboard))).toHaveText(label);
+      await expect(chosenIn(closeUp(leaderboard))).toHaveText(label);
       expect((await gamma.kept()).settings.leaderboard).toBe(mode);
     });
   }
@@ -568,6 +578,33 @@ test('The settings could not be loaded: the page says so, and Try again loads th
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByLabel('Chapter name')).toHaveValue('Gamma');
   await expect(page.locator('main')).toBeFocused();
+});
+
+test('While the settings are asked for, the page keeps the form’s room: nothing moves when they come', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page);
+  const held: (() => Promise<void>)[] = [];
+  await page.route(`**/api/c/${gamma.slug}/settings`, (route) => {
+    held.push(() => route.continue());
+  });
+  await page.goto(`/${gamma.slug}/settings`);
+  const heading = page.getByRole('heading', { name: 'History' });
+  await expect(heading).toBeVisible();
+  // The local app asks twice as a screen opens, as React has it while an app is developed.
+  await expect.poll(() => held.length).toBeGreaterThan(0);
+  const before = await heading.boundingBox();
+  // Nothing of the form is drawn, said or reached by the keyboard until it is the chapter's own.
+  await expect(page.getByLabel('Chapter name')).toBeHidden();
+  await expect(page.getByRole('textbox')).toHaveCount(0);
+  await title(page, 'Settings').focus();
+  await page.keyboard.press('Tab');
+  expect(await page.evaluate(() => document.activeElement?.closest('form'))).toBeNull();
+  await expectNoAccessibilityViolations(page);
+
+  for (const answer of held) await answer();
+  await expect(page.getByLabel('Chapter name')).toBeVisible();
+  expect(await heading.boundingBox()).toEqual(before);
 });
 
 for (const width of [320, phone.viewport.width, 1440]) {
