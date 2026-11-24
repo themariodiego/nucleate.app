@@ -276,8 +276,8 @@ function addressOf(path: string, chapter?: string, named = beta.slug, records = 
   return filled.join('/');
 }
 
-/** What the connector's own server answers one request of the protocol, acting for an approval. */
-async function connectorSays(approval: Approval, method: string, params: object = {}) {
+/** What the connector's own server answers one request of the protocol, acting for an approval: a result, or an error. */
+async function connectorAnswers(approval: Approval, method: string, params: object = {}) {
   const request = new Request(`${origin}/mcp`, {
     method: 'POST',
     headers: { ...json, Accept: 'application/json, text/event-stream' },
@@ -287,8 +287,10 @@ async function connectorSays(approval: Approval, method: string, params: object 
   const said = await (await handler.fetch(request)).text();
   // One event of a stream, or plain JSON.
   const [, data = said] = /^data: (.*)$/m.exec(said) ?? [];
-  return (JSON.parse(data) as { result?: Record<string, unknown> }).result;
+  return JSON.parse(data) as { result?: Record<string, unknown>; error?: { code: number } };
 }
+const connectorSays = async (...asked: Parameters<typeof connectorAnswers>) =>
+  (await connectorAnswers(...asked)).result;
 
 interface Tool {
   name: string;
@@ -412,6 +414,25 @@ describe('Alpha’s lead, at every address that is no chapter’s, with Beta’s
     }
   });
 });
+
+// The suite asks every tool. A resource or a prompt would be a second and a third thing a client
+// can ask the connector for: the day it offers one, this fails, and the suite learns to ask it.
+it.each([
+  ['resources/list', 'resources'],
+  ['resources/templates/list', 'resourceTemplates'],
+  ['prompts/list', 'prompts'],
+])(
+  'finds the connector offering nothing by %s: tools are all a client can ask it for',
+  async (list, things) => {
+    const { result, error } = await connectorAnswers(
+      { userId: alphasLead, chapterId: alpha.id },
+      list,
+    );
+
+    // Today the connector does not know the question; a list with nothing in it would do as well.
+    expect([error?.code, result?.[things] ?? []]).toEqual([result ? undefined : -32601, []]);
+  },
+);
 
 describe('Alpha’s lead, through the connector', () => {
   it.each(tools)(
