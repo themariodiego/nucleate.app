@@ -20,11 +20,16 @@
 // When the new version answers, the command goes in through the demo door with the code, as nobody
 // else can, and fails unless the demo people and a sign-in are there (question Q45,
 // scripts/lib/door-proof.mjs). It signs out again and says what it found in one line.
+//
+// Last it asks at the address the preview had before, as a stranger, and fails while the preview
+// is still found there: that address is kept for real members (answer A25,
+// scripts/lib/address-before.mjs).
 import './lib/through-proxy.mjs';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { previewHasLeft } from './lib/address-before.mjs';
 import { buildFolder, builtConfig, builtFiles, refusalToDeployToPreview } from './lib/builds.mjs';
 import { cloudflare, resultOf } from './lib/cloudflare.mjs';
 import {
@@ -36,7 +41,7 @@ import {
 import { resetAndLook } from './lib/door-proof.mjs';
 import { appAnswers } from './lib/dev-server.mjs';
 import { readSettings } from './lib/local-settings.mjs';
-import { preview } from './lib/published.mjs';
+import { preview, previewBefore } from './lib/published.mjs';
 import { wrangler } from './lib/wrangler.mjs';
 
 /** @param {string} words */
@@ -118,14 +123,19 @@ try {
   if (!deployed.ok) throw new Stopped('The deploy failed. What Wrangler said is above.');
 
   await previewAnswers();
+  /** Stops the deploy with what a look found wrong. The new version is on the preview by then. */
+  const stop = (/** @type {unknown} */ error) => {
+    const why = error instanceof Error ? error.message : String(error);
+    throw new Stopped(withoutValues(why, unread));
+  };
   // The reset, the look through the demo door with the code, and the line that says what it found.
   const onGitHub = Boolean(process.env.GITHUB_ACTIONS);
-  await resetAndLook({ fetch, say, origin: preview, seedToken, door, onGitHub }).catch(
-    (/** @type {unknown} */ error) => {
-      const why = error instanceof Error ? error.message : String(error);
-      throw new Stopped(withoutValues(why, unread));
-    },
-  );
+  await resetAndLook({ fetch, say, origin: preview, seedToken, door, onGitHub }).catch(stop);
+  // And the look at the address the preview had before, where nothing of it may answer any more.
+  say('Asking at the address the preview had before');
+  // The Worker's name is the preview's own: the refusal above held the build to it.
+  const worker = config.name ?? '';
+  say(await previewHasLeft({ fetch, before: previewBefore, worker }).catch(stop));
   say(`\nThe preview is at ${preview} with the demo chapters Alpha and Beta.`);
   say(`${preview}/demo asks each device once for the demo door’s code. It is in the Cloudflare`);
   say(`dashboard and nowhere else: the Worker ${config.name}, Settings, Variables and Secrets,`);

@@ -14,7 +14,13 @@ The product owner answers in this file or in the conversation. An answered quest
 **Meanwhile:** what was built or assumed, and how hard it is to change.
 -->
 
-These wait for the product owner. Asked and answered on 23 November 2026: Q11, Q18, Q20, Q22, Q33, Q37, Q49, Q52, Q53, Q54 and Q56 (answers A20 to A29); Q47, Q48, Q50, Q51, Q55, Q57 and Q59 were minor and are settled below. Q58 (renaming or deleting a team, withdrawing a request) would add a story, so it waits for the product owner. Q19 needs an answer from HQ: who is responsible for members' data.
+These wait for the product owner. Asked and answered on 23 November 2026: Q11, Q18, Q20, Q22, Q33, Q37, Q49, Q52, Q53, Q54 and Q56 (answers A20 to A29); Q47, Q48, Q50, Q51, Q55, Q57 and Q59 were minor and are settled below. Q58 (renaming or deleting a team, withdrawing a request) would add a story, so it waits for the product owner. Q60, from the preview's move on 24 November 2026, asks how `dk.nucleate.app` reaches the production account of answer A24; it is needed before Epic 12. Q19 needs an answer from HQ: who is responsible for members' data.
+
+### Q60 · Epic 12, the preview's move (answers A24 and A25) · 2026-11-24
+**Question:** Answer A24 gives production a Cloudflare account of its own, and answer A25 puts real members at `dk.nucleate.app`. The domain `nucleate.app` is in the account that holds the preview, and the plan of 19 November 2026 said that a domain lives in one account (`docs/PLAN.md`, section 6, point 9). Cloudflare's way to make a subdomain a zone of its own, which another account could hold, is for the Enterprise plan only: the table of availability on `developers.cloudflare.com/dns/zone-setups/subdomain-setup/`, read on 24 November 2026, says No for Free, Pro and Business. How does `dk.nucleate.app` reach a Worker in the other account?
+**Why it matters:** As things stand, the token GitHub holds for the preview can put a Worker in front of any address of `nucleate.app`, `dk.nucleate.app` among them (`docs/SECURITY_PRIVACY.md`, section 6). A24's wall holds only if the address real members use is not within that token's reach.
+**Options:** A the domain moves to production's account and the preview gets an address of another domain, or Cloudflare's own `workers.dev` address / B the domain stays, and `dk.nucleate.app` points across accounts by a way Epic 12 has to find and prove (not looked up here), with the preview's token still able to reach that address.
+**Meanwhile:** Nothing built, and nothing in this repository makes or holds `dk.nucleate.app`. The preview has left that address (24 November 2026); a build that names it is refused, and each deploy of the preview asks there whether the preview still answers. Needed before Epic 12, with the account of A24.
 
 ### Q58 · NA-24 · 2026-11-23
 **Question:** Story 2.6 asks for creating a team, adding members and a coordinator, and asking to join. It does not ask to rename a team, change what it is for, delete it, or take back a request to join. Should a later story add them?
@@ -132,6 +138,8 @@ These wait for the product owner. Asked and answered on 23 November 2026: Q11, Q
 ### A25 · Epic 12 (was Q22) · 2026-11-23
 **Question:** `dk.nucleate.app` is the preview for now, with demo data. Which address do real members use in the pilot?
 **Answer:** The product owner's own answer: "I want preview to be at demo.nucleate.app, then real members at dk.nucleate.app. nucleate.app will only be available to real users afterwards when I choose." So the preview moves from `dk.nucleate.app` to `demo.nucleate.app`, as a change of its own with a review, and `dk.nucleate.app` is kept for the pilot's real members in production (Epic 12, in the separate account of A24). The connector `nucleate.app (preview)` is added again once the preview has moved.
+
+**Before the move, 24 November 2026:** asked whether a DNS record named `demo` in the zone must be kept, since the deploy replaces one without asking, the product owner answered "No record, go ahead". The move is reviewed in `docs/reviews/preview-address-review.md`.
 
 ### A26 · NA-18 (was Q37) · 2026-11-23
 **Question:** The connector lets a member's access be sent to Claude (`claude.ai`) and to an app on the member's own device, such as Claude Code, and to nothing else. Should other assistants be able to connect?

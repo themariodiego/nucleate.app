@@ -339,6 +339,20 @@ describe('the deploy of the preview (preview.yml)', () => {
     expect(said).not.toMatch(/wrangler|curl|api\.cloudflare/);
   });
 
+  it('ends its deploy with a look at the address the preview had before, and only then says the preview is there', () => {
+    // The preview moved (answer A25), and its old address is kept for real members. What the
+    // look does is tried in scripts/lib/address-before.test.mjs, and this is its call: after the
+    // look through the door, and before the command's last words.
+    const deployCommand = readFileSync(new URL('deploy-preview.mjs', import.meta.url), 'utf8');
+    const inOrder = [
+      'await resetAndLook({ fetch, say, origin: preview, seedToken, door, onGitHub })',
+      'await previewHasLeft({ fetch, before: previewBefore, worker })',
+      'The preview is at ${preview} with the demo chapters Alpha and Beta.',
+    ].map((words) => deployCommand.indexOf(words));
+    expect(inOrder).not.toContain(-1);
+    expect(inOrder).toEqual(inOrder.toSorted((one, other) => one - other));
+  });
+
   it('reads no cache in the job that holds the secret, and leaves no token of GitHub’s in its checkout', () => {
     const steps = deploy.steps.join('\n');
     expect(steps).not.toMatch(/actions\/cache/);

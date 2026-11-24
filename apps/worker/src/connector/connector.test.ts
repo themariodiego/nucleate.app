@@ -1002,10 +1002,24 @@ it.each(['paused', 'removed'] as const)(
 );
 
 it('takes a token at the connector it was approved for, and nowhere else', async () => {
-  const { tokens } = await approvedBy('beta.lead');
+  const { tokens, clientId } = await approvedBy('beta.lead');
 
   // The same Worker asked at another address is another connector: the token is not its own.
   expect((await call(tokens.access_token, 'https://elsewhere.test/mcp')).status).toBe(401);
+  // Nor does the approval renew there. So when the app's address moves, as the preview's did
+  // (answer A25), what was approved at the old one opens nothing at the new: the connector is
+  // added again.
+  const renewedElsewhere = await askAt('https://elsewhere.test/oauth/token', {
+    method: 'POST',
+    body: new URLSearchParams({
+      grant_type: 'refresh_token',
+      refresh_token: tokens.refresh_token,
+      client_id: clientId,
+    }),
+  });
+  expect(await renewedElsewhere.json()).toMatchObject({ error: 'invalid_grant' });
+  // Asked where it was given, the same renewal is taken: it was the address that was wrong.
+  expect((await renewed(tokens.refresh_token, clientId)).status).toBe(200);
   // Neither the token nor what the directory keeps of it is a session of the app, or a token.
   const [stored] = (await records()).filter(({ key }) => String(key).startsWith('token:'));
   const idInTheDirectory = String(stored?.key).split(':').at(-1) ?? '';

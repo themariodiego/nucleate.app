@@ -31,14 +31,19 @@
   "durable_objects": { "bindings": [{ "name": "CHAPTER", "class_name": "ChapterStore" }] },
   "exports": { "ChapterStore": { "type": "durable-object", "storage": "sqlite" } },
   "env": {
-    // The preview at dk.nucleate.app: demo data only, reset on each deploy by `pnpm deploy:preview`.
-    // Everything it stores is its own and carries its name: this Worker with its chapter stores,
-    // and this directory, created in the EU jurisdiction. Nothing here is production's, and there
-    // is no production section: a person adds it, with its own names, in Epic 12.
+    // The preview at demo.nucleate.app: demo data only, reset on each deploy by
+    // `pnpm deploy:preview`. Everything it stores is its own and carries its name: this Worker
+    // with its chapter stores, and this directory, created in the EU jurisdiction. Nothing here is
+    // production's, and there is no production section: a person adds it, with its own names, in
+    // Epic 12.
     "preview": {
       "name": "nucleate-app-preview",
       "account_id": "e38e3f368f8ecc7f86e754703d5d1c44",
-      "routes": [{ "pattern": "dk.nucleate.app", "custom_domain": true }],
+      // The preview's one address, as scripts/lib/published.mjs says it: a build that names
+      // another is refused (scripts/lib/builds.mjs). Until 24 November 2026 it was the address
+      // that is now kept for the pilot's real members, which must never stand here again
+      // (answer A25).
+      "routes": [{ "pattern": "demo.nucleate.app", "custom_domain": true }],
       // One address only: no workers.dev address and no address per version.
       "workers_dev": false,
       "preview_urls": false,

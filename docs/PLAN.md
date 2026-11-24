@@ -2,6 +2,8 @@
 
 Written in Phase 0, on 19 November 2026, by the build session. Nothing is built yet. The only changes so far are the kit itself (commit `58d6f65`, untouched) and this file.
 
+**Note, 24 November 2026.** The preview moved from `dk.nucleate.app` to `demo.nucleate.app` (answer A25 in `docs/handoff/questions.md`; `docs/PREVIEW.md`, section 1). Where this plan names `dk.nucleate.app` as the preview's address, it says what was asked, decided and done from 19 November 2026 on. Real members use `dk.nucleate.app` in the pilot (Epic 12), and `nucleate.app` only later, when the product owner chooses.
+
 Read sections 1 and 8 first. Section 8 is what I need from you.
 
 ## 1. Where things stand
@@ -167,7 +169,7 @@ Each with the reason and the cost. None changes what the product does.
 6. **Keep the four stages, but build a small real slice when a story needs something from a later epic.** See section 7. The alternative is stories that cannot pass in the order they are written.
 7. **A story over the size limit is a question before it is built, not a surprise after.** About ten stories cannot be done in 600 changed lines. Section 7 lists them with a proposed split. Lockfiles and generated files do not count toward the limit.
 8. **The kit's documents need small corrections.** `docs/TEST_STRATEGY.md` and `docs/ARCHITECTURE.md` describe per-test storage, the old test package, `McpAgent`-era connector details and "a member adds it" for Team plans. I will correct them in the first change of Phase 1, on a chore branch, with the reason in the commit.
-9. **Not a disagreement, a flag: the token cannot protect production.** A Cloudflare token is limited to an account and a domain, not to one Worker. A token that can deploy the preview could also overwrite a production Worker in the same account. A separate account would be a hard wall, but `dk.nucleate.app` and `nucleate.app` are one domain, and a domain lives in one account. So the wall is the hook, plus no production configuration and no production token ever being in a session. In Epic 12 you decide which address real members use. If that is `dk.nucleate.app`, the preview moves to another address at that point.
+9. **Not a disagreement, a flag: the token cannot protect production.** A Cloudflare token is limited to an account and a domain, not to one Worker. A token that can deploy the preview could also overwrite a production Worker in the same account. A separate account would be a hard wall, but `dk.nucleate.app` and `nucleate.app` are one domain, and a domain lives in one account. So the wall is the hook, plus no production configuration and no production token ever being in a session. Which address real members use was decided on 23 November 2026 (answer A25): `dk.nucleate.app` in the pilot (Epic 12), and `nucleate.app` only later, when you choose. The preview moved to `demo.nucleate.app` on 24 November 2026.
 
 ## 7. The backlog, read as a builder
 
@@ -216,8 +218,8 @@ If you would rather not split them, I build each as ordered commits, tell the re
 10. 12.1 asks for install on Windows, Mac, Android and iPhone. I can prove the app is installable in Chromium. The four real devices are part of your walk-through.
 11. 12.4's privacy page must say who is responsible for the data. That is open item 2 in `DECISIONS.md`.
 12. 12.5 has two paths. I can follow the shared-deployment path from nothing. The own-deployment path needs a person with a new Cloudflare account.
-13. The note in story 1.5 and the text of 12.10 say `staging`. The address is now `dk.nucleate.app`.
-14. `dk.nucleate.app` is the preview for now, with demo data. Which address do real members use in the pilot? Needed by Epic 12, not before.
+13. The note in story 1.5 and the text of 12.10 say `staging`. The preview's address was `dk.nucleate.app` from 19 November 2026 and is `demo.nucleate.app` since 24 November 2026 (answer A25).
+14. Which address do real members use in the pilot? Answered on 23 November 2026 (answer A25): `dk.nucleate.app` in the pilot (Epic 12), and `nucleate.app` only later, when you choose. The preview, which was at `dk.nucleate.app` with demo data until then, moved to `demo.nucleate.app` on 24 November 2026.
 
 ## 8. What I need from you
 
