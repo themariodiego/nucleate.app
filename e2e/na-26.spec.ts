@@ -867,32 +867,56 @@ test('The settings could not be loaded: the page says so, and Try again loads th
   await expect(page.locator('main')).toBeFocused();
 });
 
-test('While the settings are asked for, the page keeps the form’s room: nothing moves when they come', async ({
-  page,
-}) => {
-  const gamma = await gammaWith(page);
-  const held: (() => Promise<void>)[] = [];
-  await page.route(`**/api/c/${gamma.slug}/settings`, (route) => {
-    held.push(() => route.continue());
-  });
-  await page.goto(`/${gamma.slug}/settings`);
-  const heading = page.getByRole('heading', { name: 'History' });
-  await expect(heading).toBeVisible();
-  // The local app asks twice as a screen opens, as React has it while an app is developed.
-  await expect.poll(() => held.length).toBeGreaterThan(0);
-  const before = await heading.boundingBox();
-  // Nothing of the form is drawn, said or reached by the keyboard until it is the chapter's own.
-  await expect(page.getByLabel('Chapter name')).toBeHidden();
-  await expect(page.getByRole('textbox')).toHaveCount(0);
-  await title(page, 'Settings').focus();
-  await page.keyboard.press('Tab');
-  expect(await page.evaluate(() => document.activeElement?.closest('form'))).toBeNull();
-  await expectNoAccessibilityViolations(page);
+for (const width of [320, phone.viewport.width, 1280]) {
+  test(`While the settings are asked for, grey bars stand where the form will, at ${width} pixels wide: nothing moves when it comes`, async ({
+    page,
+  }) => {
+    const gamma = await gammaWith(page);
+    const held: (() => Promise<void>)[] = [];
+    await page.route(`**/api/c/${gamma.slug}/settings`, (route) => {
+      held.push(() => route.continue());
+    });
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`/${gamma.slug}/settings`);
+    const heading = page.getByRole('heading', { name: 'History' });
+    await expect(heading).toBeVisible();
+    // The local app asks twice as a screen opens, as React has it while an app is developed.
+    await expect.poll(() => held.length).toBeGreaterThan(0);
+    const before = await heading.boundingBox();
+    /** Where each thing found stands in the page, to the half pixel. */
+    const placed = (found: Locator) =>
+      found.evaluateAll((all) =>
+        all.map((one) => {
+          const { x, y, width: wide, height } = one.getBoundingClientRect();
+          return [x, y + scrollY, wide, height].map((part) => Math.round(part * 2) / 2).join(' ');
+        }),
+      );
+    // What is drawn in the quiet grey while the card waits: a bar or a block for each part.
+    const grey = await placed(
+      page.locator('main [aria-busy="true"] [aria-hidden="true"] *').filter({
+        has: page.locator('xpath=self::*[contains(concat(" ", @class, " "), " bg-line ")]'),
+      }),
+    );
+    // Nothing of the form is there to be read, typed in or reached by the keyboard.
+    await expect(page.getByRole('form')).toHaveCount(0);
+    await expect(page.getByRole('textbox')).toHaveCount(0);
+    await title(page, 'Settings').focus();
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => document.activeElement?.closest('main'))).toBeNull();
+    await expectNoAccessibilityViolations(page);
 
-  for (const answer of held) await answer();
-  await expect(page.getByLabel('Chapter name')).toBeVisible();
-  expect(await heading.boundingBox()).toEqual(before);
-});
+    for (const answer of held) await answer();
+    await expect(page.getByLabel('Chapter name')).toBeVisible();
+    // The history has not moved, and each control stands exactly where a grey block of its shape stood.
+    expect(await heading.boundingBox()).toEqual(before);
+    const controls = await placed(
+      page.getByRole('form').locator('input, select, button[type="submit"]'),
+    );
+    // A name, three menus, four pills, three sizes and the button.
+    expect(controls).toHaveLength(12);
+    expect(grey).toEqual(expect.arrayContaining(controls));
+  });
+}
 
 for (const width of [320, phone.viewport.width, 1440]) {
   test(`At ${width} pixels wide the longest names and a long history fit the settings page`, async ({

@@ -1,6 +1,6 @@
-import { can, startingSettings, type Me } from '@nucleate/shared';
+import { can, type Me } from '@nucleate/shared';
 import { useId } from 'react';
-import { Bar, NotLoaded } from '../home-screen';
+import { NotLoaded } from '../home-screen';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { NotForYourRole } from '../shell/places';
 import { text } from '../text';
@@ -8,21 +8,9 @@ import { Card } from '../ui/card';
 import { History } from './history';
 import { SettingsForm } from './settings-form';
 import { useSettings } from './use-settings';
+import { formWaiting, HistoryWaiting } from './waiting';
 
 const words = text.settings;
-
-const notYet = () => Promise.resolve(false);
-/** One change in grey: its sentence and its day. */
-const historyWaiting = (
-  <div aria-hidden className="grid grid-cols-1 gap-4">
-    <p>
-      <Bar>{words.noAnswer}</Bar>
-    </p>
-    <p className="text-body-sm">
-      <Bar>{words.history}</Bar>
-    </p>
-  </div>
-);
 
 /**
  * The chapter's settings, for a lead: the form, and under it the history of every change. The
@@ -46,17 +34,7 @@ function Settings({ chapter }: { chapter: Me['chapter'] }) {
           {waiting && <p className="sr-only">{text.load.waiting}</p>}
         </div>
         {kept && <SettingsForm kept={kept.settings} zoneSaved={kept.timeZoneSaved} save={change} />}
-        {waiting && (
-          // The form unseen, as every chapter starts: it takes the room the form will take, so
-          // that nothing under it moves when the settings come.
-          <div aria-hidden className="invisible">
-            <SettingsForm
-              kept={{ ...startingSettings, name: chapter.name }}
-              zoneSaved
-              save={notYet}
-            />
-          </div>
-        )}
+        {waiting && formWaiting}
         {!kept && loaded.state === 'refused' && (
           <NotLoaded says={words.notLoaded} retry={loaded.retry} />
         )}
@@ -67,7 +45,7 @@ function Settings({ chapter }: { chapter: Me['chapter'] }) {
             <h2 id={headingId} className="text-title-sm">
               {words.history}
             </h2>
-            {kept ? <History history={kept.history} older={kept.older} /> : historyWaiting}
+            {kept ? <History history={kept.history} older={kept.older} /> : <HistoryWaiting />}
           </Card>
         </section>
       )}
