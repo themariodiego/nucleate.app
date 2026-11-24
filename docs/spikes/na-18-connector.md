@@ -69,7 +69,7 @@ As Claude's own pages describe them on 21 November 2026, for a Free, Pro or Max 
 
 1. In Claude, open the Connectors directory (`https://claude.ai/customize/connectors`).
 2. Select **Add**, then **Add custom connector**.
-3. Name it `nucleate.app (preview)` and enter the address `https://dk.nucleate.app/mcp`. Select **Continue**.
+3. Name it `nucleate.app (preview)` and enter the address `https://dk.nucleate.app/mcp` [now `https://demo.nucleate.app/mcp`]. Select **Continue**.
 4. Keep every option that is marked **Detected**. What is expected: sign-in is needed, and the OAuth client is "Register automatically".
 5. Select **Add**, and then **Connect**.
 6. A browser opens `dk.nucleate.app`. Signed out, it says "An app asks to connect to nucleate.app" and "Sign in to see what it asks. You will come back to this screen.": press **Sign in**, then **Try it with demo data**, then a person, for example **Asta Example, lead**. Since answer A18 a browser that has not typed the demo door's code is asked for it first, once: `docs/PREVIEW.md`, section 1, says where it is.

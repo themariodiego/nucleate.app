@@ -113,7 +113,7 @@ If usage limits stop a run, nothing is lost. The board and `docs/STATE.md` say w
 | M5 Focus and ranks | 7, 8 | Run a session, see XP, the weekly board and levels | |
 | M6 Growth and leading | 9, 10 | Export a record; track a sponsor; read chapter health | |
 | M7 Claude and integrations | 11 | Work on a task from Claude; post to Slack; import the contact list | A Slack webhook; the Claude Team plan owner adds the connector |
-| M8 Release | 12 | Install it, break the connection, export data, follow the setup guide, run the walk-through | Production environment, `nucleate.app`, HQ's answer on name and data |
+| M8 Release | 12 | Install it, break the connection, export data, follow the setup guide, run the walk-through | Production environment, `dk.nucleate.app` for real members in the pilot (`nucleate.app` only later, when the product owner chooses; answer A25), HQ's answer on name and data |
 
 After M8 the app is ready for a four-week pilot with Nucleate Denmark. Other chapters follow the pilot.
 
