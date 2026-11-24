@@ -97,6 +97,12 @@ async function openSettings(page: Page, slug: string) {
   await expect(page.getByLabel('Chapter name')).toBeVisible();
 }
 
+/** Loads the page anew, and waits for the form: while it is asked for, its room is kept by a form nobody sees. */
+async function reloaded(page: Page) {
+  await page.reload();
+  await expect(page.getByLabel('Chapter name')).toBeVisible();
+}
+
 /** Saves, and waits for the server's answer: the button is no longer under way. */
 async function saved(page: Page) {
   await save(page).click();
@@ -152,11 +158,25 @@ test('AC1: as a lead, I set the chapter’s name, time zone, the day the week st
     await expect(closeUp(swatches)).toBeVisible();
     await expect(accent(page, 'Purple')).toBeChecked();
   });
-  await test.step('She saves. After a reload the name and the time zone are as she set them', async () => {
+  await test.step('She saves: at once the page speaks of Gamma Copenhagen', async () => {
     await saved(page);
-    await page.reload();
+    await expect(closeUp(page.getByText(/^How Gamma Copenhagen works\./))).toBeVisible();
+    // The page begins at the window's top, where a caption lies by default.
+    await caption(page, 'She saves: at once the page speaks of Gamma Copenhagen', 'bottom');
+  });
+  await test.step('And her letters at the rail’s foot are on the chapter’s purple, no longer on green', async () => {
+    const tint = await page.evaluate(() =>
+      getComputedStyle(document.documentElement).getPropertyValue('--color-purple-tint'),
+    );
+    const letters = closeUp(more(page)).getByText('GE');
+    await expect(letters).toHaveCSS('background-color', asRgb(tint.trim()));
+  });
+  await test.step('After a reload the name and the time zone are as she set them', async () => {
+    await reloaded(page);
     await expect(closeUp(name)).toHaveValue('Gamma Copenhagen');
     await expect(chosenIn(closeUp(zone))).toHaveText(/^Copenhagen/);
+    // UTC, which the platform's list of places leaves out, can still be chosen again.
+    await expect(zone.locator('option[value="UTC"]')).toHaveCount(1);
     expect((await gamma.kept()).settings).toMatchObject({
       name: 'Gamma Copenhagen',
       timeZone: 'Europe/Copenhagen',
@@ -176,13 +196,6 @@ test('AC1: as a lead, I set the chapter’s name, time zone, the day the week st
     await expect(
       closeUp(page.getByText('You are signed in as Greta Example, a lead of Gamma Copenhagen.')),
     ).toBeVisible();
-  });
-  await test.step('Her letters at the rail’s foot are on the chapter’s purple, no longer on green', async () => {
-    const tint = await page.evaluate(() =>
-      getComputedStyle(document.documentElement).getPropertyValue('--color-purple-tint'),
-    );
-    const letters = closeUp(more(page)).getByText('GE');
-    await expect(letters).toHaveCSS('background-color', asRgb(tint.trim()));
   });
   await test.step('Carl, a member, opens the address: the page is for leads', async () => {
     await gamma.signInAs('carl');
@@ -241,7 +254,7 @@ test('AC2: I choose how the leaderboard works: everyone with an opt-out, opt-in,
     await test.step(`She chooses “${label}” and saves: after a reload it is kept`, async () => {
       await leaderboard.selectOption({ label });
       await saved(page);
-      await page.reload();
+      await reloaded(page);
       await leaderboard.scrollIntoViewIfNeeded();
       await expect(closeUp(chosenIn(leaderboard))).toHaveText(label);
       expect((await gamma.kept()).settings.leaderboard).toBe(mode);
@@ -302,7 +315,7 @@ test('AC3: I set the XP for small, medium and large tasks', async ({ page }) => 
     await expect(xp.getByText('Enter a whole number from 1 to 1000.')).toHaveCount(0);
   });
   await test.step('After a reload: 15 XP for a small task and 30 for a medium one', async () => {
-    await page.reload();
+    await reloaded(page);
     await small.scrollIntoViewIfNeeded();
     await sizes(['15', '30', '60']);
     expect((await gamma.kept()).settings).toMatchObject({ xpSmall: 15, xpMedium: 30, xpLarge: 60 });
@@ -385,7 +398,7 @@ test('AC4: each change is listed in a history with who made it and when', async 
   await test.step('Greta removes Nora from Gamma: her changes stay under her name', async () => {
     const nora = await gamma.idOf('nora');
     await gamma.send('PATCH', `/api/c/${gamma.slug}/people/${nora}`, { status: 'removed' });
-    await page.reload();
+    await reloaded(page);
     await entries.first().scrollIntoViewIfNeeded();
     await expect(closeUp(entries.first())).toContainText(
       'Nora Example changed the XP for a large task from 50 to 60.',
@@ -468,17 +481,55 @@ test('A save that fails or gets no answer says so and keeps what was typed; two 
     await save(page).click();
     await expect(page.getByText('Nothing has changed.')).toBeVisible();
   });
+  await test.step('A late answer never takes the place of a newer one', async () => {
+    // A save gets no answer, and the settings asked for after it are held back on their way.
+    const late: (() => Promise<void>)[] = [];
+    let lost = false;
+    await page.route(settings, async (route) => {
+      const saving = route.request().method() === 'PATCH';
+      if ((saving && lost) || (!saving && late.length > 0)) return route.fallback();
+      const answered = await route.fetch();
+      if (!saving) return void late.push(() => route.fulfill({ response: answered }));
+      lost = true;
+      return route.abort();
+    });
+    await name.fill('Gamma Vejle');
+    await save(page).click();
+    await expect(page.getByText('No answer. Check the history.')).toBeVisible();
+    await expect.poll(() => late.length).toBe(1);
+    // Meanwhile she saves again, and is answered: three changes are listed.
+    await page.getByLabel('Small task').fill('12');
+    await saved(page);
+    await expect(history(page).getByRole('listitem')).toHaveCount(3);
+    // The held answer arrives last. It knows of two changes, and is not taken.
+    await late[0]?.();
+    await expect(page.getByLabel('Chapter name')).toHaveValue('Gamma Vejle');
+    await page.getByLabel('Chapter name').fill('Gamma Vejle ');
+    await save(page).click();
+    await expect(page.getByText('Nothing has changed.')).toBeVisible();
+    await expect(history(page).getByRole('listitem')).toHaveCount(3);
+    await expect(page.getByLabel('Small task')).toHaveValue('12');
+    await page.unroute(settings);
+  });
   await test.step('A double click saves once', async () => {
     let patches = 0;
     await page.route(settings, (route) => {
       if (route.request().method() === 'PATCH') patches += 1;
       return route.fallback();
     });
+    // What the form itself is asked: the second click of the gesture does not reach it.
+    await page.evaluate(() => {
+      const count = () => {
+        document.body.dataset.asked = String(Number(document.body.dataset.asked ?? 0) + 1);
+      };
+      addEventListener('submit', count, true);
+    });
     await name.fill('Gamma Aalborg');
     await save(page).dblclick();
     await expect(page.getByText('Settings saved.')).toBeVisible();
     expect(patches).toBe(1);
-    await expect(history(page).getByRole('listitem')).toHaveCount(2);
+    await expect(history(page).getByRole('listitem')).toHaveCount(4);
+    await expect(page.locator('body')).toHaveAttribute('data-asked', '1');
   });
   await test.step('She is made a member meanwhile: the server’s refusal is the page for leads', async () => {
     await page.route(settings, (route) =>

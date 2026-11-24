@@ -1,4 +1,4 @@
-import { can, type Me } from '@nucleate/shared';
+import { can, startingSettings, type Me } from '@nucleate/shared';
 import { useId } from 'react';
 import { Bar, NotLoaded } from '../home-screen';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
@@ -11,19 +11,7 @@ import { useSettings } from './use-settings';
 
 const words = text.settings;
 
-/** A label and its control in grey, twice, while the settings are on their way. */
-const formWaiting = (
-  <div aria-hidden className="grid grid-cols-1 gap-24">
-    {[words.name, words.timeZone].map((label) => (
-      <div key={label} className="grid grid-cols-1 gap-8">
-        <p className="text-body-sm">
-          <Bar>{label}</Bar>
-        </p>
-        <div className="h-control rounded-field bg-line" />
-      </div>
-    ))}
-  </div>
-);
+const notYet = () => Promise.resolve(false);
 /** One change in grey: its sentence and its day. */
 const historyWaiting = (
   <div aria-hidden className="grid grid-cols-1 gap-4">
@@ -55,9 +43,16 @@ function Settings({ chapter }: { chapter: Me['chapter'] }) {
             {words.title}
           </h1>
           <p className="text-body-sm break-words text-ink-soft">{words.whatFor(chapter.name)}</p>
+          {waiting && <p className="sr-only">{text.load.waiting}</p>}
         </div>
         {kept && <SettingsForm kept={kept.settings} save={change} />}
-        {waiting && formWaiting}
+        {waiting && (
+          // The form unseen, as every chapter starts: it takes the room the form will take, so
+          // that nothing under it moves when the settings come.
+          <div aria-hidden className="invisible">
+            <SettingsForm kept={{ ...startingSettings, name: chapter.name }} save={notYet} />
+          </div>
+        )}
         {!kept && loaded.state === 'refused' && (
           <NotLoaded says={words.notLoaded} retry={loaded.retry} />
         )}
