@@ -46,6 +46,9 @@ it('reads a chapter’s name by the rules a chapter is started by', () => {
     '',
     '   ',
     'a'.repeat(61),
+    'Gam\nma',
+    'Gam\tma',
+    'Gam\u2028ma',
     5,
   ]) {
     const [asStarted, asSet] = [started(name), settingsChangeSchema.safeParse({ name })];

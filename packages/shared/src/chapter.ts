@@ -39,13 +39,16 @@ export const chapterNameMost = 60;
 
 /**
  * A chapter's name, as it is taken when the chapter is started and when a lead changes it: read
- * without its outer spaces, and never spaces alone.
+ * without its outer spaces, never spaces alone, and one line of plain text. It stands in sentences
+ * that people and a member's connector are told, so a line break, a tab or any other control
+ * character inside it is refused.
  */
 export const chapterNameSchema = z
   .string('name')
   .trim()
   .min(1, 'name')
-  .max(chapterNameMost, 'name');
+  .max(chapterNameMost, 'name')
+  .regex(/^[^\p{Cc}\u2028\u2029]*$/u, 'name');
 
 /**
  * What starting a chapter takes: its name, its short name and the email of its first lead. Each
