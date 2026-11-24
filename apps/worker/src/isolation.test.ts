@@ -398,7 +398,7 @@ describe('Alpha’s lead, at Alpha’s address, is refused a record of Beta’s 
   });
 });
 
-describe('Alpha’s lead, at every address that is no chapter’s, with Beta’s short name and then its id in every name’s place, is told nothing of Beta’s', () => {
+describe('Alpha’s lead, at every address that is no chapter’s, with Beta’s short name and then its id in every name’s place, is answered as for a chapter that is nowhere, and told nothing of Beta’s', () => {
   /**
    * The one exception to "nothing of Beta's" (docs/ARCHITECTURE.md, section 4), by name: the demo
    * routes that name the demo people, Beta's among them, to whoever may open the demo door. Any
@@ -413,13 +413,26 @@ describe('Alpha’s lead, at every address that is no chapter’s, with Beta’s
   /** Beta named in every place a route could read a chapter from: the address, beside it, and the body. */
   const naming = (named: string) => ({ chapter: named, chapterId: named, slug: named, id: named });
 
-  it.each(elsewhere)('%s', async (route, { method, path }) => {
-    for (const named of [beta.slug, beta.id]) {
-      const beside = new URLSearchParams(naming(named)).toString();
-      const address = `${addressOf(path, undefined, named)}?${beside}`;
-      const lead = await signedInAs('alpha.lead');
-      const words = { ...naming(named), ...(taken[route]?.() as object | undefined) };
-      const answered = await asked(lead, method, address, words);
+  /** The route asked as Alpha's lead, freshly signed in, with one name in every place a chapter could be read from. */
+  async function askedFor(
+    named: string,
+    { route, method, path }: (typeof elsewhere)[number][1] & { route: string },
+  ) {
+    const beside = new URLSearchParams(naming(named)).toString();
+    const address = `${addressOf(path, undefined, named)}?${beside}`;
+    const words = { ...naming(named), ...(taken[route]?.() as object | undefined) };
+    const answered = await asked(await signedInAs('alpha.lead'), method, address, words);
+    return { address, answered, said: await answered.text() };
+  }
+
+  it.each(elsewhere)('%s', async (route, asking) => {
+    // Beta by its short name and by its id, each beside a name and an id that no chapter has.
+    for (const [ofBetas, ofNobodys] of [
+      [beta.slug, 'gamma'],
+      [beta.id, 'demo-gamma'],
+    ] as const) {
+      const { address, answered, said } = await askedFor(ofBetas, { route, ...asking });
+      const nowhere = await askedFor(ofNobodys, { route, ...asking });
 
       // An answer the Worker did not mean, such as a store's door refusing to open, is a fault too.
       expect(answered.status, address).toBeLessThan(500);
@@ -430,9 +443,13 @@ describe('Alpha’s lead, at every address that is no chapter’s, with Beta’s
       );
       expect(reached(), address).not.toContain(beta.id);
       // Everything refuses, or answers with nothing that is Beta's, but the routes named above.
-      if (!nameTheDemoPeople.includes(route)) {
-        expect(await answered.text(), address).not.toMatch(wordsOfBeta());
-      }
+      if (!nameTheDemoPeople.includes(route)) expect(said, address).not.toMatch(wordsOfBeta());
+      // And nothing tells Beta from a chapter that is nowhere: not a count, not a yes or a no.
+      expect([answered.status, said, [...answered.headers]], address).toEqual([
+        nowhere.answered.status,
+        nowhere.said,
+        [...nowhere.answered.headers],
+      ]);
     }
   });
 });

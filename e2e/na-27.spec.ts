@@ -214,7 +214,7 @@ test('AC2: a test calls every route and connector tool as an Alpha lead asking f
     await showAll(page, 'Beta’s record at Alpha’s address: refused', lines(forBetas));
   });
 
-  await test.step('Every other address, with Beta’s name and then its id in every name’s place: told nothing of Beta’s', async () => {
+  await test.step('Every other address, asked for Beta by name and by id: answered as for no chapter, told nothing of Beta’s', async () => {
     const elsewhere = asked(/at every address that is no chapter’s, with Beta’s short name/);
     for (const route of ['GET /api/session', 'POST /api/invitation', 'POST /mcp', 'DELETE /mcp']) {
       expect(elsewhere).toContain(route);
