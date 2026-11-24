@@ -5,21 +5,28 @@ import { appOrigin } from './local-settings.mjs';
 const repository = fileURLToPath(new URL('../..', import.meta.url));
 
 /**
+ * Whether an answer to `/api/health` is nucleate.app's own.
+ * @param {Response} answer
+ */
+export async function saysNucleateApp(answer) {
+  /** @type {unknown} */
+  const health = await answer.json().catch(() => undefined);
+  return (
+    typeof health === 'object' &&
+    health !== null &&
+    'app' in health &&
+    health.app === 'nucleate.app'
+  );
+}
+
+/**
  * Whether nucleate.app answers at `origin`.
  * @param {string} origin
- * @param {{ fetch?: typeof fetch, within?: number }} [asked] what asks, and how many milliseconds an answer may take
  */
-export async function appAnswers(origin, { fetch: fetchIt = fetch, within = 2000 } = {}) {
+export async function appAnswers(origin) {
   try {
-    const response = await fetchIt(`${origin}/api/health`, { signal: AbortSignal.timeout(within) });
-    /** @type {unknown} */
-    const health = await response.json();
-    return (
-      typeof health === 'object' &&
-      health !== null &&
-      'app' in health &&
-      health.app === 'nucleate.app'
-    );
+    const response = await fetch(`${origin}/api/health`, { signal: AbortSignal.timeout(2000) });
+    return await saysNucleateApp(response);
   } catch {
     return false;
   }
