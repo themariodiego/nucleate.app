@@ -115,10 +115,13 @@ export const historyShown = 100;
 
 /**
  * A chapter's settings with their history, newest first, for a lead. `older` says that changes
- * older than those listed are kept.
+ * older than those listed are kept. `timeZoneSaved` says whether a lead has saved a time zone:
+ * until one has, the chapter is on the zone it starts with, and the settings page offers the
+ * lead's own.
  */
 export const chapterSettingsSchema = z.object({
   settings: settingsSchema,
+  timeZoneSaved: z.boolean(),
   history: z.array(settingChangedSchema),
   older: z.boolean(),
 });

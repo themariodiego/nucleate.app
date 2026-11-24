@@ -27,6 +27,18 @@ function valueWords(setting: SettingName, value: SettingChanged['from']): string
   return words.quoted(choices[setting]?.[value] ?? value);
 }
 
+/** One change as a sentence: who changed what from what to what, or set it to what it was. */
+function sentence({
+  by,
+  setting,
+  from,
+  to,
+}: Pick<SettingChanged, 'by' | 'setting' | 'from' | 'to'>) {
+  const [who, what] = [by || words.someone, words.what[setting]];
+  const [before, after] = [valueWords(setting, from), valueWords(setting, to)];
+  return from === to ? words.set(who, what, after) : words.changed(who, what, before, after);
+}
+
 /**
  * The history of a chapter's settings, newest first: for each change who made it, what it changed
  * from what to what, and when, all three as the server says them. The day and the time are told in
@@ -42,14 +54,7 @@ export function History({ history, older }: Pick<ChapterSettings, 'history' | 'o
         {history.map(({ id, by, at, setting, from, to }) => (
           <li key={id} className="grid grid-cols-1 gap-4 py-16 first:pt-0 last:pb-0">
             {/* A name of any length, a person's or a chapter's, breaks inside the card. */}
-            <p className="wrap-anywhere">
-              {words.changed(
-                by || words.someone,
-                words.what[setting],
-                valueWords(setting, from),
-                valueWords(setting, to),
-              )}
-            </p>
+            <p className="wrap-anywhere">{sentence({ by, setting, from, to })}</p>
             <p className="text-body-sm text-ink-soft">
               <time dateTime={at}>
                 {words.when(dayOf(new Date(at), zone), timeOfDay(new Date(at), zone))}

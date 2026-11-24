@@ -42,6 +42,17 @@ export const accentOf = (tx: Transaction): Accent => kept(tx)?.accent ?? startin
 export const nameKept = (tx: Transaction): string | undefined => kept(tx)?.name;
 
 /**
+ * Whether a lead has saved a time zone: the history lists one. A chapter starts on UTC, which a
+ * lead may mean too, so the first time zone a lead saves is listed whatever it is (`changeSettings`).
+ */
+const timeZoneSaved = (tx: Transaction): boolean =>
+  tx
+    .select({ id: auditLog.id })
+    .from(auditLog)
+    .where(sql`json_extract(${auditLog.detail}, '$.setting') = 'timeZone'`)
+    .get() !== undefined;
+
+/**
  * The settings with their history, newest first: each change under the name its member has now,
  * which a member keeps when they are paused or removed. At most the `historyShown` newest changes;
  * `older` says that there are more.
@@ -63,13 +74,15 @@ export function settingsWithHistory(tx: Transaction, startedAs: string): Chapter
   const history = rows
     .slice(0, historyShown)
     .map(({ at, detail: changed, ...entry }) => ({ ...entry, at: at.toISOString(), ...changed }));
-  return { settings: settingsOf(tx, startedAs), history, older: rows.length > historyShown };
+  const [now, older] = [settingsOf(tx, startedAs), rows.length > historyShown];
+  return { settings: now, timeZoneSaved: timeZoneSaved(tx), history, older };
 }
 
 /**
  * Changes settings, for a member whom the store has found may, and lists each setting that is no
  * longer what it was in the history, with who and when, in the same transaction. A setting set to
- * what it is changes nothing and is not listed, and the answer names the settings that changed. A change that would leave a smaller task earning
+ * what it is changes nothing and is not listed, but for the first time zone a lead saves; the
+ * answer names the settings that changed. A change that would leave a smaller task earning
  * more than a larger one is refused whole. Two leads who change settings at the same moment
  * are served one after the other: each change is made and listed, a later change to the same
  * setting from what the earlier one made it, so that nothing is replaced unseen.
@@ -87,9 +100,12 @@ export function changeSettings(
   if (namesASize && !xpInOrderSchema.safeParse({ ...before, ...change }).success) {
     return { refused: 'xpOrder' };
   }
+  // The first time zone a lead saves is a change though it be the zone the chapter started on.
+  const firstZone = !timeZoneSaved(tx);
   const changed = settingNames.flatMap((setting) => {
     const [from, to] = [before[setting], change[setting]];
-    return to === undefined || to === from ? [] : [{ setting, from, to }];
+    const same = to === from && !(setting === 'timeZone' && firstZone);
+    return to === undefined || same ? [] : [{ setting, from, to }];
   });
   if (changed.length > 0) {
     // The row is written once, with what the chapter had until now, and changed from then on.

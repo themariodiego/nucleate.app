@@ -123,12 +123,14 @@ test('AC1: as a lead, I set the chapter’s name, time zone, the day the week st
     await more(page).click();
     await expect(closeUp(sheet(page).getByRole('link', { name: 'Settings' }))).toBeVisible();
   });
-  await test.step('She opens it: the chapter’s name, Gamma, on UTC’s clock', async () => {
+  await test.step('She opens it: the name, Gamma, and her device’s time zone, not saved yet', async () => {
     await sheet(page).getByRole('link', { name: 'Settings' }).click();
     await expect(page).toHaveURL(`/${gamma.slug}/settings`);
     await expect(title(page, 'Settings')).toBeVisible();
     await expect(closeUp(name)).toHaveValue('Gamma');
+    // This browser is on UTC, which is also where a chapter starts.
     await expect(chosenIn(closeUp(zone))).toHaveText(/^UTC \(GMT/);
+    await expect(page.getByText('Not saved yet: this is your device’s time zone.')).toBeVisible();
     await expectNoAccessibilityViolations(page);
   });
   await test.step('A chapter’s week starts on Monday', async () => {
@@ -375,6 +377,7 @@ test('AC3: I set the XP for small, medium and large tasks', async ({ page }) => 
 test('AC4: each change is listed in a history with who made it and when', async ({ page }) => {
   const gamma = await gammaWith(page, { nora: 'lead' });
   const entries = history(page).getByRole('listitem');
+  const renamed = entries.filter({ hasText: 'changed the chapter’s name' });
   /** When the server says a change was made, as the page says it to this browser's member. */
   const whenOf = async (at: string) => {
     const zone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
@@ -391,20 +394,21 @@ test('AC4: each change is listed in a history with who made it and when', async 
   await test.step('Greta renames the chapter and saves: the change is listed under her name', async () => {
     await page.getByLabel('Chapter name').fill('Gamma Aarhus');
     await saved(page);
-    await entries.first().scrollIntoViewIfNeeded();
-    await expect(closeUp(entries.first())).toContainText(
+    await renamed.scrollIntoViewIfNeeded();
+    await expect(closeUp(renamed)).toContainText(
       'Greta Example changed the chapter’s name from “Gamma” to “Gamma Aarhus”.',
     );
-    await expect(entries).toHaveCount(1);
+    // With it went her device's time zone, which no lead had saved: it is listed too.
+    await expect(entries).toHaveText([/^Greta Example set the time zone to/, /the chapter’s name/]);
   });
   await test.step('With the day and the time the server made it', async () => {
-    const [made] = (await gamma.kept()).history;
+    const made = (await gamma.kept()).history.find(({ setting }) => setting === 'name');
     expect(made?.by).toBe('Greta Example');
     const when = await whenOf(made?.at ?? '');
     expect(when).toMatch(/^\w{3} \d{1,2} \w{3}, \d\d:\d\d$/);
     // Within the last minute by this machine's clock, which is the server's here.
     expect(Date.now() - Date.parse(made?.at ?? '')).toBeLessThan(60_000);
-    await expect(closeUp(entries.first().getByRole('time'))).toHaveText(when);
+    await expect(closeUp(renamed.getByRole('time'))).toHaveText(when);
     await caption(page, `With the day and the time the server made it: ${when}`);
   });
   await test.step('Nora, a second lead, sets a large task to 60 XP and the leaderboard to off', async () => {
@@ -421,15 +425,16 @@ test('AC4: each change is listed in a history with who made it and when', async 
     await expect(entries.nth(1)).toContainText(
       'Nora Example changed the leaderboard from “Everyone, with an opt-out” to “Off”.',
     );
-    await expect(entries).toHaveCount(3);
+    await expect(entries).toHaveCount(4);
   });
   await test.step('Greta opens the history: both leads’ changes, each under its name', async () => {
     await gamma.signInAs('greta');
     await openSettings(page, gamma.slug);
     await entries.last().scrollIntoViewIfNeeded();
     await expect(closeUp(entries.nth(1))).toContainText('Nora Example changed the leaderboard');
-    await expect(closeUp(entries.nth(2))).toContainText('Greta Example changed the chapter’s name');
-    await expect(entries.getByRole('time')).toHaveCount(3);
+    await expect(closeUp(entries.nth(2))).toContainText('Greta Example set the time zone');
+    await expect(renamed).toContainText('Greta Example changed the chapter’s name');
+    await expect(entries.getByRole('time')).toHaveCount(4);
     await expectNoAccessibilityViolations(page);
   });
   await test.step('Saving what is already so lists nothing', async () => {
@@ -438,7 +443,7 @@ test('AC4: each change is listed in a history with who made it and when', async 
     await expect(page.getByText('Nothing has changed.')).toBeVisible();
     await entries.first().scrollIntoViewIfNeeded();
     await expect(closeUp(entries.first())).toContainText('Nora Example changed the XP');
-    await expect(entries).toHaveCount(3);
+    await expect(entries).toHaveCount(4);
   });
   await test.step('Greta removes Nora from Gamma: her changes stay under her name', async () => {
     const nora = await gamma.idOf('nora');
@@ -448,7 +453,7 @@ test('AC4: each change is listed in a history with who made it and when', async 
     await expect(closeUp(entries.first())).toContainText(
       'Nora Example changed the XP for a large task from 50 to 60.',
     );
-    await expect(entries).toHaveCount(3);
+    await expect(entries).toHaveCount(4);
   });
 });
 
@@ -480,6 +485,8 @@ test('A second lead’s change, made while the first lead’s page is open, is k
     await expect(chosenIn(leaderboard)).toHaveText('Off');
     await expect(page.getByLabel('Large task')).toHaveValue('70');
     await expect(entries).toHaveText([
+      // Her device's time zone, which no lead had saved, went with the name.
+      /^Greta Example set the time zone/,
       /^Greta Example changed the chapter’s name/,
       /^Nora Example changed the XP for a large task from 50 to 70\./,
       /^Nora Example changed the leaderboard/,
@@ -491,17 +498,89 @@ test('A second lead’s change, made while the first lead’s page is open, is k
     await save(page).click();
     await expect(page.getByText('Nothing has changed.')).toBeVisible();
     await expect(chosenIn(page.getByLabel('Week starts on'))).toHaveText('Sunday');
-    await expect(entries).toHaveCount(4);
+    await expect(entries).toHaveCount(5);
   });
   await test.step('She chooses what Nora chose a moment ago: nothing is said to be saved', async () => {
     await noraSets({ accent: 'blue' });
     await page.getByRole('radiogroup', { name: 'Accent' }).getByText('Blue').click();
     await save(page).click();
-    await expect(entries).toHaveCount(5);
+    await expect(entries).toHaveCount(6);
     // One toast for one save: the words are of what the server did, which was nothing.
     await expect(page.getByRole('status')).toHaveText('Nothing has changed.');
     await expect(entries.first()).toContainText('Nora Example changed the accent');
     await expect(accent(page, 'Blue')).toBeChecked();
+  });
+});
+
+test.describe('On a device set to Copenhagen’s clock', () => {
+  test.use({ timezoneId: 'Europe/Copenhagen' });
+
+  test('A chapter with no time zone saved offers the lead’s own, marked as not saved; one Save keeps it', async ({
+    page,
+  }) => {
+    const gamma = await gammaWith(page);
+    const zone = page.getByLabel('Time zone');
+    const notSaved = page.getByText('Not saved yet: this is your device’s time zone.');
+    await openSettings(page, gamma.slug);
+
+    await test.step('The chapter is on UTC; the page offers Copenhagen, and says it is not saved yet', async () => {
+      expect(await gamma.kept()).toMatchObject({
+        settings: { timeZone: 'UTC' },
+        timeZoneSaved: false,
+      });
+      await expect(chosenIn(closeUp(zone))).toHaveText(/^Copenhagen \(GMT\+[12]\)$/);
+      await expect(closeUp(notSaved)).toBeVisible();
+    });
+    await test.step('The menu begins with her device’s zone and UTC, then every place from A', async () => {
+      await expect(zone.getByRole('option').nth(0)).toHaveText(/^Copenhagen/);
+      await expect(zone.getByRole('option').nth(1)).toHaveText(/^UTC/);
+      await expect(zone.getByRole('option').nth(2)).toHaveText(/^Abidjan/);
+      // Each place once.
+      await expect(zone.locator('option[value="Europe/Copenhagen"]')).toHaveCount(1);
+      await caption(
+        page,
+        'The menu begins with her device’s zone and UTC, then every place from A',
+      );
+    });
+    await test.step('She saves: Copenhagen is the chapter’s time zone, and the history lists it', async () => {
+      await saved(page);
+      await expect(notSaved).toHaveCount(0);
+      await expect(
+        closeUp(page.getByText('The chapter’s week starts and ends by its clock.')),
+      ).toBeVisible();
+      expect(await gamma.kept()).toMatchObject({
+        settings: { timeZone: 'Europe/Copenhagen' },
+        timeZoneSaved: true,
+      });
+      await expect(history(page).getByRole('listitem')).toHaveText([
+        /^Greta Example changed the time zone from “UTC \(GMT\+0\)” to “Copenhagen \(GMT\+[12]\)”\./,
+      ]);
+    });
+    await test.step('Saved, it is offered as kept, to whoever opens the page, wherever', async () => {
+      await reloaded(page);
+      await expect(chosenIn(closeUp(zone))).toHaveText(/^Copenhagen/);
+      await expect(notSaved).toHaveCount(0);
+    });
+  });
+
+  test('A lead who means UTC chooses it and saves: it is listed once, and the device’s zone is offered no more', async ({
+    page,
+  }) => {
+    const gamma = await gammaWith(page);
+    const zone = page.getByLabel('Time zone');
+    await openSettings(page, gamma.slug);
+    await zone.selectOption('UTC');
+    await saved(page);
+    await expect(history(page).getByRole('listitem')).toHaveText([
+      /^Greta Example set the time zone to “UTC \(GMT\+0\)”\./,
+    ]);
+    await reloaded(page);
+    await expect(chosenIn(zone)).toHaveText(/^UTC/);
+    await expect(page.getByText('Not saved yet: this is your device’s time zone.')).toHaveCount(0);
+    // Nothing differs now: a second Save says so, and lists nothing.
+    await save(page).click();
+    await expect(page.getByText('Nothing has changed.')).toBeVisible();
+    await expect(history(page).getByRole('listitem')).toHaveCount(1);
   });
 });
 
@@ -551,6 +630,8 @@ test('A save that fails or gets no answer says so and keeps what was typed; two 
   const gamma = await gammaWith(page);
   const settings = `**/api/c/${gamma.slug}/settings`;
   const name = page.getByLabel('Chapter name');
+  // A time zone is saved, so that each save below is of what its step names and nothing else.
+  await gamma.change({ timeZone: 'Europe/Copenhagen' });
   await openSettings(page, gamma.slug);
 
   await test.step('The server refuses: “Not saved. Try again.”, and the name she typed stays', async () => {
@@ -572,7 +653,7 @@ test('A save that fails or gets no answer says so and keeps what was typed; two 
     });
     await save(page).click();
     await expect(page.getByText('No answer. Check the history.')).toBeVisible();
-    await expect(history(page).getByRole('listitem')).toHaveCount(1);
+    await expect(history(page).getByRole('listitem')).toHaveCount(2);
     await expect(name).toHaveValue('Gamma Odense');
     await page.unroute(settings);
     // What she typed is what is kept now: saving again has nothing to save.
@@ -595,17 +676,17 @@ test('A save that fails or gets no answer says so and keeps what was typed; two 
     await save(page).click();
     await expect(page.getByText('No answer. Check the history.')).toBeVisible();
     await expect.poll(() => late.length).toBe(1);
-    // Meanwhile she saves again, and is answered: three changes are listed.
+    // Meanwhile she saves again, and is answered: four changes are listed.
     await page.getByLabel('Small task').fill('12');
     await saved(page);
-    await expect(history(page).getByRole('listitem')).toHaveCount(3);
-    // The held answer arrives last. It knows of two changes, and is not taken.
+    await expect(history(page).getByRole('listitem')).toHaveCount(4);
+    // The held answer arrives last. It knows of three changes, and is not taken.
     await late[0]?.();
     await expect(page.getByLabel('Chapter name')).toHaveValue('Gamma Vejle');
     await page.getByLabel('Chapter name').fill('Gamma Vejle ');
     await save(page).click();
     await expect(page.getByText('Nothing has changed.')).toBeVisible();
-    await expect(history(page).getByRole('listitem')).toHaveCount(3);
+    await expect(history(page).getByRole('listitem')).toHaveCount(4);
     await expect(page.getByLabel('Small task')).toHaveValue('12');
     await page.unroute(settings);
   });
@@ -626,7 +707,7 @@ test('A save that fails or gets no answer says so and keeps what was typed; two 
     await save(page).dblclick();
     await expect(page.getByText('Settings saved.')).toBeVisible();
     expect(patches).toBe(1);
-    await expect(history(page).getByRole('listitem')).toHaveCount(4);
+    await expect(history(page).getByRole('listitem')).toHaveCount(5);
     await expect(page.locator('body')).toHaveAttribute('data-asked', '1');
     // A person's double click takes longer than an answer may: the second click of a gesture whose
     // first was answered already reaches the form no more than one made while it waited.

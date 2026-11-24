@@ -41,13 +41,19 @@ const wrongIn = (
  * when nothing differs. Or, where something cannot be a setting, what is wrong with each: by the
  * schema the server reads a change by, and then, for a change that names a size, by the order of
  * the three sizes, what was typed over what is kept, as the chapter's store holds it.
+ *
+ * `fresh` is what the form holds that no lead has saved yet: this device's time zone, offered
+ * until a zone is saved. It is sent whatever it is, the zone the chapter started on too, unless
+ * the lead chose another.
  */
 export function changeFrom(
   typed: Typed,
   kept: Settings,
+  fresh: Typed = {},
 ): { change: SettingsChange } | { wrong: Wrong } {
-  if (Object.keys(typed).length === 0) return { change: {} };
-  const asked = settingsChangeSchema.safeParse(Object.fromEntries(carried(typed)));
+  const held = { ...fresh, ...typed };
+  if (Object.keys(held).length === 0) return { change: {} };
+  const asked = settingsChangeSchema.safeParse(Object.fromEntries(carried(held)));
   if (!asked.success) {
     return { wrong: wrongIn(asked.error, (setting) => (setting === 'name' ? 'name' : 'xp')) };
   }
@@ -56,7 +62,7 @@ export function changeFrom(
     return { wrong: wrongIn(inOrder.error, () => 'order') };
   }
   const differing = Object.entries(asked.data).filter(
-    ([setting, value]) => value !== kept[setting as SettingName],
+    ([setting, value]) => setting in fresh || value !== kept[setting as SettingName],
   );
   return { change: Object.fromEntries(differing) };
 }

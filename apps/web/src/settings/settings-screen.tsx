@@ -45,12 +45,16 @@ function Settings({ chapter }: { chapter: Me['chapter'] }) {
           <p className="text-body-sm break-words text-ink-soft">{words.whatFor(chapter.name)}</p>
           {waiting && <p className="sr-only">{text.load.waiting}</p>}
         </div>
-        {kept && <SettingsForm kept={kept.settings} save={change} />}
+        {kept && <SettingsForm kept={kept.settings} zoneSaved={kept.timeZoneSaved} save={change} />}
         {waiting && (
           // The form unseen, as every chapter starts: it takes the room the form will take, so
           // that nothing under it moves when the settings come.
           <div aria-hidden className="invisible">
-            <SettingsForm kept={{ ...startingSettings, name: chapter.name }} save={notYet} />
+            <SettingsForm
+              kept={{ ...startingSettings, name: chapter.name }}
+              zoneSaved
+              save={notYet}
+            />
           </div>
         )}
         {!kept && loaded.state === 'refused' && (

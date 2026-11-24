@@ -251,6 +251,9 @@ export const text = {
     noName: 'Enter the chapter’s name.',
     timeZone: 'Time zone',
     timeZoneHint: 'The chapter’s week starts and ends by its clock.',
+    // Until a lead has saved a time zone, the menu holds the lead's own. As long as the hint above,
+    // so that the two take the same lines.
+    timeZoneNotSaved: 'Not saved yet: this is your device’s time zone.',
     weekStart: 'Week starts on',
     weekStartHint: 'The week’s board starts again on this day.',
     days: {
@@ -304,6 +307,8 @@ export const text = {
     // "Greta Example changed the accent from “Green” to “Purple”."
     changed: (who: string, what: string, from: string, to: string) =>
       `${who} changed ${what} from ${from} to ${to}.`,
+    // The first time zone a lead saves, where it is the one the chapter started on.
+    set: (who: string, what: string, to: string) => `${who} set ${what} to ${to}.`,
     // A value that is words, not a number, as it stands in that sentence.
     quoted: (value: string) => `“${value}”`,
     // Whoever changed something through the server before saying their name.

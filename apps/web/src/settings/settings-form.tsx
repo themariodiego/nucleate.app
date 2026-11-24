@@ -1,6 +1,7 @@
 import {
   accents,
   chapterNameMost,
+  deviceTimeZone,
   isTimeZone,
   settingNames,
   startingSettings,
@@ -90,9 +91,12 @@ function AccentChoice({ value, onChange }: { value: string; onChange: (accent: A
  */
 export function SettingsForm({
   kept,
+  zoneSaved,
   save,
 }: {
   kept: Settings;
+  /** Whether a lead has saved a time zone. Until one has, the form holds this device's, not saved. */
+  zoneSaved: boolean;
   /**
    * Asks the server for the change, or, for a change of nothing, what it keeps now; says how it
    * went, and answers whether what the form holds is what the server keeps.
@@ -108,9 +112,11 @@ export function SettingsForm({
   const underWay = useRef(false);
   const form = useRef<HTMLFormElement>(null);
   const [xpLabel, xpNote] = [useId(), useId()];
+  const device = deviceTimeZone();
+  const fresh: Typed = zoneSaved || !isTimeZone(device) ? {} : { timeZone: device };
   const control = (setting: SettingName) => ({
     name: setting,
-    value: typed[setting] ?? String(kept[setting]),
+    value: typed[setting] ?? fresh[setting] ?? String(kept[setting]),
     onChange: (to: string | { target: { value: string } }) => {
       const value = typeof to === 'string' ? to : to.target.value;
       setTyped((before) => ({ ...before, [setting]: value }));
@@ -118,22 +124,22 @@ export function SettingsForm({
       setWrong((before) => ({ ...before, [setting]: undefined }));
     },
   });
-  const zones = useMemo(
-    // By the words they are read in, so that typing a place's first letters finds it.
-    (): Record<string, string> =>
-      Object.fromEntries(
-        timeZones(startingSettings.timeZone, kept.timeZone)
-          .map((zone): [string, string] => [zone, zoneWords(zone)])
-          .sort(([, one], [, other]) => one.localeCompare(other)),
-      ),
-    [kept.timeZone],
-  );
+  const zones = useMemo((): Record<string, string> => {
+    // This device's zone and UTC first: among four hundred places, the two a lead most likely
+    // means. Then every place by the words it is read in, so that typing its first letters finds it.
+    const first = [...new Set([device, startingSettings.timeZone])].filter(isTimeZone);
+    const rest = timeZones(kept.timeZone).filter((zone) => !first.includes(zone));
+    const named = (zone: string): [string, string] => [zone, zoneWords(zone)];
+    const byWords = ([, one]: [string, string], [, other]: [string, string]) =>
+      one.localeCompare(other);
+    return Object.fromEntries([...first.map(named), ...rest.map(named).sort(byWords)]);
+  }, [device, kept.timeZone]);
 
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (underWay.current) return;
     setTries(tries + 1);
-    const read = changeFrom(typed, kept);
+    const read = changeFrom(typed, kept, fresh);
     if ('wrong' in read) {
       const found = settingNames.filter((setting) => read.wrong[setting]);
       const sentences = found.map((setting): [SettingName, string] => [
@@ -178,7 +184,8 @@ export function SettingsForm({
       />
       <Choice
         label={words.timeZone}
-        hint={words.timeZoneHint}
+        hint={fresh.timeZone ? words.timeZoneNotSaved : words.timeZoneHint}
+        steady
         options={zones}
         {...control('timeZone')}
       />

@@ -66,6 +66,7 @@ it('shows a lead the settings a chapter starts with, under the name it was start
     settings: { name: 'Alpha', ...startingSettings },
     history: [],
     older: false,
+    timeZoneSaved: false,
   });
 });
 
@@ -144,6 +145,7 @@ it('holds the XP of the three sizes in order, against what the chapter has, and 
     settings: { name: 'Alpha', ...startingSettings },
     history: [],
     older: false,
+    timeZoneSaved: false,
   });
 
   // Equal is in order, and so is a change that moves two sizes past where one alone could not go.
@@ -186,6 +188,35 @@ it('says with its answer which settings a change changed, and none where it chan
   expect(await (await asta.read()).json()).not.toHaveProperty('changed');
 });
 
+it('has saved no time zone until a lead saves one, which UTC, where every chapter starts, can be too', async () => {
+  const asta = await signedIn('alpha.lead');
+  expect(await asta.settings()).toMatchObject({
+    settings: { timeZone: 'UTC' },
+    timeZoneSaved: false,
+  });
+  // Another setting saves no time zone.
+  expect((await changed(await asta.change({ accent: 'blue' }))).timeZoneSaved).toBe(false);
+
+  // A lead who means UTC says so once, and it is listed: from then on a zone is saved.
+  const chosen = await asta.change({ timeZone: 'UTC' });
+  expect(await chosen.clone().json()).toMatchObject({ changed: ['timeZone'], timeZoneSaved: true });
+  expect((await changed(chosen)).history[0]).toMatchObject({
+    by: 'Asta Example',
+    setting: 'timeZone',
+    from: 'UTC',
+    to: 'UTC',
+  });
+  // Said again, it changes nothing and is listed no more.
+  const again = await asta.change({ timeZone: 'UTC' });
+  expect(await again.clone().json()).toMatchObject({ changed: [], timeZoneSaved: true });
+  expect((await changed(again)).history).toHaveLength(2);
+
+  // Any other zone is a change like every change, and saves one as well.
+  const bodil = await signedIn('beta.lead');
+  const moved = await changed(await bodil.change({ timeZone: 'Europe/Copenhagen' }));
+  expect(moved).toMatchObject({ settings: { timeZone: 'Europe/Copenhagen' }, timeZoneSaved: true });
+});
+
 it('lists nothing for a setting that is set to what it is', async () => {
   const asta = await signedIn('alpha.lead');
 
@@ -194,6 +225,7 @@ it('lists nothing for a setting that is set to what it is', async () => {
     settings: { name: 'Alpha', ...startingSettings },
     history: [],
     older: false,
+    timeZoneSaved: false,
   });
   const one = await changed(await asta.change({ name: 'Alpha', xpSmall: 12, xpMedium: 25 }));
   expect(one.history.map(({ setting, from, to }) => [setting, from, to])).toEqual([
@@ -215,6 +247,7 @@ it.each(['alpha.coordinator', 'alpha.member1'])(
       settings: { name: 'Alpha', ...startingSettings },
       history: [],
       older: false,
+      timeZoneSaved: false,
     });
     expect(await alphaInDirectory()).toEqual({ slug: 'alpha', name: 'Alpha' });
   },
@@ -287,6 +320,7 @@ it('makes a new name the chapter’s everywhere, and leaves its address as it wa
     settings: { name: 'Beta', ...startingSettings },
     history: [],
     older: false,
+    timeZoneSaved: false,
   });
 });
 
@@ -435,5 +469,6 @@ it('goes back to what a chapter starts with when the demo data is loaded again',
     settings: { name: 'Alpha', ...startingSettings },
     history: [],
     older: false,
+    timeZoneSaved: false,
   });
 });

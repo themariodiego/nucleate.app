@@ -45,3 +45,15 @@ it('holds the three sizes in order, what was typed over what is kept, and names 
   expect(changeFrom({ accent: 'blue' }, disorder)).toEqual({ change: { accent: 'blue' } });
   expect(changeFrom({ xpLarge: '95' }, disorder)).toEqual({ wrong: { xpMedium: 'order' } });
 });
+
+it('sends what no lead has saved yet whatever it is: this device’s time zone, until one is saved', () => {
+  // The device is on UTC, where every chapter starts: it is saved all the same, once.
+  expect(changeFrom({}, kept, { timeZone: 'UTC' })).toEqual({ change: { timeZone: 'UTC' } });
+  expect(changeFrom({ accent: 'blue' }, kept, { timeZone: 'Europe/Copenhagen' })).toEqual({
+    change: { accent: 'blue', timeZone: 'Europe/Copenhagen' },
+  });
+  // What the lead chose stands over what the device offered.
+  expect(changeFrom({ timeZone: 'UTC' }, kept, { timeZone: 'Europe/Copenhagen' })).toEqual({
+    change: { timeZone: 'UTC' },
+  });
+});
