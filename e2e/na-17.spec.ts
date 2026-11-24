@@ -52,7 +52,8 @@ import {
 import { linesOf, misfits } from './support/measure';
 import { probe } from './support/video';
 
-// The story's note says `staging.nucleate.app`. The preview is at `dk.nucleate.app` (question Q21).
+// The story's note says `staging.nucleate.app`. The preview is at `demo.nucleate.app` (question Q21,
+// and answer A25, which moved it there on 24 November 2026).
 //
 // Every criterion here is about something published: the preview, the gallery, the text of the
 // epic's pull request, what GitHub ran. No commit holds those: the preview is deployed by GitHub

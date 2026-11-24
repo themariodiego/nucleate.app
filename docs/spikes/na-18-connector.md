@@ -2,6 +2,8 @@
 
 This is the spike for item 8 of `docs/ARCHITECTURE.md`, section 10: a remote MCP server with OAuth on the app's own Worker, added to Claude as a custom connector by a person. Written on 21 November 2026 by the builder of story 1.6.
 
+**Note, 24 November 2026: the preview has moved.** It is at `demo.nucleate.app` now, and `dk.nucleate.app`, where everything below was tried, is kept for the pilot's real members (answer A25 in `docs/handoff/questions.md`). What was seen stands below as it was written, at the address it was seen at. The two sections a person acts on, "Where the connector runs" and "The steps a person takes in Claude", each begin with a note that gives today's address. Nobody has yet added the connector at the new address: `docs/PREVIEW.md`, section 1, says what the move changes and what to do.
+
 It was built as the smallest thing that is real: one tool, `who_am_i`, behind the app's own sign-in and its own consent screen. Everything below under "What worked" is held by a test. What only a person can show, that Claude itself gets through, is the section "What the product owner saw in Claude": he tried it the same day, and it holds what he reported.
 
 ## What worked
@@ -35,6 +37,8 @@ Nothing failed outright. These are the places where the plan, the documentation 
 
 ## Where the connector runs
 
+**Note, 24 November 2026.** The preview's connector is at `https://demo.nucleate.app/mcp` since the preview moved (answer A25). The list below names the address it had on 21 November 2026, and the sentence under the list is what the move then cost: a connector added at the old address is added again.
+
 In the same Worker and at the same address as the app, as `docs/ARCHITECTURE.md` drew it. The address a person pastes into Claude is the app's own with `/mcp`:
 
 - the preview: `https://dk.nucleate.app/mcp`
@@ -58,6 +62,8 @@ The address must not change once members have added it: Claude keeps a connector
 **How long things last.** These are the library's own defaults. A code: ten minutes, used once. A consent screen: ten minutes. An access token: one hour. Its renewal: thirty days from the approval, with a new renewal token each time, and the one just used keeps working until the new one is first used; after that the member approves again. A client's registration: ninety days, renewed while it is used. A reset of the demo data leaves all of them alone, locally and on the preview, so a deploy of the preview does not disconnect anybody (question Q38): first seen on 21 November 2026, when a connection still answered after three deploys (the last section, point 8).
 
 ## The steps a person takes in Claude
+
+**Note, 24 November 2026.** The preview moved to `demo.nucleate.app` (answer A25). At step 3 the address to enter is now `https://demo.nucleate.app/mcp`, and at step 6 the browser opens `demo.nucleate.app`, where a device types the demo door's code once more. A connector that was added at the old address is removed first. The steps below stand as they were followed on 21 November 2026, at the address the preview had then; nobody has followed them at the new one yet.
 
 As Claude's own pages describe them on 21 November 2026, for a Free, Pro or Max plan, where a member adds a custom connector to their own account. On a Team or Enterprise plan an owner adds it once in Organization settings, Connectors, and each member then presses Connect. The product owner followed them against the preview on 21 November 2026, and at step 9 asked a question of his own: the last section says what he saw.
 

@@ -11,7 +11,7 @@ const forPreview = {
   targetEnvironment: 'preview',
   compatibility_date: '2026-11-19',
   vars: { ENVIRONMENT: 'preview' },
-  routes: [{ pattern: 'dk.nucleate.app', custom_domain: true }],
+  routes: [{ pattern: 'demo.nucleate.app', custom_domain: true }],
   workers_dev: false,
   preview_urls: false,
   secrets: { required: ['SEED_TOKEN'] },
@@ -61,7 +61,22 @@ test.each([
   [
     'with a second address',
     { ...forPreview, routes: [...forPreview.routes, { pattern: 'nucleate.app' }] },
-    'dk.nucleate.app, nucleate.app',
+    'demo.nucleate.app, nucleate.app',
+  ],
+  // Where the preview was until 24 November 2026 (answer A25). That address is kept for the
+  // pilot's real members, so a build that names it, alone or beside the preview's own, stays here.
+  [
+    'for the address the preview had before',
+    { ...forPreview, routes: [{ pattern: 'dk.nucleate.app', custom_domain: true }] },
+    'it would answer at dk.nucleate.app, not at demo.nucleate.app alone',
+  ],
+  [
+    'that keeps the address the preview had before beside its own',
+    {
+      ...forPreview,
+      routes: [...forPreview.routes, { pattern: 'dk.nucleate.app', custom_domain: true }],
+    },
+    'it would answer at demo.nucleate.app, dk.nucleate.app, not at demo.nucleate.app alone',
   ],
   ['with a workers.dev address', { ...forPreview, workers_dev: true }, 'workers.dev'],
   [
@@ -103,7 +118,7 @@ test.each([
   [
     'that gives each version an address of its own',
     { ...forPreview, preview_urls: true },
-    'it does not switch off an address for each version (preview_urls is true, not false): it must answer at dk.nucleate.app alone',
+    'it does not switch off an address for each version (preview_urls is true, not false): it must answer at demo.nucleate.app alone',
   ],
   [
     'that does not say whether each version gets an address',
