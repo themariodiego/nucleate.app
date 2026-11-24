@@ -139,6 +139,8 @@ These wait for the product owner. Asked and answered on 23 November 2026: Q11, Q
 **Question:** `dk.nucleate.app` is the preview for now, with demo data. Which address do real members use in the pilot?
 **Answer:** The product owner's own answer: "I want preview to be at demo.nucleate.app, then real members at dk.nucleate.app. nucleate.app will only be available to real users afterwards when I choose." So the preview moves from `dk.nucleate.app` to `demo.nucleate.app`, as a change of its own with a review, and `dk.nucleate.app` is kept for the pilot's real members in production (Epic 12, in the separate account of A24). The connector `nucleate.app (preview)` is added again once the preview has moved.
 
+**Before the move, 24 November 2026:** asked whether a DNS record named `demo` in the zone must be kept, since the deploy replaces one without asking, the product owner answered "No record, go ahead". The move is reviewed in `docs/reviews/preview-address-review.md`.
+
 ### A26 · NA-18 (was Q37) · 2026-11-23
 **Question:** The connector lets a member's access be sent to Claude (`claude.ai`) and to an app on the member's own device, such as Claude Code, and to nothing else. Should other assistants be able to connect?
 **Answer:** "Claude and the member's own device." As built (decision S22): the connector sends a member's access to Claude at claude.ai and to an app on the member's own device, and to nothing else.
