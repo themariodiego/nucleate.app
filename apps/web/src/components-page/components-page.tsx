@@ -5,6 +5,8 @@ import { Avatar } from '../ui/avatar';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { Chip } from '../ui/chip';
+import { Choice } from '../ui/choice';
+import { ColourChoice } from '../ui/colour-choice';
 import { EmptyState } from '../ui/empty-state';
 import { Field } from '../ui/field';
 import { Logo } from '../ui/logo';
@@ -115,6 +117,8 @@ export default function ComponentsPage() {
   }, [sending]);
 
   const [sheet, setSheet] = useState(false);
+  const [zone, setZone] = useState<keyof typeof words.inputs.zones>('UTC');
+  const [accent, setAccent] = useState<keyof typeof words.inputs.accents>('green');
   return (
     <>
       <main className="mx-auto grid max-w-board gap-48 px-16 pb-96">
@@ -274,6 +278,24 @@ export default function ComponentsPage() {
                   <Select label={words.inputs.role} options={words.inputs.roles} />
                   <Select label={words.inputs.role} options={words.inputs.roles} disabled />
                 </Row>
+                <Choice
+                  name="zone"
+                  label={words.inputs.zone}
+                  hint={words.inputs.zoneHint}
+                  options={words.inputs.zones}
+                  value={zone}
+                  onChange={setZone}
+                />
+                <ColourChoice
+                  name="accent"
+                  label={words.inputs.accent}
+                  hint={words.inputs.accentHint}
+                  options={words.inputs.accents}
+                  value={accent}
+                  onChange={(colour) => {
+                    setAccent(colour);
+                  }}
+                />
                 <EmptyState>{words.inputs.nothingYet}</EmptyState>
                 <EmptyState action={<Button variant="secondary">{words.inputs.firstStep}</Button>}>
                   {words.inputs.nothingYet}

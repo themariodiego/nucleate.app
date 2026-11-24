@@ -13,11 +13,11 @@ import {
   type Settings,
   type SettingsChange,
 } from '@nucleate/shared';
-import { Check } from 'lucide-react';
 import { useId, useMemo, useRef, useState, type SubmitEvent } from 'react';
 import { text } from '../text';
 import { Button } from '../ui/button';
 import { Choice } from '../ui/choice';
+import { ColourChoice } from '../ui/colour-choice';
 import { Field } from '../ui/field';
 import { oncePerGesture } from '../ui/keyboard';
 import { changeFrom, sizes, unsavedIn, type Typed, type Wrong } from './change';
@@ -30,67 +30,22 @@ const words = text.settings;
 export const zoneWords = (zone: string) => (isTimeZone(zone) ? timeZoneLabel(zone) : zone);
 
 // Each accent's own colour, whatever the chapter's accent is: the palette's tokens.
-const swatches: Record<Accent, string> = {
+const fills: Record<Accent, string> = {
   green: 'bg-green',
   blue: 'bg-blue',
   purple: 'bg-purple',
   yellow: 'bg-yellow',
 };
-// A pill like a chip: white with an edge, and black when it is the one chosen. The radio button in
-// it is the browser's own, drawn nowhere, so the keyboard's ring is the pill's.
-const pill =
-  'group relative inline-flex h-control-dense cursor-pointer items-center gap-8 rounded-control border border-line-strong bg-surface px-16 text-body-sm ease-brand select-none hover:bg-line has-[:checked]:border-transparent has-[:checked]:bg-ink has-[:checked]:text-surface has-[:checked]:hover:bg-ink-hover has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink has-[:focus-visible]:outline-solid motion-safe:transition motion-safe:duration-fast';
+/** The accents a lead chooses from, each with its name and its colour. */
+const accentChoices = Object.fromEntries(
+  accents.map((accent) => [accent, { name: words.accents[accent], fill: fills[accent] }]),
+) as Record<Accent, { name: string; fill: string }>;
 
 /** What is said under a field whose setting cannot be saved as it stands. */
 function saysWhy(setting: SettingName, why: Wrong[SettingName]) {
   if (why === 'name') return words.noName;
   const ofTheOrder = why === 'order' && (setting === 'xpMedium' || setting === 'xpLarge');
   return ofTheOrder ? words.xpOrder[setting] : words.notXp(xpLimits.least, xpLimits.most);
-}
-
-/** The chapter's accent, one of four from the palette: each by its colour and its name. */
-function AccentChoice({ value, onChange }: { value: string; onChange: (accent: Accent) => void }) {
-  const [label, note] = [useId(), useId()];
-  return (
-    <div className="grid grid-cols-1 gap-8">
-      <p id={label} className="text-body-sm">
-        {words.accent}
-      </p>
-      <div
-        role="radiogroup"
-        aria-labelledby={label}
-        aria-describedby={note}
-        className="flex flex-wrap gap-8"
-      >
-        {accents.map((accent) => (
-          <label key={accent} className={pill}>
-            <input
-              type="radio"
-              name="accent"
-              value={accent}
-              checked={value === accent}
-              onChange={() => {
-                onChange(accent);
-              }}
-              className="sr-only"
-            />
-            {/* The chosen one's disc carries a tick, a mark that is no colour: a theme that takes
-                the fills away, the pill's black and the disc's colour with it, leaves the tick. */}
-            <span
-              aria-hidden
-              className={`flex size-16 items-center justify-center rounded-control text-ink ${swatches[accent]}`}
-            >
-              <Check className="hidden size-12 group-has-[:checked]:block" strokeWidth={3} />
-            </span>
-            {words.accents[accent]}
-          </label>
-        ))}
-      </div>
-      <p id={note} className="text-body-sm text-ink-soft">
-        {words.accentHint}
-      </p>
-    </div>
-  );
 }
 
 /**
@@ -206,7 +161,12 @@ export function SettingsForm({
         options={words.days}
         {...control('weekStart')}
       />
-      <AccentChoice {...control('accent')} />
+      <ColourChoice
+        label={words.accent}
+        hint={words.accentHint}
+        options={accentChoices}
+        {...control('accent')}
+      />
       <Choice
         label={words.leaderboard}
         hint={words.leaderboardHint}

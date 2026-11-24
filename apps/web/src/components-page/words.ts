@@ -99,6 +99,22 @@ export const words = {
     role: 'Role',
     roles: { member: 'Member', coordinator: 'Coordinator', lead: 'Lead' },
     nothingYet: 'Nothing here yet. What you add is listed here.',
+    // A select under its label, as in a form, and one of a few colours.
+    zone: 'Time zone',
+    zoneHint: 'Dates and times are shown in it.',
+    zones: {
+      'Europe/Copenhagen': 'Copenhagen (GMT+1)',
+      UTC: 'UTC (GMT+0)',
+      'Asia/Tokyo': 'Tokyo (GMT+9)',
+    },
+    accent: 'Accent',
+    accentHint: 'Each colour has its name, and the chosen one a tick.',
+    accents: {
+      green: { name: 'Green', fill: 'bg-green' },
+      blue: { name: 'Blue', fill: 'bg-blue' },
+      purple: { name: 'Purple', fill: 'bg-purple' },
+      yellow: { name: 'Yellow', fill: 'bg-yellow' },
+    },
   },
   numbers: {
     title: 'Big numbers',

@@ -14,7 +14,7 @@ import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { phone } from '../scripts/lib/screens.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import { caption, closeUp, test } from './support/evidence';
-import { asRgb, contrast, misfits } from './support/measure';
+import { asRgb, contrast, focusRingOf, misfits } from './support/measure';
 
 // Each test changes the settings of a chapter of its own, started as `pnpm chapter:create` starts
 // one: a reset of the demo data, which another spec asks for while this one runs, takes Alpha's
@@ -168,8 +168,8 @@ test('AC1: as a lead, I set the chapter’s name, time zone, the day the week st
     await expect(chosenIn(closeUp(weekStart))).toHaveText('Sunday');
   });
   await test.step('And chooses purple as the accent', async () => {
-    // As a person does: a press on the pill, which is the radio button's label.
-    await swatches.getByText('Purple').click();
+    // A press on the pill, which is the radio button itself.
+    await accent(page, 'Purple').check();
     await expect(closeUp(swatches)).toBeVisible();
     await expect(accent(page, 'Purple')).toBeChecked();
   });
@@ -517,7 +517,7 @@ test('A second lead’s change, made while the first lead’s page is open, is k
   });
   await test.step('She chooses what Nora chose a moment ago: nothing is said to be saved', async () => {
     await noraSets({ accent: 'blue' });
-    await page.getByRole('radiogroup', { name: 'Accent' }).getByText('Blue').click();
+    await accent(page, 'Blue').check();
     await save(page).click();
     await expect(entries).toHaveCount(6);
     // One toast for one save: the words are of what the server did, which was nothing.
@@ -651,7 +651,7 @@ test('The chosen accent has a mark of its own, which a forced-colours theme keep
   for (const theme of ['none', 'active'] as const) {
     await page.emulateMedia({ forcedColors: theme });
     for (const chosen of ['Green', 'Purple']) {
-      await swatches.getByText(chosen).click();
+      await accent(page, chosen).check();
       // One mark, in the chosen pill, and none in the others.
       await expect(marks.filter({ visible: true })).toHaveCount(1);
       const pill = swatches.locator('label', { has: page.getByRole('radio', { checked: true }) });
@@ -670,6 +670,52 @@ test('The chosen accent has a mark of its own, which a forced-colours theme keep
       ).toBeGreaterThanOrEqual(3);
     }
   }
+});
+
+test('The accent’s pills are radio buttons: Tab reaches the chosen one, the arrow keys move among them, each with a ring', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page);
+  await openSettings(page, gamma.slug);
+  await page.getByLabel('Week starts on').focus();
+  await page.keyboard.press('Tab');
+  await expect(accent(page, 'Green')).toBeFocused();
+  for (const next of ['Blue', 'Purple', 'Yellow']) {
+    await page.keyboard.press('ArrowRight');
+    await expect(accent(page, next)).toBeFocused();
+    await expect(accent(page, next)).toBeChecked();
+    // The ring of the design guide, around the pill itself, which is the size of a target.
+    await expect
+      .poll(async () => (await focusRingOf(accent(page, next))).line, `the ring on ${next}`)
+      .toBe('2px solid');
+    const box = await accent(page, next).boundingBox();
+    expect(box?.height, `the height of ${next}`).toBe(44);
+    expect(box?.width, `the width of ${next}`).toBeGreaterThanOrEqual(44);
+  }
+  // One stop for Tab: the next is the control after the group.
+  await page.keyboard.press('Tab');
+  await expect(page.getByLabel('Leaderboard')).toBeFocused();
+});
+
+test('The components page shows the choice under its label and the colour pills, to try', async ({
+  page,
+}) => {
+  await page.goto('/components');
+  const inputs = page.getByRole('region', { name: 'Inputs' });
+  // A select under its label, with its line of help.
+  const choice = inputs.getByLabel('Time zone');
+  await expect(choice).toBeVisible();
+  await choice.selectOption({ label: 'Copenhagen (GMT+1)' });
+  await expect(inputs.getByText('Dates and times are shown in it.')).toBeVisible();
+  // The colour pills, which answer a press and the arrow keys.
+  const pills = inputs.getByRole('radiogroup', { name: 'Accent' });
+  await expect(pills.getByRole('radio')).toHaveCount(4);
+  await pills.getByRole('radio', { name: 'Purple' }).check();
+  await expect(pills.getByRole('radio', { name: 'Purple' })).toBeChecked();
+  await page.keyboard.press('ArrowRight');
+  await expect(pills.getByRole('radio', { name: 'Yellow' })).toBeChecked();
+  await expect(pills.locator('svg').filter({ visible: true })).toHaveCount(1);
+  await expectNoAccessibilityViolations(page);
 });
 
 test('A save that fails or gets no answer says so and keeps what was typed; two presses save once', async ({
@@ -767,6 +813,8 @@ test('A save that fails or gets no answer says so and keeps what was typed; two 
     await expect(page.locator('body')).toHaveAttribute('data-asked', '1');
     await page.mouse.click(...middle);
     await expect(page.locator('body')).toHaveAttribute('data-asked', '2');
+    // That press of its own asks the server what it keeps, and waits for its answer.
+    await expect(page.getByText('Nothing has changed.')).toBeVisible();
   });
   await test.step('She is made a member meanwhile: the server’s refusal is the page for leads', async () => {
     await page.route(settings, (route) =>
