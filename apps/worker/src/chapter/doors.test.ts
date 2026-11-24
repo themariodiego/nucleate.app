@@ -60,9 +60,21 @@ it('opens Alpha’s store and no other for a chapter that somebody tries to chan
   expectTypeOf(alpha).toEqualTypeOf<Readonly<{ id: string; slug: string; name: string }>>();
 });
 
-it('offers, with no member to check, only the five things a store does that no member asks for', () => {
-  // Held by `pnpm typecheck`: nothing a member reads or changes as themselves is on this side.
-  expectTypeOf<keyof ReturnType<typeof storeWithoutMembership>>().toEqualTypeOf<
+const forNobody = ['abandon', 'join', 'listMembers', 'loadDemo', 'start'];
+
+it('hands over, with no member to check, the five things a store does that no member asks for, and nothing else', async () => {
+  const store = storeWithoutMembership(env, crypto.randomUUID());
+
+  expect(Object.keys(store).sort()).toEqual(forNobody);
+  // Nothing a member reads or changes as themselves is there to be called, whatever a cast says.
+  const whatever = store as unknown as Record<string, unknown>;
+  for (const members of ['memberOf', 'peopleFor', 'changeSettings', 'nameKept', 'fetch']) {
+    expect(whatever[members], members).toBeUndefined();
+  }
+  // And the five are the store's own: a store nobody started has no people.
+  expect(await store.listMembers()).toEqual([]);
+  // Held by `pnpm typecheck` as well.
+  expectTypeOf<keyof typeof store>().toEqualTypeOf<
     'start' | 'abandon' | 'join' | 'loadDemo' | 'listMembers'
   >();
 });
@@ -71,7 +83,11 @@ it.each(['preview', 'production', undefined])(
   'keeps a chapter’s store in the EU where the environment is %j, through either door, and asks the local runtime for no jurisdiction',
   async (ENVIRONMENT) => {
     const alpha = await alphaOfItsLead();
-    const stub = {} as DurableObjectStub<ChapterStore>;
+    // A store that says which of its methods was asked.
+    const stub = {
+      memberOf: vi.fn(() => 'a member'),
+      listMembers: vi.fn(() => 'its people'),
+    } as unknown as DurableObjectStub<ChapterStore>;
     const inTheEu = { getByName: vi.fn(() => stub) };
     const stores = { jurisdiction: vi.fn(() => inTheEu), getByName: vi.fn(() => stub) };
     const CHAPTER = stores as unknown as Env['CHAPTER'];
@@ -80,14 +96,16 @@ it.each(['preview', 'production', undefined])(
     if (ENVIRONMENT === undefined) delete running.ENVIRONMENT;
     else running.ENVIRONMENT = ENVIRONMENT;
 
-    expect(chapterStore(running, alpha)).toBe(stub);
-    expect(storeWithoutMembership(running, 'demo-beta')).toBe(stub);
+    expect(chapterStore(running, alpha).memberOf('demo-alpha.lead')).toBe('a member');
+    expect(storeWithoutMembership(running, 'demo-beta').listMembers()).toBe('its people');
     expect(stores.jurisdiction.mock.calls).toEqual([['eu'], ['eu']]);
     expect(inTheEu.getByName.mock.calls).toEqual([['demo-alpha'], ['demo-beta']]);
     expect(stores.getByName).not.toHaveBeenCalled();
 
-    chapterStore({ ...env, ENVIRONMENT: 'local', CHAPTER }, alpha);
+    const local = { ...env, ENVIRONMENT: 'local', CHAPTER };
+    expect(chapterStore(local, alpha).memberOf('demo-alpha.lead')).toBe('a member');
+    expect(storeWithoutMembership(local, 'demo-beta').listMembers()).toBe('its people');
     expect(stores.jurisdiction).toHaveBeenCalledTimes(2);
-    expect(stores.getByName.mock.calls).toEqual([['demo-alpha']]);
+    expect(stores.getByName.mock.calls).toEqual([['demo-alpha'], ['demo-beta']]);
   },
 );
