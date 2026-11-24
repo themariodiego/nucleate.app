@@ -74,8 +74,17 @@ it('keeps what a member says of themselves, whole, and refuses what cannot be ke
   expect(saved.status).toBe(200);
   expect(await alma.me()).toMatchObject({ ...profile, name: 'Alma B. Example' });
 
-  for (const refused of [{ ...profile, name: '  ' }, { ...profile, timeZone: 'Nowhere' }, {}]) {
-    expect((await alma.save(refused)).status).toBe(400);
+  // An offset from UTC is no time zone, though the platform would take it for one (story 2.8).
+  // No profile holds one: until then the page offered named zones only, and the only profiles
+  // were the demo data's and tests', which a reset writes anew.
+  const offset = { ...profile, timeZone: '+01:00' };
+  for (const refused of [
+    { ...profile, name: '  ' },
+    { ...profile, timeZone: 'Nowhere' },
+    offset,
+    {},
+  ]) {
+    expect((await alma.save(refused)).status, JSON.stringify(refused)).toBe(400);
   }
   const fromElsewhere = await worker.fetch(
     new Request(`${origin}/api/c/alpha/me`, { method: 'PUT', headers: alma.headers }),
