@@ -1,0 +1,95 @@
+import { expect, it } from 'vitest';
+import { newChapterSchema } from './chapter';
+import {
+  accents,
+  leaderboards,
+  settingsChangeSchema,
+  startingSettings,
+  weekDays,
+  xpLimits,
+} from './settings';
+
+const takes = (change: unknown) => settingsChangeSchema.safeParse(change).success;
+
+it('starts a chapter with the leaderboard for everyone with an opt-out, a week from Monday, the brand green and the XP of the guide', () => {
+  expect(startingSettings).toEqual({
+    timeZone: 'UTC',
+    weekStart: 'monday',
+    accent: 'green',
+    leaderboard: 'opt-out',
+    xpSmall: 10,
+    xpMedium: 25,
+    xpLarge: 50,
+  });
+  // Whatever a chapter starts with is something a lead could set.
+  expect(takes(startingSettings)).toBe(true);
+});
+
+it('takes one setting or several, and neither nothing, nor a setting there is not, nor a word on who or when', () => {
+  expect(takes({ accent: 'purple' })).toBe(true);
+  expect(takes({ name: 'Gamma', weekStart: 'sunday', xpLarge: 60 })).toBe(true);
+  for (const refused of [{}, null, 'purple', [], { colour: 'purple' }]) {
+    expect(takes(refused), JSON.stringify(refused)).toBe(false);
+  }
+  // Who made a change and when is the server's to say: a change that says either is no change.
+  expect(takes({ accent: 'purple', by: 'Somebody Else' })).toBe(false);
+  expect(takes({ accent: 'purple', at: '2020-01-01T00:00:00.000Z' })).toBe(false);
+});
+
+it('reads a chapter’s name by the rules a chapter is started by', () => {
+  const started = (name: unknown) =>
+    newChapterSchema.safeParse({ name, slug: 'gamma', lead: 'lead@nucleate.test' });
+  for (const name of [
+    'Gamma',
+    '  Gamma Copenhagen ',
+    'a'.repeat(60),
+    '',
+    '   ',
+    'a'.repeat(61),
+    5,
+  ]) {
+    const [asStarted, asSet] = [started(name), settingsChangeSchema.safeParse({ name })];
+    expect(asSet.success, JSON.stringify(name)).toBe(asStarted.success);
+    if (asSet.success && asStarted.success) expect(asSet.data.name).toBe(asStarted.data.name);
+  }
+  expect(settingsChangeSchema.parse({ name: '  Gamma Copenhagen ' }).name).toBe('Gamma Copenhagen');
+});
+
+it('takes a time zone the platform has a name for, keeps it by that name, and takes no offset from UTC', () => {
+  expect(settingsChangeSchema.parse({ timeZone: 'europe/copenhagen' }).timeZone).toBe(
+    'Europe/Copenhagen',
+  );
+  expect(takes({ timeZone: 'UTC' })).toBe(true);
+  for (const refused of ['Mars/Olympus_Mons', '', '+01:00', '-2359', '+23', 'Copenhagen', 60]) {
+    expect(takes({ timeZone: refused }), JSON.stringify(refused)).toBe(false);
+  }
+  expect(takes({ timeZone: `Europe/${'x'.repeat(60)}` })).toBe(false);
+});
+
+it('takes XP as a whole number within its bounds, and nothing else', () => {
+  const { least, most } = xpLimits;
+  expect([least, most]).toEqual([1, 1000]);
+  for (const size of ['xpSmall', 'xpMedium', 'xpLarge']) {
+    expect(takes({ [size]: least }) && takes({ [size]: most }), size).toBe(true);
+    for (const refused of [least - 1, most + 1, -5, 1.5, '10', null, Number.NaN, Infinity]) {
+      expect(takes({ [size]: refused }), `${size} ${String(refused)}`).toBe(false);
+    }
+  }
+});
+
+it('takes the days, the accents and the leaderboards there are, and no other', () => {
+  expect(weekDays).toHaveLength(7);
+  // The Nucleate palette: the brand green and its four colours of detail.
+  expect(accents).toEqual(['green', 'blue', 'purple', 'yellow', 'red']);
+  expect(leaderboards).toEqual(['opt-out', 'opt-in', 'off']);
+  for (const [setting, offered] of Object.entries({
+    weekStart: weekDays,
+    accent: accents,
+    leaderboard: leaderboards,
+  })) {
+    for (const one of offered) expect(takes({ [setting]: one }), one).toBe(true);
+    for (const refused of ['', 'Monday', 'pink', '#13D6B0', 'on', 1, null]) {
+      expect(takes({ [setting]: refused }), `${setting} ${String(refused)}`).toBe(false);
+    }
+  }
+});

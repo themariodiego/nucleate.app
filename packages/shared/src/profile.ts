@@ -1,4 +1,4 @@
-import { isTimeZone, timeZoneNamed } from './dates';
+import { timeZoneSchema } from './dates';
 import { roles } from './permissions';
 import { z } from './zod';
 
@@ -34,12 +34,7 @@ export const profileSchema = z.object({
   work: words(profileLimits.work),
   skills: skillsSchema,
   wants: skillsSchema,
-  timeZone: z
-    .string()
-    .max(64)
-    .refine(isTimeZone)
-    .transform((zone) => timeZoneNamed(zone) ?? zone)
-    .nullable(),
+  timeZone: timeZoneSchema.nullable(),
   showEmail: z.boolean(),
 });
 export type Profile = z.infer<typeof profileSchema>;

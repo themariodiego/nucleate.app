@@ -18,12 +18,15 @@ export interface TeamSubject {
  * `manage-members` is changing a member's role, pausing or resuming their membership, and
  * removing them (story 2.5). `manage-teams` is creating a team, adding members to it or removing them, and naming its team
  * coordinator. `answer-join-requests` is accepting or declining a member who asked to join a team.
+ * `change-settings` is reading the chapter's settings with their history, and changing them
+ * (story 2.8).
  */
 const allowed = {
   invite: { roles: ['lead'] },
   'manage-members': { roles: ['lead'] },
   'manage-teams': { roles: ['lead'] },
   'answer-join-requests': { roles: ['lead'], teamCoordinator: true },
+  'change-settings': { roles: ['lead'] },
 } as const satisfies Record<string, { roles: readonly Role[]; teamCoordinator?: true }>;
 export type Action = keyof typeof allowed;
 export const actions = Object.keys(allowed) as Action[];

@@ -34,12 +34,25 @@ export const emailSchema = (refusal?: string) =>
 /** A chapter's short name, as every answer that names a chapter is read: in the form above. */
 export const chapterSlugSchema = z.string('slug').regex(slugForm, 'slug');
 
+/** The most letters a chapter's name has. */
+export const chapterNameMost = 60;
+
+/**
+ * A chapter's name, as it is taken when the chapter is started and when a lead changes it: read
+ * without its outer spaces, and never spaces alone.
+ */
+export const chapterNameSchema = z
+  .string('name')
+  .trim()
+  .min(1, 'name')
+  .max(chapterNameMost, 'name');
+
 /**
  * What starting a chapter takes: its name, its short name and the email of its first lead. Each
  * check fails with the refusal it stands for, so that `refusalOf` can say which it was.
  */
 export const newChapterSchema = z.object({
-  name: z.string('name').trim().min(1, 'name').max(60, 'name'),
+  name: chapterNameSchema,
   slug: chapterSlugSchema.refine((slug) => !reservedSlugs.includes(slug), 'reserved'),
   lead: emailSchema('lead'),
 });

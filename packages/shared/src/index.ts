@@ -1,11 +1,13 @@
 import { chapterSlugSchema, emailSchema } from './chapter';
 import { roles } from './permissions';
 import { ownProfileSchema } from './profile';
+import { accents } from './settings';
 import { z } from './zod';
 
 export { isAppName, longestAppName, plainPunctuation } from './app-name';
 export {
   chapterContentsSchema,
+  chapterNameMost,
   chapterRefusalSchema,
   newChapterSchema,
   refusalOf,
@@ -64,6 +66,24 @@ export {
   type Teams,
 } from './teams';
 export {
+  accents,
+  chapterSettingsSchema,
+  historyShown,
+  leaderboards,
+  settingNames,
+  settingsChangeSchema,
+  startingSettings,
+  weekDays,
+  xpLimits,
+  type Accent,
+  type ChapterSettings,
+  type SettingChanged,
+  type SettingName,
+  type Settings,
+  type SettingsChange,
+} from './settings';
+export {
+  dayOf,
   deviceTimeZone,
   isTimeZone,
   timeOfDay,
@@ -100,8 +120,14 @@ export type Roster = z.infer<typeof rosterSchema>;
 export const sessionSchema = z.object({ chapters: chapterListSchema });
 export type Session = z.infer<typeof sessionSchema>;
 
-/** Who the signed-in person is in one chapter, with their profile there, from that chapter's store. */
-export const meSchema = z.object({ chapter: chapterSchema, member: ownProfileSchema });
+/**
+ * Who the signed-in person is in one chapter, with their profile there, from that chapter's store,
+ * and the accent the chapter's screens are drawn in.
+ */
+export const meSchema = z.object({
+  chapter: chapterSchema.extend({ accent: z.enum(accents) }),
+  member: ownProfileSchema,
+});
 export type Me = z.infer<typeof meSchema>;
 
 /** The people of the demo data, chapter by chapter, as the demo page offers them. Each has the name they are signed in by, such as `alpha.lead`. */

@@ -19,6 +19,7 @@ it('decides every action for every role, as the table says', () => {
     'manage-members': [true, false, false],
     'manage-teams': [true, false, false],
     'answer-join-requests': [true, false, false],
+    'change-settings': [true, false, false],
   });
 });
 
