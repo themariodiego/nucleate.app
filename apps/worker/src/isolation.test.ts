@@ -87,15 +87,17 @@ const ofBeta: Record<string, string> = {
 };
 
 /**
- * A body that each route which changes a record takes, by the route as the Worker lists it, so
- * that what is refused is the record and not the words. A changing route that is not here is asked
- * with a body that says nothing; one that then answers 400 fails its test, which says to add it.
+ * A body that a route takes, by the route as the Worker lists it, so that what is refused is the
+ * record, or Beta's name, and not the words. A route that is not here is asked with a body that
+ * says nothing of its own; one that then answers 400 fails its test, which says to add it.
  */
 const taken: Record<string, () => unknown> = {
   'PATCH /api/c/:chapter/people/:id': () => ({ role: 'member' }),
   'POST /api/c/:chapter/teams/:team/members': () => ({ members: [ofBeta.members] }),
   'PUT /api/c/:chapter/teams/:team/coordinator': () => ({ member: ofBeta.members }),
   'POST /api/c/:chapter/teams/:team/requests/:member': () => ({ accept: true }),
+  // Outside a chapter, where Beta is named in the body beside these: a link for Alpha's own lead.
+  'POST /api/sign-in/links': () => ({ email: alpha.people[0]?.email }),
 };
 
 /**
@@ -408,16 +410,24 @@ describe('Alpha’s lead, at every address that is no chapter’s, with Beta’s
     // What the outbox holds for demo addresses: the demo inbox, with the guest's invitation in it.
     'GET /api/demo/inbox',
   ];
-  /** Beta named beside the address as well, in the words a route would most likely read. */
-  const naming = (named: string) => `?chapter=${named}&chapterId=${named}&slug=${named}`;
+  /** Beta named in every place a route could read a chapter from: the address, beside it, and the body. */
+  const naming = (named: string) => ({ chapter: named, chapterId: named, slug: named, id: named });
 
   it.each(elsewhere)('%s', async (route, { method, path }) => {
-    for (const named of path.includes(':') ? [beta.slug, beta.id] : [beta.slug]) {
-      const address = addressOf(path, undefined, named) + naming(named);
-      const answered = await asked(await signedInAs('alpha.lead'), method, address);
+    for (const named of [beta.slug, beta.id]) {
+      const beside = new URLSearchParams(naming(named)).toString();
+      const address = `${addressOf(path, undefined, named)}?${beside}`;
+      const lead = await signedInAs('alpha.lead');
+      const words = { ...naming(named), ...(taken[route]?.() as object | undefined) };
+      const answered = await asked(lead, method, address, words);
 
       // An answer the Worker did not mean, such as a store's door refusing to open, is a fault too.
       expect(answered.status, address).toBeLessThan(500);
+      // 400 is how a route refuses words it cannot use, before it has read any of them: no proof
+      // that it tells nothing of Beta.
+      expect(answered.status, `${address}: the words were refused. Give \`taken\` a body`).not.toBe(
+        400,
+      );
       expect(reached(), address).not.toContain(beta.id);
       // Everything refuses, or answers with nothing that is Beta's, but the routes named above.
       if (!nameTheDemoPeople.includes(route)) {
