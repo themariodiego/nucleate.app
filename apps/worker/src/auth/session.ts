@@ -11,7 +11,7 @@ const day = 24 * 60 * 60 * 1000;
 const lifetime = 30 * day;
 
 // Sent as `__Host-session`. The browser keeps such a cookie for this exact host and over HTTPS
-// only, so the preview, which is a subdomain of production, can never hand production a session.
+// only, so the preview, which is on the same domain as production, can never hand it a session.
 // Scripts cannot read it, and it does not travel with a request that another site makes.
 const name = 'session';
 const kept = { prefix: 'host', path: '/', httpOnly: true, secure: true, sameSite: 'Lax' } as const;

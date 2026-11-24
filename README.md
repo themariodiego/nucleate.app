@@ -53,7 +53,7 @@ The session reads everything, checks your machine, writes `docs/PLAN.md` and sto
 
 **Where to look.** Each epic's pull request names both addresses.
 
-- The preview, with demo data only: https://dk.nucleate.app. Press "Try it with demo data" and choose a person. It shows the newest epic branch, and exists from the first deploy on, which is the merge of story 1.5 into its epic branch.
+- The preview, with demo data only: https://demo.nucleate.app. Press "Try it with demo data" and choose a person. It shows the newest epic branch, and exists from the first deploy on, which is the merge of story 1.5 into its epic branch.
 - The evidence videos, a page for each story: https://nucleate-app-evidence.pages.dev.
 - The board, with a "watch" link for every story that has videos, and under each epic what waits for you: `docs/tracker/board.md`.
 
@@ -79,10 +79,10 @@ To change a story, an epic or the PRD yourself with Claude's help, start that se
 
 The session tells you when, with exact steps. Roughly:
 
-- A Cloudflare account, an API token for the preview, and the DNS move that lets `dk.nucleate.app` point at it (Epic 1).
+- A Cloudflare account, an API token for the preview, and the DNS move that lets the preview's address point at it (Epic 1).
 - The current brand kit from the HQ shared drive, unzipped into `brand/nucleate/` (Epic 1).
 - An email provider key for the preview (Epic 2).
-- You, adding the preview connector in Claude (story 1.6), and later an owner of the Claude plan adding the real one (Epic 11).
+- You, adding the preview connector in Claude (story 1.6, and once more after the preview moved to `demo.nucleate.app` on 24 November 2026: `docs/PREVIEW.md`, section 1), and later an owner of the Claude plan adding the real one (Epic 11).
 - A Slack webhook address for a test channel (Epic 11).
 - Before real members: HQ's agreement on the name, logo, typeface and data responsibility, and the production setup (Epic 12).
 

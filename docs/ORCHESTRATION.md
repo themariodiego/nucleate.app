@@ -105,7 +105,7 @@ If usage limits stop a run, nothing is lost. The board and `docs/STATE.md` say w
 
 | Milestone | Epics | What the product owner can do at the end | People steps along the way |
 | --- | --- | --- | --- |
-| M0 Foundations | 1 | Run the app, see the look, watch a first evidence video, add the connector to Claude | Cloudflare account and preview token, the DNS move for `dk.nucleate.app`, the brand kit, add the connector in Claude |
+| M0 Foundations | 1 | Run the app, see the look, watch a first evidence video, add the connector to Claude | Cloudflare account and preview token, the DNS move for the preview's address, the brand kit, add the connector in Claude |
 | M1 Chapters and people | 2 | Sign in as demo people, invite, set up a profile and teams | An email provider key for the preview |
 | M2 Task board | 3 | Run a task from published to approved | |
 | M3 Home and playbooks | 4, 5 | Follow the chapter through the feed; read and write playbooks; onboard | |
