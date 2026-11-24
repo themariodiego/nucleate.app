@@ -40,6 +40,26 @@ it('opens a member’s store for the chapter the membership check handed over, a
   expect(reached).toHaveBeenCalledTimes(1);
 });
 
+it('opens Alpha’s store and no other for a chapter that somebody tries to change in place', async () => {
+  const alpha = await alphaOfItsLead();
+  const reached = vi.spyOn(env.CHAPTER, 'getByName');
+  // What a handler would have to write to turn a confirmed chapter into another: each way throws.
+  const changes = [
+    () => Object.assign(alpha, { id: 'demo-beta' }),
+    () => Object.defineProperty(alpha, 'id', { value: 'demo-beta' }),
+    () => Object.setPrototypeOf(alpha, { id: 'demo-beta' }),
+  ];
+
+  for (const change of changes) expect(change).toThrow(TypeError);
+  expect(Reflect.deleteProperty(alpha, 'id')).toBe(false);
+
+  expect(alpha).toEqual({ id: 'demo-alpha', slug: 'alpha', name: 'Alpha' });
+  await chapterStore(env, alpha).memberOf('demo-alpha.lead');
+  expect(reached.mock.calls).toEqual([['demo-alpha']]);
+  // Held by `pnpm typecheck` as well: a confirmed chapter's id is not to be written.
+  expectTypeOf(alpha).toEqualTypeOf<Readonly<{ id: string; slug: string; name: string }>>();
+});
+
 it('offers, with no member to check, only the five things a store does that no member asks for', () => {
   // Held by `pnpm typecheck`: nothing a member reads or changes as themselves is on this side.
   expectTypeOf<keyof ReturnType<typeof storeWithoutMembership>>().toEqualTypeOf<
