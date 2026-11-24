@@ -54,3 +54,10 @@ Design: two tints alike in the blue and the purple empty state; a red chapter's 
 ### Open with the product owner
 
 Q61 (what the history holds beside settings) and Q62 (a chapter's first time zone; the order of the three XP values; what an accent does, and whether red belongs among the choices). The fix round waits for these answers where an item depends on them: 8, 12 and the XP order.
+
+### Decided by the orchestrator for the fix round
+
+The product owner closed Q61 and Q62 unanswered on 24 November 2026; the orchestrator chose the recommended option of each meanwhile, written under each question: the lead's device zone offered while none is saved; small ≤ medium ≤ large; the accent a detail colour without red; the history holds settings only.
+
+- **Taken, the story's first return (no must-fix; should-fix only):** code 1 to 6; design 7 (skeleton), 8 (the accent's hint, and red out of the choices), 9 (one word, "Rank"), 10 (the form marked as changed near Save; a chosen pill must not look saved), 11 (the XP range in the help, and the order), 12 (the device's zone and UTC first; the device's zone offered while none is saved), 13 (the More sheet at 320 by 568), 14 (forced colours), 15 (the components page), 16 (the newest twenty, "Show older changes"); and of the nits: control characters refused in a chapter's name.
+- **Carried:** asking before leaving with unsaved changes; the other nits; role changes, pauses and removals in the history (Q61).
