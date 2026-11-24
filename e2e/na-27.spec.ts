@@ -173,11 +173,24 @@ test('AC2: a test calls every route and connector tool as an Alpha lead asking f
   const tests = report.testResults.flatMap(({ assertionResults }) => assertionResults);
   expect(tests.length).toBe(report.numTotalTests);
   expect(tests.filter(({ status }) => status !== 'passed')).toEqual([]);
-  /** The tests of one group, each by what it asked: a route without the chapter's part, or a tool. */
+  /** The tests of one group, each by what it asked: a route as the Worker lists it, or a tool. */
   const asked = (group: RegExp) =>
     tests
       .filter(({ ancestorTitles }) => ancestorTitles.some((words) => group.test(words)))
-      .map(({ title: words }) => `✓ ${words.replace('/api/c/:chapter', '')}`);
+      .map(({ title: words }) => words);
+  /**
+   * A line for each thing asked, for a viewer: a route without the chapter's part, and an address
+   * that was asked in all five ways once, not five times.
+   */
+  const lines = (routes: string[]) => {
+    const address = (route: string) => route.split(' ').slice(1).join(' ');
+    const inEveryWay = (route: string) =>
+      routes.filter((other) => address(other) === address(route)).length === 5;
+    const said = routes.map((route) =>
+      inEveryWay(route) ? `in all 5 ways ${address(route)}` : route,
+    );
+    return [...new Set(said)].map((line) => `✓ ${line.replace('/api/c/:chapter', '')}`);
+  };
 
   await test.step('Each route of a chapter, asked at Beta’s address: 404 as for no chapter, no store reached', async () => {
     const atBeta = asked(/at Beta’s address, is answered as at an address of no chapter/);
@@ -186,41 +199,55 @@ test('AC2: a test calls every route and connector tool as an Alpha lead asking f
       ...['POST /invitations', 'DELETE /invitations/:id', 'POST /teams/:team/requests'],
       ...['PATCH /settings', 'POST /connector/consent', 'GET /contents'],
     ]) {
-      expect(atBeta).toContain(`✓ ${route}`);
+      expect(atBeta).toContain(route.replace(' ', ' /api/c/:chapter'));
     }
-    await showAll(page, 'At Beta’s address: 404', atBeta);
+    await showAll(page, 'At Beta’s address: 404', lines(atBeta));
   });
 
-  await test.step('Each route that names a record, asked at Alpha’s address for Beta’s record: refused', async () => {
-    const forBetas = asked(/at Alpha’s address, is refused a record of Beta’s/);
-    expect(forBetas).toContain('✓ GET /people/:id');
-    expect(forBetas).toContain('✓ POST /invitations/:id/resend');
+  await test.step('Each route that names a record, asked at Alpha’s address for Beta’s record: refused as a record nobody has', async () => {
+    const forBetas = asked(
+      /at Alpha’s address, is refused a record of Beta’s as one that is nowhere/,
+    );
+    expect(forBetas).toContain('GET /api/c/:chapter/people/:id');
+    expect(forBetas).toContain('POST /api/c/:chapter/invitations/:id/resend');
     expect(forBetas.length).toBeGreaterThanOrEqual(10);
-    await showAll(page, 'Beta’s record at Alpha’s address: refused', forBetas);
+    await showAll(page, 'Beta’s record at Alpha’s address: refused', lines(forBetas));
   });
 
-  await test.step('Every other address the Worker answers at: nothing of Beta’s is reached', async () => {
-    const elsewhere = asked(/at every address that is no chapter’s, reaches nothing of Beta’s/);
-    for (const route of ['GET /api/session', 'POST /api/invitation', 'POST /mcp']) {
-      expect(elsewhere).toContain(`✓ ${route}`);
+  await test.step('Every other address, with Beta’s name and then its id in every name’s place: told nothing of Beta’s', async () => {
+    const elsewhere = asked(/at every address that is no chapter’s, with Beta’s short name/);
+    for (const route of ['GET /api/session', 'POST /api/invitation', 'POST /mcp', 'DELETE /mcp']) {
+      expect(elsewhere).toContain(route);
     }
-    await showAll(page, 'No chapter’s address: Beta not reached', elsewhere);
+    await showAll(page, 'No chapter’s address: nothing of Beta’s', lines(elsewhere));
   });
 
   await test.step('Every tool of the connector: refused for Beta, and it says nothing of Beta', async () => {
     const tools = asked(/through the connector/);
-    expect(tools.filter((words) => words.startsWith('✓ who_am_i,'))).toHaveLength(2);
+    expect(tools.filter((words) => words.startsWith('who_am_i,'))).toHaveLength(2);
     expect(
       tools.some((words) => words.includes('with an approval that names Beta, is refused')),
     ).toBe(true);
-    await showAll(page, 'The connector’s tools', tools);
+    await showAll(page, 'The connector’s tools', lines(tools));
   });
 
-  await test.step('All of it passed, and after each ask Beta’s store and directory rows were as before', async () => {
+  await test.step('The connector offers a client tools and nothing else: no resources, no prompts', async () => {
+    const offered = tests
+      .map(({ title: words }) => /^finds the connector offering nothing by (\S+):/.exec(words)?.[1])
+      .filter((list) => list !== undefined);
+    expect(offered).toEqual(['resources/list', 'resources/templates/list', 'prompts/list']);
+    await show(
+      page,
+      'Asked for, and not there',
+      offered.map((list) => `✓ ${list}: nothing`).join('\n'),
+    );
+  });
+
+  await test.step('All of it passed, and after each ask all that is Beta’s was as before', async () => {
     await show(
       page,
       'The suite, in numbers',
-      `${tests.length} tests, ${tests.length} passed.\nAfter each one, every table of Beta’s store and Beta’s rows of the directory: unchanged.`,
+      `${tests.length} tests, ${tests.length} passed.\nAfter each one, every table of Beta’s store, and its and its people’s rows of the directory: unchanged.`,
     );
   });
 });
