@@ -2,7 +2,7 @@
 // through the membership check and in no other way (docs/ARCHITECTURE.md, section 4). The check
 // then runs the isolation suite, which asks every route and every connector tool for another
 // chapter's records (scripts/check-isolation.mjs).
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import ts from 'typescript';
 
 const source = 'apps/worker/src';
@@ -32,7 +32,9 @@ export const withoutMembership = new Map([
 ]);
 
 /**
- * The Worker's source: each file's text by its path from the checkout, the tests left out.
+ * The Worker's source: each file's text by its path from the checkout, the tests left out. Every
+ * other file of the folder is among them, whatever its kind: what cannot be read is refused, not
+ * passed over (`faultsIn`).
  * @param {URL} checkout the checkout's folder
  */
 export function workerSources(checkout) {
@@ -40,7 +42,7 @@ export function workerSources(checkout) {
   return new Map(
     readdirSync(folder, { recursive: true })
       .map(String)
-      .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'))
+      .filter((file) => statSync(new URL(file, folder)).isFile() && !file.endsWith('.test.ts'))
       .sort()
       .map((file) => [`${source}/${file}`, readFileSync(new URL(file, folder), 'utf8')]),
   );
@@ -119,6 +121,12 @@ const isImportedOrMade = (use, file) =>
 export function faultsIn(sources) {
   const faults = [];
   for (const [file, text] of sources) {
+    if (!file.endsWith('.ts')) {
+      faults.push(
+        `${file} is not a .ts file. The Worker’s code is TypeScript, and this reading knows no other: a way to a chapter’s store in a file of another kind would not be seen.`,
+      );
+      continue;
+    }
     const code = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
     if (file !== doors && usesOf(code, 'CHAPTER').length > 0) {
       faults.push(

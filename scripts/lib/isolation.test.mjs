@@ -1,3 +1,7 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { expect, it } from 'vitest';
 import { doors, faultsIn, withoutMembership, workerSources } from './isolation.mjs';
 
@@ -134,6 +138,30 @@ it('takes the store’s class as a type anywhere, and as a value where it is mad
   const sources = workerSources(checkout);
   expect(sources.get('apps/worker/src/index.ts')).toContain('export { ChapterStore }');
   expect(sources.get('apps/worker/src/chapter/chapter-store.ts')).toContain('class ChapterStore');
+});
+
+it('refuses a file of the Worker that is not TypeScript, which it could not read for a way to a store', () => {
+  const made = mkdtempSync(join(tmpdir(), 'nucleate-isolation-'));
+  const folder = join(made, 'apps/worker/src/api');
+  mkdirSync(folder, { recursive: true });
+  for (const file of ['tasks.ts', 'tasks.test.ts', 'tasks.js', 'tasks.mjs', 'tasks.tsx']) {
+    writeFileSync(join(folder, file), 'export const tasks = (env) => env.CHAPTER;');
+  }
+  const sources = workerSources(pathToFileURL(`${made}/`));
+  rmSync(made, { recursive: true, force: true });
+
+  // The tests are left out, and everything else is read or refused.
+  expect([...sources.keys()]).toEqual(
+    ['tasks.js', 'tasks.mjs', 'tasks.ts', 'tasks.tsx'].map((file) => `apps/worker/src/api/${file}`),
+  );
+  const faults = faultsIn(sources);
+  expect(faults).toHaveLength(4);
+  expect(faults.filter((fault) => fault.includes('names the binding CHAPTER'))).toHaveLength(1);
+  for (const file of ['tasks.js', 'tasks.mjs', 'tasks.tsx']) {
+    expect(faults.join('\n')).toContain(
+      `apps/worker/src/api/${file} is not a .ts file. The Worker’s code is TypeScript`,
+    );
+  }
 });
 
 it('reads code, not comments: a sentence about a door is no use of it', () => {
