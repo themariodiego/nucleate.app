@@ -255,7 +255,8 @@ export const text = {
     // so that the two take the same lines.
     timeZoneNotSaved: 'Not saved yet: this is your device’s time zone.',
     weekStart: 'Week starts on',
-    weekStartHint: 'The week’s board starts again on this day.',
+    // "Rank" is the one word for the week's ranking. Not "board", which is where the tasks are.
+    weekStartHint: 'Rank starts a new week on this day.',
     days: {
       monday: 'Monday',
       tuesday: 'Tuesday',
@@ -270,7 +271,7 @@ export const text = {
     accentHint: 'From the Nucleate palette. It colours small details, such as people’s initials.',
     accents: { green: 'Green', blue: 'Blue', purple: 'Purple', yellow: 'Yellow' },
     leaderboard: 'Leaderboard',
-    leaderboardHint: 'Who is listed on Rank, the week’s board.',
+    leaderboardHint: 'Who is listed on Rank.',
     leaderboards: {
       'opt-out': 'Everyone, with an opt-out',
       'opt-in': 'Only members who opt in',
