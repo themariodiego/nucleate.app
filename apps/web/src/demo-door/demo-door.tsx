@@ -8,7 +8,8 @@ import { Centred } from '../ui/centred';
 import { Field } from '../ui/field';
 import { giveKeyboardTo } from '../ui/keyboard';
 import { useToast } from '../ui/toast';
-import { BackLink } from './demo-link';
+import { DemoInbox } from './demo-inbox';
+import { BackLink, InboxLink } from './demo-link';
 import { words } from './words';
 
 // What the page asks the server. Not in the app's API client, which every build carries: these
@@ -171,7 +172,8 @@ function CodeForm({ onOpened, changed }: { onOpened: () => void; changed: boolea
 /**
  * The demo page: everyone in the demo data, chapter by chapter, and one press to be signed in as
  * any of them, with no password and no email. Local app and preview only. On the preview it asks
- * for the door's code first, once on each device (answer A18).
+ * for the door's code first, once on each device (answer A18). At `/demo/inbox` the same door
+ * stands before the demo inbox, which takes the people's place (answer A20).
  */
 export default function DemoDoor() {
   const chapters = useAnswer(demoPeople);
@@ -191,6 +193,13 @@ export default function DemoDoor() {
     // The form is gone, and the keyboard with it: it goes to the screen that took its place.
     giveKeyboardTo(null);
   }, [chapters.state, drawn, door]);
+  /** The door refused a browser it had let in: the code has changed, and is asked for anew. */
+  const shutAgain = () => {
+    // The form follows, so its room is what the card keeps meanwhile.
+    remember(false);
+    setDoor('changed');
+    chapters.retry();
+  };
   const enter = (person: string, chapter: string) => {
     if (performance.now() < pressFrom.current) return;
     setEntering(person);
@@ -202,12 +211,8 @@ export default function DemoDoor() {
       },
       (error: unknown) => {
         setEntering(undefined);
-        if (navigator.onLine && refusalOf(error) === 'signed-out') {
-          // The form follows, so its room is what the card keeps meanwhile.
-          remember(false);
-          setDoor('changed');
-          chapters.retry();
-        } else showToast({ message: whyNot(error) });
+        if (navigator.onLine && refusalOf(error) === 'signed-out') shutAgain();
+        else showToast({ message: whyNot(error) });
       },
     );
   };
@@ -233,11 +238,15 @@ export default function DemoDoor() {
       </Centred>
     );
   }
+  // The inbox, for a browser the door lets in, and already while the door answers one that has
+  // typed the code before: it asks for its emails meanwhile.
+  if (location.pathname === '/demo/inbox') return <DemoInbox onShut={shutAgain} />;
   if (chapters.state === 'loading') {
     // This browser has typed the code, so the people follow: their page in grey, with their room.
     return (
       <Centred busy>
-        <div aria-hidden className="grid gap-24">
+        {/* One column as wide as the card, as the people's page has: the words break alike. */}
+        <div aria-hidden className="grid grid-cols-1 gap-24">
           <Words />
           {/* A bar for each person: two chapters of five. */}
           {[0, 1].map((chapter) => (
@@ -248,15 +257,21 @@ export default function DemoDoor() {
               ))}
             </div>
           ))}
-          {/* The room of the way back. */}
-          <div className="h-control-dense" />
+          {/* The room of the way to the inbox and of the way back. */}
+          <div className="grid">
+            <div className="h-control-dense" />
+            <div className="h-control-dense" />
+          </div>
         </div>
       </Centred>
     );
   }
   return (
     <Centred>
-      <div className="grid gap-24">
+      {/* One column as wide as the card. On the narrowest phone the longest name's button is a
+          few pixels wider than that, and would widen the words with it: they would then break
+          otherwise than in the room that was kept for them, and the page would move as it came. */}
+      <div className="grid grid-cols-1 gap-24">
         <Words />
         {chapters.data.map(({ slug, name, people }) => (
           <section key={slug} aria-labelledby={`demo-${slug}`} className="grid gap-8">
@@ -278,7 +293,10 @@ export default function DemoDoor() {
             ))}
           </section>
         ))}
-        <BackLink />
+        <div className="grid">
+          <InboxLink />
+          <BackLink />
+        </div>
       </div>
     </Centred>
   );

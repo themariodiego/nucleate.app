@@ -40,3 +40,7 @@ export function timeZoneLabel(zone: string, now = new Date()): string {
   const place = zone.split('/').at(-1) ?? zone;
   return `${place.replaceAll('_', ' ')} (${offset ?? 'GMT'})`;
 }
+
+/** A time of day as a person reads it where they are, or in the zone named: "14:05". */
+export const timeOfDay = (moment: Date, timeZone = deviceTimeZone()): string =>
+  new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone }).format(moment);

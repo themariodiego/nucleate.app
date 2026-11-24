@@ -43,7 +43,7 @@ export const sessions = sqliteTable('sessions', {
 /**
  * A sign-in link that has been asked for and not yet opened. This table keeps a hash of its token,
  * and a link is deleted when it is opened, so it works once. The token itself is in the link, and
- * the link is in the local app's `outbox`, below, and nowhere else.
+ * the link is in the `outbox`, below, and nowhere else.
  */
 export const loginTokens = sqliteTable('login_tokens', {
   tokenHash: text().primaryKey(),
@@ -78,10 +78,12 @@ export const invitations = sqliteTable('invitations', {
 });
 
 /**
- * The emails of the local app, where none leaves the machine and a test reads them: to whom, and
- * the link it carries, whole, a sign-in link's or an invitation's. It has rows in the local app
- * only (auth/sign-in.ts, auth/invitation.ts): a row is a link that works. Rows older than fifteen
- * minutes go when the next sign-in link is asked for, an invitation's row with them.
+ * The emails that are written and never sent: to whom, and the link it carries, whole, a sign-in
+ * link's or an invitation's. A row is a link that works, so it has rows only where auth/outbox.ts
+ * says: in the local app, where a test reads them, and on the preview, where it is the demo inbox
+ * (demo/inbox.ts), with rows to demo addresses only, read behind the demo door's code and emptied
+ * by each deploy's reset. Rows older than fifteen minutes go when the next sign-in link is asked
+ * for, an invitation's row with them.
  */
 export const outbox = sqliteTable('outbox', {
   id: text().primaryKey(),

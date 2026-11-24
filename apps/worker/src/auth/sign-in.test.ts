@@ -48,8 +48,9 @@ it('answers an invited email and a stranger’s alike, and writes a link for the
   const [email, ...others] = await rows('outbox');
   expect([email?.to, others]).toEqual([invited, []]);
   expect(email?.link).toMatch(/^https:\/\/nucleate\.test\/sign-in#[0-9a-f]{64}$/);
-  // What opens the link is kept as a hash. The token itself is in the link, which the local app's
-  // outbox holds whole: that is how a test reads it, and why no other environment has an outbox.
+  // What opens the link is kept as a hash. The token itself is in the link, which the outbox
+  // holds whole: that is how a test reads it, and why only the local app and the preview, where
+  // the outbox is the demo inbox behind the door's code, have one.
   const kept = await rows('login_tokens');
   expect(kept).toHaveLength(1);
   expect(JSON.stringify(kept)).not.toContain(tokenOf(email));
@@ -97,10 +98,12 @@ it('takes nothing that is not an email or not a token, and writes nothing for it
   expect([...(await rows('login_tokens')), ...(await rows('outbox'))]).toEqual([]);
 });
 
-it('answers in the local app only: anywhere else nothing answers, and no link or token is kept', async () => {
+it('answers where an email is a row of an outbox, the local app and the preview: anywhere else nothing answers, and no link or token is kept', async () => {
   await askForALink(invited);
   const token = await lastToken();
-  for (const ENVIRONMENT of ['preview', 'production', undefined]) {
+  // The preview answers since answer A20, to a browser that has typed its door's code
+  // (demo/inbox.test.ts). Production does not, until email is really sent (Epic 12).
+  for (const ENVIRONMENT of ['production', 'staging', '', undefined]) {
     const elsewhere = { ...env, ENVIRONMENT } as typeof env;
     expect((await askForALink(invited, elsewhere)).status, ENVIRONMENT).toBe(404);
     expect((await open(token, elsewhere)).status, ENVIRONMENT).toBe(404);

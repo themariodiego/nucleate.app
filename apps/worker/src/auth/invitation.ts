@@ -5,7 +5,7 @@ import { chapterStore } from '../chapter/chapter-store';
 import { clock } from '../clock';
 import { openDirectory } from '../directory/directory';
 import { chapters, invitations, memberships, outbox, users } from '../directory/schema';
-import { servedIn } from '../environment';
+import { whereEmailIsKept } from './outbox';
 import { hashOf, newId, startSession } from './session';
 
 /** An invitation works once, within fourteen days of being sent. */
@@ -17,8 +17,9 @@ const lifetime = 14 * 24 * 60 * 60_000;
  * chapter's store, and the email. The link is `/invitation#<token>`: like a sign-in link's, its
  * token is in the part of an address that a browser sends to no server.
  *
- * The email is a row of the local app's outbox, token and all, so this runs in the local app
- * alone, like a sign-in link (questions Q48 and Q49): the routes that invite answer nowhere else.
+ * The email is a row of the outbox, token and all, so this runs only where the outbox is, like a
+ * sign-in link (questions Q48 and Q49, answer A20): the routes that invite answer nowhere else,
+ * and they ask first whether the outbox takes the address there (outbox.ts).
  */
 export async function invitationTo(
   env: Env,
@@ -98,11 +99,13 @@ async function openInvitation(env: Env, token: string) {
 /**
  * Where an invitation's link leads. Mounted at `/api/invitation`. With the route that starts a
  * chapter, this is a way to a chapter's store with no member to check yet, and what bounds it is
- * above: the chapter is the invitation's own, never the request's. It answers in the local app
- * only, where an invitation can be sent (question Q49).
+ * above: the chapter is the invitation's own, never the request's. It answers where an
+ * invitation can be sent, which is where the outbox is (question Q49, answer A20). Opening asks
+ * for no code of the demo door: a link works for whoever holds it, as an email's does, and on the
+ * preview only a browser that has typed the code can read one.
  */
 export const invitation = new Hono<{ Bindings: Env }>()
-  .use(servedIn('local'))
+  .use(whereEmailIsKept)
   .post('/', async (c) => {
     const sent = signInLinkSchema.safeParse(await c.req.json().catch(() => undefined));
     const opened = sent.success && (await openInvitation(c.env, sent.data.token));

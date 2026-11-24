@@ -98,7 +98,8 @@ export const text = {
     sendAgainTo: (email: string) => `Send again to ${email}`,
     cancel: 'Cancel',
     cancelFor: (email: string) => `Cancel the invitation to ${email}`,
-    // Where no email can be sent: everywhere but the local app, for now (question Q49).
+    // Where no email can be sent or kept: everywhere but the local app and the preview, for now
+    // (question Q49, answer A20).
     notSwitchedOn: 'Invitations are not switched on yet. No email can be sent from here.',
   },
   home: {

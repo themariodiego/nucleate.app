@@ -63,7 +63,14 @@ export {
   type TeamRefused,
   type Teams,
 } from './teams';
-export { deviceTimeZone, isTimeZone, timeZoneLabel, timeZoneNamed, timeZones } from './dates';
+export {
+  deviceTimeZone,
+  isTimeZone,
+  timeOfDay,
+  timeZoneLabel,
+  timeZoneNamed,
+  timeZones,
+} from './dates';
 export {
   memberStatuses,
   ownProfileSchema,
@@ -161,3 +168,18 @@ export const minutesPassSchema = signInRequestSchema.extend({ minutes: z.number(
 /** The emails waiting in the local outbox for one address, newest first, as the demo outbox route answers. */
 export const outboxSchema = z.array(z.object({ to: z.string(), link: z.string() }));
 export type Outbox = z.infer<typeof outboxSchema>;
+
+/**
+ * The demo inbox, as its route answers a browser that has typed the demo door's code (answer A20):
+ * the emails the preview would have sent to demo addresses in the last fifteen minutes, newest
+ * first. A link is an address inside the app, token and all, and never one of another site.
+ */
+export const demoInboxSchema = z.array(
+  z.object({
+    to: z.string(),
+    kind: z.enum(['sign-in', 'invitation']),
+    link: z.string().regex(/^\/(sign-in|invitation)#[0-9a-f]{64}$/),
+    sentAt: z.iso.datetime(),
+  }),
+);
+export type DemoInbox = z.infer<typeof demoInboxSchema>;

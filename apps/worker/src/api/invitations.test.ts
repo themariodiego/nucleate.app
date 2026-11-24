@@ -20,8 +20,8 @@ const rows = async (table: string) =>
   (await env.DIRECTORY.prepare(`SELECT * FROM ${table}`).all()).results;
 const cookieOf = (answer: Response) => (answer.headers.get('Set-Cookie') ?? '').split(';')[0] ?? '';
 const tokenOf = (email?: Record<string, unknown>) => String(email?.link).split('#')[1] ?? '';
-const open = (token: string) =>
-  ask('/api/invitation', { method: 'POST', body: JSON.stringify({ token }) });
+const open = (token: string, where?: Env) =>
+  ask('/api/invitation', { method: 'POST', body: JSON.stringify({ token }) }, where);
 
 /** A demo person's browser, and what it asks of a chapter's invitations. */
 async function signedIn(person: string, chapter = person.split('.')[0]) {
@@ -116,10 +116,11 @@ it('invites a list for a lead, each with a role: a hash and the store’s id in 
   });
 });
 
-it('answers nobody but a lead of the chapter, at any of the four routes, and in the local app alone', async () => {
+it('answers nobody but a lead of the chapter at any of its four routes, and neither they nor an invitation’s own link answer where there is no outbox', async () => {
   const asta = await signedIn('alpha.lead');
   await asta.invite(['nora@nucleate.test']);
   const [nora] = (await asta.pending()) as { id: string }[];
+  const noras = tokenOf((await rows('outbox')).find(({ to }) => to === 'nora@nucleate.test'));
   const before = await written();
   const reached = vi.spyOn(env.CHAPTER, 'getByName');
 
@@ -137,18 +138,29 @@ it('answers nobody but a lead of the chapter, at any of the four routes, and in 
   for (const person of ['alpha.member1', 'alpha.coordinator']) {
     expect(await statuses(await signedIn(person), nora?.id), person).toEqual([403, 403, 403, 403]);
   }
-  // Where no email can be sent the routes do not answer, a lead's session or not (question Q49).
+  // Where no email can be sent or kept the routes do not answer, a lead's session or not
+  // (question Q49). The preview keeps them in its demo inbox since answer A20, and answers a
+  // browser that has typed its door's code (demo/inbox.test.ts).
   const door = await ask('/api/demo/session/alpha.lead', { method: 'POST' });
-  for (const ENVIRONMENT of ['preview', 'production', undefined]) {
+  for (const ENVIRONMENT of ['production', 'staging', '', undefined]) {
     const elsewhere = inChapter({ Cookie: cookieOf(door) }, 'alpha', {
       ...env,
       ENVIRONMENT,
     } as Env);
     expect(await statuses(elsewhere, nora?.id), String(ENVIRONMENT)).toEqual([404, 404, 404, 404]);
+    // Nor does an invitation's own link open there: the route it leads to is not there either.
+    const opened = await open(noras, { ...env, ENVIRONMENT } as Env);
+    expect([opened.status, opened.headers.get('Set-Cookie')], String(ENVIRONMENT)).toEqual([
+      404,
+      null,
+    ]);
   }
   // Nothing of Alpha's changed: Beta's lead invited one person into Beta, and that is all.
   expect(await written()).toEqual(before.map((count) => count + 1));
   expect(await asta.pending()).toMatchObject([{ id: nora?.id, daysLeft: 14 }]);
+  // Refused elsewhere, the link was not spent: in the local app it still opens, once.
+  expect((await open(noras)).status).toBe(200);
+  expect(await asta.pending()).toEqual([]);
 });
 
 it('invites nobody when one address of a list cannot be invited, and says which and why', async () => {

@@ -1,5 +1,11 @@
 import type { roles } from '@nucleate/shared';
 
+/**
+ * The domain of every demo person's email. Its last part is reserved for tests, so no mailbox can
+ * be at an address on it: such an address is nobody's real one.
+ */
+export const demoDomain = 'nucleate.test';
+
 /** A demo team: its name, what it is for, and its people by the key they are signed in by, its team coordinator first. */
 type Team = [name: string, purpose: string, coordinator: string, ...others: string[]];
 
@@ -26,7 +32,7 @@ function demoChapter(
       // The name a demo person is signed in by: `alpha.lead`.
       person: `${slug}.${key}`,
       userId: `demo-${slug}.${key}`,
-      email: `${slug}.${key}@nucleate.test`,
+      email: `${slug}.${key}@${demoDomain}`,
       name: fullName,
       role,
     })),

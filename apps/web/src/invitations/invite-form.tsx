@@ -54,9 +54,15 @@ export function InviteForm({
   chapter,
   onInvited,
   onUnsure,
+  saysWhy,
 }: {
   chapter: string;
   onInvited: (pending: PendingInvitations['invitations']) => void;
+  /**
+   * Asked when the server did not take the invitations: whether the screen says why by itself,
+   * as it does for a refusal it knows. Then the form says nothing, and keeps its rows.
+   */
+  saysWhy: (error: unknown) => boolean;
   /**
    * What is pending has to be asked anew: the server did not answer whether it invited anybody,
    * or it refused an address that somebody else invited a moment ago.
@@ -161,7 +167,8 @@ export function InviteForm({
           showToast({ message: words.noneSent });
           onUnsure();
         },
-        () => {
+        (error: unknown) => {
+          if (saysWhy(error)) return;
           showToast({ message: words.notSent });
           onUnsure();
         },
