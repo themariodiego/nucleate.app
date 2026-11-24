@@ -79,6 +79,20 @@ it('hands over, with no member to check, the five things a store does that no me
   >();
 });
 
+it('hands a member’s side every method of the store but those five', async () => {
+  const alpha = await alphaOfItsLead();
+  const store = chapterStore(env, alpha);
+
+  expect(await store.memberOf('demo-alpha.lead')).toMatchObject({ role: 'lead' });
+  // The five are for a store with no member to check: no member's side can call one.
+  const whatever = store as unknown as Record<string, unknown>;
+  for (const nobodys of forNobody) expect(whatever[nobodys], nobodys).toBeUndefined();
+  // Held by `pnpm typecheck` as well.
+  expectTypeOf(store).not.toHaveProperty('listMembers');
+  expectTypeOf(store).not.toHaveProperty('loadDemo');
+  expectTypeOf(store).toHaveProperty('memberOf');
+});
+
 it.each(['preview', 'production', undefined])(
   'keeps a chapter’s store in the EU where the environment is %j, through either door, and asks the local runtime for no jurisdiction',
   async (ENVIRONMENT) => {

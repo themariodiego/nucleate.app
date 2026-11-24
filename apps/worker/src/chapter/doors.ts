@@ -4,6 +4,13 @@ import type { ChapterStore } from './chapter-store';
 type Store = DurableObjectStub<ChapterStore>;
 /** What a store does that no member asks for: the methods of the second door. */
 type ForNobody = 'start' | 'abandon' | 'join' | 'loadDemo' | 'listMembers';
+const forNobody: ReadonlySet<unknown> = new Set<ForNobody>([
+  'start',
+  'abandon',
+  'join',
+  'loadDemo',
+  'listMembers',
+]);
 
 /**
  * The two doors to a chapter's store, and the only file that names the stores' binding
@@ -22,12 +29,17 @@ function storeNamed(env: Env, chapterId: string): Store {
  * every tool of the connector. It opens for a chapter that the one membership check handed over
  * (`chaptersOf`), and for nothing else: not for an id, and not for a chapter written out by hand.
  * So a route that forgets the check has nothing to open a store with.
+ *
+ * What it hands over is the store without the five things of the second door: those are for a
+ * store with no member to check, and are not there to be called from a member's side.
  */
-export function chapterStore(env: Env, chapter: OwnChapter): Store {
+export function chapterStore(env: Env, chapter: OwnChapter): Omit<Store, ForNobody> {
   if (!isConfirmed(chapter)) {
     throw new Error('A chapter’s store opens only for a chapter the membership check handed over.');
   }
-  return storeNamed(env, chapter.id);
+  return new Proxy(storeNamed(env, chapter.id), {
+    get: (store, method) => (forNobody.has(method) ? undefined : Reflect.get(store, method)),
+  });
 }
 
 /**
