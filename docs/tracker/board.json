@@ -3381,12 +3381,12 @@
       "story": "2.9",
       "title": "Keep each chapter's data to itself",
       "parent": "NA-2",
-      "status": "In Progress",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-29-keep-each-chapters-data-to-itself",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-24T19:55",
-      "updates": 8,
+      "updated": "2026-11-24T20:20",
+      "updates": 10,
       "comments": [
         {
           "at": "2026-11-24T17:02",
@@ -3435,6 +3435,18 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In Progress. Review, second pass: returned for sentences alone. All four must-fix of the first pass are fixed; the five checks are green on f1e212b (868 tests, 202 browser tests, isolation 115 of 115); no way across chapters and no weakened test. docs/reviews/na-27-review.md, \"Second pass\".\n1. DECISIONS.md:126 and TEST_STRATEGY.md:14 leave out that the demo routes are not read for Beta's words.\n2. ARCHITECTURE.md:80 says a route reading the directory by name is caught by what it answers; an answer that tells of Beta without its words is green. Compare with the answer for a name no chapter has.\nAlso taken: the demo exemption by name, Beta named in the body, two lines in doors.test.ts."
+        },
+        {
+          "at": "2026-11-24T20:20",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-24T20:20",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Hand-over after the second review's fix round. Code head `2e73548` on `story/na-27`; the round is `d6192d5..2e73548`, one commit an item. To-do list: `docs/reviews/na-27-review.md`, \"Second pass\" and \"Decided by the orchestrator for the second fix round\". All five items are taken. No product code changed in this round: the suite, one test of the door, one caption of the spec and four sentences.\n\n**Checks on `2e73548`, in one round, with nothing else on the machine**\n- `pnpm typecheck`: pass\n- `pnpm lint`: pass\n- `pnpm test`: 868 passed, 56 files (the isolation suite is 115 of them)\n- `pnpm e2e`: 202 passed, 9.7 minutes\n- `pnpm check`: pass. Backlog PASS; the migrations match the schema; isolation 115 of 115 and \"Each chapter is on its own.\"; the builds; shell 146.1 KB of 180 KB\n- `pnpm e2e:evidence e2e/na-27.spec.ts`: 4 passed, recorded once on that head. It was needed: one caption of criterion 2 changed, and the suite's group has a new name, which criterion 3's film shows in the failed check's line. No step without its close-up; the changed frames were read at 390 wide. The local app is stopped.\n\n**The items**\n\n1. *S27 and `docs/TEST_STRATEGY.md`: the demo routes are not read for Beta's words* — `2e73548`. Both now say that two demo routes, by name, are left out of that one reading, as `docs/ARCHITECTURE.md` does. A sentence has no test; what it describes is item 3's.\n2. *Each answer compared with the answer for a name and an id that no chapter has* — `b5b310a`. Outside a chapter's address every ask for Beta, by short name and by id, has its twin for `gamma` and `demo-gamma`, and the two answers must be the same in status, words and headers. Test: the suite's group, now named `…is answered as for a chapter that is nowhere, and told nothing of Beta’s`. Red, seen in a scratch copy with two routes that tell of Beta without a word of its own: `GET /api/chapters/:slug/size` gave `expected [ 200, '{\"members\":5}', … ] to deeply equal [ 200, '{\"members\":0}', … ]`, and `GET /api/chapters/:slug` gave `expected [ 204, '', … ] to deeply equal [ 404, '', … ]`. Before this commit the suite passed both, 117 of 117. `docs/ARCHITECTURE.md` says what is held of each answer, and what is not: a route that reads the chapter from a header, or from a word that is none of `chapter`, `chapterId`, `slug` and `id`, is not asked for Beta.\n3. *The demo exemption by route name* — `24c187b`. `GET /api/demo/people` and `GET /api/demo/inbox` are named; every other demo route is read. Red, in a scratch copy: a new `GET /api/demo/guests` that lists who was invited fails with `expected '[{\"email\":\"guest@nucleate.test\"}]' not to match`; under the prefix it passed.\n4. *Beta named in the body, and a 400 is no proof* — `81fd100`. Beta's short name and its id stand in the body as beside the address, both are asked of every route, and an answer of 400 fails with \"the words were refused. Give `taken` a body\". One route needed words: `POST /api/sign-in/links` is asked with the address of Alpha's own lead beside Beta's names, and answers 204. Red, in a scratch copy: `POST /api/invited`, which reads `slug` from the body, fails by the guest's address; `POST /api/lookup`, which refuses the words, fails by the 400. Before this commit the suite passed both.\n5. *`Object.create(alpha)` and a `Proxy` of it* — `e948baa`, two lines in `opens a member’s store for the chapter the membership check handed over, and for nothing that only looks like it`. They pass as the door stands. Red: a door that also takes what inherits from a confirmed chapter (tried, then put back).\n\n`docs/STATE.md`, \"Carried from reviews\", has the item for the story that builds `/ws`: an asker for `fetch` before it gets a route, and `fetch` through the door's `Proxy`.\n\n**Decisions made without asking**\n1. One mechanism for words a route needs: the suite's `taken`, not a second list of routes whose 400 is excused. No route is excused.\n2. The words of Beta are looked for before the answers are compared, so that a route which answers with Beta's guest fails by that word, as criterion 3's test and its film show it.\n3. Every route outside a chapter is asked four times now (Beta's name, a name nobody has, Beta's id, an id nobody has), also one with no name in its address, because Beta is named beside it and in the body. The suite takes about five seconds.\n4. Left as decided by the orchestrator: `fetch` through the `Proxy`, the exported wrapper round the second door, reading `packages/shared`.\n\n**Line count.** This round: no product code; 66 added lines of tests (52 in the suite, 14 in the door's test), one caption, four sentences. The story as a whole: 359 added lines of product and script code, under the aim of 400; 1,350 of tests."
         }
       ]
     },
