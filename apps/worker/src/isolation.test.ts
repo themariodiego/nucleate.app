@@ -158,11 +158,13 @@ afterEach(async () => {
   expect(await allOfBeta()).toEqual(before);
 });
 
-/** Every address the Worker answers at, once for each way of asking: a handler for any way is asked to read and to change. */
+/** The ways a browser's page asks: one to read, and four to change. */
+const everyWay = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
+/** Every address the Worker answers at, once for each way of asking: a handler for any way is asked in each. */
 const listed = [
   ...new Set(
     worker.routes.flatMap(({ method, path }) =>
-      (method === 'ALL' ? ['GET', 'POST'] : [method]).map((one) => `${one} ${path}`),
+      (method === 'ALL' ? everyWay : [method]).map((one) => `${one} ${path}`),
     ),
   ),
 ].map((route) => {
@@ -262,6 +264,12 @@ it('asks the routes of every story so far, and a tool', () => {
       'POST /mcp',
     ]),
   );
+  // What answers any way of asking is asked in each: to read, and in the four ways to change.
+  for (const way of everyWay) {
+    expect(listed.map(([route]) => route)).toEqual(
+      expect.arrayContaining([`${way} /mcp`, `${way} /api/c/:chapter/*`, `${way} /oauth/*`]),
+    );
+  }
   expect(tools.map(({ name }) => name)).toContain('who_am_i');
 });
 
