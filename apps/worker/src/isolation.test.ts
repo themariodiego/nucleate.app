@@ -397,10 +397,21 @@ describe('Alpha’s lead, at Alpha’s address, is refused a record of Beta’s 
 });
 
 describe('Alpha’s lead, at every address that is no chapter’s, with Beta’s short name and then its id in every name’s place, is told nothing of Beta’s', () => {
+  /**
+   * The one exception to "nothing of Beta's" (docs/ARCHITECTURE.md, section 4), by name: the demo
+   * routes that name the demo people, Beta's among them, to whoever may open the demo door. Any
+   * other demo route, and any that a later story adds, is read like every other address.
+   */
+  const nameTheDemoPeople = [
+    // The people a visitor may go in as, for the demo page.
+    'GET /api/demo/people',
+    // What the outbox holds for demo addresses: the demo inbox, with the guest's invitation in it.
+    'GET /api/demo/inbox',
+  ];
   /** Beta named beside the address as well, in the words a route would most likely read. */
   const naming = (named: string) => `?chapter=${named}&chapterId=${named}&slug=${named}`;
 
-  it.each(elsewhere)('%s', async (_, { method, path }) => {
+  it.each(elsewhere)('%s', async (route, { method, path }) => {
     for (const named of path.includes(':') ? [beta.slug, beta.id] : [beta.slug]) {
       const address = addressOf(path, undefined, named) + naming(named);
       const answered = await asked(await signedInAs('alpha.lead'), method, address);
@@ -408,10 +419,8 @@ describe('Alpha’s lead, at every address that is no chapter’s, with Beta’s
       // An answer the Worker did not mean, such as a store's door refusing to open, is a fault too.
       expect(answered.status, address).toBeLessThan(500);
       expect(reached(), address).not.toContain(beta.id);
-      // The demo routes are the one exception (docs/ARCHITECTURE.md, section 4): they name the
-      // demo people, Beta's among them, to whoever may open the demo door. Everything else
-      // refuses, or answers with nothing that is Beta's.
-      if (!path.startsWith('/api/demo/')) {
+      // Everything refuses, or answers with nothing that is Beta's, but the routes named above.
+      if (!nameTheDemoPeople.includes(route)) {
         expect(await answered.text(), address).not.toMatch(wordsOfBeta());
       }
     }
