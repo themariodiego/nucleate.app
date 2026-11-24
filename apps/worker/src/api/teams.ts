@@ -7,7 +7,7 @@ import {
   type Teams,
 } from '@nucleate/shared';
 import { Hono, type Context } from 'hono';
-import { chapterStore } from '../chapter/chapter-store';
+import { chapterStore } from '../chapter/doors';
 import type { TeamChange } from '../chapter/teams';
 import { clock } from '../clock';
 import type { InChapter } from './api';
@@ -35,7 +35,7 @@ const namesIds = (asked: TeamChange) =>
  */
 async function change(c: Context<InChapter>, asked: TeamChange | undefined) {
   if (!asked || !namesIds(asked)) return c.body(null, 400);
-  const store = chapterStore(c.env, c.var.chapter.id);
+  const store = chapterStore(c.env, c.var.chapter);
   const answer = await store.changeTeams(c.var.userId, asked, clock.now());
   if (!answer) return c.body(null, 403);
   if (!('refused' in answer)) return c.json<Teams>(answer);
@@ -50,7 +50,7 @@ async function change(c: Context<InChapter>, asked: TeamChange | undefined) {
  */
 export const teams = new Hono<InChapter>()
   .get('/', async (c) => {
-    const answer = await chapterStore(c.env, c.var.chapter.id).teamsFor(c.var.userId);
+    const answer = await chapterStore(c.env, c.var.chapter).teamsFor(c.var.userId);
     return answer ? c.json<Teams>(answer) : c.notFound();
   })
   .post('/', async (c) => {

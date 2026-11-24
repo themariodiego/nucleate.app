@@ -186,7 +186,10 @@ describe('the checks (checks.yml)', () => {
     ['Types', 'pnpm typecheck'],
     ['Unit and worker tests', 'pnpm test'],
     ['Database', 'pnpm db:check'],
-    ['Backlog check and budgets', 'pnpm check:backlog && pnpm check:budgets'],
+    [
+      'Backlog check and budgets',
+      'pnpm check:backlog && pnpm check:isolation && pnpm check:budgets',
+    ],
     [browserTests, 'pnpm e2e\nenv:\n  GITHUB_TOKEN: ${{ github.token }}'],
   ]);
 

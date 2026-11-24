@@ -72,9 +72,10 @@ jobs:
         run: pnpm test
       - name: Database
         run: pnpm db:check
-      # The rest of `pnpm check`: the database check is one of its parts, and has just run.
+      # The rest of `pnpm check`: the database check is one of its parts, and has just run. The
+      # isolation check (story 2.9) is the third, under the name the step had before it.
       - name: Backlog check and budgets
-        run: pnpm check:backlog && pnpm check:budgets
+        run: pnpm check:backlog && pnpm check:isolation && pnpm check:budgets
       - name: Browser tests
         run: pnpm e2e
         env:

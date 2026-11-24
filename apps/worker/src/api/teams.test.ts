@@ -1,7 +1,6 @@
 import { teamsSchema, type Teams } from '@nucleate/shared';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { chapterStore } from '../chapter/chapter-store';
 import worker from '../index';
 
 const origin = 'https://nucleate.test';
@@ -278,7 +277,7 @@ it('creates one team of a name when a lead presses twice at once', async () => {
 });
 
 it('shows nobody who has not said their name, and lets them be added to no team, nor ask', async () => {
-  const chapter = chapterStore(env, crypto.randomUUID());
+  const chapter = env.CHAPTER.getByName(crypto.randomUUID());
   const now = new Date('2026-11-23T12:00:00Z');
   const person = (key: string, name: string, role: 'lead' | 'member' = 'member') => ({
     id: key,

@@ -3,7 +3,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import { invitationTo } from '../auth/invitation';
 import { mayHaveEmailWritten, outboxTakes, whereEmailIsKept } from '../auth/outbox';
-import { chapterStore } from '../chapter/chapter-store';
+import { chapterStore } from '../chapter/doors';
 import { clock } from '../clock';
 import { demoChapters } from '../demo/demo-data';
 import { openDirectory } from '../directory/directory';
@@ -19,7 +19,7 @@ const day = 24 * 60 * 60_000;
  */
 async function pendingIn(c: Context<InChapter>): Promise<PendingInvitations | undefined> {
   const { id: chapterId } = c.var.chapter;
-  const waiting = await chapterStore(c.env, chapterId).invitationsFor(c.var.userId);
+  const waiting = await chapterStore(c.env, c.var.chapter).invitationsFor(c.var.userId);
   if (!waiting) return undefined;
   const links = await openDirectory(c.env)
     .select({ id: sent.invitationId, expiresAt: sent.expiresAt })
@@ -90,7 +90,7 @@ export const invitations = new Hono<InChapter>()
     const emails = people.map(({ email }) => email);
     const [directory, store, now] = [
       openDirectory(c.env),
-      chapterStore(c.env, chapterId),
+      chapterStore(c.env, c.var.chapter),
       clock.now(),
     ];
     const known = await directory.select().from(users).where(inArray(users.email, emails));
@@ -128,7 +128,7 @@ export const invitations = new Hono<InChapter>()
   // so the same one cannot be sent twice, and the one before opens nothing from here on.
   .post('/:id/resend', mayHaveEmailWritten, async (c) => {
     const { id: chapterId } = c.var.chapter;
-    const waiting = await chapterStore(c.env, chapterId).invitationsFor(c.var.userId);
+    const waiting = await chapterStore(c.env, c.var.chapter).invitationsFor(c.var.userId);
     if (!waiting) return c.body(null, 403);
     const invited = waiting.find(({ id }) => id === c.req.param('id'));
     if (!invited || !outboxTakes(c.env, invited.email)) return c.notFound();
@@ -143,7 +143,8 @@ export const invitations = new Hono<InChapter>()
   // The store's row goes first, and with it the right to join; then the link.
   .delete('/:id', async (c) => {
     const [{ id: chapterId }, id] = [c.var.chapter, c.req.param('id')];
-    const cancelled = await chapterStore(c.env, chapterId).cancelInvitations(c.var.userId, [id]);
+    const store = chapterStore(c.env, c.var.chapter);
+    const cancelled = await store.cancelInvitations(c.var.userId, [id]);
     if (!cancelled) return c.body(null, 403);
     if (cancelled.length === 0) return c.notFound();
     await openDirectory(c.env).delete(sent).where(ofThisChapter(chapterId, cancelled));

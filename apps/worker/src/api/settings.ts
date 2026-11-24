@@ -6,7 +6,7 @@ import {
 } from '@nucleate/shared';
 import { eq } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
-import { chapterStore } from '../chapter/chapter-store';
+import { chapterStore } from '../chapter/doors';
 import { clock } from '../clock';
 import { openDirectory } from '../directory/directory';
 import { chapters } from '../directory/schema';
@@ -45,7 +45,7 @@ async function answered(
   if ('refused' in answer) return c.json<SettingsRefused>(answer, 409);
   const { id, name } = c.var.chapter;
   if (answer.settings.name !== name) {
-    const store = chapterStore(c.env, id);
+    const store = chapterStore(c.env, c.var.chapter);
     await settleName(c.env, id, () => store.nameKept()).catch((error: unknown) => {
       console.error(reportOf(error, `${c.req.method} /api/c/:chapter/settings`));
     });
@@ -67,13 +67,14 @@ async function answered(
  */
 export const settings = new Hono<InChapter>()
   .get('/', async (c) => {
-    const { id, name } = c.var.chapter;
-    return answered(c, await chapterStore(c.env, id).settingsFor(c.var.userId, name));
+    const { name } = c.var.chapter;
+    const store = chapterStore(c.env, c.var.chapter);
+    return answered(c, await store.settingsFor(c.var.userId, name));
   })
   .patch('/', async (c) => {
     const asked = settingsChangeSchema.safeParse(await c.req.json().catch(() => undefined));
     if (!asked.success) return c.body(null, 400);
-    const { id, name } = c.var.chapter;
-    const store = chapterStore(c.env, id);
+    const { name } = c.var.chapter;
+    const store = chapterStore(c.env, c.var.chapter);
     return answered(c, await store.changeSettings(c.var.userId, asked.data, name, clock.now()));
   });

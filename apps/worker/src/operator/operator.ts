@@ -10,7 +10,7 @@ import { Hono } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import { invitationTo } from '../auth/invitation';
 import { holderOf } from '../auth/machine-token';
-import { chapterStore } from '../chapter/chapter-store';
+import { storeWithoutMembership } from '../chapter/doors';
 import { clock } from '../clock';
 import { openDirectory } from '../directory/directory';
 import { demoChapters } from '../demo/demo-data';
@@ -33,7 +33,7 @@ import { servedIn } from '../environment';
 async function startChapter(env: Env, { name, slug, lead }: NewChapter, origin: string) {
   const directory = openDirectory(env);
   const [id, now] = [crypto.randomUUID(), clock.now()];
-  const store = chapterStore(env, id);
+  const store = storeWithoutMembership(env, id);
   const started = await store.start(lead, now);
   if (!started) throw new Error('A new chapter’s store held something.');
   try {

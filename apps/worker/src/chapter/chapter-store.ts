@@ -20,7 +20,7 @@ import {
   type WhoAmI,
 } from '@nucleate/shared';
 import { DurableObject } from 'cloudflare:workers';
-import { and, desc, eq, inArray, ne } from 'drizzle-orm';
+import { and, desc, eq, ne } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/durable-sqlite';
 import { migrate } from 'drizzle-orm/durable-sqlite/migrator';
 import migrations from '../../migrations/chapter/migrations';
@@ -64,6 +64,17 @@ function writeStartingContent(tx: Transaction, rows: ReturnType<typeof startingR
 /** Whether a store has been started: it holds a playbook, a member or an invitation. */
 const holdsAnything = (tx: Transaction) =>
   [playbooks, members, invitations].some((table) => tx.select().from(table).get());
+
+/** The ids of what a demo chapter starts with, which every reset gives again. */
+const demoId = (kind: string, at: number) => `demo-${kind}-${at + 1}`;
+
+/** A demo chapter's mark that no route can take away so far: the playbook that a reset wrote. */
+const holdsTheDemoPlaybook = (tx: Transaction) =>
+  tx
+    .select()
+    .from(playbooks)
+    .where(eq(playbooks.id, demoId('playbook', 0)))
+    .get() !== undefined;
 
 function empty(tx: Transaction): void {
   // A team and what names it first, and the history: they point at its members.
@@ -252,20 +263,15 @@ export class ChapterStore extends DurableObject<Env> {
       throw new Error('Demo data is for the local app and the preview only.');
     }
     return this.#db.transaction((tx) => {
-      const rows = startingRows(now, (kind, at) => `demo-${kind}-${at + 1}`);
       const ofTheDemo = (member: { userId: string }) =>
         people.some(({ userId }) => userId === member.userId);
-      const demoPlaybook = inArray(
-        playbooks.id,
-        rows.playbooks.map(({ id }) => id),
-      );
       const itsMark =
         !holdsAnything(tx) ||
         tx.select().from(members).all().some(ofTheDemo) ||
-        tx.select().from(playbooks).where(demoPlaybook).get();
+        holdsTheDemoPlaybook(tx);
       if (!itsMark) return false;
       empty(tx);
-      writeStartingContent(tx, rows);
+      writeStartingContent(tx, startingRows(now, demoId));
       if (people.length > 0) tx.insert(members).values(people).run();
       writeDemoTeams(tx, demoTeams, now);
       return true;
@@ -273,18 +279,19 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /**
-   * The chapter's people by name, for the demo roster: who and in what role, nothing of their
-   * profile. A removed member is not among them.
+   * A demo chapter's people by name, for the demo roster: who and in what role, nothing of their
+   * profile. A removed member is not among them. It takes no asker, so the store bounds it
+   * itself: a store that does not hold the demo playbook is a chapter that somebody started, and
+   * lists nobody, whoever asks and whatever the route before it checked.
    */
   listMembers(): Pick<typeof members.$inferSelect, 'id' | 'userId' | 'name' | 'role'>[] {
     const { id, userId, name, role } = members;
     const here = ne(members.status, 'removed');
-    return this.#db
-      .select({ id, userId, name, role })
-      .from(members)
-      .where(here)
-      .orderBy(name)
-      .all();
+    return this.#db.transaction((tx) =>
+      holdsTheDemoPlaybook(tx)
+        ? tx.select({ id, userId, name, role }).from(members).where(here).orderBy(name).all()
+        : [],
+    );
   }
 
   /**
@@ -554,18 +561,4 @@ export class ChapterStore extends DurableObject<Env> {
   broadcast(event: string): void {
     for (const socket of this.ctx.getWebSockets()) socket.send(event);
   }
-}
-
-/**
- * The one way to reach a chapter's store. Pass only a chapter id that the directory has confirmed
- * for the person who asks. Two callers have no member to confirm yet, and each says what bounds
- * it: the one that starts a chapter, with an id it made a moment ago (operator/operator.ts), and
- * the one that opens an invitation, with the chapter of the invitation's own row
- * (auth/invitation.ts). The demo routes are the third (demo/demo.ts).
- * Wherever the app is deployed, a chapter's store is created in the EU and stays there. The local
- * runtime knows no jurisdictions and refuses to be asked for one, so the local app is not.
- */
-export function chapterStore(env: Env, chapterId: string): DurableObjectStub<ChapterStore> {
-  const stores = env.ENVIRONMENT === 'local' ? env.CHAPTER : env.CHAPTER.jurisdiction('eu');
-  return stores.getByName(chapterId);
 }

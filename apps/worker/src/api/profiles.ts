@@ -7,7 +7,7 @@ import {
 } from '@nucleate/shared';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
-import { chapterStore } from '../chapter/chapter-store';
+import { chapterStore } from '../chapter/doors';
 import { clock } from '../clock';
 import type { InChapter } from './api';
 
@@ -23,15 +23,15 @@ const isJpeg = (bytes: ArrayBuffer) =>
  */
 export const profiles = new Hono<InChapter>()
   .get('/me', async (c) => {
-    const { id, slug, name } = c.var.chapter;
-    const me = await chapterStore(c.env, id).meOf(c.var.userId);
+    const { slug, name } = c.var.chapter;
+    const me = await chapterStore(c.env, c.var.chapter).meOf(c.var.userId);
     if (!me) return c.notFound();
     return c.json<Me>({ chapter: { slug, name, accent: me.accent }, member: me.member });
   })
   .put('/me', async (c) => {
     const asked = profileSchema.safeParse(await c.req.json().catch(() => undefined));
     if (!asked.success) return c.body(null, 400);
-    const store = chapterStore(c.env, c.var.chapter.id);
+    const store = chapterStore(c.env, c.var.chapter);
     const saved = await store.saveProfile(c.var.userId, asked.data, clock.now());
     return saved ? c.json<OwnProfile>(saved) : c.notFound();
   })
@@ -44,22 +44,22 @@ export const profiles = new Hono<InChapter>()
       if (c.req.header('Content-Type') !== 'image/jpeg') return c.body(null, 415);
       const jpeg = await c.req.arrayBuffer();
       if (jpeg.byteLength < 3 || !isJpeg(jpeg)) return c.body(null, 400);
-      const store = chapterStore(c.env, c.var.chapter.id);
+      const store = chapterStore(c.env, c.var.chapter);
       const photo = await store.keepPhoto(c.var.userId, jpeg, clock.now());
       return photo ? c.json({ photo }) : c.notFound();
     },
   )
   .delete('/me/photo', async (c) => {
-    const removed = await chapterStore(c.env, c.var.chapter.id).removePhoto(c.var.userId);
+    const removed = await chapterStore(c.env, c.var.chapter).removePhoto(c.var.userId);
     return removed ? c.body(null, 204) : c.notFound();
   })
   .get('/people/:id', async (c) => {
-    const store = chapterStore(c.env, c.var.chapter.id);
+    const store = chapterStore(c.env, c.var.chapter);
     const person = await store.personFor(c.var.userId, c.req.param('id'));
     return person ? c.json<Person>(person) : c.notFound();
   })
   .get('/photos/:id', async (c) => {
-    const store = chapterStore(c.env, c.var.chapter.id);
+    const store = chapterStore(c.env, c.var.chapter);
     const jpeg = await store.photoFor(c.var.userId, c.req.param('id'));
     return jpeg ? c.body(jpeg, 200, { 'Content-Type': 'image/jpeg' }) : c.notFound();
   });

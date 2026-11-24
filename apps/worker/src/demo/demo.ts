@@ -13,7 +13,7 @@ import { holderOf } from '../auth/machine-token';
 import { fromOwnPage } from '../auth/own-page';
 import { startSession } from '../auth/session';
 import { linkLifetime } from '../auth/sign-in';
-import { chapterStore } from '../chapter/chapter-store';
+import { storeWithoutMembership } from '../chapter/doors';
 import { clock } from '../clock';
 import { openDirectory } from '../directory/directory';
 import {
@@ -88,7 +88,7 @@ export async function resetDemoData(env: Env, now: Date, forgetConnector = false
       role,
       createdAt: now,
     }));
-    const loaded = await chapterStore(env, chapter.id).loadDemo(rows, now, chapter.teams);
+    const loaded = await storeWithoutMembership(env, chapter.id).loadDemo(rows, now, chapter.teams);
     if (!loaded) throw new Error('A demo chapter’s store holds what is not demo data.');
   }
 }
@@ -107,7 +107,7 @@ export async function readRoster(env: Env, slug: string): Promise<Roster | undef
   const demoChapter = and(eq(chapters.slug, slug), inArray(chapters.id, demoIds));
   const chapter = await openDirectory(env).select().from(chapters).where(demoChapter).get();
   if (!chapter) return undefined;
-  const people = await chapterStore(env, chapter.id).listMembers();
+  const people = await storeWithoutMembership(env, chapter.id).listMembers();
   return {
     slug: chapter.slug,
     name: chapter.name,

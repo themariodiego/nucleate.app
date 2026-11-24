@@ -79,37 +79,6 @@ it.each(['alpha.lead', 'alpha.member1'])(
   },
 );
 
-it('answers every route of a chapter, as the Worker lists them, with 404 at another chapter’s address, and reaches no store', async () => {
-  const { headers } = await signIn('alpha.lead');
-  const reached = vi.spyOn(env.CHAPTER, 'getByName');
-  const ofAChapter = worker.routes
-    .filter(({ method, path }) => method !== 'ALL' && path.startsWith('/api/c/:chapter/'))
-    // Another chapter's own names for its things, where a route names one.
-    .map(({ method, path }) => ({
-      method,
-      path: path.replace(/:(\w+)/g, (_, name) => `beta-${name}`),
-    }))
-    .map(({ method, path }) => ({ method, path: path.replace('/c/beta-chapter/', '/c/beta/') }));
-  expect(ofAChapter.map(({ method, path }) => `${method} ${path}`)).toEqual(
-    expect.arrayContaining([
-      'GET /api/c/beta/me',
-      'GET /api/c/beta/teams',
-      'GET /api/c/beta/settings',
-      'PATCH /api/c/beta/settings',
-    ]),
-  );
-
-  for (const { method, path } of ofAChapter) {
-    const asked = await ask(path, {
-      method,
-      headers: { ...ownPage, ...headers },
-      body: method === 'GET' ? null : '{}',
-    });
-    expect(asked.status, `${method} ${path}`).toBe(404);
-  }
-  expect(reached).not.toHaveBeenCalled();
-});
-
 it('shows a member what their own chapter holds, and of another chapter nothing', async () => {
   const { headers } = await signIn('alpha.member1');
   const reached = vi.spyOn(env.CHAPTER, 'getByName');

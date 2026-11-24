@@ -1,10 +1,10 @@
 import { evictDurableObject, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
-import { expect, it, vi } from 'vitest';
-import { chapterStore, ChapterStore } from './chapter-store';
+import { expect, it } from 'vitest';
+import { ChapterStore } from './chapter-store';
 
 // Storage is shared by the tests of one file, so every test makes a chapter of its own.
-const newChapter = () => chapterStore(env, crypto.randomUUID());
+const newChapter = () => env.CHAPTER.getByName(crypto.randomUUID());
 
 const now = new Date('2026-11-19T12:00:00Z');
 const lead = { userId: 'user-lead', email: 'gamma.lead@nucleate.test', invitationId: null };
@@ -15,6 +15,12 @@ const member = (name: string) => ({
   role: 'member' as const,
   createdAt: now,
 });
+
+/** Who the store holds as members, read from its own table: whom, and in which role. */
+const membersOf = (chapter: DurableObjectStub<ChapterStore>) =>
+  runInDurableObject(chapter, (_: ChapterStore, { storage }) =>
+    storage.sql.exec('SELECT user_id, role FROM members ORDER BY created_at').toArray(),
+  );
 
 function wake(chapter: DurableObjectStub<ChapterStore>) {
   return runInDurableObject(chapter, (instance: ChapterStore, state) => ({
@@ -66,7 +72,9 @@ it('starts a chapter once: a welcome playbook, an onboarding checklist, three ex
   // An invitation works once: the same email does not bring a second person in.
   expect(await chapter.join({ ...lead, userId: 'user-twin' }, now)).toBe(false);
 
-  expect(await chapter.listMembers()).toMatchObject([{ userId: lead.userId, role: 'lead' }]);
+  expect(await membersOf(chapter)).toEqual([{ user_id: lead.userId, role: 'lead' }]);
+  // The roster of people is the demo data's alone: a chapter that somebody started lists nobody.
+  expect(await chapter.listMembers()).toEqual([]);
   // No name until she says it, on her first sign-in: to her own eyes she goes by her email.
   expect(await chapter.profileOf(lead.userId)).toMatchObject({ name: '', email: lead.email });
   expect(await chapter.memberOf(lead.userId)).toEqual({ name: lead.email, role: 'lead' });
@@ -523,25 +531,41 @@ it('broadcasts to every socket of a chapter, and answers a ping without waking',
   expect(await received).toEqual(['still here', 'still here']);
 });
 
-it.each(['preview', 'production', undefined])(
-  'keeps a chapter’s store in the EU where the environment is %j, and asks the local runtime for no jurisdiction',
-  (ENVIRONMENT) => {
-    const stub = {} as DurableObjectStub<ChapterStore>;
-    const inTheEu = { getByName: vi.fn(() => stub) };
-    const stores = { jurisdiction: vi.fn(() => inTheEu), getByName: vi.fn(() => stub) };
-    const CHAPTER = stores as unknown as Env['CHAPTER'];
+it('answers a stranger nothing through every method that takes an asker, and has nine that take none', async () => {
+  const chapter = newChapter();
+  await chapter.loadDemo([{ ...member('Asta Example'), role: 'lead' }], now);
+  const everything = () =>
+    runInDurableObject(chapter, (_: ChapterStore, { storage }) =>
+      ['members', 'teams', 'invitations', 'photos', 'settings', 'audit_log'].map((table) =>
+        storage.sql.exec(`SELECT * FROM ${table}`).toArray(),
+      ),
+    );
+  const before = await everything();
+  // Each is bounded another way, which docs/ARCHITECTURE.md, section 4, says: by what the store
+  // holds (the five of the second door), by what it answers (a name, one word), or by having no
+  // caller yet (the two for open tabs).
+  const takeNoAsker = [
+    ...['start', 'abandon', 'join', 'loadDemo', 'listMembers'],
+    ...['nameKept', 'standingOf', 'fetch', 'broadcast'],
+  ];
+  const methods = Object.getOwnPropertyNames(ChapterStore.prototype).filter(
+    (name) => name !== 'constructor',
+  );
+  expect(methods).toEqual(expect.arrayContaining(takeNoAsker));
+  const takeAnAsker = methods.filter((name) => !takeNoAsker.includes(name));
+  expect(takeAnAsker.length).toBeGreaterThanOrEqual(18);
 
-    const running = { ...env, CHAPTER };
-    if (ENVIRONMENT === undefined) delete running.ENVIRONMENT;
-    else running.ENVIRONMENT = ENVIRONMENT;
-
-    expect(chapterStore(running, 'demo-alpha')).toBe(stub);
-    expect(stores.jurisdiction.mock.calls).toEqual([['eu']]);
-    expect(inTheEu.getByName.mock.calls).toEqual([['demo-alpha']]);
-    expect(stores.getByName).not.toHaveBeenCalled();
-
-    chapterStore({ ...env, ENVIRONMENT: 'local', CHAPTER }, 'demo-alpha');
-    expect(stores.jurisdiction).toHaveBeenCalledTimes(1);
-    expect(stores.getByName.mock.calls).toEqual([['demo-alpha']]);
-  },
-);
+  // A lead elsewhere, asking for whatever a method of that name could be asked for.
+  const asked = {
+    kind: 'start',
+    team: { name: 'Hers', purpose: '' },
+    role: 'lead',
+    accent: 'blue',
+  };
+  const whatever = chapter as unknown as Record<string, (...asked: unknown[]) => Promise<unknown>>;
+  for (const method of takeAnAsker) {
+    const answer = await whatever[method]?.('user-of-another-chapter', asked, now, []);
+    expect(answer === undefined || answer === false, `${method} answered a stranger`).toBe(true);
+  }
+  expect(await everything()).toEqual(before);
+});
