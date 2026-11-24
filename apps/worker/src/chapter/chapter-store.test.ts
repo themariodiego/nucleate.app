@@ -530,3 +530,42 @@ it('broadcasts to every socket of a chapter, and answers a ping without waking',
   await chapter.broadcast('still here');
   expect(await received).toEqual(['still here', 'still here']);
 });
+
+it('answers a stranger nothing through every method that takes an asker, and has nine that take none', async () => {
+  const chapter = newChapter();
+  await chapter.loadDemo([{ ...member('Asta Example'), role: 'lead' }], now);
+  const everything = () =>
+    runInDurableObject(chapter, (_: ChapterStore, { storage }) =>
+      ['members', 'teams', 'invitations', 'photos', 'settings', 'audit_log'].map((table) =>
+        storage.sql.exec(`SELECT * FROM ${table}`).toArray(),
+      ),
+    );
+  const before = await everything();
+  // Each is bounded another way, which docs/ARCHITECTURE.md, section 4, says: by what the store
+  // holds (the five of the second door), by what it answers (a name, one word), or by having no
+  // caller yet (the two for open tabs).
+  const takeNoAsker = [
+    ...['start', 'abandon', 'join', 'loadDemo', 'listMembers'],
+    ...['nameKept', 'standingOf', 'fetch', 'broadcast'],
+  ];
+  const methods = Object.getOwnPropertyNames(ChapterStore.prototype).filter(
+    (name) => name !== 'constructor',
+  );
+  expect(methods).toEqual(expect.arrayContaining(takeNoAsker));
+  const takeAnAsker = methods.filter((name) => !takeNoAsker.includes(name));
+  expect(takeAnAsker.length).toBeGreaterThanOrEqual(18);
+
+  // A lead elsewhere, asking for whatever a method of that name could be asked for.
+  const asked = {
+    kind: 'start',
+    team: { name: 'Hers', purpose: '' },
+    role: 'lead',
+    accent: 'blue',
+  };
+  const whatever = chapter as unknown as Record<string, (...asked: unknown[]) => Promise<unknown>>;
+  for (const method of takeAnAsker) {
+    const answer = await whatever[method]?.('user-of-another-chapter', asked, now, []);
+    expect(answer === undefined || answer === false, `${method} answered a stranger`).toBe(true);
+  }
+  expect(await everything()).toEqual(before);
+});
