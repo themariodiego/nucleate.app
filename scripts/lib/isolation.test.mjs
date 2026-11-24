@@ -70,6 +70,55 @@ it.each([
   expect(others).toEqual([]);
 });
 
+it.each([
+  [
+    'the loopback bindings of a request',
+    'export const all = (ctx: ExecutionContext) => ctx.exports.ChapterStore.getByName("demo-beta");',
+    ['names exports', 'uses ChapterStore as a value'],
+  ],
+  [
+    'the loopback bindings, imported from the runtime',
+    'import { exports } from "cloudflare:workers";\nexport const store = (id: string) => exports["ChapterStore"].getByName(id);',
+    ['names exports', 'uses ChapterStore as a value'],
+  ],
+  [
+    'the loopback bindings, under a name it is handed',
+    'export const any = (ctx: ExecutionContext, name: "ChapterStore") => ctx["exports"][name];',
+    ['names exports'],
+  ],
+  [
+    'bindings of its own making, put in the runtime’s place',
+    'import { withExports } from "cloudflare:workers";\nexport const swapped = withExports;',
+    ['names withExports'],
+  ],
+  [
+    'a class of its own that extends the store’s',
+    'import { ChapterStore } from "../chapter/chapter-store";\nexport class Another extends ChapterStore {}',
+    ['uses ChapterStore as a value'],
+  ],
+  [
+    'the store’s class, taken as a value',
+    'import { ChapterStore } from "../chapter/chapter-store";\nexport const itself = ChapterStore;',
+    ['uses ChapterStore as a value'],
+  ],
+])('refuses a file that could reach a store by %s', (_, text, said) => {
+  const faults = faultsIn(withFile(route, text));
+
+  expect(faults).toHaveLength(said.length);
+  for (const [at, words] of said.entries()) expect(faults[at]).toContain(`${route} ${words}`);
+  expect(faults.join()).toContain(doors);
+});
+
+it('takes the store’s class as a type anywhere, and as a value where it is made and handed to the runtime', () => {
+  const asAType =
+    'import type { ChapterStore } from "../chapter/chapter-store";\nimport { type ChapterStore as Store } from "../chapter/chapter-store";\nexport type Stub = DurableObjectStub<ChapterStore> | Store | typeof ChapterStore;\nexport interface Like extends ChapterStore {}';
+
+  expect(faultsIn(withFile(route, asAType))).toEqual([]);
+  const sources = workerSources(checkout);
+  expect(sources.get('apps/worker/src/index.ts')).toContain('export { ChapterStore }');
+  expect(sources.get('apps/worker/src/chapter/chapter-store.ts')).toContain('class ChapterStore');
+});
+
 it('reads code, not comments: a sentence about a door is no use of it', () => {
   const text =
     '// env.CHAPTER is named in doors.ts, and storeWithoutMembership is not for a route.\nexport const tasks = undefined;';

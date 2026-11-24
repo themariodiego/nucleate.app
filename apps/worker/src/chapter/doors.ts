@@ -13,8 +13,9 @@ const forNobody: ReadonlySet<unknown> = new Set<ForNobody>([
 ]);
 
 /**
- * The two doors to a chapter's store, and the only file that names the stores' binding
- * (`pnpm check:isolation` holds that, and who uses the second door).
+ * The two doors to a chapter's store, and the only file that names the stores' binding. The
+ * runtime offers a way round both, its loopback bindings (`ctx.exports.ChapterStore`), which no
+ * file of the Worker names. `pnpm check:isolation` holds all of that, and who uses the second door.
  *
  * Wherever the app is deployed, a chapter's store is created in the EU and stays there. The local
  * runtime knows no jurisdictions and refuses to be asked for one, so the local app is not.
@@ -38,7 +39,8 @@ export function chapterStore(env: Env, chapter: OwnChapter): Omit<Store, ForNobo
     throw new Error('A chapter’s store opens only for a chapter the membership check handed over.');
   }
   return new Proxy(storeNamed(env, chapter.id), {
-    get: (store, method) => (forNobody.has(method) ? undefined : Reflect.get(store, method)),
+    get: (store, method): unknown =>
+      forNobody.has(method) ? undefined : Reflect.get(store, method),
   });
 }
 

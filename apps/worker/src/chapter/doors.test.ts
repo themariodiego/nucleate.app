@@ -1,4 +1,5 @@
-import { env } from 'cloudflare:workers';
+import { createExecutionContext } from 'cloudflare:test';
+import { env, exports } from 'cloudflare:workers';
 import { afterEach, expect, expectTypeOf, it, vi } from 'vitest';
 import { chaptersOf } from '../directory/memberships';
 import worker from '../index';
@@ -47,7 +48,7 @@ it('opens Alpha’s store and no other for a chapter that somebody tries to chan
   const changes = [
     () => Object.assign(alpha, { id: 'demo-beta' }),
     () => Object.defineProperty(alpha, 'id', { value: 'demo-beta' }),
-    () => Object.setPrototypeOf(alpha, { id: 'demo-beta' }),
+    (): unknown => Object.setPrototypeOf(alpha, { id: 'demo-beta' }),
   ];
 
   for (const change of changes) expect(change).toThrow(TypeError);
@@ -123,3 +124,16 @@ it.each(['preview', 'production', undefined])(
     expect(stores.getByName.mock.calls).toEqual([['demo-alpha'], ['demo-beta']]);
   },
 );
+
+it('knows the way round both doors that the runtime offers: its loopback bindings open the same stores, so no file of the Worker may name them', async () => {
+  await alphaOfItsLead();
+  const ofARequest = createExecutionContext().exports.ChapterStore;
+
+  // One namespace, whichever way it is asked for, and not the binding's: seen on 24 November
+  // 2026 with the Worker's compatibility date of 2026-11-19. `pnpm check:isolation` refuses both
+  // names in the Worker's source, and the isolation suite watches this namespace too.
+  expect(ofARequest).toBe(exports.ChapterStore);
+  expect(ofARequest).not.toBe(env.CHAPTER);
+  const people = await ofARequest.getByName('demo-alpha').listMembers();
+  expect(people.map(({ name }) => name)).toContain('Asta Example');
+});

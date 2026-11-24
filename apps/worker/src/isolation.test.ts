@@ -9,7 +9,7 @@ import {
   runInDurableObject,
   waitOnExecutionContext,
 } from 'cloudflare:test';
-import { env } from 'cloudflare:workers';
+import { env, exports } from 'cloudflare:workers';
 import { getTableName, isTable } from 'drizzle-orm';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as storeSchema from './chapter/schema';
@@ -96,19 +96,26 @@ async function allOfBeta() {
 
 let before: Awaited<ReturnType<typeof allOfBeta>>;
 let lead: Record<string, string>;
-/** The ways to a chapter's store that the runtime offers, watched while Alpha's lead asks. */
-const watched = () => ({
-  getByName: vi.spyOn(env.CHAPTER, 'getByName'),
-  get: vi.spyOn(env.CHAPTER, 'get'),
-  jurisdiction: vi.spyOn(env.CHAPTER, 'jurisdiction'),
-});
+/**
+ * The two namespaces of the chapter stores that the runtime offers: the Worker's binding, and the
+ * loopback binding of the store's class, which every request's context and `cloudflare:workers`
+ * hand out without being asked (chapter/doors.test.ts). Every way to a store from either is
+ * watched while Alpha's lead asks.
+ */
+const watched = () =>
+  [env.CHAPTER, exports.ChapterStore].map((stores) => ({
+    getByName: vi.spyOn(stores, 'getByName'),
+    get: vi.spyOn(stores, 'get'),
+    jurisdiction: vi.spyOn(stores, 'jurisdiction'),
+  }));
 let ways: ReturnType<typeof watched>;
-/** The stores that were reached, by the chapter's id. */
-const reached = () => {
-  expect(ways.get, 'A store reached by an id').not.toHaveBeenCalled();
-  expect(ways.jurisdiction, 'A store reached by a jurisdiction').not.toHaveBeenCalled();
-  return ways.getByName.mock.calls.map(([chapterId]) => chapterId);
-};
+/** The stores that were reached, by the chapter's id, through the binding or round it. */
+const reached = () =>
+  ways.flatMap(({ getByName, get, jurisdiction }) => {
+    expect(get, 'A store reached by an id').not.toHaveBeenCalled();
+    expect(jurisdiction, 'A store reached by a jurisdiction').not.toHaveBeenCalled();
+    return getByName.mock.calls.map(([chapterId]) => chapterId);
+  });
 
 beforeAll(async () => {
   expect((await ask('/api/demo/reset', { method: 'POST', headers: seedToken })).status).toBe(204);

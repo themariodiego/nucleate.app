@@ -46,20 +46,52 @@ export function workerSources(checkout) {
 }
 
 /**
- * How often a file's code uses a name: as a name of its own, or in quotes, which is how a binding
- * is also reached (`env['CHAPTER']`). A comment uses nothing.
- * @param {string} text the file's text
+ * Every place where a file's code uses a name: as a name of its own, or in quotes, which is how a
+ * binding is also reached (`env['CHAPTER']`). A comment uses nothing.
+ * @param {ts.SourceFile} code the file, read
  * @param {string} name
  */
-function uses(text, name) {
-  let count = 0;
+function usesOf(code, name) {
+  /** @type {(ts.Identifier | ts.StringLiteralLike)[]} */
+  const found = [];
   const visit = (/** @type {ts.Node} */ node) => {
-    if ((ts.isIdentifier(node) || ts.isStringLiteralLike(node)) && node.text === name) count += 1;
+    if ((ts.isIdentifier(node) || ts.isStringLiteralLike(node)) && node.text === name) {
+      found.push(node);
+    }
     ts.forEachChild(node, visit);
   };
-  visit(ts.createSourceFile('source.ts', text, ts.ScriptTarget.Latest));
-  return count;
+  visit(code);
+  return found;
 }
+
+/**
+ * Whether a name stands where only a type can: inside a type, or in an import or export of types.
+ * A class that another class extends is named as a value, though TypeScript files it with types.
+ * @param {ts.Node} use
+ */
+function isATypeAlone(use) {
+  for (let around = use.parent; !ts.isSourceFile(around); around = around.parent) {
+    if (ts.isHeritageClause(around)) {
+      return !(around.token === ts.SyntaxKind.ExtendsKeyword && ts.isClassLike(around.parent));
+    }
+    const brings = [ts.isImportSpecifier, ts.isImportClause, ts.isExportSpecifier];
+    const ofTypes = /** @type {{ isTypeOnly?: boolean }} */ (around).isTypeOnly === true;
+    if (brings.some((is) => is(around)) && ofTypes) return true;
+    // What stands after `extends` is filed with the types, and is decided by its clause above.
+    if (ts.isTypeNode(around) && !ts.isExpressionWithTypeArguments(around)) return true;
+  }
+  return false;
+}
+
+/** The store's class, and the files that name it as a value: the one that makes it and the one that hands it to the runtime. */
+const storeClass = 'ChapterStore';
+const namesTheClass = [`${source}/chapter/chapter-store.ts`, `${source}/index.ts`, doors];
+/**
+ * The runtime's loopback bindings, by every name the runtime gives them: `ctx.exports` and the
+ * `exports` of `cloudflare:workers`, and the two functions that put others in their place. They
+ * hold a namespace of the chapter stores beside the binding (`exports.ChapterStore`).
+ */
+const loopback = ['exports', 'withExports', 'withEnvAndExports'];
 
 const times = (/** @type {number} */ count) => (count === 1 ? 'once' : `${count} times`);
 
@@ -72,12 +104,27 @@ const times = (/** @type {number} */ count) => (count === 1 ? 'once' : `${count}
 export function faultsIn(sources) {
   const faults = [];
   for (const [file, text] of sources) {
-    if (file !== doors && uses(text, 'CHAPTER') > 0) {
+    const code = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+    if (file !== doors && usesOf(code, 'CHAPTER').length > 0) {
       faults.push(
         `${file} names the binding CHAPTER. Only ${doors} does: everything else opens a chapter’s store through chapterStore, with a chapter the membership check handed over.`,
       );
     }
-    const [named, known] = [uses(text, 'storeWithoutMembership'), withoutMembership.get(file)];
+    for (const name of loopback.filter((one) => usesOf(code, one).length > 0)) {
+      faults.push(
+        `${file} names ${name}. The runtime’s loopback bindings hold a way to every chapter’s store beside the binding, and the Worker uses them nowhere: a store opens through ${doors} alone.`,
+      );
+    }
+    const asAValue = usesOf(code, storeClass).filter((use) => !isATypeAlone(use));
+    if (!namesTheClass.includes(file) && asAValue.length > 0) {
+      faults.push(
+        `${file} uses ${storeClass} as a value. Outside the file that makes the store’s class and the one that hands it to the runtime it is a type alone: by its name the runtime’s loopback bindings open any chapter’s store, where ${doors} is the one way to one.`,
+      );
+    }
+    const [named, known] = [
+      usesOf(code, 'storeWithoutMembership').length,
+      withoutMembership.get(file),
+    ];
     if (named === (known ?? 0)) continue;
     const found = `${file} names storeWithoutMembership ${times(named)}`;
     faults.push(
