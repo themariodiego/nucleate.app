@@ -67,3 +67,16 @@ Ways round the source reading that need code written to hide a name (a built pro
 ### Decided by the orchestrator for the second fix round
 
 This is the second return of the two a story is allowed. Taken: both must-fix; for must-fix 2 the comparison with a name no chapter has, not only the bounded sentence; the demo exemption by name; Beta named in the body; the two lines in `doors.test.ts`. Carried to the story that builds `/ws`: `fetch` through the `Proxy`, with an asker for `fetch` before it gets a route. Carried to the epic's gate and its security review: the exported wrapper, and reading `packages/shared`.
+
+## Third pass, after the second return (24 November 2026)
+
+Range `d6192d5..ee1722e`, code head `2e73548`: the suite, one test of the door, one caption, four sentences; no product code. The same reviewer read from git; the orchestrator ran the five checks alone on `ee1722e`, all green (868 tests, 202 browser tests, isolation 115 of 115).
+
+**Verdict: approved. No must-fix.** S27, the test strategy and `docs/ARCHITECTURE.md` section 4 are true of the suite as it stands; the demo exemption is two routes by name; Beta is named in the body; each answer outside a chapter is held to the answer for a chapter that is nowhere. No test weakened, skipped or deleted.
+
+### Carried
+
+- `isolation.test.ts:438-442`: the guard knows 400 alone; a later route outside a chapter that refuses unusable words with 404 or 422 would pass unasked.
+- `scripts/lib/isolation.mjs:102` and `:8`: an exported wrapper in a known file keeps the call count; code bundled from `packages/shared` is not read. For the epic's security review.
+- The story that builds `/ws`: an asker for `fetch`, and `fetch` through the door's `Proxy`.
+- Nit: the header of `isolation.test.ts` and `TEST_STRATEGY.md:14` describe `taken` as bodies for routes that change a record; it now holds one for a route outside a chapter.
