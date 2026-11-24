@@ -1,6 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, type Page, type Request } from '@playwright/test';
+import { suite } from '../scripts/lib/isolation.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import { caption, closeUp, openEvidencePage, run, show } from './support/evidence';
 import { test } from './support/fresh-clone';
@@ -134,9 +135,6 @@ test('A screen that is not found lets go of the server’s answer: no request st
       .toEqual([]);
   }
 });
-
-/** The isolation suite: the Worker's test that asks every route and every tool (apps/worker/src/isolation.test.ts). */
-const suite = 'apps/worker/src/isolation.test.ts';
 
 interface Report {
   numTotalTests: number;
