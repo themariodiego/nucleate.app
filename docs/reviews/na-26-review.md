@@ -61,3 +61,17 @@ The product owner closed Q61 and Q62 unanswered on 24 November 2026; the orchest
 
 - **Taken, the story's first return (no must-fix; should-fix only):** code 1 to 6; design 7 (skeleton), 8 (the accent's hint, and red out of the choices), 9 (one word, "Rank"), 10 (the form marked as changed near Save; a chosen pill must not look saved), 11 (the XP range in the help, and the order), 12 (the device's zone and UTC first; the device's zone offered while none is saved), 13 (the More sheet at 320 by 568), 14 (forced colours), 15 (the components page), 16 (the newest twenty, "Show older changes"); and of the nits: control characters refused in a chapter's name.
 - **Carried:** asking before leaving with unsaved changes; the other nits; role changes, pauses and removals in the history (Q61).
+
+## Second pass, after the first return (24 November 2026)
+
+Range `d34a498..e195cfa`, code head `28903e7`. The code reviewer read from git; the orchestrator ran the five checks alone on `e195cfa` (typecheck, lint, 727 tests, 198 browser tests, `pnpm check` with the shell at 146.1 KB of 180); the design reviewer then looked at 320 by 568, 390 by 844 and 1280 by 800, in forced colours and at 200%.
+
+**Verdict: approved by both. No must-fix.**
+
+Confirmed fixed, each with a test that is red without it: code items 1 to 6, control characters in a chapter's name, the time zone offered from the device while none is saved, the XP held in order, red out of the accents, and design items 7, 9, 10, 13, 14, 15 and 16. `e2e/na-14.spec.ts` is not weakened: its walk leaves out unchosen radio buttons, which Tab never stops at. `7b484fb` corrects a pattern that matched "Leaderboard"; it does not loosen the assertion.
+
+### Carried, not worth a second return
+
+- **Code, should-fix:** a page opened before another lead saved a time zone still believes none is saved, so its next save sends this device's zone and replaces the other lead's choice (`apps/web/src/settings/settings-form.tsx:81`, `change.ts:65`). The page says "Not saved yet: the time zone" above Save and the history lists the change. Right would be for the store to take an offered zone only while none is saved. One save per chapter.
+- **Design, should-fix:** the line above Save grows past its two lines when four or more settings are unsaved, and Save moves by 18 to 54 pixels, against `docs/DESIGN.md` ("its room of two lines is kept"). Count beyond what two lines hold, or correct the line.
+- **Nits:** format characters (zero-width, direction marks) pass in a name; the tick's raw `strokeWidth={3}` in `ui/colour-choice.tsx`; a radio group with none chosen would drop out of `na-14`'s walk; nothing parts the first two time zones from the A-to-Z list; a travelling lead's first save sets the chapter to where they are; the ring around a history entry after "Show older changes"; a screen reader hears the whole "Not saved yet" sentence at each change.
