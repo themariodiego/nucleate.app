@@ -19,15 +19,6 @@ it('finds nothing in the Worker as it is, and reads its routes, its doors and no
   expect([...sources.keys()].filter((file) => file.endsWith('.test.ts'))).toEqual([]);
 });
 
-it('knows three places that open a store with no member to check, and where the door is made', () => {
-  expect([...withoutMembership.keys()].sort()).toEqual([
-    invitation,
-    doors,
-    'apps/worker/src/demo/demo.ts',
-    'apps/worker/src/operator/operator.ts',
-  ]);
-});
-
 it.each([
   ['by the binding', 'export const tasks = (env: Env) => env.CHAPTER.getByName("demo-beta");'],
   ['by the binding, named in quotes', 'export const all = (env: Env) => env["CHAPTER"];'],
@@ -42,32 +33,58 @@ it.each([
     'a file that is not one of the known places',
     route,
     'import { storeWithoutMembership } from "../chapter/doors";\nexport const tasks = (env: Env, id: string) => storeWithoutMembership(env, id).listMembers();',
-    `${route} names storeWithoutMembership 2 times, and is not a place that may`,
-  ],
-  [
-    'a file that takes the door under another name',
-    route,
-    'import { storeWithoutMembership as open } from "../chapter/doors";\nexport const tasks = (env: Env, id: string) => open(env, id).listMembers();',
-    `${route} names storeWithoutMembership once, and is not a place that may`,
+    [`${route} calls storeWithoutMembership once, and is not a place that may`],
   ],
   [
     'a known place that opens one store more',
     invitation,
     `${workerSources(checkout).get(invitation)}\nexport const more = (env: Env, id: string) => storeWithoutMembership(env, id).listMembers();`,
-    `${invitation} names storeWithoutMembership 3 times, where 2 are known`,
+    [`${invitation} calls storeWithoutMembership 2 times, where the list knows 1`],
   ],
   [
     'a known place that opens none any more',
     invitation,
     'export const invitation = undefined;',
-    `${invitation} names storeWithoutMembership 0 times, where 2 are known`,
+    [`${invitation} calls storeWithoutMembership 0 times, where the list knows 1`],
+  ],
+  [
+    'a file that takes the door under another name',
+    route,
+    'import { storeWithoutMembership as open } from "../chapter/doors";\nexport const tasks = (env: Env, id: string) => open(env, id).listMembers();',
+    [`${route} uses storeWithoutMembership other than by calling it`],
+  ],
+  [
+    'a file that reaches the door through the whole module',
+    route,
+    'import * as doors from "../chapter/doors";\nexport const tasks = (env: Env, id: string) => doors.storeWithoutMembership(env, id).listMembers();',
+    [`${route} uses storeWithoutMembership other than by calling it`],
+  ],
+  [
+    // As often named as the list knew, when it counted names: once to import it, once more.
+    'a known place that gives the door another name and opens two stores by it',
+    invitation,
+    'import { storeWithoutMembership } from "../chapter/doors";\nconst open = storeWithoutMembership;\nexport const one = (env: Env, id: string) => open(env, id).listMembers();\nexport const two = (env: Env, id: string) => open(env, id).listMembers();',
+    [
+      `${invitation} uses storeWithoutMembership other than by calling it`,
+      `${invitation} calls storeWithoutMembership 0 times, where the list knows 1`,
+    ],
   ],
 ])('refuses %s, and says where the list is held', (_, file, text, said) => {
-  const [fault, ...others] = faultsIn(withFile(file, text));
+  const faults = faultsIn(withFile(file, text));
 
-  expect(fault).toContain(said);
-  expect(fault).toContain('docs/ARCHITECTURE.md, section 4');
-  expect(others).toEqual([]);
+  expect(faults).toHaveLength(said.length);
+  for (const [at, words] of said.entries()) {
+    expect(faults[at]).toContain(words);
+    expect(faults[at]).toContain('docs/ARCHITECTURE.md, section 4');
+  }
+});
+
+it('knows each call of the door with no member to check: one for an invitation, one for a new chapter, two for the demo data', () => {
+  expect(Object.fromEntries(withoutMembership)).toEqual({
+    'apps/worker/src/auth/invitation.ts': 1,
+    'apps/worker/src/operator/operator.ts': 1,
+    'apps/worker/src/demo/demo.ts': 2,
+  });
 });
 
 it.each([

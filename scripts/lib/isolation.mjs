@@ -13,21 +13,22 @@ export const suite = `${source}/isolation.test.ts`;
 /** The one file that names the chapter stores' binding, and makes the two doors to a store. */
 export const doors = `${source}/chapter/doors.ts`;
 
+/** The door for a store with no member to check, which `doors` makes. */
+const secondDoor = 'storeWithoutMembership';
+
 /**
- * Every place that opens a chapter's store with no member to check, by how often its file names
- * the door for that, its import counted. docs/ARCHITECTURE.md, section 4, says what bounds each.
- * This list is held whole: a new line here is a new way round the membership check, and a question
- * for the product owner before it is written.
+ * Every place that opens a chapter's store with no member to check, by how often its file calls
+ * the door for that. docs/ARCHITECTURE.md, section 4, says what bounds each. This list is held
+ * whole: a new line here is a new way round the membership check, and a question for the product
+ * owner before it is written.
  */
 export const withoutMembership = new Map([
-  // Where the door is made.
-  [doors, 1],
   // An invitation is opened: its person becomes a member of the chapter that invited.
-  [`${source}/auth/invitation.ts`, 2],
+  [`${source}/auth/invitation.ts`, 1],
   // A chapter is started, with an id made a moment before.
-  [`${source}/operator/operator.ts`, 2],
+  [`${source}/operator/operator.ts`, 1],
   // The demo chapters are loaded again, and one's people are listed.
-  [`${source}/demo/demo.ts`, 3],
+  [`${source}/demo/demo.ts`, 2],
 ]);
 
 /**
@@ -95,6 +96,20 @@ const loopback = ['exports', 'withExports', 'withEnvAndExports'];
 
 const times = (/** @type {number} */ count) => (count === 1 ? 'once' : `${count} times`);
 
+/** Whether a use of a name is a call of it: `name(…)`, and nothing between the name and the call. */
+const isCalled = (/** @type {ts.Node} */ use) =>
+  ts.isCallExpression(use.parent) && use.parent.expression === use;
+
+/**
+ * Whether a use of the second door's name is one of the two that are no call and are in order: an
+ * import of it by its own name, and, in the file that makes it, its declaration.
+ * @param {ts.Node} use
+ * @param {string} file
+ */
+const isImportedOrMade = (use, file) =>
+  (ts.isImportSpecifier(use.parent) && use.parent.propertyName === undefined) ||
+  (file === doors && ts.isFunctionDeclaration(use.parent) && use.parent.name === use);
+
 /**
  * What in the Worker's source reaches a chapter's store by a way that is not known: one sentence
  * for each fault, and none when every store opens through `chapterStore`, which takes only what
@@ -121,15 +136,20 @@ export function faultsIn(sources) {
         `${file} uses ${storeClass} as a value. Outside the file that makes the store’s class and the one that hands it to the runtime it is a type alone: by its name the runtime’s loopback bindings open any chapter’s store, where ${doors} is the one way to one.`,
       );
     }
-    const [named, known] = [
-      usesOf(code, 'storeWithoutMembership').length,
-      withoutMembership.get(file),
-    ];
-    if (named === (known ?? 0)) continue;
-    const found = `${file} names storeWithoutMembership ${times(named)}`;
-    faults.push(
-      `${found}, ${known === undefined ? 'and is not a place that may' : `where ${known} are known`}. A chapter’s store opens with no member to check for an invitation, a new chapter and the demo data, and for nothing else (docs/ARCHITECTURE.md, section 4): the known places are listed in scripts/lib/isolation.mjs, and a new one is a question for the product owner first.`,
-    );
+    const ofTheDoor = usesOf(code, secondDoor);
+    const calls = ofTheDoor.filter(isCalled).length;
+    const known = withoutMembership.get(file);
+    const bounds = `A chapter’s store opens with no member to check for an invitation, a new chapter and the demo data, and for nothing else (docs/ARCHITECTURE.md, section 4): the known places and their calls are listed in scripts/lib/isolation.mjs, and a new one is a question for the product owner first.`;
+    if (!ofTheDoor.every((use) => isCalled(use) || isImportedOrMade(use, file))) {
+      faults.push(
+        `${file} uses ${secondDoor} other than by calling it. Under another name, in quotes or handed on, its calls cannot be counted: it is imported by its own name and called where it is needed. ${bounds}`,
+      );
+    }
+    if (calls !== (known ?? 0)) {
+      const expected =
+        known === undefined ? 'and is not a place that may' : `where the list knows ${known}`;
+      faults.push(`${file} calls ${secondDoor} ${times(calls)}, ${expected}. ${bounds}`);
+    }
   }
   return faults;
 }

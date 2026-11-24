@@ -278,7 +278,7 @@ test('AC3: pnpm check:isolation passes, and fails when a route reaches chapter d
     const { exitCode, output } = await run(page, ['pnpm', 'check:isolation'], clone);
     expect(exitCode).toBe(1);
     const inTheSource =
-      /^.*apps\/worker\/src\/api\/api\.ts names storeWithoutMembership 2 times, and is not a place that may.*$/m.exec(
+      /^.*apps\/worker\/src\/api\/api\.ts calls storeWithoutMembership once, and is not a place that may.*$/m.exec(
         output,
       )?.[0];
     expect(inTheSource).toBeDefined();
