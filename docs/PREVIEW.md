@@ -107,7 +107,7 @@ So the deploy is expected to take the old address from the Worker by itself, and
 1. Read the end of the Preview run's deploy step. "The address the preview had before, dk.nucleate.app, is not the preview's any more: …" means that nothing of the preview answers there. A red step that says "The preview still answers at dk.nucleate.app" means Cloudflare kept the address on the Worker: see "If the old address still answers", below.
 2. On each device, open `https://demo.nucleate.app/demo` and type the door's code, the same one as before ("Going in", above, says where it is). Press Open the preview, then a name. Replace a bookmark or a home-screen icon that names the old address.
 3. In Claude, remove the connector `nucleate.app (preview)`, which names the old address. Then add it again with the steps in `docs/spikes/na-18-connector.md`, entering `https://demo.nucleate.app/mcp` at step 3: Add, Add custom connector, the name `nucleate.app (preview)` and that address, Continue, keep what is marked Detected, Add, Connect. The browser opens `demo.nucleate.app`: sign in with demo data as, for example, Asta Example, lead, and press Allow access. In a chat, ask "Who am I in nucleate?".
-4. In the Cloudflare dashboard, look at what the old address left behind. Under the domain `nucleate.app`, DNS, Records: there should be a record `demo` and none named `dk`. Under SSL/TLS, Edge Certificates: the certificate for `dk.nucleate.app` is still listed, since Cloudflare deletes none by itself. Cloudflare's page says that leaving it "does not affect functionality"; deleting it there is tidier.
+4. In the Cloudflare dashboard, look at what the old address left behind. Under the domain `nucleate.app`, DNS, Records: there should be a record `demo` and none named `dk`. Under SSL/TLS, Edge Certificates: a certificate for `dk.nucleate.app` is expected to be listed still, since Cloudflare's page says that none is deleted with its custom domain. The same page says that leaving it "does not affect functionality"; deleting it there is tidier.
 
 Whoever keeps the pull requests then changes the preview's line in them to the new address. Until the line in the pull request of Epic 1 names it, a recording of story 1.5's first criterion fails at "The epic's pull request on GitHub names the preview".
 
@@ -115,7 +115,7 @@ Whoever keeps the pull requests then changes the preview's line in them to the n
 
 1. In the Cloudflare dashboard: Workers & Pages, the Worker `nucleate-app-preview`, Settings, Domains & Routes.
 2. In that list, remove `dk.nucleate.app`, which is listed as a custom domain. Leave `demo.nucleate.app` as it is. The page's own words for removing were not seen from a build session: Cloudflare's documentation names the page and no more.
-3. Under the domain `nucleate.app`, DNS, Records: if a record named `dk` is still there, delete it.
+3. Under the domain `nucleate.app`, DNS, Records: if a record named `dk` is still there after that, delete it.
 4. Start the deploy again (the repository, Actions, Preview, Run workflow, the epic branch) and read its last lines. Or ask from anywhere: `curl -s -o /dev/null -w '%{http_code}\n' https://dk.nucleate.app/api/demo/people` must not say 401 or 200.
 
 ### When it fails
