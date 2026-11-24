@@ -4,7 +4,7 @@ import { createMiddleware } from 'hono/factory';
 import { endSession, signedIn } from '../auth/session';
 import { invitation } from '../auth/invitation';
 import { signIn } from '../auth/sign-in';
-import { chapterStore } from '../chapter/chapter-store';
+import { chapterStore } from '../chapter/doors';
 import { consent } from '../connector/consent';
 import { chaptersOf, type OwnChapter } from '../directory/memberships';
 import { invitations } from './invitations';
@@ -37,7 +37,7 @@ const chapter = new Hono<InChapter>()
   .use(signedIn, inChapter)
   // What the chapter holds, until playbooks and tasks have routes of their own (Epics 3 and 5).
   .get('/contents', async (c) => {
-    const contents = await chapterStore(c.env, c.var.chapter.id).contentsFor(c.var.userId);
+    const contents = await chapterStore(c.env, c.var.chapter).contentsFor(c.var.userId);
     return contents ? c.json<ChapterContents>(contents) : c.notFound();
   })
   .route('/', profiles)

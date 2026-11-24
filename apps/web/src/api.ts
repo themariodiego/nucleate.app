@@ -77,6 +77,9 @@ export async function ask(path: string, method = 'GET', body?: unknown): Promise
     403: 'not-allowed',
     404: 'not-found',
   };
+  // Only a 409 says why, and its asker reads it. Any other refusal's words are let go of unread:
+  // an answer nobody reads keeps its request open for as long as the page stands.
+  if (response && response.status !== 409) void response.body?.cancel();
   throw new Refused(refusals[response?.status ?? 0] ?? 'failed', response);
 }
 

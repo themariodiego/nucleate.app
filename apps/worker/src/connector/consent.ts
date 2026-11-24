@@ -3,7 +3,7 @@ import { consentDecisionSchema, type Consent, type ConsentAnswer } from '@nuclea
 import { Hono, type Context } from 'hono';
 import type { InChapter } from '../api/api';
 import { hashOf } from '../auth/session';
-import { chapterStore } from '../chapter/chapter-store';
+import { chapterStore } from '../chapter/doors';
 import { servedIn } from '../environment';
 import {
   claudeCallback,
@@ -101,7 +101,7 @@ export const consent = new Hono<InChapter>()
     }
     const client = await oauth.describeConsent(request);
     if (!mayBeSentAccess(client.redirectUri)) return c.body(null, 400);
-    const member = await chapterStore(c.env, c.var.chapter.id).memberOf(c.var.userId);
+    const member = await chapterStore(c.env, c.var.chapter).memberOf(c.var.userId);
     if (!member) return c.notFound();
     const { handle, headers } = await oauth.beginConsent(request);
     await shownTo(c, handle).keep();
@@ -128,7 +128,7 @@ export const consent = new Hono<InChapter>()
     if (!(await shownTo(c, handle).isAnswering())) return c.body(null, 400);
     // The chapter's store has the last word on who is a member there: a member a lead paused or
     // removed a moment ago approves nothing, whatever the directory still says.
-    const member = await chapterStore(c.env, c.var.chapter.id).memberOf(c.var.userId);
+    const member = await chapterStore(c.env, c.var.chapter).memberOf(c.var.userId);
     if (!member) return c.notFound();
     const oauth = connectorHelpers(c.env, new URL(c.req.url).origin);
     if (!allow) {

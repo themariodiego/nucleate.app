@@ -555,17 +555,3 @@ export class ChapterStore extends DurableObject<Env> {
     for (const socket of this.ctx.getWebSockets()) socket.send(event);
   }
 }
-
-/**
- * The one way to reach a chapter's store. Pass only a chapter id that the directory has confirmed
- * for the person who asks. Two callers have no member to confirm yet, and each says what bounds
- * it: the one that starts a chapter, with an id it made a moment ago (operator/operator.ts), and
- * the one that opens an invitation, with the chapter of the invitation's own row
- * (auth/invitation.ts). The demo routes are the third (demo/demo.ts).
- * Wherever the app is deployed, a chapter's store is created in the EU and stays there. The local
- * runtime knows no jurisdictions and refuses to be asked for one, so the local app is not.
- */
-export function chapterStore(env: Env, chapterId: string): DurableObjectStub<ChapterStore> {
-  const stores = env.ENVIRONMENT === 'local' ? env.CHAPTER : env.CHAPTER.jurisdiction('eu');
-  return stores.getByName(chapterId);
-}

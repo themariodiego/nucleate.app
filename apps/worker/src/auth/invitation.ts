@@ -1,7 +1,7 @@
 import { signInLinkSchema, type InvitationOpened } from '@nucleate/shared';
 import { and, eq, gt } from 'drizzle-orm';
 import { Hono } from 'hono';
-import { chapterStore } from '../chapter/chapter-store';
+import { storeWithoutMembership } from '../chapter/doors';
 import { clock } from '../clock';
 import { openDirectory } from '../directory/directory';
 import { chapters, invitations, memberships, outbox, users } from '../directory/schema';
@@ -83,7 +83,7 @@ async function openInvitation(env: Env, token: string) {
   const person = known ?? (await theirEmail.get());
   if (!person) return undefined;
   const theirs = { userId: person.id, email, invitationId };
-  const joined = await chapterStore(env, chapterId).join(theirs, now);
+  const joined = await storeWithoutMembership(env, chapterId).join(theirs, now);
   if (!joined) return undefined;
   const [opened] = await directory.batch([
     directory.delete(invitations).where(mine).returning(),

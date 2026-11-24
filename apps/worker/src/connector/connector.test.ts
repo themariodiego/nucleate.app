@@ -2,7 +2,7 @@ import { consentSchema, whoAmISchema } from '@nucleate/shared';
 import { createExecutionContext, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { chapterStore, ChapterStore } from '../chapter/chapter-store';
+import { ChapterStore } from '../chapter/chapter-store';
 import { demoChapters } from '../demo/demo-data';
 import worker from '../index';
 
@@ -700,7 +700,7 @@ it('approves nothing for a member whom the chapter’s store no longer has, what
   const { shown, cookies } = await consentScreen(session, 'alpha', client.request);
   if (!shown || !('handle' in shown)) throw new Error('No consent screen was opened.');
   // Paused in the store only, as when the directory's step has not been taken yet.
-  await runInDurableObject(chapterStore(env, 'demo-alpha'), (_, state) => {
+  await runInDurableObject(env.CHAPTER.getByName('demo-alpha'), (_, state) => {
     state.storage.sql.exec(
       "UPDATE members SET status = 'paused' WHERE user_id = ?",
       'demo-alpha.member2',

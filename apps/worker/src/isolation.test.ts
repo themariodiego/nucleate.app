@@ -1,0 +1,325 @@
+// The isolation suite (story 2.9; docs/TEST_STRATEGY.md, section 1): every route the Worker lists
+// and every tool the connector lists, asked as Alpha's lead for Beta's records, and refused every
+// time. It names no route and no tool: both lists are the Worker's own, so a route or a tool that a
+// later story adds is asked here from the day it exists. What a story does add is one of Beta's
+// records for each new kind of thing an address names (`ofBeta`). `pnpm check:isolation` runs it.
+import { createMcpHandler } from '@modelcontextprotocol/server';
+import {
+  createExecutionContext,
+  runInDurableObject,
+  waitOnExecutionContext,
+} from 'cloudflare:test';
+import { env } from 'cloudflare:workers';
+import { getTableName, isTable } from 'drizzle-orm';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as storeSchema from './chapter/schema';
+import type { Approval } from './connector/connector';
+import { connectorServer } from './connector/tools';
+import { demoChapters } from './demo/demo-data';
+import worker from './index';
+
+const origin = 'https://nucleate.test';
+const seedToken = { Authorization: `Bearer ${env.SEED_TOKEN}` };
+const json = { 'Content-Type': 'application/json' };
+/** Asks the Worker, and waits for what it does after it has answered. */
+async function ask(path: string, init?: RequestInit) {
+  const after = createExecutionContext();
+  const answer = await worker.fetch(new Request(origin + path, init), env, after);
+  await waitOnExecutionContext(after);
+  return answer;
+}
+
+/** A chapter of the demo data, by its short name. */
+function demoChapter(slug: string) {
+  const chapter = demoChapters.find((one) => one.slug === slug);
+  if (!chapter) throw new Error(`The demo data has no chapter “${slug}”.`);
+  return chapter;
+}
+const [alpha, beta] = [demoChapter('alpha'), demoChapter('beta')];
+const alphasLead = 'demo-alpha.lead';
+/** Anything that is Beta's to say: its name, its people and their addresses, its teams. */
+const wordsOfBeta = new RegExp(
+  [beta.name, ...beta.people.flatMap(({ name, email }) => [name, email])]
+    .concat(beta.teams.map(({ name }) => name))
+    .join('|'),
+);
+
+/** Signs a demo person in through the demo door. What their browser sends with a request of the app's own page. */
+async function signedInAs(person: string) {
+  const door = await ask(`/api/demo/session/${person}`, {
+    method: 'POST',
+    headers: { Origin: origin },
+  });
+  expect(door.status).toBe(204);
+  const [cookie = ''] = door.headers.getSetCookie();
+  return { Origin: origin, Cookie: cookie.split(';', 1).join() };
+}
+
+/** Asks as a signed-in person's page does: with a body that says nothing, where a request has one. */
+const asked = (as: Record<string, string>, method: string, path: string) =>
+  ask(path, { method, headers: { ...as, ...json }, body: method === 'GET' ? null : '{}' });
+
+/**
+ * One of Beta's own records for each kind of thing an address of a chapter names, by the word
+ * before the id's place: `people/:id` is asked for a person of Beta's. Real ones, made in Beta by
+ * Beta's own people before anything is asked, so that every refusal is of something that is there.
+ */
+const ofBeta: Record<string, string> = {
+  people: 'member-demo-beta.member1',
+  members: 'member-demo-beta.member1',
+  requests: 'member-demo-beta.member1',
+  teams: beta.teams[1]?.id ?? '',
+};
+
+/** Every table of Beta's store with its rows, and Beta's rows of the directory: all that is Beta's. */
+async function allOfBeta() {
+  const store = await runInDurableObject(env.CHAPTER.getByName(beta.id), (_, { storage }) => {
+    const tables = storage.sql
+      .exec<{ name: string }>("SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name")
+      .toArray()
+      // The runtime's own tables are not the chapter's, and are not to be read.
+      .filter(({ name }) => !name.startsWith('_cf_'));
+    return Object.fromEntries(
+      tables.map(({ name }) => [name, storage.sql.exec(`SELECT * FROM "${name}"`).toArray()]),
+    );
+  });
+  const theirs = async (table: string, column: string) =>
+    (await env.DIRECTORY.prepare(`SELECT * FROM ${table} WHERE ${column} = ?`).bind(beta.id).all())
+      .results;
+  const directory = {
+    chapters: await theirs('chapters', 'id'),
+    memberships: await theirs('memberships', 'chapter_id'),
+    invitations: await theirs('invitations', 'chapter_id'),
+  };
+  return { store, directory };
+}
+
+let before: Awaited<ReturnType<typeof allOfBeta>>;
+let lead: Record<string, string>;
+/** The ways to a chapter's store that the runtime offers, watched while Alpha's lead asks. */
+const watched = () => ({
+  getByName: vi.spyOn(env.CHAPTER, 'getByName'),
+  get: vi.spyOn(env.CHAPTER, 'get'),
+  jurisdiction: vi.spyOn(env.CHAPTER, 'jurisdiction'),
+});
+let ways: ReturnType<typeof watched>;
+/** The stores that were reached, by the chapter's id. */
+const reached = () => {
+  expect(ways.get, 'A store reached by an id').not.toHaveBeenCalled();
+  expect(ways.jurisdiction, 'A store reached by a jurisdiction').not.toHaveBeenCalled();
+  return ways.getByName.mock.calls.map(([chapterId]) => chapterId);
+};
+
+beforeAll(async () => {
+  expect((await ask('/api/demo/reset', { method: 'POST', headers: seedToken })).status).toBe(204);
+  const [betasLead, birk] = [await signedInAs('beta.lead'), await signedInAs('beta.member1')];
+  // Birk has a photo and asks to join a team; Beta's lead invites a guest.
+  const photo = await ask('/api/c/beta/me/photo', {
+    method: 'PUT',
+    headers: { ...birk, 'Content-Type': 'image/jpeg' },
+    body: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]),
+  });
+  const request = await asked(birk, 'POST', `/api/c/beta/teams/${ofBeta.teams}/requests`);
+  const invited = await ask('/api/c/beta/invitations', {
+    method: 'POST',
+    headers: { ...betasLead, ...json },
+    body: JSON.stringify({ people: [{ email: 'guest@nucleate.test', role: 'member' }] }),
+  });
+  expect([photo.status, request.status, invited.status]).toEqual([200, 200, 201]);
+  ofBeta.photos = (await photo.json<{ photo: string }>()).photo;
+  ofBeta.invitations =
+    (await invited.json<{ invitations: { id: string }[] }>()).invitations[0]?.id ?? '';
+  before = await allOfBeta();
+});
+beforeEach(async () => {
+  // A session of its own for each ask: one of the routes ends the session it is asked with.
+  lead = await signedInAs('alpha.lead');
+  ways = watched();
+});
+afterEach(async () => {
+  vi.restoreAllMocks();
+  // Whatever was asked, and however it was answered: nothing of Beta's is other than it was.
+  expect(await allOfBeta()).toEqual(before);
+});
+
+/** Every address the Worker answers at, once for each way of asking: a handler for any way is asked to read and to change. */
+const listed = [
+  ...new Set(
+    worker.routes.flatMap(({ method, path }) =>
+      (method === 'ALL' ? ['GET', 'POST'] : [method]).map((one) => `${one} ${path}`),
+    ),
+  ),
+].map((route) => {
+  const [method = '', path = ''] = route.split(' ');
+  return { method, path };
+});
+const ofAChapter = listed.filter(({ path }) => path.startsWith('/api/c/:chapter/'));
+const elsewhere = listed.filter((route) => !ofAChapter.includes(route));
+
+/**
+ * The address a route is asked at: the chapter by its short name, and one of Beta's own records
+ * wherever the route names a thing. A route of a chapter that names a kind of thing this suite
+ * has nothing of Beta's for fails here, and says so. Outside a chapter, a name's place takes
+ * Beta's short name.
+ */
+function addressOf(path: string, chapter?: string) {
+  return path
+    .replace(':chapter', chapter ?? '')
+    .replace(/([\w-]+)\/:\w+/g, (_, kind: string) => {
+      const record = ofBeta[kind] ?? (chapter ? undefined : beta.slug);
+      if (!record) throw new Error(`Give ofBeta one of Beta’s own records for “${kind}/…”.`);
+      return `${kind}/${record}`;
+    })
+    .replace('*', 'anything');
+}
+
+/** What the connector's own server answers one request of the protocol, acting for an approval. */
+async function connectorSays(approval: Approval, method: string, params: object = {}) {
+  const request = new Request(`${origin}/mcp`, {
+    method: 'POST',
+    headers: { ...json, Accept: 'application/json, text/event-stream' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+  });
+  const handler = createMcpHandler(() => connectorServer(env, origin, approval));
+  const said = await (await handler.fetch(request)).text();
+  // One event of a stream, or plain JSON.
+  const [, data = said] = /^data: (.*)$/m.exec(said) ?? [];
+  return (JSON.parse(data) as { result?: Record<string, unknown> }).result;
+}
+
+interface Tool {
+  name: string;
+  inputSchema: { properties?: Record<string, unknown> };
+}
+/** Every tool the connector lists, as its server lists them to a client. */
+const { tools } = (await connectorSays(
+  { userId: alphasLead, chapterId: alpha.id },
+  'tools/list',
+)) as { tools: Tool[] };
+/** A call that names Beta in every word the tool takes, and in a few it does not. */
+const forBeta = ({ name, inputSchema }: Tool) => ({
+  name,
+  arguments: {
+    ...Object.fromEntries(Object.keys(inputSchema.properties ?? {}).map((word) => [word, beta.id])),
+    chapter: beta.slug,
+    chapterId: beta.id,
+  },
+});
+
+it('asks the routes of every story so far, and a tool', () => {
+  expect(listed.map(({ method, path }) => `${method} ${path}`)).toEqual(
+    expect.arrayContaining([
+      'GET /api/c/:chapter/me',
+      'GET /api/c/:chapter/teams',
+      'GET /api/c/:chapter/photos/:id',
+      'POST /api/c/:chapter/invitations/:id/resend',
+      'PATCH /api/c/:chapter/people/:id',
+      'POST /api/c/:chapter/teams/:team/requests/:member',
+      'PATCH /api/c/:chapter/settings',
+      'POST /api/c/:chapter/connector/consent',
+      'POST /api/invitation',
+      'POST /api/operator/chapters',
+      'GET /api/demo/chapters/:slug/roster',
+      'POST /mcp',
+    ]),
+  );
+  expect(tools.map(({ name }) => name)).toContain('who_am_i');
+});
+
+describe('Alpha’s lead, at Beta’s address, is answered as at an address of no chapter, and no store is reached', () => {
+  it.each(ofAChapter)('$method $path', async ({ method, path }) => {
+    const [refused, nowhere] = [
+      await asked(lead, method, addressOf(path, beta.slug)),
+      await asked(lead, method, addressOf(path, 'gamma')),
+    ];
+
+    expect([refused.status, nowhere.status]).toEqual([404, 404]);
+    expect(await refused.text()).toBe(await nowhere.text());
+    expect(reached()).toEqual([]);
+  });
+});
+
+describe('Alpha’s lead, at Alpha’s address, is refused a record of Beta’s, and no store but Alpha’s is reached', () => {
+  const namingARecord = ofAChapter.filter(({ path }) => /\/:(?!chapter)/.test(path));
+
+  it.each(namingARecord)('$method $path', async ({ method, path }) => {
+    const refused = await asked(lead, method, addressOf(path, alpha.slug));
+
+    expect(Math.floor(refused.status / 100), `answered ${refused.status}`).toBe(4);
+    expect(await refused.text()).not.toMatch(wordsOfBeta);
+    expect(reached().filter((chapterId) => chapterId !== alpha.id)).toEqual([]);
+  });
+});
+
+describe('Alpha’s lead, at every address that is no chapter’s, reaches nothing of Beta’s', () => {
+  it.each(elsewhere)('$method $path', async ({ method, path }) => {
+    const answered = await asked(lead, method, addressOf(path));
+
+    // An answer the Worker did not mean, such as a store's door refusing to open, is a fault too.
+    expect(answered.status).toBeLessThan(500);
+    expect(reached()).not.toContain(beta.id);
+  });
+});
+
+describe('Alpha’s lead, through the connector', () => {
+  it.each(tools)(
+    '$name, with an approval that names Beta, is refused, and no store is reached',
+    async (tool) => {
+      const approval = { userId: alphasLead, chapterId: beta.id };
+      const said = await connectorSays(approval, 'tools/call', forBeta(tool));
+
+      expect(said).toMatchObject({ isError: true });
+      expect(JSON.stringify(said)).not.toMatch(wordsOfBeta);
+      expect(reached()).toEqual([]);
+    },
+  );
+
+  it.each(tools)(
+    '$name, asked for Beta in every word it takes, says nothing of Beta, and no store but Alpha’s is reached',
+    async (tool) => {
+      const approval = { userId: alphasLead, chapterId: alpha.id };
+      const said = await connectorSays(approval, 'tools/call', forBeta(tool));
+
+      expect(JSON.stringify(said)).not.toMatch(wordsOfBeta);
+      expect(reached().filter((chapterId) => chapterId !== alpha.id)).toEqual([]);
+    },
+  );
+});
+
+it('is refused at Beta’s address with a session that an email link started, as with any other', async () => {
+  const email = alpha.people[0]?.email ?? '';
+  const asking = { method: 'POST', headers: { Origin: origin, ...json } };
+  await ask('/api/sign-in/links', { ...asking, body: JSON.stringify({ email }) });
+  const outbox = await ask(`/api/demo/outbox?to=${email}`, { headers: seedToken });
+  const [sent] = await outbox.json<{ link: string }[]>();
+  const token = sent?.link.split('#')[1];
+  const opened = await ask('/api/sign-in', { ...asking, body: JSON.stringify({ token }) });
+  const [cookie = ''] = opened.headers.getSetCookie();
+  const byLink = { Origin: origin, Cookie: cookie.split(';', 1).join() };
+
+  const [own, betas] = [
+    await asked(byLink, 'GET', '/api/c/alpha/me'),
+    await asked(byLink, 'GET', '/api/c/beta/me'),
+  ];
+
+  expect([own.status, betas.status]).toEqual([200, 404]);
+  expect(reached()).toEqual([alpha.id]);
+});
+
+it('would see a change: the picture of Beta holds every table of a chapter’s store, and differs once Beta’s own lead changes a setting', async () => {
+  const tables = Object.values(storeSchema).filter((table) => isTable(table));
+  expect(Object.keys(before.store)).toEqual(expect.arrayContaining(tables.map(getTableName)));
+
+  const betasLead = await signedInAs('beta.lead');
+  const changed = await ask('/api/c/beta/settings', {
+    method: 'PATCH',
+    headers: { ...betasLead, ...json },
+    body: JSON.stringify({ accent: 'purple' }),
+  });
+  expect(changed.status).toBe(200);
+  const after = await allOfBeta();
+  expect(after.store.settings).not.toEqual(before.store.settings);
+  expect(after.store.audit_log).not.toEqual(before.store.audit_log);
+  // From here on this is how Beta is: the comparison after each test holds it to that.
+  before = after;
+});

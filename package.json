@@ -25,8 +25,9 @@
     "db:check": "node scripts/check-migrations.mjs",
     "protection": "node scripts/protection.mjs",
     "check:backlog": "node scripts/board.mjs check",
+    "check:isolation": "node scripts/check-isolation.mjs",
     "check:budgets": "node scripts/check-builds.mjs && node scripts/check-bundle.mjs",
-    "check": "pnpm check:backlog && pnpm db:check && pnpm check:budgets",
+    "check": "pnpm check:backlog && pnpm db:check && pnpm check:isolation && pnpm check:budgets",
     "build:preview": "node scripts/build-preview.mjs",
     "deploy:preview": "node scripts/deploy-preview.mjs",
     "evidence:publish": "node scripts/publish-evidence.mjs"

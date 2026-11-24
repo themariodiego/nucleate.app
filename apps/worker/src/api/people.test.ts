@@ -2,7 +2,6 @@ import { peopleSchema, personSchema, sessionSchema, teamsSchema } from '@nucleat
 import { env } from 'cloudflare:workers';
 import { runInDurableObject } from 'cloudflare:test';
 import { beforeEach, expect, it } from 'vitest';
-import { chapterStore } from '../chapter/chapter-store';
 import worker from '../index';
 
 const origin = 'https://nucleate.test';
@@ -323,7 +322,7 @@ it('takes a removed member off every team, ends their requests, and a team they 
   expect((await asta.change(idOf('alpha.member3'), { status: 'removed' })).status).toBe(200);
 
   // The rows themselves: the teams' own reading already leaves a removed member out.
-  const rows = await runInDurableObject(chapterStore(env, 'demo-alpha'), (_, state) => {
+  const rows = await runInDurableObject(env.CHAPTER.getByName('demo-alpha'), (_, state) => {
     const of = (table: string) =>
       state.storage.sql
         .exec(`SELECT count(*) AS n FROM ${table} WHERE member_id = ?`, idOf('alpha.member3'))

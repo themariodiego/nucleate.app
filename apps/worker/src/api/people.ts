@@ -6,7 +6,7 @@ import {
 } from '@nucleate/shared';
 import { and, eq } from 'drizzle-orm';
 import { Hono } from 'hono';
-import { chapterStore } from '../chapter/chapter-store';
+import { chapterStore } from '../chapter/doors';
 import { clock } from '../clock';
 import type { Approval } from '../connector/connector';
 import { endApprovals } from '../connector/consent';
@@ -66,14 +66,14 @@ async function settle(
  */
 export const people = new Hono<InChapter>()
   .get('/people', async (c) => {
-    const found = await chapterStore(c.env, c.var.chapter.id).peopleFor(c.var.userId);
+    const found = await chapterStore(c.env, c.var.chapter).peopleFor(c.var.userId);
     return found ? c.json<People>({ people: found }) : c.notFound();
   })
   .patch('/people/:id', async (c) => {
     const asked = memberChangeSchema.safeParse(await c.req.json().catch(() => undefined));
     if (!asked.success) return c.body(null, 400);
-    const [{ id: chapterId }, id, actor] = [c.var.chapter, c.req.param('id'), c.var.userId];
-    const store = chapterStore(c.env, chapterId);
+    const [chapter, id, actor] = [c.var.chapter, c.req.param('id'), c.var.userId];
+    const store = chapterStore(c.env, chapter);
     const answer = await store.changeMember(actor, id, asked.data, clock.now());
     if (!answer) return c.body(null, 403);
     if ('refused' in answer) {
@@ -83,7 +83,7 @@ export const people = new Hono<InChapter>()
       // Read by the member's id, not through the asker: a lead who paused themselves, or who was
       // made a member a moment ago, still has the directory say what the store says.
       const standing = () => store.standingOf(id);
-      const theirs = { userId: answer.userId, chapterId };
+      const theirs = { userId: answer.userId, chapterId: chapter.id };
       await settle(c.env, new URL(c.req.url).origin, theirs, standing);
     }
     return c.json<Person>(answer.person);
