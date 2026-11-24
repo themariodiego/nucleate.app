@@ -672,6 +672,29 @@ test('The chosen accent has a mark of its own, which a forced-colours theme keep
   }
 });
 
+test('A reader whose own time zone this browser does not know still reads the history, by the device’s clock', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page);
+  await gamma.change({ accent: 'blue' });
+  const [made] = (await gamma.kept()).history;
+  // As a server with a newer list of zones than this browser's would answer who she is.
+  await page.route(`**/api/c/${gamma.slug}/me`, async (route) => {
+    const answered = await route.fetch();
+    const me = (await answered.json()) as { member: object };
+    await route.fulfill({
+      response: answered,
+      json: { ...me, member: { ...me.member, timeZone: 'Mars/Olympus_Mons' } },
+    });
+  });
+  await openSettings(page, gamma.slug);
+  const device = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
+  const at = new Date(made?.at ?? '');
+  await expect(history(page).getByRole('listitem').getByRole('time')).toHaveText(
+    `${dayOf(at, device)}, ${timeOfDay(at, device)}`,
+  );
+});
+
 test('On the smallest phone a lead’s More sheet shows every way whole, Settings and Sign out among them', async ({
   page,
 }) => {
