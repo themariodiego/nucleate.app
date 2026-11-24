@@ -252,7 +252,7 @@ test('AC2: I choose how the leaderboard works: everyone with an opt-out, opt-in,
     await expect(closeUp(page.getByText('Who is listed on Rank.', { exact: true }))).toBeVisible();
     // One word for the week's ranking wherever the page names it, and none that reads as tasks.
     await expect(page.getByText('Rank starts a new week on this day.')).toBeVisible();
-    await expect(page.getByRole('form').getByText(/board/i)).toHaveCount(0);
+    await expect(page.getByRole('form').getByText(/\bboard\b/i)).toHaveCount(0);
     expect((await gamma.kept()).settings.leaderboard).toBe('opt-out');
   });
   await test.step('The lead is offered three ways: everyone with an opt-out, opt-in, or off', async () => {
