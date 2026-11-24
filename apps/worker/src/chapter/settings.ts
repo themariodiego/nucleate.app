@@ -1,0 +1,87 @@
+import {
+  historyShown,
+  settingNames,
+  startingSettings,
+  type Accent,
+  type ChapterSettings,
+  type Settings,
+  type SettingsChange,
+} from '@nucleate/shared';
+import { desc, eq, sql } from 'drizzle-orm';
+import type { Transaction } from './chapter-store';
+import { auditLog, members, settings } from './schema';
+
+const { name, timeZone, weekStart, accent, leaderboard, xpSmall, xpMedium, xpLarge } = settings;
+const asSet = { name, timeZone, weekStart, accent, leaderboard, xpSmall, xpMedium, xpLarge };
+const kept = (tx: Transaction) => tx.select(asSet).from(settings).get();
+
+/**
+ * The chapter's settings: as a lead last set them, or, while no lead has set anything, what every
+ * chapter starts with, under the name the chapter was `startedAs`, which the directory holds.
+ */
+const settingsOf = (tx: Transaction, startedAs: string): Settings =>
+  kept(tx) ?? { ...startingSettings, name: startedAs };
+
+/** The accent the chapter's screens are drawn in. */
+export const accentOf = (tx: Transaction): Accent => kept(tx)?.accent ?? startingSettings.accent;
+
+/** The chapter's name as a lead last set it, and nothing while none has set anything. */
+export const nameKept = (tx: Transaction): string | undefined => kept(tx)?.name;
+
+/**
+ * The settings with their history, newest first: each change under the name its member has now,
+ * which a member keeps when they are paused or removed. At most the `historyShown` newest changes;
+ * `older` says that there are more.
+ */
+export function settingsWithHistory(tx: Transaction, startedAs: string): ChapterSettings {
+  const { id, detail, createdAt } = auditLog;
+  // Changes of one moment in the order they were written, by the store's own count of its rows.
+  const newestFirst = [desc(createdAt), desc(sql`${auditLog}.rowid`)];
+  const rows = tx
+    .select({ id, by: members.name, at: createdAt, detail })
+    .from(auditLog)
+    .innerJoin(members, eq(members.id, auditLog.memberId))
+    .where(eq(auditLog.kind, 'setting'))
+    .orderBy(...newestFirst)
+    .limit(historyShown + 1)
+    .all();
+  const history = rows
+    .slice(0, historyShown)
+    .map(({ at, detail: changed, ...entry }) => ({ ...entry, at: at.toISOString(), ...changed }));
+  return { settings: settingsOf(tx, startedAs), history, older: rows.length > historyShown };
+}
+
+/**
+ * Changes settings, for a member whom the store has found may, and lists each setting that is no
+ * longer what it was in the history, with who and when, in the same transaction. A setting set to
+ * what it is changes nothing and is not listed. Two leads who change settings at the same moment
+ * are served one after the other: each change is made and listed, a later change to the same
+ * setting from what the earlier one made it, so that nothing is replaced unseen.
+ */
+export function changeSettings(
+  tx: Transaction,
+  memberId: string,
+  change: SettingsChange,
+  startedAs: string,
+  now: Date,
+): ChapterSettings {
+  const before = settingsOf(tx, startedAs);
+  const changed = settingNames.flatMap((setting) => {
+    const [from, to] = [before[setting], change[setting]];
+    return to === undefined || to === from ? [] : [{ setting, from, to }];
+  });
+  if (changed.length > 0) {
+    const row = { ...before, ...change, updatedAt: now };
+    tx.insert(settings)
+      .values({ id: 'chapter', ...row })
+      .onConflictDoUpdate({ target: settings.id, set: row })
+      .run();
+    for (const detail of changed) {
+      const entry = { id: crypto.randomUUID(), memberId, kind: 'setting' as const, detail };
+      tx.insert(auditLog)
+        .values({ ...entry, createdAt: now })
+        .run();
+    }
+  }
+  return settingsWithHistory(tx, startedAs);
+}

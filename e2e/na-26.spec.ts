@@ -251,9 +251,9 @@ test('AC2: I choose how the leaderboard works: everyone with an opt-out, opt-in,
 test('AC3: I set the XP for small, medium and large tasks', async ({ page }) => {
   const gamma = await gammaWith(page);
   const xp = page.getByRole('group', { name: 'XP for a finished task' });
-  const [small, medium, large] = ['Small task', 'Medium task', 'Large task'].map((size) =>
-    xp.getByLabel(size),
-  );
+  const small = xp.getByLabel('Small task');
+  const medium = xp.getByLabel('Medium task');
+  const large = xp.getByLabel('Large task');
   const sizes = async (values: [string, string, string]) => {
     await expect(closeUp(small)).toHaveValue(values[0]);
     await expect(closeUp(medium)).toHaveValue(values[1]);

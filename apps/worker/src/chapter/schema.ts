@@ -1,4 +1,11 @@
-import { memberStatuses, roles } from '@nucleate/shared';
+import {
+  accents,
+  leaderboards,
+  memberStatuses,
+  roles,
+  weekDays,
+  type SettingChanged,
+} from '@nucleate/shared';
 import { customType, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
 const id = text().primaryKey();
@@ -130,3 +137,38 @@ export const joinRequests = sqliteTable(
   },
   (row) => [primaryKey({ columns: [row.teamId, row.memberId] })],
 );
+
+/**
+ * The chapter's settings (story 2.8): one row, written with the first change a lead makes. Until
+ * then the chapter has what every chapter starts with (`startingSettings`) and the name it was
+ * started by, which the directory holds. The name is kept here from then on, and the directory is
+ * made to say the same.
+ */
+export const settings = sqliteTable('settings', {
+  id: text({ enum: ['chapter'] }).primaryKey(),
+  name: text().notNull(),
+  timeZone: text().notNull(),
+  weekStart: text({ enum: weekDays }).notNull(),
+  accent: text({ enum: accents }).notNull(),
+  leaderboard: text({ enum: leaderboards }).notNull(),
+  xpSmall: integer().notNull(),
+  xpMedium: integer().notNull(),
+  xpLarge: integer().notNull(),
+  updatedAt: integer({ mode: 'timestamp_ms' }).notNull(),
+});
+
+/**
+ * The chapter's history: who did what, and when, written in the transaction that does it. `kind`
+ * says what sort of thing was done and `detail` what exactly, as that kind needs it. So far there
+ * is one kind, a change of one setting, with the setting and its value before and after. Who did
+ * it is a member's row, which is never deleted, so a name stays under what its owner did.
+ */
+export const auditLog = sqliteTable('audit_log', {
+  id,
+  memberId: text()
+    .notNull()
+    .references(() => members.id),
+  kind: text({ enum: ['setting'] }).notNull(),
+  detail: text({ mode: 'json' }).$type<Pick<SettingChanged, 'setting' | 'from' | 'to'>>().notNull(),
+  createdAt,
+});

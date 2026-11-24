@@ -1,15 +1,18 @@
 import {
   can,
   leavesNoLead,
+  type Accent,
   type Action,
   type memberStatuses,
   type ChapterContents,
+  type ChapterSettings,
   type InviteRefused,
   type MemberChange,
   type OwnProfile,
   type Person,
   type Profile,
   type Role,
+  type SettingsChange,
   type TeamAction,
   type Teams,
   type WhoAmI,
@@ -21,16 +24,19 @@ import { migrate } from 'drizzle-orm/durable-sqlite/migrator';
 import migrations from '../../migrations/chapter/migrations';
 import { changed, isActive, seen, seenColumns } from './members';
 import {
+  auditLog,
   invitations,
   joinRequests,
   members,
   onboardingSteps,
   photos,
   playbooks,
+  settings,
   tasks,
   teamMembers,
   teams,
 } from './schema';
+import { accentOf, changeSettings, nameKept, settingsWithHistory } from './settings';
 import { startingRows } from './starting-content';
 import {
   changeTeams,
@@ -58,8 +64,9 @@ const holdsAnything = (tx: Transaction) =>
   [playbooks, members, invitations].some((table) => tx.select().from(table).get());
 
 function empty(tx: Transaction): void {
-  // A team and what names it first: they point at its members.
-  const everything = [joinRequests, teamMembers, teams, photos, members, invitations];
+  // A team and what names it first, and the history: they point at its members.
+  const people = [auditLog, joinRequests, teamMembers, teams, photos, members, invitations];
+  const everything = [...people, settings];
   for (const table of [...everything, playbooks, onboardingSteps, tasks]) {
     tx.delete(table).run();
   }
@@ -310,6 +317,12 @@ export class ChapterStore extends DurableObject<Env> {
     return { ...found, email: found.email ?? '', photo: photo.get()?.id ?? null };
   }
 
+  /** A member's own profile here (`profileOf`), with the accent their chapter's screens are drawn in. */
+  meOf(userId: string): { member: OwnProfile; accent: Accent } | undefined {
+    const member = this.profileOf(userId);
+    return member && { member, accent: this.#db.transaction(accentOf) };
+  }
+
   /** Keeps what a member says of themselves here, whole, and answers it as it is kept now. */
   saveProfile(userId: string, profile: Profile, now: Date): OwnProfile | undefined {
     this.#db
@@ -446,6 +459,44 @@ export class ChapterStore extends DurableObject<Env> {
       const actor = this.#actor(tx, userId);
       return actor && changeTeams(tx, actor, change, now);
     });
+  }
+
+  /**
+   * The chapter's settings with their history (`settings.ts`), for a member who may change them,
+   * by the one permissions function, and nothing for anybody else. `startedAs` is the chapter's
+   * name as the directory has it: its name until a lead has set one here.
+   */
+  settingsFor(userId: string, startedAs: string): ChapterSettings | undefined {
+    return this.#db.transaction((tx) =>
+      this.#may(tx, userId, 'change-settings') ? settingsWithHistory(tx, startedAs) : undefined,
+    );
+  }
+
+  /**
+   * Changes settings and lists each change in the history, in one transaction, for a member who
+   * may (`settings.ts`): nothing for anybody else. Answers the settings and their history as they
+   * are then.
+   */
+  changeSettings(
+    userId: string,
+    change: SettingsChange,
+    startedAs: string,
+    now: Date,
+  ): ChapterSettings | undefined {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor || !can(actor, 'change-settings')) return undefined;
+      return changeSettings(tx, actor.id, change, startedAs, now);
+    });
+  }
+
+  /**
+   * The chapter's name as a lead last set it, whoever asks: for the route that has just had a
+   * change allowed by `changeSettings`, to make the directory say the same. Never for anything a
+   * person is shown.
+   */
+  nameKept(): string | undefined {
+    return this.#db.transaction(nameKept);
   }
 
   /**

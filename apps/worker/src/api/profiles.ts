@@ -24,9 +24,9 @@ const isJpeg = (bytes: ArrayBuffer) =>
 export const profiles = new Hono<InChapter>()
   .get('/me', async (c) => {
     const { id, slug, name } = c.var.chapter;
-    const member = await chapterStore(c.env, id).profileOf(c.var.userId);
-    if (!member) return c.notFound();
-    return c.json<Me>({ chapter: { slug, name }, member });
+    const me = await chapterStore(c.env, id).meOf(c.var.userId);
+    if (!me) return c.notFound();
+    return c.json<Me>({ chapter: { slug, name, accent: me.accent }, member: me.member });
   })
   .put('/me', async (c) => {
     const asked = profileSchema.safeParse(await c.req.json().catch(() => undefined));
