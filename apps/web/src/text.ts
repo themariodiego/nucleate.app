@@ -133,7 +133,7 @@ export const text = {
     },
     rank: {
       name: 'Rank',
-      toCome: 'The week’s board will be here, with the XP from finished work.',
+      toCome: 'The week’s ranking will be here, with the XP from finished work.',
       firstStep: ['Add a photo', 'Change your photo'],
     },
     events: {

@@ -50,7 +50,7 @@ Complementary colours, made for graphs and tables. We also use the light ones as
 | Yellow | `#FFEFC2` | `#EC8200` |
 | Red | `#FFE4E2` | `#B20237` |
 
-**Numbers.** The brand sets large key figures in the typeface Automa, in green, purple, red, yellow or blue on light or black backgrounds. If the organisation supplies Automa, use it for the big figures (XP, hours, place on the board). Otherwise use Roobert at a large size.
+**Numbers.** The brand sets large key figures in the typeface Automa, in green, purple, red, yellow or blue on light or black backgrounds. If the organisation supplies Automa, use it for the big figures (XP, hours, place on Rank). Otherwise use Roobert at a large size.
 
 **Icons.** The brand draws icons on a 5 by 5 grid from the same idea as the symbol. Until that set is supplied, use one line-icon set (Lucide) at 1.5 pixel stroke, black or the secondary text colour. Never mix icon sets.
 

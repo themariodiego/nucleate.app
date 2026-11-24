@@ -28,7 +28,7 @@ const emptyStates: Record<(typeof places)[number], [string, string, string]> = {
     'Time zone',
   ],
   Rank: [
-    'The week’s board will be here, with the XP from finished work.',
+    'The week’s ranking will be here, with the XP from finished work.',
     'Add a photo',
     'Add a photo',
   ],
