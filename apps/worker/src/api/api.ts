@@ -10,6 +10,7 @@ import { chaptersOf, type OwnChapter } from '../directory/memberships';
 import { invitations } from './invitations';
 import { people } from './people';
 import { profiles } from './profiles';
+import { settings } from './settings';
 import { teams } from './teams';
 
 /** What a route under `/api/c/:chapter` is handed: who is signed in, and the chapter, confirmed as theirs. */
@@ -43,6 +44,7 @@ const chapter = new Hono<InChapter>()
   .route('/', people)
   .route('/connector', consent)
   .route('/invitations', invitations)
+  .route('/settings', settings)
   .route('/teams', teams);
 
 /** What a browser asks the app. Mounted at `/api`. */

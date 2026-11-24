@@ -175,6 +175,7 @@ export const text = {
       invite: 'invite people',
       'manage-members': 'change roles, pause memberships and remove people',
       'manage-teams': 'create teams and choose who is on them',
+      'change-settings': 'change the chapter’s settings',
     },
   },
   // A chapter's teams, which everybody sees and a lead starts and fills. A team's coordinator is a
@@ -239,6 +240,101 @@ export const text = {
     answered: 'Answered already.',
     // Who was named left the team or the chapter a moment ago: the team is shown as it is now.
     changedMeanwhile: 'The team changed. See it now.',
+  },
+  // A chapter's settings, for its leads, and the history of their changes.
+  settings: {
+    title: 'Settings',
+    whatFor: (chapter: string) => `How ${chapter} works. Each change is listed in the history.`,
+    name: 'Chapter name',
+    // Two lines at most on the narrowest phone, like the sentence that takes its place.
+    nameHint: (most: number) => `Up to ${most} letters. The chapter’s address stays as it is.`,
+    noName: 'Enter the chapter’s name.',
+    timeZone: 'Time zone',
+    timeZoneHint: 'The chapter’s week starts and ends by its clock.',
+    // Until a lead has saved a time zone, the menu holds the lead's own. As long as the hint above,
+    // so that the two take the same lines.
+    timeZoneNotSaved: 'Not saved yet: this is your device’s time zone.',
+    weekStart: 'Week starts on',
+    // "Rank" is the one word for the week's ranking. Not "board", which is where the tasks are.
+    weekStartHint: 'Rank starts a new week on this day.',
+    days: {
+      monday: 'Monday',
+      tuesday: 'Tuesday',
+      wednesday: 'Wednesday',
+      thursday: 'Thursday',
+      friday: 'Friday',
+      saturday: 'Saturday',
+      sunday: 'Sunday',
+    },
+    accent: 'Accent',
+    // What it does today, and no more: it is a colour of details.
+    accentHint: 'From the Nucleate palette. It colours small details, such as people’s initials.',
+    accents: { green: 'Green', blue: 'Blue', purple: 'Purple', yellow: 'Yellow' },
+    leaderboard: 'Leaderboard',
+    leaderboardHint: 'Who is listed on Rank.',
+    leaderboards: {
+      'opt-out': 'Everyone, with an opt-out',
+      'opt-in': 'Only members who opt in',
+      off: 'Off',
+    },
+    xp: 'XP for a finished task',
+    // What may be entered, said before any mistake.
+    xpHint: (least: number, most: number) =>
+      `What an approved task earns, by its size. A whole number from ${least} to ${most}; a larger task earns at least as much as a smaller one.`,
+    sizes: { xpSmall: 'Small task', xpMedium: 'Medium task', xpLarge: 'Large task' },
+    notXp: (least: number, most: number) => `Enter a whole number from ${least} to ${most}.`,
+    // Under the size that earns too little: the larger of two that are out of order.
+    xpOrder: {
+      xpMedium: 'A medium task earns at least as much as a small one.',
+      xpLarge: 'A large task earns at least as much as a medium one.',
+    },
+    save: 'Save changes',
+    // Above the button, and said to a screen reader as it changes: what the form holds that is not
+    // saved, so that a chosen accent or a typed name is never taken for the chapter's own.
+    notSavedYet: (what: string) => `Not saved yet: ${what}.`,
+    allSaved: 'No changes to save.',
+    notLoaded: 'The settings could not be loaded.',
+    // Toasts: one line, about thirty letters on the narrowest phone.
+    saved: 'Settings saved.',
+    // Said only once the server has been asked: this browser's copy may be behind.
+    nothingChanged: 'Nothing has changed.',
+    // Nor could the server be asked whether anything has.
+    notChecked: 'No answer. Try again.',
+    notSaved: 'Not saved. Try again.',
+    // The server holds the order of the three sizes against what the chapter has now, which this
+    // page did not know: the settings are asked for anew.
+    xpRefused: 'Not saved. Check the XP.',
+    // No answer came: the server may have saved it. The history, asked for anew, says whether.
+    noAnswer: 'No answer. Check the history.',
+    history: 'History',
+    noHistory:
+      'No setting has been changed yet. Each change will be listed here, with who made it and when.',
+    // "Greta Example changed the accent from “Green” to “Purple”."
+    changed: (who: string, what: string, from: string, to: string) =>
+      `${who} changed ${what} from ${from} to ${to}.`,
+    // The first time zone a lead saves, where it is the one the chapter started on.
+    set: (who: string, what: string, to: string) => `${who} set ${what} to ${to}.`,
+    // A value that is words, not a number, as it stands in that sentence.
+    quoted: (value: string) => `“${value}”`,
+    // Whoever changed something through the server before saying their name.
+    someone: 'A lead',
+    what: {
+      name: 'the chapter’s name',
+      timeZone: 'the time zone',
+      weekStart: 'the week’s first day',
+      accent: 'the accent',
+      leaderboard: 'the leaderboard',
+      xpSmall: 'the XP for a small task',
+      xpMedium: 'the XP for a medium task',
+      xpLarge: 'the XP for a large task',
+    },
+    // "Tue 24 Nov, 14:05", in the reader's own time zone.
+    when: (day: string, time: string) => `${day}, ${time}`,
+    // The newest twenty are shown; this shows twenty more, of the hundred the server answers.
+    showOlder: 'Show older changes',
+    // Under the hundredth: there are more, and this page has no way to them yet.
+    older: (shown: number) =>
+      `These are the ${shown} newest changes. Older ones are kept, and cannot be read here yet.`,
   },
   // A member's profile in one chapter: the step before Home on their first sign-in there, and
   // their profile page afterwards. The two share a form.

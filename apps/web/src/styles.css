@@ -18,9 +18,13 @@
   --color-ink: #000000;
   --color-ink-hover: #2a2d33;
   --color-ink-soft: #5b616e;
-  --color-accent: #13d6b0;
-  --color-accent-tint: #a6fbe3;
-  --color-accent-ink: #045456;
+  --color-green: #13d6b0;
+  --color-green-tint: #a6fbe3;
+  --color-green-ink: #045456;
+  /* The accent is the brand green, until a chapter chooses another colour of the palette (below). */
+  --color-accent: var(--color-green);
+  --color-accent-tint: var(--color-green-tint);
+  --color-accent-ink: var(--color-green-ink);
   --color-blue: #38c7e8;
   --color-blue-tint: #aff2fb;
   --color-blue-ink: #043e66;
@@ -227,6 +231,29 @@
       --radius-card: 24px;
       --spacing-card: 20px;
     }
+  }
+
+  /*
+   * A chapter's accent (story 2.8). Every screen of a chapter stands inside an element that names
+   * the accent its leads chose (apps/web/src/shell/chapter-shell.tsx), and the three accent tokens
+   * are that colour's there: the colour, its light partner and its dark one. The brand green needs
+   * no rule: it is what the tokens are. The dark yellow is no colour for text (docs/DESIGN.md,
+   * section 8), so yellow's text is black. Red is no accent: it is the colour of an error.
+   */
+  [data-accent='blue'] {
+    --color-accent: var(--color-blue);
+    --color-accent-tint: var(--color-blue-tint);
+    --color-accent-ink: var(--color-blue-ink);
+  }
+  [data-accent='purple'] {
+    --color-accent: var(--color-purple);
+    --color-accent-tint: var(--color-purple-tint);
+    --color-accent-ink: var(--color-purple-ink);
+  }
+  [data-accent='yellow'] {
+    --color-accent: var(--color-yellow);
+    --color-accent-tint: var(--color-yellow-tint);
+    --color-accent-ink: var(--color-ink);
   }
 
   :focus-visible {

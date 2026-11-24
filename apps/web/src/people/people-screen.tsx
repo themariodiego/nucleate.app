@@ -9,7 +9,7 @@ import {
 import { Link } from '@tanstack/react-router';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { photoAt } from '../api';
-import { Bar } from '../home-screen';
+import { Bar, NotLoaded } from '../home-screen';
 import { KeepMe, useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
 import { Avatar } from '../ui/avatar';
@@ -265,18 +265,7 @@ export function PeopleScreen() {
         {found?.length === 0 && <EmptyState>{words.noMatch(typed.trim())}</EmptyState>}
         {!people && loaded.state === 'loading' && waiting}
         {!people && loaded.state === 'refused' && (
-          <div className="grid grid-cols-1 justify-items-start gap-16">
-            <p className="text-body-sm text-ink-soft">{words.notLoaded}</p>
-            <Button
-              variant="secondary"
-              onClick={() => {
-                giveKeyboardTo(null);
-                loaded.retry();
-              }}
-            >
-              {text.load.retry}
-            </Button>
-          </div>
+          <NotLoaded says={words.notLoaded} retry={loaded.retry} />
         )}
       </Card>
       {about && (

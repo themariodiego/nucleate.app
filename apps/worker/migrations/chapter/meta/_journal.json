@@ -36,6 +36,13 @@
       "when": 1795450006895,
       "tag": "0004_member_status",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1795522044376,
+      "tag": "0005_settings",
+      "breakpoints": true
     }
   ]
 }

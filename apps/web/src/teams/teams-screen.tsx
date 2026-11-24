@@ -10,14 +10,13 @@ import {
 import { Link } from '@tanstack/react-router';
 import { useRef, useState, type SubmitEvent } from 'react';
 import { api, wasAnswered } from '../api';
-import { Bar } from '../home-screen';
+import { Bar, NotLoaded } from '../home-screen';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { EmptyState } from '../ui/empty-state';
 import { Field } from '../ui/field';
-import { giveKeyboardTo } from '../ui/keyboard';
 import { useToast } from '../ui/toast';
 import { useTeams } from './use-teams';
 
@@ -140,27 +139,6 @@ function TeamRow({ team, people }: { team: Team; people: Teams['people'] }) {
   );
 }
 
-/**
- * What a card of teams says when they could not be loaded, under the screen's own title: one line,
- * and Try again, which leaves with the line and hands the keyboard to the screen's main content.
- */
-function NotLoaded({ retry }: { retry: () => void }) {
-  return (
-    <div className="grid grid-cols-1 justify-items-start gap-16">
-      <p className="text-body-sm text-ink-soft">{words.notLoaded}</p>
-      <Button
-        variant="secondary"
-        onClick={() => {
-          giveKeyboardTo(null);
-          retry();
-        }}
-      >
-        {text.load.retry}
-      </Button>
-    </div>
-  );
-}
-
 /** Two teams in grey while the list is on its way: a name, a line and who is in it, each. */
 const listWaiting = (
   <div aria-hidden className="grid grid-cols-1 gap-32">
@@ -211,7 +189,9 @@ export function TeamsScreen() {
             ))}
           </ul>
         )}
-        {!teams && loaded.state === 'refused' && <NotLoaded retry={loaded.retry} />}
+        {!teams && loaded.state === 'refused' && (
+          <NotLoaded says={words.notLoaded} retry={loaded.retry} />
+        )}
         {!teams && loaded.state === 'loading' && listWaiting}
       </Card>
     </>

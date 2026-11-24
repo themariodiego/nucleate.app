@@ -35,6 +35,24 @@ it('refuses every first word of an address the app keeps for itself, and says th
 it('says which of the three cannot be used: the first that is wrong', () => {
   expect(refusal({ ...gamma, name: ' ' })).toBe('name');
   expect(refusal({ ...gamma, name: 'x'.repeat(61) })).toBe('name');
+  // A name is one line of plain text: it stands in sentences, the one a member's connector is told
+  // among them. A line break, a tab or any other control character inside it is refused.
+  for (const inside of [
+    '\n',
+    '\r\n',
+    '\t',
+    '\u0000',
+    '\u0007',
+    '\u001b',
+    '\u0085',
+    '\u2028',
+    '\u2029',
+  ]) {
+    expect(refusal({ ...gamma, name: `Gam${inside}ma` }), JSON.stringify(inside)).toBe('name');
+  }
+  expect(newChapterSchema.parse({ ...gamma, name: '\tGamma København 2\n' }).name).toBe(
+    'Gamma København 2',
+  );
   expect(refusal({ ...gamma, lead: 'gamma.lead' })).toBe('lead');
   expect(refusal({ ...gamma, lead: `${'x'.repeat(250)}@nucleate.test` })).toBe('lead');
   expect(refusal({ name: 7, slug: 'api', lead: '' })).toBe('name');

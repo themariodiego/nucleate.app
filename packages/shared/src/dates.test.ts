@@ -1,5 +1,12 @@
 import { expect, it } from 'vitest';
-import { timeOfDay } from './dates';
+import {
+  dayOf,
+  deviceTimeZone,
+  isTimeZone,
+  timeOfDay,
+  timeZoneNamed,
+  timeZoneOrDevice,
+} from './dates';
 
 it('says a time of day by the clock of the zone it is asked for, in two digits each', () => {
   const moment = new Date('2026-11-23T08:05:00Z');
@@ -8,4 +15,31 @@ it('says a time of day by the clock of the zone it is asked for, in two digits e
   expect(timeOfDay(moment, 'America/New_York')).toBe('03:05');
   // Midnight is 00, not 24.
   expect(timeOfDay(new Date('2026-11-23T23:00:00Z'), 'Europe/Copenhagen')).toBe('00:00');
+});
+
+it('says a day as a person reads it, by the calendar of the zone, with its year only when that is another', () => {
+  const now = new Date('2026-11-24T12:00:00Z');
+
+  expect(dayOf(new Date('2026-11-19T13:05:00Z'), 'Europe/Copenhagen', now)).toBe('Thu 19 Nov');
+  // Late on the 19th in Copenhagen is the 20th in Tokyo.
+  expect(dayOf(new Date('2026-11-19T22:30:00Z'), 'Asia/Tokyo', now)).toBe('Fri 20 Nov');
+  expect(dayOf(new Date('2025-03-02T10:00:00Z'), 'Europe/Copenhagen', now)).toBe('Sun 2 Mar 2025');
+});
+
+it('knows a time zone by a name the platform has for it, and never by an offset from UTC', () => {
+  expect(timeZoneNamed('europe/copenhagen')).toBe('Europe/Copenhagen');
+  expect(isTimeZone('UTC')).toBe(true);
+  // The platform itself takes an offset for a zone ("+01:00"): it has no place and no summer time.
+  for (const offset of ['+01:00', '-2359', '+23']) expect(isTimeZone(offset), offset).toBe(false);
+  expect(isTimeZone('Mars/Olympus_Mons')).toBe(false);
+});
+
+it('tells a reader’s dates in their own time zone, and in their device’s when this platform does not know theirs', () => {
+  expect(timeZoneOrDevice('Asia/Tokyo')).toBe('Asia/Tokyo');
+  expect(timeZoneOrDevice(null)).toBe(deviceTimeZone());
+  // A zone the server keeps and this browser has never heard of would stop the date helper.
+  const unknown = 'Mars/Olympus_Mons';
+  expect(() => dayOf(new Date(), unknown)).toThrow(RangeError);
+  expect(timeZoneOrDevice(unknown)).toBe(deviceTimeZone());
+  expect(dayOf(new Date('2026-11-19T12:00:00Z'), timeZoneOrDevice(unknown))).toMatch(/Nov/);
 });

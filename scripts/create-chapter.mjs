@@ -9,7 +9,7 @@ import { readSettings } from './lib/local-settings.mjs';
 // extensions, and that file takes zod from `./zod`. A refusal this list lacks is said as a status.
 /** Why the app starts no chapter, for each refusal its route gives. @type {Record<string, (slug: string) => string>} */
 const refusals = {
-  name: () => 'A chapter’s name is 1 to 60 characters.',
+  name: () => 'A chapter’s name is 1 to 60 characters, on one line.',
   slug: () =>
     'A short name is 2 to 32 small letters, digits and hyphens. It starts with a letter, ' +
     'and no hyphen stands at its end or next to another.',

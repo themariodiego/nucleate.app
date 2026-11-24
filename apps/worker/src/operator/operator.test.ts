@@ -139,6 +139,7 @@ it('says why it starts no chapter, and leaves nothing half-made', async () => {
     [{ ...delta, slug: 'api' }, 400, 'reserved'],
     [{ ...delta, slug: 'Delta!' }, 400, 'slug'],
     [{ ...delta, name: ' ' }, 400, 'name'],
+    [{ ...delta, name: 'Del\nta' }, 400, 'name'],
     [{ ...delta, lead: 'nobody' }, 400, 'lead'],
     // The demo data's names stay the demo data's, loaded or not: a reset must be able to write them.
     [{ ...delta, slug: 'alpha' }, 400, 'demo'],

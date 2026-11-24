@@ -7,6 +7,7 @@ import {
   Ellipsis,
   House,
   MailPlus,
+  Settings,
   SquareKanban,
   Sprout,
   Timer,
@@ -148,6 +149,7 @@ const behindMore = ({ route }: Where) =>
   route === '/$chapter/teams/$team' ||
   route === '/$chapter/profile' ||
   route === '/$chapter/invitations' ||
+  route === '/$chapter/settings' ||
   route === '/$chapter/people/$id';
 
 // The rail lies in a layer above the page beside it, which scrolls while the rail stands still.
@@ -217,8 +219,13 @@ export function Bar({ me }: { me: Me | undefined }) {
   );
 }
 
+// A way in the sheet. In a window under 664 pixels high the sheet is tighter, as the rail is: a
+// row is 44 pixels high and not 52, with less room between the rows and around them, so that
+// everything a lead is offered on a phone of 320 by 568, down to Sign out, stands whole in the
+// window with nothing left to scroll to. Every target keeps 44 pixels.
 const row =
-  'flex min-h-control items-center gap-12 rounded-field px-12 text-body ease-brand hover:bg-line motion-safe:transition motion-safe:duration-fast aria-[current]:bg-line';
+  'flex min-h-control short:min-h-control-dense items-center gap-12 rounded-field px-12 text-body ease-brand hover:bg-line motion-safe:transition motion-safe:duration-fast aria-[current]:bg-line';
+const rows = 'grid grid-cols-1 gap-4 short:gap-0';
 
 /** A way somewhere from the sheet. It takes the sheet's place in the history, so Back skips it. */
 function Row({ icon: Glyph, children, ...to }: { icon: LucideIcon; children: string } & Go) {
@@ -232,7 +239,7 @@ function Row({ icon: Glyph, children, ...to }: { icon: LucideIcon; children: str
 type Go =
   | { to: '/$chapter/$place'; params: { chapter: string; place: Place } }
   | {
-      to: '/$chapter/people' | '/$chapter/teams' | '/$chapter/profile' | '/$chapter/invitations';
+      to: `/$chapter/${'people' | 'teams' | 'profile' | 'invitations' | 'settings'}`;
       params: { chapter: string };
     };
 
@@ -246,7 +253,7 @@ export function MoreSheet({ me: { member, chapter } }: { me: Me }) {
   const params = { chapter: chapter.slug };
   return (
     <Sheet label={text.shell.more} open={open} onClose={hide}>
-      <div className="grid grid-cols-1 gap-16">
+      <div className="grid grid-cols-1 gap-16 short:gap-8">
         <div className="flex items-start gap-12">
           <Avatar name={member.name} src={photoAt(chapter.slug, member.photo)} alt="" />
           <div className="grid min-w-0 flex-1 grid-cols-1 gap-4 self-center">
@@ -264,7 +271,7 @@ export function MoreSheet({ me: { member, chapter } }: { me: Me }) {
             <X aria-hidden className="size-24" strokeWidth={1.5} />
           </button>
         </div>
-        <ul className="grid grid-cols-1 gap-4">
+        <ul className={rows}>
           {places.slice(4).map((place) => (
             <li key={place} className="grid sm:hidden">
               <Row icon={icons[place]} to="/$chapter/$place" params={{ ...params, place }}>
@@ -283,7 +290,7 @@ export function MoreSheet({ me: { member, chapter } }: { me: Me }) {
             </Row>
           </li>
         </ul>
-        <ul className="grid grid-cols-1 gap-4 border-t border-line pt-16">
+        <ul className={`${rows} border-t border-line pt-16 short:pt-8`}>
           <li className="grid">
             <Row icon={UserRound} to="/$chapter/profile" params={params}>
               {text.profile.title}
@@ -294,6 +301,13 @@ export function MoreSheet({ me: { member, chapter } }: { me: Me }) {
             <li className="grid">
               <Row icon={MailPlus} to="/$chapter/invitations" params={params}>
                 {text.invitations.title}
+              </Row>
+            </li>
+          )}
+          {can(member, 'change-settings') && (
+            <li className="grid">
+              <Row icon={Settings} to="/$chapter/settings" params={params}>
+                {text.settings.title}
               </Row>
             </li>
           )}

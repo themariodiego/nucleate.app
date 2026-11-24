@@ -105,11 +105,18 @@ async function expectRingOn(control: Locator) {
   }).toPass({ timeout: 5000 });
 }
 
-/** Every control of the screen that can be used now, in the order of the page. A toast is not part of the screen. */
+/**
+ * Every control of the screen that can be used now, in the order of the page: each one stop for
+ * Tab. Of a group of radio buttons that is the chosen one: the arrow keys move among the rest,
+ * which story 2.8's spec walks (the page had no radio button before it). A toast is not part of
+ * the screen.
+ */
 const controls = (page: Page) =>
   page
     .locator('main')
-    .locator('button:not([disabled]), input:not([disabled]), select:not([disabled]), a[href]');
+    .locator(
+      'button:not([disabled]), input:not([disabled]):not([type="radio"]:not(:checked)), select:not([disabled]), a[href]',
+    );
 
 /** The toast on screen, if there is one. */
 const liveToast = (page: Page) => page.getByRole('status');

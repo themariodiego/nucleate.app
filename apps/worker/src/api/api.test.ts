@@ -40,6 +40,7 @@ it('answers 401 without a session, and reaches no chapter’s store', async () =
     '/api/c/alpha/me',
     '/api/c/gamma/me',
     '/api/c/alpha/contents',
+    '/api/c/alpha/settings',
   ]) {
     expect((await ask(path)).status, path).toBe(401);
   }
@@ -90,7 +91,12 @@ it('answers every route of a chapter, as the Worker lists them, with 404 at anot
     }))
     .map(({ method, path }) => ({ method, path: path.replace('/c/beta-chapter/', '/c/beta/') }));
   expect(ofAChapter.map(({ method, path }) => `${method} ${path}`)).toEqual(
-    expect.arrayContaining(['GET /api/c/beta/me', 'GET /api/c/beta/teams']),
+    expect.arrayContaining([
+      'GET /api/c/beta/me',
+      'GET /api/c/beta/teams',
+      'GET /api/c/beta/settings',
+      'PATCH /api/c/beta/settings',
+    ]),
   );
 
   for (const { method, path } of ofAChapter) {
