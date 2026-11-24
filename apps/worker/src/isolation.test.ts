@@ -1,8 +1,10 @@
 // The isolation suite (story 2.9; docs/TEST_STRATEGY.md, section 1): every route the Worker lists
 // and every tool the connector lists, asked as Alpha's lead for Beta's records, and refused every
-// time. It names no route and no tool: both lists are the Worker's own, so a route or a tool that a
+// time. Which routes and tools there are is the Worker's own to say, never this file's: one that a
 // later story adds is asked here from the day it exists. What a story does add is one of Beta's
-// records for each new kind of thing an address names (`ofBeta`). `pnpm check:isolation` runs it.
+// records for each new kind of thing an address names (`ofBeta`), and a body for a route that
+// changes a record and takes none that says nothing (`taken`): the suite fails, and says which,
+// until it has them. `pnpm check:isolation` runs it.
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import {
   createExecutionContext,
@@ -64,9 +66,13 @@ async function signedInAs(person: string) {
   return { Origin: origin, Cookie: cookie.split(';', 1).join() };
 }
 
-/** Asks as a signed-in person's page does: with a body that says nothing, where a request has one. */
-const asked = (as: Record<string, string>, method: string, path: string) =>
-  ask(path, { method, headers: { ...as, ...json }, body: method === 'GET' ? null : '{}' });
+/** Asks as a signed-in person's page does: with a body that says nothing, unless one is given, where a request has one. */
+const asked = (as: Record<string, string>, method: string, path: string, body: unknown = {}) =>
+  ask(path, {
+    method,
+    headers: { ...as, ...json },
+    body: method === 'GET' ? null : JSON.stringify(body),
+  });
 
 /**
  * One of Beta's own records for each kind of thing an address of a chapter names, by the word
@@ -78,6 +84,18 @@ const ofBeta: Record<string, string> = {
   members: 'member-demo-beta.member1',
   requests: 'member-demo-beta.member1',
   teams: beta.teams[1]?.id ?? '',
+};
+
+/**
+ * A body that each route which changes a record takes, by the route as the Worker lists it, so
+ * that what is refused is the record and not the words. A changing route that is not here is asked
+ * with a body that says nothing; one that then answers 400 fails its test, which says to add it.
+ */
+const taken: Record<string, () => unknown> = {
+  'PATCH /api/c/:chapter/people/:id': () => ({ role: 'member' }),
+  'POST /api/c/:chapter/teams/:team/members': () => ({ members: [ofBeta.members] }),
+  'PUT /api/c/:chapter/teams/:team/coordinator': () => ({ member: ofBeta.members }),
+  'POST /api/c/:chapter/teams/:team/requests/:member': () => ({ accept: true }),
 };
 
 /** Every table of Beta's store with its rows, and Beta's rows of the directory: all that is Beta's. */
@@ -183,7 +201,7 @@ const elsewhere = listed.filter((route) => !ofAChapter.includes(route));
  * every name's place takes `named`, Beta's short name or its id. A name's place is read in every
  * shape the router knows: plain, optional (`:id?`) and with a pattern (`:id{[0-9]+}`).
  */
-function addressOf(path: string, chapter?: string, named = beta.slug) {
+function addressOf(path: string, chapter?: string, named = beta.slug, records = ofBeta) {
   const parts = path.split('/');
   const filled = parts.map((part, at) => {
     if (part === '*') return 'anything';
@@ -193,7 +211,7 @@ function addressOf(path: string, chapter?: string, named = beta.slug) {
     if (name === 'chapter') return chapter;
     const before = parts[at - 1] ?? '';
     const kind = before.startsWith(':') ? `${name}s` : before;
-    const record = ofBeta[kind];
+    const record = records[kind];
     if (!record) throw new Error(`Give ofBeta one of Beta’s own records for “${kind}”.`);
     return record;
   });
@@ -286,14 +304,31 @@ describe('Alpha’s lead, at Beta’s address, is answered as at an address of n
   });
 });
 
-describe('Alpha’s lead, at Alpha’s address, is refused a record of Beta’s, and no store but Alpha’s is reached', () => {
+describe('Alpha’s lead, at Alpha’s address, is refused a record of Beta’s as one that is nowhere, and no store but Alpha’s is reached', () => {
   const namingARecord = ofAChapter.filter(([, { path }]) => /\/:(?!chapter)/.test(path));
+  /** A record of each kind that no chapter has, in the form of Beta's own. */
+  const ofNobody = () =>
+    Object.fromEntries(
+      Object.entries(ofBeta).map(([kind, record]) => [
+        kind,
+        record.includes(beta.slug) ? record.replace(beta.slug, 'gamma') : crypto.randomUUID(),
+      ]),
+    );
 
-  it.each(namingARecord)('%s', async (_, { method, path }) => {
-    const refused = await asked(lead, method, addressOf(path, alpha.slug));
+  it.each(namingARecord)('%s', async (route, { method, path }) => {
+    const body = taken[route]?.();
+    const refused = await asked(lead, method, addressOf(path, alpha.slug), body);
+    const nowhere = addressOf(path, alpha.slug, undefined, ofNobody());
+    const nothing = await asked(lead, method, nowhere, body);
 
+    // 400 is how a route refuses words it cannot use, before it has looked for any record.
+    expect(refused.status, 'The words were refused, not the record: give `taken` a body').not.toBe(
+      400,
+    );
     expect(Math.floor(refused.status / 100), `answered ${refused.status}`).toBe(4);
-    expect(await refused.text()).not.toMatch(wordsOfBeta());
+    const said = await refused.text();
+    expect([refused.status, said]).toEqual([nothing.status, await nothing.text()]);
+    expect(said).not.toMatch(wordsOfBeta());
     expect(reached().filter((chapterId) => chapterId !== alpha.id)).toEqual([]);
   });
 });
