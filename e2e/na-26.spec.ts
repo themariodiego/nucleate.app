@@ -585,6 +585,17 @@ test.describe('On a device set to Copenhagen’s clock', () => {
     const gamma = await gammaWith(page);
     const zone = page.getByLabel('Time zone');
     await openSettings(page, gamma.slug);
+    const devices = page.getByText('Not saved yet: this is your device’s time zone.');
+    await expect(devices).toBeVisible();
+    await zone.selectOption('UTC');
+    // What she chose is not her device's: the line under the menu no longer says it is, and the
+    // line above Save still says that the time zone is not saved.
+    await expect(devices).toHaveCount(0);
+    await expect(page.getByRole('form').getByRole('status')).toHaveText(
+      'Not saved yet: the time zone.',
+    );
+    await zone.selectOption('Europe/Copenhagen');
+    await expect(devices).toBeVisible();
     await zone.selectOption('UTC');
     await saved(page);
     await expect(history(page).getByRole('listitem')).toHaveText([

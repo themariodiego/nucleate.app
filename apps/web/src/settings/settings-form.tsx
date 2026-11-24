@@ -89,6 +89,8 @@ export function SettingsForm({
       setWrong((before) => ({ ...before, [setting]: undefined }));
     },
   });
+  // The menu holds this device's zone, which no lead has saved: until the lead chooses another.
+  const offersDevice = fresh.timeZone !== undefined && control('timeZone').value === device;
   const unsaved = unsavedIn(typed, kept, fresh);
   const zones = useMemo((): Record<string, string> => {
     // This device's zone and UTC first: among four hundred places, the two a lead most likely
@@ -150,7 +152,7 @@ export function SettingsForm({
       />
       <Choice
         label={words.timeZone}
-        hint={fresh.timeZone ? words.timeZoneNotSaved : words.timeZoneHint}
+        hint={offersDevice ? words.timeZoneNotSaved : words.timeZoneHint}
         steady
         options={zones}
         {...control('timeZone')}
