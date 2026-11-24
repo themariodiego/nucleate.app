@@ -41,3 +41,29 @@ The removed route walk in `api.test.ts` is asserted by the suite, more strictly.
 ### Decided by the orchestrator for the fix round
 
 All four must-fix and every should-fix are taken: this story is the wall itself, and each is small. Of the nits: the `.catch`, the escaping and the parameter shapes are taken; headers and the second door in the local runtime are left to the builder's judgement.
+
+## Second pass, after the first return (24 November 2026)
+
+Range `94567c5..f1e212b`, code head `9e3a9c5`. The same code reviewer read from git; the orchestrator ran the five checks alone on `f1e212b`, all green (868 tests, 202 browser tests, isolation 115 of 115).
+
+**Verdict: returned, for sentences alone.** All four must-fix of the first pass are fixed, each with a test that is red without it; no way across chapters, no unproven criterion and no weakened test. `ctx.exports.ChapterStore` did reach Beta's store before the fix; the reading now refuses every loopback name and the suite's spies see that namespace.
+
+### Must-fix
+
+1. `DECISIONS.md:126` (S27) and `docs/TEST_STRATEGY.md:14` say every answer outside a chapter's address holds nothing of the other chapter's. The suite leaves `/api/demo/` out (`isolation.test.ts:414`), and `GET /api/demo/people` names Beta's people by design. Add "outside the demo routes", as `docs/ARCHITECTURE.md:80` does.
+2. `docs/ARCHITECTURE.md:80` says a route that reads the directory by a chapter's name "is caught by what it answers". The answer is searched for Beta's words only; `{"slug":"beta","members":5}` or a yes or no is green. Bound the sentence, or compare the answer with the one for a name no chapter has, as the other two groups do.
+
+### Should-fix
+
+- `isolation.test.ts:401-416`, outside a chapter's address: Beta is never named in the body; a route that refuses `{}` with 400 before reading anything is green; an answer that tells of Beta without its words is green.
+- `isolation.test.ts:414`: the demo exemption is by prefix. Exempt by name the routes that need it.
+- `scripts/lib/isolation.mjs:102`: a known file can export a wrapper round `storeWithoutMembership` and keep its count. Small harm now that each of the five is bounded in the store; refuse it or say so.
+- `apps/worker/src/chapter/doors.ts:41-44`: `fetch` taken through the `Proxy` is called with the proxy as `this`; expected to fail loudly, not leak, when the `/ws` story first calls it.
+- `scripts/lib/isolation.mjs:8`: only `apps/worker/src` is read, not what the Worker bundles from `packages/shared`.
+- Nit: `doors.test.ts:36`, a line each for `Object.create(alpha)` and a `Proxy` of it.
+
+Ways round the source reading that need code written to hide a name (a built property name, `Object.values` of a dynamic import) are not caught by the reading and are caught by the suite's spies where the suite runs that route; S27 says so and claims no more.
+
+### Decided by the orchestrator for the second fix round
+
+This is the second return of the two a story is allowed. Taken: both must-fix; for must-fix 2 the comparison with a name no chapter has, not only the bounded sentence; the demo exemption by name; Beta named in the body; the two lines in `doors.test.ts`. Carried to the story that builds `/ws`: `fetch` through the `Proxy`, with an asker for `fetch` before it gets a route. Carried to the epic's gate and its security review: the exported wrapper, and reading `packages/shared`.
