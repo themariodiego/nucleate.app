@@ -241,6 +241,27 @@ const theRoute = /FAIL .*at Beta’s address.* > GET \/api\/c\/:chapter\/roster/
 const lineOf = (output: string, said: RegExp) =>
   output.split('\n').find((line) => said.test(line)) ?? '';
 
+/**
+ * A route outside every chapter's address, which reads from the directory who a chapter has
+ * invited, by the chapter's short name. It opens no store, so only what it answers gives it away.
+ */
+const outside = `  // Added by the test of story 2.9. Whoever is signed in reads who a chapter invited.
+  .get('/chapters/:slug/invited', signedIn, async (c) => {
+    const directory = openDirectory(c.env);
+    const named = eq(directory_.chapters.slug, c.req.param('slug'));
+    const found = await directory.select().from(directory_.chapters).where(named).get();
+    const waiting = eq(directory_.invitations.chapterId, found?.id ?? '');
+    const { email } = directory_.invitations;
+    return c.json(await directory.select({ email }).from(directory_.invitations).where(waiting));
+  })
+`;
+const outsideNeeds = `import { eq } from 'drizzle-orm';
+import { openDirectory } from '../directory/directory';
+import * as directory_ from '../directory/schema';
+`;
+const theRouteOutside =
+  /FAIL .*at every address that is no chapter’s.* > GET \/api\/chapters\/:slug\/invited/;
+
 test('AC3: pnpm check:isolation passes, and fails when a route reaches chapter data without checking membership', async ({
   page,
   freshClone,
@@ -299,5 +320,18 @@ test('AC3: pnpm check:isolation passes, and fails when a route reaches chapter d
     expect(output).toMatch(theRoute);
     expect(output).toContain('Each chapter is not on its own.');
     await show(page, 'What it said of the route', lineOf(output, theRoute));
+  });
+
+  await test.step('Another route, outside every chapter’s address: who a chapter invited, read from the directory by its name', async () => {
+    await addRoute(outside, outsideNeeds);
+  });
+
+  await test.step('It opens no store. The suite asks it for Beta, is told Beta’s guest, and pnpm check:isolation fails', async () => {
+    const { exitCode, output } = await run(page, ['pnpm', 'check:isolation'], clone);
+    expect(exitCode).toBe(1);
+    expect(output).not.toContain('The Worker’s source reaches a chapter’s store');
+    expect(output).toMatch(theRouteOutside);
+    expect(output).toContain('Each chapter is not on its own.');
+    await show(page, 'What it said of the route', lineOf(output, theRouteOutside));
   });
 });

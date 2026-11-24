@@ -37,12 +37,21 @@ function demoChapter(slug: string) {
 }
 const [alpha, beta] = [demoChapter('alpha'), demoChapter('beta')];
 const alphasLead = 'demo-alpha.lead';
-/** Anything that is Beta's to say: its name, its people and their addresses, its teams. */
-const wordsOfBeta = new RegExp(
-  [beta.name, ...beta.people.flatMap(({ name, email }) => [name, email])]
-    .concat(beta.teams.map(({ name }) => name))
-    .join('|'),
-);
+/** Whom Beta's lead invites before anything is asked: an address that is in Beta's records alone. */
+const guest = 'guest@nucleate.test';
+/**
+ * Anything that is Beta's: its name and its id, which every id of its people begins with, its
+ * people by name and address, its teams by name and id, its guest, and the records made for this
+ * suite. Each is looked for as it is written, a dot as a dot.
+ */
+const wordsOfBeta = () =>
+  new RegExp(
+    [beta.name, beta.id, guest, ...Object.values(ofBeta)]
+      .concat(beta.people.flatMap(({ name, email, userId }) => [name, email, userId]))
+      .concat(beta.teams.flatMap(({ name, id }) => [name, id]))
+      .map((words) => words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+      .join('|'),
+  );
 
 /** Signs a demo person in through the demo door. What their browser sends with a request of the app's own page. */
 async function signedInAs(person: string) {
@@ -130,7 +139,7 @@ beforeAll(async () => {
   const invited = await ask('/api/c/beta/invitations', {
     method: 'POST',
     headers: { ...betasLead, ...json },
-    body: JSON.stringify({ people: [{ email: 'guest@nucleate.test', role: 'member' }] }),
+    body: JSON.stringify({ people: [{ email: guest, role: 'member' }] }),
   });
   expect([photo.status, request.status, invited.status]).toEqual([200, 200, 201]);
   ofBeta.photos = (await photo.json<{ photo: string }>()).photo;
@@ -276,18 +285,30 @@ describe('Alpha’s lead, at Alpha’s address, is refused a record of Beta’s,
     const refused = await asked(lead, method, addressOf(path, alpha.slug));
 
     expect(Math.floor(refused.status / 100), `answered ${refused.status}`).toBe(4);
-    expect(await refused.text()).not.toMatch(wordsOfBeta);
+    expect(await refused.text()).not.toMatch(wordsOfBeta());
     expect(reached().filter((chapterId) => chapterId !== alpha.id)).toEqual([]);
   });
 });
 
-describe('Alpha’s lead, at every address that is no chapter’s, reaches nothing of Beta’s', () => {
-  it.each(elsewhere)('%s', async (_, { method, path }) => {
-    const answered = await asked(lead, method, addressOf(path));
+describe('Alpha’s lead, at every address that is no chapter’s, with Beta’s short name and then its id in every name’s place, is told nothing of Beta’s', () => {
+  /** Beta named beside the address as well, in the words a route would most likely read. */
+  const naming = (named: string) => `?chapter=${named}&chapterId=${named}&slug=${named}`;
 
-    // An answer the Worker did not mean, such as a store's door refusing to open, is a fault too.
-    expect(answered.status).toBeLessThan(500);
-    expect(reached()).not.toContain(beta.id);
+  it.each(elsewhere)('%s', async (_, { method, path }) => {
+    for (const named of path.includes(':') ? [beta.slug, beta.id] : [beta.slug]) {
+      const address = addressOf(path, undefined, named) + naming(named);
+      const answered = await asked(await signedInAs('alpha.lead'), method, address);
+
+      // An answer the Worker did not mean, such as a store's door refusing to open, is a fault too.
+      expect(answered.status, address).toBeLessThan(500);
+      expect(reached(), address).not.toContain(beta.id);
+      // The demo routes are the one exception (docs/ARCHITECTURE.md, section 4): they name the
+      // demo people, Beta's among them, to whoever may open the demo door. Everything else
+      // refuses, or answers with nothing that is Beta's.
+      if (!path.startsWith('/api/demo/')) {
+        expect(await answered.text(), address).not.toMatch(wordsOfBeta());
+      }
+    }
   });
 });
 
@@ -299,7 +320,7 @@ describe('Alpha’s lead, through the connector', () => {
       const said = await connectorSays(approval, 'tools/call', forBeta(tool));
 
       expect(said).toMatchObject({ isError: true });
-      expect(JSON.stringify(said)).not.toMatch(wordsOfBeta);
+      expect(JSON.stringify(said)).not.toMatch(wordsOfBeta());
       expect(reached()).toEqual([]);
     },
   );
@@ -310,7 +331,7 @@ describe('Alpha’s lead, through the connector', () => {
       const approval = { userId: alphasLead, chapterId: alpha.id };
       const said = await connectorSays(approval, 'tools/call', forBeta(tool));
 
-      expect(JSON.stringify(said)).not.toMatch(wordsOfBeta);
+      expect(JSON.stringify(said)).not.toMatch(wordsOfBeta());
       expect(reached().filter((chapterId) => chapterId !== alpha.id)).toEqual([]);
     },
   );
