@@ -47,7 +47,7 @@ test('nothing that runs names the address the preview had before, but what says 
   expect(naming).toEqual([
     // A build that names it is refused, alone and beside the preview's own.
     'scripts/lib/builds.test.mjs',
-    // The one place that says where the preview was.
+    // The one place that says where the preview was, for the deploy's look at that address.
     'scripts/lib/published.mjs',
     'scripts/lib/published.test.mjs',
   ]);

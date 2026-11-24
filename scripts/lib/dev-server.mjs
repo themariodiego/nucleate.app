@@ -7,10 +7,11 @@ const repository = fileURLToPath(new URL('../..', import.meta.url));
 /**
  * Whether nucleate.app answers at `origin`.
  * @param {string} origin
+ * @param {{ fetch?: typeof fetch, within?: number }} [asked] what asks, and how many milliseconds an answer may take
  */
-export async function appAnswers(origin) {
+export async function appAnswers(origin, { fetch: fetchIt = fetch, within = 2000 } = {}) {
   try {
-    const response = await fetch(`${origin}/api/health`, { signal: AbortSignal.timeout(2000) });
+    const response = await fetchIt(`${origin}/api/health`, { signal: AbortSignal.timeout(within) });
     /** @type {unknown} */
     const health = await response.json();
     return (
