@@ -3241,12 +3241,12 @@
       "story": "2.8",
       "title": "Change chapter settings",
       "parent": "NA-2",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-28-change-chapter-settings",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-24T16:46",
-      "updates": 8,
+      "updated": "2026-11-24T16:57",
+      "updates": 14,
       "comments": [
         {
           "at": "2026-11-24T11:58",
@@ -3295,8 +3295,85 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In QA. Review, second pass: approved by the code reviewer and the design reviewer, no must-fix. The five checks are green on e195cfa (727 tests, 198 browser tests, shell 146.1 KB). Carried: a save from a page opened before another lead saved a time zone replaces it; the line above Save outgrows two lines with four or more unsaved settings. docs/reviews/na-26-review.md has both passes."
+        },
+        {
+          "at": "2026-11-24T16:56",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — A lead sets the name, time zone, week start and accent: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "A lead sets the name, time zone, week start and accent",
+              "path": "evidence/NA-26/ac1.webm",
+              "bytes": 5044769
+            }
+          ]
+        },
+        {
+          "at": "2026-11-24T16:56",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Leaderboard: opt-out, opt-in or off: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Leaderboard: opt-out, opt-in or off",
+              "path": "evidence/NA-26/ac2.webm",
+              "bytes": 1400906
+            }
+          ]
+        },
+        {
+          "at": "2026-11-24T16:56",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — XP for small, medium and large tasks: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "XP for small, medium and large tasks",
+              "path": "evidence/NA-26/ac3.webm",
+              "bytes": 2169168
+            }
+          ]
+        },
+        {
+          "at": "2026-11-24T16:56",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — A history of changes with who and when: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "A history of changes with who and when",
+              "path": "evidence/NA-26/ac4.webm",
+              "bytes": 2158786
+            }
+          ]
+        },
+        {
+          "at": "2026-11-24T16:57",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence on `83323ad` (`story/na-26`): **4 of 4 criteria pass.** One recording, fresh demo data (`pnpm seed`), 22 of 22 tests green, no `no close-up` note on any criterion. I looked at frames of all four films at full size and at 390 wide (one a second, plus the last two seconds at four a second, in `evidence/NA-26/frames/`). Each criterion's proving words are readable in a close-up at 390 wide for two seconds or more. The product choices in Q61 and Q62 were taken as decided.\n\n- **AC1 pass**: name, time zone, week start and accent. Close-ups show: Settings behind More; Gamma on \"UTC (GMT+0)\", marked \"Not saved yet: this is your device's time zone.\"; Monday; the four accents with Green chosen; \"Enter the chapter's name.\" for spaces; Gamma Copenhagen on \"Copenhagen (GMT+1)\"; Sunday; Purple; the line above Save naming the four unsaved settings; \"How Gamma Copenhagen works.\" after Save; the GE letters on purple; all four kept after a reload (name and zone 67 to 70 s, Sunday 73 to 74 s, Purple 77 to 78 s); Home saying \"a lead of Gamma Copenhagen\"; Carl, a member, told \"This page is for leads\", and his More sheet has no Settings.\n- **AC2 pass**: leaderboard modes. \"Everyone, with an opt-out\" with \"Who is listed on Rank.\" to start. Each of \"Only members who opt in\", \"Off\" and \"Everyone, with an opt-out\" is chosen, saved and read back after a reload in a close-up of four to five seconds each.\n- **AC3 pass**: XP. 10, 25 and 50 to start. Each of these is refused with its message: 40 against 25 (\"A medium task earns at least as much as a small one.\"), 7.5, and 0, \"ten\" and 1001 (\"Enter a whole number from 1 to 1000.\"). 15, 30 and 60 are saved and are 15, 30 and 60 after a reload (60 holds from 44 s to the film's end at 46.3 s).\n- **AC4 pass**: history with who and when. Empty to start. \"Greta Example changed the chapter's name from \"Gamma\" to \"Gamma Aarhus\".\" with \"Tue 24 Nov, 16:50\"; the time alone in close-up for four seconds; Nora Example's XP and leaderboard entries; both leads' entries under their own names; nothing new after saving what is already so; Nora's entries still under her name after she is removed.\n\n**For the person who accepts:**\n- AC2's step \"The lead is offered three ways\" stays on the whole screen: the open list of a native menu cannot be filmed, so the three names are in the caption only. The three close-ups after it prove the criterion.\n- AC4's close-up of the time shows the time whole and cuts the entry's text at the right edge, by design of a close-up on the time.\n- AC1 and AC4 show \"Settings saved.\" only on the whole screen or under a close-up of something else. The proof is the page's own words after saving.\n- What was carried from the review stays carried (`docs/reviews/na-26-review.md`).\n\nVideos (MP4): https://nucleate-app-evidence.pages.dev/na-26/ (published, 4 of 4). Local copies are in `evidence/NA-26/`.\nRecord again: `pnpm seed`, then `pnpm e2e:evidence e2e/na-26.spec.ts`, then `pnpm evidence:publish`."
+        },
+        {
+          "at": "2026-11-24T16:57",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-26/"
     },
     {
       "key": "NA-27",

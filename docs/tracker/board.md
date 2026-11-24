@@ -15,7 +15,7 @@ What waits for you is the line in bold under its epic. Change the board with `no
 
 ## Epic 2: Chapters, people and access (0/9 done)
 
-**Waiting for you: NA-19 ([watch](https://nucleate-app-evidence.pages.dev/na-19/)), NA-20 ([watch](https://nucleate-app-evidence.pages.dev/na-20/)), NA-21 ([watch](https://nucleate-app-evidence.pages.dev/na-21/)), NA-22 ([watch](https://nucleate-app-evidence.pages.dev/na-22/)), NA-23 ([watch](https://nucleate-app-evidence.pages.dev/na-23/)), NA-24 ([watch](https://nucleate-app-evidence.pages.dev/na-24/)) and NA-25 ([watch](https://nucleate-app-evidence.pages.dev/na-25/)).** Merge this epic’s pull request to accept them, or comment `send back NA-19: your reason` on it to return one.
+**Waiting for you: NA-19 ([watch](https://nucleate-app-evidence.pages.dev/na-19/)), NA-20 ([watch](https://nucleate-app-evidence.pages.dev/na-20/)), NA-21 ([watch](https://nucleate-app-evidence.pages.dev/na-21/)), NA-22 ([watch](https://nucleate-app-evidence.pages.dev/na-22/)), NA-23 ([watch](https://nucleate-app-evidence.pages.dev/na-23/)), NA-24 ([watch](https://nucleate-app-evidence.pages.dev/na-24/)), NA-25 ([watch](https://nucleate-app-evidence.pages.dev/na-25/)) and NA-26 ([watch](https://nucleate-app-evidence.pages.dev/na-26/)).** Merge this epic’s pull request to accept them, or comment `send back NA-19: your reason` on it to return one.
 
 | Key | Story | Status | Evidence |
 | --- | --- | --- | --- |
@@ -26,7 +26,7 @@ What waits for you is the line in bold under its epic. Change the board with `no
 | NA-23 | 2.5 Find people in my chapter | In Acceptance | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-23/) |
 | NA-24 | 2.6 Organise teams | In Acceptance | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-24/) |
 | NA-25 | 2.7 Move around the app | In Acceptance | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-25/) |
-| NA-26 | 2.8 Change chapter settings | In QA |  |
+| NA-26 | 2.8 Change chapter settings | In Acceptance | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-26/) |
 | NA-27 | 2.9 Keep each chapter's data to itself | New |  |
 
 ## Epic 3: Task board (0/8 done)
