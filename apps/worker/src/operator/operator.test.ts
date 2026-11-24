@@ -224,7 +224,10 @@ it('reaches the invited chapter’s store and no other, and finishes an opening 
   // The directory knew the person by then, so the second try signs nobody in (question Q52):
   // she is a member, and signs in with a link to her email.
   expect([said?.signedIn, headers.Cookie, await rows('sessions')]).toEqual([false, '', []]);
-  expect([await rows('invitations'), await store.listMembers()]).toMatchObject([[], [{}]]);
+  const members = await runInDurableObject(store, (_, { storage }) =>
+    storage.sql.exec('SELECT user_id FROM members').toArray(),
+  );
+  expect([await rows('invitations'), members]).toEqual([[], [{ user_id: 'user-lead' }]]);
 });
 
 it('opens an invitation for fourteen days, and once when two open it at once', async () => {

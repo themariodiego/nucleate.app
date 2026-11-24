@@ -16,6 +16,12 @@ const member = (name: string) => ({
   createdAt: now,
 });
 
+/** Who the store holds as members, read from its own table: whom, and in which role. */
+const membersOf = (chapter: DurableObjectStub<ChapterStore>) =>
+  runInDurableObject(chapter, (_: ChapterStore, { storage }) =>
+    storage.sql.exec('SELECT user_id, role FROM members ORDER BY created_at').toArray(),
+  );
+
 function wake(chapter: DurableObjectStub<ChapterStore>) {
   return runInDurableObject(chapter, (instance: ChapterStore, state) => ({
     instance,
@@ -66,7 +72,9 @@ it('starts a chapter once: a welcome playbook, an onboarding checklist, three ex
   // An invitation works once: the same email does not bring a second person in.
   expect(await chapter.join({ ...lead, userId: 'user-twin' }, now)).toBe(false);
 
-  expect(await chapter.listMembers()).toMatchObject([{ userId: lead.userId, role: 'lead' }]);
+  expect(await membersOf(chapter)).toEqual([{ user_id: lead.userId, role: 'lead' }]);
+  // The roster of people is the demo data's alone: a chapter that somebody started lists nobody.
+  expect(await chapter.listMembers()).toEqual([]);
   // No name until she says it, on her first sign-in: to her own eyes she goes by her email.
   expect(await chapter.profileOf(lead.userId)).toMatchObject({ name: '', email: lead.email });
   expect(await chapter.memberOf(lead.userId)).toEqual({ name: lead.email, role: 'lead' });
