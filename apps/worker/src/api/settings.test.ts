@@ -253,6 +253,31 @@ it('finishes a rename that the directory missed, with the next change', async ()
   expect(await alphaInDirectory()).toEqual({ slug: 'alpha', name: 'Alpha Copenhagen' });
 });
 
+it('answers a change the store kept though the directory’s step failed, and a reading of the settings finishes the step', async () => {
+  const asta = await signedIn('alpha.lead');
+  // The directory refuses the one statement that renames a chapter, and nothing else.
+  const prepare = env.DIRECTORY.prepare.bind(env.DIRECTORY);
+  const away = vi.spyOn(env.DIRECTORY, 'prepare').mockImplementation((query) => {
+    if (/^update "chapters"/i.test(query)) throw new Error('The directory is away.');
+    return prepare(query);
+  });
+  const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+  // The store made the change and listed it: the answer says so, and is no failure.
+  const kept = await changed(await asta.change({ name: 'Alpha Copenhagen' }));
+  expect(kept.settings.name).toBe('Alpha Copenhagen');
+  expect(kept.history).toMatchObject([{ setting: 'name', to: 'Alpha Copenhagen' }]);
+  expect(await alphaInDirectory()).toEqual({ slug: 'alpha', name: 'Alpha' });
+  // Nor is a reading one, while the directory is still away. The log is told, without a value.
+  expect((await asta.read()).status).toBe(200);
+  expect(logged.mock.calls.flat().join(' ')).toMatch(/PATCH .*settings.*GET .*settings/s);
+  expect(logged.mock.calls.flat().join(' ')).not.toContain('Copenhagen');
+
+  away.mockRestore();
+  expect((await asta.settings()).settings.name).toBe('Alpha Copenhagen');
+  expect(await alphaInDirectory()).toEqual({ slug: 'alpha', name: 'Alpha Copenhagen' });
+});
+
 it('tells every member the chapter’s accent with who they are, and nothing else of its settings', async () => {
   const [asta, alma] = [await signedIn('alpha.lead'), await signedIn('alpha.member1')];
   expect((await alma.me()).chapter.accent).toBe('green');

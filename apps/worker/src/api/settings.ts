@@ -1,10 +1,11 @@
 import { settingsChangeSchema, type ChapterSettings } from '@nucleate/shared';
 import { eq } from 'drizzle-orm';
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { chapterStore } from '../chapter/chapter-store';
 import { clock } from '../clock';
 import { openDirectory } from '../directory/directory';
 import { chapters } from '../directory/schema';
+import { reportOf } from '../report';
 import type { InChapter } from './api';
 
 /**
@@ -25,6 +26,25 @@ async function settleName(env: Env, chapterId: string, kept: () => Promise<strin
 }
 
 /**
+ * Answers what the store answered: the settings with their history, or 403 for a member who may
+ * not. Where the store's name for the chapter is not the directory's, the directory is first made
+ * to say the same. That step never fails the answer: the store has made the change and listed it,
+ * so a directory that could not be written is told to the log, and the next reading or change of
+ * the settings takes the step again.
+ */
+async function answered(c: Context<InChapter>, answer: ChapterSettings | undefined) {
+  if (!answer) return c.body(null, 403);
+  const { id, name } = c.var.chapter;
+  if (answer.settings.name !== name) {
+    const store = chapterStore(c.env, id);
+    await settleName(c.env, id, () => store.nameKept()).catch((error: unknown) => {
+      console.error(reportOf(error, `${c.req.method} /api/c/:chapter/settings`));
+    });
+  }
+  return c.json<ChapterSettings>(answer);
+}
+
+/**
  * A chapter's settings (story 2.8), under `/api/c/:chapter/settings`, behind the session and the
  * membership check like every route of a chapter: a lead reads them with their history, and
  * changes one or several. Who may is the store's answer, by the one permissions function, and
@@ -33,22 +53,18 @@ async function settleName(env: Env, chapterId: string, kept: () => Promise<strin
  *
  * The chapter's name is the one setting the directory holds too, for the one membership check and
  * every list of a person's chapters. The store decides first, with the history's entry in the same
- * transaction; then the directory is made to say the same, after any change that finds it saying
- * otherwise, so a step that failed is finished by the lead's next change.
+ * transaction; then the directory is made to say the same, by whichever of the two routes finds it
+ * saying otherwise (`answered`).
  */
 export const settings = new Hono<InChapter>()
   .get('/', async (c) => {
     const { id, name } = c.var.chapter;
-    const answer = await chapterStore(c.env, id).settingsFor(c.var.userId, name);
-    return answer ? c.json<ChapterSettings>(answer) : c.body(null, 403);
+    return answered(c, await chapterStore(c.env, id).settingsFor(c.var.userId, name));
   })
   .patch('/', async (c) => {
     const asked = settingsChangeSchema.safeParse(await c.req.json().catch(() => undefined));
     if (!asked.success) return c.body(null, 400);
     const { id, name } = c.var.chapter;
     const store = chapterStore(c.env, id);
-    const answer = await store.changeSettings(c.var.userId, asked.data, name, clock.now());
-    if (!answer) return c.body(null, 403);
-    if (answer.settings.name !== name) await settleName(c.env, id, () => store.nameKept());
-    return c.json<ChapterSettings>(answer);
+    return answered(c, await store.changeSettings(c.var.userId, asked.data, name, clock.now()));
   });
