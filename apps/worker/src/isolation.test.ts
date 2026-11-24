@@ -165,20 +165,28 @@ const ofAChapter = listed.filter(([, { path }]) => path.startsWith('/api/c/:chap
 const elsewhere = listed.filter((route) => !ofAChapter.includes(route));
 
 /**
- * The address a route is asked at: the chapter by its short name, and one of Beta's own records
- * wherever the route names a thing. A route of a chapter that names a kind of thing this suite
- * has nothing of Beta's for fails here, and says so. Outside a chapter, a name's place takes
- * Beta's short name.
+ * The address a route is asked at. In a chapter's address the chapter stands by its short name,
+ * and every other name's place takes one of Beta's own records: found by the word before it
+ * (`people/:id`), or by its own name where one name follows another (`teams/:team/:member`). A
+ * kind of thing this suite has nothing of Beta's for fails here, and says so. Outside a chapter
+ * every name's place takes `named`, Beta's short name or its id. A name's place is read in every
+ * shape the router knows: plain, optional (`:id?`) and with a pattern (`:id{[0-9]+}`).
  */
-function addressOf(path: string, chapter?: string) {
-  return path
-    .replace(':chapter', chapter ?? '')
-    .replace(/([\w-]+)\/:\w+/g, (_, kind: string) => {
-      const record = ofBeta[kind] ?? (chapter ? undefined : beta.slug);
-      if (!record) throw new Error(`Give ofBeta one of Beta’s own records for “${kind}/…”.`);
-      return `${kind}/${record}`;
-    })
-    .replace('*', 'anything');
+function addressOf(path: string, chapter?: string, named = beta.slug) {
+  const parts = path.split('/');
+  const filled = parts.map((part, at) => {
+    if (part === '*') return 'anything';
+    if (!part.startsWith(':')) return part;
+    const [name = ''] = part.slice(1).split(/[?{]/);
+    if (!chapter) return named;
+    if (name === 'chapter') return chapter;
+    const before = parts[at - 1] ?? '';
+    const kind = before.startsWith(':') ? `${name}s` : before;
+    const record = ofBeta[kind];
+    if (!record) throw new Error(`Give ofBeta one of Beta’s own records for “${kind}”.`);
+    return record;
+  });
+  return filled.join('/');
 }
 
 /** What the connector's own server answers one request of the protocol, acting for an approval. */
@@ -212,6 +220,20 @@ const forBeta = ({ name, inputSchema }: Tool) => ({
     chapter: beta.slug,
     chapterId: beta.id,
   },
+});
+
+it('fills every shape of a name’s place in an address: one straight after another, an optional one, one with a pattern', () => {
+  const [team, member] = [ofBeta.teams, ofBeta.members];
+  expect(addressOf('/api/c/:chapter/teams/:team/:member', 'beta')).toBe(
+    `/api/c/beta/teams/${team}/${member}`,
+  );
+  expect(addressOf('/api/c/:chapter/people/:id?', 'beta')).toBe(`/api/c/beta/people/${member}`);
+  expect(addressOf('/api/c/:chapter/teams/:team{[a-z0-9-]+}/members', 'beta')).toBe(
+    `/api/c/beta/teams/${team}/members`,
+  );
+  expect(addressOf('/api/c/:chapter/files/*', 'beta')).toBe('/api/c/beta/files/anything');
+  // A kind of thing the suite has nothing of Beta's for is not asked with a made-up word.
+  expect(() => addressOf('/api/c/:chapter/tasks/:id', 'beta')).toThrow(/“tasks”/);
 });
 
 it('asks the routes of every story so far, and a tool', () => {
