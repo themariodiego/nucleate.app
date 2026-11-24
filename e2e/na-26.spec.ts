@@ -889,10 +889,50 @@ for (const width of [320, phone.viewport.width, 1440]) {
     }
     await page.setViewportSize({ width, height: 900 });
     await openSettings(page, gamma.slug);
-    await expect(history(page).getByRole('listitem')).toHaveCount(40);
+    // The newest twenty, and the rest behind one press.
+    await expect(history(page).getByRole('listitem')).toHaveCount(20);
     expect(await misfits(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Show older changes' }).click();
+    await expect(history(page).getByRole('listitem')).toHaveCount(40);
     await history(page).getByRole('listitem').last().scrollIntoViewIfNeeded();
     expect(await misfits(page)).toEqual([]);
     await expectNoAccessibilityViolations(page);
   });
 }
+
+test('The history shows the newest twenty changes; “Show older changes” shows twenty more, with the keyboard on the first of them', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page);
+  // A hundred and one changes: one more than the server answers.
+  for (let at = 0; at <= 100; at += 1) await gamma.change({ xpLarge: 100 + at });
+  await openSettings(page, gamma.slug);
+  const entries = history(page).getByRole('listitem');
+  const older = page.getByRole('button', { name: 'Show older changes' });
+  const kept = page.getByText(
+    'These are the 100 newest changes. Older ones are kept, and cannot be read here yet.',
+  );
+
+  await expect(entries).toHaveCount(20);
+  await expect(entries.first()).toContainText('from 199 to 200.');
+  await expect(kept).toHaveCount(0);
+  for (const shown of [40, 60, 80, 100]) {
+    await older.focus();
+    await page.keyboard.press('Enter');
+    await expect(entries).toHaveCount(shown);
+    // The keyboard is on the first change that was not there before, and the page has it in view.
+    await expect(entries.nth(shown - 20)).toBeFocused();
+    await expect(entries.nth(shown - 20)).toBeInViewport();
+  }
+  // All that the server answered is shown: nothing more to show, and what cannot be is said.
+  await expect(older).toHaveCount(0);
+  await expect(kept).toBeVisible();
+  await expect(entries.last()).toContainText('from 100 to 101.');
+  await expectNoAccessibilityViolations(page);
+
+  // A change made now is listed at the top, and what was shown stays shown.
+  await page.getByLabel('Small task').fill('11');
+  await saved(page);
+  await expect(entries.first()).toContainText('the XP for a small task from 10 to 11.');
+  await expect(entries).toHaveCount(100);
+});

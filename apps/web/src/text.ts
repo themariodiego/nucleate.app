@@ -330,7 +330,11 @@ export const text = {
     },
     // "Tue 24 Nov, 14:05", in the reader's own time zone.
     when: (day: string, time: string) => `${day}, ${time}`,
-    older: (shown: number) => `These are the ${shown} newest changes. Older ones are kept.`,
+    // The newest twenty are shown; this shows twenty more, of the hundred the server answers.
+    showOlder: 'Show older changes',
+    // Under the hundredth: there are more, and this page has no way to them yet.
+    older: (shown: number) =>
+      `These are the ${shown} newest changes. Older ones are kept, and cannot be read here yet.`,
   },
   // A member's profile in one chapter: the step before Home on their first sign-in there, and
   // their profile page afterwards. The two share a form.
