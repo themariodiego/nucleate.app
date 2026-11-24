@@ -672,6 +672,28 @@ test('The chosen accent has a mark of its own, which a forced-colours theme keep
   }
 });
 
+test('On the smallest phone a lead’s More sheet shows every way whole, Settings and Sign out among them', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page);
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(`/${gamma.slug}/home`);
+  await more(page).click();
+  const ways = sheet(page).locator('a, button');
+  // Three places, People and Teams, her profile, Invitations and Settings, Close and Sign out.
+  await expect(ways).toHaveCount(10);
+  for (const way of await ways.all()) {
+    const name = (await way.getAttribute('aria-label')) ?? (await way.innerText());
+    // Whole in the window, with nothing of it under the window's edge, and a target of 44 pixels.
+    await expect(way, name).toBeInViewport({ ratio: 1 });
+    expect((await way.boundingBox())?.height, `the height of ${name}`).toBeGreaterThanOrEqual(44);
+  }
+  // Nothing is left to scroll to: the sheet is as tall as what it holds.
+  expect(await sheet(page).evaluate((dialog) => dialog.scrollHeight - dialog.clientHeight)).toBe(0);
+  expect(await misfits(page)).toEqual([]);
+  await expectNoAccessibilityViolations(page);
+});
+
 test('The accent’s pills are radio buttons: Tab reaches the chosen one, the arrow keys move among them, each with a ring', async ({
   page,
 }) => {
