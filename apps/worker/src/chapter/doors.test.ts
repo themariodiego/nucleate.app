@@ -33,8 +33,20 @@ it('opens a member’s store for the chapter the membership check handed over, a
   });
   expect(reached.mock.calls).toEqual([['demo-alpha']]);
 
-  // A copy of it, the same chapter typed out, and another chapter's id under a checked name.
-  const likenesses = [{ ...alpha }, structuredClone(alpha), { ...alpha, id: 'demo-beta' }];
+  // A copy of it, the same chapter typed out, and another chapter's id under a checked name; then
+  // two that have the confirmed chapter behind them and are not it: one that inherits its words,
+  // and one that stands in front of it and could answer for it as it liked.
+  const likenesses = [
+    ...[{ ...alpha }, structuredClone(alpha), { ...alpha, id: 'demo-beta' }],
+    Object.create(alpha) as typeof alpha,
+    new Proxy(alpha, {}),
+  ];
+  expect(likenesses.map(({ id }) => id)).toEqual([
+    ...Array<string>(2).fill(alpha.id),
+    'demo-beta',
+    alpha.id,
+    alpha.id,
+  ]);
   for (const likeness of likenesses) {
     expect(() => chapterStore(env, likeness)).toThrow(/membership check/);
   }
