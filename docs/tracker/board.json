@@ -3241,13 +3241,26 @@
       "story": "2.8",
       "title": "Change chapter settings",
       "parent": "NA-2",
-      "status": "New",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-28-change-chapter-settings",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-11-24T11:58",
+      "updates": 2,
+      "comments": [
+        {
+          "at": "2026-11-24T11:58",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-11-24T11:58",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from ccb7718."
+        }
+      ]
     },
     {
       "key": "NA-27",

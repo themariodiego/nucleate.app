@@ -26,7 +26,7 @@ What waits for you is the line in bold under its epic. Change the board with `no
 | NA-23 | 2.5 Find people in my chapter | In Acceptance | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-23/) |
 | NA-24 | 2.6 Organise teams | In Acceptance | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-24/) |
 | NA-25 | 2.7 Move around the app | In Acceptance | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-25/) |
-| NA-26 | 2.8 Change chapter settings | New |  |
+| NA-26 | 2.8 Change chapter settings | In Progress |  |
 | NA-27 | 2.9 Keep each chapter's data to itself | New |  |
 
 ## Epic 3: Task board (0/8 done)
