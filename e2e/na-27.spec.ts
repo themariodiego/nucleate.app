@@ -2,7 +2,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, type Page, type Request } from '@playwright/test';
 import { expectNoAccessibilityViolations } from './support/accessibility';
-import { caption, captionBriefly, closeUp, openEvidencePage, run, show } from './support/evidence';
+import { caption, closeUp, openEvidencePage, run, show } from './support/evidence';
 import { test } from './support/fresh-clone';
 
 // Story 2.9 proves whole what stories 2.1 to 2.8 built piece by piece: a chapter's data is its
@@ -13,12 +13,14 @@ const notFound = 'There is no chapter here for you';
 /** Anything that is Beta's to say: its name, its people's family name, its teams. */
 const ofBeta = /Beta|Sample|Outreach|Communications/;
 
-/** Every page a chapter has, at Beta's address, with a team of Beta's own and an address of no page. */
-const pagesOfBeta = [
+/** What a chapter keeps of its own, at Beta's address: its people, its teams, one team of Beta's, and what its leads see. */
+const whatBetaKeeps = ['people', 'teams', 'teams/demo-beta-team-1', 'invitations', 'settings'];
+/** Every other page a chapter has: its seven places, a member's own profile, and an address of no page. */
+const otherPages = [
   ...['home', 'board', 'focus', 'rank', 'events', 'playbooks', 'growth'],
-  ...['profile', 'people', 'teams', 'teams/demo-beta-team-1', 'invitations', 'settings'],
-  'no-such-page',
-].map((page) => `/beta/${page}`);
+  ...['profile', 'no-such-page'],
+];
+const pagesOfBeta = [...whatBetaKeeps, ...otherPages].map((page) => `/beta/${page}`);
 
 /** What the page asks the server about a chapter from here on, each with the answer's status. */
 function chapterAnswers(page: Page) {
@@ -60,14 +62,23 @@ test('AC1: signed in to Alpha, when I change the address to a Beta page I see no
   });
 
   const atBeta = await page.locator('body').ariaSnapshot();
-  await test.step('Every page of Beta is that same screen: its places, people, teams, settings', async () => {
-    for (const address of pagesOfBeta) {
-      await page.goto(address);
-      await expect(title(page, notFound)).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Go to your chapter' })).toBeVisible();
-      expect(await page.locator('body').ariaSnapshot(), address).toBe(atBeta);
-      await captionBriefly(page, `${address}: not found.`);
+  /** Opens an address of Beta's, and holds that it is that screen again, to the word. */
+  const sameScreenAt = async (address: string) => {
+    await page.goto(address);
+    await expect(closeUp(title(page, notFound))).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Go to your chapter' })).toBeVisible();
+    expect(await page.locator('body').ariaSnapshot(), address).toBe(atBeta);
+  };
+
+  await test.step('Beta’s people, its teams, one of its teams, its invitations, its settings: that screen each time', async () => {
+    for (const kept of whatBetaKeeps) {
+      await sameScreenAt(`/beta/${kept}`);
+      await caption(page, `/beta/${kept}: not found.`);
     }
+  });
+
+  await test.step(`Beta’s ${otherPages.length} other pages, from its home to an address of no page: the same screen`, async () => {
+    for (const other of otherPages) await sameScreenAt(`/beta/${other}`);
   });
 
   await test.step('A person of Beta, by their own address: there is nobody here', async () => {
@@ -276,7 +287,8 @@ test('AC3: pnpm check:isolation passes, and fails when a route reaches chapter d
     expect(inTheSource).toBeDefined();
     expect(output).toMatch(theRoute);
     expect(output).toContain('Each chapter is not on its own.');
-    await show(page, 'What it said of the source', inTheSource ?? '');
+    // Its first sentence, which names the file: the rest says what the rule is.
+    await show(page, 'What it said of the source', inTheSource?.split('. ')[0] ?? '');
     await show(page, 'And of the route, asked as Alpha’s lead', lineOf(output, theRoute));
   });
 

@@ -26,7 +26,11 @@ export function chapterStore(env: Env, chapter: OwnChapter): DurableObjectStub<C
   return storeNamed(env, chapter.id);
 }
 
-/** What a store does for nobody's membership: nothing here reads or changes what a member keeps. */
+/**
+ * The five things a store does that no member asks for: it is started, taken back, joined by an
+ * invitation, loaded with the demo data, and lists its people for the demo roster. Nothing that a
+ * member reads or changes as themselves is on this side.
+ */
 type WithoutMembership = Pick<
   DurableObjectStub<ChapterStore>,
   'start' | 'abandon' | 'join' | 'loadDemo' | 'listMembers'

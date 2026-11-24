@@ -151,9 +151,10 @@ const listed = [
   ),
 ].map((route) => {
   const [method = '', path = ''] = route.split(' ');
-  return { method, path };
+  // Named whole, as the Worker lists it: a test's name is what a failed check says of a route.
+  return [route, { method, path }] as const;
 });
-const ofAChapter = listed.filter(({ path }) => path.startsWith('/api/c/:chapter/'));
+const ofAChapter = listed.filter(([, { path }]) => path.startsWith('/api/c/:chapter/'));
 const elsewhere = listed.filter((route) => !ofAChapter.includes(route));
 
 /**
@@ -207,7 +208,7 @@ const forBeta = ({ name, inputSchema }: Tool) => ({
 });
 
 it('asks the routes of every story so far, and a tool', () => {
-  expect(listed.map(({ method, path }) => `${method} ${path}`)).toEqual(
+  expect(listed.map(([route]) => route)).toEqual(
     expect.arrayContaining([
       'GET /api/c/:chapter/me',
       'GET /api/c/:chapter/teams',
@@ -227,7 +228,7 @@ it('asks the routes of every story so far, and a tool', () => {
 });
 
 describe('Alpha’s lead, at Beta’s address, is answered as at an address of no chapter, and no store is reached', () => {
-  it.each(ofAChapter)('$method $path', async ({ method, path }) => {
+  it.each(ofAChapter)('%s', async (_, { method, path }) => {
     const [refused, nowhere] = [
       await asked(lead, method, addressOf(path, beta.slug)),
       await asked(lead, method, addressOf(path, 'gamma')),
@@ -240,9 +241,9 @@ describe('Alpha’s lead, at Beta’s address, is answered as at an address of n
 });
 
 describe('Alpha’s lead, at Alpha’s address, is refused a record of Beta’s, and no store but Alpha’s is reached', () => {
-  const namingARecord = ofAChapter.filter(({ path }) => /\/:(?!chapter)/.test(path));
+  const namingARecord = ofAChapter.filter(([, { path }]) => /\/:(?!chapter)/.test(path));
 
-  it.each(namingARecord)('$method $path', async ({ method, path }) => {
+  it.each(namingARecord)('%s', async (_, { method, path }) => {
     const refused = await asked(lead, method, addressOf(path, alpha.slug));
 
     expect(Math.floor(refused.status / 100), `answered ${refused.status}`).toBe(4);
@@ -252,7 +253,7 @@ describe('Alpha’s lead, at Alpha’s address, is refused a record of Beta’s,
 });
 
 describe('Alpha’s lead, at every address that is no chapter’s, reaches nothing of Beta’s', () => {
-  it.each(elsewhere)('$method $path', async ({ method, path }) => {
+  it.each(elsewhere)('%s', async (_, { method, path }) => {
     const answered = await asked(lead, method, addressOf(path));
 
     // An answer the Worker did not mean, such as a store's door refusing to open, is a fault too.

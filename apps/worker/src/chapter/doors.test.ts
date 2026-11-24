@@ -40,8 +40,8 @@ it('opens a member’s store for the chapter the membership check handed over, a
   expect(reached).toHaveBeenCalledTimes(1);
 });
 
-it('offers, with no member to check, only what a store does for nobody’s membership', () => {
-  // Held by `pnpm typecheck`: nothing a member reads or changes is on this side of the door.
+it('offers, with no member to check, only the five things a store does that no member asks for', () => {
+  // Held by `pnpm typecheck`: nothing a member reads or changes as themselves is on this side.
   expectTypeOf<keyof ReturnType<typeof storeWithoutMembership>>().toEqualTypeOf<
     'start' | 'abandon' | 'join' | 'loadDemo' | 'listMembers'
   >();
