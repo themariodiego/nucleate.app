@@ -122,6 +122,24 @@ it('changes settings for a lead, and lists each change with who made it and when
   expect(await asta.settings()).toEqual(twice);
 });
 
+it('lists changes in the order the store made them, also when the clocks of two requests cross', async () => {
+  const asta = await signedIn('alpha.lead');
+  // A request reads the clock before it reaches the store: the first to arrive there may carry
+  // the later time.
+  const [later, earlier] = ['2026-11-24T13:00:05.000Z', '2026-11-24T13:00:01.000Z'];
+  const time = vi.spyOn(clock, 'now').mockReturnValue(new Date(later));
+  await changed(await asta.change({ xpSmall: 11 }));
+  time.mockReturnValue(new Date(earlier));
+  const { history } = await changed(await asta.change({ xpSmall: 12 }));
+
+  // Newest first as the store made them, each from what the one before it left; the time is kept
+  // as it was read, for what a person is shown.
+  expect(history.map(({ from, to, at }) => [from, to, at])).toEqual([
+    [11, 12, earlier],
+    [10, 11, later],
+  ]);
+});
+
 it('lists nothing for a setting that is set to what it is', async () => {
   const asta = await signedIn('alpha.lead');
 

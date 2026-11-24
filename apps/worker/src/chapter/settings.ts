@@ -35,14 +35,16 @@ export const nameKept = (tx: Transaction): string | undefined => kept(tx)?.name;
  */
 export function settingsWithHistory(tx: Transaction, startedAs: string): ChapterSettings {
   const { id, detail, createdAt } = auditLog;
-  // Changes of one moment in the order they were written, by the store's own count of its rows.
-  const newestFirst = [desc(createdAt), desc(sql`${auditLog}.rowid`)];
+  // In the order the store wrote them, by its own count of its rows, and not by their time: a
+  // request reads the clock before it reaches the store, so of two that cross, the one the store
+  // served second may carry the earlier time. The time is kept for what a person is shown.
+  const newestFirst = desc(sql`${auditLog}.rowid`);
   const rows = tx
     .select({ id, by: members.name, at: createdAt, detail })
     .from(auditLog)
     .innerJoin(members, eq(members.id, auditLog.memberId))
     .where(eq(auditLog.kind, 'setting'))
-    .orderBy(...newestFirst)
+    .orderBy(newestFirst)
     .limit(historyShown + 1)
     .all();
   const history = rows
