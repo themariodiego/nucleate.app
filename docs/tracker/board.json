@@ -3059,12 +3059,12 @@
       "story": "2.7",
       "title": "Move around the app",
       "parent": "NA-2",
-      "status": "In Progress",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-27-move-around-the-app",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-24T21:19",
-      "updates": 22,
+      "updated": "2026-11-24T22:45",
+      "updates": 32,
       "comments": [
         {
           "at": "2026-11-23T06:28",
@@ -3237,6 +3237,106 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Acceptance -> In Progress. Returned by the gate of Epic 2, design pass across the epic: one must-fix, one sentence. The Rank place says \"The week's board will be here, with the XP from finished work.\" (apps/web/src/text.ts:136, and the same string in e2e/na-25.spec.ts:31). docs/DESIGN.md, written with story 2.8, says the week's ranking is \"Rank\" wherever a hint names it, and never \"board\", which is where the tasks are. Right: the ranking named as Rank or \"the week's ranking\". Nothing else of this story is asked for. The story had its two returns; this is one short pass for one string, taken by the orchestrator on the product owner's earlier choices of a short pass."
+        },
+        {
+          "at": "2026-11-24T21:20",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from 4ac8b68."
+        },
+        {
+          "at": "2026-11-24T22:34",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-24T22:34",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "**The gate's one sentence is done.** Rank's place now says \"The week’s ranking will be here, with the XP from finished work.\" Base `4ac8b68`; commits `83a3818` (the sentence) and `a62b772` (one step of criterion 1's film).\n\n**Test first.** The expected words in `e2e/na-25.spec.ts` (criterion 3's table of places) were changed first and seen red at \"Rank: what will appear, and a first step\" (20 passed, 1 failed), then the catalogue.\n\n**Files changed**\n- `apps/web/src/text.ts`: `places.rank.toCome`, the sentence.\n- `e2e/na-25.spec.ts`: the expected sentence; and in criterion 1, which things one step names for its close-up (below).\n- `apps/web/src/components-page/words.ts`: the Big numbers specimen, \"3rd on the board\" to \"3rd on Rank\".\n- `docs/DESIGN.md`, section 2, Numbers: \"place on the board\" to \"place on Rank\".\n\n**Checks, all green in round 3 on `a62b772`'s tree:** `pnpm typecheck` pass; `pnpm lint` pass; `pnpm test:related` 321 passed; `pnpm e2e e2e/na-25.spec.ts` 21 passed; `pnpm test` 868 passed in 56 files; `pnpm e2e` 202 passed; `pnpm check` pass (backlog, migrations, isolation 115 passed, builds, shell 146.1 KB of 180 KB). `pnpm e2e:evidence e2e/na-25.spec.ts`: 21 passed, no `no close-up` note. The app is stopped.\n\n**Rounds:** 1, all seven green, then the recording found the note below. 2, after the step's change: six green, `pnpm e2e` 201 passed and 1 failed, a test of story 2.6 (below). 3, nothing changed: all seven green.\n\n**Looked at** with `pnpm look /alpha/rank --as alpha.member1` at 390 and 1440: the sentence takes two even lines at both (\"The week’s ranking will be here, / with the XP from finished work.\"), as before. The Big numbers block at both widths. From the recording, frames at 390 wide: criterion 3's Rank step reads the new sentence close up; criterion 1's sheet step reads \"Your profile\" and \"Sign out\" close up.\n\n**Decided without asking**\n1. *The wording.* \"The week’s ranking\", one of the two the ticket allows, because the place's title above it already says Rank and the neighbours say what will be there (\"The chapter’s tasks will be here…\"). Same length within two letters, so no line moved.\n2. *Searched `apps/web/src/text.ts` for any other hint that calls the ranking a board:* none. \"Leaderboard\" and \"the leaderboard\" are the setting's name as `docs/DESIGN.md` gives it, with the hint \"Who is listed on Rank.\"; left.\n3. *The components page broke the same rule* in its Big numbers specimen (\"3rd / on the board\"), and it was written from the phrase in `docs/DESIGN.md`, section 2. Both now say Rank. No test names either. The demo page says nothing of the ranking.\n4. *One more thing than the sentence, in this story's own spec, because the factory loop asks for it.* Recording showed a `no close-up` note the recording of 23 November did not have: criterion 1's step \"Her photo at the foot of the rail: her profile and Sign out\" stayed on the whole screen. Stories 2.5 and 2.6 put People and Teams between her name and Your profile, 263 pixels from top to bottom where a close-up holds 211. The step now names Your profile and Sign out, the two things its caption is about, and asserts her name without naming it for the film. Nothing asserted changed; no test was weakened, skipped or deleted. Recorded again: no note.\n\n**Not mine, found on the way: a test of story 2.6 can fail by turns.** `e2e/na-24.spec.ts:828`, \"A change refused, or made by somebody else, hands the keyboard to the control back in its place\", step \"Adding the last member refused\", failed once in three whole runs: the toast \"That did not work. Try again.\" was never seen. I lost its trace (my next command cleared `test-results`), so I reproduced the cause outside the suite with a throwaway copy of the test, since removed: the step adds Gamma's lead and does not wait for the server's answer before the refused add; when \"Added to the team.\" comes after the refusal, it takes the refusal toast's place, because one toast shows at a time. With the first answer held back, the refusal toast was gone as soon as it was let through. Alone, 20 of 20 passed. The test's fix is one line: wait for \"Added to the team.\" before `page.route(…, refused)`. Whether a late \"Added\" should hide a refusal at all is a design question for whoever takes it. Left alone here: it is another story's test.\n\n**For the product owner, nothing to decide.** For whoever builds Epic 8: `docs/GAMIFICATION.md`, `CLAUDE.md` and the stories of Epic 8 still say \"the weekly board\" and \"last week's board\" for the ranking. They are documents and stories, not hints, so the rule does not reach them, and the stories are not mine to edit.\n\n**QA:** the films of 23 November show the old sentence in criterion 3. Record again: `pnpm seed && pnpm e2e:evidence e2e/na-25.spec.ts && pnpm evidence:publish`."
+        },
+        {
+          "at": "2026-11-24T22:34",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Short pass after the gate's return, checked by the orchestrator without a review round: the diff 4ac8b68..55f014f is the sentence (\"The week's ranking will be here, with the XP from finished work.\"), the same word on the components page and in docs/DESIGN.md, and which things one step of AC1's film names; nothing asserted was removed. The builder's loop was green (868 tests, 202 browser tests); the gate runs the whole suite again on the merged head. Noted for the gate: e2e/na-24.spec.ts:828 failed once by turns in the builder's runs."
+        },
+        {
+          "at": "2026-11-24T22:44",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — A rail on a computer; a bar and a More sheet on a phone: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "A rail on a computer; a bar and a More sheet on a phone",
+              "path": "evidence/NA-25/ac1.webm",
+              "bytes": 976089
+            }
+          ]
+        },
+        {
+          "at": "2026-11-24T22:44",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — The current place is marked; Back works: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "The current place is marked; Back works",
+              "path": "evidence/NA-25/ac2.webm",
+              "bytes": 2201957
+            }
+          ]
+        },
+        {
+          "at": "2026-11-24T22:44",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Every place: what will appear, and a first step: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Every place: what will appear, and a first step",
+              "path": "evidence/NA-25/ac3.webm",
+              "bytes": 2482971
+            }
+          ]
+        },
+        {
+          "at": "2026-11-24T22:44",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — A page not for my role says so plainly: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "A page not for my role says so plainly",
+              "path": "evidence/NA-25/ac4.webm",
+              "bytes": 915231
+            }
+          ]
+        },
+        {
+          "at": "2026-11-24T22:45",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "**QA evidence, after the gate's return: all four criteria pass.** Recorded once on `788b4f2` with fresh demo data (`pnpm seed`), `pnpm e2e:evidence e2e/na-25.spec.ts`: 21 of 21 passed, the four `AC<n>` tests among them; nothing failed in the recording. `test-results/results.json` has no `no close-up` note for any test. Frames cut every two seconds, the last two seconds at five a second, and every quarter second where a close-up was short; read at full size and at 390 wide. Every criterion was judged anew; the branch now holds the whole epic, so the rail's sheet also shows People and Teams.\n\n- **AC1, pass.** On a computer the rail is filmed close up in three steps: Home and Board (about 3.5 s), Focus and Rank (about 2 to 2.25 s), Events, Playbooks and Growth (about 2 s and more), each label readable at 390 wide. Her photo at the rail's foot opens the sheet with her name, People and Teams, and a close-up on Your profile and Sign out (about 4 s). On a phone, the bar with Home, Board, the Focus disc, Rank and More (about 4 s), then the More sheet with Events, Playbooks, Growth and People (to the end, about 4 s).\n- **AC2, pass.** Close-ups at 390 wide show the black pill on Home, then Board, Focus, Rank and Events as she opens each; Back four times returns Rank, Focus, Board and Home, each marked again after a reload. An unknown address says \"There is no page here\"; another chapter's address says \"There is no chapter here for you\" with no rail. On a phone More is marked while Playbooks is open, Back after the sheet leaves her on Playbooks, and Back again returns Home, marked in the bar.\n- **AC3, pass.** Each of the seven places is filmed close up on its sentence and first-step button, 2.25 s or more each: Home \"Fill in your profile\", Board \"Add your skills\", Focus \"Set your time zone\", **Rank \"The week’s ranking will be here, with the XP from finished work.\" and \"Add a photo\"** (the new sentence; the word \"board\" is not there), Events \"Say what you study\", Playbooks and Growth \"Add skills to build\". Each first step lands on its part of Your profile with the keyboard on it. Rank again on a phone, the same new sentence, about 4 s.\n- **AC4, pass.** Alma (member) and Aksel (coordinator) open More: a close-up on Your profile and Sign out, no Invitations between them. At its address each gets \"This page is for leads. Only a lead of Alpha can invite people. You are a member / a coordinator.\", no error. Asta, a lead, gets the Invitations page; when the server refuses her, the same plain page.\n\nDemo data only: initials for photos, the only email a demo `@nucleate.test` address, small on the whole screen in AC3.\n\n**For a viewer on a phone (not failures, as on 23 November):**\n- AC2, \"Her profile, a member’s page, and back\": the profile form goes by in half a second and Alma's own page is never seen; only the return to Home is read. Back is proven by the other steps.\n- AC2, \"The sheet marks Playbooks; Back closes the sheet\": the open sheet with Playbooks marked is never seen, only the Playbooks page after Back. The phone's mark is proven by More (marked) and by Home in the bar at the end.\n- AC1, Focus and Rank: the close-up holds about 2.0 to 2.25 s, at the limit.\n\nVideos: https://nucleate-app-evidence.pages.dev/na-25/ (the four MP4s there are byte for byte this recording; also `evidence/NA-25/`, frames in `evidence/NA-25/frames/run-2026-11-24/`).\n\nRecord again: `pnpm seed && pnpm e2e:evidence e2e/na-25.spec.ts && pnpm evidence:publish`"
+        },
+        {
+          "at": "2026-11-24T22:45",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-25/"

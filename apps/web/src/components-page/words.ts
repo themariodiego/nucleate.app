@@ -123,7 +123,7 @@ export const words = {
     points: '1,240',
     xp: 'XP this week',
     third: '3rd',
-    place: 'on the board',
+    place: 'on Rank',
   },
   toast: {
     title: 'Toast',
