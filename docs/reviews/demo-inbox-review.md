@@ -44,3 +44,22 @@ Design: at 320 by 568 the demo's sentence and link push "Send invitations" under
 - **Taken with the three must-fix:** both `check-builds.mjs` assertions; the sentence and link on Invitations where they do not push the primary button off a 320 by 568 screen; the inbox asking again when the window comes back, or saying "Check again"; one sentence that opening a link signs this browser in as that person, and that a link works once; a way back to sign-in from the inbox; the inbox named in the demo page's intro or its link above the people; the empty state naming "Send again"; the old list kept while checking, and the label on the first load.
 - **By the orchestrator:** the stale lines in `docs/STATE.md`, the hand try under "Needs a human", and the builder's two readings under A20 (an address ending in `@nucleate.test`; a listing of fifteen minutes).
 - **Carried:** the deploy step asking the inbox after the reset (unproven until a real deploy, named in STATE); the other nits.
+
+## Second pass: approved
+
+**24 November 2026.** `1a2acc0..64ac533`: the fix round (`260d070`) and one short pass on a should-fix of the code re-review (`64ac533`). The same two reviewers, narrowly.
+
+**The orchestrator's checks on `64ac533`:** typecheck, lint, test (673), e2e (176 in 9.2 minutes) and check (the shell 141.2 KB of 180 KB), all exit 0.
+
+### Held
+
+Must-fix 1 to 3 are fixed, each with a test that fails without the fix: `POST /api/invitation` answers 404 with no cookie in `production`, `staging`, `''` and `undefined` and still opens in the local app; `docs/ARCHITECTURE.md:84` names the inbox; a lead on a browser without the code gets one alert in the first card with "Enter the code", which takes the keyboard, no toast, the typed rows kept, a second refusal said anew, and the alert gone when a send is taken. After the short pass a 401 asks `/api/session` first: a lead whose session has ended is taken to sign in and is not told of a code. Nothing of the demo's words reaches a production build (`__LOCAL_OR_PREVIEW__`, and two new client marks with their control); the build for no named environment offers no "Invitations". No assertion was loosened in any spec; `e2e/na-17.spec.ts` is untouched. At 320 by 568 "Send invitations" stands whole above the bar and "Open the demo inbox" is in view after a send; the inbox keeps its list while it checks and asks once when the window comes back; axe clean with the alert on screen.
+
+### Carried
+
+- **Should-fix:** the way round through "Enter the code" leaves Invitations and loses the typed rows, though the alert says "then send again" (keep the rows for the trip, or take the code in place); the focus ring on "Enter the code" and on "Open the demo inbox" runs through the last line of the sentence above (8 pixels between); a refused address that is not a demo one says "This address cannot be invited" with no reason (in a preview build say that the preview invites only addresses ending in @nucleate.test); a check that fails with emails on screen says the inbox could not be loaded above a list that is there; with no answer to `/api/session` the toast is the builder's own choice and no test holds it; "Send again" with the session gone is pressed by no test; the deploy step could ask the inbox after the reset and expect none.
+- **Nits:** at 320 by 568 no email is on the inbox's first screen; at 320 the demo people's buttons stand 7 to 9 pixels past the words' edge; a toast over a new row's buttons for four seconds; a mark from `words.closed` itself; the window's return fires two requests, as `use-teams.ts` does (one shared hook); the first pass's other nits.
+
+### Unproven until a real deploy
+
+The reset emptying the preview's outbox in D1; the whole way on the real preview with the door's cookie on a real phone; the new step in `e2e/na-17.spec.ts`, which says "Not proven in this run" until the Preview run that carries this change.
