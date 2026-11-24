@@ -40,6 +40,7 @@ it('answers 401 without a session, and reaches no chapter’s store', async () =
     '/api/c/alpha/me',
     '/api/c/gamma/me',
     '/api/c/alpha/contents',
+    '/api/c/alpha/settings',
   ]) {
     expect((await ask(path)).status, path).toBe(401);
   }

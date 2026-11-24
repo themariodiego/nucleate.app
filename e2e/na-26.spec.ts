@@ -530,6 +530,16 @@ test('A save that fails or gets no answer says so and keeps what was typed; two 
     expect(patches).toBe(1);
     await expect(history(page).getByRole('listitem')).toHaveCount(4);
     await expect(page.locator('body')).toHaveAttribute('data-asked', '1');
+    // A person's double click takes longer than an answer may: the second click of a gesture whose
+    // first was answered already reaches the form no more than one made while it waited.
+    const button = await save(page).boundingBox();
+    const middle = [(button?.x ?? 0) + (button?.width ?? 0) / 2, (button?.y ?? 0) + 20] as const;
+    await page.mouse.move(...middle);
+    await page.mouse.down({ clickCount: 2 });
+    await page.mouse.up({ clickCount: 2 });
+    await expect(page.locator('body')).toHaveAttribute('data-asked', '1');
+    await page.mouse.click(...middle);
+    await expect(page.locator('body')).toHaveAttribute('data-asked', '2');
   });
   await test.step('She is made a member meanwhile: the server’s refusal is the page for leads', async () => {
     await page.route(settings, (route) =>
