@@ -3,7 +3,6 @@ import {
   chapterNameMost,
   isTimeZone,
   settingNames,
-  settingsChangeSchema,
   startingSettings,
   timeZoneLabel,
   timeZones,
@@ -20,10 +19,9 @@ import { Choice } from '../ui/choice';
 import { Field } from '../ui/field';
 import { oncePerGesture } from '../ui/keyboard';
 import { useToast } from '../ui/toast';
+import { changeFrom, sizes, type Typed, type Wrong } from './change';
 
 const words = text.settings;
-const sizes = ['xpSmall', 'xpMedium', 'xpLarge'] as const;
-const isSize = (setting: string) => sizes.some((size) => size === setting);
 
 /** A time zone as the menu and the history name it; one this browser does not know, as it is written. */
 export const zoneWords = (zone: string) => (isTimeZone(zone) ? timeZoneLabel(zone) : zone);
@@ -40,7 +38,14 @@ const swatches: Record<Accent, string> = {
 const pill =
   'relative inline-flex h-control-dense cursor-pointer items-center gap-8 rounded-control border border-line-strong bg-surface px-16 text-body-sm ease-brand select-none hover:bg-line has-[:checked]:border-transparent has-[:checked]:bg-ink has-[:checked]:text-surface has-[:checked]:hover:bg-ink-hover has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink has-[:focus-visible]:outline-solid motion-safe:transition motion-safe:duration-fast';
 
-/** The chapter's accent, one of the palette's five: each by its colour and its name. */
+/** What is said under a field whose setting cannot be saved as it stands. */
+function saysWhy(setting: SettingName, why: Wrong[SettingName]) {
+  if (why === 'name') return words.noName;
+  const ofTheOrder = why === 'order' && (setting === 'xpMedium' || setting === 'xpLarge');
+  return ofTheOrder ? words.xpOrder[setting] : words.notXp(xpLimits.least, xpLimits.most);
+}
+
+/** The chapter's accent, one of four from the palette: each by its colour and its name. */
 function AccentChoice({ value, onChange }: { value: string; onChange: (accent: Accent) => void }) {
   const [label, note] = [useId(), useId()];
   return (
@@ -93,8 +98,9 @@ export function SettingsForm({
   save: (change: SettingsChange) => Promise<boolean>;
 }) {
   // What the lead typed or chose and has not saved, as the controls hold it; the rest is as kept.
-  const [typed, setTyped] = useState<Partial<Record<SettingName, string>>>({});
-  const [wrong, setWrong] = useState<SettingName[]>([]);
+  const [typed, setTyped] = useState<Typed>({});
+  // What is wrong with a setting as it stands in its control, in the words under its field.
+  const [wrong, setWrong] = useState<Partial<Record<SettingName, string>>>({});
   const [tries, setTries] = useState(0);
   const [saving, setSaving] = useState(false);
   const underWay = useRef(false);
@@ -108,7 +114,7 @@ export function SettingsForm({
       const value = typeof to === 'string' ? to : to.target.value;
       setTyped((before) => ({ ...before, [setting]: value }));
       // What was said of this setting was said of what stood here before.
-      setWrong((before) => before.filter((one) => one !== setting));
+      setWrong((before) => ({ ...before, [setting]: undefined }));
     },
   });
   const zones = useMemo(
@@ -124,43 +130,33 @@ export function SettingsForm({
 
   const nothingChanged = () => {
     setTyped({});
-    setWrong([]);
+    setWrong({});
     showToast({ message: words.nothingChanged });
   };
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (underWay.current) return;
     setTries(tries + 1);
-    // XP is a whole number written in digits, and anything else no number at all.
-    const said = Object.entries(typed).map(([setting, value]) => {
-      const digits = /^\d+$/.test(value.trim()) ? Number(value) : Number.NaN;
-      return [setting, isSize(setting) ? digits : value];
-    });
-    if (said.length === 0) {
-      nothingChanged();
-      return;
-    }
-    const asked = settingsChangeSchema.safeParse(Object.fromEntries(said));
-    if (!asked.success) {
-      const found = settingNames.filter((setting) =>
-        asked.error.issues.some(({ path: [part] }) => part === setting),
-      );
-      setWrong(found);
+    const read = changeFrom(typed, kept);
+    if ('wrong' in read) {
+      const found = settingNames.filter((setting) => read.wrong[setting]);
+      const sentences = found.map((setting): [SettingName, string] => [
+        setting,
+        saysWhy(setting, read.wrong[setting]),
+      ]);
+      setWrong(Object.fromEntries(sentences));
       const first = form.current?.elements.namedItem(found[0] ?? '');
       if (first instanceof HTMLElement) first.focus();
       return;
     }
-    const changed = Object.entries(asked.data).filter(
-      ([setting, value]) => value !== kept[setting as SettingName],
-    );
-    if (changed.length === 0) {
+    if (Object.keys(read.change).length === 0) {
       nothingChanged();
       return;
     }
-    setWrong([]);
+    setWrong({});
     underWay.current = true;
     setSaving(true);
-    void save(Object.fromEntries(changed))
+    void save(read.change)
       .then((saved) => {
         // The controls show what is kept from here on: a name without its outer spaces.
         if (saved) setTyped({});
@@ -170,9 +166,6 @@ export function SettingsForm({
         setSaving(false);
       });
   };
-  const xpError = (size: SettingName) =>
-    wrong.includes(size) ? words.notXp(xpLimits.least, xpLimits.most) : undefined;
-
   return (
     <form
       ref={form}
@@ -184,7 +177,7 @@ export function SettingsForm({
       <Field
         label={words.name}
         hint={words.nameHint(chapterNameMost)}
-        error={wrong.includes('name') ? words.noName : undefined}
+        error={wrong.name}
         errorNumber={tries}
         maxLength={chapterNameMost}
         autoComplete="off"
@@ -219,14 +212,14 @@ export function SettingsForm({
         <div className="grid grid-cols-1 gap-4">
           <p id={xpLabel}>{words.xp}</p>
           <p id={xpNote} className="text-body-sm text-ink-soft">
-            {words.xpHint}
+            {words.xpHint(xpLimits.least, xpLimits.most)}
           </p>
         </div>
         {sizes.map((size) => (
           <Field
             key={size}
             label={words.sizes[size]}
-            error={xpError(size)}
+            error={wrong[size]}
             errorNumber={tries}
             inputMode="numeric"
             autoComplete="off"

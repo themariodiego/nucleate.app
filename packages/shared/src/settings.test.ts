@@ -6,6 +6,7 @@ import {
   settingsChangeSchema,
   startingSettings,
   weekDays,
+  xpInOrderSchema,
   xpLimits,
 } from './settings';
 
@@ -78,6 +79,22 @@ it('takes XP as a whole number within its bounds, and nothing else', () => {
       expect(takes({ [size]: refused }), `${size} ${String(refused)}`).toBe(false);
     }
   }
+});
+
+it('holds the XP of the three sizes in order, equal allowed, and names the size that earns too little', () => {
+  const wrong = (xpSmall: number, xpMedium: number, xpLarge: number) => {
+    const read = xpInOrderSchema.safeParse({ xpSmall, xpMedium, xpLarge });
+    return read.success ? [] : read.error.issues.map(({ path }) => path.join('.'));
+  };
+  expect(wrong(10, 25, 50)).toEqual([]);
+  expect(wrong(25, 25, 25)).toEqual([]);
+  expect(wrong(1, 1, 1000)).toEqual([]);
+  // The larger of two sizes is the one that earns too little.
+  expect(wrong(26, 25, 50)).toEqual(['xpMedium']);
+  expect(wrong(10, 51, 50)).toEqual(['xpLarge']);
+  expect(wrong(50, 25, 10)).toEqual(['xpMedium', 'xpLarge']);
+  // What every chapter starts with is in order.
+  expect(xpInOrderSchema.safeParse(startingSettings).success).toBe(true);
 });
 
 it('takes the days, the accents and the leaderboards there are, and no other', () => {

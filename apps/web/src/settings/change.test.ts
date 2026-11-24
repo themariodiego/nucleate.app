@@ -1,0 +1,47 @@
+import { startingSettings, type Settings } from '@nucleate/shared';
+import { expect, it } from 'vitest';
+import { changeFrom } from './change';
+
+const kept: Settings = { ...startingSettings, name: 'Gamma' };
+
+it('reads what a form holds as a change of only what differs from what is kept', () => {
+  expect(changeFrom({}, kept)).toEqual({ change: {} });
+  // Put back to what it was, or the same with spaces around it: no change.
+  expect(changeFrom({ name: '  Gamma ', xpLarge: '50', accent: 'green' }, kept)).toEqual({
+    change: {},
+  });
+  expect(
+    changeFrom(
+      { name: ' Gamma Aarhus ', xpLarge: ' 60 ', accent: 'green', weekStart: 'sunday' },
+      kept,
+    ),
+  ).toEqual({ change: { name: 'Gamma Aarhus', xpLarge: 60, weekStart: 'sunday' } });
+});
+
+it('says what is wrong with a name or an XP that cannot be one, each by its field', () => {
+  expect(changeFrom({ name: '   ' }, kept)).toEqual({ wrong: { name: 'name' } });
+  for (const typed of ['', '0', '1001', '7.5', 'ten', '1e2', '-5', '0x10']) {
+    expect(changeFrom({ xpSmall: typed }, kept), typed).toEqual({ wrong: { xpSmall: 'xp' } });
+  }
+  expect(changeFrom({ name: '', xpSmall: '0', xpLarge: 'many', accent: 'blue' }, kept)).toEqual({
+    wrong: { name: 'name', xpSmall: 'xp', xpLarge: 'xp' },
+  });
+});
+
+it('holds the three sizes in order, what was typed over what is kept, and names the size that earns too little', () => {
+  // 10, 25 and 50 are kept.
+  expect(changeFrom({ xpSmall: '26' }, kept)).toEqual({ wrong: { xpMedium: 'order' } });
+  expect(changeFrom({ xpLarge: '24' }, kept)).toEqual({ wrong: { xpLarge: 'order' } });
+  expect(changeFrom({ xpSmall: '60', xpMedium: '55' }, kept)).toEqual({
+    wrong: { xpMedium: 'order', xpLarge: 'order' },
+  });
+  expect(changeFrom({ xpSmall: '25' }, kept)).toEqual({ change: { xpSmall: 25 } });
+  expect(changeFrom({ xpSmall: '60', xpMedium: '60', xpLarge: '60' }, kept)).toEqual({
+    change: { xpSmall: 60, xpMedium: 60, xpLarge: 60 },
+  });
+  // A chapter whose sizes are out of order already, as one from before the rule could be, can
+  // still change what is no size: the store asks the same.
+  const disorder = { ...kept, xpSmall: 90 };
+  expect(changeFrom({ accent: 'blue' }, disorder)).toEqual({ change: { accent: 'blue' } });
+  expect(changeFrom({ xpLarge: '95' }, disorder)).toEqual({ wrong: { xpMedium: 'order' } });
+});

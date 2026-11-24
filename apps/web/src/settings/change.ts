@@ -1,0 +1,62 @@
+import {
+  settingNames,
+  settingsChangeSchema,
+  xpInOrderSchema,
+  type SettingName,
+  type Settings,
+  type SettingsChange,
+} from '@nucleate/shared';
+
+/** The settings that are the XP of a task, by its size. */
+export const sizes = ['xpSmall', 'xpMedium', 'xpLarge'] as const;
+const isSize = (setting: string) => sizes.some((size) => size === setting);
+
+/** What a lead typed or chose and has not saved, as the controls hold it. */
+export type Typed = Partial<Record<SettingName, string>>;
+
+/** Why what stands in a control cannot be the setting: no name, no XP, or less XP than a smaller task earns. */
+export type Wrong = Partial<Record<SettingName, 'name' | 'xp' | 'order'>>;
+
+// XP is a whole number written in digits, and anything else no number at all.
+const carried = (typed: Typed) =>
+  Object.entries(typed).map(([setting, value]) => {
+    const digits = /^\d+$/.test(value.trim()) ? Number(value) : Number.NaN;
+    return [setting, isSize(setting) ? digits : value];
+  });
+
+/** The settings a failed reading names, each with what is wrong with it. */
+const wrongIn = (
+  { issues }: { issues: { path: PropertyKey[] }[] },
+  why: (setting: SettingName) => Wrong[SettingName],
+): Wrong =>
+  Object.fromEntries(
+    settingNames
+      .filter((setting) => issues.some(({ path: [part] }) => part === setting))
+      .map((setting) => [setting, why(setting)]),
+  );
+
+/**
+ * Reads what a lead's form holds as a change to what the chapter keeps: only the settings that
+ * differ, so that a save never puts back what another lead changed meanwhile, and none at all
+ * when nothing differs. Or, where something cannot be a setting, what is wrong with each: by the
+ * schema the server reads a change by, and then, for a change that names a size, by the order of
+ * the three sizes, what was typed over what is kept, as the chapter's store holds it.
+ */
+export function changeFrom(
+  typed: Typed,
+  kept: Settings,
+): { change: SettingsChange } | { wrong: Wrong } {
+  if (Object.keys(typed).length === 0) return { change: {} };
+  const asked = settingsChangeSchema.safeParse(Object.fromEntries(carried(typed)));
+  if (!asked.success) {
+    return { wrong: wrongIn(asked.error, (setting) => (setting === 'name' ? 'name' : 'xp')) };
+  }
+  const inOrder = xpInOrderSchema.safeParse({ ...kept, ...asked.data });
+  if (!inOrder.success && sizes.some((size) => size in asked.data)) {
+    return { wrong: wrongIn(inOrder.error, () => 'order') };
+  }
+  const differing = Object.entries(asked.data).filter(
+    ([setting, value]) => value !== kept[setting as SettingName],
+  );
+  return { change: Object.fromEntries(differing) };
+}

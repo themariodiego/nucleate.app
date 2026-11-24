@@ -123,6 +123,35 @@ it('changes settings for a lead, and lists each change with who made it and when
   expect(await asta.settings()).toEqual(twice);
 });
 
+it('holds the XP of the three sizes in order, against what the chapter has, and writes nothing it refuses', async () => {
+  const asta = await signedIn('alpha.lead');
+  const refused = async (change: SettingsChange) => {
+    const answer = await asta.change(change);
+    return [answer.status, await answer.json()];
+  };
+  // A chapter starts with 10, 25 and 50. A small task may not earn more than a medium one, nor a
+  // medium one more than a large one, whichever of them the change names.
+  expect(await refused({ xpSmall: 26 })).toEqual([409, { refused: 'xpOrder' }]);
+  expect(await refused({ xpMedium: 51 })).toEqual([409, { refused: 'xpOrder' }]);
+  expect(await refused({ xpLarge: 24 })).toEqual([409, { refused: 'xpOrder' }]);
+  expect(await refused({ xpSmall: 30, xpMedium: 20 })).toEqual([409, { refused: 'xpOrder' }]);
+  // One good setting does not carry a refused one: nothing of the change is made or listed.
+  expect(await refused({ name: 'Alpha Copenhagen', xpSmall: 26 })).toEqual([
+    409,
+    { refused: 'xpOrder' },
+  ]);
+  expect(await asta.settings()).toEqual({
+    settings: { name: 'Alpha', ...startingSettings },
+    history: [],
+    older: false,
+  });
+
+  // Equal is in order, and so is a change that moves two sizes past where one alone could not go.
+  expect((await changed(await asta.change({ xpSmall: 25 }))).settings.xpSmall).toBe(25);
+  const moved = await changed(await asta.change({ xpMedium: 60, xpLarge: 60 }));
+  expect(moved.settings).toMatchObject({ xpSmall: 25, xpMedium: 60, xpLarge: 60 });
+});
+
 it('lists changes in the order the store made them, also when the clocks of two requests cross', async () => {
   const asta = await signedIn('alpha.lead');
   // A request reads the clock before it reaches the store: the first to arrive there may carry
@@ -372,7 +401,7 @@ it('answers the hundred newest changes, and says that older ones are kept', asyn
   const time = vi.spyOn(clock, 'now');
   for (let at = 0; at < 101; at += 1) {
     time.mockReturnValue(new Date(Date.UTC(2026, 10, 24, 12, 0, at)));
-    expect((await asta.change({ xpSmall: 100 + at })).status).toBe(200);
+    expect((await asta.change({ xpLarge: 100 + at })).status).toBe(200);
   }
 
   const { history, older } = await asta.settings();

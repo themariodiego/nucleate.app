@@ -13,6 +13,7 @@ import {
   type Profile,
   type Role,
   type SettingsChange,
+  type SettingsRefused,
   type TeamAction,
   type Teams,
   type WhoAmI,
@@ -475,14 +476,14 @@ export class ChapterStore extends DurableObject<Env> {
   /**
    * Changes settings and lists each change in the history, in one transaction, for a member who
    * may (`settings.ts`): nothing for anybody else. Answers the settings and their history as they
-   * are then.
+   * are then, or why the change was not made.
    */
   changeSettings(
     userId: string,
     change: SettingsChange,
     startedAs: string,
     now: Date,
-  ): ChapterSettings | undefined {
+  ): ChapterSettings | SettingsRefused | undefined {
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
       if (!actor || !can(actor, 'change-settings')) return undefined;

@@ -274,15 +274,25 @@ export const text = {
       off: 'Off',
     },
     xp: 'XP for a finished task',
-    xpHint: 'What an approved task earns, by its size.',
+    // What may be entered, said before any mistake.
+    xpHint: (least: number, most: number) =>
+      `What an approved task earns, by its size. A whole number from ${least} to ${most}; a larger task earns at least as much as a smaller one.`,
     sizes: { xpSmall: 'Small task', xpMedium: 'Medium task', xpLarge: 'Large task' },
     notXp: (least: number, most: number) => `Enter a whole number from ${least} to ${most}.`,
+    // Under the size that earns too little: the larger of two that are out of order.
+    xpOrder: {
+      xpMedium: 'A medium task earns at least as much as a small one.',
+      xpLarge: 'A large task earns at least as much as a medium one.',
+    },
     save: 'Save changes',
     notLoaded: 'The settings could not be loaded.',
     // Toasts: one line, about thirty letters on the narrowest phone.
     saved: 'Settings saved.',
     nothingChanged: 'Nothing has changed.',
     notSaved: 'Not saved. Try again.',
+    // The server holds the order of the three sizes against what the chapter has now, which this
+    // page did not know: the settings are asked for anew.
+    xpRefused: 'Not saved. Check the XP.',
     // No answer came: the server may have saved it. The history, asked for anew, says whether.
     noAnswer: 'No answer. Check the history.',
     history: 'History',

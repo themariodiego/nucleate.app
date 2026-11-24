@@ -11,6 +11,7 @@ import {
   pendingInvitationsSchema,
   personSchema,
   sessionSchema,
+  settingsRefusedSchema,
   teamRefusedSchema,
   teamsSchema,
   type ConsentDecision,
@@ -183,10 +184,18 @@ export const api = {
   /** A chapter's settings with the history of their changes. For a lead: `not-allowed` for anybody else. */
   settings: async (chapter: string) =>
     chapterSettingsSchema.parse(await (await ask(`/api/c/${chapter}/settings`)).json()),
-  /** Changes one setting or several, and answers them all, with their history, as they are then. */
+  /**
+   * Changes one setting or several, and answers them all, with their history, as they are then,
+   * or why the change was not made (a 409): it would leave the XP of the three sizes out of order.
+   */
   changeSettings: async (chapter: string, change: SettingsChange) => {
-    const changed = await ask(`/api/c/${chapter}/settings`, 'PATCH', change);
-    return chapterSettingsSchema.parse(await changed.json());
+    try {
+      const changed = await ask(`/api/c/${chapter}/settings`, 'PATCH', change);
+      return chapterSettingsSchema.parse(await changed.json());
+    } catch (error) {
+      if (!(error instanceof Refused) || error.said?.status !== 409) throw error;
+      return settingsRefusedSchema.parse(await error.said.json());
+    }
   },
   /** Opens an invitation with its link's token: the chapter joined, and whether this browser is signed in now. `not-found` is one that no longer works. */
   openInvitation: async (token: string) =>

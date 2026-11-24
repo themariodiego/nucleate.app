@@ -1,4 +1,4 @@
-import { settingsChangeSchema, type ChapterSettings } from '@nucleate/shared';
+import { settingsChangeSchema, type ChapterSettings, type SettingsRefused } from '@nucleate/shared';
 import { eq } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import { chapterStore } from '../chapter/chapter-store';
@@ -26,14 +26,18 @@ async function settleName(env: Env, chapterId: string, kept: () => Promise<strin
 }
 
 /**
- * Answers what the store answered: the settings with their history, or 403 for a member who may
- * not. Where the store's name for the chapter is not the directory's, the directory is first made
+ * Answers what the store answered: the settings with their history, 403 for a member who may
+ * not, or 409 with the reason for a change it refused. Where the store's name for the chapter is not the directory's, the directory is first made
  * to say the same. That step never fails the answer: the store has made the change and listed it,
  * so a directory that could not be written is told to the log, and the next reading or change of
  * the settings takes the step again.
  */
-async function answered(c: Context<InChapter>, answer: ChapterSettings | undefined) {
+async function answered(
+  c: Context<InChapter>,
+  answer: ChapterSettings | SettingsRefused | undefined,
+) {
   if (!answer) return c.body(null, 403);
+  if ('refused' in answer) return c.json<SettingsRefused>(answer, 409);
   const { id, name } = c.var.chapter;
   if (answer.settings.name !== name) {
     const store = chapterStore(c.env, id);

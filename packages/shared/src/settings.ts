@@ -29,6 +29,19 @@ export const leaderboards = ['opt-out', 'opt-in', 'off'] as const;
 export const xpLimits = { least: 1, most: 1000 } as const;
 const xp = z.int().min(xpLimits.least).max(xpLimits.most);
 
+const sizes = { xpSmall: xp, xpMedium: xp, xpLarge: xp };
+
+/**
+ * The XP of the three sizes, held in order: a small task earns no more than a medium one, and a
+ * medium one no more than a large one. Equal is in order. Of two sizes out of order, the larger is
+ * the one named wrong: it earns too little. The one rule for it: the settings page holds what a
+ * lead typed to it over what the chapter has, and the chapter's store what a change would leave.
+ */
+export const xpInOrderSchema = z
+  .object(sizes)
+  .refine(({ xpSmall, xpMedium }) => xpSmall <= xpMedium, { path: ['xpMedium'] })
+  .refine(({ xpMedium, xpLarge }) => xpMedium <= xpLarge, { path: ['xpLarge'] });
+
 // Each setting as a lead may set it. A name by the rules a chapter is started by; a time zone by a
 // name the platform has for it; XP as a whole number within its bounds.
 const asSet = {
@@ -37,9 +50,7 @@ const asSet = {
   weekStart: z.enum(weekDays),
   accent: z.enum(accents),
   leaderboard: z.enum(leaderboards),
-  xpSmall: xp,
-  xpMedium: xp,
-  xpLarge: xp,
+  ...sizes,
 };
 
 /** The settings there are, in the order the settings page has them. */
@@ -94,6 +105,10 @@ export const settingChangedSchema = z.object({
   to: value,
 });
 export type SettingChanged = z.infer<typeof settingChangedSchema>;
+
+/** Why a change of settings was not made: it would leave the XP of the three sizes out of order. */
+export const settingsRefusedSchema = z.object({ refused: z.literal('xpOrder') });
+export type SettingsRefused = z.infer<typeof settingsRefusedSchema>;
 
 /** How many changes the history answers at most: the newest. */
 export const historyShown = 100;

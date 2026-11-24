@@ -72,8 +72,10 @@ export {
   leaderboards,
   settingNames,
   settingsChangeSchema,
+  settingsRefusedSchema,
   startingSettings,
   weekDays,
+  xpInOrderSchema,
   xpLimits,
   type Accent,
   type ChapterSettings,
@@ -81,6 +83,7 @@ export {
   type SettingName,
   type Settings,
   type SettingsChange,
+  type SettingsRefused,
 } from './settings';
 export {
   dayOf,

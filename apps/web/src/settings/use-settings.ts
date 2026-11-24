@@ -1,4 +1,4 @@
-import type { ChapterSettings, SettingsChange } from '@nucleate/shared';
+import type { ChapterSettings, SettingsChange, SettingsRefused } from '@nucleate/shared';
 import { useContext, useRef, useState } from 'react';
 import { api, refusalOf, useAnswer, wasAnswered } from '../api';
 import { KeepChapter } from '../shell/chapter';
@@ -29,21 +29,33 @@ export function useSettings(chapter: string) {
   const keepChapter = useContext(KeepChapter);
   const showToast = useToast();
 
-  const numbered = (question: Promise<ChapterSettings>) => {
+  const numbered = <Answer extends ChapterSettings | SettingsRefused>(
+    question: Promise<Answer>,
+  ) => {
     sent.current += 1;
     const number = sent.current;
     return question.then((answer) => {
-      if (number <= keptAt.current) return;
-      keptAt.current = number;
-      setAnswered(answer);
-      keepChapter({ name: answer.settings.name, accent: answer.settings.accent });
+      if (!('refused' in answer) && number > keptAt.current) {
+        keptAt.current = number;
+        setAnswered(answer);
+        keepChapter({ name: answer.settings.name, accent: answer.settings.accent });
+      }
+      return answer;
     });
   };
+  /** Asks for the settings anew: what the server keeps, and its history, say what is so. */
+  const reload = () => numbered(api.settings(chapter)).then(() => undefined);
 
   /** Asks the server for a change, says how it went, and answers whether it was made. */
   const change = (asked: SettingsChange): Promise<boolean> =>
     numbered(api.changeSettings(chapter, asked)).then(
-      () => {
+      (answer) => {
+        if ('refused' in answer) {
+          // The order of the three sizes, against what the chapter has now: this page was behind.
+          showToast({ message: words.xpRefused });
+          reload().catch(() => undefined);
+          return false;
+        }
         showToast({ message: words.saved });
         return true;
       },
@@ -57,7 +69,7 @@ export function useSettings(chapter: string) {
         } else {
           // The server may have made the change: what it keeps, and its history, say whether.
           showToast({ message: words.noAnswer });
-          numbered(api.settings(chapter)).catch(() => undefined);
+          reload().catch(() => undefined);
         }
         return false;
       },

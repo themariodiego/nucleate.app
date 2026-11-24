@@ -7,6 +7,8 @@ import {
   type ChapterSettings,
   type Settings,
   type SettingsChange,
+  type SettingsRefused,
+  xpInOrderSchema,
 } from '@nucleate/shared';
 import { desc, eq, sql } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
@@ -66,7 +68,8 @@ export function settingsWithHistory(tx: Transaction, startedAs: string): Chapter
 /**
  * Changes settings, for a member whom the store has found may, and lists each setting that is no
  * longer what it was in the history, with who and when, in the same transaction. A setting set to
- * what it is changes nothing and is not listed. Two leads who change settings at the same moment
+ * what it is changes nothing and is not listed. A change that would leave a smaller task earning
+ * more than a larger one is refused whole. Two leads who change settings at the same moment
  * are served one after the other: each change is made and listed, a later change to the same
  * setting from what the earlier one made it, so that nothing is replaced unseen.
  */
@@ -76,8 +79,13 @@ export function changeSettings(
   change: SettingsChange,
   startedAs: string,
   now: Date,
-): ChapterSettings {
+): ChapterSettings | SettingsRefused {
   const before = settingsOf(tx, startedAs);
+  // A change that names a size must leave the three in order, against what the chapter has now.
+  const namesASize = settingNames.some((setting) => setting.startsWith('xp') && setting in change);
+  if (namesASize && !xpInOrderSchema.safeParse({ ...before, ...change }).success) {
+    return { refused: 'xpOrder' };
+  }
   const changed = settingNames.flatMap((setting) => {
     const [from, to] = [before[setting], change[setting]];
     return to === undefined || to === from ? [] : [{ setting, from, to }];
