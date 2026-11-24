@@ -288,7 +288,10 @@ export const text = {
     notLoaded: 'The settings could not be loaded.',
     // Toasts: one line, about thirty letters on the narrowest phone.
     saved: 'Settings saved.',
+    // Said only once the server has been asked: this browser's copy may be behind.
     nothingChanged: 'Nothing has changed.',
+    // Nor could the server be asked whether anything has.
+    notChecked: 'No answer. Try again.',
     notSaved: 'Not saved. Try again.',
     // The server holds the order of the three sizes against what the chapter has now, which this
     // page did not know: the settings are asked for anew.

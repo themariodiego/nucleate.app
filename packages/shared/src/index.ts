@@ -72,6 +72,7 @@ export {
   leaderboards,
   settingNames,
   settingsChangeSchema,
+  settingsChangedSchema,
   settingsRefusedSchema,
   startingSettings,
   weekDays,
@@ -83,6 +84,7 @@ export {
   type SettingName,
   type Settings,
   type SettingsChange,
+  type SettingsChanged,
   type SettingsRefused,
 } from './settings';
 export {

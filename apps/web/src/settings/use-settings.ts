@@ -46,8 +46,28 @@ export function useSettings(chapter: string) {
   /** Asks for the settings anew: what the server keeps, and its history, say what is so. */
   const reload = () => numbered(api.settings(chapter)).then(() => undefined);
 
-  /** Asks the server for a change, says how it went, and answers whether it was made. */
-  const change = (asked: SettingsChange): Promise<boolean> =>
+  /**
+   * Nothing a lead holds differs from this browser's copy of the settings, which another lead's
+   * change may have left behind: the settings are asked for anew before anything is said.
+   */
+  const look = (): Promise<boolean> =>
+    reload().then(
+      () => {
+        showToast({ message: words.nothingChanged });
+        return true;
+      },
+      () => {
+        showToast({ message: words.notChecked });
+        return false;
+      },
+    );
+
+  /**
+   * Asks the server for a change, says how it went, and answers whether what the form holds is now
+   * what the server keeps. "Settings saved." is said only of a change the server made: a change
+   * that asked for what another lead had set already changed nothing, and is said so.
+   */
+  const send = (asked: SettingsChange): Promise<boolean> =>
     numbered(api.changeSettings(chapter, asked)).then(
       (answer) => {
         if ('refused' in answer) {
@@ -56,7 +76,7 @@ export function useSettings(chapter: string) {
           reload().catch(() => undefined);
           return false;
         }
-        showToast({ message: words.saved });
+        showToast({ message: answer.changed.length > 0 ? words.saved : words.nothingChanged });
         return true;
       },
       (error: unknown) => {
@@ -74,6 +94,8 @@ export function useSettings(chapter: string) {
         return false;
       },
     );
+
+  const change = (asked: SettingsChange) => (Object.keys(asked).length > 0 ? send(asked) : look());
 
   const kept = answered ?? (loaded.state === 'ready' ? loaded.data : undefined);
   const notALead = refused || (loaded.state === 'refused' && loaded.refusal === 'not-allowed');

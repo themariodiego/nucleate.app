@@ -1,4 +1,9 @@
-import { settingsChangeSchema, type ChapterSettings, type SettingsRefused } from '@nucleate/shared';
+import {
+  settingsChangeSchema,
+  type ChapterSettings,
+  type SettingsChanged,
+  type SettingsRefused,
+} from '@nucleate/shared';
 import { eq } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import { chapterStore } from '../chapter/chapter-store';
@@ -34,7 +39,7 @@ async function settleName(env: Env, chapterId: string, kept: () => Promise<strin
  */
 async function answered(
   c: Context<InChapter>,
-  answer: ChapterSettings | SettingsRefused | undefined,
+  answer: ChapterSettings | SettingsChanged | SettingsRefused | undefined,
 ) {
   if (!answer) return c.body(null, 403);
   if ('refused' in answer) return c.json<SettingsRefused>(answer, 409);
@@ -45,7 +50,7 @@ async function answered(
       console.error(reportOf(error, `${c.req.method} /api/c/:chapter/settings`));
     });
   }
-  return c.json<ChapterSettings>(answer);
+  return c.json<ChapterSettings | SettingsChanged>(answer);
 }
 
 /**

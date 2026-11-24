@@ -452,6 +452,59 @@ test('AC4: each change is listed in a history with who made it and when', async 
   });
 });
 
+test('A second lead’s change, made while the first lead’s page is open, is kept and shown, and the page says only what is so', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page, { nora: 'lead' });
+  const leaderboard = page.getByLabel('Leaderboard');
+  const entries = history(page).getByRole('listitem');
+  /** Nora, on a device of her own, while Greta's page stays as it is. */
+  const noraSets = async (change: SettingsChange) => {
+    await gamma.signInAs('nora');
+    await gamma.change(change);
+    await gamma.signInAs('greta');
+  };
+  await openSettings(page, gamma.slug);
+
+  await test.step('Greta renames the chapter on a page that is behind: Nora’s changes stay as Nora made them', async () => {
+    await noraSets({ leaderboard: 'off', xpLarge: 70 });
+    await expect(chosenIn(leaderboard)).toHaveText('Everyone, with an opt-out');
+    await page.getByLabel('Chapter name').fill('Gamma Aarhus');
+    await saved(page);
+    // Only the name was sent: the server has all three, and so has her page from its answer.
+    expect((await gamma.kept()).settings).toMatchObject({
+      name: 'Gamma Aarhus',
+      leaderboard: 'off',
+      xpLarge: 70,
+    });
+    await expect(chosenIn(leaderboard)).toHaveText('Off');
+    await expect(page.getByLabel('Large task')).toHaveValue('70');
+    await expect(entries).toHaveText([
+      /^Greta Example changed the chapter’s name/,
+      /^Nora Example changed the XP for a large task from 50 to 70\./,
+      /^Nora Example changed the leaderboard/,
+    ]);
+  });
+  await test.step('She presses Save with nothing changed: the page asks anew before it says so', async () => {
+    await noraSets({ weekStart: 'sunday' });
+    await page.getByText('Settings saved.').waitFor({ state: 'hidden' });
+    await save(page).click();
+    await expect(page.getByText('Nothing has changed.')).toBeVisible();
+    await expect(chosenIn(page.getByLabel('Week starts on'))).toHaveText('Sunday');
+    await expect(entries).toHaveCount(4);
+  });
+  await test.step('She chooses what Nora chose a moment ago: nothing is said to be saved', async () => {
+    await noraSets({ accent: 'blue' });
+    await page.getByRole('radiogroup', { name: 'Accent' }).getByText('Blue').click();
+    await save(page).click();
+    await expect(entries).toHaveCount(5);
+    // One toast for one save: the words are of what the server did, which was nothing.
+    await expect(page.getByRole('status')).toHaveText('Nothing has changed.');
+    await expect(entries.first()).toContainText('Nora Example changed the accent');
+    await expect(accent(page, 'Blue')).toBeChecked();
+  });
+});
+
 test('Every accent of the palette keeps a member’s letters readable, and the choice has a name beside its colour', async ({
   page,
 }) => {

@@ -7,6 +7,7 @@ import {
   type ChapterSettings,
   type Settings,
   type SettingsChange,
+  type SettingsChanged,
   type SettingsRefused,
   xpInOrderSchema,
 } from '@nucleate/shared';
@@ -68,7 +69,7 @@ export function settingsWithHistory(tx: Transaction, startedAs: string): Chapter
 /**
  * Changes settings, for a member whom the store has found may, and lists each setting that is no
  * longer what it was in the history, with who and when, in the same transaction. A setting set to
- * what it is changes nothing and is not listed. A change that would leave a smaller task earning
+ * what it is changes nothing and is not listed, and the answer names the settings that changed. A change that would leave a smaller task earning
  * more than a larger one is refused whole. Two leads who change settings at the same moment
  * are served one after the other: each change is made and listed, a later change to the same
  * setting from what the earlier one made it, so that nothing is replaced unseen.
@@ -79,7 +80,7 @@ export function changeSettings(
   change: SettingsChange,
   startedAs: string,
   now: Date,
-): ChapterSettings | SettingsRefused {
+): SettingsChanged | SettingsRefused {
   const before = settingsOf(tx, startedAs);
   // A change that names a size must leave the three in order, against what the chapter has now.
   const namesASize = settingNames.some((setting) => setting.startsWith('xp') && setting in change);
@@ -106,5 +107,6 @@ export function changeSettings(
         .run();
     }
   }
-  return settingsWithHistory(tx, startedAs);
+  const made = changed.map(({ setting }) => setting);
+  return { ...settingsWithHistory(tx, startedAs), changed: made };
 }

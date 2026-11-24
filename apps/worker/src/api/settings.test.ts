@@ -170,6 +170,22 @@ it('lists changes in the order the store made them, also when the clocks of two 
   ]);
 });
 
+it('says with its answer which settings a change changed, and none where it changed nothing', async () => {
+  const asta = await signedIn('alpha.lead');
+  const made = async (change: SettingsChange) =>
+    (await (await asta.change(change)).json<{ changed: string[] }>()).changed;
+
+  expect(await made({ accent: 'green', xpSmall: 12, name: ' Alpha ' })).toEqual(['xpSmall']);
+  // As a page that is behind asks for what another lead has set already.
+  expect(await made({ xpSmall: 12 })).toEqual([]);
+  expect(await made({ name: 'Alpha Copenhagen', leaderboard: 'off' })).toEqual([
+    'name',
+    'leaderboard',
+  ]);
+  // A reading says nothing of the kind.
+  expect(await (await asta.read()).json()).not.toHaveProperty('changed');
+});
+
 it('lists nothing for a setting that is set to what it is', async () => {
   const asta = await signedIn('alpha.lead');
 

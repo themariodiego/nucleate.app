@@ -123,3 +123,13 @@ export const chapterSettingsSchema = z.object({
   older: z.boolean(),
 });
 export type ChapterSettings = z.infer<typeof chapterSettingsSchema>;
+
+/**
+ * What a change answers: the settings with their history as they are then, and which settings
+ * this change changed. None is the answer to a change that asked for what was so already, as a
+ * page that is behind asks for what another lead has set meanwhile.
+ */
+export const settingsChangedSchema = chapterSettingsSchema.extend({
+  changed: z.array(z.keyof(settingsSchema)),
+});
+export type SettingsChanged = z.infer<typeof settingsChangedSchema>;

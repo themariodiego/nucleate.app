@@ -18,7 +18,6 @@ import { Button } from '../ui/button';
 import { Choice } from '../ui/choice';
 import { Field } from '../ui/field';
 import { oncePerGesture } from '../ui/keyboard';
-import { useToast } from '../ui/toast';
 import { changeFrom, sizes, type Typed, type Wrong } from './change';
 
 const words = text.settings;
@@ -94,7 +93,10 @@ export function SettingsForm({
   save,
 }: {
   kept: Settings;
-  /** Asks the server for the change, and answers whether it was made. */
+  /**
+   * Asks the server for the change, or, for a change of nothing, what it keeps now; says how it
+   * went, and answers whether what the form holds is what the server keeps.
+   */
   save: (change: SettingsChange) => Promise<boolean>;
 }) {
   // What the lead typed or chose and has not saved, as the controls hold it; the rest is as kept.
@@ -106,7 +108,6 @@ export function SettingsForm({
   const underWay = useRef(false);
   const form = useRef<HTMLFormElement>(null);
   const [xpLabel, xpNote] = [useId(), useId()];
-  const showToast = useToast();
   const control = (setting: SettingName) => ({
     name: setting,
     value: typed[setting] ?? String(kept[setting]),
@@ -128,11 +129,6 @@ export function SettingsForm({
     [kept.timeZone],
   );
 
-  const nothingChanged = () => {
-    setTyped({});
-    setWrong({});
-    showToast({ message: words.nothingChanged });
-  };
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (underWay.current) return;
@@ -147,10 +143,6 @@ export function SettingsForm({
       setWrong(Object.fromEntries(sentences));
       const first = form.current?.elements.namedItem(found[0] ?? '');
       if (first instanceof HTMLElement) first.focus();
-      return;
-    }
-    if (Object.keys(read.change).length === 0) {
-      nothingChanged();
       return;
     }
     setWrong({});

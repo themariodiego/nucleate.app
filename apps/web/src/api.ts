@@ -11,6 +11,7 @@ import {
   pendingInvitationsSchema,
   personSchema,
   sessionSchema,
+  settingsChangedSchema,
   settingsRefusedSchema,
   teamRefusedSchema,
   teamsSchema,
@@ -186,12 +187,13 @@ export const api = {
     chapterSettingsSchema.parse(await (await ask(`/api/c/${chapter}/settings`)).json()),
   /**
    * Changes one setting or several, and answers them all, with their history, as they are then,
-   * or why the change was not made (a 409): it would leave the XP of the three sizes out of order.
+   * and which of them this change changed; or why the change was not made (a 409): it would leave
+   * the XP of the three sizes out of order.
    */
   changeSettings: async (chapter: string, change: SettingsChange) => {
     try {
       const changed = await ask(`/api/c/${chapter}/settings`, 'PATCH', change);
-      return chapterSettingsSchema.parse(await changed.json());
+      return settingsChangedSchema.parse(await changed.json());
     } catch (error) {
       if (!(error instanceof Refused) || error.said?.status !== 409) throw error;
       return settingsRefusedSchema.parse(await error.said.json());
