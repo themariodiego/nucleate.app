@@ -13,6 +13,7 @@ import {
   type Settings,
   type SettingsChange,
 } from '@nucleate/shared';
+import { Check } from 'lucide-react';
 import { useId, useMemo, useRef, useState, type SubmitEvent } from 'react';
 import { text } from '../text';
 import { Button } from '../ui/button';
@@ -38,7 +39,7 @@ const swatches: Record<Accent, string> = {
 // A pill like a chip: white with an edge, and black when it is the one chosen. The radio button in
 // it is the browser's own, drawn nowhere, so the keyboard's ring is the pill's.
 const pill =
-  'relative inline-flex h-control-dense cursor-pointer items-center gap-8 rounded-control border border-line-strong bg-surface px-16 text-body-sm ease-brand select-none hover:bg-line has-[:checked]:border-transparent has-[:checked]:bg-ink has-[:checked]:text-surface has-[:checked]:hover:bg-ink-hover has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink has-[:focus-visible]:outline-solid motion-safe:transition motion-safe:duration-fast';
+  'group relative inline-flex h-control-dense cursor-pointer items-center gap-8 rounded-control border border-line-strong bg-surface px-16 text-body-sm ease-brand select-none hover:bg-line has-[:checked]:border-transparent has-[:checked]:bg-ink has-[:checked]:text-surface has-[:checked]:hover:bg-ink-hover has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink has-[:focus-visible]:outline-solid motion-safe:transition motion-safe:duration-fast';
 
 /** What is said under a field whose setting cannot be saved as it stands. */
 function saysWhy(setting: SettingName, why: Wrong[SettingName]) {
@@ -73,7 +74,14 @@ function AccentChoice({ value, onChange }: { value: string; onChange: (accent: A
               }}
               className="sr-only"
             />
-            <span aria-hidden className={`size-16 rounded-control ${swatches[accent]}`} />
+            {/* The chosen one's disc carries a tick, a mark that is no colour: a theme that takes
+                the fills away, the pill's black and the disc's colour with it, leaves the tick. */}
+            <span
+              aria-hidden
+              className={`flex size-16 items-center justify-center rounded-control text-ink ${swatches[accent]}`}
+            >
+              <Check className="hidden size-12 group-has-[:checked]:block" strokeWidth={3} />
+            </span>
             {words.accents[accent]}
           </label>
         ))}

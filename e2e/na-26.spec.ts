@@ -640,6 +640,38 @@ test('Every accent of the palette keeps a member’s letters readable, and the c
   await expectNoAccessibilityViolations(page);
 });
 
+test('The chosen accent has a mark of its own, which a forced-colours theme keeps when it takes the fills away', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page);
+  await openSettings(page, gamma.slug);
+  const swatches = page.getByRole('radiogroup', { name: 'Accent' });
+  const marks = swatches.locator('svg');
+  const rgb = (colour: string) => (colour.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+  for (const theme of ['none', 'active'] as const) {
+    await page.emulateMedia({ forcedColors: theme });
+    for (const chosen of ['Green', 'Purple']) {
+      await swatches.getByText(chosen).click();
+      // One mark, in the chosen pill, and none in the others.
+      await expect(marks.filter({ visible: true })).toHaveCount(1);
+      const pill = swatches.locator('label', { has: page.getByRole('radio', { checked: true }) });
+      await expect(pill).toHaveText(chosen);
+      const mark = pill.locator('svg');
+      await expect(mark).toBeVisible();
+      // The mark is drawn in a colour that can be told from the disc it lies on, in either theme:
+      // black on the accent's colour, and the theme's own text colour where the fills are taken away.
+      const drawn = await mark.evaluate((svg) => ({
+        ink: getComputedStyle(svg).color,
+        disc: getComputedStyle(svg.parentElement ?? svg).backgroundColor,
+      }));
+      expect(
+        contrast(rgb(drawn.ink), rgb(drawn.disc)),
+        `${chosen}, forced colours ${theme}`,
+      ).toBeGreaterThanOrEqual(3);
+    }
+  }
+});
+
 test('A save that fails or gets no answer says so and keeps what was typed; two presses save once', async ({
   page,
 }) => {
