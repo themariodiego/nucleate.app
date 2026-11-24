@@ -361,21 +361,6 @@ test('AC3: I set the XP for small, medium and large tasks', async ({ page }) => 
     await sizes(['15', '30', '60']);
     await expect(xp.getByText('Enter a whole number from 1 to 1000.')).toHaveCount(0);
   });
-  await test.step('The server holds the order too: a change that breaks it is refused, and the page says so', async () => {
-    // As a page that is behind would ask: 70 for a medium task, where a large one earns 60.
-    await gamma.send('PATCH', `/api/c/${gamma.slug}/settings`, { xpMedium: 70 }, 409);
-    await page.route(`**/api/c/${gamma.slug}/settings`, (route) =>
-      route.request().method() === 'PATCH'
-        ? route.fulfill({ status: 409, json: { refused: 'xpOrder' } })
-        : route.fallback(),
-    );
-    await medium.fill('31');
-    await save(page).click();
-    await expect(page.getByText('Not saved. Check the XP.')).toBeVisible();
-    await expect(medium).toHaveValue('31');
-    await page.unroute(`**/api/c/${gamma.slug}/settings`);
-    await medium.fill('30');
-  });
   await test.step('After a reload: 15 XP for a small task and 30 for a medium one', async () => {
     await reloaded(page);
     await small.scrollIntoViewIfNeeded();
@@ -560,6 +545,7 @@ test.describe('On a device set to Copenhagen’s clock', () => {
     });
     await test.step('She saves: Copenhagen is the chapter’s time zone, and the history lists it', async () => {
       await saved(page);
+      await zone.scrollIntoViewIfNeeded();
       await expect(notSaved).toHaveCount(0);
       await expect(
         closeUp(page.getByText('The chapter’s week starts and ends by its clock.')),
@@ -871,6 +857,22 @@ test('A save that fails or gets no answer says so and keeps what was typed; two 
     await expect(page.locator('body')).toHaveAttribute('data-asked', '2');
     // That press of its own asks the server what it keeps, and waits for its answer.
     await expect(page.getByText('Nothing has changed.')).toBeVisible();
+  });
+  await test.step('The server holds the order of the XP too: a change that breaks it is refused, and the page says so', async () => {
+    // As a page that is behind would ask: 51 for a medium task, where a large one earns 50.
+    await gamma.send('PATCH', `/api/c/${gamma.slug}/settings`, { xpMedium: 51 }, 409);
+    await page.route(settings, (route) =>
+      route.request().method() === 'PATCH'
+        ? route.fulfill({ status: 409, json: { refused: 'xpOrder' } })
+        : route.fallback(),
+    );
+    const medium = page.getByLabel('Medium task');
+    await medium.fill('26');
+    await save(page).click();
+    await expect(page.getByText('Not saved. Check the XP.')).toBeVisible();
+    await expect(medium).toHaveValue('26');
+    await page.unroute(settings);
+    await medium.fill('25');
   });
   await test.step('She is made a member meanwhile: the server’s refusal is the page for leads', async () => {
     await page.route(settings, (route) =>
