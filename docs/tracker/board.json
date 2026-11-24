@@ -3059,12 +3059,12 @@
       "story": "2.7",
       "title": "Move around the app",
       "parent": "NA-2",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-27-move-around-the-app",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-24T22:34",
-      "updates": 26,
+      "updated": "2026-11-24T22:45",
+      "updates": 32,
       "comments": [
         {
           "at": "2026-11-23T06:28",
@@ -3261,6 +3261,82 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In QA. Short pass after the gate's return, checked by the orchestrator without a review round: the diff 4ac8b68..55f014f is the sentence (\"The week's ranking will be here, with the XP from finished work.\"), the same word on the components page and in docs/DESIGN.md, and which things one step of AC1's film names; nothing asserted was removed. The builder's loop was green (868 tests, 202 browser tests); the gate runs the whole suite again on the merged head. Noted for the gate: e2e/na-24.spec.ts:828 failed once by turns in the builder's runs."
+        },
+        {
+          "at": "2026-11-24T22:44",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — A rail on a computer; a bar and a More sheet on a phone: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "A rail on a computer; a bar and a More sheet on a phone",
+              "path": "evidence/NA-25/ac1.webm",
+              "bytes": 976089
+            }
+          ]
+        },
+        {
+          "at": "2026-11-24T22:44",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — The current place is marked; Back works: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "The current place is marked; Back works",
+              "path": "evidence/NA-25/ac2.webm",
+              "bytes": 2201957
+            }
+          ]
+        },
+        {
+          "at": "2026-11-24T22:44",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Every place: what will appear, and a first step: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Every place: what will appear, and a first step",
+              "path": "evidence/NA-25/ac3.webm",
+              "bytes": 2482971
+            }
+          ]
+        },
+        {
+          "at": "2026-11-24T22:44",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — A page not for my role says so plainly: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "A page not for my role says so plainly",
+              "path": "evidence/NA-25/ac4.webm",
+              "bytes": 915231
+            }
+          ]
+        },
+        {
+          "at": "2026-11-24T22:45",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "**QA evidence, after the gate's return: all four criteria pass.** Recorded once on `788b4f2` with fresh demo data (`pnpm seed`), `pnpm e2e:evidence e2e/na-25.spec.ts`: 21 of 21 passed, the four `AC<n>` tests among them; nothing failed in the recording. `test-results/results.json` has no `no close-up` note for any test. Frames cut every two seconds, the last two seconds at five a second, and every quarter second where a close-up was short; read at full size and at 390 wide. Every criterion was judged anew; the branch now holds the whole epic, so the rail's sheet also shows People and Teams.\n\n- **AC1, pass.** On a computer the rail is filmed close up in three steps: Home and Board (about 3.5 s), Focus and Rank (about 2 to 2.25 s), Events, Playbooks and Growth (about 2 s and more), each label readable at 390 wide. Her photo at the rail's foot opens the sheet with her name, People and Teams, and a close-up on Your profile and Sign out (about 4 s). On a phone, the bar with Home, Board, the Focus disc, Rank and More (about 4 s), then the More sheet with Events, Playbooks, Growth and People (to the end, about 4 s).\n- **AC2, pass.** Close-ups at 390 wide show the black pill on Home, then Board, Focus, Rank and Events as she opens each; Back four times returns Rank, Focus, Board and Home, each marked again after a reload. An unknown address says \"There is no page here\"; another chapter's address says \"There is no chapter here for you\" with no rail. On a phone More is marked while Playbooks is open, Back after the sheet leaves her on Playbooks, and Back again returns Home, marked in the bar.\n- **AC3, pass.** Each of the seven places is filmed close up on its sentence and first-step button, 2.25 s or more each: Home \"Fill in your profile\", Board \"Add your skills\", Focus \"Set your time zone\", **Rank \"The week’s ranking will be here, with the XP from finished work.\" and \"Add a photo\"** (the new sentence; the word \"board\" is not there), Events \"Say what you study\", Playbooks and Growth \"Add skills to build\". Each first step lands on its part of Your profile with the keyboard on it. Rank again on a phone, the same new sentence, about 4 s.\n- **AC4, pass.** Alma (member) and Aksel (coordinator) open More: a close-up on Your profile and Sign out, no Invitations between them. At its address each gets \"This page is for leads. Only a lead of Alpha can invite people. You are a member / a coordinator.\", no error. Asta, a lead, gets the Invitations page; when the server refuses her, the same plain page.\n\nDemo data only: initials for photos, the only email a demo `@nucleate.test` address, small on the whole screen in AC3.\n\n**For a viewer on a phone (not failures, as on 23 November):**\n- AC2, \"Her profile, a member’s page, and back\": the profile form goes by in half a second and Alma's own page is never seen; only the return to Home is read. Back is proven by the other steps.\n- AC2, \"The sheet marks Playbooks; Back closes the sheet\": the open sheet with Playbooks marked is never seen, only the Playbooks page after Back. The phone's mark is proven by More (marked) and by Home in the bar at the end.\n- AC1, Focus and Rank: the close-up holds about 2.0 to 2.25 s, at the limit.\n\nVideos: https://nucleate-app-evidence.pages.dev/na-25/ (the four MP4s there are byte for byte this recording; also `evidence/NA-25/`, frames in `evidence/NA-25/frames/run-2026-11-24/`).\n\nRecord again: `pnpm seed && pnpm e2e:evidence e2e/na-25.spec.ts && pnpm evidence:publish`"
+        },
+        {
+          "at": "2026-11-24T22:45",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-25/"
