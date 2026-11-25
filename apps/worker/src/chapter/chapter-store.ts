@@ -1,10 +1,89 @@
-import type { Me } from '@nucleate/shared';
+import {
+  can,
+  leavesNoLead,
+  type Accent,
+  type Action,
+  type memberStatuses,
+  type ChapterContents,
+  type ChapterSettings,
+  type InviteRefused,
+  type MemberChange,
+  type OwnProfile,
+  type Person,
+  type Profile,
+  type Role,
+  type SettingsChange,
+  type SettingsChanged,
+  type SettingsRefused,
+  type TeamAction,
+  type Teams,
+  type WhoAmI,
+} from '@nucleate/shared';
 import { DurableObject } from 'cloudflare:workers';
-import { eq } from 'drizzle-orm';
+import { and, desc, eq, ne } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/durable-sqlite';
 import { migrate } from 'drizzle-orm/durable-sqlite/migrator';
 import migrations from '../../migrations/chapter/migrations';
-import { members } from './schema';
+import { changed, isActive, seen, seenColumns } from './members';
+import {
+  auditLog,
+  invitations,
+  joinRequests,
+  members,
+  onboardingSteps,
+  photos,
+  playbooks,
+  settings,
+  tasks,
+  teamMembers,
+  teams,
+} from './schema';
+import { accentOf, changeSettings, nameKept, settingsWithHistory } from './settings';
+import { startingRows } from './starting-content';
+import {
+  changeTeams,
+  teamsFor,
+  writeDemoTeams,
+  type DemoTeam,
+  type TeamAnswer,
+  type TeamChange,
+} from './teams';
+
+const open = (storage: DurableObjectStorage) => drizzle(storage, { casing: 'snake_case' });
+export type Transaction = Parameters<Parameters<ReturnType<typeof open>['transaction']>[0]>[0];
+
+/** This user as a member here who can open the chapter: neither paused nor removed. */
+const activeMember = (userId: string) => and(eq(members.userId, userId), isActive);
+
+function writeStartingContent(tx: Transaction, rows: ReturnType<typeof startingRows>): void {
+  tx.insert(playbooks).values(rows.playbooks).run();
+  tx.insert(onboardingSteps).values(rows.onboardingSteps).run();
+  tx.insert(tasks).values(rows.tasks).run();
+}
+
+/** Whether a store has been started: it holds a playbook, a member or an invitation. */
+const holdsAnything = (tx: Transaction) =>
+  [playbooks, members, invitations].some((table) => tx.select().from(table).get());
+
+/** The ids of what a demo chapter starts with, which every reset gives again. */
+const demoId = (kind: string, at: number) => `demo-${kind}-${at + 1}`;
+
+/** A demo chapter's mark that no route can take away so far: the playbook that a reset wrote. */
+const holdsTheDemoPlaybook = (tx: Transaction) =>
+  tx
+    .select()
+    .from(playbooks)
+    .where(eq(playbooks.id, demoId('playbook', 0)))
+    .get() !== undefined;
+
+function empty(tx: Transaction): void {
+  // A team and what names it first, and the history: they point at its members.
+  const people = [auditLog, joinRequests, teamMembers, teams, photos, members, invitations];
+  const everything = [...people, settings];
+  for (const table of [...everything, playbooks, onboardingSteps, tasks]) {
+    tx.delete(table).run();
+  }
+}
 
 /** One chapter's data and its open browser tabs. Code running for another chapter holds no handle to it. */
 export class ChapterStore extends DurableObject<Env> {
@@ -12,29 +91,462 @@ export class ChapterStore extends DurableObject<Env> {
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
-    this.#db = drizzle(ctx.storage, { casing: 'snake_case' });
+    this.#db = open(ctx.storage);
     // The runtime answers heartbeats itself, so they never wake a sleeping chapter.
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
     // Nothing is served until the schema is current.
     void ctx.blockConcurrencyWhile(() => migrate(this.#db, migrations));
   }
 
-  /** Swaps the whole member list in one transaction. A statement binds at most 100 values: 20 members. */
-  replaceMembers(rows: (typeof members.$inferInsert)[]): void {
-    this.#db.transaction((tx) => {
-      tx.delete(members).run();
-      if (rows.length > 0) tx.insert(members).values(rows).run();
+  /**
+   * Starts the chapter: what every chapter starts with, and its first lead invited. Once only: a
+   * chapter that holds a playbook, a member or an invitation is not started again and answers
+   * nothing, so whoever starts chapters can never write into one that exists. The answer names
+   * this start: it is what `abandon` asks for.
+   */
+  start(lead: string, now: Date): string | undefined {
+    return this.#db.transaction((tx) => {
+      if (holdsAnything(tx)) return undefined;
+      writeStartingContent(tx, startingRows(now));
+      const first = { id: crypto.randomUUID(), email: lead, role: 'lead' as const, createdAt: now };
+      tx.insert(invitations).values(first).run();
+      return first.id;
     });
   }
 
-  listMembers(): (typeof members.$inferSelect)[] {
-    return this.#db.select().from(members).orderBy(members.name).all();
+  /**
+   * Takes back a start that did not come to exist in the directory, named as `start` answered it.
+   * It empties the store only while that start's invitation is the one thing anybody has added:
+   * nobody has joined and nobody else is invited. So it cannot empty a chapter that is waiting
+   * for its lead for a caller who did not start it.
+   */
+  abandon(start: string): boolean {
+    return this.#db.transaction((tx) => {
+      const [waiting, ...others] = tx.select().from(invitations).all();
+      if (waiting?.id !== start || others.length > 0 || tx.select().from(members).get())
+        return false;
+      empty(tx);
+      return true;
+    });
   }
 
-  /** Who this user is in this chapter, if they are in it. */
-  memberOf(userId: string): Me['member'] | undefined {
-    const { name, role } = members;
-    return this.#db.select({ name, role }).from(members).where(eq(members.userId, userId)).get();
+  /**
+   * Makes the person an invitation was for a member, with the role they were invited to. The
+   * invitation is named as the directory's row names it, and must be this address's: a link to an
+   * invitation that was cancelled lets nobody in, also once the address is invited again. Only a
+   * row of the directory from before it kept the name (story 2.2) has none, and is found by the
+   * address alone. Asked again for somebody who has joined, it changes nothing, and nobody joins
+   * without an invitation. The invitation's email becomes the member's, and their name is empty
+   * until they say it, on their first sign-in (story 2.4). Somebody who was removed and is invited
+   * again comes back under the same row, with their name and the role of the new invitation. A
+   * paused member does not: they join nothing, and their invitation stays where it was.
+   */
+  join(
+    { userId, email, invitationId }: { userId: string; email: string; invitationId: string | null },
+    now: Date,
+  ): boolean {
+    return this.#db.transaction((tx) => {
+      const before = tx.select().from(members).where(eq(members.userId, userId)).get();
+      if (before?.status === 'active') return true;
+      // A paused member comes back when a lead resumes them, and by no invitation.
+      if (before?.status === 'paused') return false;
+      const theirs = eq(invitations.email, email);
+      const named = invitationId ? and(theirs, eq(invitations.id, invitationId)) : theirs;
+      const invited = tx.delete(invitations).where(named).returning().get();
+      if (!invited) return false;
+      if (before) {
+        const back = { status: 'active' as const, role: invited.role, email, updatedAt: now };
+        tx.update(members).set(back).where(eq(members.id, before.id)).run();
+        return true;
+      }
+      const member = { id: crypto.randomUUID(), userId, name: '', email, role: invited.role };
+      tx.insert(members)
+        .values({ ...member, createdAt: now })
+        .run();
+      return true;
+    });
+  }
+
+  /** Whether this user is a member here who may do the thing asked: the one permissions function decides. */
+  #may(tx: Transaction, userId: string, action: Exclude<Action, TeamAction>): boolean {
+    const member = this.#actor(tx, userId);
+    return member !== undefined && can(member, action);
+  }
+
+  /** This user as a member here, who asks for something: the one reading of who asks. */
+  #actor(tx: Transaction, userId: string) {
+    return tx.select().from(members).where(activeMember(userId)).get();
+  }
+
+  /**
+   * Invites people, each with a role, for a member who may: all of them or nobody. An address is
+   * refused whose owner is a member here already, paused or not (`userId` is who the directory knows it as, and
+   * the caller says so for every address, also when that is nobody), that is invited here already
+   * or stands twice in the list, or that the caller found `barred`; every refused address is
+   * named, in the order asked, and then nothing is written. Nothing at all for an actor who may not.
+   */
+  invite(
+    actor: string,
+    people: { email: string; role: Role; userId: string | undefined }[],
+    now: Date,
+    barred: InviteRefused['refused'] = [],
+  ): { invited: (typeof invitations.$inferSelect)[] } | InviteRefused | undefined {
+    return this.#db.transaction((tx) => {
+      if (!this.#may(tx, actor, 'invite')) return undefined;
+      const [here, waiting] = [
+        tx.select().from(members).where(ne(members.status, 'removed')).all(),
+        tx.select().from(invitations).all(),
+      ];
+      const refused = people.flatMap(({ email, userId }, at) => {
+        const found = barred.find((refusal) => refusal.email === email);
+        if (found) return [found];
+        if (here.some((member) => member.userId === userId))
+          return [{ email, reason: 'member' as const }];
+        const twice = people.findIndex((person) => person.email === email) < at;
+        const invited = twice || waiting.some((before) => before.email === email);
+        return invited ? [{ email, reason: 'invited' as const }] : [];
+      });
+      if (refused.length > 0) return { refused };
+      const invited = people.map(({ email, role }) => ({
+        id: crypto.randomUUID(),
+        email,
+        role,
+        createdAt: now,
+      }));
+      // One row to a statement: a statement binds at most 100 values.
+      for (const row of invited) tx.insert(invitations).values(row).run();
+      return { invited };
+    });
+  }
+
+  /** Who is invited and has not joined, newest first, for a member who may invite. Nothing for anybody else. */
+  invitationsFor(actor: string): (typeof invitations.$inferSelect)[] | undefined {
+    return this.#db.transaction((tx) => {
+      if (!this.#may(tx, actor, 'invite')) return undefined;
+      const newestFirst = [desc(invitations.createdAt), invitations.email];
+      return tx
+        .select()
+        .from(invitations)
+        .orderBy(...newestFirst)
+        .all();
+    });
+  }
+
+  /**
+   * Cancels invitations, for a member who may invite, and names those there were to cancel. A
+   * cancelled invitation makes nobody a member, whatever link is still out: `join` finds none by
+   * its name.
+   */
+  cancelInvitations(actor: string, ids: string[]): string[] | undefined {
+    return this.#db.transaction((tx) => {
+      if (!this.#may(tx, actor, 'invite')) return undefined;
+      const named = (id: string) => eq(invitations.id, id);
+      return ids.filter((id) => tx.delete(invitations).where(named(id)).returning().get());
+    });
+  }
+
+  /**
+   * Swaps in a demo chapter in one step: its people, and what every chapter starts with, under
+   * ids that every reset gives again. This is the demo data's alone. Anywhere but in the local
+   * app and the preview it refuses. And it swaps only a store that is a demo chapter's by its own
+   * mark: one that holds nothing yet, one of these people, or the demo playbook. Whatever a lead
+   * there has added since goes with the rest. No lead can take the mark of its people away: a
+   * removed member keeps their row (`changeMember`). Any other store is a chapter that somebody started:
+   * it is never emptied, and the answer is false. A statement binds at most 100 values: 20 people.
+   */
+  loadDemo(
+    people: (typeof members.$inferInsert)[],
+    now: Date,
+    demoTeams: DemoTeam[] = [],
+  ): boolean {
+    if (!['local', 'preview'].includes(this.env.ENVIRONMENT ?? '')) {
+      throw new Error('Demo data is for the local app and the preview only.');
+    }
+    return this.#db.transaction((tx) => {
+      const ofTheDemo = (member: { userId: string }) =>
+        people.some(({ userId }) => userId === member.userId);
+      const itsMark =
+        !holdsAnything(tx) ||
+        tx.select().from(members).all().some(ofTheDemo) ||
+        holdsTheDemoPlaybook(tx);
+      if (!itsMark) return false;
+      empty(tx);
+      writeStartingContent(tx, startingRows(now, demoId));
+      if (people.length > 0) tx.insert(members).values(people).run();
+      writeDemoTeams(tx, demoTeams, now);
+      return true;
+    });
+  }
+
+  /**
+   * A demo chapter's people by name, for the demo roster: who and in what role, nothing of their
+   * profile. A removed member is not among them. It takes no asker, so the store bounds it
+   * itself: a store that does not hold the demo playbook is a chapter that somebody started, and
+   * lists nobody, whoever asks and whatever the route before it checked.
+   */
+  listMembers(): Pick<typeof members.$inferSelect, 'id' | 'userId' | 'name' | 'role'>[] {
+    const { id, userId, name, role } = members;
+    const here = ne(members.status, 'removed');
+    return this.#db.transaction((tx) =>
+      holdsTheDemoPlaybook(tx)
+        ? tx.select({ id, userId, name, role }).from(members).where(here).orderBy(name).all()
+        : [],
+    );
+  }
+
+  /**
+   * Who this user is in this chapter, if they are in it and can open it, for their own eyes:
+   * before they have said their name, the email they were invited by. A paused or removed member
+   * is nobody here: every reading and every change of a member asks this first, or `#may`.
+   */
+  memberOf(userId: string): (Pick<WhoAmI, 'name'> & { role: Role }) | undefined {
+    const { name, email, role } = members;
+    const found = this.#db
+      .select({ name, email, role })
+      .from(members)
+      .where(activeMember(userId))
+      .get();
+    return found && { name: found.name || (found.email ?? ''), role: found.role };
+  }
+
+  /** A member's own profile here, with their photo's name and never the photo itself. */
+  profileOf(userId: string): OwnProfile | undefined {
+    const { id, name, role, status, email, line, work, skills, wants, timeZone, showEmail } =
+      members;
+    const found = this.#db
+      .select({ id, name, role, status, email, line, work, skills, wants, timeZone, showEmail })
+      .from(members)
+      .where(activeMember(userId))
+      .get();
+    if (!found) return undefined;
+    const photo = this.#db
+      .select({ id: photos.id })
+      .from(photos)
+      .where(eq(photos.memberId, found.id));
+    return { ...found, email: found.email ?? '', photo: photo.get()?.id ?? null };
+  }
+
+  /** A member's own profile here (`profileOf`), with the accent their chapter's screens are drawn in. */
+  meOf(userId: string): { member: OwnProfile; accent: Accent } | undefined {
+    const member = this.profileOf(userId);
+    return member && { member, accent: this.#db.transaction(accentOf) };
+  }
+
+  /** Keeps what a member says of themselves here, whole, and answers it as it is kept now. */
+  saveProfile(userId: string, profile: Profile, now: Date): OwnProfile | undefined {
+    this.#db
+      .update(members)
+      .set({ ...profile, updatedAt: now })
+      .where(activeMember(userId))
+      .run();
+    return this.profileOf(userId);
+  }
+
+  /** Keeps a member's photo, in place of the one before, and answers the new photo's name. */
+  keepPhoto(userId: string, jpeg: ArrayBuffer, now: Date): string | undefined {
+    return this.#db.transaction((tx) => {
+      const member = tx.select().from(members).where(activeMember(userId)).get();
+      if (!member) return undefined;
+      const photo = { memberId: member.id, id: crypto.randomUUID(), jpeg, createdAt: now };
+      tx.delete(photos).where(eq(photos.memberId, member.id)).run();
+      tx.insert(photos).values(photo).run();
+      return photo.id;
+    });
+  }
+
+  /** Takes a member's photo away. Whether they are a member here. */
+  removePhoto(userId: string): boolean {
+    return this.#db.transaction((tx) => {
+      const member = tx.select().from(members).where(activeMember(userId)).get();
+      if (member) tx.delete(photos).where(eq(photos.memberId, member.id)).run();
+      return member !== undefined;
+    });
+  }
+
+  /** Members as the other members see them (`seen`), with a photo's name and never the photo. */
+  #seen(where: ReturnType<typeof and>, toLead: boolean): Person[] {
+    const named = and(ne(members.name, ''), where);
+    const rows = this.#db
+      .select(seenColumns)
+      .from(members)
+      .leftJoin(photos, eq(photos.memberId, members.id))
+      .where(named)
+      .all();
+    return rows.map(seen(toLead));
+  }
+
+  /**
+   * A member as the other members see them, asked for by one of them: their email only where they
+   * chose to show it. Nothing for an actor who is not a member here, and nothing of somebody who
+   * has not said their name yet: there is nothing of them to see. A removed member is still found
+   * by their id, by name and nothing else, for what they did here.
+   */
+  personFor(actor: string, memberId: string): Person | undefined {
+    const asking = this.#asking(actor);
+    if (!asking) return undefined;
+    // To a member who is no lead, a paused member is nobody (answer A22).
+    const shown = asking.lead ? undefined : ne(members.status, 'paused');
+    return this.#seen(and(eq(members.id, memberId), shown), asking.lead)[0];
+  }
+
+  /** Who asks to see the chapter's people, and whether they are told where memberships stand. */
+  #asking(actor: string) {
+    const member = this.#db.select().from(members).where(activeMember(actor)).get();
+    return member && { lead: can(member, 'manage-members') };
+  }
+
+  /**
+   * The chapter's people, for one of its members, by name, as `personFor` shows each: everybody
+   * who has said their name and can open the chapter, and, for a lead, who is paused as well.
+   * Nothing for anybody else.
+   */
+  peopleFor(actor: string): Person[] | undefined {
+    const asking = this.#asking(actor);
+    if (!asking) return undefined;
+    const here = asking.lead ? ne(members.status, 'removed') : isActive;
+    const people = this.#seen(here, asking.lead);
+    return people.sort((one, other) => one.name.localeCompare(other.name, 'en'));
+  }
+
+  /**
+   * Changes one member's role, or where their membership stands, for a member who may (by the one
+   * permissions function), and nothing at all for anybody else. In one transaction, so of two
+   * leads who demote each other at the same moment the second finds that they no longer may. A
+   * change that would leave the chapter without an active lead is refused, and a member who was
+   * removed, or never was, is `gone`. Removing keeps the row and the name, and forgets the rest of
+   * the profile, the photo, every team they are on, their requests to join one, and any team they
+   * coordinate. Removing somebody removed already changes nothing and answers as the
+   * first time did, so that the directory's part, which may have failed then, can be done again.
+   * Answers whose membership changed, for the directory's part.
+   */
+  changeMember(
+    actor: string,
+    memberId: string,
+    change: MemberChange,
+    now: Date,
+  ): { userId: string; person: Person } | { refused: 'gone' | 'lastLead' } | undefined {
+    return this.#db.transaction((tx) => {
+      if (!this.#may(tx, actor, 'manage-members')) return undefined;
+      const everybody = tx.select().from(members).all();
+      // Somebody who has not said their name is shown to nobody, and changed by nobody either.
+      const member = everybody.find(({ id, name }) => id === memberId && name !== '');
+      const again =
+        member?.status === 'removed' && 'status' in change && change.status === 'removed';
+      if (!member || (member.status === 'removed' && !again)) return { refused: 'gone' };
+      if (leavesNoLead(everybody, member, change)) return { refused: 'lastLead' };
+      tx.update(members).set(changed(change, now)).where(eq(members.id, memberId)).run();
+      if ('status' in change && change.status === 'removed') {
+        // Off every team, with their requests, and coordinating none: in the same transaction.
+        for (const table of [photos, teamMembers, joinRequests]) {
+          tx.delete(table).where(eq(table.memberId, memberId)).run();
+        }
+        tx.update(teams)
+          .set({ coordinatorId: null })
+          .where(eq(teams.coordinatorId, memberId))
+          .run();
+      }
+      const [person] = this.#seen(eq(members.id, memberId), true);
+      if (!person) throw new Error('A member who was just changed is not there.');
+      return { userId: member.userId, person };
+    });
+  }
+
+  /** The chapter's teams, for one of its members (`teams.ts`), and nothing for anybody else. */
+  teamsFor(userId: string): Teams | undefined {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      return actor && teamsFor(tx, actor);
+    });
+  }
+
+  /**
+   * A change to the chapter's teams, in one transaction, for a member who may (`teams.ts`): nothing
+   * for an actor who may not, or who is no member here.
+   */
+  changeTeams(userId: string, change: TeamChange, now: Date): TeamAnswer {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      return actor && changeTeams(tx, actor, change, now);
+    });
+  }
+
+  /**
+   * The chapter's settings with their history (`settings.ts`), for a member who may change them,
+   * by the one permissions function, and nothing for anybody else. `startedAs` is the chapter's
+   * name as the directory has it: its name until a lead has set one here.
+   */
+  settingsFor(userId: string, startedAs: string): ChapterSettings | undefined {
+    return this.#db.transaction((tx) =>
+      this.#may(tx, userId, 'change-settings') ? settingsWithHistory(tx, startedAs) : undefined,
+    );
+  }
+
+  /**
+   * Changes settings and lists each change in the history, in one transaction, for a member who
+   * may (`settings.ts`): nothing for anybody else. Answers the settings and their history as they
+   * are then, or why the change was not made.
+   */
+  changeSettings(
+    userId: string,
+    change: SettingsChange,
+    startedAs: string,
+    now: Date,
+  ): SettingsChanged | SettingsRefused | undefined {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor || !can(actor, 'change-settings')) return undefined;
+      return changeSettings(tx, actor.id, change, startedAs, now);
+    });
+  }
+
+  /**
+   * The chapter's name as a lead last set it, whoever asks: for the route that has just had a
+   * change allowed by `changeSettings`, to make the directory say the same. Never for anything a
+   * person is shown.
+   */
+  nameKept(): string | undefined {
+    return this.#db.transaction(nameKept);
+  }
+
+  /**
+   * Where one member's membership stands, named by their id, whoever asks: for the route that has
+   * just had a change of it allowed by `changeMember`, to make the directory say the same. Never
+   * for anything a person is shown, which goes through `personFor` and its asker.
+   */
+  standingOf(memberId: string): (typeof memberStatuses)[number] | undefined {
+    const { status } = members;
+    return this.#db.select({ status }).from(members).where(eq(members.id, memberId)).get()?.status;
+  }
+
+  /** A photo by its name, of a member who can open the chapter, for a member here, and for nobody else. */
+  photoFor(actor: string, photoId: string): ArrayBuffer | undefined {
+    if (!this.memberOf(actor)) return undefined;
+    // Only an active member's: a paused member's photo is served to nobody, whoever kept its address.
+    const { jpeg } = photos;
+    const owned = and(eq(photos.id, photoId), isActive);
+    const kept = this.#db
+      .select({ jpeg })
+      .from(photos)
+      .innerJoin(members, eq(members.id, photos.memberId))
+      .where(owned);
+    return kept.get()?.jpeg;
+  }
+
+  /** What the chapter holds, for one of its members, and nothing for anybody else. */
+  contentsFor(userId: string): ChapterContents | undefined {
+    if (!this.memberOf(userId)) return undefined;
+    const db = this.#db;
+    const steps = db.select({ title: onboardingSteps.title }).from(onboardingSteps);
+    const { title, example } = tasks;
+    return {
+      playbooks: db
+        .select({ title: playbooks.title })
+        .from(playbooks)
+        .orderBy(playbooks.title)
+        .all(),
+      onboardingSteps: steps.orderBy(onboardingSteps.position).all(),
+      tasks: db.select({ title, example }).from(tasks).orderBy(tasks.createdAt, title).all(),
+    };
   }
 
   /** Opens a hibernating websocket. No route leads here yet; the one that will checks membership first. */
@@ -49,14 +561,4 @@ export class ChapterStore extends DurableObject<Env> {
   broadcast(event: string): void {
     for (const socket of this.ctx.getWebSockets()) socket.send(event);
   }
-}
-
-/**
- * The one way to reach a chapter's store. Pass only a chapter id that the directory has confirmed.
- * Wherever the app is deployed, a chapter's store is created in the EU and stays there. The local
- * runtime knows no jurisdictions and refuses to be asked for one, so the local app is not.
- */
-export function chapterStore(env: Env, chapterId: string): DurableObjectStub<ChapterStore> {
-  const stores = env.ENVIRONMENT === 'local' ? env.CHAPTER : env.CHAPTER.jurisdiction('eu');
-  return stores.getByName(chapterId);
 }

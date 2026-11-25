@@ -75,6 +75,9 @@ async function bringToTop(block: Locator) {
 async function openWithClockStopped(page: Page, path: string) {
   await page.clock.install({ time: new Date('2026-11-19T09:00:00') });
   await page.goto(path);
+  // Once the screen has its answer: the hour the clock jumps would run out the 20 seconds the app
+  // waits for one (story 2.7), and the screen would say it could not be loaded.
+  await expect(page.locator('main[aria-busy="true"]')).toHaveCount(0);
   await page.clock.pauseAt(new Date('2026-11-19T10:00:00'));
 }
 
@@ -102,9 +105,18 @@ async function expectRingOn(control: Locator) {
   }).toPass({ timeout: 5000 });
 }
 
-/** Every control of the screen that can be used now, in the order of the page. A toast is not part of the screen. */
+/**
+ * Every control of the screen that can be used now, in the order of the page: each one stop for
+ * Tab. Of a group of radio buttons that is the chosen one: the arrow keys move among the rest,
+ * which story 2.8's spec walks (the page had no radio button before it). A toast is not part of
+ * the screen.
+ */
 const controls = (page: Page) =>
-  page.locator('main').locator('button:not([disabled]), input:not([disabled]), a[href]');
+  page
+    .locator('main')
+    .locator(
+      'button:not([disabled]), input:not([disabled]):not([type="radio"]:not(:checked)), select:not([disabled]), a[href]',
+    );
 
 /** The toast on screen, if there is one. */
 const liveToast = (page: Page) => page.getByRole('status');
@@ -137,6 +149,8 @@ test('AC1: the components page shows buttons, cards, chips, inputs, big numbers,
       'Buttons',
       'Chips',
       'Tags',
+      'Avatars',
+      'Sheet',
       'Inputs',
       'Big numbers',
       'Cards',
@@ -898,7 +912,7 @@ test('AC5: the page looks right at 360, 768 and 1440 pixels wide', async ({ page
           return [{ borderRadius, paddingLeft, paddingTop, left, right }];
         }),
       );
-      expect(cards.length, 'A card in each of the ten blocks').toBe(10);
+      expect(cards.length, 'A card in each of the twelve blocks').toBe(12);
       for (const card of cards) {
         expect(card).toMatchObject({
           borderRadius: radius,
@@ -997,6 +1011,8 @@ test('The sign-in screen is built from the same components and answers a press w
     { name: 'a phone on its side', width: 844, height: 390 },
     { name: 'a desktop', width: 1440, height: 900 },
   ];
+  // The screen's toast says that a link could not be sent: every send of this test is lost.
+  await page.route('**/api/sign-in/links', (route) => route.abort());
   for (const { name, width, height } of sizes) {
     await test.step(`On ${name}, ${width} by ${height}`, async () => {
       await page.setViewportSize({ width, height });
@@ -1034,6 +1050,7 @@ test('The sign-in screen is built from the same components and answers a press w
       await expect.poll(edge, 'The field changes under the pointer').not.toBe(edgeAtRest);
 
       // The answer to a press is a toast, whole and inside the window however short the window is.
+      await field.fill('alpha.member1@nucleate.test');
       await button.click();
       const answer = page.getByRole('status').getByText('Nothing was sent.');
       await expect(answer).toBeVisible();
@@ -1398,6 +1415,8 @@ test.describe('The toast and the keyboard', () => {
       if (!box) throw new Error('Nothing is drawn where a box was asked for.');
       return box;
     };
+    // The screen's toast says that a link could not be sent: every send of this test is lost.
+    await page.route('**/api/sign-in/links', (route) => route.abort());
     for (const { width, height } of sizes) {
       for (const press of ['a click', 'Enter on the button', 'Enter in the field'] as const) {
         // Two lines of caption: in the smallest window the toast is at the bottom and the logotype
@@ -1407,6 +1426,7 @@ test.describe('The toast and the keyboard', () => {
           await openWithClockStopped(page, '/');
           const button = page.getByRole('button', { name: 'Email me a sign-in link' });
           const field = page.getByLabel('Email');
+          await field.fill('alpha.member1@nucleate.test');
           if (press === 'a click') await button.click();
           else {
             await (press === 'Enter on the button' ? button : field).focus();

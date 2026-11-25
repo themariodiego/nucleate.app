@@ -24,7 +24,9 @@ jobs:
     name: Checks
     # The system a builder's cloud session has, so both machines draw and cut videos alike.
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # The browser tests run one at a time and grow with every story: about 17 minutes of a 20-minute
+    # limit by story 2.4. 45 leaves room for Epic 2 and is still minutes, not hours.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -70,9 +72,10 @@ jobs:
         run: pnpm test
       - name: Database
         run: pnpm db:check
-      # The rest of `pnpm check`: the database check is one of its parts, and has just run.
+      # The rest of `pnpm check`: the database check is one of its parts, and has just run. The
+      # isolation check (story 2.9) is the third, under the name the step had before it.
       - name: Backlog check and budgets
-        run: pnpm check:backlog && pnpm check:budgets
+        run: pnpm check:backlog && pnpm check:isolation && pnpm check:budgets
       - name: Browser tests
         run: pnpm e2e
         env:

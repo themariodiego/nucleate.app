@@ -1,9 +1,31 @@
-import { useEffect } from 'react';
+import {
+  createRootRoute,
+  createRoute,
+  createRouter,
+  getRouteApi,
+  redirect,
+  RouterProvider,
+  useNavigate,
+} from '@tanstack/react-router';
+import { useEffect, type ReactNode } from 'react';
 import { api, useAnswer } from './api';
 import { ConsentScreen } from './connector/consent-screen';
 import { requestKept } from './connector/pending';
-import { CouldNotLoad, HomeScreen } from './home-screen';
+import { CouldNotLoad, HomeScreen, Notice, SignOut } from './home-screen';
+import { InvitationScreen, invitedTo } from './invitation-screen';
+import { InvitationsScreen } from './invitations/invitations-screen';
+import { PersonScreen, ProfileScreen } from './profile/profile-screens';
+import { SettingsScreen } from './settings/settings-screen';
+import { ChapterShell } from './shell/chapter-shell';
+import { isPlace } from './shell/navigation';
+import { NoPageHere, PlaceScreen } from './shell/places';
+import { SignInLinkScreen } from './sign-in-link-screen';
 import { SignInScreen } from './sign-in-screen';
+import { text } from './text';
+import { Centred } from './ui/centred';
+import { PeopleScreen } from './people/people-screen';
+import { TeamScreen } from './teams/team-screen';
+import { TeamsScreen } from './teams/teams-screen';
 
 /**
  * The way in. A signed-in person goes on to their chapter's home, or back to the request to connect
@@ -11,27 +33,167 @@ import { SignInScreen } from './sign-in-screen';
  */
 function Start() {
   const session = useAnswer(api.session);
-  const [chapter] = session.state === 'ready' ? session.data.chapters : [];
+  const navigate = useNavigate();
+  const chapters = session.state === 'ready' ? session.data.chapters : undefined;
   useEffect(() => {
-    if (chapter) location.replace(requestKept() ?? `/${chapter.slug}/home`);
-  }, [chapter]);
+    const [first] = chapters ?? [];
+    if (!first) return;
+    // The chapter that last invited this person in this browser, once, or their first by name.
+    const invited = chapters?.find(({ slug }) => slug === localStorage.getItem(invitedTo));
+    localStorage.removeItem(invitedTo);
+    const kept = requestKept();
+    if (kept) location.replace(kept);
+    // In the page, without loading it anew: the chapter's shell takes the waiting card's place.
+    else void navigate({ to: '/$chapter/$place', params: home(invited ?? first), replace: true });
+  }, [chapters, navigate]);
 
   if (session.state === 'refused' && session.refusal === 'failed') {
     return <CouldNotLoad retry={session.retry} />;
   }
+  // Signed in and in no chapter: removed or paused by a lead, or, in the local app, somebody who
+  // joined a demo chapter that a reset loaded again without them. They can only sign out.
+  if (chapters?.length === 0) {
+    return (
+      <Centred>
+        <Notice title={text.noChapter.title} action={<SignOut />}>
+          <p className="text-body-sm text-ink-soft">{text.noChapter.says}</p>
+        </Notice>
+      </Centred>
+    );
+  }
   // Signed out, the sign-in screen. While the answer is on its way, and on the way to the chapter,
-  // it waits: the logo and an empty card. A signed-in person who is in no chapter would get the
-  // sign-in screen too: nobody can be that before invitations exist (Epic 2), and the story that
-  // makes it possible gives it a screen.
-  return <SignInScreen waiting={session.state === 'loading' || Boolean(chapter)} />;
+  // it waits: the logo and an empty card.
+  return <SignInScreen waiting={session.state === 'loading' || Boolean(chapters?.length)} />;
 }
 
-/**
- * What an address shows: `/<chapter>/home` is that chapter's home, `/authorize` is where an app
- * such as Claude sends a person to approve its access, and everything else is the way in.
- */
+const home = ({ slug }: { slug: string }) => ({ chapter: slug, place: 'home' });
+
+// What each address shows. `/authorize` is where an app such as Claude sends a person to approve
+// its access, `/sign-in` is where a sign-in link leads and `/invitation` where an invitation's
+// does. Every other address is a chapter's, `/<chapter>/…`, and stands in that chapter's shell:
+// its places, a member's own profile, its invitations, its settings, its teams and each team's
+// page, its people and another member's page, and words of their own for anything else there.
+// `/` is the way in.
+const root = createRootRoute();
+const chapter = createRoute({
+  getParentRoute: () => root,
+  path: '$chapter',
+  component: Chapter,
+  notFoundComponent: NoPageHere,
+});
+const place = createRoute({ getParentRoute: () => chapter, path: '$place', component: Place });
+const person = createRoute({
+  getParentRoute: () => chapter,
+  path: 'people/$id',
+  component: Person,
+});
+
+// Each component reads its address by the route's id, and says what it returns: a route that
+// named itself here would leave its own type unknown.
+/** A shell of its own for each chapter: nothing one chapter answered is kept for another. */
+function Chapter(): ReactNode {
+  const { chapter: slug } = getRouteApi('/$chapter').useParams();
+  return <ChapterShell key={slug} chapter={slug} />;
+}
+function Place(): ReactNode {
+  const { place: name } = getRouteApi('/$chapter/$place').useParams();
+  if (!isPlace(name)) return <NoPageHere />;
+  return name === 'home' ? <HomeScreen /> : <PlaceScreen key={name} place={name} />;
+}
+function Team(): ReactNode {
+  const { team: id } = getRouteApi('/$chapter/teams/$team').useParams();
+  return <TeamScreen key={id} id={id} />;
+}
+function Person(): ReactNode {
+  const { id } = getRouteApi('/$chapter/people/$id').useParams();
+  return <PersonScreen key={id} id={id} />;
+}
+
+// Each route is made apart from the tree: made inside `addChildren`, a route loses its address's
+// type to the list's.
+const start = createRoute({ getParentRoute: () => root, path: '/', component: Start });
+const consent = createRoute({
+  getParentRoute: () => root,
+  path: 'authorize',
+  component: ConsentScreen,
+});
+const signIn = createRoute({
+  getParentRoute: () => root,
+  path: 'sign-in',
+  component: SignInLinkScreen,
+});
+const invitation = createRoute({
+  getParentRoute: () => root,
+  path: 'invitation',
+  component: InvitationScreen,
+});
+const chapterHome = createRoute({
+  getParentRoute: () => chapter,
+  path: '/',
+  // Said, not inferred: the redirect's own type reads the whole tree, this route included.
+  beforeLoad: ({ params }): never => {
+    // eslint-disable-next-line @typescript-eslint/only-throw-error -- the router's own way to redirect
+    throw redirect({
+      to: '/$chapter/$place',
+      params: home({ slug: params.chapter }),
+      replace: true,
+    });
+  },
+});
+const profile = createRoute({
+  getParentRoute: () => chapter,
+  path: 'profile',
+  component: ProfileScreen,
+});
+const invitations = createRoute({
+  getParentRoute: () => chapter,
+  path: 'invitations',
+  component: InvitationsScreen,
+});
+const settings = createRoute({
+  getParentRoute: () => chapter,
+  path: 'settings',
+  component: SettingsScreen,
+});
+const teams = createRoute({
+  getParentRoute: () => chapter,
+  path: 'teams',
+  component: TeamsScreen,
+});
+const team = createRoute({ getParentRoute: () => chapter, path: 'teams/$team', component: Team });
+const peopleOfChapter = createRoute({
+  getParentRoute: () => chapter,
+  path: 'people',
+  component: PeopleScreen,
+});
+const routes = root.addChildren([
+  start,
+  consent,
+  signIn,
+  invitation,
+  chapter.addChildren([
+    chapterHome,
+    place,
+    profile,
+    invitations,
+    settings,
+    teams,
+    team,
+    peopleOfChapter,
+    person,
+  ]),
+]);
+
+// A window that loads the page anew, or goes back, finds the screen where it was.
+const router = createRouter({ routeTree: routes, scrollRestoration: true });
+
+declare module '@tanstack/react-router' {
+  interface Register {
+    router: typeof router;
+  }
+}
+
+/** The app: the screen of the address, and every way from one screen to the next in the page. */
 export function App() {
-  if (location.pathname === '/authorize') return <ConsentScreen />;
-  const [, chapter] = /^\/([^/]+)\/home\/?$/.exec(location.pathname) ?? [];
-  return chapter ? <HomeScreen chapter={chapter} /> : <Start />;
+  return <RouterProvider router={router} />;
 }

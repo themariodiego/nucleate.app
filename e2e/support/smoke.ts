@@ -34,7 +34,8 @@ export async function smoke({
     expect((await page.request.get('/api/c/alpha/me')).status()).toBe(401);
   });
 
-  await test.step('Signed in as a demo member of Alpha, the app opens the home screen', async () => {
+  // One line here too: Home's card, taller since story 2.4, lifts its logotype into a second line.
+  await test.step('Signed in as a demo member: the home screen', async () => {
     await as('alpha.member1');
     await page.goto('/');
     await expect(page).toHaveURL('/alpha/home');
@@ -49,6 +50,8 @@ export async function smoke({
   });
 
   await test.step('A press on Sign out, and the sign-in screen is back', async () => {
+    // Behind More since story 2.7: the rail's on a computer, the bar's on a phone.
+    await page.getByRole('button', { name: 'More' }).click();
     await page.getByRole('button', { name: 'Sign out' }).click();
     await expect(signIn).toBeVisible();
     await expect(home).toBeHidden();

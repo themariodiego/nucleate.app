@@ -5,20 +5,28 @@ import { appOrigin } from './local-settings.mjs';
 const repository = fileURLToPath(new URL('../..', import.meta.url));
 
 /**
+ * Whether an answer to `/api/health` is nucleate.app's own.
+ * @param {Response} answer
+ */
+export async function saysNucleateApp(answer) {
+  /** @type {unknown} */
+  const health = await answer.json().catch(() => undefined);
+  return (
+    typeof health === 'object' &&
+    health !== null &&
+    'app' in health &&
+    health.app === 'nucleate.app'
+  );
+}
+
+/**
  * Whether nucleate.app answers at `origin`.
  * @param {string} origin
  */
 export async function appAnswers(origin) {
   try {
     const response = await fetch(`${origin}/api/health`, { signal: AbortSignal.timeout(2000) });
-    /** @type {unknown} */
-    const health = await response.json();
-    return (
-      typeof health === 'object' &&
-      health !== null &&
-      'app' in health &&
-      health.app === 'nucleate.app'
-    );
+    return await saysNucleateApp(response);
   } catch {
     return false;
   }
@@ -57,4 +65,26 @@ export async function startDevServer({ cwd = repository, origin = appOrigin() } 
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
   return { origin, stop };
+}
+
+/**
+ * The app at this checkout's address: the one that is running, or one started for the moment,
+ * which `stop` ends. The stores belong to the running app, so a command that changes them asks it.
+ * If the app does not start, says so in plain words and ends the command.
+ * @param {string} notDone what the command then did not do: "the demo data was not reset"
+ */
+export async function appForTheMoment(notDone) {
+  const origin = appOrigin();
+  if (await appAnswers(origin)) return { origin, stop: () => Promise.resolve() };
+  try {
+    return await startDevServer({ origin });
+  } catch (error) {
+    if (!(error instanceof DevServerDidNotStart)) throw error;
+    process.stderr.write(
+      `The app did not start at ${origin}, so ${notDone}.\n` +
+        'Run `pnpm dev` to see why. If another program is using that address, stop it, ' +
+        'or set APP_ORIGIN to a free address.\n',
+    );
+    process.exit(1);
+  }
 }

@@ -1,17 +1,38 @@
 import {
+  chapterSettingsSchema,
   consentAnswerSchema,
   consentSchema,
+  invitationOpenedSchema,
+  inviteRefusedSchema,
   meSchema,
+  memberChangeRefusedSchema,
+  ownProfileSchema,
+  peopleSchema,
+  pendingInvitationsSchema,
+  personSchema,
   sessionSchema,
+  settingsChangedSchema,
+  settingsRefusedSchema,
+  teamRefusedSchema,
+  teamsSchema,
   type ConsentDecision,
+  type Invite,
+  type NewTeam,
+  type MemberChange,
+  type Profile,
+  type SettingsChange,
 } from '@nucleate/shared';
 import { useEffect, useState } from 'react';
 
-/** Why the server did not give what was asked for: nobody is signed in (401), it is not there for this person (404), what was sent cannot be used (400), or it could not be reached or failed. */
-export type Refusal = 'signed-out' | 'not-found' | 'unusable' | 'failed';
+/** Why the server did not give what was asked for: nobody is signed in (401), it is not for this person's role (403), it is not there for this person (404), what was sent cannot be used (400), or it could not be reached or failed. */
+export type Refusal = 'signed-out' | 'not-allowed' | 'not-found' | 'unusable' | 'failed';
 
 class Refused extends Error {
-  constructor(readonly refusal: Refusal) {
+  constructor(
+    readonly refusal: Refusal,
+    /** What the server said, where it said why. */
+    readonly said?: Response,
+  ) {
     super(refusal);
   }
 }
@@ -20,20 +41,76 @@ class Refused extends Error {
 export const refusalOf = (error: unknown): Refusal =>
   error instanceof Refused ? error.refusal : 'failed';
 
-/** Asks the server one thing, sending `body` along as JSON if there is one, and turns every answer but a good one into a `Refusal`. */
+/** Whether the server answered at all, refusing: a request with no answer may have been carried out. */
+export const wasAnswered = (error: unknown) => error instanceof Refused && error.said !== undefined;
+
+/** How long an answer of the server is waited for, in milliseconds. */
+const answerWithin = 20_000;
+
+/**
+ * Asks the server one thing, sending `body` along if there is one: a file as it is, anything else
+ * as JSON. Every answer but a good one becomes a `Refusal`.
+ */
 export async function ask(path: string, method = 'GET', body?: unknown): Promise<Response> {
-  const sent = body !== undefined && {
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  };
-  const response = await fetch(path, { method, ...sent }).catch(() => undefined);
+  const sent =
+    body instanceof Blob
+      ? { headers: { 'Content-Type': body.type }, body }
+      : body !== undefined && {
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        };
+  // An answer that does not come in 20 seconds is not waited for: the screen says it could not be
+  // loaded, and a change says that no answer came, rather than wait with nothing said.
+  const stop = new AbortController();
+  const limit = setTimeout(() => {
+    stop.abort();
+  }, answerWithin);
+  const response = await fetch(path, { method, ...sent, signal: stop.signal })
+    .catch(() => undefined)
+    .finally(() => {
+      clearTimeout(limit);
+    });
   if (response?.ok) return response;
   const refusals: Record<number, Refusal> = {
     400: 'unusable',
     401: 'signed-out',
+    403: 'not-allowed',
     404: 'not-found',
   };
-  throw new Refused(refusals[response?.status ?? 0] ?? 'failed');
+  // Only a 409 says why, and its asker reads it. Any other refusal's words are let go of unread:
+  // an answer nobody reads keeps its request open for as long as the page stands. Words that
+  // cannot be let go of are left where they are: the refusal is what the asker is told.
+  if (response && response.status !== 409) void response.body?.cancel().catch(() => undefined);
+  throw new Refused(refusals[response?.status ?? 0] ?? 'failed', response);
+}
+
+/**
+ * A change to a chapter's teams: the teams as they are now, or why it was not made (a 409). A team
+ * that is not there is `not-found`, and a change the member may not make `not-allowed`.
+ */
+async function changeTeams(chapter: string, path: string, method: string, body?: unknown) {
+  try {
+    const changed = await ask(`/api/c/${chapter}/teams${path}`, method, body);
+    return teamsSchema.parse(await changed.json());
+  } catch (error) {
+    if (!(error instanceof Refused) || error.said?.status !== 409) throw error;
+    return teamRefusedSchema.parse(await error.said.json());
+  }
+}
+
+/**
+ * A lead's change to one member: the member as they are now, or `lastLead` (a 409) where the
+ * change would leave the chapter without a lead. Nobody there is `not-found`, and a change the
+ * member may not make `not-allowed`.
+ */
+async function changeMember(chapter: string, id: string, change: MemberChange) {
+  try {
+    const changed = await ask(`/api/c/${chapter}/people/${id}`, 'PATCH', change);
+    return personSchema.parse(await changed.json());
+  } catch (error) {
+    if (!(error instanceof Refused) || error.said?.status !== 409) throw error;
+    return memberChangeRefusedSchema.parse(await error.said.json());
+  }
 }
 
 /**
@@ -43,11 +120,92 @@ export async function ask(path: string, method = 'GET', body?: unknown): Promise
 export const api = {
   /** The chapters the signed-in person belongs to. */
   session: async () => sessionSchema.parse(await (await ask('/api/session')).json()),
-  /** Who the signed-in person is in a chapter, named as it is in the address. */
+  /** Who the signed-in person is in a chapter, named as it is in the address, with their profile there. */
   me: async (chapter: string) => meSchema.parse(await (await ask(`/api/c/${chapter}/me`)).json()),
+  /** Saves the signed-in person's profile in a chapter, whole, and answers it as it is kept. */
+  saveProfile: async (chapter: string, profile: Profile) =>
+    ownProfileSchema.parse(await (await ask(`/api/c/${chapter}/me`, 'PUT', profile)).json()),
+  /** Sends a new photo, a small JPEG, and answers its name. */
+  sendPhoto: async (chapter: string, jpeg: Blob) => {
+    const sent = await ask(`/api/c/${chapter}/me/photo`, 'PUT', jpeg);
+    return ownProfileSchema.pick({ photo: true }).parse(await sent.json()).photo;
+  },
+  removePhoto: async (chapter: string) => {
+    await ask(`/api/c/${chapter}/me/photo`, 'DELETE');
+  },
+  /** Everybody in a chapter a member may see, by name, as its members see them: for a lead, who is paused as well. */
+  people: async (chapter: string) =>
+    peopleSchema.parse(await (await ask(`/api/c/${chapter}/people`)).json()).people,
+  changeMember,
+  /** Another member of a chapter, as its members see them. `not-found` is nobody there. */
+  person: async (chapter: string, id: string) =>
+    personSchema.parse(await (await ask(`/api/c/${chapter}/people/${id}`)).json()),
   signOut: async () => {
     await ask('/api/session', 'DELETE');
   },
+  /** Asks for a sign-in link to an email. The answer is the same whoever's email it is. */
+  askForSignInLink: async (email: string) => {
+    await ask('/api/sign-in/links', 'POST', { email });
+  },
+  /** Signs this browser in with the token of a sign-in link. `not-found` is a link that no longer works. */
+  openSignInLink: async (token: string) => {
+    await ask('/api/sign-in', 'POST', { token });
+  },
+  /** Who is invited to a chapter and has not joined yet. For a lead: `not-allowed` for anybody else. */
+  invitations: async (chapter: string) =>
+    pendingInvitationsSchema.parse(await (await ask(`/api/c/${chapter}/invitations`)).json())
+      .invitations,
+  /** Invites people to a chapter, all or nobody: the new list of who is invited, or who was refused and why. */
+  invite: async (chapter: string, people: Invite['people']) => {
+    try {
+      const invited = await ask(`/api/c/${chapter}/invitations`, 'POST', { people });
+      return pendingInvitationsSchema.parse(await invited.json());
+    } catch (error) {
+      if (!(error instanceof Refused) || error.said?.status !== 409) throw error;
+      return inviteRefusedSchema.parse(await error.said.json());
+    }
+  },
+  /** Sends an invitation again: a new link for 14 days, and the one before it stops working. */
+  resendInvitation: async (chapter: string, id: string) => {
+    await ask(`/api/c/${chapter}/invitations/${id}/resend`, 'POST');
+  },
+  cancelInvitation: async (chapter: string, id: string) => {
+    await ask(`/api/c/${chapter}/invitations/${id}`, 'DELETE');
+  },
+  /** A chapter's teams, with the people they name. */
+  teams: async (chapter: string) =>
+    teamsSchema.parse(await (await ask(`/api/c/${chapter}/teams`)).json()),
+  startTeam: (chapter: string, team: NewTeam) => changeTeams(chapter, '', 'POST', team),
+  addToTeam: (chapter: string, team: string, member: string) =>
+    changeTeams(chapter, `/${team}/members`, 'POST', { members: [member] }),
+  /** Takes a member off a team: a lead removes them, or the member leaves. */
+  removeFromTeam: (chapter: string, team: string, member: string) =>
+    changeTeams(chapter, `/${team}/members/${member}`, 'DELETE'),
+  nameTeamCoordinator: (chapter: string, team: string, member: string) =>
+    changeTeams(chapter, `/${team}/coordinator`, 'PUT', { member }),
+  askToJoin: (chapter: string, team: string) => changeTeams(chapter, `/${team}/requests`, 'POST'),
+  answerRequest: (chapter: string, team: string, member: string, accept: boolean) =>
+    changeTeams(chapter, `/${team}/requests/${member}`, 'POST', { accept }),
+  /** A chapter's settings with the history of their changes. For a lead: `not-allowed` for anybody else. */
+  settings: async (chapter: string) =>
+    chapterSettingsSchema.parse(await (await ask(`/api/c/${chapter}/settings`)).json()),
+  /**
+   * Changes one setting or several, and answers them all, with their history, as they are then,
+   * and which of them this change changed; or why the change was not made (a 409): it would leave
+   * the XP of the three sizes out of order.
+   */
+  changeSettings: async (chapter: string, change: SettingsChange) => {
+    try {
+      const changed = await ask(`/api/c/${chapter}/settings`, 'PATCH', change);
+      return settingsChangedSchema.parse(await changed.json());
+    } catch (error) {
+      if (!(error instanceof Refused) || error.said?.status !== 409) throw error;
+      return settingsRefusedSchema.parse(await error.said.json());
+    }
+  },
+  /** Opens an invitation with its link's token: the chapter joined, and whether this browser is signed in now. `not-found` is one that no longer works. */
+  openInvitation: async (token: string) =>
+    invitationOpenedSchema.parse(await (await ask('/api/invitation', 'POST', { token })).json()),
   /** What a request to connect asks of the signed-in person in a chapter. `request` is the query the app that asks sent the browser with. */
   consent: async (chapter: string, request: string) =>
     consentSchema.parse(await (await ask(`/api/c/${chapter}/connector/consent${request}`)).json()),
@@ -57,6 +215,10 @@ export const api = {
       await (await ask(`/api/c/${chapter}/connector/consent`, 'POST', decision)).json(),
     ),
 };
+
+/** Where a photo that an answer names is shown from. */
+export const photoAt = (chapter: string, photo: string | null) =>
+  photo ? `/api/c/${chapter}/photos/${photo}` : undefined;
 
 type Answer<T> =
   { state: 'loading' } | { state: 'ready'; data: T } | { state: 'refused'; refusal: Refusal };

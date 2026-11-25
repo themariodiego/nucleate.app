@@ -11,7 +11,7 @@ const forPreview = {
   targetEnvironment: 'preview',
   compatibility_date: '2026-11-19',
   vars: { ENVIRONMENT: 'preview' },
-  routes: [{ pattern: 'dk.nucleate.app', custom_domain: true }],
+  routes: [{ pattern: 'demo.nucleate.app', custom_domain: true }],
   workers_dev: false,
   preview_urls: false,
   secrets: { required: ['SEED_TOKEN'] },
@@ -50,13 +50,33 @@ test.each([
   ['made for production', { ...forPreview, targetEnvironment: 'production' }, '"production"'],
   ['that calls itself local', { ...forPreview, vars: { ENVIRONMENT: 'local' } }, '"local"'],
   ['that says no environment', { ...forPreview, vars: {} }, 'undefined'],
+  [
+    'whose configuration holds the demo door’s code',
+    { ...forPreview, vars: { ...forPreview.vars, DEMO_CODE: 'k7mq-x2vd-9hpn' } },
+    'DEMO_CODE, which must be in no file',
+  ],
   ['with another Worker’s name', { ...forPreview, name: 'nucleate-app' }, '"nucleate-app"'],
   ['for another account', { ...forPreview, account_id: 'local-only-never-deployed' }, 'account'],
   ['with no address', { ...forPreview, routes: [] }, 'no address of its own'],
   [
     'with a second address',
     { ...forPreview, routes: [...forPreview.routes, { pattern: 'nucleate.app' }] },
-    'dk.nucleate.app, nucleate.app',
+    'demo.nucleate.app, nucleate.app',
+  ],
+  // Where the preview was until 24 November 2026 (answer A25). That address is kept for the
+  // pilot's real members, so a build that names it, alone or beside the preview's own, stays here.
+  [
+    'for the address the preview had before',
+    { ...forPreview, routes: [{ pattern: 'dk.nucleate.app', custom_domain: true }] },
+    'it would answer at dk.nucleate.app, not at demo.nucleate.app alone',
+  ],
+  [
+    'that keeps the address the preview had before beside its own',
+    {
+      ...forPreview,
+      routes: [...forPreview.routes, { pattern: 'dk.nucleate.app', custom_domain: true }],
+    },
+    'it would answer at demo.nucleate.app, dk.nucleate.app, not at demo.nucleate.app alone',
   ],
   ['with a workers.dev address', { ...forPreview, workers_dev: true }, 'workers.dev'],
   [
@@ -98,7 +118,7 @@ test.each([
   [
     'that gives each version an address of its own',
     { ...forPreview, preview_urls: true },
-    'it does not switch off an address for each version (preview_urls is true, not false): it must answer at dk.nucleate.app alone',
+    'it does not switch off an address for each version (preview_urls is true, not false): it must answer at demo.nucleate.app alone',
   ],
   [
     'that does not say whether each version gets an address',

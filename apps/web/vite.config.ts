@@ -55,6 +55,8 @@ export default defineConfig(({ command, mode }) => {
   // or that draws in white, stops the build with a message that names it. The preview is built and
   // deployed without a test being run, and this is what keeps such a file from reaching it.
   brandDrawing('Nucleate-Logotype-RGB-Positive.svg', 'black');
+  // And the symbol, which the rail carries the same way (apps/web/src/ui/symbol.tsx).
+  brandDrawing('Nucleate-Symbol-RGB-Positive.svg', 'black');
 
   // The Cloudflare environment the app is built for is read once, here, the way Cloudflare's plugin
   // reads it: from the process, or else from Vite's settings files for this mode. It is then handed
@@ -65,6 +67,7 @@ export default defineConfig(({ command, mode }) => {
   // Decided here, when the web app and the Worker are built, and not by the running app: where this
   // is false, the components page, the demo page and the Worker's demo routes are not in the build.
   const forLocalOrPreview = isForLocalOrPreview({ command, cloudflareEnv });
+  // The local app: the dev server tells the Worker so, below.
   const isLocalApp = command === 'serve' && cloudflareEnv === undefined;
 
   return {
@@ -86,7 +89,13 @@ export default defineConfig(({ command, mode }) => {
         fileHeaders,
       ),
     ],
-    define: { __LOCAL_OR_PREVIEW__: forLocalOrPreview },
+    define: {
+      __LOCAL_OR_PREVIEW__: forLocalOrPreview,
+      // Sign-in by link and invitations answer where an email is a row of an outbox: the local app
+      // and, since the demo inbox (answer A20), the preview. The Worker says the same in
+      // apps/worker/src/auth/outbox.ts, and the two change together (question Q48).
+      __SIGN_IN_LINKS__: forLocalOrPreview,
+    },
     server: { port: Number(new URL(appOrigin()).port), strictPort: true },
   };
 });

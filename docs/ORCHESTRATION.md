@@ -105,7 +105,7 @@ If usage limits stop a run, nothing is lost. The board and `docs/STATE.md` say w
 
 | Milestone | Epics | What the product owner can do at the end | People steps along the way |
 | --- | --- | --- | --- |
-| M0 Foundations | 1 | Run the app, see the look, watch a first evidence video, add the connector to Claude | Cloudflare account and preview token, the DNS move for `dk.nucleate.app`, the brand kit, add the connector in Claude |
+| M0 Foundations | 1 | Run the app, see the look, watch a first evidence video, add the connector to Claude | Cloudflare account and preview token, the DNS move for the preview's address, the brand kit, add the connector in Claude |
 | M1 Chapters and people | 2 | Sign in as demo people, invite, set up a profile and teams | An email provider key for the preview |
 | M2 Task board | 3 | Run a task from published to approved | |
 | M3 Home and playbooks | 4, 5 | Follow the chapter through the feed; read and write playbooks; onboard | |
@@ -113,7 +113,7 @@ If usage limits stop a run, nothing is lost. The board and `docs/STATE.md` say w
 | M5 Focus and ranks | 7, 8 | Run a session, see XP, the weekly board and levels | |
 | M6 Growth and leading | 9, 10 | Export a record; track a sponsor; read chapter health | |
 | M7 Claude and integrations | 11 | Work on a task from Claude; post to Slack; import the contact list | A Slack webhook; the Claude Team plan owner adds the connector |
-| M8 Release | 12 | Install it, break the connection, export data, follow the setup guide, run the walk-through | Production environment, `nucleate.app`, HQ's answer on name and data |
+| M8 Release | 12 | Install it, break the connection, export data, follow the setup guide, run the walk-through | Production environment, `dk.nucleate.app` for real members in the pilot (`nucleate.app` only later, when the product owner chooses; answer A25), HQ's answer on name and data |
 
 After M8 the app is ready for a four-week pilot with Nucleate Denmark. Other chapters follow the pilot.
 

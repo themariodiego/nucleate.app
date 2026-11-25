@@ -1,6 +1,6 @@
 import { whoAmISchema, type WhoAmI } from '@nucleate/shared';
 import { McpServer } from '@modelcontextprotocol/server';
-import { chapterStore } from '../chapter/chapter-store';
+import { chapterStore } from '../chapter/doors';
 import { chaptersOf } from '../directory/memberships';
 import type { Approval } from './connector';
 
@@ -12,7 +12,7 @@ import type { Approval } from './connector';
 async function whoIs(env: Env, { userId, chapterId }: Approval): Promise<WhoAmI | undefined> {
   const chapter = (await chaptersOf(env, userId)).find(({ id }) => id === chapterId);
   if (!chapter) return undefined;
-  const member = await chapterStore(env, chapter.id).memberOf(userId);
+  const member = await chapterStore(env, chapter).memberOf(userId);
   return member && { name: member.name, chapter: chapter.name };
 }
 

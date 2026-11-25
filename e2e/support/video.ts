@@ -136,3 +136,69 @@ export async function captionLettersOf(
   }
   return { lines: lines.length, height: Math.max(0, ...lines) };
 }
+
+/**
+ * The tallest black thing in a frame, `at` seconds in, that is not a caption strip: a primary
+ * button of the app. Where it starts and ends across the frame, how many rows it takes, and how
+ * many of those have its white letters in them: a line of them from the top of an `l` to the foot
+ * of a `g`. `ink` is the first row from the top, no strip's, that has anything black in it at
+ * all: a logotype, a line of text.
+ *
+ * A row is the thing's from the start of its first run of 40 black pixels and more to the end of
+ * its last. Letters and a logotype have no such run. A strip reaches the left edge of the frame.
+ * The run is not taken from the row's first black pixel: where the dark stage beside a narrow
+ * window meets the light window, the coding of a film leaves single darker pixels, other ones
+ * each time it is cut. And the thing is the tallest stack of such rows, so that the line under a
+ * link, which has a run too, is not counted as one more row of the button.
+ */
+export async function blackBlockOf(file: string, at: number) {
+  const { width, height } = await probe(file);
+  const { stdout } = await exec(
+    'ffmpeg',
+    [
+      ...['-v', 'error', '-ss', String(at), '-i', file, '-frames:v', '1'],
+      ...['-vf', 'format=gray', '-f', 'rawvideo', '-'],
+    ],
+    { encoding: 'buffer', maxBuffer: 16 * 1024 * 1024 },
+  );
+  const none = { left: width, right: 0, height: 0, letters: 0 };
+  let [ink, tallest, stack] = [height, none, none];
+  for (let row = 0; row < height; row += 1) {
+    const pixels = stdout.subarray(row * width, (row + 1) * width);
+    const first = pixels.findIndex((grey) => grey < 24);
+    if (first > 0 && pixels.filter((grey) => grey < 24).length > 2) ink = Math.min(ink, row);
+    let [from, to, run] = [-1, -1, 0];
+    for (let x = Math.max(0, first); x <= width; x += 1) {
+      if ((pixels[x] ?? 255) < 24) run += 1;
+      else if (run >= 40) [from, to, run] = [from < 0 ? x - run : from, x - 1, 0];
+      else run = 0;
+    }
+    if (first <= 0 || from < 0) {
+      stack = none;
+      continue;
+    }
+    stack = {
+      left: Math.min(stack.left, from),
+      right: Math.max(stack.right, to),
+      height: stack.height + 1,
+      letters: stack.letters + (pixels.subarray(from, to).some((grey) => grey > 128) ? 1 : 0),
+    };
+    if (stack.height > tallest.height) tallest = stack;
+  }
+  return { ...tallest, ink, width: tallest.right - tallest.left + 1 };
+}
+
+/**
+ * How light each frame of a recording is, from 0 for black to 255 for white, to a hundredth: one
+ * number for each of its 25 frames a second. Of the page under the caption, where a film that
+ * moves in on something dark gets darker frame by frame and stays so while it rests there; or of
+ * the caption along the top, which changes in the frame its words do.
+ */
+export async function lightOf(file: string, part: 'page' | 'caption' = 'page'): Promise<number[]> {
+  const rows = part === 'page' ? 'crop=iw:ih-180:0:180' : 'crop=iw:72:0:0';
+  // In two goes: one go from this many pixels to one does not take all of them into the mean.
+  const mean = `${rows},format=gray16le,scale=40:8:flags=area,scale=1:1:flags=area,format=gray16le`;
+  const read = ['-v', 'error', '-i', file, '-vf', mean, '-f', 'rawvideo', '-'];
+  const { stdout } = await exec('ffmpeg', read, { encoding: 'buffer' });
+  return Array.from({ length: stdout.length / 2 }, (_, at) => stdout.readUInt16LE(2 * at) / 256);
+}

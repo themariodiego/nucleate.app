@@ -263,10 +263,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext value={show}>
       {children}
-      {/* The strip is as wide as the window but only the toast in it takes the pointer. */}
+      {/* The strip is as wide as the window but only the toast in it takes the pointer, and it
+          takes no room at all while it holds none. */}
       <div
         role="status"
-        className="pointer-events-none fixed inset-x-0 bottom-0 flex justify-center p-16"
+        className="pointer-events-none fixed inset-x-0 bottom-bar flex justify-center p-16 empty:p-0"
       >
         {shown && <LiveToast key={shown.shownAs} {...shown.content} onDone={dismiss} />}
       </div>

@@ -29,19 +29,180 @@ export interface Rows {
   bottom: number;
 }
 
+/** A part of a window as the browser measures it, or a part of the frame: its edges, in pixels. */
+export interface Box extends Rows {
+  left: number;
+  right: number;
+}
+
+type Size = typeof frame;
+/** The whole frame: what a film looks at when it is not close. */
+export const whole: Box = { left: 0, top: 0, right: frame.width, bottom: frame.height };
+/** How much larger or smaller a window is drawn to fit the frame, as `fitted` fits it. */
+const fitOf = (window: Size) => Math.min(frame.width / window.width, frame.height / window.height);
+
 /**
- * The rows of the frame that a part of a window takes once the window is fitted to the frame, as
- * `fitted` fits it. The part is given as the browser measures it, from the window's top. Nothing
- * for a part that is scrolled out of the window.
+ * Where a part of a window lies in the video once the window is fitted to the frame and the film
+ * looks at `look`, a part of the frame that it draws as large as the frame. The part is given as
+ * the browser measures it. Nothing for a part that is scrolled out of the window or is outside
+ * the look.
  */
-export function rowsInFrame(
-  window: { width: number; height: number },
-  part: Rows,
-): Rows | undefined {
-  const fits = Math.min(frame.width / window.width, frame.height / window.height);
-  const above = (frame.height - window.height * fits) / 2;
-  const [top, bottom] = [Math.max(0, part.top), Math.min(window.height, part.bottom)];
-  return bottom > top ? { top: above + top * fits, bottom: above + bottom * fits } : undefined;
+export function inFrame(window: Size, part: Box, look = whole): Box | undefined {
+  const [fits, larger] = [fitOf(window), frame.width / (look.right - look.left)];
+  const across = (at: number) =>
+    ((frame.width - window.width * fits) / 2 + at * fits - look.left) * larger;
+  const down = (at: number) =>
+    ((frame.height - window.height * fits) / 2 + at * fits - look.top) * larger;
+  const seen = {
+    left: Math.max(0, across(Math.max(0, part.left))),
+    right: Math.min(frame.width, across(Math.min(window.width, part.right))),
+    top: Math.max(0, down(Math.max(0, part.top))),
+    bottom: Math.min(frame.height, down(Math.min(window.height, part.bottom))),
+  };
+  return seen.right > seen.left && seen.bottom > seen.top ? seen : undefined;
+}
+
+/**
+ * A close-up draws a pixel of the window as 8/3 pixels of the frame. The app's body type, 15 and 17
+ * pixels, is then 40 and 45 in the frame, as a caption is 44: 12 and 14 on a phone held upright,
+ * where nothing a viewer must read is smaller than 12. A window as large as the frame shows 480 by
+ * 270 of its pixels so. There is no close-up from further away: its words could not be read.
+ */
+const close = 8 / 3;
+/** The room a close-up has for what it is of, on every side, in pixels of the window. */
+const room = 16;
+
+/**
+ * Why a step that named something gets no close-up: nothing it named is to be seen in the window;
+ * what it named is too large; every close-up would show a part of a logotype; a logotype it named
+ * has no room for its clear height, `cramped`. And `covered`: it lies under the caption and nothing
+ * shows it clear of that, neither a close-up, because it stands at the frame's edge on the
+ * caption's side, nor the whole screen, where it stays when there is no close-up for another reason.
+ */
+export type Refusal = 'unseen' | 'large' | 'covered' | 'logotype' | 'cramped';
+
+/**
+ * The close-up on some parts of a window: the part of the frame that the film draws as large as
+ * the frame, or why there is none. A close-up has one size, in the frame's proportions and in whole
+ * pixels, 32 across for every 18 down, so nothing in it is stretched. Only its place is chosen:
+ *
+ * - all of every part is in it and clear of the caption `strip`, and it lies inside the frame;
+ * - a logotype of the page is whole in it, with its own height clear to the caption and to every
+ *   edge, or not to be seen in it at all: a logotype shown in part is a logotype drawn wrong;
+ * - it stays where the film is, `from`, while that still does. If not, the parts are as near the
+ *   middle of what the strip leaves free as the first two rules allow.
+ *
+ * A part is where a thing shows itself, as the browser measures it; a part out of the window is in
+ * no picture and is left out.
+ */
+export function closeUpOn(
+  window: Size,
+  parts: Box[],
+  { strip = { top: 0, bottom: 0 }, logotypes = [] as Box[], from = whole } = {},
+): Box | Refusal {
+  const inWhole = (boxes: Box[]) =>
+    boxes.map((box) => inFrame(window, box)).filter((box) => box !== undefined);
+  const seen = inWhole(parts);
+  if (seen.length === 0) return 'unseen';
+  const width = 32 * Math.ceil((frame.width * fitOf(window)) / close / 32);
+  const height = (width * frame.height) / frame.width;
+  // The rows of the close-up that lie under the strip, along its top or along its bottom.
+  const above = strip.top > 0 ? 0 : (strip.bottom * height) / frame.height;
+  const below = strip.top > 0 ? ((frame.height - strip.top) * height) / frame.height : 0;
+  const edge = (side: keyof Box, most: 'min' | 'max') => Math[most](...seen.map((at) => at[side]));
+  const [left, right] = [edge('left', 'min'), edge('right', 'max')];
+  const [top, bottom] = [edge('top', 'min'), edge('bottom', 'max')];
+  const rooms = 2 * room * fitOf(window);
+  // With no close-up the film stays whole, and there the strip lies over what it lies over.
+  const hidden = seen.some((part) => part.top < strip.bottom && part.bottom > strip.top);
+  const stays = (why: Refusal) => (hidden ? 'covered' : why);
+  if (right - left + rooms > width || bottom - top + rooms > height - above - below)
+    return stays('large');
+  // Where the left and the top of the close-up may be, to hold the parts inside the frame.
+  const lefts = [Math.max(0, right - width), Math.min(frame.width - width, left)] as const;
+  const tops = [
+    Math.max(0, bottom - height + below),
+    Math.min(frame.height - height, top - above),
+  ] as const;
+  if (tops[0] > tops[1]) return 'covered';
+  const marks = inWhole(logotypes).map((mark) => ({ ...mark, clear: mark.bottom - mark.top }));
+  const allowed = (x: number, y: number) =>
+    x >= lefts[0] &&
+    x <= lefts[1] &&
+    y >= tops[0] &&
+    y <= tops[1] &&
+    marks.every(
+      (mark) =>
+        mark.right <= x ||
+        mark.left >= x + width ||
+        mark.bottom <= y + above ||
+        mark.top >= y + height - below ||
+        (mark.left - mark.clear >= x &&
+          mark.right + mark.clear <= x + width &&
+          mark.top - mark.clear >= y + above &&
+          mark.bottom + mark.clear <= y + height - below),
+    );
+  if (from.right - from.left === width && allowed(from.left, from.top)) return from;
+  // The place nearest the middle is the middle itself or lies along an edge of a logotype's rule.
+  // From even pixels: a film's colours are stored for every second one.
+  const middle = { x: (left + right - width) / 2, y: (top + bottom - height - above + below) / 2 };
+  const even = (places: number[]) =>
+    places.flatMap((place) => [2 * Math.floor(place / 2), 2 * Math.ceil(place / 2)]);
+  const across = even([
+    ...[middle.x, ...lefts],
+    ...marks.flatMap((mark) => [mark.right, mark.left - width]),
+    ...marks.flatMap((mark) => [mark.left - mark.clear, mark.right + mark.clear - width]),
+  ]);
+  const down = even([
+    ...[middle.y, ...tops],
+    ...marks.flatMap((mark) => [mark.bottom - above, mark.top - height + below]),
+    ...marks.flatMap((mark) => [
+      mark.top - mark.clear - above,
+      mark.bottom + mark.clear - height + below,
+    ]),
+  ]);
+  const far = ({ x, y }: typeof middle) => Math.abs(x - middle.x) + Math.abs(y - middle.y);
+  const [place] = across
+    .flatMap((x) => down.map((y) => ({ x, y })))
+    .filter(({ x, y }) => allowed(x, y))
+    .sort((one, other) => far(one) - far(other));
+  // A logotype that a part lies on is one the step named.
+  const named = marks.some((mark) =>
+    seen.some(
+      (part) =>
+        mark.left < part.right &&
+        mark.right > part.left &&
+        mark.top < part.bottom &&
+        mark.bottom > part.top,
+    ),
+  );
+  if (!place) return stays(named ? 'cramped' : 'logotype');
+  return { left: place.x, top: place.y, right: place.x + width, bottom: place.y + height };
+}
+
+/** How long a film takes to move from one look to the next, in milliseconds. */
+export const moveTime = 400;
+
+/**
+ * The filter that makes a film look where it was told from each tick on: ffmpeg's `zoompan`, which
+ * draws a part of each picture as large as the frame. How far in it is, and where its left and top
+ * are, is each a sum over the looks: the step from the look before, taken smoothly over the ticks
+ * of `moveTime`. The half pixel makes the part come out in whole pixels, 32 across for 18 down.
+ */
+function lens(looks: { tick: number; look: Box }[]): string {
+  const path = (of: (look: Box) => number) =>
+    looks
+      .map(({ tick, look }, at) => {
+        const along = `clip((on-${tick})/${ticksIn(moveTime)},0,1)`;
+        const step = of(look) - of(looks[at - 1]?.look ?? whole);
+        return `+(${step})*${along}*${along}*(3-2*${along})`;
+      })
+      .join('');
+  const zoom = (look: Box) => frame.width / (look.right - look.left + 0.5);
+  return (
+    `zoompan=z='${zoom(whole)}${path(zoom)}':x='0${path((look) => look.left)}'` +
+    `:y='0${path((look) => look.top)}':d=1:s=${frame.width}x${frame.height}:fps=${perSecond}`
+  );
 }
 
 /** Whether a strip covers a part of something and leaves the rest of it to be seen. */
@@ -67,8 +228,9 @@ const forBrowsers = [
  * While the test runs it keeps the pictures the browser draws of the page, and the words said over
  * them with the moment each was said. Nothing is put into the page: the page under test is as it
  * would be in a fast run. When the test is over the film is cut with ffmpeg: a title card, then the
- * pictures fitted to the frame, with each caption laid over the frame from the moment it was said.
- * So a caption belongs to the frame and is the same size whatever window was filmed.
+ * pictures fitted to the frame, drawn larger where the film was told to look at a part of it, with
+ * each caption laid over the frame from the moment it was said. So a caption belongs to the frame
+ * and is the same size whatever window was filmed and however close the film is.
  */
 export class Film {
   /** When the browser took each picture it handed over, in milliseconds, oldest first. */
@@ -83,8 +245,10 @@ export class Film {
   readonly #cues: { at: number; words: string; edge: Edge }[] = [];
   /** The newest picture of the tick that is running. It is kept when the next tick begins. */
   #newest: { tick: number; data: Buffer } | undefined;
-  /** Whether a picture came smaller than the window it shows, and so would be blurred in the frame. */
-  #blurred = false;
+  /** How many pictures came smaller than the window they show, and were left out. */
+  #small = 0;
+  /** Each part of the frame the film was told to look at, with the moment: the whole of it at first. */
+  readonly #looks: { at: number; look: Box }[] = [];
   /** The rows the strip of a caption takes, by how many captions there had been when it was measured. */
   #strip: { said: number; rows: Rows } | undefined;
 
@@ -156,12 +320,16 @@ export class Film {
     const picture = sizeOf(data);
     const proportions = (picture.width * window.height) / (picture.height * window.width);
     if (Math.abs(proportions - 1) > 0.02) return;
+    // A picture is the window itself, made smaller only to fit the frame. While a screenshot of a
+    // part of the page is taken, the browser now and then hands over the whole window drawn to fit
+    // inside that part: the window's proportions, at a fraction of its size (seen outside the
+    // suite: 50 by 28 of a window 1280 by 720, with the machine busy). Nobody saw that either.
+    if (picture.width < Math.floor(window.width * Math.min(1, fitOf(window))) - 1) {
+      this.#small += 1;
+      return;
+    }
     this.taken.push(at);
     this.showing = data;
-    // A picture is the window itself, made smaller only to fit the frame. The browser makes its
-    // pictures in one size for everybody who asks, and whoever asked first chose it.
-    const fits = Math.min(1, frame.width / window.width, frame.height / window.height);
-    this.#blurred ||= picture.width < Math.floor(window.width * fits) - 1;
     // A page that moves is drawn sixty times a second. The film keeps the last picture of each tick.
     const tick = ticksIn(at - first);
     if (this.#newest && this.#newest.tick < tick) this.#keep(this.#newest);
@@ -182,6 +350,36 @@ export class Film {
   /** From now on, these words are the caption, along this edge of the frame. */
   say(words: string, edge: Edge = 'top'): void {
     this.#cues.push({ at: Date.now(), words, edge });
+  }
+
+  /** The part of the frame the film looks at now. */
+  get look(): Box {
+    return this.#looks.at(-1)?.look ?? whole;
+  }
+
+  /** Whether the film looks at this part of the frame now. */
+  looksAt({ left, top, right }: Box): boolean {
+    return left === this.look.left && top === this.look.top && right === this.look.right;
+  }
+
+  /** From now on the film looks at this part of the frame: a close-up, or the whole of it again. */
+  lookAt(look = whole): void {
+    if (!this.looksAt(look)) this.#looks.push({ at: Date.now(), look });
+  }
+
+  /**
+   * What the film says of the pictures it left out, if it left any out. The browser makes its
+   * pictures in one size for everybody who asks, and whoever asked first chose it: a film that got
+   * none of the size it asked for was not the first.
+   */
+  get leftOut(): string | undefined {
+    if (this.#small === 0) return undefined;
+    return (
+      `The browser handed this film ${this.#small} pictures smaller than the window they show, ` +
+      `which a film leaves out, and ${this.taken.length} of the right size. When none is of the ` +
+      'right size, something else asked it for pictures first, at a size of its own: in a ' +
+      'recording the trace must take no screenshots (playwright.config.ts).'
+    );
   }
 
   /**
@@ -217,14 +415,8 @@ export class Film {
     await Promise.all(this.#saved);
     const [first] = this.taken;
     const last = this.#pictures.at(-1);
+    if (first === undefined && this.leftOut) throw new Error(this.leftOut);
     if (first === undefined || !last) return undefined;
-    if (this.#blurred) {
-      throw new Error(
-        'The browser handed this film pictures smaller than the window they show. Something else ' +
-          'asked it for pictures first, at a size of its own: in a recording the trace must take ' +
-          'no screenshots (playwright.config.ts).',
-      );
-    }
 
     const title = ticksIn(readingTime(`${card.story} ${card.criterion}`, 3000));
     const end = Math.max(ticksIn(ended - first), last.tick + 1);
@@ -253,6 +445,9 @@ export class Film {
     await still('title', opening);
     await still.done();
 
+    // A film that was given no look is cut as it was before there were close-ups.
+    const looks = this.#looks.map(({ at, look }) => ({ tick: title + tickOf(at), look }));
+    const closeUps = looks.length > 0 ? `,${lens(looks)}` : '';
     const inFolder = (file: string) => join(this.#folder, file);
     await writeFile(inFolder('pictures.ffconcat'), track(pictures));
     await writeFile(inFolder('words.ffconcat'), track(words));
@@ -263,7 +458,7 @@ export class Film {
       ...['-loop', '1', '-framerate', String(perSecond), '-t', seconds(title)],
       ...['-i', inFolder('title.png')],
       '-filter_complex',
-      `[0]fps=${perSecond},${fitted}[pictures];[1]fps=${perSecond}[words];` +
+      `[0]fps=${perSecond},${fitted}${closeUps}[pictures];[1]fps=${perSecond}[words];` +
         '[pictures][words]overlay=shortest=1[film];' +
         // The title card lies over everything until it has been read, and then is gone.
         '[film][2]overlay=eof_action=pass,format=yuv420p,split[phones][browsers]',

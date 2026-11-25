@@ -1,6 +1,6 @@
 # Focus, XP and ranks
 
-The product owner asked for the app to be gamified "like Promethee": focus sessions, rankings between members, points linked to work done. This page says what we take from Promethee, what we leave, and the exact rules. Every number here is a chapter setting with the default shown.
+The product owner asked for the app to be gamified "like Promethee": focus sessions, rankings between members, points linked to work done. This page says what we take from Promethee, what we leave, and the exact rules. Every number here is a chapter setting with the default shown. Since story 2.8 a lead can set three of them on the chapter's settings page, the XP of a small, a medium and a large task, with the leaderboard's setting and the first day of the week; a larger task never earns less than a smaller one there, equal allowed; they are kept and shown there, and nothing reads them until tasks, XP and the weekly board are built (Epics 3 and 8). The other numbers are not settings yet.
 
 ## What Promethee does (version 1.4.2, looked at on 19 November 2026)
 

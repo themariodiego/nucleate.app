@@ -1,18 +1,118 @@
-import { z } from 'zod';
+import { chapterSlugSchema, emailSchema } from './chapter';
+import { roles } from './permissions';
+import { ownProfileSchema } from './profile';
+import { accents } from './settings';
+import { z } from './zod';
 
 export { isAppName, longestAppName, plainPunctuation } from './app-name';
+export {
+  chapterContentsSchema,
+  chapterNameMost,
+  chapterRefusalSchema,
+  newChapterSchema,
+  refusalOf,
+  type ChapterContents,
+  type ChapterRefusal,
+  type ChapterRefused,
+  type NewChapter,
+} from './chapter';
+export { doorCodeSymbols, isDoorCode } from './door-code';
 export { apiHeaders, fileHeaders, forbidsChange, notIndexed, pageHeaders } from './headers';
+export {
+  invitationOpenedSchema,
+  inviteRefusedSchema,
+  inviteSchema,
+  mostInvitedAtOnce,
+  pendingInvitationsSchema,
+  type InvitationOpened,
+  type Invite,
+  type InviteRefused,
+  type PendingInvitations,
+} from './invitation';
+export {
+  isFoundBy,
+  leavesNoLead,
+  memberChangeRefusedSchema,
+  memberChangeSchema,
+  peopleSchema,
+  searchKey,
+  type MemberChange,
+  type People,
+} from './people';
+export {
+  can,
+  roles,
+  whoMay,
+  type Action,
+  type Role,
+  type TeamAction,
+  type TeamSubject,
+} from './permissions';
+export {
+  addToTeamSchema,
+  coordinatorSchema,
+  idInChapterSchema,
+  joinAnswerSchema,
+  newTeamSchema,
+  teamLimits,
+  teamNameKey,
+  teamRefusedSchema,
+  teamsSchema,
+  type NewTeam,
+  type Team,
+  type TeamPerson,
+  type TeamRefusal,
+  type TeamRefused,
+  type Teams,
+} from './teams';
+export {
+  accents,
+  chapterSettingsSchema,
+  historyShown,
+  leaderboards,
+  settingNames,
+  settingsChangeSchema,
+  settingsChangedSchema,
+  settingsRefusedSchema,
+  startingSettings,
+  weekDays,
+  xpInOrderSchema,
+  xpLimits,
+  type Accent,
+  type ChapterSettings,
+  type SettingChanged,
+  type SettingName,
+  type Settings,
+  type SettingsChange,
+  type SettingsChanged,
+  type SettingsRefused,
+} from './settings';
+export {
+  dayOf,
+  deviceTimeZone,
+  isTimeZone,
+  timeOfDay,
+  timeZoneLabel,
+  timeZoneNamed,
+  timeZoneOrDevice,
+  timeZones,
+} from './dates';
+export {
+  memberStatuses,
+  ownProfileSchema,
+  personSchema,
+  photoLimits,
+  profileLimits,
+  profileSchema,
+  skillsFrom,
+  type OwnProfile,
+  type Person,
+  type Profile,
+} from './profile';
 
-// zod makes a faster parser by evaluating a string, where that is allowed, and finds out by trying.
-// The pages' content security policy does not allow it and reports every try, so zod is told not to.
-z.config({ jitless: true });
+const chapterSchema = z.object({ slug: chapterSlugSchema, name: z.string() });
 
-/** The roles a person can hold in a chapter. */
-export const roles = ['lead', 'coordinator', 'member'] as const;
-
-const chapterSchema = z.object({ slug: z.string(), name: z.string() });
-
-/** The chapters in the directory, as the demo chapters route answers. Nothing from any chapter's store. */
+/** Chapters by short name and name, from the directory alone: the demo chapters, as the demo route lists them, and a person's own in `sessionSchema`. */
 export const chapterListSchema = z.array(chapterSchema);
 export type ChapterList = z.infer<typeof chapterListSchema>;
 
@@ -26,8 +126,14 @@ export type Roster = z.infer<typeof rosterSchema>;
 export const sessionSchema = z.object({ chapters: chapterListSchema });
 export type Session = z.infer<typeof sessionSchema>;
 
-/** Who the signed-in person is in one chapter, from that chapter's store. */
-export const meSchema = z.object({ chapter: chapterSchema, member: memberSchema });
+/**
+ * Who the signed-in person is in one chapter, with their profile there, from that chapter's store,
+ * and the accent the chapter's screens are drawn in.
+ */
+export const meSchema = z.object({
+  chapter: chapterSchema.extend({ accent: z.enum(accents) }),
+  member: ownProfileSchema,
+});
 export type Me = z.infer<typeof meSchema>;
 
 /** The people of the demo data, chapter by chapter, as the demo page offers them. Each has the name they are signed in by, such as `alpha.lead`. */
@@ -81,3 +187,31 @@ export const consentDecisionSchema = z.object({
   allow: z.boolean(),
 });
 export type ConsentDecision = z.infer<typeof consentDecisionSchema>;
+
+/** What asking for a sign-in link sends: an email address, read without its capitals and outer spaces. */
+export const signInRequestSchema = z.object({ email: emailSchema() });
+
+/** What opening a sign-in link sends: the link's token, 64 hex digits. */
+export const signInLinkSchema = z.object({ token: z.string().regex(/^[0-9a-f]{64}$/) });
+
+/** What the local app's time helper is told: whose sign-in links grow older, and by how many minutes. */
+export const minutesPassSchema = signInRequestSchema.extend({ minutes: z.number().positive() });
+
+/** The emails waiting in the local outbox for one address, newest first, as the demo outbox route answers. */
+export const outboxSchema = z.array(z.object({ to: z.string(), link: z.string() }));
+export type Outbox = z.infer<typeof outboxSchema>;
+
+/**
+ * The demo inbox, as its route answers a browser that has typed the demo door's code (answer A20):
+ * the emails the preview would have sent to demo addresses in the last fifteen minutes, newest
+ * first. A link is an address inside the app, token and all, and never one of another site.
+ */
+export const demoInboxSchema = z.array(
+  z.object({
+    to: z.string(),
+    kind: z.enum(['sign-in', 'invitation']),
+    link: z.string().regex(/^\/(sign-in|invitation)#[0-9a-f]{64}$/),
+    sentAt: z.iso.datetime(),
+  }),
+);
+export type DemoInbox = z.infer<typeof demoInboxSchema>;

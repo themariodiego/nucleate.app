@@ -1,8 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { api, useAnswer } from './api';
+import { TitleTakesKeyboard, useMe } from './shell/chapter';
+import { PlaceScreen } from './shell/places';
 import { text } from './text';
 import { Button } from './ui/button';
 import { Centred } from './ui/centred';
+import { giveKeyboardTo } from './ui/keyboard';
 import { useToast } from './ui/toast';
 
 /**
@@ -20,22 +23,22 @@ export function Notice({
 }: {
   title: ReactNode;
   children: ReactNode;
-  action: ReactNode;
+  action?: ReactNode;
   takesKeyboard?: boolean;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
+  const afterTheStep = useContext(TitleTakesKeyboard);
+  const takes = takesKeyboard || afterTheStep;
   useEffect(() => {
-    if (takesKeyboard) heading.current?.focus();
-  }, [takesKeyboard]);
+    if (takes) heading.current?.focus();
+  }, [takes]);
   return (
-    <div className="grid gap-24">
-      <div className="grid gap-8">
+    // One column that is as wide as the card and no wider: a word too long for it, such as an
+    // email address, breaks inside it and cannot widen the title, the button or the card.
+    <div className="grid grid-cols-1 gap-24">
+      <div className="grid grid-cols-1 gap-8">
         {/* It can be given the keyboard, and is still not a stop for Tab. */}
-        <h1
-          ref={heading}
-          tabIndex={takesKeyboard ? -1 : undefined}
-          className="text-title sm:text-title-lg"
-        >
+        <h1 ref={heading} tabIndex={takes ? -1 : undefined} className="text-title sm:text-title-lg">
           {title}
         </h1>
         {children}
@@ -58,18 +61,59 @@ export function Bar({ children }: { children: string }) {
   );
 }
 
-/** Shown when the server could not be asked. Nothing is guessed: the person can ask again. */
+/**
+ * What a screen says when the server could not be asked. Nothing is guessed: the person can ask
+ * again. Try again leaves the keyboard on the main content of the screen that asks once more, and
+ * not on nothing.
+ */
+export function CouldNotLoadNotice({ retry }: { retry: () => void }) {
+  const again = () => {
+    retry();
+    // Once the screen that asks again is drawn: on the way in that is a screen of its own.
+    requestAnimationFrame(() => {
+      giveKeyboardTo(null);
+    });
+  };
+  return (
+    <Notice title={text.load.failed} action={<Button onClick={again}>{text.load.retry}</Button>}>
+      <p className="text-body-sm text-ink-soft">{text.load.checkConnection}</p>
+    </Notice>
+  );
+}
+
+/**
+ * What a card says, under the screen's own title, when what it lists could not be loaded: one
+ * line, and Try again, which leaves with the line and hands the keyboard to the screen's main
+ * content.
+ */
+export function NotLoaded({ says, retry }: { says: string; retry: () => void }) {
+  return (
+    <div className="grid grid-cols-1 justify-items-start gap-16">
+      <p className="text-body-sm text-ink-soft">{says}</p>
+      <Button
+        variant="secondary"
+        onClick={() => {
+          giveKeyboardTo(null);
+          retry();
+        }}
+      >
+        {text.load.retry}
+      </Button>
+    </div>
+  );
+}
+
+/** A screen of one card that could not be loaded. */
 export function CouldNotLoad({ retry }: { retry: () => void }) {
   return (
     <Centred>
-      <Notice title={text.load.failed} action={<Button onClick={retry}>{text.load.retry}</Button>}>
-        <p className="text-body-sm text-ink-soft">{text.load.checkConnection}</p>
-      </Notice>
+      <CouldNotLoadNotice retry={retry} />
     </Centred>
   );
 }
 
-function SignOut() {
+/** Signs the person out, and takes them to the way in. */
+export function SignOut() {
   const [leaving, setLeaving] = useState(false);
   const showToast = useToast();
   const signOut = () => {
@@ -93,60 +137,56 @@ function SignOut() {
 }
 
 /**
- * A chapter's home. For now it says who is signed in and in which chapter, and lets them sign out:
- * the real home screen is Epic 4's. Everything on it comes from that one chapter's store.
+ * What a screen of a chapter says when there is nothing there for this person, with a way to their
+ * own chapter. One card for every case of a screen, so that nothing tells them which it was: by
+ * default a chapter they are not in; a screen that shows one thing of a chapter has words that are
+ * true inside one's own chapter too. Somebody who is in no chapter at all, such as a member a
+ * lead removed or paused, is told so and offered Sign out: a way to their chapter would lead
+ * nowhere. The button's room is kept while that is asked.
  */
-export function HomeScreen({ chapter }: { chapter: string }) {
-  const me = useAnswer(() => api.me(chapter));
-  const signedOut = me.state === 'refused' && me.refusal === 'signed-out';
-  useEffect(() => {
-    if (signedOut) location.replace('/');
-  }, [signedOut]);
-
-  if (me.state === 'loading' || signedOut) {
-    return (
-      <Centred busy>
-        {/* The screen itself, with a bar for each line of its words: nothing moves when they arrive. */}
-        <div aria-hidden>
-          <Notice
-            title={<Bar>{text.home.title}</Bar>}
-            action={<div className="h-control rounded-control bg-line" />}
-          >
-            <p className="min-h-two-lines rounded-field bg-line text-body" />
-            <p className="text-body-sm">
-              <Bar>{text.home.toCome}</Bar>
-            </p>
-          </Notice>
-        </div>
-      </Centred>
+export function NothingHere({
+  title = text.home.noChapterHere,
+  says = text.home.checkAddress,
+}: {
+  title?: string;
+  says?: string;
+}) {
+  const session = useAnswer(api.session);
+  const inNone = session.state === 'ready' && session.data.chapters.length === 0;
+  const toStart = () => {
+    location.assign('/');
+  };
+  const action =
+    session.state === 'loading' ? (
+      <div className="h-control" />
+    ) : inNone ? (
+      <SignOut />
+    ) : (
+      <Button onClick={toStart}>{text.home.toYourChapter}</Button>
     );
-  }
-  if (me.state === 'refused' && me.refusal === 'failed') return <CouldNotLoad retry={me.retry} />;
-  if (me.state === 'refused') {
-    const toStart = () => {
-      location.assign('/');
-    };
-    return (
-      <Centred>
-        <Notice
-          title={text.home.noChapterHere}
-          action={<Button onClick={toStart}>{text.home.toYourChapter}</Button>}
-        >
-          <p className="text-body-sm text-ink-soft">{text.home.checkAddress}</p>
-        </Notice>
-      </Centred>
-    );
-  }
-  const { member } = me.data;
   return (
     <Centred>
-      <Notice title={text.home.title} action={<SignOut />}>
-        {/* Two lines are kept for the sentence, which is how many most names give it on any screen. */}
-        <p className="min-h-two-lines text-body">
-          {text.home.signedInAs(member.name, text.role[member.role], me.data.chapter.name)}
-        </p>
-        <p className="text-body-sm text-ink-soft">{text.home.toCome}</p>
+      <Notice title={title} action={action}>
+        <p className="text-body-sm text-ink-soft">{inNone ? text.noChapter.says : says}</p>
       </Notice>
     </Centred>
+  );
+}
+
+/**
+ * A chapter's home: who is signed in and in which chapter, and what will be here. The real home
+ * screen is Epic 4's.
+ */
+export function HomeScreen() {
+  const { member, chapter } = useMe();
+  return (
+    <PlaceScreen place="home">
+      {/* Two lines are kept for the sentence, which is how many most names give it on any screen,
+          and the card waits with them (apps/web/src/shell/chapter-shell.tsx). A name of any
+          length breaks inside the card. */}
+      <p className="min-h-two-lines text-body break-words">
+        {text.home.signedInAs(member.name, text.role[member.role], chapter.name)}
+      </p>
+    </PlaceScreen>
   );
 }

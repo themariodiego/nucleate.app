@@ -71,6 +71,20 @@ export const words = {
     events: 'Events',
     partnersAndGrowth: 'Partners and growth',
   },
+  avatars: {
+    title: 'Avatars',
+    kinds: 'A photo in black and white, or the first letters of a name on the green tint',
+    name: 'Gudrun Example',
+    photo: 'Photo of Gudrun Example',
+  },
+  sheet: {
+    title: 'Sheet',
+    symbol: 'The symbol, at the top of the rail, where no logotype is beside it',
+    what: 'Rises from the bottom on a phone, in the middle on a computer, over the page dimmed',
+    open: 'Open a sheet',
+    inside: 'Escape, Close or a press on the dimmed page closes it.',
+    link: 'A link in the sheet',
+  },
   inputs: {
     title: 'Inputs',
     taskTitle: 'Task title',
@@ -80,6 +94,27 @@ export const words = {
     emailError: 'Enter the whole address, like sam@example.org.',
     chapter: 'Chapter',
     chapterName: 'Alpha',
+    firstStep: 'Add your skills',
+    oneOfAFew: 'One of a few, in a row of a list; and a list that holds nothing yet',
+    role: 'Role',
+    roles: { member: 'Member', coordinator: 'Coordinator', lead: 'Lead' },
+    nothingYet: 'Nothing here yet. What you add is listed here.',
+    // A select under its label, as in a form, and one of a few colours.
+    zone: 'Time zone',
+    zoneHint: 'Dates and times are shown in it.',
+    zones: {
+      'Europe/Copenhagen': 'Copenhagen (GMT+1)',
+      UTC: 'UTC (GMT+0)',
+      'Asia/Tokyo': 'Tokyo (GMT+9)',
+    },
+    accent: 'Accent',
+    accentHint: 'Each colour has its name, and the chosen one a tick.',
+    accents: {
+      green: { name: 'Green', fill: 'bg-green' },
+      blue: { name: 'Blue', fill: 'bg-blue' },
+      purple: { name: 'Purple', fill: 'bg-purple' },
+      yellow: { name: 'Yellow', fill: 'bg-yellow' },
+    },
   },
   numbers: {
     title: 'Big numbers',
@@ -88,7 +123,7 @@ export const words = {
     points: '1,240',
     xp: 'XP this week',
     third: '3rd',
-    place: 'on the board',
+    place: 'on Rank',
   },
   toast: {
     title: 'Toast',

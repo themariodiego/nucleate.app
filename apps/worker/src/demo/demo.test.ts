@@ -1,4 +1,5 @@
 import { chapterListSchema, demoPeopleSchema, rosterSchema } from '@nucleate/shared';
+import { runInDurableObject } from 'cloudflare:test';
 import { env, exports } from 'cloudflare:workers';
 import { afterEach, expect, it, vi } from 'vitest';
 import worker from '../index';
@@ -99,6 +100,21 @@ it('keeps every member’s id through a reset, so that nothing a running test ho
   expect(await ids()).toEqual(await ids());
 });
 
+it('keeps the ids of what a demo chapter starts with through a reset', async () => {
+  const ids = async () => {
+    await resetAndReadRosters();
+    const everyId =
+      'SELECT id FROM playbooks UNION SELECT id FROM onboarding_steps UNION SELECT id FROM tasks';
+    return runInDurableObject(env.CHAPTER.getByName('demo-alpha'), (_, { storage }) =>
+      storage.sql.exec(everyId).toArray(),
+    );
+  };
+  const first = await ids();
+
+  expect(first).toHaveLength(9);
+  expect(await ids()).toEqual(first);
+});
+
 it('signs in demo people only, and nobody before the demo data is loaded', async () => {
   const door = (person: string) => demo(`/session/${person}`, { method: 'POST', headers: ownPage });
   await resetAndReadRosters();
@@ -172,6 +188,14 @@ const everyRoute = () => [
   new Request(address('/reset'), { method: 'POST', headers: seedToken }),
   new Request(address('/people')),
   new Request(address('/session/alpha.lead'), { method: 'POST', headers: ownPage }),
+  new Request(address('/code'), { method: 'POST', headers: ownPage }),
+  new Request(address('/inbox')),
+  new Request(address('/outbox?to=alpha.lead@nucleate.test'), { headers: seedToken }),
+  new Request(address('/minutes-pass'), {
+    method: 'POST',
+    headers: seedToken,
+    body: JSON.stringify({ email: 'alpha.lead@nucleate.test', minutes: 1 }),
+  }),
 ];
 const statuses = async (running: Env) =>
   Promise.all(everyRoute().map(async (request) => (await worker.fetch(request, running)).status));
@@ -186,24 +210,41 @@ function named(environment: string | undefined): Env {
 it.each(['production', 'staging', '', undefined])(
   'does not exist where the environment is %j',
   async (environment) => {
-    expect(await statuses(named(environment))).toEqual([404, 404, 404, 404, 404]);
+    const answers = await statuses(named(environment));
+    expect(answers).toEqual(answers.map(() => 404));
+    expect(answers).toHaveLength(9);
   },
 );
 
-it('resets and signs in on the preview, and has no route there that reads', async () => {
+it('resets on the preview, has no route there that reads for the seed token or lets time pass, and names nobody, signs nobody in and shows no email to who has not typed the code', async () => {
   // The local runtime has no jurisdictions, so the EU's stores are stood in for by its own.
   const CHAPTER = { jurisdiction: () => env.CHAPTER } as unknown as Env['CHAPTER'];
 
-  expect(await statuses({ ...named('preview'), CHAPTER })).toEqual([404, 404, 204, 200, 204]);
+  // The door's code has tests of its own: door-code.test.ts.
+  expect(await statuses({ ...named('preview'), CHAPTER })).toEqual([
+    ...[404, 404, 204, 401, 401, 401],
+    ...[401, 404, 404],
+  ]);
+  // In the local app every one of them answers its rightful caller; the code's route has no code to take.
+  expect(await statuses(env)).toEqual([200, 200, 204, 200, 204, 401, 200, 200, 204]);
 });
 
-/** Signs a browser in through the demo door of a running app, resets its data, and asks whether the browser is still signed in. */
+/**
+ * Signs a browser in through the demo door of a running app, resets its data, and asks whether the
+ * browser is still signed in. Where the app has a code for its door, the browser types it first.
+ */
 async function signedInAfterAReset(running: Env) {
   const ask = (path: string, init?: RequestInit) =>
     worker.fetch(new Request(`${origin}${path}`, init), running);
   const reset = () => ask('/api/demo/reset', { method: 'POST', headers: seedToken });
   await reset();
-  const opened = await ask('/api/demo/session/alpha.lead', { method: 'POST', headers: ownPage });
+  const code = { method: 'POST', headers: ownPage, body: JSON.stringify(running.DEMO_CODE) };
+  const typed = running.DEMO_CODE ? await ask('/api/demo/code', code) : undefined;
+  const [proof = ''] = (typed?.headers.get('Set-Cookie') ?? '').split(';');
+  const opened = await ask('/api/demo/session/alpha.lead', {
+    method: 'POST',
+    headers: { ...ownPage, Cookie: proof },
+  });
   const [cookie = ''] = (opened.headers.get('Set-Cookie') ?? '').split(';');
   expect((await ask('/api/session', { headers: { Cookie: cookie } })).status).toBe(200);
   await reset();
@@ -219,10 +260,8 @@ it('ends every session when the preview is reset: nobody who went in before a de
   // beyond one deploy. The local runtime has no jurisdictions: its own stores stand in.
   const CHAPTER = { jurisdiction: () => env.CHAPTER } as unknown as Env['CHAPTER'];
 
-  expect(await signedInAfterAReset({ ...named('preview'), CHAPTER })).toEqual({
-    status: 401,
-    sessions: 0,
-  });
+  const preview = { ...named('preview'), CHAPTER, DEMO_CODE: 'k7mq-x2vd-9hpn' };
+  expect(await signedInAfterAReset(preview)).toEqual({ status: 401, sessions: 0 });
 });
 
 it('keeps a demo person signed in through a reset of the local app, which the tests share', async () => {
@@ -243,3 +282,40 @@ it.each(['', 'short', 'a'.repeat(31)])(
     }
   },
 );
+
+it('resets the demo chapters alone in the local app, whose tests share one directory, and the whole directory anywhere else', async () => {
+  await resetAndReadRosters();
+  await env.DIRECTORY.exec(
+    // An invitation that a lead of Alpha sent goes with a reset, like everything of a demo chapter.
+    `INSERT INTO invitations VALUES ('${'c'.repeat(64)}', 'invited@nucleate.test', 'demo-alpha', 0, 0, 'in-alpha'); ` +
+      `INSERT INTO chapters VALUES ('gamma-id', 'gamma', 'Gamma', 0); ` +
+      `INSERT INTO users VALUES ('gamma-lead', 'gamma.lead@nucleate.test', 0); ` +
+      `INSERT INTO memberships VALUES ('gamma-lead', 'gamma-id', 0); ` +
+      `INSERT INTO invitations VALUES ('${'b'.repeat(64)}', 'gamma.member@nucleate.test', 'gamma-id', 0, 0, 'in-gamma'); ` +
+      `INSERT INTO sessions VALUES ('${'a'.repeat(64)}', 'gamma-lead', 0, 0)`,
+  );
+  const ofGamma = async () => {
+    const count = (table: string, where: string) =>
+      env.DIRECTORY.prepare(`SELECT count(*) AS rows FROM ${table} WHERE ${where}`).first('rows');
+    const chapter = `chapter_id = 'gamma-id'`;
+    return Promise.all([
+      count('chapters', `id = 'gamma-id'`),
+      count('memberships', chapter),
+      count('invitations', chapter),
+      count('sessions', `user_id = 'gamma-lead'`),
+      count('invitations', `chapter_id = 'demo-alpha'`),
+    ]);
+  };
+  const reached = vi.spyOn(env.CHAPTER, 'getByName');
+
+  expect((await resetAndReadRosters()).map(({ name }) => name)).toEqual(['Alpha', 'Beta']);
+  expect((await rosterOf('gamma')).status).toBe(404);
+  expect(reached.mock.calls.flat()).not.toContain('gamma-id');
+  expect(await ofGamma()).toEqual([1, 1, 1, 1, 0]);
+
+  // The preview holds the demo chapters and nothing else, and its reset is what makes that so.
+  const CHAPTER = { jurisdiction: () => env.CHAPTER } as unknown as Env['CHAPTER'];
+  const reset = new Request(address('/reset'), { method: 'POST', headers: seedToken });
+  expect((await worker.fetch(reset, { ...named('preview'), CHAPTER })).status).toBe(204);
+  expect(await ofGamma()).toEqual([0, 0, 0, 0, 0]);
+});

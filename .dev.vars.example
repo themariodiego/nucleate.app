@@ -8,3 +8,5 @@ RESEND_API_KEY=
 APP_ORIGIN=http://localhost:5173
 # Lets `pnpm seed` reset demo data on this machine. The preview's is made anew by each deploy and kept nowhere.
 SEED_TOKEN=
+# Lets `pnpm chapter:create` start a chapter on this machine. It opens nothing of any chapter.
+OPERATOR_TOKEN=

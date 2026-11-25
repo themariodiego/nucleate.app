@@ -173,6 +173,9 @@ export function refusalToDeployToPreview(config) {
     return `it was built for ${targetEnvironment ? `the environment "${targetEnvironment}"` : 'no named environment'}, not for the preview`;
   if (vars.ENVIRONMENT !== 'preview')
     return `it says its environment is ${JSON.stringify(vars.ENVIRONMENT)}, not "preview"`;
+  // A deploy hands the code over from the preview's own settings (scripts/lib/demo-code.mjs).
+  if ('DEMO_CODE' in vars)
+    return 'it names the demo door’s code, DEMO_CODE, which must be in no file: only the Cloudflare dashboard shows it';
   if (name !== 'nucleate-app-preview') return `its Worker is named "${name}"`;
   if (config.account_id !== account) return `it names the account "${config.account_id}"`;
   if (addresses.length !== 1 || addresses[0] !== host || config.workers_dev !== false)

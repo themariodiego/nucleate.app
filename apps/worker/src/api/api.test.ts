@@ -1,4 +1,4 @@
-import { meSchema, sessionSchema } from '@nucleate/shared';
+import { chapterContentsSchema, meSchema, sessionSchema } from '@nucleate/shared';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { clock } from '../clock';
@@ -10,10 +10,13 @@ const ask = (path: string, init?: RequestInit) =>
 const sessionRows = async () =>
   (await env.DIRECTORY.prepare('SELECT * FROM sessions').all()).results;
 
-/** Signs a demo person in through the demo door. `headers` is what a browser would send back. */
-async function signIn(person: string) {
-  const ownPage = { Origin: 'https://nucleate.test' };
-  const door = await ask(`/api/demo/session/${person}`, { method: 'POST', headers: ownPage });
+/** What a browser adds to a request that a page of the app itself makes. */
+const ownPage = { Origin: 'https://nucleate.test' };
+
+/** Signs a demo person in through the demo door, in a browser that is `signedInAs` somebody or nobody. `headers` is what it would send back. */
+async function signIn(person: string, signedInAs: { Cookie?: string } = {}) {
+  const headers = { ...ownPage, ...signedInAs };
+  const door = await ask(`/api/demo/session/${person}`, { method: 'POST', headers });
   expect(door.status).toBe(204);
   const [setCookie = ''] = door.headers.getSetCookie();
   const [pair = ''] = setCookie.split(';');
@@ -32,7 +35,13 @@ afterEach(() => {
 it('answers 401 without a session, and reaches no chapter’s store', async () => {
   const reached = vi.spyOn(env.CHAPTER, 'getByName');
 
-  for (const path of ['/api/session', '/api/c/alpha/me', '/api/c/gamma/me']) {
+  for (const path of [
+    '/api/session',
+    '/api/c/alpha/me',
+    '/api/c/gamma/me',
+    '/api/c/alpha/contents',
+    '/api/c/alpha/settings',
+  ]) {
     expect((await ask(path)).status, path).toBe(401);
   }
   expect(reached).not.toHaveBeenCalled();
@@ -47,7 +56,7 @@ it('tells a signed-in member who they are in their chapter, from that chapter’
   expect(reached).not.toHaveBeenCalled();
 
   const me = meSchema.parse(await (await ask('/api/c/alpha/me', { headers })).json());
-  expect(me).toEqual({
+  expect(me).toMatchObject({
     chapter: { slug: 'alpha', name: 'Alpha' },
     member: { name: 'Alma Example', role: 'member' },
   });
@@ -69,6 +78,21 @@ it.each(['alpha.lead', 'alpha.member1'])(
     expect(reached).not.toHaveBeenCalled();
   },
 );
+
+it('shows a member what their own chapter holds, and of another chapter nothing', async () => {
+  const { headers } = await signIn('alpha.member1');
+  const reached = vi.spyOn(env.CHAPTER, 'getByName');
+
+  const own = await ask('/api/c/alpha/contents', { headers });
+  const { playbooks, onboardingSteps, tasks } = chapterContentsSchema.parse(await own.json());
+  expect([playbooks.length, onboardingSteps.length, tasks.length]).toEqual([1, 5, 3]);
+  const [beta, nowhere] = [
+    await ask('/api/c/beta/contents', { headers }),
+    await ask('/api/c/gamma/contents', { headers }),
+  ];
+  expect([beta.status, await beta.text()]).toEqual([404, await nowhere.text()]);
+  expect(reached.mock.calls).toEqual([['demo-alpha']]);
+});
 
 it('keeps the session in a cookie that scripts cannot read, and stores only its hash', async () => {
   const { setCookie, id } = await signIn('alpha.lead');
@@ -95,7 +119,7 @@ it('refuses a cookie that cannot be a session without asking the directory', asy
     expect(refused.headers.get('Set-Cookie'), made).toMatch(/^__Host-session=; Max-Age=0; /);
     const signedOut = await ask('/api/session', {
       method: 'DELETE',
-      headers: { Cookie: `__Host-session=${made}` },
+      headers: { ...ownPage, Cookie: `__Host-session=${made}` },
     });
     expect(signedOut.status, made).toBe(204);
   }
@@ -116,13 +140,58 @@ it('asks the directory once about a cookie that could be a session and is none, 
 it('ends the session on sign-out, so that a copy of the cookie is worth nothing', async () => {
   const { headers } = await signIn('alpha.lead');
 
-  const signedOut = await ask('/api/session', { method: 'DELETE', headers });
+  const fromThePage = { ...ownPage, ...headers };
+  const signedOut = await ask('/api/session', { method: 'DELETE', headers: fromThePage });
   expect(signedOut.status).toBe(204);
   expect(signedOut.headers.get('Set-Cookie')).toMatch(/^__Host-session=; Max-Age=0; /);
   expect((await ask('/api/session', { headers })).status).toBe(401);
   expect(await sessionRows()).toEqual([]);
   // Signing out twice, or without ever having signed in, is not an error.
-  expect((await ask('/api/session', { method: 'DELETE' })).status).toBe(204);
+  expect((await ask('/api/session', { method: 'DELETE', headers: ownPage })).status).toBe(204);
+});
+
+it('takes nothing that changes something from anywhere but a page of the app itself, on any route', async () => {
+  const { headers } = await signIn('alpha.lead');
+  // Every route of the app's API that is not asked with GET, as the Worker itself lists them. Two
+  // groups say for themselves who may ask: the demo routes, and the operator's, which takes a
+  // command's token and refuses every page (demo/demo.test.ts, operator/operator.test.ts).
+  const itsOwn = /^\/api\/(demo|operator)\//;
+  const changing = worker.routes
+    .filter(({ method, path }) => !['GET', 'ALL'].includes(method) && !itsOwn.test(path))
+    .map(({ method, path }) => ({ method, path: path.replace(':chapter', 'alpha') }));
+  expect(changing.map(({ method, path }) => `${method} ${path}`)).toEqual(
+    expect.arrayContaining(['DELETE /api/session', 'POST /api/sign-in/links']),
+  );
+  // Sent with no origin, by another site, and by a neighbour of the app on its own site.
+  for (const Origin of ['', 'https://elsewhere.test', 'https://link.nucleate.test']) {
+    for (const { method, path } of changing) {
+      const refused = await ask(path, {
+        method,
+        headers: { ...headers, ...(Origin && { Origin }) },
+      });
+      expect(refused.status, `${method} ${path} from ${Origin}`).toBe(403);
+    }
+  }
+  // Nothing was done: the session that a sign-out would have ended is still good.
+  expect((await ask('/api/session', { headers })).status).toBe(200);
+});
+
+it('ends the session a browser had when it signs in again, and forgets every session that ran out', async () => {
+  const [before, elsewhere] = [await signIn('alpha.lead'), await signIn('alpha.lead')];
+  // Beta's lead never comes back to be told that their thirty days are over.
+  await signIn('beta.lead');
+  const ranOut = 'UPDATE sessions SET expires_at = ? WHERE user_id = ?';
+  await env.DIRECTORY.prepare(ranOut).bind(Date.now(), 'demo-beta.lead').run();
+
+  const again = await signIn('alpha.member1', before.headers);
+
+  const good = async ({ headers }: typeof before) =>
+    (await ask('/api/session', { headers })).status;
+  expect([await good(before), await good(elsewhere), await good(again)]).toEqual([401, 200, 200]);
+  expect((await sessionRows()).map((session) => session.user_id).sort()).toEqual([
+    'demo-alpha.lead',
+    'demo-alpha.member1',
+  ]);
 });
 
 it('refuses a session past its thirty days, and forgets it', async () => {
@@ -174,7 +243,7 @@ it('keeps a demo person signed in through a reset of the demo data', async () =>
 
   expect((await ask('/api/demo/reset', { method: 'POST', headers: seedToken })).status).toBe(204);
   const me = meSchema.parse(await (await ask('/api/c/beta/me', { headers })).json());
-  expect(me.member).toEqual({ name: 'Bo Sample', role: 'member' });
+  expect(me.member).toMatchObject({ name: 'Bo Sample', role: 'member' });
 });
 
 it('sends every answer of the API, a refusal too, with headers that keep it uncached and unframed', async () => {

@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, lte, or } from 'drizzle-orm';
 import type { Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { createMiddleware } from 'hono/factory';
@@ -11,7 +11,7 @@ const day = 24 * 60 * 60 * 1000;
 const lifetime = 30 * day;
 
 // Sent as `__Host-session`. The browser keeps such a cookie for this exact host and over HTTPS
-// only, so the preview, which is a subdomain of production, can never hand production a session.
+// only, so the preview, which is on the same domain as production, can never hand it a session.
 // Scripts cannot read it, and it does not travel with a request that another site makes.
 const name = 'session';
 const kept = { prefix: 'host', path: '/', httpOnly: true, secure: true, sameSite: 'Lax' } as const;
@@ -21,11 +21,15 @@ const hex = (bytes: Uint8Array) =>
 
 /**
  * What the directory keeps of a session's id, and of anything else that opens something for
- * whoever holds it. Nothing a browser could send is stored.
+ * whoever holds it: what a browser would send is not stored. The one exception is the outbox of
+ * the local app, which holds the sign-in links a test reads (directory/schema.ts).
  */
 export async function hashOf(id: string): Promise<string> {
   return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(id))));
 }
+
+/** A new id that cannot be guessed: 32 random bytes as 64 hex digits. */
+export const newId = () => hex(crypto.getRandomValues(new Uint8Array(32)));
 
 /**
  * Whether what a cookie carries has the form of a session id: 64 hex digits, as `startSession`
@@ -35,20 +39,30 @@ const hasFormOfId = (sent: string | undefined): sent is string =>
   sent !== undefined && /^[0-9a-f]{64}$/.test(sent);
 
 /**
- * Signs this browser in as a user. Every way in ends here: the email link of story 2.1, and the
- * demo door of local and preview builds. There is no other way to be signed in.
+ * Signs this browser in as a user. Every way in ends here: the email link, and the demo door of
+ * local and preview builds. There is no other way to be signed in.
+ *
+ * The session this browser had before ends with it, whoever's it was, so signing in again never
+ * leaves a session behind that nobody can sign out of. Sessions that have run out and were never
+ * shown again go in the same step.
  */
 export async function startSession(c: Context<{ Bindings: Env }>, userId: string): Promise<void> {
-  const id = hex(crypto.getRandomValues(new Uint8Array(32)));
+  const id = newId();
   const now = clock.now().getTime();
-  await openDirectory(c.env)
-    .insert(sessions)
-    .values({
+  const before = getCookie(c, name, kept.prefix);
+  const directory = openDirectory(c.env);
+  const ranOut = lte(sessions.expiresAt, new Date(now));
+  await directory.batch([
+    directory
+      .delete(sessions)
+      .where(hasFormOfId(before) ? or(ranOut, eq(sessions.idHash, await hashOf(before))) : ranOut),
+    directory.insert(sessions).values({
       idHash: await hashOf(id),
       userId,
       expiresAt: new Date(now + lifetime),
       createdAt: new Date(now),
-    });
+    }),
+  ]);
   setCookie(c, name, id, { ...kept, maxAge: lifetime / 1000 });
 }
 

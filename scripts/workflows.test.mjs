@@ -124,11 +124,16 @@ describe('every workflow', () => {
   });
 
   it('ends every job after minutes, not hours, on the system a builder’s session has', () => {
+    // Twenty minutes for every job but the checks, whose browser tests run one at a time and grow
+    // with every story: they came to about 17 minutes by story 2.4 (23 November 2026).
+    const mostMinutes = (/** @type {string} */ named) => (named === 'checks.yml checks' ? 45 : 20);
     for (const { named, head } of jobs) {
       expect(head, named).toMatch(/^runs-on: ubuntu-24\.04$/m);
       const [, minutes] = /^timeout-minutes: (\d+)$/m.exec(head) ?? [];
       expect(Number(minutes), `The minutes ${named} may take`).toBeGreaterThan(0);
-      expect(Number(minutes), `The minutes ${named} may take`).toBeLessThanOrEqual(20);
+      expect(Number(minutes), `The minutes ${named} may take`).toBeLessThanOrEqual(
+        mostMinutes(named),
+      );
     }
   });
 });
@@ -181,7 +186,10 @@ describe('the checks (checks.yml)', () => {
     ['Types', 'pnpm typecheck'],
     ['Unit and worker tests', 'pnpm test'],
     ['Database', 'pnpm db:check'],
-    ['Backlog check and budgets', 'pnpm check:backlog && pnpm check:budgets'],
+    [
+      'Backlog check and budgets',
+      'pnpm check:backlog && pnpm check:isolation && pnpm check:budgets',
+    ],
     [browserTests, 'pnpm e2e\nenv:\n  GITHUB_TOKEN: ${{ github.token }}'],
   ]);
 
@@ -326,7 +334,26 @@ describe('the deploy of the preview (preview.yml)', () => {
     expect(manifest.scripts['build:preview']).toBe('node scripts/build-preview.mjs');
     const deployCommand = readFileSync(new URL('deploy-preview.mjs', import.meta.url), 'utf8');
     expect(deployCommand).not.toMatch(/\bbuild\(|\bvite\b|pnpm install/);
+    // And it is that command which resets the preview and looks through its demo door with the
+    // code: what the look does is tried in scripts/lib/door-proof.test.mjs, and this is its call.
+    expect(deployCommand).toContain(
+      'await resetAndLook({ fetch, say, origin: preview, seedToken, door, onGitHub })',
+    );
     expect(said).not.toMatch(/wrangler|curl|api\.cloudflare/);
+  });
+
+  it('ends its deploy with a look at the address the preview had before, and only then says the preview is there', () => {
+    // The preview moved (answer A25), and its old address is kept for real members. What the
+    // look does is tried in scripts/lib/address-before.test.mjs, and this is its call: after the
+    // look through the door, and before the command's last words.
+    const deployCommand = readFileSync(new URL('deploy-preview.mjs', import.meta.url), 'utf8');
+    const inOrder = [
+      'await resetAndLook({ fetch, say, origin: preview, seedToken, door, onGitHub })',
+      'await previewHasLeft({ fetch, before: previewBefore, worker })',
+      'The preview is at ${preview} with the demo chapters Alpha and Beta.',
+    ].map((words) => deployCommand.indexOf(words));
+    expect(inOrder).not.toContain(-1);
+    expect(inOrder).toEqual(inOrder.toSorted((one, other) => one - other));
   });
 
   it('reads no cache in the job that holds the secret, and leaves no token of GitHub’s in its checkout', () => {

@@ -1,0 +1,117 @@
+import type { Me, OwnProfile } from '@nucleate/shared';
+import { Outlet, useLocation } from '@tanstack/react-router';
+import { Bar, MoreSheet, Rail, useWhere } from './navigation';
+import { useCallback, useEffect, useState } from 'react';
+import { api, useAnswer } from '../api';
+import { CouldNotLoadNotice, NothingHere } from '../home-screen';
+import { FirstSignIn, nobodyHere } from '../profile/profile-screens';
+import { text } from '../text';
+import { Card } from '../ui/card';
+import { Logo } from '../ui/logo';
+import { KeepChapter, KeepMe, MeInChapter, TitleTakesKeyboard } from './chapter';
+import { PlaceCard } from './places';
+
+/**
+ * While the chapter is asked who the member is, Home's card unseen: it takes the room Home will
+ * take, the screen most often opened, so that nothing moves when the answer comes.
+ */
+const waiting = (
+  <>
+    <div aria-hidden className="invisible">
+      <PlaceCard place="home" onFirstStep={() => undefined}>
+        <p className="min-h-two-lines text-body" />
+      </PlaceCard>
+    </div>
+    <p className="sr-only">{text.load.waiting}</p>
+  </>
+);
+
+/**
+ * Every screen of one chapter stands in this shell: the rail on a computer, the bar on a phone, and
+ * the sheet behind More around the screen of the address. It asks the chapter once who the person
+ * is there, the one membership check, and draws the rail and the bar while it waits, with nothing
+ * of the chapter in them, but the places every chapter has: so nothing moves for a member when the
+ * answer comes. Everything a screen inside it shows comes from that one chapter's store.
+ *
+ * Nobody signed in is taken to the way in, and somebody who is not a member there is told so,
+ * with nothing of the chapter around it: they see the rail or the bar come and go. A member who has not said their name in this chapter is
+ * asked it first, whichever of its addresses they open, with nothing around the step that leads
+ * past it. Once it is saved, the screen they came for, with the keyboard on its title.
+ *
+ * The shell names the chapter's accent on the element around everything it draws, which is what
+ * makes the accent tokens that colour's on every screen of the chapter (`styles.css`). The element
+ * has no box of its own: the rail, the screen and the bar are laid out as if it were not there.
+ */
+export function ChapterShell({ chapter }: { chapter: string }) {
+  const me = useAnswer(() => api.me(chapter));
+  const pathname = useLocation({ select: (location) => location.pathname });
+  const { route } = useWhere();
+  // What the member saved since the chapter answered, and where the name step was saved.
+  const [kept, setKept] = useState<Partial<OwnProfile>>({});
+  const [keptOfChapter, setKeptOfChapter] = useState<Partial<Me['chapter']>>({});
+  const [namedAt, setNamedAt] = useState<string>();
+  const keep = useCallback((saved: Partial<OwnProfile>) => {
+    setKept((before) => ({ ...before, ...saved }));
+  }, []);
+  const keepChapter = useCallback((saved: Partial<Me['chapter']>) => {
+    setKeptOfChapter((before) => ({ ...before, ...saved }));
+  }, []);
+  const signedOut = me.state === 'refused' && me.refusal === 'signed-out';
+  useEffect(() => {
+    if (signedOut) location.replace('/');
+  }, [signedOut]);
+
+  if (me.state === 'refused' && me.refusal !== 'failed' && !signedOut) {
+    // One card for every way of not being there, as a member's page has its own (story 2.4).
+    return route === '/$chapter/people/$id' ? nobodyHere : <NothingHere />;
+  }
+  const member = me.state === 'ready' ? { ...me.data.member, ...kept } : undefined;
+  if (me.state === 'ready' && !member?.name) {
+    const onSaved = (profile: OwnProfile) => {
+      keep(profile);
+      setNamedAt(pathname);
+    };
+    return (
+      <KeepMe value={keep}>
+        <FirstSignIn me={me.data} onSaved={onSaved} />
+      </KeepMe>
+    );
+  }
+  const chapterNow = me.state === 'ready' && { ...me.data.chapter, ...keptOfChapter };
+  const ready = chapterNow && member ? { chapter: chapterNow, member } : undefined;
+  return (
+    <div data-accent={ready?.chapter.accent} className="contents">
+      <Rail me={ready} />
+      <main
+        aria-busy={me.state === 'loading' || signedOut || undefined}
+        className="flex min-h-dvh flex-col items-center gap-16 px-16 pb-toast sm:ml-96 sm:pt-32"
+      >
+        {/* On a phone the logotype heads every screen; on a computer the rail carries the symbol. */}
+        <div className="sm:hidden">
+          <Logo />
+        </div>
+        <div className="grid w-full max-w-form grid-cols-1 gap-16">
+          {me.state === 'refused' && !signedOut ? (
+            <Card>
+              <CouldNotLoadNotice retry={me.retry} />
+            </Card>
+          ) : ready ? (
+            <MeInChapter value={ready}>
+              <KeepMe value={keep}>
+                <KeepChapter value={keepChapter}>
+                  <TitleTakesKeyboard value={namedAt === pathname}>
+                    <Outlet />
+                  </TitleTakesKeyboard>
+                </KeepChapter>
+              </KeepMe>
+            </MeInChapter>
+          ) : (
+            waiting
+          )}
+        </div>
+      </main>
+      <Bar me={ready} />
+      {ready && <MoreSheet me={ready} />}
+    </div>
+  );
+}

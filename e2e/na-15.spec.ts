@@ -10,7 +10,9 @@ import { expectNoAccessibilityViolations } from './support/accessibility';
 import { titleCard } from './support/captions';
 import {
   caption,
+  captionBriefly,
   captionWhile,
+  closeUp,
   hold,
   openEvidencePage,
   run,
@@ -19,11 +21,11 @@ import {
   test,
   type DemoPerson,
 } from './support/evidence';
-import { Film } from './support/film';
+import { closeUpOn, Film, inFrame, type Box, type Refusal } from './support/film';
 import { inner, runTests } from './support/inner-run';
 import { drawingCarriedBy, inkOf, intrudersWithin, misfits } from './support/measure';
 import { smoke } from './support/smoke';
-import { captionLettersOf, frameOf, probe, scenesOf } from './support/video';
+import { blackBlockOf, captionLettersOf, frameOf, lightOf, probe, scenesOf } from './support/video';
 
 const repository = join(import.meta.dirname, '..');
 
@@ -232,11 +234,15 @@ const windows = [
   desktop.viewport,
 ];
 
-/** Where the logo and the card stand in the window: what must not move when an answer arrives. */
+/**
+ * Where the logo and the card stand in the window: what must not move when an answer arrives. The
+ * logo is the main content's first part; since story 2.7 a chapter's screen on a computer has the
+ * rail's symbol in its place, and the logo's part is not drawn there (no box, before and after).
+ */
 const placed = (page: Page) =>
   Promise.all(
     [
-      page.getByRole('img', { name: 'Nucleate' }),
+      page.getByRole('main').locator('> :first-child'),
       page.getByRole('main').locator('> :last-child'),
     ].map((part) => part.boundingBox()),
   );
@@ -378,6 +384,9 @@ test('While the app asks who is signed in, it shows the logo, and nothing moves 
     const reached = page.getByLabel('Email').focus();
     await held.answer();
     await reached;
+    // The answer to Enter is the screen's toast, which says that a link could not be sent.
+    await page.route('**/api/sign-in/links', (route) => route.abort());
+    await page.keyboard.type('alpha.member1@nucleate.test');
     await page.keyboard.press('Enter');
     await expect(page.getByRole('status').getByText('Nothing was sent.')).toBeVisible();
   });
@@ -771,4 +780,557 @@ test('A caption is as tall in the video of a narrow window as of a wide one, tal
     expect(sizes.length, 'Pieces of text on the page').toBeGreaterThan(3);
     expect(Math.min(...sizes), 'Pixels: the smallest type on the page').toBeGreaterThanOrEqual(44);
   });
+});
+
+// Close-ups (answer A19, decision S25): from Epic 2 on a step names what it is about, and its film
+// moves in on that.
+test('A close-up has one size, holds all that a step named clear of the caption, shows a logotype whole or not at all, and is refused when it cannot', () => {
+  type Edges = [left: number, top: number, right: number, bottom: number];
+  const box = ([left, top, right, bottom]: Edges): Box => ({ left, top, right, bottom });
+  const across = (part?: Box) => (part ? part.right - part.left : 0);
+  const down = (part?: Box) => (part ? part.bottom - part.top : 0);
+  // The strip of a caption: one line along the top, two lines, and one line along the bottom.
+  const rows = (top: number, bottom: number) => ({ top, bottom });
+  const [one, two, under] = [rows(0, 72), rows(0, 121), rows(648, 720)] as const;
+  const button: Edges = [452, 462, 828, 514];
+  const corner: Edges = [8, 8, 108, 28];
+  // The sign-in screen's logotype and heading in a window as large as the frame, and a logotype at
+  // the top of a page with a link on either side of it.
+  const logotype: Edges = [526, 110, 754, 142];
+  const heading: Edges = [452, 222, 772, 256];
+  const bar: Edges = [526, 8, 754, 40];
+  const links: Edges[] = [
+    [420, 14, 500, 34],
+    [770, 14, 850, 34],
+  ];
+  const together: Edges[] = [
+    [452, 300, 600, 340],
+    [620, 380, 828, 420],
+  ];
+  const apart: Edges[] = [
+    [100, 100, 200, 140],
+    [1100, 560, 1272, 620],
+  ];
+  const buttons: Edges[] = [
+    [100, 32, 400, 84],
+    [420, 32, 720, 84],
+    [740, 32, 1040, 84],
+  ];
+  const high: Edges = [526, 32, 754, 64];
+  const aside: Edges = [8, 200, 236, 232];
+  interface Given {
+    strip?: typeof one;
+    logotypes?: Edges[];
+    onPhone?: boolean;
+  }
+  // In a window as large as the frame a close-up is 480 by 270 of its pixels: type of 15 is 40 in
+  // the video. A phone-sized window is 333 pixels of the frame wide, and its close-up holds them all.
+  const table: [of: string, parts: Edges[], is: number | Refusal, given?: Given][] = [
+    ['a button', [button], 480],
+    ['two things that stand together', together, 480],
+    ['a link in a corner, over a caption along the bottom', [corner], 480, { strip: under }],
+    ['a link at the very top, under its caption', [corner], 'covered'],
+    [
+      'a link at the very bottom, over its caption',
+      [[8, 692, 108, 712]],
+      'covered',
+      { strip: under },
+    ],
+    ['a thing 200 pixels high under one line of caption', [[452, 300, 828, 500]], 480],
+    ['the same thing under two lines', [[452, 300, 828, 500]], 'large', { strip: two }],
+    ['a card', [[420, 190, 860, 420]], 'large'],
+    ['two things far apart', apart, 'large'],
+    // What gets no close-up and lies under its caption on the whole screen is shown nowhere.
+    ['three buttons under their caption, too large for a close-up', buttons, 'covered'],
+    ['a logotype named under its caption', [high], 'covered', { logotypes: [high] }],
+    ['a logotype named at the edge of the window', [aside], 'cramped', { logotypes: [aside] }],
+    ['a thing scrolled out of the window', [[452, 900, 828, 952]], 'unseen'],
+    ['nothing', [], 'unseen'],
+    ['a row of a phone-sized window', [[0, 400, 390, 452]], 416, { onPhone: true }],
+    ['a heading under the logotype', [heading], 480, { logotypes: [logotype] }],
+    [
+      'the heading over a caption along the bottom',
+      [heading],
+      480,
+      { logotypes: [logotype], strip: under },
+    ],
+    ['the logotype itself', [logotype], 480, { logotypes: [logotype] }],
+    [
+      'two links with a logotype between them',
+      links,
+      'logotype',
+      { logotypes: [bar], strip: under },
+    ],
+  ];
+  for (const [of, parts, is, { strip = one, logotypes = [], onPhone = false } = {}] of table) {
+    const window = onPhone ? phone.viewport : frame;
+    const shot = closeUpOn(window, parts.map(box), { strip, logotypes: logotypes.map(box) });
+    if (typeof shot === 'string' || typeof is === 'string') {
+      expect(shot, `The close-up on ${of}`).toBe(is);
+      continue;
+    }
+    // One size, in the frame's proportions, inside the frame and from even pixels.
+    expect([across(shot), down(shot)], `The size: ${of}`).toEqual([is, (is * 9) / 16]);
+    expect(inFrame(frame, shot), `In the frame: ${of}`).toEqual(shot);
+    expect([shot.left % 2, shot.top % 2], `From even pixels: ${of}`).toEqual([0, 0]);
+    const larger = frame.width / is;
+    const underStrip = (seen: Box) => seen.top < strip.bottom && seen.bottom > strip.top;
+    // Nothing of a part is cut or under the caption: all of it is in the video, larger.
+    for (const part of parts.map(box)) {
+      const [before, seen] = [inFrame(window, part), inFrame(window, part, shot)];
+      expect(across(seen), `Across: ${of}`).toBeCloseTo(across(before) * larger);
+      expect(down(seen), `Down: ${of}`).toBeCloseTo(down(before) * larger);
+      expect(seen && underStrip(seen), `Under the caption: ${of}`).toBe(false);
+    }
+    // A logotype is not to be seen, or it is whole with its own height clear on every side.
+    for (const mark of logotypes.map(box)) {
+      const seen = inFrame(window, mark, shot);
+      if (!seen || (seen.top >= strip.top && seen.bottom <= strip.bottom)) continue;
+      const clear = { ...seen, top: seen.top - down(seen), bottom: seen.bottom + down(seen) };
+      expect(down(seen), `The logotype, whole: ${of}`).toBeCloseTo(
+        down(inFrame(window, mark)) * larger,
+      );
+      expect(underStrip(clear), `The caption within the logotype’s height: ${of}`).toBe(false);
+      const edges = [seen.left, seen.top, frame.width - seen.right, frame.height - seen.bottom];
+      expect(Math.min(...edges), `An edge within its height: ${of}`).toBeGreaterThanOrEqual(
+        down(seen),
+      );
+    }
+  }
+  // A film that is close stays where it is while that still shows what was named, and no longer.
+  const at = closeUpOn(frame, [box(button)], { strip: one });
+  if (typeof at === 'string') throw new Error(`No close-up on a button: ${at}`);
+  const nudged = [box([454, 464, 830, 516])];
+  const options = { strip: one, from: at };
+  expect(closeUpOn(frame, nudged, options), 'Moved by two pixels').toEqual(at);
+  expect(closeUpOn(frame, nudged, { strip: one }), 'The same, for a film not there').not.toEqual(
+    at,
+  );
+  expect(closeUpOn(frame, [box([152, 162, 528, 214])], options), 'Moved far').not.toEqual(at);
+});
+
+// The two tests under this are filmed by the one after them, and by no other run (`inner`).
+const closeUps = 'A step that names the button it is about, between steps that name nothing';
+test(closeUps, inner, async ({ page }, testInfo) => {
+  const time = testInfo.timeout;
+  const button = page.getByRole('button', { name: 'Email me a sign-in link' });
+  await test.step('The sign-in screen, whole', async () => {
+    await page.goto('/');
+    await expect(button).toBeVisible();
+  });
+  await test.step('Up close: its one black button', () => expect(closeUp(button)).toBeEnabled());
+  await test.step('The whole screen again', () => expect(page.getByLabel('Email')).toBeEditable());
+  // A rest is the viewer's time, and a recording adds it to the time the test has.
+  testInfo.annotations.push({ type: 'time added', description: `${testInfo.timeout - time}` });
+  await test.step('Up close in a phone-sized window', async () => {
+    await page.setViewportSize(phone.viewport);
+    await expect(closeUp(button)).toBeEnabled();
+  });
+  await test.step('The phone-sized window, whole', () => expect(button).toBeEnabled());
+});
+// On the sign-in screen the logotype stands 80 pixels above the heading. The middle of a close-up
+// on the heading would show a part of it: cut by the caption, or by the top of the frame when the
+// caption lies along the bottom. The film must find another place, and the recording must pass.
+const besideTheLogotype = 'Close-ups on a heading that stands under the logotype';
+test(besideTheLogotype, inner, async ({ page }) => {
+  await page.goto('/');
+  const heading = page.getByRole('heading', { name: 'Sign in to your chapter' });
+  await test.step('The heading, close up', () => expect(closeUp(heading)).toBeVisible());
+  await test.step('The same, captioned along the bottom', async () => {
+    await expect(closeUp(heading)).toBeVisible();
+    await caption(page, 'The heading, over its caption.', 'bottom');
+  });
+});
+
+test('A recording shows the whole screen and then moves in on what a step names, until its words can be read on a phone, and a fast run films nothing', async ({
+  page,
+}, testInfo) => {
+  await openEvidencePage(page, 'Close-ups');
+  type Run = Awaited<ReturnType<typeof runTests>>[number] | undefined;
+  const noted = (run: Run, as: string) =>
+    (run?.annotations ?? []).filter(({ type }) => type === as).map((note) => note.description);
+
+  await test.step('pnpm e2e runs the test that names a close-up without a rest, and films nothing', async () => {
+    const which = ['e2e/na-15.spec.ts', '--grep', closeUps];
+    const [fast] = await runTests(page, 'e2e', testInfo.outputPath('fast'), which);
+    expect(fast).toMatchObject({ project: 'verify', status: 'passed' });
+    expect(fast?.attachments.filter(({ name }) => name === 'video')).toEqual([]);
+    expect(noted(fast, 'time added'), 'Milliseconds of rest in the fast run').toEqual(['0']);
+  });
+
+  const videos =
+    await test.step('pnpm e2e:evidence films it, and a test whose heading stands under the logotype', async () => {
+      const which = ['e2e/na-15.spec.ts', '--grep', `${closeUps}|${besideTheLogotype}`];
+      const tests = await runTests(page, 'e2e:evidence', testInfo.outputPath('filmed'), which);
+      expect(tests.map(({ title, status }) => ({ title, status }))).toEqual([
+        { title: closeUps, status: 'passed' },
+        { title: besideTheLogotype, status: 'passed' },
+      ]);
+      // Every step that named something got its close-up, and the time of its rest came on top:
+      // two seconds on each of three steps, a second on the whole screen and 0.4 on the way in.
+      expect(tests.flatMap((run) => noted(run, 'no close-up'))).toEqual([]);
+      expect(Number(noted(tests[0], 'time added')[0])).toBeGreaterThanOrEqual(7400);
+      // Read as MP4, the copy a phone plays. It is the same every time it is cut from the same
+      // pictures; the WebM is made in real time, and worse the busier the machine is.
+      return tests.map(({ attachments }) =>
+        attachments.find(({ name }) => name === 'video')?.path?.replace(/\.webm$/, '.mp4'),
+      );
+    });
+  const [video, logotypeVideo] = videos;
+  if (!video || !logotypeVideo) throw new Error('The recording saved no two videos.');
+  const [, first, second, third, fourth, fifth] = await scenesOf(video);
+  if (!first || !second || !third || !fourth || !fifth)
+    throw new Error('The video has no caption for each of its five steps.');
+  const frames = (seconds: number) => Math.round(seconds * 25);
+  const atEndOf = ({ from, seconds }: typeof first) => from + seconds - 0.5;
+  const close = atEndOf(second);
+
+  await test.step('Read from the video: the button 8 to 3 as large, whole and not stretched, its words 11 pixels and more on a phone', async () => {
+    const [whole, near] = [
+      await blackBlockOf(video, atEndOf(first)),
+      await blackBlockOf(video, close),
+    ];
+    // Held to a row and a half of the whole screen's measure, which is what a row of it comes to.
+    expect(Math.abs(near.width - (whole.width * 8) / 3), 'Pixels off 8 to 3, across').toBeLessThan(
+      4,
+    );
+    expect(Math.abs(near.height - (whole.height * 8) / 3), 'Pixels off 8 to 3, down').toBeLessThan(
+      4,
+    );
+    expect(near.left, 'Pixels of the frame left of the button').toBeGreaterThan(0);
+    expect(near.right, 'The right end of the button').toBeLessThan(frame.width - 1);
+    // The button's words are set in 17 pixels. Shown 390 pixels wide, a line of them is 11 pixels
+    // or more from the top of an l to the foot of a g in the close-up, and 4 on the whole screen.
+    const onPhone = (letters: number) => (letters * 390) / frame.width;
+    expect(onPhone(whole.letters), 'Its letters on a phone, on the whole screen').toBeLessThan(6);
+    expect(onPhone(near.letters), 'Its letters on a phone, close up').toBeGreaterThanOrEqual(11);
+    const heading = `${close} seconds in: letters ${near.letters} pixels high, ${whole.letters} before`;
+    await showPicture(page, heading, await frameOf(video, close));
+  });
+
+  await test.step('The film stays a second on the whole screen, takes 0.4 seconds each way, and rests two seconds once it is there', async () => {
+    // The black button makes a frame darker the closer the film is: 0 on the whole screen, 1 close
+    // up. The caption's own lightness changes in the frame in which its words do.
+    const [light, strip] = [await lightOf(video), await lightOf(video, 'caption')];
+    const [far, dark] = [light[frames(atEndOf(first))] ?? 0, light[frames(close)] ?? 0];
+    const way = light.map((grey) => (far - grey) / (far - dark));
+    const saidAt = (scene: typeof first, before: typeof first) => {
+      const [was, is] = [strip[frames(atEndOf(before))] ?? 0, strip[frames(atEndOf(scene))] ?? 0];
+      let at = frames(atEndOf(scene));
+      while (Math.abs((strip[at - 1] ?? 0) - is) < Math.abs((strip[at - 1] ?? 0) - was)) at -= 1;
+      return at;
+    };
+    const [said, saidNext, saidLast] = [
+      saidAt(second, first),
+      saidAt(third, second),
+      saidAt(fourth, third),
+    ];
+    const leaves = way.findIndex((along, at) => at > said && along > 0.008);
+    expect(
+      leaves - said,
+      'Frames on the whole screen under the caption, of 25 a second',
+    ).toBeGreaterThanOrEqual(25);
+    // Of the ten frames of a move, six are between a tenth and nine tenths of the way.
+    const onTheWay = (from: number, to: number) =>
+      way.slice(from, to).filter((along) => along > 0.1 && along < 0.9).length;
+    expect(onTheWay(said, saidNext), 'Frames on the way in').toBe(6);
+    expect(onTheWay(saidNext, saidLast), 'Frames on the way out').toBe(6);
+    const there = way.slice(said, saidLast).filter((along) => along > 0.9).length / 25;
+    expect(there, 'Seconds on the close-up once the film is there').toBeGreaterThanOrEqual(2);
+    // The next step starts on the whole screen: the film is back half a second after its caption.
+    expect(way[saidNext + 12], 'How close the film still is').toBeLessThan(0.008);
+  });
+
+  await test.step('The caption over the close-up is as large as over the whole screen: no caption is scaled', async () => {
+    const [over, overCloseUp] = [
+      await captionLettersOf(video, second.from + 0.25),
+      await captionLettersOf(video, close),
+    ];
+    expect(overCloseUp, 'The caption over the close-up, against the same one before it').toEqual(
+      over,
+    );
+    expect(over.height, 'Pixels from the top of an h to the foot of a p').toBeGreaterThanOrEqual(
+      40,
+    );
+  });
+
+  await test.step('A phone-sized window takes a quarter of the frame, and its close-up shows it 1280 to 416 as large, with all its width', async () => {
+    const [whole, near] = [
+      await blackBlockOf(video, atEndOf(fifth)),
+      await blackBlockOf(video, atEndOf(fourth)),
+    ];
+    const larger = frame.width / 416;
+    expect(Math.abs(near.width - whole.width * larger), 'Pixels off, across').toBeLessThan(5);
+    expect(Math.abs(near.height - whole.height * larger), 'Pixels off, down').toBeLessThan(5);
+    // All the window's width is in the close-up, the middle 1024 of its pixels, and the button
+    // lies inside them, with the stage to either side.
+    expect(near.left, 'Where the button starts').toBeGreaterThan((frame.width - 1024) / 2);
+    expect(near.right, 'Where the button ends').toBeLessThan((frame.width + 1024) / 2);
+    expect((near.letters * 390) / frame.width, 'Its letters on a phone').toBeGreaterThanOrEqual(11);
+    await showPicture(
+      page,
+      'The close-up in the phone-sized window',
+      await frameOf(video, atEndOf(fourth)),
+    );
+  });
+
+  await test.step('Close up on the heading, the logotype above it is not in the picture, under either edge’s caption', async () => {
+    const [, above] = await scenesOf(logotypeVideo);
+    const [, below] = await scenesOf(logotypeVideo, 'bottom');
+    if (!above || !below) throw new Error('The video has no caption along each edge.');
+    for (const scene of [above, below]) {
+      // On the whole screen the first black thing from the top is the logotype, on row 110. Close
+      // up it is the heading, far down: nothing of the logotype is under the caption or the edge.
+      const { ink } = await blackBlockOf(logotypeVideo, atEndOf(scene));
+      expect(
+        ink,
+        `The first row with anything black, ${atEndOf(scene)} seconds in`,
+      ).toBeGreaterThan(150);
+    }
+    await showPicture(
+      page,
+      'Over a caption along the bottom',
+      await frameOf(logotypeVideo, atEndOf(below)),
+    );
+  });
+});
+
+// The two tests under this are filmed by the one after them, and by no other run (`inner`), on a
+// page of their own: black blocks, one of them at the very top of the window, one hidden, one
+// see-through, one scrolled out of the box it lies in, and one too large for a close-up.
+const blocks = `<style>
+  * { position: absolute; margin: 0 }
+  div { width: 200px; height: 40px; background: #000 }
+</style>
+<div id="top" style="left: 540px; top: 4px"></div>
+<div id="seen" style="left: 300px; top: 300px"></div>
+<div id="hidden" style="left: 300px; top: 400px; visibility: hidden"></div>
+<div id="faint" style="left: 300px; top: 500px; opacity: 0"></div>
+<section style="left: 800px; top: 300px; width: 220px; height: 60px; overflow: auto">
+  <div id="inner" style="top: 400px"></div>
+  <div id="fixed" style="position: fixed; left: 40px; top: 200px"></div>
+</section>
+<div id="large" style="left: 700px; top: 420px; width: 500px; height: 280px"></div>
+<div role="img" aria-label="Nucleate" style="left: 4px; top: 600px; width: 120px; height: 32px"></div>`;
+const onBlocks = 'Steps that name what a film can show close up, and what it cannot';
+test(onBlocks, inner, async ({ page }, testInfo) => {
+  await page.setContent(blocks);
+  // What each rest waits, in milliseconds and in order: the film's own pace, as the test saw it.
+  const waits: number[] = [];
+  const wait = page.waitForTimeout.bind(page);
+  const time = testInfo.timeout;
+  page.waitForTimeout = (waited) => {
+    // Before its first wait a rest has added all it may take to the time the test has.
+    if (waits.push(waited) === 1) {
+      const ahead = `${testInfo.timeout - time}`;
+      testInfo.annotations.push({ type: 'time ahead', description: ahead });
+    }
+    return wait(waited);
+  };
+  const seen = page.locator('#seen');
+  const moveTo = (left: number) =>
+    seen.evaluate((block, to) => {
+      block.style.left = `${to}px`;
+    }, left);
+  await test.step('A block that moves', async () => {
+    await expect(closeUp(seen)).toBeVisible();
+    await captionBriefly(page, 'Close on a block.');
+    await moveTo(302);
+    await captionBriefly(page, 'It moved a little.');
+    await moveTo(700);
+    await captionBriefly(page, 'It moved far.');
+  });
+  await captionBriefly(page, 'After the step.');
+  await test.step('A hidden block', () => expect(closeUp(page.locator('#hidden'))).toBeHidden());
+  await test.step('A see-through block', () =>
+    expect(closeUp(page.locator('#faint'))).toBeAttached());
+  await test.step('A block scrolled away', () =>
+    expect(closeUp(page.locator('#inner'))).toBeAttached());
+  await test.step('A block that is gone', () =>
+    expect(closeUp(page.locator('#gone'))).toBeHidden());
+  await test.step('A block too large', async () => {
+    await expect(closeUp(page.locator('#large'))).toBeVisible();
+    // A second rest in the step: the run is told once.
+    await captionBriefly(page, 'Still too large.');
+  });
+  // Fixed in the window, so the box it is written in does not cut it, though it scrolls.
+  await test.step('A fixed block in the box', () =>
+    expect(closeUp(page.locator('#fixed'))).toBeVisible());
+  await test.step('The logotype at the edge', () =>
+    expect(closeUp(page.getByRole('img', { name: 'Nucleate' }))).toBeVisible());
+  await test.step('The block at the top', async () => {
+    await expect(closeUp(page.locator('#top'))).toBeVisible();
+    await captionBriefly(page, 'Captioned below.', 'bottom');
+  });
+  await test.step('A step with a step inside', async () => {
+    await expect(closeUp(seen)).toBeVisible();
+    await test.step('The step inside names nothing', () => expect(seen).toBeVisible());
+  });
+  testInfo.annotations.push({ type: 'waits', description: waits.join(' ') });
+});
+const underItsCaption =
+  'A step about a block at the very top of the window, under the step’s own caption';
+test(underItsCaption, inner, async ({ page }) => {
+  await page.setContent(blocks);
+  await test.step('The block at the top', () =>
+    expect(closeUp(page.locator('#top'))).toBeVisible());
+});
+// After a close-up the film moves out, and the whole screen meets a caption for the first time:
+// two lines, which cut the sign-in screen's logotype. The recording must stop there.
+const cutAfterAMove = 'A caption of two lines, said when the film has moved out of a close-up';
+test(cutAfterAMove, inner, async ({ page }) => {
+  await page.goto('/');
+  const button = page.getByRole('button', { name: 'Email me a sign-in link' });
+  await test.step('Close on the button', () => expect(closeUp(button)).toBeEnabled());
+  await caption(page, twoLines);
+  await test.step('The whole screen', () => expect(button).toBeEnabled());
+});
+
+test('A film moves in from the whole screen in a second and 0.4, follows what moved out of its close-up, and stays whole and says so when a step names what no close-up can show', async ({
+  page,
+}, testInfo) => {
+  await openEvidencePage(page, 'What a close-up can show, and what it cannot');
+  const titles = [onBlocks, underItsCaption, cutAfterAMove];
+  const which = ['e2e/na-15.spec.ts', '--grep', titles.join('|')];
+  const tests = await runTests(page, 'e2e:evidence', testInfo.outputPath('blocks'), which, 1);
+  expect(tests.map(({ title, status }) => ({ title, status }))).toEqual([
+    { title: onBlocks, status: 'passed' },
+    { title: underItsCaption, status: 'failed' },
+    { title: cutAfterAMove, status: 'failed' },
+  ]);
+  const [filmed, stopped, cut] = tests;
+  const noted = (as: string) =>
+    (filmed?.annotations ?? []).filter(({ type }) => type === as).map((note) => note.description);
+
+  await test.step('What each rest waited: a second and 0.4 on the way in, 0.4 to follow or to leave, nothing where there is no close-up', async () => {
+    expect(noted('waits')).toEqual([
+      [
+        '1000 400 1200', // close on the block: a second on the whole screen, the way in, the rest
+        '1200', // moved a little: the film stays where it is
+        '400 1200', // moved far: the film goes after it
+        '400 1200', // after the step: the film leaves, since what a step named ends with it
+        '2000 2000 2000 2000 1200', // hidden, see-through, scrolled away, gone, too large: no close-up, no extra time
+        '1000 400 2000', // fixed in the window, written in a box that scrolls: a close-up
+        '2000', // the logotype, 4 pixels from the window's edge: no room for its clear height
+        '1000 400 1200', // at the top, captioned along the bottom: a close-up
+        '2000 1000 400 2000', // the step inside names nothing; the step around it has its close-up
+      ].join(' '),
+    ]);
+    await show(page, 'Milliseconds each rest waited, in order', noted('waits').join(''));
+  });
+
+  await test.step('The first rest had its second, its 0.4 seconds and its own time added to the test’s before it began', () => {
+    expect(noted('time ahead'), 'Milliseconds added before the first wait').toEqual(['2600']);
+  });
+
+  await test.step('The run says which steps stayed on the whole screen, and why', async () => {
+    const unseen = 'nothing it named is to be seen in the window.';
+    expect(noted('no close-up')).toEqual([
+      `“A hidden block” stayed on the whole screen: ${unseen}`,
+      `“A see-through block” stayed on the whole screen: ${unseen}`,
+      `“A block scrolled away” stayed on the whole screen: ${unseen}`,
+      `“A block that is gone” stayed on the whole screen: ${unseen}`,
+      '“A block too large” stayed on the whole screen: what it named, with its room and clear of the caption, is too large for a close-up.',
+      "“The logotype at the edge” stayed on the whole screen: the logotype it named has no room in a close-up for its own height clear on every side, to the caption and to the edges of the frame; where the caption is in its way, say it along the other edge, with caption(page, words, 'bottom').",
+    ]);
+    await show(page, 'On the test, and in the run’s output', noted('no close-up').join('\n'));
+  });
+
+  await test.step('A block at the very top, under the step’s own caption, stops the recording with what to do', async () => {
+    const said = stripVTControlCharacters(stopped?.error?.message ?? '');
+    expect(said).toContain(
+      'What “The block at the top” named stands at the edge of the window where its caption lies, ' +
+        'and no close-up shows it clear of the caption. Say the caption along the other edge as ' +
+        "the step's last act, with caption(page, words, 'bottom'), or name something that stands " +
+        'further from that edge, or, where the caption takes more than one line, say it in fewer words.',
+    );
+    await show(page, `“${underItsCaption}” failed with`, said.split('\n', 1)[0] ?? '');
+  });
+
+  await test.step('Two lines of caption over the whole screen, straight after a close-up, stop the recording at the logotype they cut', async () => {
+    const said = stripVTControlCharacters(cut?.error?.message ?? '');
+    const cuts =
+      'The caption cuts the Nucleate logotype: its strip takes rows 0 to 121 of the frame.';
+    expect(said).toContain(cuts);
+    await show(page, `“${cutAfterAMove}” failed with`, said.split('\n', 1)[0] ?? '');
+  });
+});
+
+// The three tests under this are filmed by the one after them, and by no other run (`inner`). In
+// a fast run the trace takes pictures too, at a size of its own, and every picture a film is
+// handed is small. The last two are recorded with such a trace, one with a step and one with none.
+const smallPicture = 'A film handed a small picture among its own, and a film handed no other';
+test(smallPicture, inner, async ({ browser }, testInfo) => {
+  const context = await browser.newContext({ viewport: frame });
+  const said = /^The browser handed this film [1-9]\d* pictures smaller than the window they show/;
+  for (const [at, only] of [false, true].entries()) {
+    const page = await context.newPage();
+    await page.setContent('<h1>A page that stands still</h1>');
+    // What the browser now and then hands over while a screenshot of a part of the page is taken:
+    // the whole window, drawn to fit inside that part. Seen outside the suite, with the machine
+    // busy: 50 by 28 pixels of a window 1280 by 720, during a screenshot of 50 by 50 of it.
+    const part = { x: 0, y: 0, width: 50, height: 28 };
+    const small = await page.screenshot({ type: 'jpeg', clip: part });
+    const start = page.screencast.start.bind(page.screencast);
+    page.screencast.start = (options = {}) =>
+      start({
+        ...options,
+        onFrame: async (picture) => {
+          if (!only) await options.onFrame?.(picture);
+          await options.onFrame?.({ ...picture, data: small, timestamp: picture.timestamp + 0.5 });
+        },
+      });
+    const film = await Film.start(page, testInfo.outputPath(`film-${at}`));
+    await page.screenshot(); // makes the browser draw the page again, as a rest does
+    const card = { story: 'NA-15', criterion: smallPicture };
+    const cut = film.cut(card, testInfo.outputPath(`cut-${at}`));
+    // A film that never came to a rest says at its cut why it has no picture.
+    if (only) await expect(cut, 'The cut of the film handed no other').rejects.toThrow(said);
+    else expect(await cut, 'The video of the film that had pictures of its own').toBeDefined();
+    expect(film.showing?.equals(small), 'It shows the small picture').not.toBe(true);
+    expect(film.leftOut, 'What it says of the pictures it left out').toMatch(said);
+  }
+  await context.close();
+});
+const smallWithStep = 'A recording whose trace takes screenshots, with a step';
+const smallWithNone = 'A recording whose trace takes screenshots, with no step';
+test(smallWithStep, inner, async ({ page }) => {
+  await test.step('The sign-in screen', () => page.goto('/'));
+});
+test(smallWithNone, inner, async ({ page }) => {
+  await page.goto('/');
+});
+
+test('A film leaves out a picture that the browser drew small, and a recording that is handed no other stops at its first rest and says why', async ({
+  page,
+}, testInfo) => {
+  await openEvidencePage(page, 'Small pictures among the pictures of a film');
+  const spec = 'e2e/na-15.spec.ts';
+  const alone = [spec, '--grep', smallPicture];
+  const among = await runTests(page, 'e2e:evidence', testInfo.outputPath('among'), alone);
+  expect(among.map(({ title, status }) => ({ title, status }))).toEqual([
+    { title: smallPicture, status: 'passed' },
+  ]);
+  // With this the trace of the run takes screenshots, as no recording does (playwright.config.ts).
+  const which = [spec, '--grep', `${smallWithStep}|${smallWithNone}`];
+  const traced = { E2E_TRACE_SCREENSHOTS: '1' };
+  const tests = await runTests(
+    page,
+    'e2e:evidence',
+    testInfo.outputPath('traced'),
+    which,
+    1,
+    traced,
+  );
+  expect(tests.map(({ title, status }) => ({ title, status }))).toEqual([
+    { title: smallWithStep, status: 'failed' },
+    { title: smallWithNone, status: 'failed' },
+  ]);
+  for (const stopped of tests) {
+    const said = stripVTControlCharacters(stopped.error?.message ?? '');
+    expect(said, stopped.title).toMatch(
+      /^Error: The video does not show the page as it is now\. The browser handed this film [1-9]\d* pictures smaller than the window they show, which a film leaves out, and 0 of the right size\. When none is of the right size, something else asked it for pictures first/,
+    );
+    await show(page, `“${stopped.title}” failed with`, said.split('\n', 1)[0] ?? '');
+  }
 });

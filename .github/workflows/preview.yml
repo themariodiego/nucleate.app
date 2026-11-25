@@ -1,6 +1,7 @@
 # The preview (story 1.5, answer A9). When an epic branch changes, GitHub builds the app for the
-# preview and deploys it: https://dk.nucleate.app, with the demo data loaded afresh. A cloud build
-# session cannot do this itself: docs/PREVIEW.md says why, and what the product owner sets up once.
+# preview and deploys it: https://demo.nucleate.app, with the demo data loaded afresh. A cloud
+# build session cannot do this itself: docs/PREVIEW.md says why, and what the product owner sets
+# up once.
 #
 # This workflow holds the one secret the repository has, a Cloudflare token. What keeps it close:
 # - Only a push to an epic branch of this repository, or a person with write access starting it by
@@ -40,7 +41,7 @@ jobs:
     timeout-minutes: 15
     environment:
       name: preview
-      url: https://dk.nucleate.app
+      url: https://demo.nucleate.app
     steps:
       # Only whether the secret is there reaches this step, never the secret.
       - name: Is the Cloudflare token there?

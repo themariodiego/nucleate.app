@@ -1,0 +1,102 @@
+import {
+  dayOf,
+  timeOfDay,
+  timeZoneOrDevice,
+  type ChapterSettings,
+  type SettingChanged,
+  type SettingName,
+} from '@nucleate/shared';
+import { useEffect, useRef, useState } from 'react';
+import { useMe } from '../shell/chapter';
+import { text } from '../text';
+import { Button } from '../ui/button';
+import { EmptyState } from '../ui/empty-state';
+import { zoneWords } from './settings-form';
+
+const words = text.settings;
+
+// The settings that are one of a few choices, with the words each choice is offered in.
+const choices: Partial<Record<SettingName, Record<string, string>>> = {
+  weekStart: words.days,
+  accent: words.accents,
+  leaderboard: words.leaderboards,
+};
+
+/** What a setting was or became, as the settings page itself says it: a number, or words in quotation marks. */
+function valueWords(setting: SettingName, value: SettingChanged['from']): string {
+  if (typeof value === 'number') return String(value);
+  if (setting === 'timeZone') return words.quoted(zoneWords(value));
+  return words.quoted(choices[setting]?.[value] ?? value);
+}
+
+/** One change as a sentence: who changed what from what to what, or set it to what it was. */
+function sentence({
+  by,
+  setting,
+  from,
+  to,
+}: Pick<SettingChanged, 'by' | 'setting' | 'from' | 'to'>) {
+  const [who, what] = [by || words.someone, words.what[setting]];
+  const [before, after] = [valueWords(setting, from), valueWords(setting, to)];
+  return from === to ? words.set(who, what, after) : words.changed(who, what, before, after);
+}
+
+/** How many changes are shown at first, and how many more with each press of "Show older changes". */
+const step = 20;
+
+/**
+ * The history of a chapter's settings, newest first: the newest twenty, and twenty more with each
+ * press, up to the hundred the server answers; a line under the hundredth says when older ones
+ * are kept. For each change who made it, what it changed from what to what, and when, all three
+ * as the server says them. The day and the time are told in
+ * the reader's own time zone, or their device's until they have chosen one, and also when this
+ * browser does not know the one they chose.
+ */
+export function History({ history, older }: Pick<ChapterSettings, 'history' | 'older'>) {
+  const zone = timeZoneOrDevice(useMe().member.timeZone);
+  // How many of the changes are shown, the newest first, and the first of those shown last.
+  const [shown, setShown] = useState(step);
+  const [firstNew, setFirstNew] = useState<number>();
+  const list = useRef<HTMLUListElement>(null);
+  // The button leaves or moves down as older changes come: the keyboard goes to the first of them.
+  useEffect(() => {
+    const entry = firstNew === undefined ? undefined : list.current?.children.item(firstNew);
+    if (entry instanceof HTMLElement) entry.focus();
+  }, [firstNew]);
+  if (history.length === 0) return <EmptyState>{words.noHistory}</EmptyState>;
+  return (
+    <>
+      <ul ref={list} aria-label={words.history} className="grid grid-cols-1 divide-y divide-line">
+        {history.slice(0, shown).map(({ id, by, at, setting, from, to }, index) => (
+          <li
+            key={id}
+            // Only to be given the keyboard as it is first shown: no stop for Tab.
+            tabIndex={index === firstNew ? -1 : undefined}
+            className="grid grid-cols-1 gap-4 py-16 first:pt-0 last:pb-0"
+          >
+            {/* A name of any length, a person's or a chapter's, breaks inside the card. */}
+            <p className="wrap-anywhere">{sentence({ by, setting, from, to })}</p>
+            <p className="text-body-sm text-ink-soft">
+              <time dateTime={at}>
+                {words.when(dayOf(new Date(at), zone), timeOfDay(new Date(at), zone))}
+              </time>
+            </p>
+          </li>
+        ))}
+      </ul>
+      {history.length > shown ? (
+        <Button
+          variant="secondary"
+          onClick={() => {
+            setFirstNew(shown);
+            setShown(shown + step);
+          }}
+        >
+          {words.showOlder}
+        </Button>
+      ) : (
+        older && <p className="text-body-sm text-ink-soft">{words.older(history.length)}</p>
+      )}
+    </>
+  );
+}

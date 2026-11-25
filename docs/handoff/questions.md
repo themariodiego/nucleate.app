@@ -14,57 +14,25 @@ The product owner answers in this file or in the conversation. An answered quest
 **Meanwhile:** what was built or assumed, and how hard it is to change.
 -->
 
-These wait for the product owner. Each is asked in the conversation, as options to click, when its epic comes near: Q11 before Epic 6, and Q18, Q20 and Q22 before Epic 12. Q19 needs an answer from HQ. Q32 should be answered before the first story that lets a signed-in person store anything (Epic 2). Q33 before production gets a home (Epic 12). Q34 is answered (A10 and A11). Q35 is answered (A14). Q37 is from story 1.6, the Claude connector: which assistants may connect. It has a choice made meanwhile, does not block trying the connector in Claude, and is asked before Epic 11 builds on it. Q36 and Q38 (story 1.6), and Q42 and Q43 (the pass before the gate of Epic 1), were minor and are settled below.
+These wait for the product owner. Asked and answered on 23 November 2026: Q11, Q18, Q20, Q22, Q33, Q37, Q49, Q52, Q53, Q54 and Q56 (answers A20 to A29); Q47, Q48, Q50, Q51, Q55, Q57 and Q59 were minor and are settled below. Q58 (renaming or deleting a team, withdrawing a request) would add a story, so it waits for the product owner. Q60, from the preview's move on 24 November 2026, asks how `dk.nucleate.app` reaches the production account of answer A24; it is needed before Epic 12. Q61 and Q62, from story 2.8 on 24 November 2026, ask what the chapter's history holds beside changes of settings (with an invited address or without), and three things a chapter's settings start with or allow; each is built one way meanwhile. Q63, from story 2.9 on 24 November 2026, asks whether the screen at another chapter's address should say "not found" in those words; it is minor and is built with the words the design guide has. Q19 needs an answer from HQ: who is responsible for members' data.
 
-### Q11 · NA-47 · 2026-11-19
-**Question:** A budget above "the chapter's limit" needs a second lead. No story sets that limit, and budgets need a currency. What are they?
-**Why it matters:** Without a limit the rule cannot work, and a chapter with one lead can never pass it.
-**Options:** A both become chapter settings, starting with Danish kroner and a limit you name / B a fixed limit in the code.
-**Meanwhile:** Nothing built yet. I would choose A. Needed before Epic 6.
+### Q63 · NA-27, the words of "not found" · 2026-11-24
+**Question:** Story 2.9 says: "Signed in to Alpha, when I change the address to a Beta page I see not found." The screen there, since stories 1.3 and 2.7, is one card that says "There is no chapter here for you", "Check the address, or go to the chapter you belong to." and offers "Go to your chapter" (`docs/DESIGN.md`, section 5). It never says the words "not found". Is that card what the criterion means?
+**Why it matters:** The words are the design guide's and are the same for a chapter one is not in and for an address that no chapter has, so that nothing tells the two apart. Other wording would change that card everywhere it shows, and the tests of four earlier stories that read it.
+**Options:** A the card as it is: it is the app's "not found" for a chapter's address / B the card says "Not found" in its title, or "Page not found", at every address of a chapter one is not in.
+**Meanwhile:** A. Nothing of the screen was changed. The test of criterion 1 holds that every page of Beta shows this card and nothing of Beta, that the server answered 404 each time, and that the screen is word for word the one at an address no chapter has. Changing the words later is one line of `apps/web/src/text.ts` and the specs that read it.
 
-### Q18 · NA-75 · 2026-11-19
-**Question:** Install on Windows, Mac, Android and iPhone can be proven here only in Chromium. Are the four real devices part of your walk-through?
-**Why it matters:** A cloud machine has no iPhone.
-**Options:** A yes, in story 12.10 / B someone tests each device before 12.1 is accepted.
-**Meanwhile:** Nothing built yet. I would choose A.
+### Q60 · Epic 12, the preview's move (answers A24 and A25) · 2026-11-24
+**Question:** Answer A24 gives production a Cloudflare account of its own, and answer A25 puts real members at `dk.nucleate.app`. The domain `nucleate.app` is in the account that holds the preview, and the plan of 19 November 2026 said that a domain lives in one account (`docs/PLAN.md`, section 6, point 9). Cloudflare's way to make a subdomain a zone of its own, which another account could hold, is for the Enterprise plan only: the table of availability on `developers.cloudflare.com/dns/zone-setups/subdomain-setup/`, read on 24 November 2026, says No for Free, Pro and Business. How does `dk.nucleate.app` reach a Worker in the other account?
+**Why it matters:** As things stand, the token GitHub holds for the preview can put a Worker in front of any address of `nucleate.app`, `dk.nucleate.app` among them (`docs/SECURITY_PRIVACY.md`, section 6). A24's wall holds only if the address real members use is not within that token's reach.
+**Options:** A the domain moves to production's account and the preview gets an address of another domain, or Cloudflare's own `workers.dev` address / B the domain stays, and `dk.nucleate.app` points across accounts by a way Epic 12 has to find and prove (not looked up here), with the preview's token still able to reach that address.
+**Meanwhile:** Nothing built, and nothing in this repository makes or holds `dk.nucleate.app`. The preview has left that address (24 November 2026); a build that names it is refused, and each deploy of the preview asks there whether the preview still answers. Needed before Epic 12, with the account of A24.
 
 ### Q19 · NA-78 · 2026-11-19
 **Question:** The privacy page must say who is responsible for members' data. It should also say "stored in the EU", not "never leaves the EU", and that the email provider (Resend) keeps its account data in the United States. Who is responsible?
 **Why it matters:** Open item 2 in `DECISIONS.md`. Only HQ can settle it.
 **Options:** none: this needs an answer from HQ.
 **Meanwhile:** Nothing built yet. Needed in Epic 12.
-
-### Q20 · NA-79 · 2026-11-19
-**Question:** The setup guide has two paths. The session can follow the shared-deployment path from nothing. The own-deployment path needs a person with a new Cloudflare account. Who follows it?
-**Why it matters:** "Done" for the whole build says the guide has been followed from nothing.
-**Options:** A you, once, in Epic 12 / B only the shared path is tested.
-**Meanwhile:** Nothing built yet.
-
-### Q22 · Epic 12 · 2026-11-19
-**Question:** `dk.nucleate.app` is the preview for now, with demo data. Which address do real members use in the pilot?
-**Why it matters:** If it is `dk.nucleate.app`, the preview moves and the connector is added again. A Cloudflare token cannot be limited to one Worker, so preview and production under one domain share an account.
-**Options:** A `dk.nucleate.app` for the pilot, and the preview moves to another address / B `nucleate.app` for real members, and `dk` stays the preview.
-**Meanwhile:** Nothing depends on it before Epic 12. The security review of story 1.3 adds a reason to settle it then: for a browser, `dk.nucleate.app` and `link-dk.nucleate.app` are the same site as `nucleate.app`, so a page on either could make a signed-in member's browser send requests to the app. The app closes that itself from story 2.1 on, by refusing any write whose origin is not its own. Keeping the preview and real members on different domains would be a second lock. Until real members exist there is no risk, so the preview stays at `dk.nucleate.app` as the product owner asked.
-
-### Q32 · NA-17 · 2026-11-20
-**Question:** On the preview, anyone who opens `dk.nucleate.app/demo` can go in as a demo person, with no code and no link that carries one. Should a stranger be able to?
-**Why it matters:** You must be able to try the preview from your phone, and a secret you would have to carry would sit in a link, a message or this conversation. Today nothing is lost by an open door: the preview holds the two invented chapters only, a signed-in person can read their own demo name and nothing more, the data starts afresh with each deploy, and search engines are asked not to list it. From Epic 2 on a signed-in person can write, and later upload a photo. A stranger could then leave words or pictures on an address under your domain until the next deploy.
-**Options:** A keep it open while it holds demo data only / B a code you read in the Cloudflare dashboard and type once on each device: the deploy would store it there and nowhere else / C Cloudflare Access in front of the preview, which sends a one-time code to your email. It is the usual way to close a preview, needs Zero Trust switched on in your account and a permission the token does not have, and needs an exception for the Claude connector of story 1.6.
-**Meanwhile:** A. The door answers only a request from the preview's own page, so no other site can sign a visitor in, and it opens for demo people only. What wipes the data still asks for a seed token, which is made for one deploy and kept nowhere. Changing to B is one check in the door and one field on the demo page.
-
-**Added with story 1.6, 21 November 2026:** from the merge of the Claude connector on, two things on the preview do outlive a deploy and can come from a stranger: an app's registration with the connector, which lasts ninety days and holds the name the app gave itself (kept, and since answer A17 shown on no screen), and an approval given as a demo person, which lasts thirty days. Neither holds anything but demo names. Closing the door (B or C) should clear both.
-
-### Q33 · NA-17, Epic 12 · 2026-11-20
-**Question:** Should production live in a Cloudflare account of its own, apart from the account that holds the preview and the gallery?
-**Why it matters:** Cloudflare limits an API token to an account, not to one Worker or one database. The token GitHub holds to deploy the preview, and the one the build sessions use, can replace any Worker and read or change any D1 database in the account they are for. Today that account holds demo data only. If production's Worker and directory are created in the same account, anything that reaches an epic branch, and every build session, could reach real members' data, whatever the workflow and the hooks say. `docs/SECURITY_PRIVACY.md`, section 6, has the detail.
-**Options:** A a second Cloudflare account for production, whose token no session and no workflow of this repository ever holds; a person deploys there, as `docs/ARCHITECTURE.md`, section 11, already says / B one account, and the two tokens are revoked for good before the first real chapter is created, so that the preview stops being deployed by GitHub from then on / C one account and the tokens stay, accepting that risk.
-**Meanwhile:** Nothing is built that decides it: there is no production section in the Worker's configuration and no production resource in the account. I would choose A. It costs a second free account and moving the zone's production records there, or a second zone setup, which is worth planning before Epic 12 rather than in it.
-
-### Q37 · NA-18 · 2026-11-21
-**Question:** The connector lets a member's access be sent to Claude (`claude.ai`) and to an app on the member's own device, such as Claude Code, and to nothing else. Should other assistants be able to connect?
-**Why it matters:** With any address allowed, a member could be talked into approving an app that sends their access to another site, and the consent screen would be the only guard. With Claude alone, ChatGPT, Cursor on the web or a tool of a member's own cannot use the connector.
-**Options:** A Claude and the member's own device only / B a list you extend, one named assistant at a time / C any address, with a plain warning on the consent screen.
-**Meanwhile:** A, as decision S22. B is one more line in one function (`mayBeSentAccess`).
 
 ## Answered
 
@@ -137,9 +105,134 @@ These wait for the product owner. Each is asked in the conversation, as options 
 **Question:** Story 1.6 was returned a third time, so it stopped for the product owner. As drawn, the consent screen is right: the name an app gives itself sits in a box of its own. But the box is a fill alone: a contrast theme does not draw it and a screen reader hears no boundary, so there a name can still read as the screen's own words. Drop the name from the screen, keep the name and fix the box, or go on as it is?
 **Answer:** "Drop the name." The consent screen says only what is checked: that an app asks, what it will see, and where its access is sent. Nothing a stranger wrote at registration reaches the screen. One small round and a narrow review. The name can come back in Epic 11, once names are verified.
 
+### A18 · NA-17 (was Q32) · 2026-11-21
+**Question:** On the preview, anyone who opens `dk.nucleate.app/demo` can go in as a demo person. From Epic 2 on a signed-in person can write, and the gate's security pass added that a stranger's words could then reach the Claude of whoever connected as that demo person. May a stranger still go in?
+**Answer:** "A code, typed once." Each deploy stores a code in the Cloudflare dashboard and nowhere else; the product owner reads it there and types it once on each device; strangers cannot go in. Built before story 2.1 lets anybody write: one check in the door and one field on the demo page, and the connector's registrations and approvals on the preview are cleared with it.
+
+### A19 · the evidence films · 2026-11-21
+**Question:** At the gate of Epic 1: captions and title cards read well on a phone, but text inside the app is tiny when a 1280-wide film is watched at phone width. Leave the films as they are, add close-ups from Epic 2 on, or add them and record Epic 1 again?
+**Answer:** "Close-ups from Epic 2." From Epic 2 on a film zooms in on the part of the app each step is about, so that its words can be read on a phone. Built once in the films' support code before story 2.1 is recorded. Epic 1's films stay as they are.
+
+### A20 · NA-19 and NA-21 (was Q49 and Q53) · 2026-11-23
+**Question:** On the preview no email leaves the machine and nobody can read the outbox, so a sign-in link asked for there can never be opened. Should the preview offer sign-in by link, and if so, how do you read the link?
+**Answer:** "Demo inbox." The preview's demo page, behind the door's code, lists the emails the preview would have sent, demo people only, emptied at each deploy, with their links, so that sign-in by link and invitations can be tried on the preview. Asking for a link there needs the door's code too. Built as a change of its own with or right after story 2.6; until then they work in the local app only.
+
+**Read so by the builder, 24 November 2026 (say if either is wrong):** "demo people only" means an address that ends in `@nucleate.test`, the demo data's own domain, where no mailbox can exist: on the preview any other address gets the same answer to a sign-in link with nothing kept, and is refused as an invitation. And the inbox lists an email for fifteen minutes, as long as a sign-in link works, besides being emptied at each deploy; "Send again" lists an invitation's email anew. Opening a link asks for no code: only a browser with the code can read one (`docs/reviews/demo-inbox-review.md`).
+
+### A21 · NA-20 and NA-21 (was Q52) · 2026-11-23
+**Question:** Opening an invitation signs its opener in. For an email that already has an account, in another chapter, that makes the invitation's link a way into all of that person's chapters for the 14 days it lasts, where a sign-in link lasts 15 minutes. What should an invitation to a known email do?
+**Answer:** "Join, then sign in." As built in story 2.3: an invitation to an email the directory already knows adds the membership and asks for the usual sign-in by link; only an invitation to a new email signs its opener in, into the one chapter that invited them.
+
+### A22 · NA-23 (was Q56) · 2026-11-23
+**Question:** A lead can pause somebody's membership (story 2.5). Should every member of the chapter see on People that somebody is paused, or only the leads?
+**Answer:** "Leads only." Only leads see that somebody is paused, so that they can resume them; to other members a paused member is not listed on People. Story 2.5 builds it when it returns.
+
+### A23 · NA-22 (was Q54) · 2026-11-23
+**Question:** Story 2.4's third criterion says the other members of a chapter see a member's "name, photo, line and skills". Should they also see what the member studies or works on, which the first criterion asks for?
+**Answer:** "Members see it." As built: the members of a chapter see what a member studies or works on, beside the line; nobody outside the chapter sees anything, and the email stays hidden until its owner chooses.
+
+### A24 · NA-17, Epic 12 (was Q33) · 2026-11-23
+**Question:** Should production live in a Cloudflare account of its own, apart from the account that holds the preview and the gallery?
+**Answer:** "Separate account." Production gets a Cloudflare account of its own, whose token no session and no workflow of this repository ever holds; a person deploys there. To be set up before Epic 12.
+
+### A25 · Epic 12 (was Q22) · 2026-11-23
+**Question:** `dk.nucleate.app` is the preview for now, with demo data. Which address do real members use in the pilot?
+**Answer:** The product owner's own answer: "I want preview to be at demo.nucleate.app, then real members at dk.nucleate.app. nucleate.app will only be available to real users afterwards when I choose." So the preview moves from `dk.nucleate.app` to `demo.nucleate.app`, as a change of its own with a review, and `dk.nucleate.app` is kept for the pilot's real members in production (Epic 12, in the separate account of A24). The connector `nucleate.app (preview)` is added again once the preview has moved.
+
+**Before the move, 24 November 2026:** asked whether a DNS record named `demo` in the zone must be kept, since the deploy replaces one without asking, the product owner answered "No record, go ahead". The move is reviewed in `docs/reviews/preview-address-review.md`.
+
+### A26 · NA-18 (was Q37) · 2026-11-23
+**Question:** The connector lets a member's access be sent to Claude (`claude.ai`) and to an app on the member's own device, such as Claude Code, and to nothing else. Should other assistants be able to connect?
+**Answer:** "Claude and the member's own device." As built (decision S22): the connector sends a member's access to Claude at claude.ai and to an app on the member's own device, and to nothing else.
+
+### A27 · NA-47 (was Q11) · 2026-11-23
+**Question:** A budget above "the chapter's limit" needs a second lead. No story sets that limit, and budgets need a currency. What are they?
+**Answer:** "Chapter settings." The budget limit that needs a second lead and the currency become chapter settings a lead can change, starting with Danish kroner and a limit the product owner names.
+
+### A28 · NA-75 (was Q18) · 2026-11-23
+**Question:** Install on Windows, Mac, Android and iPhone can be proven here only in Chromium. Are the four real devices part of your walk-through?
+**Answer:** "You, in 12.10." The product owner installs the app on Windows, a Mac, Android and an iPhone during the final walk-through, story 12.10, with a short checklist the build prepares.
+
+### A29 · NA-79 (was Q20) · 2026-11-23
+**Question:** The setup guide has two paths. The session can follow the shared-deployment path from nothing. The own-deployment path needs a person with a new Cloudflare account. Who follows it?
+**Answer:** "You, once." The product owner follows the own-deployment path of the setup guide once in Epic 12, with a fresh Cloudflare account.
+
+### A30 · NA-26 and NA-21 (was Q61) · 2026-11-24
+**Question:** Should the chapter's history list invitations, and with the invited email address?
+**Answer:** "Without the address." Invitations sent and cancelled are listed without the invited address ("invited one person as a member"). Role changes, pauses, resumes and removals are listed by the name a member keeps. None of it is built yet: story 2.8 lists changes of settings only. It is a change of its own before real members (Epic 12 at the latest), or part of the next story that touches Invitations or People; the table `audit_log` holds it without a change.
+
+### A31 · NA-24 (was Q58) · 2026-11-24
+**Question:** Should a later story let a lead rename, re-describe and delete a team, and a member take back a request to join?
+**Answer:** "Yes, a small story in Epic 3." The stories are the product owner's, so this is a suggestion for the product owner to put in `docs/stories/`, in their own words:
+
+> **Suggested story for Epic 3: Tidy up teams.** As a lead, I want to rename a team, change what it is for and delete a team made by mistake, and as a member I want to take back a request to join, so that mistakes do not stay.
+> 1. A lead can change a team's name and description; the same rules hold as for a new team.
+> 2. A lead can delete a team after confirming; its members stay in the chapter, its coordinator is a member again where no other team makes them one, and open requests to join it end.
+> 3. A member can take back their own request to join before anybody has answered it.
+> 4. A team coordinator and a member cannot rename or delete a team.
+
 ## Settled by the orchestrator
 
 Minor questions, settled under A8. Each keeps its full text, because the builders of later stories read it. The product owner reopens any of them by saying so.
+
+### Q62 · NA-26, what a chapter starts with and what a lead may set · 2026-11-24
+**Question:** Three things about chapter settings that the story does not say. (1) Which time zone has a chapter before a lead chooses one? (2) May a lead set the XP so that a smaller task earns more than a larger one? (3) Should choosing an accent change how the chapter's screens look?
+**Why it matters:** (1) The weekly board will start and end by the chapter's clock (Epic 8). (2) "Finished work always wins" in `docs/GAMIFICATION.md` assumes small is less than medium is less than large. (3) An accent that changed nothing would be a setting with no effect.
+**Options:** (1) A UTC until a lead chooses / B the time zone is asked for when the chapter is started (`pnpm chapter:create --time-zone`). (2) A each of the three is a whole number from 1 to 1000, and their order is the lead's business / B the app refuses a small task worth more than a medium one, or a medium one worth more than a large one. (3) A the accent colours what the app draws in its accent, in that chapter only / B it is only stored until a later story uses it.
+**Meanwhile:** First built as A, A and A; since the story's first return it is built as chosen below. (1) A chapter is stored on UTC (`startingSettings` in `packages/shared/src/settings.ts`). Until a lead has saved a time zone, the settings page holds the lead's own device's zone in its menu, says "Not saved yet: this is your device's time zone." under it, and a save keeps it with whatever else changed; the first zone a lead saves is listed in the history whatever it is, so a lead who means UTC chooses it and saves once. (2) The three are held in order, equal allowed, by one rule on the page and in the chapter's store: a change that would leave a smaller task earning more than a larger one is refused, with a sentence under the size that earns too little. (3) The accent colours small details in that chapter only, a member's letters and the first sphere of an empty state today, and the page says so; the choices are green, blue, purple and yellow, and red is none of them. Each is still easy to change.
+
+**Chosen meanwhile by the orchestrator, 24 November 2026 (the product owner closed the question unanswered; say if any is wrong):** (1) UTC stays what a chapter is stored with, and while no lead has saved a zone, Settings offers the lead's own device zone, marked as not saved yet. (2) Small, medium and large are held in order: a small task is worth no more than a medium one, a medium no more than a large; equal values are allowed. (3) The accent is a detail colour (people's initials, an empty state's sphere), said so on the page, and red is not among the choices, because red is the error colour and `docs/DESIGN.md` keeps it off Rank: green, blue, purple and yellow.
+
+**Settled, 24 November 2026:** asked again with the open questions, the product owner left these three to the orchestrator ("for small questions, you can decide yourself"); the choices above stand.
+
+### Q59 · NA-24, the word for a team's coordinator · 2026-11-23
+**Question:** A team's coordinator and the chapter's role "coordinator" share a word. The app says "team coordinator" for the first wherever it is named, and "coordinator" only for the role. Is that the word you want?
+**Why it matters:** One word for one thing (`docs/DESIGN.md`, section 7). A member who coordinates a team is no coordinator of the chapter, and a coordinator of the chapter has no say on a team they do not coordinate.
+**Options:** A "team coordinator" / B another word for the team's, such as "team lead" or "convenor".
+**Meanwhile:** A, in `apps/web/src/text.ts` under `teams`. B is a few strings.
+**Settled:** A, by the orchestrator under A8 (a minor question): "team coordinator" wherever a team's coordinator is named, and "coordinator" only for the chapter role. Another word is a few strings in `apps/web/src/text.ts`.
+
+### Q57 · NA-25, the first step a place offers before it has content · 2026-11-23
+**Question:** Story 2.7 asks every place to say what will appear there and what I can do first. Board, Focus, Rank, Events, Playbooks and Growth come with Epics 3 to 9, so today none can do anything of its own. What should their first step be meanwhile?
+**Why it matters:** A button that leads to a place that does not exist yet would be a dead end, and words that tell a member to do what they cannot would be untrue. Every member sees these screens until each epic arrives.
+**Options:** A each place offers a part of the member's profile that serves it, in its own words: Home "Fill in your profile", Board "Add your skills", Focus "Set your time zone", Rank "Add a photo", Events "Say what you study", Playbooks and Growth "Add skills to build", each leading to Your profile / B each place says what will appear and offers no button until its epic, against the criterion's "what I can do first" / C a lead's places offer "Invite people", a member's their profile.
+**Meanwhile:** A, by the builder: every step is real today, opens Your profile with the keyboard on the part it names, and is offered as a change ("Change your skills") once the member has filled that part; and each epic replaces its place's step with its own (Board's becomes "Claim a task", and so on). The words are in `apps/web/src/text.ts`, under `places`; changing them is a line each.
+**Settled:** as the builder chose meanwhile, by the orchestrator under A8 (a minor question): each place's first step offers the part of the member's profile that serves it, until the place's epic gives it content.
+
+### Q47 · NA-19 · 2026-11-22
+**Question:** Story 2.1 speaks of an email that "has an invitation", and invitations arrive with story 2.3. Whose email has one until then?
+**Why it matters:** It decides who gets a link today, which is the demo people, and what story 2.3 has to change.
+**Options:** A an email the directory knows as a person's / B nobody until story 2.3, so that no link could be opened or tested.
+**Meanwhile:** A. It is one lookup in `apps/worker/src/auth/sign-in.ts`. Story 2.3 did not add "or has an open invitation" there, to keep its size: somebody whose invitation is unopened and who asks for a sign-in link is sent nothing, though the screen's sentence says a link is on its way if the email has an invitation. Meanwhile a lead sends the invitation again from the invitations page. What it would take, about 50 lines with its test: for an email the directory does not know, send each unexpired invitation again, with a new link and the end it had.
+**Settled:** A, by the orchestrator under A8: an email the directory knows as a person's gets a sign-in link. Somebody whose invitation is unopened and who asks for a link is sent nothing; a lead sends the invitation again. Sending the open invitation again in that case (about 50 lines) is carried to the next story that touches sign-in.
+
+### Q48 · NA-19 · 2026-11-22
+**Question:** No provider sends email yet, and nothing limits asking for links. Where does signing in by link answer until both exist, and where are the email's words?
+**Why it matters:** A provider needs an account and a key, which a session does not have. Without a limit anybody could have links sent to an invited address without end.
+**Options:** A the two routes answer where an email is a row of an outbox that a test reads (the address and the link, no words); production is named with the provider, the limiter and the email's words, in Epic 12 / B build a limiter and the words now, for a provider that is not there.
+**Meanwhile:** A, in the local app only since the first review (question Q49): an outbox row is a link that works, so no other environment has one, and on the preview the sign-in screen says that sign-in links are not switched on. Before real email is sent, three things besides the provider, the limiter and the words: a link is opened by a press, or is tied to the browser that asked for it, because today the page sends the token as it loads (an invitation's page, `/invitation`, does the same since story 2.3), which a mail scanner that runs scripts would use up, and which lets somebody sign another person in as themselves with their own link; the link's origin comes from configuration, not from the request that asked, and says https; and where links answer is said in two places that must change together, `servedIn` in `apps/worker/src/auth/sign-in.ts` and `__SIGN_IN_LINKS__` in `apps/web/vite.config.ts`.
+**Settled:** A, by the orchestrator under A8: sign-in links answer where an email is a row of an outbox (the local app, and the preview's demo inbox of A20); production is named with the email provider, the limiter and the email's words in Epic 12, with the three things the meanwhile lists. Since the demo inbox was built, the Worker says where links answer in `apps/worker/src/auth/outbox.ts` (no longer in `sign-in.ts`), and `__SIGN_IN_LINKS__` is on for the local app and the preview: those are the two places that change together.
+
+### Q50 · NA-20 · 2026-11-22
+**Question:** "The person who ran the command cannot open the chapter's content afterwards." In the local app, the only place the command works, the invitation is a row of the outbox, and whoever is at the keyboard holds the seed token that reads it. How far must the criterion hold there?
+**Why it matters:** The outbox stands in for the lead's mailbox, so on a developer's machine the person who ran the command can read the invitation and open the chapter as the lead. Only a real email, sent to the lead and to nobody else, proves that the operator never sees the link.
+**Options:** A accept it for the local app: the tests prove that the operator's token is refused by every route of the chapter, that the command prints no link and no token, that the operator is no member, and that the demo routes read no chapter but Alpha and Beta; the rest is proven when email is really sent (Epic 12) / B keep an invitation out of the outbox, so that no test and no person can open one before Epic 12 / C a second outbox for invitations behind a token the operator does not hold, which on one machine is the same person's.
+**Meanwhile:** A. It is how sign-in links already work (Q49), and B would leave criteria 1 and 2 with nothing to show.
+**Settled:** A, by the orchestrator under A8: accepted for the local app; the rest is proven when email is really sent (Epic 12).
+
+### Q51 · NA-20 · 2026-11-22
+**Question:** The architecture planned a table `operators`, users who may create chapters, and allowed no new route that touches a chapter's store without a membership check unless it was a question first. Story 2.2 needs such a route. Is a token of the machine the right way to be the operator?
+**Why it matters:** It decides what the person who runs the app holds. A user who is an operator would sign in by email and act from a page; a token is held by a command, belongs to no person, and is not in anybody's browser.
+**Options:** A the operator is whoever holds the operator's token, a secret of the machine: one route, which takes the token from a command and from no page, starts a chapter that did not exist, and reads none / B operators are users of the directory who sign in, with a screen to start a chapter.
+**Meanwhile:** A, because the story says "with one command". The route is `POST /api/operator/chapters`, in the local app only; `docs/ARCHITECTURE.md`, section 4, says what it runs as and what it can reach. The story brought a second route that writes to a store before there is a member to check: `POST /api/sign-in`, when it opens an invitation, which makes the invited person a member. The same section says what bounds it: the chapter is the invitation's own, never the request's. B would be a table, a check and a screen on top, and the route's own rules would stay.
+**Settled:** A, by the orchestrator under A8: the operator is whoever holds the operator's token, a secret of the machine, as built; operators who sign in with a screen can come later if wanted.
+
+### Q55 · NA-22, the consent screen for somebody with no name yet · 2026-11-22
+**Question:** Somebody who has joined a chapter by invitation and not yet said their name is named by their email address on the consent screen, where an app such as Claude asks for access. The screen promises both answers in the window down to 320 by 568 for the longest name a profile takes, 60 letters, but an address has no such limit: from about 75 letters, "Don't allow" lies below the window on the smallest phone and has to be scrolled to. Should the consent screen also wait for the name step?
+**Why it matters:** The consent screen is where a member decides what an app may see. Both answers in view is the rule that keeps "Don't allow" as easy as "Allow access". An address that long is rare, and a member with no name yet who connects an app before opening their chapter is rarer.
+**Options:** A the name step comes before the consent screen too, as it does before every chapter screen, so the screen always names a person by a name of at most 60 letters / B accept it in `docs/DESIGN.md`: for an address longer than about 75 letters, the second answer may need a scroll on the smallest window.
+**Meanwhile:** B, by the orchestrator, because it is rare and nothing is hidden: the address breaks inside the card, nothing scrolls sideways, and "Don't allow" is reached by a short scroll. A is about 30 lines and a test, and belongs with the next change to the consent screen.
+**Settled:** B, by the orchestrator under A8: accepted in `docs/DESIGN.md` for an address longer than about 75 letters; the name step before the consent screen goes with the next change to that screen.
 
 ### Q1 · NA-13, NA-17, NA-25, NA-39, NA-42, NA-60, NA-67, NA-76, NA-78 · 2026-11-19
 **Question:** These stories cannot be built in 600 changed lines. Do you want to split them, or shall each be built as one ticket in ordered commits?
@@ -351,3 +444,24 @@ Minor questions, settled under A8. Each keeps its full text, because the builder
 **Options:** A a caption may not cut a logotype; one that covers it whole only hides it / B no caption lies over a logotype at all: those films get their captions along the bottom, and the tests whose proof is at the bottom get fewer words or another window.
 **Meanwhile:** A. A recording fails where a caption cuts a logotype (`expectNoCaptionCutsTheLogotype` in `e2e/support/evidence.ts`), and the eleven are fixed. B is one condition less in `cuts` (`e2e/support/film.ts`) and then about fifty captions to move, each with a look at what the bottom of its screen holds.
 **Settled:** A, on 21 November 2026. A logotype cut by a caption is drawn wrong and a recording now fails on it; one that is under the caption whole is simply not in that frame, and moving those captions would cover what the films prove. The product owner is asked at the gate whether the films read well enough on a phone, and can reopen this with that.
+
+### Q44 · the demo door's code (answer A18) · 2026-11-21
+**Question:** The first build of the door counted tries for everybody together: ten in ten minutes, then nobody's try is taken, the right code included. The code review found that ten requests every ten minutes from anybody keep every new device out for as long as they go on, that nothing resets it, and that each try writes to the preview's database. Should the door limit tries?
+**Why it matters:** With the limit, a stranger can keep the product owner's new phone out at a gate and spend the preview's database writes for the day. Without it, the lock is the code alone. A code a deploy makes has 60 random bits: at a thousand tries a second, guessing it takes millions of years. Only a code somebody made by hand, short or guessable, needs a limit.
+**Options:** A no limit, and the door takes only a code of the form a deploy makes, so a code made by hand opens nothing and the next deploy replaces it / B the shared limit as built, with the lockout written down / C a limit per address, which keeps strangers' addresses and gives many addresses many tries.
+**Meanwhile:** A.
+**Settled:** A, on 21 November 2026. A wrong try costs a comparison and no write, the right code always opens, and nobody can lock anybody out. To change the code, delete it in the dashboard and deploy, as before. B is the table and one check back.
+
+### Q45 · NA-17, with the demo door's code · 2026-11-21
+**Question:** Criterion 1 of story 1.5 looked at the real preview as a visitor: ten demo people and nobody else, one press that lands in Alpha as a demo lead, and 404 for somebody not in the demo data. With the door shut (answer A18) a recording is a stranger and sees a code field. Where is it now proven that the preview, behind its door, holds the demo people and signs one in?
+**Why it matters:** The story is accepted, and its test would prove less than what was accepted. A test that typed the code would need the code outside the dashboard, which A18 forbids.
+**Options:** A the deploy step, which holds the code already, types it after the reset, checks the people and one sign-in, and fails the deploy otherwise; criterion 1 reads that step on GitHub, as it already reads the deploy / B the proof is dropped, and the product owner's own first press on a name is the proof.
+**Meanwhile:** A.
+**Settled:** A, on 21 November 2026. The proof stays whole and the code stays where it is. Each deploy now proves the door from both sides: shut to a stranger (the recording) and open to the code (the deploy step). The same step is what the gate of an epic reads for a sign-in on the preview, since a session cannot type the code. One thing is not proven any more, and the second review named it: no signed-in screen is drawn on the preview under the headers as served, where the recording used to hold that the pages' policy refused nothing. Story 2.1 takes it, with a signed-in screen drawn under the served headers in `pnpm check`.
+
+### Q46 · the films' close-ups (answer A19) · 2026-11-22
+**Question:** Answer A19 asks that a film zooms in on what a step is about, so that the app's words can be read on a phone. The first build moved in as far as held everything a step named, from the closest (8 to 3) down to hardly at all. Its reviews found three things nobody had decided. A close-up from further away costs the viewer 1.4 seconds and still shows words they cannot read: at 2 to 1 the body type is 8 pixels high on the phone. A named thing at the frame's edge on the caption's side lay half under the caption. And a close-up showed a logotype cut by the frame's own edge, which the rule of question Q43 never asked about. What does a film do in each case?
+**Why it matters:** These films are how the product owner accepts. A close-up that cannot be read wastes their time, a named thing under the caption hides the proof, and a logotype shown in part is a logotype drawn wrong (`docs/DESIGN.md`, section 2).
+**Options:** A one distance: a close-up is the closest one or there is none; a step that names more than fits stays on the whole screen, takes no extra time, and the run says which step, so that the builder names less. A named thing that cannot be kept clear of the caption stops the recording with advice, as a cut logotype does. In a close-up a logotype is whole, with its own height clear to the caption and to the frame's edges, or not in the picture: the close-up is moved to leave it out, and where no place does, the film stays whole and the run says so / B as first built: any distance, and the three cases left to QA to notice in the frames / C a close-up as close as the size of the named words needs, measured from the page, which is more to build and to keep true.
+**Meanwhile:** A.
+**Settled:** A, on 22 November 2026. A viewer sees either the whole screen or words they can read. QA fails a criterion whose proving words are only ever seen on the whole screen, and a builder is told to record once before handing over, so that a step that stayed whole or a recording that stopped is met there and not in QA. Accepted and said in the documents: during the 0.4 seconds of a move a logotype may pass under the caption or the frame's edge for a few frames; the type of 13 pixels is under 11 on the phone even in a close-up; a close-up is soft at full size on a desktop, because it is made from the browser's pictures of a window 1280 wide. Changing to B is one constant and three checks removed.

@@ -8,6 +8,41 @@
       "when": 1795102544962,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1795332229995,
+      "tag": "0001_starting_content",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1795358622926,
+      "tag": "0002_profiles",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1795436073786,
+      "tag": "0003_teams",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1795450006895,
+      "tag": "0004_member_status",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1795522044376,
+      "tag": "0005_settings",
+      "breakpoints": true
     }
   ]
 }

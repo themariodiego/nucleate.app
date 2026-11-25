@@ -6,25 +6,463 @@ export const text = {
   logo: 'Nucleate',
   signIn: {
     title: 'Sign in to your chapter',
-    // "Sign-in" opens its sentence, so a line never has to break at its hyphen.
+    howItWorks: 'We email you a link that signs you in.',
+    // Where no link can be sent yet. "Sign-in" opens its sentence, so no line breaks at its hyphen.
     notSwitchedOn: 'Sign-in links are not switched on yet.',
     email: 'Email',
     send: 'Email me a sign-in link',
-    nothingSent: 'Nothing was sent.',
+    notAnEmail: 'Enter your email address, such as name@example.org.',
+    // A toast: one line, about thirty letters on the narrowest phone.
+    notSent: 'Nothing was sent. Try again.',
+    // The same words for every email, invited or not: they never say which it is.
+    checkEmail: 'Check your email',
+    onItsWay: (email: string) =>
+      `If ${email} has an invitation, a sign-in link is on its way. It works once, for 15 minutes.`,
+    anotherEmail: 'Use another email',
+    // A link that was opened before, is older than 15 minutes or was never made: one screen for all.
+    oldLink: 'This link no longer works',
+    worksOnce: 'A sign-in link works once, for 15 minutes.',
+    newLink: 'Ask for a new link',
+  },
+  // Where an invitation's link leads. One that was opened, ran out, was cancelled or never
+  // existed gets one screen, as a sign-in link does.
+  invitation: {
+    oldInvitation: 'This invitation no longer works',
+    // Its likeliest reader is its owner, who has joined and opens the email again.
+    worksOnce:
+      'An invitation works once, within 14 days. If you have joined, sign in with your email. If not, ask a lead of your chapter to send a new one.',
+    toSignIn: 'Go to sign in',
+    // Somebody the directory knew already: a member now, and not signed in by the invitation.
+    joined: (chapter: string) => `You are now a member of ${chapter}`,
+    // Also read by somebody signed in as another person: the words say whose sign-in is meant.
+    signInToOpen: (chapter: string) =>
+      `The invitation did not sign you in, because its email has an account already. Sign in with that email to open ${chapter}.`,
+  },
+  // A chapter's invitations, for its leads.
+  invitations: {
+    title: 'Invitations',
+    whatFor: (chapter: string) =>
+      `Invite people to ${chapter} by email. An invitation works once, within 14 days.`,
+    emails: 'Email addresses',
+    // Two lines at most on the narrowest phone, like the sentences that take its place.
+    howToAdd: 'Press Enter after an address, or paste a list.',
+    toInvite: 'People to invite',
+    roleFor: (email: string) => `Role for ${email}`,
+    remove: 'Remove',
+    removeNamed: (email: string) => `Remove ${email}`,
+    send: 'Send invitations',
+    // Under the field. What is wrong stays in the field, to be corrected there.
+    notAddresses: (count: number) =>
+      count === 1
+        ? 'This is not an email address. Correct it, or take it out.'
+        : 'These are not email addresses. Correct them, or take them out.',
+    nothingToSend: 'Enter an email address, such as name@example.org.',
+    tooMany: (most: number) => `You can invite ${most} people at a time. Send these first.`,
+    // Under an address the server did not invite. None says anything beyond this chapter.
+    refused: {
+      // What happened, and what to do: the others wait for this row to go.
+      member: 'Already a member of this chapter. Remove it to send the others.',
+      invited: 'Already invited: it is in the list below. Remove it to send the others.',
+      address: 'This address cannot be invited. Remove it to send the others.',
+    },
+    // Toasts: one line, about thirty letters on the narrowest phone.
+    sent: 'Invitations sent.',
+    // After a send that had more people than one send takes: never "sent" alone while some wait.
+    sentAndWaiting: (invited: number, waiting: number) =>
+      `${invited} invited, ${waiting} more ${waiting === 1 ? 'waits' : 'wait'}.`,
+    // At the field, above the rows that wait. A role is chosen on a row only: while the field holds
+    // more than the rows, the sentence says what can be done now.
+    waitHere: (invited: number, rows: number, waiting: number) => {
+      const more = `${invited} invited. ${waiting} more ${waiting === 1 ? 'waits' : 'wait'}`;
+      const roles = waiting === 1 ? 'a role' : 'their roles';
+      if (rows === waiting)
+        return `${more} here: choose ${roles} and press Send invitations again.`;
+      if (rows === 0) return `${more} in the field: press Enter to choose ${roles}.`;
+      const forRows = rows === 1 ? 'a role for the one' : `roles for the ${rows}`;
+      return `${more}. Choose ${forRows} below and press Send invitations again.`;
+    },
+    noneSent: 'Nothing was sent. Check the list.',
+    // No answer came: the server may have sent them all the same. The list below is asked anew.
+    notSent: 'No answer. Check the list below.',
+    sentAgain: 'Invitation sent again.',
+    cancelled: 'Invitation cancelled.',
+    notChanged: 'That did not work. Try again.',
+    // The invitation was opened or cancelled a moment ago, by its owner or another lead.
+    gone: 'Opened or cancelled already.',
+    pending: 'Pending invitations',
+    nobodyWaiting: 'Nobody is waiting to join. People you invite are listed here until they do.',
+    notLoaded: 'The invitations could not be loaded.',
+    daysLeft: (days: number) => (days === 1 ? '1 day left' : `${days} days left`),
+    expired: 'Expired',
+    sendAgain: 'Send again',
+    sendAgainTo: (email: string) => `Send again to ${email}`,
+    cancel: 'Cancel',
+    cancelFor: (email: string) => `Cancel the invitation to ${email}`,
+    // Where no email can be sent or kept: everywhere but the local app and the preview, for now
+    // (question Q49, answer A20).
+    notSwitchedOn: 'Invitations are not switched on yet. No email can be sent from here.',
   },
   home: {
     title: 'Home',
     signedInAs: (name: string, role: string, chapter: string) =>
       `You are signed in as ${name}, ${role} of ${chapter}.`,
-    toCome: 'Your tasks, your week and the feed will be here.',
     signOut: 'Sign out',
     stillSignedIn: 'You are still signed in. Try again.',
     noChapterHere: 'There is no chapter here for you',
     checkAddress: 'Check the address, or go to the chapter you belong to.',
     toYourChapter: 'Go to your chapter',
   },
-  // A role as it stands in a sentence about one person.
+  // The places of a chapter, in the order of the rail. Until a place has content of its own it
+  // says what will appear there, and offers a first step that can be taken today, which for now is
+  // always a part of the member's profile (question Q57): to add it, or to change what was added.
+  places: {
+    home: {
+      name: 'Home',
+      toCome: 'Your tasks, your week and the feed will be here.',
+      firstStep: ['Fill in your profile', 'Change your profile'],
+    },
+    board: {
+      name: 'Board',
+      toCome: 'The chapter’s tasks will be here, from open to done.',
+      firstStep: ['Add your skills', 'Change your skills'],
+    },
+    focus: {
+      name: 'Focus',
+      toCome: 'Your focus sessions will be here, with who is working now.',
+      firstStep: ['Set your time zone', 'Change your time zone'],
+    },
+    rank: {
+      name: 'Rank',
+      toCome: 'The week’s ranking will be here, with the XP from finished work.',
+      firstStep: ['Add a photo', 'Change your photo'],
+    },
+    events: {
+      name: 'Events',
+      toCome: 'Your chapter’s events will be here, to join or to propose.',
+      firstStep: ['Say what you study', 'Change what you study'],
+    },
+    playbooks: {
+      name: 'Playbooks',
+      toCome: 'How your chapter does things will be here, step by step.',
+      firstStep: ['Add skills to build', 'Change skills to build'],
+    },
+    growth: {
+      name: 'Growth',
+      toCome: 'Your record, your goals and new opportunities will be here.',
+      firstStep: ['Add skills to build', 'Change skills to build'],
+    },
+  },
+  // What stands around every screen of a chapter: the rail on a computer, the bar on a phone, and
+  // the sheet behind More.
+  shell: {
+    places: 'Places',
+    more: 'More',
+    close: 'Close',
+    // Under the member's name in the sheet: "Lead of Gamma".
+    roleIn: (role: string, chapter: string) => `${role} of ${chapter}`,
+    // An address inside a chapter that is none of its pages.
+    noPage: 'There is no page here',
+    choosePlace: 'Check the address, or choose a place to go on.',
+  },
+  // A page that is not for the member's role. Who it is for, and why, come from the one
+  // permissions function: never a role written into a screen.
+  forRole: {
+    title: (who: string) => `This page is for ${who}`,
+    roles: { lead: 'leads', coordinator: 'coordinators', member: 'members' },
+    only: (who: string, chapter: string, to: string) => `Only ${who} of ${chapter} can ${to}.`,
+    youAre: (role: string) => `You are ${role}.`,
+    to: {
+      invite: 'invite people',
+      'manage-members': 'change roles, pause memberships and remove people',
+      'manage-teams': 'create teams and choose who is on them',
+      'change-settings': 'change the chapter’s settings',
+    },
+  },
+  // A chapter's teams, which everybody sees and a lead starts and fills. A team's coordinator is a
+  // "team coordinator" wherever it is named, so that it is never read as the chapter's role.
+  teams: {
+    title: 'Teams',
+    whatFor: (chapter: string) => `The teams of ${chapter}: what each is for and who is in it.`,
+    name: 'Team name',
+    nameHint: (most: number) => `Up to ${most} letters.`,
+    purpose: 'What the team is for',
+    purposeHint: 'One line, such as what it does for the chapter.',
+    create: 'Create team',
+    noName: 'Enter the team’s name.',
+    noPurpose: 'Say what the team is for.',
+    taken: 'There is a team of this name already. Choose another.',
+    none: 'Teams will be listed here, each with what it is for and who is in it.',
+    notLoaded: 'The teams could not be loaded.',
+    coordinatedBy: (name: string) => `Team coordinator: ${name}`,
+    noCoordinator: 'No team coordinator yet',
+    count: (members: number) =>
+      members === 0 ? 'No members yet' : members === 1 ? '1 member' : `${members} members`,
+    askingCount: (asking: number) => `${asking} asking to join`,
+    // A team's own page.
+    noTeam: 'There is no team here',
+    standing: 'Where you stand',
+    onIt: 'You are on this team.',
+    // A lead asks nobody: they add people, themselves among them.
+    leadNotOnIt: 'You are not on this team. To join it, add yourself below.',
+    asked: 'You asked to join. A lead or the team coordinator will answer.',
+    declined: 'Your request was not accepted. You can ask again.',
+    ask: 'Ask to join',
+    leave: 'Leave team',
+    members: 'Members',
+    teamCoordinator: 'Team coordinator',
+    nobodyOnIt: 'Nobody is on this team yet.',
+    toAdd: 'Member to add',
+    chooseMember: 'Choose a member',
+    add: 'Add to team',
+    everybodyOnIt: (chapter: string) => `Everybody in ${chapter} is on this team.`,
+    nameCoordinator: 'Name team coordinator',
+    remove: 'Remove',
+    removeNamed: (name: string) => `Remove ${name} from the team`,
+    asking: 'Asking to join',
+    accept: 'Accept',
+    acceptNamed: (name: string) => `Accept ${name}`,
+    decline: 'Decline',
+    declineNamed: (name: string) => `Decline ${name}`,
+    // Toasts: one line, about thirty letters on the narrowest phone.
+    created: 'Team created.',
+    notCreated: 'Not created. Try again.',
+    // No answer came: the server may have made it. The list below is asked for again.
+    noAnswer: 'No answer. Check the list.',
+    askedToJoin: 'Request sent.',
+    left: 'You left the team.',
+    added: 'Added to the team.',
+    removed: 'Removed from the team.',
+    coordinatorNamed: 'Team coordinator named.',
+    accepted: 'Request accepted.',
+    declinedIt: 'Request declined.',
+    notChanged: 'That did not work. Try again.',
+    // Somebody else answered it a moment ago, or it was made already.
+    answered: 'Answered already.',
+    // Who was named left the team or the chapter a moment ago: the team is shown as it is now.
+    changedMeanwhile: 'The team changed. See it now.',
+  },
+  // A chapter's settings, for its leads, and the history of their changes.
+  settings: {
+    title: 'Settings',
+    whatFor: (chapter: string) => `How ${chapter} works. Each change is listed in the history.`,
+    name: 'Chapter name',
+    // Two lines at most on the narrowest phone, like the sentence that takes its place.
+    nameHint: (most: number) => `Up to ${most} letters. The chapter’s address stays as it is.`,
+    noName: 'Enter the chapter’s name.',
+    timeZone: 'Time zone',
+    timeZoneHint: 'The chapter’s week starts and ends by its clock.',
+    // Until a lead has saved a time zone, the menu holds the lead's own. As long as the hint above,
+    // so that the two take the same lines.
+    timeZoneNotSaved: 'Not saved yet: this is your device’s time zone.',
+    weekStart: 'Week starts on',
+    // "Rank" is the one word for the week's ranking. Not "board", which is where the tasks are.
+    weekStartHint: 'Rank starts a new week on this day.',
+    days: {
+      monday: 'Monday',
+      tuesday: 'Tuesday',
+      wednesday: 'Wednesday',
+      thursday: 'Thursday',
+      friday: 'Friday',
+      saturday: 'Saturday',
+      sunday: 'Sunday',
+    },
+    accent: 'Accent',
+    // What it does today, and no more: it is a colour of details.
+    accentHint: 'From the Nucleate palette. It colours small details, such as people’s initials.',
+    accents: { green: 'Green', blue: 'Blue', purple: 'Purple', yellow: 'Yellow' },
+    leaderboard: 'Leaderboard',
+    leaderboardHint: 'Who is listed on Rank.',
+    leaderboards: {
+      'opt-out': 'Everyone, with an opt-out',
+      'opt-in': 'Only members who opt in',
+      off: 'Off',
+    },
+    xp: 'XP for a finished task',
+    // What may be entered, said before any mistake.
+    xpHint: (least: number, most: number) =>
+      `What an approved task earns, by its size. A whole number from ${least} to ${most}; a larger task earns at least as much as a smaller one.`,
+    sizes: { xpSmall: 'Small task', xpMedium: 'Medium task', xpLarge: 'Large task' },
+    notXp: (least: number, most: number) => `Enter a whole number from ${least} to ${most}.`,
+    // Under the size that earns too little: the larger of two that are out of order.
+    xpOrder: {
+      xpMedium: 'A medium task earns at least as much as a small one.',
+      xpLarge: 'A large task earns at least as much as a medium one.',
+    },
+    save: 'Save changes',
+    // Above the button, and said to a screen reader as it changes: what the form holds that is not
+    // saved, so that a chosen accent or a typed name is never taken for the chapter's own.
+    notSavedYet: (what: string) => `Not saved yet: ${what}.`,
+    allSaved: 'No changes to save.',
+    notLoaded: 'The settings could not be loaded.',
+    // Toasts: one line, about thirty letters on the narrowest phone.
+    saved: 'Settings saved.',
+    // Said only once the server has been asked: this browser's copy may be behind.
+    nothingChanged: 'Nothing has changed.',
+    // Nor could the server be asked whether anything has.
+    notChecked: 'No answer. Try again.',
+    notSaved: 'Not saved. Try again.',
+    // The server holds the order of the three sizes against what the chapter has now, which this
+    // page did not know: the settings are asked for anew.
+    xpRefused: 'Not saved. Check the XP.',
+    // No answer came: the server may have saved it. The history, asked for anew, says whether.
+    noAnswer: 'No answer. Check the history.',
+    history: 'History',
+    noHistory:
+      'No setting has been changed yet. Each change will be listed here, with who made it and when.',
+    // "Greta Example changed the accent from “Green” to “Purple”."
+    changed: (who: string, what: string, from: string, to: string) =>
+      `${who} changed ${what} from ${from} to ${to}.`,
+    // The first time zone a lead saves, where it is the one the chapter started on.
+    set: (who: string, what: string, to: string) => `${who} set ${what} to ${to}.`,
+    // A value that is words, not a number, as it stands in that sentence.
+    quoted: (value: string) => `“${value}”`,
+    // Whoever changed something through the server before saying their name.
+    someone: 'A lead',
+    what: {
+      name: 'the chapter’s name',
+      timeZone: 'the time zone',
+      weekStart: 'the week’s first day',
+      accent: 'the accent',
+      leaderboard: 'the leaderboard',
+      xpSmall: 'the XP for a small task',
+      xpMedium: 'the XP for a medium task',
+      xpLarge: 'the XP for a large task',
+    },
+    // "Tue 24 Nov, 14:05", in the reader's own time zone.
+    when: (day: string, time: string) => `${day}, ${time}`,
+    // The newest twenty are shown; this shows twenty more, of the hundred the server answers.
+    showOlder: 'Show older changes',
+    // Under the hundredth: there are more, and this page has no way to them yet.
+    older: (shown: number) =>
+      `These are the ${shown} newest changes. Older ones are kept, and cannot be read here yet.`,
+  },
+  // A member's profile in one chapter: the step before Home on their first sign-in there, and
+  // their profile page afterwards. The two share a form.
+  profile: {
+    welcome: (chapter: string) => `Welcome to ${chapter}`,
+    whoYouAre: (chapter: string) =>
+      `Tell the members of ${chapter} who you are. Only your name is needed now; the rest can wait.`,
+    title: 'Your profile',
+    whatFor: (chapter: string) => `What the members of ${chapter} see of you, and your settings.`,
+    photo: 'Your photo',
+    addPhoto: 'Add a photo',
+    changePhoto: 'Change photo',
+    removePhoto: 'Remove photo',
+    photoHint: 'Shown in black and white, to the members of your chapter.',
+    notAPhoto: 'This file is not a photo. Choose a JPEG, PNG or WebP image.',
+    tooLarge: (megabytes: number) =>
+      `This photo is larger than ${megabytes} MB. Choose a smaller one.`,
+    name: 'Name',
+    noName: 'Enter your name.',
+    line: 'A line about you',
+    lineHint: 'Such as what brought you to Nucleate.',
+    work: 'What you study or work on',
+    skills: 'Skills you have',
+    wants: 'Skills you want to build',
+    skillsHint: 'Separate them with commas.',
+    tooManySkills: (most: number, longest: number) =>
+      `List at most ${most}, each up to ${longest} letters.`,
+    timeZone: 'Time zone',
+    timeZoneHint: 'Dates and times are shown in it.',
+    emailSeenBy: 'Who sees your email',
+    emailHint: (email: string) => `Your email is ${email}.`,
+    onlyYou: 'Only you',
+    members: (chapter: string) => `The members of ${chapter}`,
+    saveFirst: 'Save and continue',
+    save: 'Save changes',
+    // A pill does not break: the words fit the narrowest phone.
+    asOthersSee: 'See how others see you',
+    // Toasts: one line, about thirty letters on the narrowest phone.
+    saved: 'Profile saved.',
+    notSaved: 'Not saved. Try again.',
+    // No answer came: the server may have saved it. What was typed stays where it is.
+    noAnswer: 'No answer. Save again.',
+    photoNotSaved: 'Photo not changed. Try again.',
+    // No answer came: the photo shown is the one the app was asked for afterwards.
+    photoAsKept: 'No answer. This is what is saved.',
+    // Nor could it be asked: what is shown may not be what is kept.
+    photoUnknown: 'No answer. Reload the page.',
+  },
+  // Somebody signed in whom no chapter has as a member now: removed, paused, or never joined.
+  noChapter: {
+    title: 'You are not in a chapter',
+    // True of somebody removed, whom a lead invites again, and of somebody paused, whom a lead resumes.
+    says: 'No chapter has you as a member now. A lead of your chapter can let you in again.',
+  },
+  // A chapter's people, for its members, and what a lead changes of one of them.
+  people: {
+    title: 'People',
+    whatFor: (chapter: string) => `Everyone in ${chapter}, and what they are good at.`,
+    search: 'Search by name or skill',
+    listOf: (chapter: string) => `People in ${chapter}`,
+    // Said to a screen reader as the list changes under the search.
+    found: (count: number) => (count === 1 ? '1 person' : `${count} people`),
+    noMatch: (typed: string) => `Nobody here matches “${typed}”.`,
+    notLoaded: 'The people could not be loaded.',
+    paused: 'Paused',
+    you: 'You',
+    onTeams: (teams: string) => `On ${teams}`,
+    noTeam: 'On no team yet',
+    onlyLead: 'You are the only lead. Make someone else a lead first.',
+    change: 'Change',
+    changeNamed: (name: string) => `Change ${name}`,
+    // The choices, each a button, and the question each leads to.
+    make: (role: string) => `Make ${role.toLowerCase()}`,
+    pause: 'Pause membership',
+    resume: 'Resume membership',
+    remove: (chapter: string) => `Remove from ${chapter}`,
+    cancel: 'Cancel',
+    ask: {
+      role: (name: string, role: string) => `Make ${name} ${role}?`,
+      ownRole: (role: string) => `Make yourself ${role}?`,
+      ownRoleMeans: (chapter: string) =>
+        `You will no longer be a lead of ${chapter}. Only a lead can make you one again.`,
+      pause: (name: string) => `Pause ${name}?`,
+      pauseMeans: (chapter: string) =>
+        `They cannot open ${chapter} until a lead resumes them, and an app they connected, such as Claude, is disconnected.`,
+      pauseButton: 'Pause',
+      resume: (name: string) => `Resume ${name}?`,
+      resumeMeans: (chapter: string) =>
+        `They can open ${chapter} again. An app they had connected, such as Claude, has to be connected again.`,
+      resumeButton: 'Resume',
+      remove: (name: string, chapter: string) => `Remove ${name} from ${chapter}?`,
+      removeMeans: (chapter: string) =>
+        `They can no longer open ${chapter}, and they leave its teams. What they did stays under their name.`,
+      removeButton: 'Remove',
+    },
+    // Toasts: one line, about thirty letters on the narrowest phone.
+    changed: {
+      role: 'Role changed.',
+      paused: 'Membership paused.',
+      active: 'Membership resumed.',
+      removed: 'Member removed.',
+    },
+    lastLead: 'A chapter needs a lead.',
+    gone: 'This person is no longer here.',
+    notALead: 'Only a lead can do that.',
+    notChanged: 'That did not work. Try again.',
+    // No answer came: the server may have made the change. The list is asked for anew.
+    noAnswer: 'No answer. Check the list.',
+  },
+  // A member as the other members of their chapter see them.
+  person: {
+    // Told to a lead alone, at the page of somebody a lead removed: their name stays.
+    removed: (chapter: string) => `No longer a member of ${chapter}.`,
+    photo: (name: string) => `Photo of ${name}`,
+    work: 'Studies or works on',
+    skills: 'Skills',
+    wants: 'Wants to build',
+    email: 'Email',
+    // At an address of a member's page where there is nobody this person can see: true in their
+    // own chapter and in another's alike.
+    nobody: 'There is nobody here',
+    checkAddress: 'Nobody you can see has this address. Check it, or go to your chapter.',
+    // The same, in one's own chapter, beside the rail.
+    checkAddressHere: 'Nobody you can see has this address. Check it, or choose a place to go on.',
+  },
+  // A role as it stands in a sentence about one person, and as a word of its own.
   role: { lead: 'a lead', coordinator: 'a coordinator', member: 'a member' },
+  roleName: { member: 'Member', coordinator: 'Coordinator', lead: 'Lead' },
   // Where an app such as Claude sends a person to approve its access. That screen's words are here,
   // but for two of `home`'s: who is signed in, and the way to one's chapter. Every one is the
   // product's own: the screen says only what is checked. The name an app gives itself is checked
@@ -59,6 +497,8 @@ export const text = {
     failed: 'This screen could not be loaded',
     checkConnection: 'Check your connection and try again.',
     retry: 'Try again',
+    // Read out while a screen waits for its answer: its card has nothing else to say yet.
+    waiting: 'Loading',
   },
   toast: {
     undo: 'Undo',

@@ -18,9 +18,13 @@
   --color-ink: #000000;
   --color-ink-hover: #2a2d33;
   --color-ink-soft: #5b616e;
-  --color-accent: #13d6b0;
-  --color-accent-tint: #a6fbe3;
-  --color-accent-ink: #045456;
+  --color-green: #13d6b0;
+  --color-green-tint: #a6fbe3;
+  --color-green-ink: #045456;
+  /* The accent is the brand green, until a chapter chooses another colour of the palette (below). */
+  --color-accent: var(--color-green);
+  --color-accent-tint: var(--color-green-tint);
+  --color-accent-ink: var(--color-green-ink);
   --color-blue: #38c7e8;
   --color-blue-tint: #aff2fb;
   --color-blue-ink: #043e66;
@@ -136,6 +140,24 @@
  */
 @custom-variant short (@media (height < 664px));
 
+/*
+ * The foot of the window on a phone holds the bar of places (apps/web/src/shell/navigation.tsx),
+ * whose height is `--bar-room` and 0 everywhere else. A toast stands above it, a screen keeps the
+ * room a toast takes above it, and nothing is drawn under a phone's own marks at the window's edges.
+ */
+@utility bottom-bar {
+  bottom: var(--bar-room, 0px);
+}
+@utility pb-toast {
+  padding-bottom: calc(var(--spacing-96) + var(--bar-room, 0px));
+}
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+@utility pl-safe {
+  padding-left: env(safe-area-inset-left);
+}
+
 /* A press scales a control to 0.98, where motion is welcome. */
 @utility scale-pressed {
   scale: 0.98;
@@ -158,11 +180,32 @@
      * a focus ring needs, at the bottom by the room a toast takes, so that a toast never comes up
      * over the control the keyboard is on.
      */
-    scroll-padding-block: var(--spacing-32) var(--spacing-96);
+    scroll-padding-block: var(--spacing-32) calc(var(--spacing-96) + var(--bar-room, 0px));
+  }
+  /* On a computer the room of a scrollbar is kept whether or not there is one, so that nothing
+     moves sideways when it comes or goes, as when a sheet opens. A phone draws its scrollbar over
+     the page, and keeps no room for it. */
+  @media (width >= 480px) {
+    html {
+      scrollbar-gutter: stable;
+    }
+  }
+  /* While a sheet is open the page behind it stays where it is: no wheel, key or finger scrolls it
+     (apps/web/src/ui/sheet.tsx). The components page's sheet too. */
+  html:has(dialog:modal) {
+    overflow: hidden;
+  }
+  /* A phone's bar of places takes the foot of the window, a safe area under it included. */
+  @media (width < 480px) {
+    :root:has([data-bar]) {
+      --bar-room: calc(var(--spacing-64) + env(safe-area-inset-bottom));
+    }
   }
 
   /* Body text of the type scale is where every text starts from. */
   body {
+    /* Clear of a phone's notch in a window turned sideways: the page reaches the window's edges. */
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
     color: var(--color-ink);
     font-family: var(--font-sans);
     font-size: var(--text-body);
@@ -188,6 +231,29 @@
       --radius-card: 24px;
       --spacing-card: 20px;
     }
+  }
+
+  /*
+   * A chapter's accent (story 2.8). Every screen of a chapter stands inside an element that names
+   * the accent its leads chose (apps/web/src/shell/chapter-shell.tsx), and the three accent tokens
+   * are that colour's there: the colour, its light partner and its dark one. The brand green needs
+   * no rule: it is what the tokens are. The dark yellow is no colour for text (docs/DESIGN.md,
+   * section 8), so yellow's text is black. Red is no accent: it is the colour of an error.
+   */
+  [data-accent='blue'] {
+    --color-accent: var(--color-blue);
+    --color-accent-tint: var(--color-blue-tint);
+    --color-accent-ink: var(--color-blue-ink);
+  }
+  [data-accent='purple'] {
+    --color-accent: var(--color-purple);
+    --color-accent-tint: var(--color-purple-tint);
+    --color-accent-ink: var(--color-purple-ink);
+  }
+  [data-accent='yellow'] {
+    --color-accent: var(--color-yellow);
+    --color-accent-tint: var(--color-yellow-tint);
+    --color-accent-ink: var(--color-ink);
   }
 
   :focus-visible {

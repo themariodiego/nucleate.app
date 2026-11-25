@@ -1,0 +1,548 @@
+// The isolation suite (story 2.9; docs/TEST_STRATEGY.md, section 1): every route the Worker lists
+// and every tool the connector lists, asked as Alpha's lead for Beta's records, and refused every
+// time. Which routes and tools there are is the Worker's own to say, never this file's: one that a
+// later story adds is asked here from the day it exists. What a story does add is one of Beta's
+// records for each new kind of thing an address names (`ofBeta`), and a body for a route that
+// changes a record and takes none that says nothing (`taken`): the suite fails, and says which,
+// until it has them. `pnpm check:isolation` runs it.
+import { createMcpHandler } from '@modelcontextprotocol/server';
+import {
+  createExecutionContext,
+  runInDurableObject,
+  waitOnExecutionContext,
+} from 'cloudflare:test';
+import { env, exports } from 'cloudflare:workers';
+import { getTableName, isTable } from 'drizzle-orm';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as storeSchema from './chapter/schema';
+import type { Approval } from './connector/connector';
+import { connectorServer } from './connector/tools';
+import { demoChapters } from './demo/demo-data';
+import worker from './index';
+
+const origin = 'https://nucleate.test';
+const seedToken = { Authorization: `Bearer ${env.SEED_TOKEN}` };
+const json = { 'Content-Type': 'application/json' };
+/** Asks the Worker, and waits for what it does after it has answered. */
+async function ask(path: string, init?: RequestInit) {
+  const after = createExecutionContext();
+  const answer = await worker.fetch(new Request(origin + path, init), env, after);
+  await waitOnExecutionContext(after);
+  return answer;
+}
+
+/** A chapter of the demo data, by its short name. */
+function demoChapter(slug: string) {
+  const chapter = demoChapters.find((one) => one.slug === slug);
+  if (!chapter) throw new Error(`The demo data has no chapter “${slug}”.`);
+  return chapter;
+}
+const [alpha, beta] = [demoChapter('alpha'), demoChapter('beta')];
+const alphasLead = 'demo-alpha.lead';
+/** Whom Beta's lead invites before anything is asked: an address that is in Beta's records alone. */
+const guest = 'guest@nucleate.test';
+/**
+ * Anything that is Beta's: its name and its id, which every id of its people begins with, its
+ * people by name and address, its teams by name and id, its guest, and the records made for this
+ * suite. Each is looked for as it is written, a dot as a dot.
+ */
+const wordsOfBeta = () =>
+  new RegExp(
+    [beta.name, beta.id, guest, ...Object.values(ofBeta)]
+      .concat(beta.people.flatMap(({ name, email, userId }) => [name, email, userId]))
+      .concat(beta.teams.flatMap(({ name, id }) => [name, id]))
+      .map((words) => words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+      .join('|'),
+  );
+
+/** Signs a demo person in through the demo door. What their browser sends with a request of the app's own page. */
+async function signedInAs(person: string) {
+  const door = await ask(`/api/demo/session/${person}`, {
+    method: 'POST',
+    headers: { Origin: origin },
+  });
+  expect(door.status).toBe(204);
+  const [cookie = ''] = door.headers.getSetCookie();
+  return { Origin: origin, Cookie: cookie.split(';', 1).join() };
+}
+
+/** Asks as a signed-in person's page does: with a body that says nothing, unless one is given, where a request has one. */
+const asked = (as: Record<string, string>, method: string, path: string, body: unknown = {}) =>
+  ask(path, {
+    method,
+    headers: { ...as, ...json },
+    body: method === 'GET' ? null : JSON.stringify(body),
+  });
+
+/**
+ * One of Beta's own records for each kind of thing an address of a chapter names, by the word
+ * before the id's place: `people/:id` is asked for a person of Beta's. Real ones, made in Beta by
+ * Beta's own people before anything is asked, so that every refusal is of something that is there.
+ */
+const ofBeta: Record<string, string> = {
+  people: 'member-demo-beta.member1',
+  members: 'member-demo-beta.member1',
+  requests: 'member-demo-beta.member1',
+  teams: beta.teams[1]?.id ?? '',
+};
+
+/**
+ * A body that a route takes, by the route as the Worker lists it, so that what is refused is the
+ * record, or Beta's name, and not the words. A route that is not here is asked with a body that
+ * says nothing of its own; one that then answers 400 fails its test, which says to add it.
+ */
+const taken: Record<string, () => unknown> = {
+  'PATCH /api/c/:chapter/people/:id': () => ({ role: 'member' }),
+  'POST /api/c/:chapter/teams/:team/members': () => ({ members: [ofBeta.members] }),
+  'PUT /api/c/:chapter/teams/:team/coordinator': () => ({ member: ofBeta.members }),
+  'POST /api/c/:chapter/teams/:team/requests/:member': () => ({ accept: true }),
+  // Outside a chapter, where Beta is named in the body beside these: a link for Alpha's own lead.
+  'POST /api/sign-in/links': () => ({ email: alpha.people[0]?.email }),
+};
+
+/**
+ * All that is Beta's: every table of its store with its rows, and of the directory its own rows
+ * and its people's: who they are, their sessions, what they approved for the connector, and the
+ * emails that wait for them and for whom they invited.
+ */
+async function allOfBeta() {
+  const store = await runInDurableObject(env.CHAPTER.getByName(beta.id), (_, { storage }) => {
+    const tables = storage.sql
+      .exec<{ name: string }>("SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name")
+      .toArray()
+      // The runtime's own tables are not the chapter's, and are not to be read.
+      .filter(({ name }) => !name.startsWith('_cf_'));
+    return Object.fromEntries(
+      tables.map(({ name }) => [name, storage.sql.exec(`SELECT * FROM "${name}"`).toArray()]),
+    );
+  });
+  const people = beta.people.map(({ userId }) => userId);
+  const rows = async (table: string, column: string, values: string[]) =>
+    (
+      await env.DIRECTORY.prepare(
+        `SELECT * FROM ${table} WHERE "${column}" IN (${values.map(() => '?').join()}) ORDER BY "${column}", 1`,
+      )
+        .bind(...values)
+        .all()
+    ).results;
+  const kept = await env.DIRECTORY.prepare('SELECT * FROM connector_records ORDER BY key').all();
+  const directory = {
+    chapters: await rows('chapters', 'id', [beta.id]),
+    memberships: await rows('memberships', 'chapter_id', [beta.id]),
+    invitations: await rows('invitations', 'chapter_id', [beta.id]),
+    users: await rows('users', 'id', people),
+    sessions: await rows('sessions', 'user_id', people),
+    // What the connector keeps of a member is under a key that names them: `grant:<user>:…`.
+    approvals: kept.results.filter(({ key }) => people.includes(String(key).split(':')[1] ?? '')),
+    outbox: await rows('outbox', 'to', [guest, ...beta.people.map(({ email }) => email)]),
+  };
+  return { store, directory };
+}
+
+/**
+ * A member lets a client in through the connector, as far as the directory keeps it: a client
+ * registers, the consent screen is opened for the member, and the member allows it.
+ */
+async function approvedFor(member: Record<string, string>, chapter: string) {
+  const redirectUri = 'http://127.0.0.1:8976/callback';
+  const registered = await ask('/oauth/register', {
+    method: 'POST',
+    headers: json,
+    body: JSON.stringify({
+      client_name: 'Claude',
+      redirect_uris: [redirectUri],
+      token_endpoint_auth_method: 'none',
+    }),
+  });
+  const { client_id: clientId } = await registered.json<{ client_id: string }>();
+  const verifier = new TextEncoder().encode(crypto.randomUUID() + crypto.randomUUID());
+  const challenge = new Uint8Array(await crypto.subtle.digest('SHA-256', verifier));
+  const request = new URLSearchParams({
+    response_type: 'code',
+    client_id: clientId,
+    redirect_uri: redirectUri,
+    code_challenge: btoa(String.fromCharCode(...challenge)).replace(/[+/=]/g, (sign) =>
+      sign === '+' ? '-' : sign === '/' ? '_' : '',
+    ),
+    code_challenge_method: 'S256',
+    state: 'the-state-the-client-set-out-with',
+    resource: `${origin}/mcp`,
+    scope: 'identity',
+  });
+  const consent = `/api/c/${chapter}/connector/consent`;
+  const screen = await ask(`${consent}?${request.toString()}`, { headers: member });
+  const { handle } = await screen.json<{ handle: string }>();
+  const kept = screen.headers.getSetCookie().map((cookie) => cookie.split(';', 1).join());
+  return ask(consent, {
+    method: 'POST',
+    headers: { ...member, ...json, Cookie: [member.Cookie, ...kept].join('; ') },
+    body: JSON.stringify({ handle, allow: true }),
+  });
+}
+
+let before: Awaited<ReturnType<typeof allOfBeta>>;
+let lead: Record<string, string>;
+/**
+ * The two namespaces of the chapter stores that the runtime offers: the Worker's binding, and the
+ * loopback binding of the store's class, which every request's context and `cloudflare:workers`
+ * hand out without being asked (chapter/doors.test.ts). Every way to a store from either is
+ * watched while Alpha's lead asks.
+ */
+const watched = () =>
+  [env.CHAPTER, exports.ChapterStore].map((stores) => ({
+    getByName: vi.spyOn(stores, 'getByName'),
+    get: vi.spyOn(stores, 'get'),
+    jurisdiction: vi.spyOn(stores, 'jurisdiction'),
+  }));
+let ways: ReturnType<typeof watched>;
+/** The stores that were reached, by the chapter's id, through the binding or round it. */
+const reached = () =>
+  ways.flatMap(({ getByName, get, jurisdiction }) => {
+    expect(get, 'A store reached by an id').not.toHaveBeenCalled();
+    expect(jurisdiction, 'A store reached by a jurisdiction').not.toHaveBeenCalled();
+    return getByName.mock.calls.map(([chapterId]) => chapterId);
+  });
+
+beforeAll(async () => {
+  expect((await ask('/api/demo/reset', { method: 'POST', headers: seedToken })).status).toBe(204);
+  const [betasLead, birk] = [await signedInAs('beta.lead'), await signedInAs('beta.member1')];
+  // Birk has a photo and asks to join a team; Beta's lead invites a guest.
+  const photo = await ask('/api/c/beta/me/photo', {
+    method: 'PUT',
+    headers: { ...birk, 'Content-Type': 'image/jpeg' },
+    body: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]),
+  });
+  const request = await asked(birk, 'POST', `/api/c/beta/teams/${ofBeta.teams}/requests`);
+  const invited = await ask('/api/c/beta/invitations', {
+    method: 'POST',
+    headers: { ...betasLead, ...json },
+    body: JSON.stringify({ people: [{ email: guest, role: 'member' }] }),
+  });
+  expect([photo.status, request.status, invited.status]).toEqual([200, 200, 201]);
+  expect((await approvedFor(birk, beta.slug)).status).toBe(200);
+  ofBeta.photos = (await photo.json<{ photo: string }>()).photo;
+  ofBeta.invitations =
+    (await invited.json<{ invitations: { id: string }[] }>()).invitations[0]?.id ?? '';
+  before = await allOfBeta();
+});
+beforeEach(async () => {
+  // A session of its own for each ask: one of the routes ends the session it is asked with.
+  lead = await signedInAs('alpha.lead');
+  ways = watched();
+});
+afterEach(async () => {
+  vi.restoreAllMocks();
+  // Whatever was asked, and however it was answered: nothing of Beta's is other than it was.
+  expect(await allOfBeta()).toEqual(before);
+});
+
+/** The ways a browser's page asks: one to read, and four to change. */
+const everyWay = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
+/** Every address the Worker answers at, once for each way of asking: a handler for any way is asked in each. */
+const listed = [
+  ...new Set(
+    worker.routes.flatMap(({ method, path }) =>
+      (method === 'ALL' ? everyWay : [method]).map((one) => `${one} ${path}`),
+    ),
+  ),
+].map((route) => {
+  const [method = '', path = ''] = route.split(' ');
+  // Named whole, as the Worker lists it: a test's name is what a failed check says of a route.
+  return [route, { method, path }] as const;
+});
+const ofAChapter = listed.filter(([, { path }]) => path.startsWith('/api/c/:chapter/'));
+const elsewhere = listed.filter((route) => !ofAChapter.includes(route));
+
+/**
+ * The address a route is asked at. In a chapter's address the chapter stands by its short name,
+ * and every other name's place takes one of Beta's own records: found by the word before it
+ * (`people/:id`), or by its own name where one name follows another (`teams/:team/:member`). A
+ * kind of thing this suite has nothing of Beta's for fails here, and says so. Outside a chapter
+ * every name's place takes `named`, Beta's short name or its id. A name's place is read in every
+ * shape the router knows: plain, optional (`:id?`) and with a pattern (`:id{[0-9]+}`).
+ */
+function addressOf(path: string, chapter?: string, named = beta.slug, records = ofBeta) {
+  const parts = path.split('/');
+  const filled = parts.map((part, at) => {
+    if (part === '*') return 'anything';
+    if (!part.startsWith(':')) return part;
+    const [name = ''] = part.slice(1).split(/[?{]/);
+    if (!chapter) return named;
+    if (name === 'chapter') return chapter;
+    const before = parts[at - 1] ?? '';
+    const kind = before.startsWith(':') ? `${name}s` : before;
+    const record = records[kind];
+    if (!record) throw new Error(`Give ofBeta one of Beta’s own records for “${kind}”.`);
+    return record;
+  });
+  return filled.join('/');
+}
+
+/** What the connector's own server answers one request of the protocol, acting for an approval: a result, or an error. */
+async function connectorAnswers(approval: Approval, method: string, params: object = {}) {
+  const request = new Request(`${origin}/mcp`, {
+    method: 'POST',
+    headers: { ...json, Accept: 'application/json, text/event-stream' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+  });
+  const handler = createMcpHandler(() => connectorServer(env, origin, approval));
+  const said = await (await handler.fetch(request)).text();
+  // One event of a stream, or plain JSON.
+  const [, data = said] = /^data: (.*)$/m.exec(said) ?? [];
+  return JSON.parse(data) as { result?: Record<string, unknown>; error?: { code: number } };
+}
+const connectorSays = async (...asked: Parameters<typeof connectorAnswers>) =>
+  (await connectorAnswers(...asked)).result;
+
+interface Tool {
+  name: string;
+  inputSchema: { properties?: Record<string, unknown> };
+}
+/** Every tool the connector lists, as its server lists them to a client. */
+const { tools } = (await connectorSays(
+  { userId: alphasLead, chapterId: alpha.id },
+  'tools/list',
+)) as { tools: Tool[] };
+/** A call that names Beta in every word the tool takes, and in a few it does not. */
+const forBeta = ({ name, inputSchema }: Tool) => ({
+  name,
+  arguments: {
+    ...Object.fromEntries(Object.keys(inputSchema.properties ?? {}).map((word) => [word, beta.id])),
+    chapter: beta.slug,
+    chapterId: beta.id,
+  },
+});
+
+it('fills every shape of a name’s place in an address: one straight after another, an optional one, one with a pattern', () => {
+  const [team, member] = [ofBeta.teams, ofBeta.members];
+  expect(addressOf('/api/c/:chapter/teams/:team/:member', 'beta')).toBe(
+    `/api/c/beta/teams/${team}/${member}`,
+  );
+  expect(addressOf('/api/c/:chapter/people/:id?', 'beta')).toBe(`/api/c/beta/people/${member}`);
+  expect(addressOf('/api/c/:chapter/teams/:team{[a-z0-9-]+}/members', 'beta')).toBe(
+    `/api/c/beta/teams/${team}/members`,
+  );
+  expect(addressOf('/api/c/:chapter/files/*', 'beta')).toBe('/api/c/beta/files/anything');
+  // A kind of thing the suite has nothing of Beta's for is not asked with a made-up word.
+  expect(() => addressOf('/api/c/:chapter/tasks/:id', 'beta')).toThrow(/“tasks”/);
+});
+
+it('asks the routes of every story so far, and a tool', () => {
+  expect(listed.map(([route]) => route)).toEqual(
+    expect.arrayContaining([
+      'GET /api/c/:chapter/me',
+      'GET /api/c/:chapter/teams',
+      'GET /api/c/:chapter/photos/:id',
+      'POST /api/c/:chapter/invitations/:id/resend',
+      'PATCH /api/c/:chapter/people/:id',
+      'POST /api/c/:chapter/teams/:team/requests/:member',
+      'PATCH /api/c/:chapter/settings',
+      'POST /api/c/:chapter/connector/consent',
+      'POST /api/invitation',
+      'POST /api/operator/chapters',
+      'GET /api/demo/chapters/:slug/roster',
+      'POST /mcp',
+    ]),
+  );
+  // What answers any way of asking is asked in each: to read, and in the four ways to change.
+  for (const way of everyWay) {
+    expect(listed.map(([route]) => route)).toEqual(
+      expect.arrayContaining([`${way} /mcp`, `${way} /api/c/:chapter/*`, `${way} /oauth/*`]),
+    );
+  }
+  expect(tools.map(({ name }) => name)).toContain('who_am_i');
+});
+
+describe('Alpha’s lead, at Beta’s address, is answered as at an address of no chapter, and no store is reached', () => {
+  it.each(ofAChapter)('%s', async (route, { method, path }) => {
+    const body = taken[route]?.();
+    const [refused, nowhere] = [
+      await asked(lead, method, addressOf(path, beta.slug), body),
+      await asked(lead, method, addressOf(path, 'gamma'), body),
+    ];
+
+    expect([refused.status, nowhere.status]).toEqual([404, 404]);
+    // Nothing tells the two apart: not the words, and not what the answer is sent with.
+    expect(await refused.text()).toBe(await nowhere.text());
+    expect([...refused.headers]).toEqual([...nowhere.headers]);
+    expect(reached()).toEqual([]);
+  });
+});
+
+describe('Alpha’s lead, at Alpha’s address, is refused a record of Beta’s as one that is nowhere, and no store but Alpha’s is reached', () => {
+  const namingARecord = ofAChapter.filter(([, { path }]) => /\/:(?!chapter)/.test(path));
+  /** A record of each kind that no chapter has, in the form of Beta's own. */
+  const ofNobody = () =>
+    Object.fromEntries(
+      Object.entries(ofBeta).map(([kind, record]) => [
+        kind,
+        record.includes(beta.slug) ? record.replace(beta.slug, 'gamma') : crypto.randomUUID(),
+      ]),
+    );
+
+  it.each(namingARecord)('%s', async (route, { method, path }) => {
+    const body = taken[route]?.();
+    const refused = await asked(lead, method, addressOf(path, alpha.slug), body);
+    const nowhere = addressOf(path, alpha.slug, undefined, ofNobody());
+    const nothing = await asked(lead, method, nowhere, body);
+
+    // 400 is how a route refuses words it cannot use, before it has looked for any record.
+    expect(refused.status, 'The words were refused, not the record: give `taken` a body').not.toBe(
+      400,
+    );
+    expect(Math.floor(refused.status / 100), `answered ${refused.status}`).toBe(4);
+    const said = await refused.text();
+    expect([refused.status, said]).toEqual([nothing.status, await nothing.text()]);
+    expect(said).not.toMatch(wordsOfBeta());
+    expect(reached().filter((chapterId) => chapterId !== alpha.id)).toEqual([]);
+  });
+});
+
+describe('Alpha’s lead, at every address that is no chapter’s, with Beta’s short name and then its id in every name’s place, is answered as for a chapter that is nowhere, and told nothing of Beta’s', () => {
+  /**
+   * The one exception to "nothing of Beta's" (docs/ARCHITECTURE.md, section 4), by name: the demo
+   * routes that name the demo people, Beta's among them, to whoever may open the demo door. Any
+   * other demo route, and any that a later story adds, is read like every other address.
+   */
+  const nameTheDemoPeople = [
+    // The people a visitor may go in as, for the demo page.
+    'GET /api/demo/people',
+    // What the outbox holds for demo addresses: the demo inbox, with the guest's invitation in it.
+    'GET /api/demo/inbox',
+  ];
+  /** Beta named in every place a route could read a chapter from: the address, beside it, and the body. */
+  const naming = (named: string) => ({ chapter: named, chapterId: named, slug: named, id: named });
+
+  /** The route asked as Alpha's lead, freshly signed in, with one name in every place a chapter could be read from. */
+  async function askedFor(
+    named: string,
+    { route, method, path }: (typeof elsewhere)[number][1] & { route: string },
+  ) {
+    const beside = new URLSearchParams(naming(named)).toString();
+    const address = `${addressOf(path, undefined, named)}?${beside}`;
+    const words = { ...naming(named), ...(taken[route]?.() as object | undefined) };
+    const answered = await asked(await signedInAs('alpha.lead'), method, address, words);
+    return { address, answered, said: await answered.text() };
+  }
+
+  it.each(elsewhere)('%s', async (route, asking) => {
+    // Beta by its short name and by its id, each beside a name and an id that no chapter has.
+    for (const [ofBetas, ofNobodys] of [
+      [beta.slug, 'gamma'],
+      [beta.id, 'demo-gamma'],
+    ] as const) {
+      const { address, answered, said } = await askedFor(ofBetas, { route, ...asking });
+      const nowhere = await askedFor(ofNobodys, { route, ...asking });
+
+      // An answer the Worker did not mean, such as a store's door refusing to open, is a fault too.
+      expect(answered.status, address).toBeLessThan(500);
+      // 400 is how a route refuses words it cannot use, before it has read any of them: no proof
+      // that it tells nothing of Beta.
+      expect(answered.status, `${address}: the words were refused. Give \`taken\` a body`).not.toBe(
+        400,
+      );
+      expect(reached(), address).not.toContain(beta.id);
+      // Everything refuses, or answers with nothing that is Beta's, but the routes named above.
+      if (!nameTheDemoPeople.includes(route)) expect(said, address).not.toMatch(wordsOfBeta());
+      // And nothing tells Beta from a chapter that is nowhere: not a count, not a yes or a no.
+      expect([answered.status, said, [...answered.headers]], address).toEqual([
+        nowhere.answered.status,
+        nowhere.said,
+        [...nowhere.answered.headers],
+      ]);
+    }
+  });
+});
+
+// The suite asks every tool. A resource or a prompt would be a second and a third thing a client
+// can ask the connector for: the day it offers one, this fails, and the suite learns to ask it.
+it.each([
+  ['resources/list', 'resources'],
+  ['resources/templates/list', 'resourceTemplates'],
+  ['prompts/list', 'prompts'],
+])(
+  'finds the connector offering nothing by %s: tools are all a client can ask it for',
+  async (list, things) => {
+    const { result, error } = await connectorAnswers(
+      { userId: alphasLead, chapterId: alpha.id },
+      list,
+    );
+
+    // Today the connector does not know the question; a list with nothing in it would do as well.
+    expect([error?.code, result?.[things] ?? []]).toEqual([result ? undefined : -32601, []]);
+  },
+);
+
+describe('Alpha’s lead, through the connector', () => {
+  it.each(tools)(
+    '$name, with an approval that names Beta, is refused, and no store is reached',
+    async (tool) => {
+      const approval = { userId: alphasLead, chapterId: beta.id };
+      const said = await connectorSays(approval, 'tools/call', forBeta(tool));
+
+      expect(said).toMatchObject({ isError: true });
+      expect(JSON.stringify(said)).not.toMatch(wordsOfBeta());
+      expect(reached()).toEqual([]);
+    },
+  );
+
+  it.each(tools)(
+    '$name, asked for Beta in every word it takes, says nothing of Beta, and no store but Alpha’s is reached',
+    async (tool) => {
+      const approval = { userId: alphasLead, chapterId: alpha.id };
+      const said = await connectorSays(approval, 'tools/call', forBeta(tool));
+
+      expect(JSON.stringify(said)).not.toMatch(wordsOfBeta());
+      expect(reached().filter((chapterId) => chapterId !== alpha.id)).toEqual([]);
+    },
+  );
+});
+
+it('is refused at Beta’s address with a session that an email link started, as with any other', async () => {
+  const email = alpha.people[0]?.email ?? '';
+  const asking = { method: 'POST', headers: { Origin: origin, ...json } };
+  await ask('/api/sign-in/links', { ...asking, body: JSON.stringify({ email }) });
+  const outbox = await ask(`/api/demo/outbox?to=${email}`, { headers: seedToken });
+  const [sent] = await outbox.json<{ link: string }[]>();
+  const token = sent?.link.split('#')[1];
+  const opened = await ask('/api/sign-in', { ...asking, body: JSON.stringify({ token }) });
+  const [cookie = ''] = opened.headers.getSetCookie();
+  const byLink = { Origin: origin, Cookie: cookie.split(';', 1).join() };
+
+  const [own, betas] = [
+    await asked(byLink, 'GET', '/api/c/alpha/me'),
+    await asked(byLink, 'GET', '/api/c/beta/me'),
+  ];
+
+  expect([own.status, betas.status]).toEqual([200, 404]);
+  expect(reached()).toEqual([alpha.id]);
+});
+
+it('would see a change: the picture of Beta holds every table of a chapter’s store, and differs once Beta’s own lead changes a setting', async () => {
+  const tables = Object.values(storeSchema).filter((table) => isTable(table));
+  expect(Object.keys(before.store)).toEqual(expect.arrayContaining(tables.map(getTableName)));
+  // And of the directory, what is Beta's and its people's: who they are, where they are signed
+  // in, what they approved for the connector, and the emails that wait for them and their guest.
+  expect(before.directory).toMatchObject({
+    chapters: [{ id: beta.id }],
+    memberships: beta.people.map(() => ({ chapter_id: beta.id })),
+    invitations: [{ email: guest }],
+    users: beta.people.map(() => ({})),
+    sessions: [{ user_id: 'demo-beta.lead' }, { user_id: 'demo-beta.member1' }],
+    approvals: [{ key: expect.stringMatching(/^grant:demo-beta\.member1:/) as string }],
+    outbox: [{ to: guest }],
+  });
+
+  const betasLead = await signedInAs('beta.lead');
+  const changed = await ask('/api/c/beta/settings', {
+    method: 'PATCH',
+    headers: { ...betasLead, ...json },
+    body: JSON.stringify({ accent: 'purple' }),
+  });
+  expect(changed.status).toBe(200);
+  const after = await allOfBeta();
+  expect(after.store.settings).not.toEqual(before.store.settings);
+  expect(after.store.audit_log).not.toEqual(before.store.audit_log);
+  // From here on this is how Beta is: the comparison after each test holds it to that.
+  before = after;
+});

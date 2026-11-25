@@ -2,9 +2,8 @@ import { AuthorizationError, type AuthRequest } from '@cloudflare/workers-oauth-
 import { consentDecisionSchema, type Consent, type ConsentAnswer } from '@nucleate/shared';
 import { Hono, type Context } from 'hono';
 import type { InChapter } from '../api/api';
-import { fromOwnPage } from '../auth/own-page';
 import { hashOf } from '../auth/session';
-import { chapterStore } from '../chapter/chapter-store';
+import { chapterStore } from '../chapter/doors';
 import { servedIn } from '../environment';
 import {
   claudeCallback,
@@ -60,6 +59,23 @@ function shownTo(c: Context<InChapter>, handle: string) {
 }
 
 /**
+ * Ends everything one member approved in one chapter: every client they let in there is refused
+ * from the next request on. A member withdraws their own, and a lead's pause or removal ends them.
+ */
+export async function endApprovals(env: Env, origin: string, { userId, chapterId }: Approval) {
+  const oauth = connectorHelpers(env, origin);
+  let cursor: string | undefined;
+  do {
+    const page = await oauth.listUserGrants(userId, { ...(cursor && { cursor }) });
+    for (const { id, metadata } of page.items) {
+      const kept = metadata as Partial<Pick<Approval, 'chapterId'>>;
+      if (kept.chapterId === chapterId) await oauth.revokeGrant(id, userId);
+    }
+    cursor = page.cursor;
+  } while (cursor);
+}
+
+/**
  * What the consent screen (`/authorize` in the web app) asks: what a request to connect is, and
  * then the member's answer to it. Mounted at `/api/c/:chapter/connector`, so every route here is
  * asked by a signed-in member of that chapter and by nobody else, and an approval is for that one
@@ -85,7 +101,7 @@ export const consent = new Hono<InChapter>()
     }
     const client = await oauth.describeConsent(request);
     if (!mayBeSentAccess(client.redirectUri)) return c.body(null, 400);
-    const member = await chapterStore(c.env, c.var.chapter.id).memberOf(c.var.userId);
+    const member = await chapterStore(c.env, c.var.chapter).memberOf(c.var.userId);
     if (!member) return c.notFound();
     const { handle, headers } = await oauth.beginConsent(request);
     await shownTo(c, handle).keep();
@@ -105,11 +121,15 @@ export const consent = new Hono<InChapter>()
       handle,
     });
   })
-  .post('/consent', fromOwnPage, async (c) => {
+  .post('/consent', async (c) => {
     const decision = consentDecisionSchema.safeParse(await c.req.json().catch(() => undefined));
     if (!decision.success) return c.body(null, 400);
     const { handle, allow } = decision.data;
     if (!(await shownTo(c, handle).isAnswering())) return c.body(null, 400);
+    // The chapter's store has the last word on who is a member there: a member a lead paused or
+    // removed a moment ago approves nothing, whatever the directory still says.
+    const member = await chapterStore(c.env, c.var.chapter).memberOf(c.var.userId);
+    if (!member) return c.notFound();
     const oauth = connectorHelpers(c.env, new URL(c.req.url).origin);
     if (!allow) {
       const refused = await oauth.denyConsent(c.req.raw, handle).catch(unusable);
@@ -135,16 +155,8 @@ export const consent = new Hono<InChapter>()
   })
   // Withdraws what the member approved for this chapter: every client they let in is refused from
   // the next request on. No screen leads here yet; the one that will is Epic 11's.
-  .delete('/approvals', fromOwnPage, async (c) => {
-    const oauth = connectorHelpers(c.env, new URL(c.req.url).origin);
-    let cursor: string | undefined;
-    do {
-      const page = await oauth.listUserGrants(c.var.userId, { ...(cursor && { cursor }) });
-      for (const { id, metadata } of page.items) {
-        const { chapterId } = metadata as Partial<Pick<Approval, 'chapterId'>>;
-        if (chapterId === c.var.chapter.id) await oauth.revokeGrant(id, c.var.userId);
-      }
-      cursor = page.cursor;
-    } while (cursor);
+  .delete('/approvals', async (c) => {
+    const { origin } = new URL(c.req.url);
+    await endApprovals(c.env, origin, { userId: c.var.userId, chapterId: c.var.chapter.id });
     return c.body(null, 204);
   });
