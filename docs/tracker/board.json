@@ -1881,12 +1881,12 @@
       "story": "2.1",
       "title": "Sign in with an email link",
       "parent": "NA-2",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-21-sign-in-with-an-email-link",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-22T07:05",
-      "updates": 17,
+      "updated": "2026-11-25T08:36",
+      "updates": 18,
       "comments": [
         {
           "at": "2026-11-22T04:52",
@@ -2029,6 +2029,12 @@
           "author": "AI QA",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-11-25T08:36",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 2."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-19/"
@@ -2039,12 +2045,12 @@
       "story": "2.2",
       "title": "Start a chapter workspace",
       "parent": "NA-2",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-22-start-a-chapter-workspace",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-22T09:08",
-      "updates": 17,
+      "updated": "2026-11-25T08:36",
+      "updates": 18,
       "comments": [
         {
           "at": "2026-11-22T07:10",
@@ -2187,6 +2193,12 @@
           "author": "AI QA",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-11-25T08:36",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 2."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-20/"
@@ -2197,12 +2209,12 @@
       "story": "2.3",
       "title": "Invite members",
       "parent": "NA-2",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-23-invite-members",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-22T14:33",
-      "updates": 25,
+      "updated": "2026-11-25T08:36",
+      "updates": 26,
       "comments": [
         {
           "at": "2026-11-22T09:16",
@@ -2393,6 +2405,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-11-25T08:36",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 2."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-21/"
@@ -2403,12 +2421,12 @@
       "story": "2.4",
       "title": "Set up my profile",
       "parent": "NA-2",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-24-set-up-my-profile",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-23T05:47",
-      "updates": 27,
+      "updated": "2026-11-25T08:36",
+      "updates": 28,
       "comments": [
         {
           "at": "2026-11-22T14:40",
@@ -2631,6 +2649,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-11-25T08:36",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 2."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-22/"
@@ -2641,12 +2665,12 @@
       "story": "2.5",
       "title": "Find people in my chapter",
       "parent": "NA-2",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-25-find-people-in-my-chapter",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-23T21:14",
-      "updates": 27,
+      "updated": "2026-11-25T08:36",
+      "updates": 28,
       "comments": [
         {
           "at": "2026-11-23T05:52",
@@ -2889,6 +2913,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-11-25T08:36",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 2."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-23/"
@@ -2899,12 +2929,12 @@
       "story": "2.6",
       "title": "Organise teams",
       "parent": "NA-2",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-26-organise-teams",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-23T16:04",
-      "updates": 19,
+      "updated": "2026-11-25T08:36",
+      "updates": 20,
       "comments": [
         {
           "at": "2026-11-23T12:06",
@@ -3049,6 +3079,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-11-25T08:36",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 2."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-24/"
@@ -3059,12 +3095,12 @@
       "story": "2.7",
       "title": "Move around the app",
       "parent": "NA-2",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-27-move-around-the-app",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-24T22:45",
-      "updates": 32,
+      "updated": "2026-11-25T08:36",
+      "updates": 33,
       "comments": [
         {
           "at": "2026-11-23T06:28",
@@ -3337,6 +3373,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-11-25T08:36",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 2."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-25/"
@@ -3347,12 +3389,12 @@
       "story": "2.8",
       "title": "Change chapter settings",
       "parent": "NA-2",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-28-change-chapter-settings",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-24T16:57",
-      "updates": 14,
+      "updated": "2026-11-25T08:36",
+      "updates": 15,
       "comments": [
         {
           "at": "2026-11-24T11:58",
@@ -3477,6 +3519,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-11-25T08:36",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 2."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-26/"
@@ -3487,12 +3535,12 @@
       "story": "2.9",
       "title": "Keep each chapter's data to itself",
       "parent": "NA-2",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-2-stories.md#story-29-keep-each-chapters-data-to-itself",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-24T20:40",
-      "updates": 16,
+      "updated": "2026-11-25T08:36",
+      "updates": 17,
       "comments": [
         {
           "at": "2026-11-24T17:02",
@@ -3619,6 +3667,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-11-25T08:36",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 2."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-27/"
