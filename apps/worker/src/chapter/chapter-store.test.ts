@@ -35,7 +35,7 @@ it('migrates when it wakes, and a second wake changes nothing', async () => {
   await chapter.loadDemo([member('Asta Example')], now);
   const first = await wake(chapter);
   expect(first.schema.map((entry) => entry.name)).toContain('members');
-  expect(first.applied).toHaveLength(6);
+  expect(first.applied).toHaveLength(8);
 
   await evictDurableObject(chapter);
   const second = await wake(chapter);
@@ -88,7 +88,13 @@ it('starts a chapter once: a welcome playbook, an onboarding checklist, three ex
     'Connect Claude',
   ]);
   expect(contents?.tasks.map(({ example }) => example)).toEqual([true, true, true]);
+  // Each of the three is on the board from the start, written as a clear task is (story 3.1).
+  const board = await chapter.tasksFor(lead.userId);
+  expect(board?.tasks.map(({ state, done }) => [state, done.length > 20])).toEqual(
+    Array.from({ length: 3 }, () => ['open', true]),
+  );
   expect(await chapter.contentsFor('user-other')).toBeUndefined();
+  expect(await chapter.tasksFor('user-other')).toBeUndefined();
 });
 
 /** How many rows a chapter's store holds, in every table of the app's own. */
@@ -536,7 +542,7 @@ it('answers a stranger nothing through every method that takes an asker, and has
   await chapter.loadDemo([{ ...member('Asta Example'), role: 'lead' }], now);
   const everything = () =>
     runInDurableObject(chapter, (_: ChapterStore, { storage }) =>
-      ['members', 'teams', 'invitations', 'photos', 'settings', 'audit_log'].map((table) =>
+      ['members', 'teams', 'invitations', 'photos', 'settings', 'audit_log', 'tasks'].map((table) =>
         storage.sql.exec(`SELECT * FROM ${table}`).toArray(),
       ),
     );
@@ -553,7 +559,7 @@ it('answers a stranger nothing through every method that takes an asker, and has
   );
   expect(methods).toEqual(expect.arrayContaining(takeNoAsker));
   const takeAnAsker = methods.filter((name) => !takeNoAsker.includes(name));
-  expect(takeAnAsker.length).toBeGreaterThanOrEqual(18);
+  expect(takeAnAsker.length).toBeGreaterThanOrEqual(21);
 
   // A lead elsewhere, asking for whatever a method of that name could be asked for.
   const asked = {

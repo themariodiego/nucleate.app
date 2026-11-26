@@ -3697,13 +3697,161 @@
       "story": "3.1",
       "title": "Create a task with a clear finish line",
       "parent": "NA-3",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-3-stories.md#story-31-create-a-task-with-a-clear-finish-line",
       "criteria": 5,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-11-26T18:50",
+      "updates": 16,
+      "comments": [
+        {
+          "at": "2026-11-26T14:59",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-11-26T14:59",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from 603c57e."
+        },
+        {
+          "at": "2026-11-26T16:38",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Hand-over, story 3.1 (NA-28). Base `603c57e`, head `1147d6a` on `story/na-28`, pushed. The local app is stopped.\n\n**Checks, all in one round on `1147d6a`**\n- `pnpm typecheck`: pass.\n- `pnpm lint`: pass.\n- `pnpm test`: 894 of 894 (58 files; 868 before). The isolation suite inside it: 119 of 119.\n- `pnpm e2e`: 212 of 212 (11.8 minutes).\n- `pnpm check`: pass. Backlog pass, migrations match the schema, isolation 119 of 119, shell 149.3 KB of 180 KB (146.1 before).\n- Factory loop: 2 rounds. Round 1: typecheck pass, lint pass, related tests pass, the story's spec pass (10 of 10); regression: unit tests pass, browser suite 210 of 212. The two that failed were story 1.2's font tests, which read the commit in a fresh clone: I had put a tag in Arabic on the components page, and the machine drew it in a second typeface. Fixed in the code (the page is as it was), not in the test. Round 2: all seven steps pass.\n- Before the build, the spec was run with the Worker's part in place and the web app's set aside: all ten tests failed at the first thing they ask of a screen (the list \"Open tasks\", the field \"Title\").\n- Recorded twice with `pnpm e2e:evidence e2e/na-28.spec.ts`. The first recording noted seven steps with no close-up (two fields in one step; rows below the window's foot). The spec now scrolls to what a step is about and has a step for each proof; the second recording has no `no close-up` note. I cut frames from all five films at 390 wide and read the proving words in each: \"Say what done looks like before you publish.\", \"Draft\", \"Open 3\" and \"Open 4\", \"There is no task here\", \"A lead or coordinator will decide.\", \"Suggested by Nora Example\", \"Not published\".\n\n**What was built**\n- Shared (`packages/shared/src/tasks.ts`, `dates.ts`, `permissions.ts`): a task's schema, its sizes, four states with their moves as a table (`canBecome`), the one rule of publishing in the schema, `publish-tasks` for leads and coordinators, and `dateIn` and `dayOfDate` in the one date helper.\n- Worker: migration `0006_tasks` (adds columns only), `apps/worker/src/chapter/tasks.ts` (`tasksFor`, `startTask`, `changeTask`), three store methods, three routes in `apps/worker/src/api/tasks.ts` (`GET` and `POST /api/c/:chapter/tasks`, `PUT …/tasks/:id`), `settingsForTasks`, the three starting tasks written as clear tasks and published, `/contents` limited to published tasks, `api/body.ts`.\n- Web: `apps/web/src/tasks/` (`board-screen.tsx`, `task-screen.tsx`, `task-form.tsx`, `task-parts.tsx`), routes `/<chapter>/task/new` and `/<chapter>/task/<id>`, `TextArea` in `ui/field.tsx`, `ui/title-link.ts`, the token `--leading-reading`, the tag's edge, Board marked in the rail on a task's page, the words under `tasks` in `text.ts`.\n- Documents: `docs/ARCHITECTURE.md` (routes, data, states, permissions), `docs/DESIGN.md` (Board, Task, Task form, tag, field, navigation), `docs/TEST_STRATEGY.md` (demo data), `docs/STATE.md` (two carried lines), `docs/handoff/questions.md` (Q64 to Q66).\n\n**Each criterion and its test (`e2e/na-28.spec.ts`)**\n- AC1, line 137: a lead fills the six fields and publishes; the Board's row shows team, size and due date; the task's page shows why, done and the facts; a member reads the same.\n- AC2, line 230: Publish with no \"what done looks like\", and with spaces alone, is refused under the field and nothing is kept; the server answers 400 without the page; a draft saved without it is refused the same; with it, it is published.\n- AC3, line 289: Save draft; the draft is under \"Drafts and suggestions\" and Open still counts 3; a member sees no drafts, and \"There is no task here\" at the draft's address; the lead opens it, changes it, publishes; Open counts 4; the member finds it.\n- AC4, line 357: the form offers the chapter's starter playbook; the published task's page names it, for the lead and for a member; a task with none names none.\n- AC5, line 401: a member suggests; it waits under \"Your suggestions\" and is not on the board; the server refuses a member who asks to publish (403); a coordinator publishes one suggestion; a lead decides against the other; the member sees both outcomes.\n- Five more tests: not loaded and Try again; no title, no answer, two quick presses; a draft that somebody else published meanwhile; the three screens at 390 and 320 wide with axe; the tag's edge with forced colours.\n- Lower tests: `packages/shared/src/tasks.test.ts` (5), `dates.test.ts` (2 added), `apps/worker/src/api/tasks.test.ts` (15: every role, 400s, twice and two at once, another chapter's team, a row from before the migration, a reset over tasks).\n\n**Decisions made without asking**\n1. To publish, a task needs a title and what done looks like, as the criterion says. Team, due date and why are optional (\"No team\"). A due date in the past is taken. Question Q64.\n2. A suggestion is a task in the state `suggested`. Deciding against it keeps it as `declined`, shown to its member as \"Not published\" and kept among \"Drafts and suggestions\", where it can still be published. That is how the decision can be taken back; no Undo toast is raised.\n3. Drafts are shared: every lead and coordinator sees and may publish every draft. A member is told no draft, and a draft's address says \"There is no task here\".\n4. \"Coordinator\" is the chapter's role. A team coordinator who is a member suggests. Question Q66.\n5. A published task cannot be changed or removed, and a draft cannot be deleted: no criterion asks for it. Question Q65.\n6. A due date is kept as a day (`2026-12-18`), not a moment: a day of the chapter's calendar that reads the same for every reader. The chapter's time zone decides only \"which year is this\", and the form names the zone under the field.\n7. The three starting tasks are now written in full and published, marked \"Example\", so a new chapter's board is not empty and `/contents` still lists them. In a store from before the migration they are drafts with a title alone until the next reset; I ran `pnpm seed` locally, and a deploy resets the preview.\n8. `/contents` lists published tasks only. It listed every task's title to every member, which would have told members the drafts.\n9. The Board is a list under \"Open\" with a count, the form and the reading page are pages of their own (`/task/new`, `/task/<id>`), and \"Drafts and suggestions\" stands under the board so that nothing above it moves when it arrives. A lead scrolls to it on a small window. Story 3.2 owns the layout.\n10. I built a small reading page for a task, which is the first clause of story 3.3. Without it nobody could read why a task matters, what done looks like or which playbook is linked, so AC1 and AC4 would have no place to be seen. It has no Claim.\n11. Board is marked in the rail while a task's page is open.\n12. The shared rule is asked at the edge only (the schema, by the page and the route). The store does not check it again, by `docs/ENGINEERING.md`, section 2.\n13. No `task_events` and no entry in the chapter's history yet. The row keeps who suggested, who published and when; nobody is recorded for a decision against.\n14. The form shows one refusal at a time when both title and done are missing: the title first.\n15. Demo data got no draft and no suggestion of its own; the preview shows the three example tasks.\n\n**Tests of earlier stories that I changed, and why**\n- `e2e/na-25.spec.ts`, AC3 of story 2.7 (\"every place shows a helpful empty state before it has content\"): Board has content now. Board left the list of empty places; a new step asks Board for its tasks and its own first step. Two lines that asked Board for \"Change your skills\" are gone, because Board no longer offers a part of the profile. Nothing now offers \"Skills you have\" as a first step.\n- `apps/worker/src/isolation.test.ts`: the example of a kind the suite has nothing for was `tasks`; it is `events` now, and the suite has a task of Beta's and a body for the `PUT`.\n- `apps/worker/src/chapter/chapter-store.test.ts`: seven migrations for six, `tasks` among the tables a stranger must leave as they were, 21 methods for 18.\n\n**Carried from reviews: taken and left**\n- Taken: the tag's edge for contrast themes (review of NA-18), held by a test with forced colours.\n- Taken in part: `/contents` (above); its playbooks and onboarding steps stay for Epic 5.\n- Not taken: a cut tag and a right-to-left tag on the components page. Both break that page's own tests (nothing on it may be cut; one typeface draws all its text). A test of this spec writes a right-to-left label into a tag instead, and `e2e/na-18.spec.ts` already cuts one. `docs/STATE.md` says so.\n- Left, because this story does not touch those screens: the form errors of Your profile, the name step, Create team and sign-in (the new form does drop a refusal when its field is changed); the navigation's list; People, Teams, Settings, Invitations.\n- Left: the four items for \"the first story that raises an Undo toast\". This story raises none.\n\n**Size**\nAbout 1,230 added lines of product code against the aim of 400, and about 1,160 lines of tests. I went on, as the brief said, and kept to what the criteria name. It would split in three: the data, the permission and the routes (about 400); the Board's list and the reading page (about 310); the form with suggestions (about 520, of which `task-form.tsx` is 256).\n\n**For the reviewer and the product owner to look at**\n- `apps/web/src/tasks/task-form.tsx` is the largest file and holds the most behaviour.\n- What is typed into the form and not saved is lost on a reload or when the page is left; \"Save draft\" is the way to keep it. A member's suggestion has no draft.\n- A member can suggest without limit; the app has no rate limiter yet (question Q48).\n- The words are all under `tasks` in `apps/web/src/text.ts`."
+        },
+        {
+          "at": "2026-11-26T16:38",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-26T17:10",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Review, first pass: returned. Code approved with no must-fix; the five checks are green on 41dab46 (894 tests, 212 browser tests, isolation 119 of 119); design found two must-fix, both small. docs/reviews/na-28-review.md has all of it, with \"Decided by the orchestrator for the fix round\".\n1. The components page shows neither TextArea nor --leading-reading (DESIGN.md line 111).\n2. The form's loading skeleton is the reading page's four bars, and the card grows by about 900 pixels when the form arrives (DESIGN.md line 137).\n3. Answer A32: a task is published only with a title, why it matters and what done looks like; the hint says which fields are needed.\nAlso taken this round: the should-fix items listed under \"Decided by the orchestrator\"."
+        },
+        {
+          "at": "2026-11-26T17:13",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Fix round after the first review, started from 6ec8898."
+        },
+        {
+          "at": "2026-11-26T18:25",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Hand-over after the fix round, story 3.1 (NA-28). The round started from `6ec8898`; code head `5b023e3` on `story/na-28`, pushed. The local app is stopped. The to-do list was `docs/reviews/na-28-review.md`: the three must-fix and everything under \"Decided by the orchestrator for the fix round\". What it carries, I left.\n\n**Checks, all in one round on `5b023e3`**\n- `pnpm typecheck`: pass.\n- `pnpm lint`: pass.\n- `pnpm test`: 900 of 900 (58 files; 894 before the round). The isolation suite inside it: 119 of 119.\n- `pnpm e2e`: 217 of 217 (10.6 minutes; 212 before the round).\n- `pnpm check`: pass. Backlog pass, migrations match the schema, isolation 119 of 119, shell 150.1 KB of 180 KB.\n- `pnpm e2e:evidence e2e/na-28.spec.ts`, once on `5b023e3`: 15 of 15, no `no close-up` note. I cut frames of AC2's film at 390 wide: \"Needed to publish: what it leads to for the chapter.\", \"Say why it matters before you publish.\" and \"Say what done looks like before you publish.\" are each read in a close-up.\n- Factory loop: 1 round, all seven steps green. On the way, each item's own tests and lint were green before its commit.\n\n**Each item: its commit, its test, and what turns the test red**\n\nMust-fix\n1. The components page shows `TextArea` and `--leading-reading`. Commits `b9bdec5` and `3244d38`. Test: \"The components page shows the field of several lines…\" in `e2e/na-28.spec.ts`. Red without the three fields under Inputs or the sentence under Type. The second commit teaches story 1.2's own tests the new kind of control: Tab reaches it with a ring, and it is never lower than a field of one line (`e2e/na-14.spec.ts`; the 44-or-52 rule stays for every other control).\n2. The form for a new task waits in its own shape. Commit `5b023e3`. Test: \"The form for a new task waits in its own shape: nothing moves when it arrives\", for a lead at 1280, 390 and 320 and a member at 390. Red before: the card was 192 pixels high waiting and 1,139 with the form. Now the two boxes are equal to the pixel.\n3. Answer A32. Commit `20636c7`. Tests: \"publishes no task that does not say why it matters either (answer A32)…\" (`packages/shared/src/tasks.test.ts`), the 400s in `apps/worker/src/api/tasks.test.ts`, and AC2 in the spec, which now walks why alone, done alone, both, spaces, the server without the page, and a kept draft. Red before: the schema took a task with no why (201 for 400), and the form marked neither field as needed.\n\nShould-fix, as decided\n4. One reading of \"not on the board\". Commit `4180208`. Test: \"writes only a task that is not on the board: that is asked before the table of moves\". Red before: `isOffBoard` did not exist. Used by `canBecome`, the store's list, `/contents`, and the three screens.\n5. Self-moves. Commit `1714828`. Test: \"moves a task as the table says, and by no move that nothing can ask for\". Red before: `suggested → suggested` was allowed.\n6. Who decided against a suggestion, and when. Commit `ede1b3d`, migration `0007_task_decision` (adds two columns). Test: \"keeps who decided against a suggestion and when, and a second decision against it replaces neither\". Red before: no such columns.\n7. A34 pinned. Commit `799e578`, a test alone: \"gives a member who coordinates a team nothing a member lacks, also for that team…\". Green as written, since the code already did this. I tried the reading A34 refused (the store lets a team's coordinator write a draft for their own team): the test went red with 201 for 403, and I put the store back.\n8. A 409 told apart. Commit `8d387cd`. Test: \"A team or a playbook that is gone meanwhile is said so, and what was typed stays\". Red before: every 409 said \"It changed meanwhile\" and reloaded the form empty.\n9. `send` and the buttons out of `TaskForm`. Commit `ee895a5`. No test is red before a move of code; the spec is what holds it, and it was green before and after. The form is 195 lines, with `send-task.ts` (113) and `task-buttons.tsx` (54) beside it.\n10. The cut title. Commit `0c63847`. Test: \"A title of any length is shown whole in its field on the narrowest phone, and Enter in it sends the form\". Red before: the field scrolled 80 letters sideways at 320.\n11. The edge of \"What done looks like\" with forced colours. Commit `1ec425e`. Test: \"What done looks like stays set apart where a contrast theme takes its tint away\". Red before: no edge was drawn.\n12. A declined suggestion's next step, and a word when one is published. Commit `a10aab4`. Tests: \"tells each member which tasks they suggested themselves, also once one is published\", and the last three steps of AC5. Red before: no `yours` in the answer, and the published suggestion left \"Your suggestions\" without a word.\n13. \"Suggest a task\", and the hints that restated their label. Commit `aa25d82`. Tests: AC5 presses \"Suggest a task\" on the form; AC1 holds that Team and Playbook have no description. Red before on both.\n14. A demo task with a team and a due date. Commit `e597748`. Test: \"has in the demo data one task that a lead published for a team, due three weeks after the reset\". Red before: Alpha had three tasks.\n\n**Decisions made in this round, without asking**\n1. `draft → draft` stays in the table, against the review's \"keep `declined → declined` only\": Save draft on a kept draft asks for it, and a Worker test saves one twice. Only `suggested → suggested` could not be asked for, and it is gone. The table now names each move, self-moves included.\n2. The title's field is a field of several lines with one line at rest (`lines={1}`). It grows where the browser can size a field by its content, which the suite's Chromium does; I did not try another browser. In one that cannot, it shows one line and can be dragged taller. Enter in it presses the primary button, as before.\n3. A member's published suggestion stays under \"Your suggestions\" with \"Published. It is on the board.\", so it is listed twice on that member's Board, and for good until tasks can be archived (answer A33) or a notification says it (story 3.3).\n4. A declined suggestion says \"Not published. Ask a lead or coordinator why.\", because no reason is kept with a decision.\n5. `aria-required` is on the title for everybody, and on \"why\" and \"done\" only where the form can publish. A member's form still shows \"Needed to publish\" under both, and suggests without them.\n6. Team and Playbook lose their hints; `Choice` takes none where the label says it all.\n7. The second decision against a suggestion writes nothing: the first decider and time stand.\n8. A gone team or playbook cannot happen yet, since nothing deletes one, so its test stands in for the server's 409.\n9. The demo task is each demo chapter's first team's, medium, published by its lead, due three weeks after each reset. Three counts of the demo data follow it (`api.test.ts`, `demo.test.ts`, and my own).\n10. A field of several lines has one least height in every browser (`rows` is 2 under a least height of 96), so that the skeleton is exact everywhere.\n\n**Tests of earlier stories changed in this round, and why**\n- `e2e/na-14.spec.ts`: its list of the page's controls gains `textarea`, and a field of several lines is held to \"at least 52 high\" where every other control is held to 44 or 52. Nothing else of it changed.\n- `apps/worker/src/api/api.test.ts` and `apps/worker/src/demo/demo.test.ts`: a demo chapter holds 4 published tasks and 10 ids, for 3 and 9.\n\n**The XP on sizes that `settingsForTasks` hands every member**\nStory 3.2 does not need it. Its board card shows the size, and its filter is by size; neither shows XP. What reads it today is this story's own: the form's Size menu (\"Medium · 25 XP\"), which a member's suggestion form shows too, and the task's page (\"Large · 50 XP\"). So it can go only if those two lose the XP, which the brief for this story asked for. Story 3.5 will want the XP on a task again when it awards it. The chapter's time zone travels with it and is needed for the due date.\n\n**Seen on the way, not fixed**\n- Two tests of `e2e/na-14.spec.ts` each start an app in a fresh clone. Run together beside a running `pnpm dev`, one failed twice with \"listen EADDRINUSE 127.0.0.1:9230\", the inspector's port; run one at a time, and in the whole suite, they pass. It is not from this story.\n- The font tests of that spec read the commit, not the working tree, through the clone. A change to the components page has to be committed before they say anything about it.\n\n**Size**\nThe fix round adds about 530 lines of product code and removes about 220; the story stands at about 1,570 added lines of product code. `task-form.tsx` is 195 lines.\n\n**Documents**\n`docs/ARCHITECTURE.md` (the rule with why, `yours`, who decided, the demo task), `docs/DESIGN.md` (the form, the title's field, the skeleton, the components page, Your suggestions, the choice without a hint), `docs/TEST_STRATEGY.md` (the demo task)."
+        },
+        {
+          "at": "2026-11-26T18:25",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-26T18:39",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Review, second pass: approved. Range 6ec8898..5b023e3, read by the same code reviewer (no must-fix) and looked at again by the same design reviewer (both must-fix gone; axe clean at 320, 390 and 1280). The orchestrator's five checks on a01a39c: typecheck pass, lint pass, pnpm test 900 of 900, pnpm e2e 217 of 217 (10.7 min), pnpm check pass (backlog, migrations, isolation 119 of 119, shell 150.1 KB of 180). The builder's departures are accepted: draft → draft stays (the first pass was wrong there), a published suggestion stays under Your suggestions, aria-required only where the form can publish, the declined wording with no reason kept (Q67, settled: none in Epic 3), the one-line growing title. Carried items are in docs/reviews/na-28-review.md, second pass: to 3.2 (shell widths, skeleton rows, order, cue for waiting work, keyboard landing, field gaps), 3.3 (bound Your suggestions, a behavioural canBecome test, the swallowed fetch in task-screen.tsx), 3.4 (typed text lost, no Cancel), the gate (title field in Safari and Firefox, Bar into ui/, Beta's task title in wordsOfBeta, XP on sizes stays, rail's mark in forced colours, error that looks like a hint). To QA: five criteria, e2e/na-28.spec.ts lines for AC1 to AC5; AC2's film must show why it matters refused as well as what done looks like."
+        },
+        {
+          "at": "2026-11-26T18:48",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — A task with all six fields: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "A task with all six fields",
+              "path": "evidence/NA-28/ac1.webm",
+              "bytes": 3339146
+            }
+          ]
+        },
+        {
+          "at": "2026-11-26T18:48",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — No publishing without what done looks like: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "No publishing without what done looks like",
+              "path": "evidence/NA-28/ac2.webm",
+              "bytes": 2373378
+            }
+          ]
+        },
+        {
+          "at": "2026-11-26T18:48",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — A draft, published later; only published on the board: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "A draft, published later; only published on the board",
+              "path": "evidence/NA-28/ac3.webm",
+              "bytes": 1817223
+            }
+          ]
+        },
+        {
+          "at": "2026-11-26T18:48",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — A playbook linked to the task: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "A playbook linked to the task",
+              "path": "evidence/NA-28/ac4.webm",
+              "bytes": 1552315
+            }
+          ]
+        },
+        {
+          "at": "2026-11-26T18:48",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC5 — A member suggests; a lead or coordinator decides: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 5,
+              "result": "pass",
+              "label": "A member suggests; a lead or coordinator decides",
+              "path": "evidence/NA-28/ac5.webm",
+              "bytes": 3889732
+            }
+          ]
+        },
+        {
+          "at": "2026-11-26T18:50",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence, story 3.1 (NA-28): 5 of 5 criteria pass. Recorded once with `pnpm e2e:evidence e2e/na-28.spec.ts` on head `3a9a573` (code head `5b023e3`) on fresh demo data (`pnpm seed`): 15 of 15 tests passed, and results.json has no `no close-up` note. I cut frames of each film into `evidence/NA-28/frames/` (one every two seconds, the last two seconds at four a second, and finer cuts around each proving step) and judged them at 1280 and at 390 wide.\n\n- **AC1, a task with all six fields: pass.** Video `evidence/NA-28/ac1.webm` (from test-results/na-28-AC1-…/video.mp4). The close-ups at 390 show the title, why it matters, what done looks like, Team \"Events\" and the due date being typed. The Board's row reads \"Events · Large · Due Sat 26 Dec\". The task's page reads \"Events  Large · 50 XP · Due Sat 26 Dec\" with why and the green \"What done looks like\" box. Nora, a member, reads the same. Seen on the way: on the form, the chosen size (\"Large · 50 XP\") is only seen on the whole screen and is too small to read at 390. The step \"A team, and a size\" cuts off at the Size label. The size can be read once the task is published, so the criterion is proved.\n- **AC2, no publishing without what done looks like: pass.** Video `evidence/NA-28/ac2.webm`. Both refusals can be read in close-up at 390 for about four seconds or more: \"Say why it matters before you publish.\" and \"Say what done looks like before you publish.\", once with both empty and once with why filled. With done alone, why is refused. Save draft keeps it under \"Drafts and suggestions\" with Open still 3. The draft is refused the same way. With both filled it is published (\"Thank the speakers of the autumn talks\", Open 4). The 400 from the server has no visible words on screen; the step stays on the whole screen.\n- **AC3, a draft published later; only published tasks on the board: pass.** Video `evidence/NA-28/ac3.webm`. \"Drafts and suggestions / Order name badges for the meetup / Draft\". \"Open 3\" can be read for about three seconds. Nora sees Open 3 and no drafts, and \"There is no task here\" at the draft's address. Greta reopens the draft, changes the title and publishes. \"Open 4\" and \"Order 60 name badges for the meetup\" show for her and then for Nora.\n- **AC4, a playbook linked to the task: pass.** Video `evidence/NA-28/ac4.webm`. The Playbook field reads \"Welcome to your chapter workspace\". The task's page reads \"Playbook / Welcome to your chapter workspace\" in close-up for more than two seconds, for the lead and for Nora. A task with no playbook shows no playbook line.\n- **AC5, a member suggests and a lead or coordinator decides: pass.** Video `evidence/NA-28/ac5.webm`. Nora gets \"Suggest a task\" and \"A lead or coordinator decides whether to publish it.\" Her suggestion waits under \"Your suggestions\": \"A lead or coordinator will decide.\" Open still reads 3. Carl, a coordinator, sees \"Suggested by Nora Example\" and publishes; it is on the Board. Greta presses \"Don't publish\": \"Not published · Suggested by Nora Example\". Nora reads \"Published. It is on the board.\" and \"Not published. Ask a lead or coordinator why.\" The 403 step has no visible words.\n\nGallery: https://nucleate-app-evidence.pages.dev/na-28/ (5 of 5 on video; the page answers 200 and lists ac1.mp4 to ac5.mp4).\n\nSeen on the way, not changed:\n- A dev server (vite and workerd) from an earlier stage was still running on port 5173, although the brief said the app was stopped. I stopped it and started a fresh `pnpm dev` on this head before seeding and recording.\n- `board.mjs evidence` always names its copy `ac<n>.webm`. Given the MP4 that the skill names as the evidence, the file under `evidence/NA-28/` is an MP4 with a .webm name. NA-27's copies are the same, and `evidence/` is ignored by git, so nothing published is affected.\n\nTo record again: `pnpm dev`, `pnpm seed`, then `pnpm e2e:evidence e2e/na-28.spec.ts`."
+        },
+        {
+          "at": "2026-11-26T18:50",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. QA evidence: 5 of 5 criteria pass on 3a9a573 (code 5b023e3). Videos: https://nucleate-app-evidence.pages.dev/na-28/"
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-28/"
     },
     {
       "key": "NA-29",

@@ -1,6 +1,7 @@
 import {
   can,
   leavesNoLead,
+  offBoardStates,
   type Accent,
   type Action,
   type memberStatuses,
@@ -8,6 +9,7 @@ import {
   type ChapterSettings,
   type InviteRefused,
   type MemberChange,
+  type NewTask,
   type OwnProfile,
   type Person,
   type Profile,
@@ -15,12 +17,14 @@ import {
   type SettingsChange,
   type SettingsChanged,
   type SettingsRefused,
+  type TaskChange,
+  type Tasks,
   type TeamAction,
   type Teams,
   type WhoAmI,
 } from '@nucleate/shared';
 import { DurableObject } from 'cloudflare:workers';
-import { and, desc, eq, ne } from 'drizzle-orm';
+import { and, desc, eq, ne, notInArray } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/durable-sqlite';
 import { migrate } from 'drizzle-orm/durable-sqlite/migrator';
 import migrations from '../../migrations/chapter/migrations';
@@ -40,6 +44,14 @@ import {
 } from './schema';
 import { accentOf, changeSettings, nameKept, settingsWithHistory } from './settings';
 import { startingRows } from './starting-content';
+import {
+  changeTask,
+  startTask,
+  tasksFor,
+  writeDemoTask,
+  type DemoTask,
+  type TaskAnswer,
+} from './tasks';
 import {
   changeTeams,
   teamsFor,
@@ -77,10 +89,11 @@ const holdsTheDemoPlaybook = (tx: Transaction) =>
     .get() !== undefined;
 
 function empty(tx: Transaction): void {
-  // A team and what names it first, and the history: they point at its members.
+  // A task first, which names a team, a playbook and members; then a team and what names it, and
+  // the history: they point at its members.
   const people = [auditLog, joinRequests, teamMembers, teams, photos, members, invitations];
-  const everything = [...people, settings];
-  for (const table of [...everything, playbooks, onboardingSteps, tasks]) {
+  const everything = [tasks, ...people, settings];
+  for (const table of [...everything, playbooks, onboardingSteps]) {
     tx.delete(table).run();
   }
 }
@@ -246,8 +259,8 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /**
-   * Swaps in a demo chapter in one step: its people, and what every chapter starts with, under
-   * ids that every reset gives again. This is the demo data's alone. Anywhere but in the local
+   * Swaps in a demo chapter in one step: its people, its teams, its one task, and what every
+   * chapter starts with, under ids that every reset gives again. This is the demo data's alone. Anywhere but in the local
    * app and the preview it refuses. And it swaps only a store that is a demo chapter's by its own
    * mark: one that holds nothing yet, one of these people, or the demo playbook. Whatever a lead
    * there has added since goes with the rest. No lead can take the mark of its people away: a
@@ -258,6 +271,7 @@ export class ChapterStore extends DurableObject<Env> {
     people: (typeof members.$inferInsert)[],
     now: Date,
     demoTeams: DemoTeam[] = [],
+    demoTask?: DemoTask,
   ): boolean {
     if (!['local', 'preview'].includes(this.env.ENVIRONMENT ?? '')) {
       throw new Error('Demo data is for the local app and the preview only.');
@@ -274,6 +288,7 @@ export class ChapterStore extends DurableObject<Env> {
       writeStartingContent(tx, startingRows(now, demoId));
       if (people.length > 0) tx.insert(members).values(people).run();
       writeDemoTeams(tx, demoTeams, now);
+      if (demoTask) writeDemoTask(tx, demoTask, now);
       return true;
     });
   }
@@ -470,6 +485,36 @@ export class ChapterStore extends DurableObject<Env> {
     });
   }
 
+  /** The chapter's tasks as one of its members may see them (`tasks.ts`), and nothing for anybody else. */
+  tasksFor(userId: string): Tasks | undefined {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      return actor && tasksFor(tx, actor);
+    });
+  }
+
+  /**
+   * Writes a new task, in one transaction (`tasks.ts`): a suggestion for any member, a draft or a
+   * published task for a member who may publish. Nothing for anybody else.
+   */
+  startTask(userId: string, asked: NewTask, now: Date): TaskAnswer {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      return actor && startTask(tx, actor, asked, now);
+    });
+  }
+
+  /**
+   * Changes a task that is not on the board, in one transaction, for a member who may publish
+   * (`tasks.ts`): of two who decide on one suggestion at the same moment, the second finds it moved.
+   */
+  changeTask(userId: string, id: string, asked: TaskChange, now: Date): TaskAnswer {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      return actor && changeTask(tx, actor, id, asked, now);
+    });
+  }
+
   /**
    * The chapter's settings with their history (`settings.ts`), for a member who may change them,
    * by the one permissions function, and nothing for anybody else. `startedAs` is the chapter's
@@ -532,7 +577,10 @@ export class ChapterStore extends DurableObject<Env> {
     return kept.get()?.jpeg;
   }
 
-  /** What the chapter holds, for one of its members, and nothing for anybody else. */
+  /**
+   * What the chapter holds, for one of its members, and nothing for anybody else. Of its tasks,
+   * those on the board: a draft or a suggestion is not every member's to read (story 3.1).
+   */
   contentsFor(userId: string): ChapterContents | undefined {
     if (!this.memberOf(userId)) return undefined;
     const db = this.#db;
@@ -545,7 +593,12 @@ export class ChapterStore extends DurableObject<Env> {
         .orderBy(playbooks.title)
         .all(),
       onboardingSteps: steps.orderBy(onboardingSteps.position).all(),
-      tasks: db.select({ title, example }).from(tasks).orderBy(tasks.createdAt, title).all(),
+      tasks: db
+        .select({ title, example })
+        .from(tasks)
+        .where(notInArray(tasks.state, offBoardStates))
+        .orderBy(tasks.createdAt, title)
+        .all(),
     };
   }
 

@@ -112,11 +112,10 @@ async function expectRingOn(control: Locator) {
  * the screen.
  */
 const controls = (page: Page) =>
-  page
-    .locator('main')
-    .locator(
-      'button:not([disabled]), input:not([disabled]):not([type="radio"]:not(:checked)), select:not([disabled]), a[href]',
-    );
+  page.locator('main').locator(
+    // A field of several lines is among them since story 3.1 brought one to the page.
+    'button:not([disabled]), input:not([disabled]):not([type="radio"]:not(:checked)), textarea:not([disabled]), select:not([disabled]), a[href]',
+  );
 
 /** The toast on screen, if there is one. */
 const liveToast = (page: Page) => page.getByRole('status');
@@ -933,7 +932,12 @@ test('AC5: the page looks right at 360, 768 and 1440 pixels wide', async ({ page
         const box = await control.boundingBox();
         const name = (await control.getAttribute('aria-label')) ?? (await control.innerText());
         expect(box?.width, `Width of "${name}"`).toBeGreaterThanOrEqual(44);
-        expect([44, 52], `Height of "${name}"`).toContain(box?.height);
+        // A field of several lines is as high as its lines, and never lower than a field of one.
+        if (await control.evaluate((one) => one.tagName === 'TEXTAREA')) {
+          expect(box?.height, `Height of "${name}"`).toBeGreaterThanOrEqual(52);
+        } else {
+          expect([44, 52], `Height of "${name}"`).toContain(box?.height);
+        }
       }
 
       await expectNoAccessibilityViolations(page);

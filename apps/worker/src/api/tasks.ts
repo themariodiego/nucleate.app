@@ -1,0 +1,49 @@
+import {
+  idInChapterSchema,
+  newTaskSchema,
+  taskChangeSchema,
+  type Task,
+  type Tasks,
+} from '@nucleate/shared';
+import { Hono, type Context } from 'hono';
+import { chapterStore } from '../chapter/doors';
+import type { TaskAnswer } from '../chapter/tasks';
+import { clock } from '../clock';
+import type { InChapter } from './api';
+import { bodyOf } from './body';
+
+/**
+ * Answers as the chapter's store did: the task as it is now (`made` is 201 for a new one); 403
+ * for a member who may not; 404 for a task that is not there; 409 with the reason for anything
+ * else it refused.
+ */
+function answered(c: Context<InChapter>, answer: TaskAnswer, made: 200 | 201) {
+  if (!answer) return c.body(null, 403);
+  if (!('refused' in answer)) return c.json<Task>(answer, made);
+  return answer.refused === 'noTask' ? c.notFound() : c.json(answer, 409);
+}
+
+/**
+ * A chapter's tasks (story 3.1), under `/api/c/:chapter/tasks`, behind the session and the
+ * membership check like every route of a chapter. Every member reads the published ones and
+ * suggests one; who may write a draft, publish and decide on a suggestion is the store's to say,
+ * by the one permissions function. What is asked is read by its schema before any store is: a
+ * task that would be published without saying what done looks like is 400, and nothing is kept.
+ */
+export const tasks = new Hono<InChapter>()
+  .get('/', async (c) => {
+    const answer = await chapterStore(c.env, c.var.chapter).tasksFor(c.var.userId);
+    return answer ? c.json<Tasks>(answer) : c.notFound();
+  })
+  .post('/', async (c) => {
+    const asked = await bodyOf(c, newTaskSchema);
+    if (!asked) return c.body(null, 400);
+    const store = chapterStore(c.env, c.var.chapter);
+    return answered(c, await store.startTask(c.var.userId, asked, clock.now()), 201);
+  })
+  .put('/:id', async (c) => {
+    const [id, asked] = [c.req.param('id'), await bodyOf(c, taskChangeSchema)];
+    if (!asked || !idInChapterSchema.safeParse(id).success) return c.body(null, 400);
+    const store = chapterStore(c.env, c.var.chapter);
+    return answered(c, await store.changeTask(c.var.userId, id, asked, clock.now()), 200);
+  });

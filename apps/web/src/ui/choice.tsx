@@ -1,7 +1,10 @@
 import { useId } from 'react';
 import { Select } from './select';
 
-/** A choice from the browser's own menu, with its label above it and a line of help under it. */
+/**
+ * A choice from the browser's own menu, with its label above it and a line of help under it,
+ * where there is something to say that the label does not.
+ */
 export function Choice<Value extends string>({
   label,
   hint,
@@ -9,7 +12,7 @@ export function Choice<Value extends string>({
   ...rest
 }: {
   label: string;
-  hint: string;
+  hint?: string;
   /**
    * Keeps the room of two lines under the menu on a phone, as a field does: nothing under it moves
    * when one sentence of help takes another's place.
@@ -29,7 +32,7 @@ export function Choice<Value extends string>({
       <Select
         id={id}
         label={label}
-        aria-describedby={note}
+        aria-describedby={hint ? note : undefined}
         name={rest.name}
         value={rest.value}
         options={rest.options}
@@ -38,12 +41,14 @@ export function Choice<Value extends string>({
         }}
       />
       {/* A hint can hold an address, which breaks inside the card. */}
-      <p
-        id={note}
-        className={`text-body-sm break-words text-ink-soft ${steady ? 'max-sm:min-h-two-lines' : ''}`}
-      >
-        {hint}
-      </p>
+      {hint && (
+        <p
+          id={note}
+          className={`text-body-sm break-words text-ink-soft ${steady ? 'max-sm:min-h-two-lines' : ''}`}
+        >
+          {hint}
+        </p>
+      )}
     </div>
   );
 }

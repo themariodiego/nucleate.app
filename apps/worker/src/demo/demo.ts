@@ -88,7 +88,8 @@ export async function resetDemoData(env: Env, now: Date, forgetConnector = false
       role,
       createdAt: now,
     }));
-    const loaded = await storeWithoutMembership(env, chapter.id).loadDemo(rows, now, chapter.teams);
+    const store = storeWithoutMembership(env, chapter.id);
+    const loaded = await store.loadDemo(rows, now, chapter.teams, chapter.task);
     if (!loaded) throw new Error('A demo chapter’s store holds what is not demo data.');
   }
 }

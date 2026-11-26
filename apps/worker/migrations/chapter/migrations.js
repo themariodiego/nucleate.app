@@ -5,6 +5,8 @@ import m0002 from './0002_profiles.sql';
 import m0003 from './0003_teams.sql';
 import m0004 from './0004_member_status.sql';
 import m0005 from './0005_settings.sql';
+import m0006 from './0006_tasks.sql';
+import m0007 from './0007_task_decision.sql';
 
   export default {
     journal,
@@ -14,7 +16,9 @@ m0001,
 m0002,
 m0003,
 m0004,
-m0005
+m0005,
+m0006,
+m0007
     }
   }
   

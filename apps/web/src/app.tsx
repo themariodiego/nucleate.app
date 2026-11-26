@@ -21,6 +21,8 @@ import { isPlace } from './shell/navigation';
 import { NoPageHere, PlaceScreen } from './shell/places';
 import { SignInLinkScreen } from './sign-in-link-screen';
 import { SignInScreen } from './sign-in-screen';
+import { BoardScreen } from './tasks/board-screen';
+import { TaskScreen } from './tasks/task-screen';
 import { text } from './text';
 import { Centred } from './ui/centred';
 import { PeopleScreen } from './people/people-screen';
@@ -72,7 +74,8 @@ const home = ({ slug }: { slug: string }) => ({ chapter: slug, place: 'home' });
 // its access, `/sign-in` is where a sign-in link leads and `/invitation` where an invitation's
 // does. Every other address is a chapter's, `/<chapter>/…`, and stands in that chapter's shell:
 // its places, a member's own profile, its invitations, its settings, its teams and each team's
-// page, its people and another member's page, and words of their own for anything else there.
+// page, a task and the form for a new one, its people and another member's page, and words of
+// their own for anything else there.
 // `/` is the way in.
 const root = createRootRoute();
 const chapter = createRoute({
@@ -98,7 +101,12 @@ function Chapter(): ReactNode {
 function Place(): ReactNode {
   const { place: name } = getRouteApi('/$chapter/$place').useParams();
   if (!isPlace(name)) return <NoPageHere />;
+  if (name === 'board') return <BoardScreen />;
   return name === 'home' ? <HomeScreen /> : <PlaceScreen key={name} place={name} />;
+}
+function Task(): ReactNode {
+  const { id } = getRouteApi('/$chapter/task/$id').useParams();
+  return <TaskScreen key={id} id={id} />;
 }
 function Team(): ReactNode {
   const { team: id } = getRouteApi('/$chapter/teams/$team').useParams();
@@ -161,6 +169,13 @@ const teams = createRoute({
   component: TeamsScreen,
 });
 const team = createRoute({ getParentRoute: () => chapter, path: 'teams/$team', component: Team });
+// A new task has an address of its own, which the router tries before a task's id.
+const newTask = createRoute({
+  getParentRoute: () => chapter,
+  path: 'task/new',
+  component: () => <TaskScreen />,
+});
+const task = createRoute({ getParentRoute: () => chapter, path: 'task/$id', component: Task });
 const peopleOfChapter = createRoute({
   getParentRoute: () => chapter,
   path: 'people',
@@ -179,6 +194,8 @@ const routes = root.addChildren([
     settings,
     teams,
     team,
+    newTask,
+    task,
     peopleOfChapter,
     person,
   ]),

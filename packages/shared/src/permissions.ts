@@ -19,7 +19,8 @@ export interface TeamSubject {
  * removing them (story 2.5). `manage-teams` is creating a team, adding members to it or removing them, and naming its team
  * coordinator. `answer-join-requests` is accepting or declining a member who asked to join a team.
  * `change-settings` is reading the chapter's settings with their history, and changing them
- * (story 2.8).
+ * (story 2.8). `publish-tasks` is writing a task as a draft, publishing one, and deciding on a
+ * member's suggestion (story 3.1); suggesting one is every member's, and asks nothing here.
  */
 const allowed = {
   invite: { roles: ['lead'] },
@@ -27,6 +28,7 @@ const allowed = {
   'manage-teams': { roles: ['lead'] },
   'answer-join-requests': { roles: ['lead'], teamCoordinator: true },
   'change-settings': { roles: ['lead'] },
+  'publish-tasks': { roles: ['lead', 'coordinator'] },
 } as const satisfies Record<string, { roles: readonly Role[]; teamCoordinator?: true }>;
 export type Action = keyof typeof allowed;
 export const actions = Object.keys(allowed) as Action[];

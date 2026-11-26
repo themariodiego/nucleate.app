@@ -111,7 +111,8 @@ it('keeps the ids of what a demo chapter starts with through a reset', async () 
   };
   const first = await ids();
 
-  expect(first).toHaveLength(9);
+  // A playbook, five steps and three tasks, as every chapter starts, and the demo data's own task.
+  expect(first).toHaveLength(10);
   expect(await ids()).toEqual(first);
 });
 

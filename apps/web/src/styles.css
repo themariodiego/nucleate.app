@@ -40,6 +40,8 @@
 
   /* Type: one family, one weight. Size, line height and tracking travel together. */
   --font-sans: 'Roobert', Arial, Helvetica, sans-serif;
+  /* Long text that is read, such as what a task says, where short lines keep 1.2. */
+  --leading-reading: 1.5;
   --text-caption: 13px;
   --text-caption--line-height: 1.2;
   --text-body-sm: 15px;

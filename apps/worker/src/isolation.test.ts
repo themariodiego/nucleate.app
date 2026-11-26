@@ -96,6 +96,7 @@ const taken: Record<string, () => unknown> = {
   'POST /api/c/:chapter/teams/:team/members': () => ({ members: [ofBeta.members] }),
   'PUT /api/c/:chapter/teams/:team/coordinator': () => ({ member: ofBeta.members }),
   'POST /api/c/:chapter/teams/:team/requests/:member': () => ({ accept: true }),
+  'PUT /api/c/:chapter/tasks/:id': () => ({ state: 'declined' }),
   // Outside a chapter, where Beta is named in the body beside these: a link for Alpha's own lead.
   'POST /api/sign-in/links': () => ({ email: alpha.people[0]?.email }),
 };
@@ -206,7 +207,7 @@ const reached = () =>
 beforeAll(async () => {
   expect((await ask('/api/demo/reset', { method: 'POST', headers: seedToken })).status).toBe(204);
   const [betasLead, birk] = [await signedInAs('beta.lead'), await signedInAs('beta.member1')];
-  // Birk has a photo and asks to join a team; Beta's lead invites a guest.
+  // Birk has a photo and asks to join a team; Beta's lead invites a guest and keeps a draft.
   const photo = await ask('/api/c/beta/me/photo', {
     method: 'PUT',
     headers: { ...birk, 'Content-Type': 'image/jpeg' },
@@ -218,9 +219,16 @@ beforeAll(async () => {
     headers: { ...betasLead, ...json },
     body: JSON.stringify({ people: [{ email: guest, role: 'member' }] }),
   });
-  expect([photo.status, request.status, invited.status]).toEqual([200, 200, 201]);
+  const draft = await asked(betasLead, 'POST', '/api/c/beta/tasks', {
+    ...{ title: 'A draft of Beta’s lead', why: '', done: '', size: 'small', state: 'draft' },
+    ...{ teamId: ofBeta.teams, due: null, playbookId: null },
+  });
+  expect([photo.status, request.status, invited.status, draft.status]).toEqual([
+    ...[200, 200, 201, 201],
+  ]);
   expect((await approvedFor(birk, beta.slug)).status).toBe(200);
   ofBeta.photos = (await photo.json<{ photo: string }>()).photo;
+  ofBeta.tasks = (await draft.json<{ id: string }>()).id;
   ofBeta.invitations =
     (await invited.json<{ invitations: { id: string }[] }>()).invitations[0]?.id ?? '';
   before = await allOfBeta();
@@ -324,7 +332,7 @@ it('fills every shape of a name’s place in an address: one straight after anot
   );
   expect(addressOf('/api/c/:chapter/files/*', 'beta')).toBe('/api/c/beta/files/anything');
   // A kind of thing the suite has nothing of Beta's for is not asked with a made-up word.
-  expect(() => addressOf('/api/c/:chapter/tasks/:id', 'beta')).toThrow(/“tasks”/);
+  expect(() => addressOf('/api/c/:chapter/events/:id', 'beta')).toThrow(/“events”/);
 });
 
 it('asks the routes of every story so far, and a tool', () => {
@@ -337,6 +345,8 @@ it('asks the routes of every story so far, and a tool', () => {
       'PATCH /api/c/:chapter/people/:id',
       'POST /api/c/:chapter/teams/:team/requests/:member',
       'PATCH /api/c/:chapter/settings',
+      'POST /api/c/:chapter/tasks',
+      'PUT /api/c/:chapter/tasks/:id',
       'POST /api/c/:chapter/connector/consent',
       'POST /api/invitation',
       'POST /api/operator/chapters',

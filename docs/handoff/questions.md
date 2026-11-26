@@ -14,7 +14,7 @@ The product owner answers in this file or in the conversation. An answered quest
 **Meanwhile:** what was built or assumed, and how hard it is to change.
 -->
 
-These wait for the product owner. Asked and answered on 23 November 2026: Q11, Q18, Q20, Q22, Q33, Q37, Q49, Q52, Q53, Q54 and Q56 (answers A20 to A29); Q47, Q48, Q50, Q51, Q55, Q57 and Q59 were minor and are settled below. Q58 (renaming or deleting a team, withdrawing a request) would add a story, so it waits for the product owner. Q60, from the preview's move on 24 November 2026, asks how `dk.nucleate.app` reaches the production account of answer A24; it is needed before Epic 12. Q61 and Q62, from story 2.8 on 24 November 2026, ask what the chapter's history holds beside changes of settings (with an invited address or without), and three things a chapter's settings start with or allow; each is built one way meanwhile. Q63, from story 2.9 on 24 November 2026, asks whether the screen at another chapter's address should say "not found" in those words; it is minor and is built with the words the design guide has. Q19 needs an answer from HQ: who is responsible for members' data.
+These wait for the product owner. Asked and answered on 23 November 2026: Q11, Q18, Q20, Q22, Q33, Q37, Q49, Q52, Q53, Q54 and Q56 (answers A20 to A29); Q47, Q48, Q50, Q51, Q55, Q57 and Q59 were minor and are settled below. Q58 (renaming or deleting a team, withdrawing a request) would add a story, so it waits for the product owner. Q60, from the preview's move on 24 November 2026, asks how `dk.nucleate.app` reaches the production account of answer A24; it is needed before Epic 12. Q61 and Q62, from story 2.8 on 24 November 2026, ask what the chapter's history holds beside changes of settings (with an invited address or without), and three things a chapter's settings start with or allow; each is built one way meanwhile. Q63, from story 2.9 on 24 November 2026, asks whether the screen at another chapter's address should say "not found" in those words; it is minor and is built with the words the design guide has. Q19 needs an answer from HQ: who is responsible for members' data. Q64 to Q66, from story 3.1 on 26 November 2026, asked what a published task must have, what happens to a task after it is written, and who of a team may publish; answered the same day (A32 to A34). Q67, from the review of story 3.1, asks whether a reason is kept when a suggestion is decided against; it is minor and is settled below.
 
 ### Q63 · NA-27, the words of "not found" · 2026-11-24
 **Question:** Story 2.9 says: "Signed in to Alpha, when I change the address to a Beta page I see not found." The screen there, since stories 1.3 and 2.7, is one card that says "There is no chapter here for you", "Check the address, or go to the chapter you belong to." and offers "Go to your chapter" (`docs/DESIGN.md`, section 5). It never says the words "not found". Is that card what the criterion means?
@@ -171,9 +171,34 @@ These wait for the product owner. Asked and answered on 23 November 2026: Q11, Q
 > 3. A member can take back their own request to join before anybody has answered it.
 > 4. A team coordinator and a member cannot rename or delete a team.
 
+### A32 · NA-28 (was Q64) · 2026-11-26
+**Question:** What must a published task have besides what done looks like: a team, a due date, a sentence on why it matters?
+**Answer:** "Also require 'why it matters'." A task is published only with a title, why it matters and what done looks like, as requirement R5 says a task says both. Team and due date stay optional, because a new chapter has no teams; "No team" and no date are allowed. Built in story 3.1's fix round: one rule in `packages/shared/src/tasks.ts`, asked by the page, the route and the tests.
+
+### A33 · NA-28 (was Q65) · 2026-11-26
+**Question:** No story says how a lead corrects a published task, removes one (the three example tasks among them), or clears old drafts and declined suggestions. Should Epic 3 get a small story for it?
+**Answer:** "Yes, a small story in Epic 3." The stories are the product owner's, so this is a suggestion for the product owner to put in `docs/stories/`, in their own words. The orchestrator builds it last in Epic 3 once it is on the board.
+
+> **Suggested story for Epic 3: Change or archive a task.** As a lead or coordinator, I want to correct a task after it is published and take off the board what should not be there, so that the board says what is true.
+> 1. A lead or coordinator can change a published task that nobody holds: its title, why it matters, what done looks like, team, size, due date and playbook; the same rules hold as for a new task.
+> 2. A lead or coordinator can archive any task that nobody holds, a draft, a suggestion or a declined one among them, after confirming; it leaves the board and the lists and is kept, not deleted.
+> 3. A task somebody holds cannot be changed or archived until it is given back or done; the page says why.
+> 4. A member cannot change or archive a task.
+
+### A34 · NA-28 (was Q66) · 2026-11-26
+**Question:** Is "lead or coordinator" the chapter's roles alone, or may a member who coordinates a team (story 2.6) publish tasks for their own team and decide on suggestions for it?
+**Answer:** "Chapter roles only." Leads and the chapter's coordinators publish and decide on suggestions, for any team and for none; a team's coordinator who is a member suggests like any member, and still reviews the team's work as answer A7 says. The PRD's role table says a coordinator "Leads a team" and may "Publish tasks for their team"; this answer reads the chapter role as the coordinator and does not narrow it to one team.
+
 ## Settled by the orchestrator
 
 Minor questions, settled under A8. Each keeps its full text, because the builders of later stories read it. The product owner reopens any of them by saying so.
+
+### Q67 · NA-28, a reason for deciding against a suggestion · 2026-11-26
+**Question:** When a lead or coordinator decides against a member's suggestion, the member sees "Not published. Ask a lead or coordinator why." Should the decider be asked for a reason, kept with the decision and shown to the member?
+**Why it matters:** A member who suggested something and is told only "not published" may stop suggesting. A reason is one more field on the decision, one more sentence on the member's Board, and one more thing in the chapter's history when it holds tasks (answer A30).
+**Options:** A no reason: the member asks in person, as today / B a short reason, optional, shown to the member under "Your suggestions" / C a reason is required to decide against.
+**Meanwhile:** A. The row keeps who decided and when (migration `0007_task_decision`) and nothing else. B is one nullable column, one field on the form and one sentence; easy at any time.
+**Settled:** A, by the orchestrator under A8 (a minor question): no reason is kept in Epic 3. Story 3.3's notification of a decision is the natural place to add one, if the product owner wants B.
 
 ### Q62 · NA-26, what a chapter starts with and what a lead may set · 2026-11-24
 **Question:** Three things about chapter settings that the story does not say. (1) Which time zone has a chapter before a lead chooses one? (2) May a lead set the XP so that a smaller task earns more than a larger one? (3) Should choosing an accent change how the chapter's screens look?

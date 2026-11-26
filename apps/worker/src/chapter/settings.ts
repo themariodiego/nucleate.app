@@ -38,6 +38,15 @@ const settingsOf = (tx: Transaction, startedAs: string): Settings =>
 /** The accent the chapter's screens are drawn in. */
 export const accentOf = (tx: Transaction): Accent => kept(tx)?.accent ?? startingSettings.accent;
 
+/**
+ * What a task is told with, of the chapter's settings: the XP each size earns, and the time zone
+ * its due date is a day of. For every member, where the settings themselves are a lead's.
+ */
+export function settingsForTasks(tx: Transaction) {
+  const { xpSmall, xpMedium, xpLarge, timeZone } = kept(tx) ?? startingSettings;
+  return { xp: { small: xpSmall, medium: xpMedium, large: xpLarge }, timeZone };
+}
+
 /** The chapter's name as a lead last set it, and nothing while none has set anything. */
 export const nameKept = (tx: Transaction): string | undefined => kept(tx)?.name;
 
