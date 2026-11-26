@@ -52,6 +52,21 @@ it('publishes no task that does not say what done looks like, and keeps a draft 
   expect(newTaskSchema.parse({ ...clear, done: '  Booked.\nPaid. ' }).done).toBe('Booked.\nPaid.');
 });
 
+it('publishes no task that does not say why it matters either (answer A32), and names every field that is missing', () => {
+  const missing = (task: object) =>
+    newTaskSchema.safeParse(task).error?.issues.map(({ path }) => path.join('.'));
+  for (const why of ['', '   ', '\n\t ']) {
+    expect(missing({ ...clear, why }), JSON.stringify(why)).toEqual(['why']);
+    expect(taskChangeSchema.safeParse({ ...clear, why }).success).toBe(false);
+    expect(newTaskSchema.safeParse({ ...clear, why, state: 'draft' }).success).toBe(true);
+    expect(newTaskSchema.safeParse({ ...clear, why, state: 'suggested' }).success).toBe(true);
+    expect(taskChangeSchema.safeParse({ ...clear, why, state: 'draft' }).success).toBe(true);
+  }
+  // Both at once, so that a page can say each under its own field.
+  expect(missing({ ...clear, why: '', done: ' ' })).toEqual(['why', 'done']);
+  expect(missing(clear)).toBeUndefined();
+});
+
 it('takes a title of one plain line, never spaces alone, and texts up to their length', () => {
   expect(newTaskSchema.parse({ ...clear, title: '  Book \n a   room ' }).title).toBe('Book a room');
   for (const title of ['', '  ', 5, 'a'.repeat(taskLimits.title + 1)]) {

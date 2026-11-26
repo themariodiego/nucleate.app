@@ -1,4 +1,5 @@
 import {
+  neededToPublish,
   newTaskSchema,
   taskChangeSchema,
   taskLimits,
@@ -36,6 +37,10 @@ const typedFrom = (task?: Task) => ({
   playbookId: task?.playbookId ?? '',
 });
 
+/** The fields the shared schema can refuse, in the form's order, each with what is said under it. */
+const lacking = { title: words.noTitle, why: words.noWhy, done: words.noDone };
+type Lacking = keyof typeof lacking;
+
 /** What is said when a task was written, by where it then stands. */
 const said: Record<TaskState, string> = {
   open: words.published,
@@ -49,7 +54,7 @@ const said: Record<TaskState, string> = {
  * team, its size, the last day to finish it and a playbook. A member who may publish keeps it as a
  * draft or publishes it, and decides on a member's suggestion; anybody else suggests. Nothing is
  * shown as written before the server has answered, because it can refuse: what the shared schema
- * refuses is said under its field first, and nothing is sent. Written, the Board follows, which
+ * refuses is said under its field first, every such field at once, and nothing is sent. Written, the Board follows, which
  * lists it where it now stands. What was typed stays through every refusal but one: a task that
  * somebody else published or decided on meanwhile is shown as it is now (`onMoved`).
  */
@@ -70,10 +75,14 @@ export function TaskForm({
 }) {
   const { chapter } = useMe();
   const [typed, setTyped] = useState(() => typedFrom(task));
-  const [wrong, setWrong] = useState<{ title?: string | undefined; done?: string | undefined }>({});
+  const [wrong, setWrong] = useState<Partial<Record<Lacking, string>>>({});
   const [tries, setTries] = useState(0);
   const [sending, setSending] = useState<TaskState>();
-  const fields = { title: useRef<HTMLInputElement>(null), done: useRef<HTMLTextAreaElement>(null) };
+  const fields = {
+    title: useRef<HTMLInputElement>(null),
+    why: useRef<HTMLTextAreaElement>(null),
+    done: useRef<HTMLTextAreaElement>(null),
+  };
   const navigate = useNavigate();
   const showToast = useToast();
   const title = useTitleTakesKeyboard();
@@ -89,13 +98,13 @@ export function TaskForm({
         : newTaskSchema.safeParse({ ...all, state });
     setTries(tries + 1);
     if (!read.success) {
-      const named = (field: string) => read.error.issues.some(({ path }) => path[0] === field);
-      const found = {
-        title: named('title') ? words.noTitle : undefined,
-        done: named('done') ? words.noDone : undefined,
-      };
-      setWrong(found);
-      (found.title ? fields.title : fields.done).current?.focus();
+      // Every field that lacks something is told so at once; the keyboard goes to the first.
+      const named = (Object.keys(lacking) as Lacking[]).filter((field) =>
+        read.error.issues.some(({ path }) => path[0] === field),
+      );
+      setWrong(Object.fromEntries(named.map((field) => [field, lacking[field]])));
+      const [first] = named;
+      if (first) fields[first].current?.focus();
       return;
     }
     setWrong({});
@@ -137,6 +146,9 @@ export function TaskForm({
       setWrong((before) => ({ ...before, [name]: undefined }));
     },
   });
+  /** What a field that publishing needs is told, for whoever may publish here: that it is required. */
+  const needed = (field: Lacking) =>
+    mayPublish && neededToPublish.some((one) => one === field) ? { 'aria-required': true } : {};
   // A task on the board is never handed to the form: it is read, not written.
   const kind = task && task.state !== 'open' ? task.state : mayPublish ? 'new' : 'suggest';
   const under = task && task.state !== 'draft' ? standingOf(task, true) : words.whatFor;
@@ -180,13 +192,19 @@ export function TaskForm({
           errorNumber={tries}
           maxLength={taskLimits.title}
           autoComplete="off"
+          aria-required
           steady
           {...control('title')}
         />
         <TextArea
+          ref={fields.why}
           label={words.why}
           hint={words.whyHint}
+          error={wrong.why}
+          errorNumber={tries}
           maxLength={taskLimits.text}
+          steady
+          {...needed('why')}
           {...control('why')}
         />
         <TextArea
@@ -197,6 +215,7 @@ export function TaskForm({
           errorNumber={tries}
           maxLength={taskLimits.text}
           steady
+          {...needed('done')}
           {...control('done')}
         />
         <Choice label={words.team} hint={words.teamHint} options={teams} {...control('teamId')} />

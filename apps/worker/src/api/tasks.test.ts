@@ -150,14 +150,16 @@ it('lets a member neither publish nor write a draft, nor change a task: 403, and
   expect(await rows()).toEqual(before);
 });
 
-it('publishes no task that does not say what done looks like: 400, new or kept as a draft, and nothing is kept', async () => {
+it('publishes no task that does not say why it matters and what done looks like: 400, new or kept as a draft, and nothing is kept', async () => {
   const asta = await signedIn('alpha.lead');
-  const draft = await written(await asta.write({ done: '', state: 'draft' }));
+  const draft = await written(await asta.write({ why: '', done: '', state: 'draft' }));
   const before = await rows();
 
-  for (const done of ['', '   ', '\n\t']) {
-    expect((await asta.write({ done })).status, JSON.stringify(done)).toBe(400);
-    expect((await asta.change(draft.id, { ...clear, done })).status).toBe(400);
+  for (const blank of ['', '   ', '\n\t']) {
+    for (const lacking of [{ done: blank }, { why: blank }, { why: blank, done: blank }]) {
+      expect((await asta.write(lacking)).status, JSON.stringify(lacking)).toBe(400);
+      expect((await asta.change(draft.id, { ...clear, ...lacking })).status).toBe(400);
+    }
   }
   expect(await rows()).toEqual(before);
 

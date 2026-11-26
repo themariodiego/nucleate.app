@@ -230,59 +230,85 @@ test('AC1: I create a task with a title, why it matters, what done looks like, a
 test('AC2: I cannot publish a task that has no description of what done looks like', async ({
   page,
 }) => {
+  // Since answer A32 the same holds of why it matters: a published task says both.
   const gamma = await gammaWith(page);
   const task = 'Thank the speakers of the autumn talks';
-  const refusal = page.getByText('Say what done looks like before you publish.');
+  const [why, done] = [field(page, 'Why it matters'), field(page, 'What done looks like')];
+  const noWhy = page.getByText('Say why it matters before you publish.');
+  const noDone = page.getByText('Say what done looks like before you publish.');
   const titlesKept = async () => (await gamma.kept()).tasks.map((one) => one.title);
+  const stateKept = async () => (await gamma.kept()).tasks.find((one) => one.title === task)?.state;
 
-  await test.step('Greta writes a title and why it matters, and no more', async () => {
+  await test.step('Greta writes a title, and no more. The form says what publishing needs', async () => {
     await openNewTask(page, gamma.slug);
     await field(page, 'Title').fill(task);
-    await field(page, 'Why it matters').fill('Speakers who are thanked come back.');
-    await expect(closeUp(field(page, 'What done looks like'))).toHaveValue('');
+    for (const needed of [why, done]) {
+      await expect(needed).toHaveAttribute('aria-required', 'true');
+      await expect(needed).toHaveAccessibleDescription(/^Needed to publish/);
+    }
+    await expect(closeUp(page.getByText(/^Needed to publish/).first())).toBeVisible();
   });
-  await test.step('Publish task: the form says what is missing', async () => {
+  await test.step('Publish task: it lacks why it matters', async () => {
     await publish(page).click();
-    await expect(closeUp(refusal)).toBeVisible();
-    await expect(field(page, 'What done looks like')).toBeFocused();
+    await expect(closeUp(noWhy)).toBeVisible();
+    // The keyboard is on the first field that lacks something.
+    await expect(why).toBeFocused();
     await expect(page).toHaveURL(`/${gamma.slug}/task/new`);
     expect(await titlesKept()).toEqual(startingTasks);
+  });
+  await test.step('And it lacks what done looks like', async () => {
+    await expect(closeUp(noDone)).toBeVisible();
     await expectNoAccessibilityViolations(page);
   });
-  await test.step('Spaces alone say nothing of done either', async () => {
-    await field(page, 'What done looks like').fill('   ');
-    // What was said of the field leaves when the field is changed.
-    await expect(refusal).toHaveCount(0);
+  await test.step('With why it matters alone, it is still not published', async () => {
+    await why.fill('Speakers who are thanked come back.');
+    // What was said of a field leaves when the field is changed.
+    await expect(noWhy).toHaveCount(0);
     await publish(page).click();
-    await expect(closeUp(refusal)).toBeVisible();
+    await expect(closeUp(noDone)).toBeVisible();
+    await expect(done).toBeFocused();
+    expect(await titlesKept()).toEqual(startingTasks);
+  });
+  await test.step('With what done looks like alone, neither', async () => {
+    await why.fill('   ');
+    await done.fill('Each speaker has a note from us, by name.');
+    await expect(noDone).toHaveCount(0);
+    await publish(page).click();
+    // Spaces alone say nothing.
+    await expect(closeUp(noWhy)).toBeVisible();
     expect(await titlesKept()).toEqual(startingTasks);
   });
   await test.step('Asked without the page, the server refuses the same', async () => {
-    const asked = await page.request.post(`${gamma.at}/tasks`, {
-      headers: ownPage(),
-      data: written({ title: task, state: 'open' }),
-    });
-    expect(asked.status()).toBe(400);
+    for (const lacking of [{ why: 'Speakers come back.' }, { done: 'Each has a note.' }]) {
+      const asked = await page.request.post(`${gamma.at}/tasks`, {
+        headers: ownPage(),
+        data: written({ title: task, ...lacking, state: 'open' }),
+      });
+      expect(asked.status(), JSON.stringify(lacking)).toBe(400);
+    }
     expect(await titlesKept()).toEqual(startingTasks);
     await caption(page, 'Asked without the page: the server answers 400 and keeps nothing');
   });
-  await test.step('She saves it as a draft, which may still lack it', async () => {
-    await field(page, 'What done looks like').fill('');
+  await test.step('She saves it as a draft, which may still lack both', async () => {
+    await why.fill('');
+    await done.fill('');
     await saveDraft(page).click();
     await expect(await seen(rowOf(offBoard(page), task))).toContainText('Draft');
   });
-  await test.step('The draft cannot be published without it either', async () => {
+  await test.step('The draft cannot be published without them either', async () => {
     await rowOf(offBoard(page), task).getByRole('link').click();
     await expect(field(page, 'Title')).toHaveValue(task);
     await publish(page).click();
-    await expect(closeUp(refusal)).toBeVisible();
-    expect((await gamma.kept()).tasks.find((one) => one.title === task)?.state).toBe('draft');
+    await expect(closeUp(noWhy)).toBeVisible();
+    await expect(noDone).toBeVisible();
+    expect(await stateKept()).toBe('draft');
   });
-  await test.step('Once it says what done looks like, it is published', async () => {
-    await field(page, 'What done looks like').fill('Each speaker has a note from us, by name.');
+  await test.step('Once it says why it matters and what done looks like, it is published', async () => {
+    await why.fill('Speakers who are thanked come back.');
+    await done.fill('Each speaker has a note from us, by name.');
     await publish(page).click();
     await expect(await seen(rowOf(openTasks(page), task))).toBeVisible();
-    expect((await gamma.kept()).tasks.find((one) => one.title === task)?.state).toBe('open');
+    expect(await stateKept()).toBe('open');
   });
 });
 
@@ -298,6 +324,7 @@ test('AC3: I save a draft and publish it later; only published tasks are on the 
   await test.step('Greta writes a task and presses Save draft', async () => {
     await openNewTask(page, gamma.slug);
     await field(page, 'Title').fill(task);
+    await field(page, 'Why it matters').fill('A name on a badge starts a conversation.');
     await field(page, 'What done looks like').fill('The badges are in the box for the day.');
     await saveDraft(page).click();
     await expect(page).toHaveURL(`/${gamma.slug}/board`);
@@ -374,6 +401,7 @@ test('AC4: I link a playbook to the task', async ({ page }) => {
   });
   await test.step('She publishes the task', async () => {
     await field(page, 'Title').fill(task);
+    await field(page, 'Why it matters').fill('A first week decides whether somebody stays.');
     await field(page, 'What done looks like').fill('Every new member has had a welcome note.');
     await publish(page).click();
     await expect(await seen(rowOf(openTasks(page), task))).toBeVisible();
@@ -419,6 +447,7 @@ test('AC5: as a member, I suggest a task, and a lead or coordinator decides whet
       closeUp(page.getByText('A lead or coordinator decides whether to publish it.')),
     ).toBeVisible();
     await field(page, 'Title').fill(quiz);
+    await field(page, 'Why it matters').fill('New members meet the others over a game.');
     await field(page, 'What done looks like').fill(
       'Twenty people came, and five of them were new.',
     );
@@ -441,7 +470,7 @@ test('AC5: as a member, I suggest a task, and a lead or coordinator decides whet
     await gamma.task({ title: stickers, state: 'suggested' });
     const asked = await page.request.post(`${gamma.at}/tasks`, {
       headers: ownPage(),
-      data: written({ title: quiz, done: 'Done.', state: 'open' }),
+      data: written({ title: quiz, why: 'Why.', done: 'Done.', state: 'open' }),
     });
     expect(asked.status()).toBe(403);
     await caption(page, 'Asked to publish as a member: the server answers 403');
@@ -520,6 +549,7 @@ test('A task with no title is not saved; what is typed stays when the server doe
 }) => {
   const gamma = await gammaWith(page);
   await openNewTask(page, gamma.slug);
+  await field(page, 'Why it matters').fill('We ask for the same rooms every term.');
   await field(page, 'What done looks like').fill('The folder holds the list.');
 
   await saveDraft(page).click();
@@ -547,7 +577,10 @@ test('A task with no title is not saved; what is typed stays when the server doe
 
 test('A draft that somebody else published meanwhile is not written over', async ({ page }) => {
   const gamma = await gammaWith(page, { carl: 'coordinator' });
-  const draft = await gamma.task({ title: 'Count the chairs', done: 'A number.', state: 'draft' });
+  const draft = await gamma.task({
+    ...{ title: 'Count the chairs', why: 'Nobody stands.', done: 'A number.' },
+    state: 'draft',
+  });
   await page.goto(`/${gamma.slug}/task/${draft.id}`);
   await field(page, 'Title').fill('Count the chairs again');
   // Carl publishes it while Greta's form is open.

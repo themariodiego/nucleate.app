@@ -49,12 +49,16 @@ const content = {
 };
 
 /**
- * The one rule of publishing (story 3.1): a task on the board says what done looks like. A draft
- * and a suggestion may still lack it. A refusal names the field, for the page that asks here too.
+ * The one rule of publishing (story 3.1, answer A32): a task on the board says why it matters and
+ * what done looks like. A draft and a suggestion may still lack either. These are the fields it
+ * asks for, beside the title, which every task has; the page marks them by this list.
  */
-const saysWhatDoneLooksLike = ({ state, done }: { state: TaskState; done: string }) =>
-  state !== 'open' || done !== '';
-const namingDone = { path: ['done'] };
+export const neededToPublish = ['why', 'done'] as const;
+type Said = Record<(typeof neededToPublish)[number], string> & { state: TaskState };
+const says = (field: (typeof neededToPublish)[number]) => (task: Said) =>
+  task.state !== 'open' || task[field] !== '';
+// Each refusal names its field, and both are found at once, for the page that asks here too.
+const [whyNamed, doneNamed] = [{ path: ['why'] }, { path: ['done'] }];
 
 /**
  * What writing a new task sends: what it says, and where it is to stand. A member suggests; a
@@ -62,7 +66,8 @@ const namingDone = { path: ['done'] };
  */
 export const newTaskSchema = z
   .object({ ...content, state: z.enum(['suggested', 'draft', 'open']) })
-  .refine(saysWhatDoneLooksLike, namingDone);
+  .refine(says('why'), whyNamed)
+  .refine(says('done'), doneNamed);
 export type NewTask = z.infer<typeof newTaskSchema>;
 
 /**
@@ -72,7 +77,8 @@ export type NewTask = z.infer<typeof newTaskSchema>;
 export const taskChangeSchema = z.union([
   z
     .object({ ...content, state: z.enum(['draft', 'open']) })
-    .refine(saysWhatDoneLooksLike, namingDone),
+    .refine(says('why'), whyNamed)
+    .refine(says('done'), doneNamed),
   z.strictObject({ state: z.literal('declined') }),
 ]);
 export type TaskChange = z.infer<typeof taskChangeSchema>;

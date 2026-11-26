@@ -89,6 +89,7 @@ export {
 } from './settings';
 export {
   canBecome,
+  neededToPublish,
   newTaskSchema,
   taskChangeSchema,
   taskLimits,

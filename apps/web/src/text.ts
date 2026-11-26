@@ -214,9 +214,10 @@ export const text = {
     title: 'Title',
     titleHint: 'What is to be done, in a few words.',
     why: 'Why it matters',
-    whyHint: 'What it leads to, for the chapter or its members.',
+    // The two fields a task must fill before it is published say so before any mistake (answer A32).
+    whyHint: 'Needed to publish: what it leads to for the chapter.',
     done: 'What done looks like',
-    doneHint: 'What will be there when it is finished.',
+    doneHint: 'Needed to publish: so exact that nobody has to ask.',
     team: 'Team',
     teamHint: 'The team whose work it is.',
     noTeam: 'No team',
@@ -233,6 +234,7 @@ export const text = {
     suggestIt: 'Suggest task',
     decline: 'Don’t publish',
     noTitle: 'Enter a title.',
+    noWhy: 'Say why it matters before you publish.',
     noDone: 'Say what done looks like before you publish.',
     // Toasts: one line, about thirty letters on the narrowest phone.
     published: 'Task published.',
