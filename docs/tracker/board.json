@@ -3697,12 +3697,12 @@
       "story": "3.1",
       "title": "Create a task with a clear finish line",
       "parent": "NA-3",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-3-stories.md#story-31-create-a-task-with-a-clear-finish-line",
       "criteria": 5,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-26T18:39",
-      "updates": 9,
+      "updated": "2026-11-26T18:50",
+      "updates": 16,
       "comments": [
         {
           "at": "2026-11-26T14:59",
@@ -3757,8 +3757,101 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In QA. Review, second pass: approved. Range 6ec8898..5b023e3, read by the same code reviewer (no must-fix) and looked at again by the same design reviewer (both must-fix gone; axe clean at 320, 390 and 1280). The orchestrator's five checks on a01a39c: typecheck pass, lint pass, pnpm test 900 of 900, pnpm e2e 217 of 217 (10.7 min), pnpm check pass (backlog, migrations, isolation 119 of 119, shell 150.1 KB of 180). The builder's departures are accepted: draft → draft stays (the first pass was wrong there), a published suggestion stays under Your suggestions, aria-required only where the form can publish, the declined wording with no reason kept (Q67, settled: none in Epic 3), the one-line growing title. Carried items are in docs/reviews/na-28-review.md, second pass: to 3.2 (shell widths, skeleton rows, order, cue for waiting work, keyboard landing, field gaps), 3.3 (bound Your suggestions, a behavioural canBecome test, the swallowed fetch in task-screen.tsx), 3.4 (typed text lost, no Cancel), the gate (title field in Safari and Firefox, Bar into ui/, Beta's task title in wordsOfBeta, XP on sizes stays, rail's mark in forced colours, error that looks like a hint). To QA: five criteria, e2e/na-28.spec.ts lines for AC1 to AC5; AC2's film must show why it matters refused as well as what done looks like."
+        },
+        {
+          "at": "2026-11-26T18:48",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — A task with all six fields: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "A task with all six fields",
+              "path": "evidence/NA-28/ac1.webm",
+              "bytes": 3339146
+            }
+          ]
+        },
+        {
+          "at": "2026-11-26T18:48",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — No publishing without what done looks like: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "No publishing without what done looks like",
+              "path": "evidence/NA-28/ac2.webm",
+              "bytes": 2373378
+            }
+          ]
+        },
+        {
+          "at": "2026-11-26T18:48",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — A draft, published later; only published on the board: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "A draft, published later; only published on the board",
+              "path": "evidence/NA-28/ac3.webm",
+              "bytes": 1817223
+            }
+          ]
+        },
+        {
+          "at": "2026-11-26T18:48",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — A playbook linked to the task: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "A playbook linked to the task",
+              "path": "evidence/NA-28/ac4.webm",
+              "bytes": 1552315
+            }
+          ]
+        },
+        {
+          "at": "2026-11-26T18:48",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC5 — A member suggests; a lead or coordinator decides: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 5,
+              "result": "pass",
+              "label": "A member suggests; a lead or coordinator decides",
+              "path": "evidence/NA-28/ac5.webm",
+              "bytes": 3889732
+            }
+          ]
+        },
+        {
+          "at": "2026-11-26T18:50",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence, story 3.1 (NA-28): 5 of 5 criteria pass. Recorded once with `pnpm e2e:evidence e2e/na-28.spec.ts` on head `3a9a573` (code head `5b023e3`) on fresh demo data (`pnpm seed`): 15 of 15 tests passed, and results.json has no `no close-up` note. I cut frames of each film into `evidence/NA-28/frames/` (one every two seconds, the last two seconds at four a second, and finer cuts around each proving step) and judged them at 1280 and at 390 wide.\n\n- **AC1, a task with all six fields: pass.** Video `evidence/NA-28/ac1.webm` (from test-results/na-28-AC1-…/video.mp4). The close-ups at 390 show the title, why it matters, what done looks like, Team \"Events\" and the due date being typed. The Board's row reads \"Events · Large · Due Sat 26 Dec\". The task's page reads \"Events  Large · 50 XP · Due Sat 26 Dec\" with why and the green \"What done looks like\" box. Nora, a member, reads the same. Seen on the way: on the form, the chosen size (\"Large · 50 XP\") is only seen on the whole screen and is too small to read at 390. The step \"A team, and a size\" cuts off at the Size label. The size can be read once the task is published, so the criterion is proved.\n- **AC2, no publishing without what done looks like: pass.** Video `evidence/NA-28/ac2.webm`. Both refusals can be read in close-up at 390 for about four seconds or more: \"Say why it matters before you publish.\" and \"Say what done looks like before you publish.\", once with both empty and once with why filled. With done alone, why is refused. Save draft keeps it under \"Drafts and suggestions\" with Open still 3. The draft is refused the same way. With both filled it is published (\"Thank the speakers of the autumn talks\", Open 4). The 400 from the server has no visible words on screen; the step stays on the whole screen.\n- **AC3, a draft published later; only published tasks on the board: pass.** Video `evidence/NA-28/ac3.webm`. \"Drafts and suggestions / Order name badges for the meetup / Draft\". \"Open 3\" can be read for about three seconds. Nora sees Open 3 and no drafts, and \"There is no task here\" at the draft's address. Greta reopens the draft, changes the title and publishes. \"Open 4\" and \"Order 60 name badges for the meetup\" show for her and then for Nora.\n- **AC4, a playbook linked to the task: pass.** Video `evidence/NA-28/ac4.webm`. The Playbook field reads \"Welcome to your chapter workspace\". The task's page reads \"Playbook / Welcome to your chapter workspace\" in close-up for more than two seconds, for the lead and for Nora. A task with no playbook shows no playbook line.\n- **AC5, a member suggests and a lead or coordinator decides: pass.** Video `evidence/NA-28/ac5.webm`. Nora gets \"Suggest a task\" and \"A lead or coordinator decides whether to publish it.\" Her suggestion waits under \"Your suggestions\": \"A lead or coordinator will decide.\" Open still reads 3. Carl, a coordinator, sees \"Suggested by Nora Example\" and publishes; it is on the Board. Greta presses \"Don't publish\": \"Not published · Suggested by Nora Example\". Nora reads \"Published. It is on the board.\" and \"Not published. Ask a lead or coordinator why.\" The 403 step has no visible words.\n\nGallery: https://nucleate-app-evidence.pages.dev/na-28/ (5 of 5 on video; the page answers 200 and lists ac1.mp4 to ac5.mp4).\n\nSeen on the way, not changed:\n- A dev server (vite and workerd) from an earlier stage was still running on port 5173, although the brief said the app was stopped. I stopped it and started a fresh `pnpm dev` on this head before seeding and recording.\n- `board.mjs evidence` always names its copy `ac<n>.webm`. Given the MP4 that the skill names as the evidence, the file under `evidence/NA-28/` is an MP4 with a .webm name. NA-27's copies are the same, and `evidence/` is ignored by git, so nothing published is affected.\n\nTo record again: `pnpm dev`, `pnpm seed`, then `pnpm e2e:evidence e2e/na-28.spec.ts`."
+        },
+        {
+          "at": "2026-11-26T18:50",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. QA evidence: 5 of 5 criteria pass on 3a9a573 (code 5b023e3). Videos: https://nucleate-app-evidence.pages.dev/na-28/"
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-28/"
     },
     {
       "key": "NA-29",
