@@ -155,6 +155,10 @@ test('AC1: I create a task with a title, why it matters, what done looks like, a
     await expect(page).toHaveURL(`/${gamma.slug}/task/new`);
     await expect(title(page, 'New task')).toBeVisible();
     await expect(field(page, 'Title')).toBeEditable();
+    // A hint says what its label does not: a menu whose label says it all has none.
+    for (const menu of ['Team', 'Playbook']) {
+      await expect(field(page, menu)).toHaveAccessibleDescription('');
+    }
     // A task is a part of Board: the rail still says where she is.
     await expect(
       page.getByRole('navigation', { name: 'Places' }).getByRole('link', { name: 'Board' }),
@@ -454,8 +458,8 @@ test('AC5: as a member, I suggest a task, and a lead or coordinator decides whet
     await expect(publish(page)).toHaveCount(0);
     await expectNoAccessibilityViolations(page);
   });
-  await test.step('Suggest task: it waits under Your suggestions', async () => {
-    await page.getByRole('button', { name: 'Suggest task' }).click();
+  await test.step('Suggest a task: it waits under Your suggestions', async () => {
+    await page.getByRole('button', { name: 'Suggest a task', exact: true }).click();
     await expect(page.getByText('Suggestion sent.')).toBeVisible();
     await expect(await seen(rowOf(hers(), quiz))).toContainText(
       'A lead or coordinator will decide.',

@@ -169,7 +169,7 @@ export function TaskForm({
           {...needed('done')}
           {...control('done')}
         />
-        <Choice label={words.team} hint={words.teamHint} options={teams} {...control('teamId')} />
+        <Choice label={words.team} options={teams} {...control('teamId')} />
         <Choice label={words.size} hint={words.sizeHint} options={sizes} {...control('size')} />
         <Field
           type="date"
@@ -177,12 +177,7 @@ export function TaskForm({
           hint={words.dueHint(timeZoneLabel(timeZoneOrDevice(board.timeZone)))}
           {...control('due')}
         />
-        <Choice
-          label={words.playbook}
-          hint={words.playbookHint}
-          options={playbooks}
-          {...control('playbookId')}
-        />
+        <Choice label={words.playbook} options={playbooks} {...control('playbookId')} />
         <div className="grid grid-cols-1 gap-8 pt-8">
           <TaskButtons
             task={task}

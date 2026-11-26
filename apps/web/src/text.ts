@@ -222,8 +222,8 @@ export const text = {
     whyHint: 'Needed to publish: what it leads to for the chapter.',
     done: 'What done looks like',
     doneHint: 'Needed to publish: so exact that nobody has to ask.',
+    // A menu whose label says all there is to say has no hint: Team, Playbook.
     team: 'Team',
-    teamHint: 'The team whose work it is.',
     noTeam: 'No team',
     size: 'Size',
     sizeHint: 'How much work it is, with the XP it earns once done.',
@@ -231,11 +231,11 @@ export const text = {
     // The last day to finish it is a day of the chapter's calendar, wherever its reader is.
     dueHint: (zone: string) => `By the chapter’s clock: ${zone}.`,
     playbook: 'Playbook',
-    playbookHint: 'A playbook that says how it is done.',
     noPlaybook: 'No playbook',
     publish: 'Publish task',
     saveDraft: 'Save draft',
-    suggestIt: 'Suggest task',
+    // One wording for suggesting: the Board's button, the page's title and the form's button.
+    suggestIt: 'Suggest a task',
     decline: 'Don’t publish',
     noTitle: 'Enter a title.',
     noWhy: 'Say why it matters before you publish.',
