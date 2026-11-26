@@ -20,6 +20,7 @@ it('decides every action for every role, as the table says', () => {
     'manage-teams': [true, false, false],
     'answer-join-requests': [true, false, false],
     'change-settings': [true, false, false],
+    'publish-tasks': [true, true, false],
   });
 });
 
@@ -46,4 +47,5 @@ it('names who may do each action by role, as `can` decides it for a team nobody 
     expect(whoMay(action)).toEqual(roles.filter(may));
   }
   expect(whoMay('invite')).toEqual(['lead']);
+  expect(whoMay('publish-tasks')).toEqual(['lead', 'coordinator']);
 });

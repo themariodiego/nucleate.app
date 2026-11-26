@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest';
 import {
+  dateIn,
   dayOf,
+  dayOfDate,
   deviceTimeZone,
   isTimeZone,
   timeOfDay,
@@ -42,4 +44,25 @@ it('tells a reader’s dates in their own time zone, and in their device’s whe
   expect(() => dayOf(new Date(), unknown)).toThrow(RangeError);
   expect(timeZoneOrDevice(unknown)).toBe(deviceTimeZone());
   expect(dayOf(new Date('2026-11-19T12:00:00Z'), timeZoneOrDevice(unknown))).toMatch(/Nov/);
+});
+
+it('says which day of a zone’s calendar a moment falls on, as a date is kept', () => {
+  const lateOnThe19th = new Date('2026-11-19T22:30:00Z');
+
+  expect(dateIn(lateOnThe19th, 'Europe/Copenhagen')).toBe('2026-11-19');
+  expect(dateIn(lateOnThe19th, 'Asia/Tokyo')).toBe('2026-11-20');
+  expect(dateIn(new Date('2027-01-01T03:00:00Z'), 'America/New_York')).toBe('2026-12-31');
+});
+
+it('tells a kept date as the day it is, the same for every reader, with its year when the zone’s year is another', () => {
+  const now = new Date('2026-11-24T12:00:00Z');
+
+  for (const zone of ['Europe/Copenhagen', 'Asia/Tokyo', 'America/Los_Angeles']) {
+    expect(dayOfDate('2026-12-01', zone, now), zone).toBe('Tue 1 Dec');
+  }
+  expect(dayOfDate('2027-03-12', 'Europe/Copenhagen', now)).toBe('Fri 12 Mar 2027');
+  // In the first hours of the new year in Tokyo it is still the old one in Los Angeles.
+  const newYear = new Date('2026-12-31T16:00:00Z');
+  expect(dayOfDate('2027-01-05', 'Asia/Tokyo', newYear)).toBe('Tue 5 Jan');
+  expect(dayOfDate('2027-01-05', 'America/Los_Angeles', newYear)).toBe('Tue 5 Jan 2027');
 });

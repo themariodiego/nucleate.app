@@ -75,3 +75,28 @@ export function dayOf(moment: Date, timeZone = deviceTimeZone(), now = new Date(
   const year = said({ year: 'numeric' }, moment);
   return year === said({ year: 'numeric' }, now) ? day : `${day} ${year}`;
 }
+
+/**
+ * The calendar day a moment falls on in a time zone, as a date is kept: "2026-11-19". What a due
+ * date is: a day of its chapter's calendar, the same day for every reader, wherever they are.
+ */
+export function dateIn(moment: Date, timeZone: string): string {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(moment);
+  const part = (type: string) => parts.find((one) => one.type === type)?.value ?? '';
+  return `${part('year')}-${part('month')}-${part('day')}`;
+}
+
+/**
+ * A kept date as a person reads it: "Thu 19 Nov", with its year when that is not the year it is
+ * where the date's calendar is kept, in `timeZone`. A date is no moment, so it is told as it is
+ * kept, and only "this year" is asked of the zone.
+ */
+export function dayOfDate(date: string, timeZone: string, now = new Date()): string {
+  const noonOn = (day: string) => new Date(`${day}T12:00:00Z`);
+  return dayOf(noonOn(date), 'UTC', noonOn(dateIn(now, timeZone)));
+}

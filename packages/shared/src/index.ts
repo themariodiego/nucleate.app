@@ -88,7 +88,27 @@ export {
   type SettingsRefused,
 } from './settings';
 export {
+  canBecome,
+  newTaskSchema,
+  taskChangeSchema,
+  taskLimits,
+  taskRefusedSchema,
+  taskSchema,
+  taskSizes,
+  taskStates,
+  tasksSchema,
+  type NewTask,
+  type Task,
+  type TaskChange,
+  type TaskRefused,
+  type TaskSize,
+  type TaskState,
+  type Tasks,
+} from './tasks';
+export {
+  dateIn,
   dayOf,
+  dayOfDate,
   deviceTimeZone,
   isTimeZone,
   timeOfDay,

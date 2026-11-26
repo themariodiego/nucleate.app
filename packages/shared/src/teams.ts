@@ -6,7 +6,9 @@ export const teamLimits = { name: 40, purpose: 140 } as const;
 
 /** Words as a team keeps them: one line, the outer spaces gone and every run of spaces one space. */
 const plain = (words: string) => words.trim().replace(/\s+/g, ' ');
-const oneLine = (most: number) => z.string().transform(plain).pipe(z.string().min(1).max(most));
+/** One line of at least a letter and at most `most`, read as `plain` words: a name, a title. */
+export const oneLine = (most: number) =>
+  z.string().transform(plain).pipe(z.string().min(1).max(most));
 
 /** What starting a team sends: its name and one line on what it is for. Spaces alone are neither. */
 export const newTeamSchema = z.object({
