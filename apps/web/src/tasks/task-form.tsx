@@ -1,8 +1,6 @@
 import {
   isOffBoard,
   neededToPublish,
-  newTaskSchema,
-  taskChangeSchema,
   taskLimits,
   taskSizes,
   timeZoneLabel,
@@ -10,55 +8,27 @@ import {
   type Task,
   type Tasks,
   type TaskSize,
-  type TaskState,
 } from '@nucleate/shared';
-import { useNavigate } from '@tanstack/react-router';
 import { useRef, useState, type SubmitEvent } from 'react';
-import { api, refusalOf, wasAnswered } from '../api';
-import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
+import { useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
-import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { Choice } from '../ui/choice';
 import { Field, TextArea } from '../ui/field';
-import { giveKeyboardTo, oncePerGesture } from '../ui/keyboard';
-import { useToast } from '../ui/toast';
+import { lacking, typedFrom, useSendTask, type Lacking } from './send-task';
+import { TaskButtons } from './task-buttons';
 import { standingOf } from './task-parts';
 
 const words = text.tasks;
 
-/** What the form holds, as its controls hold it: no team, no day and no playbook are empty words. */
-const typedFrom = (task?: Task) => ({
-  title: task?.title ?? '',
-  why: task?.why ?? '',
-  done: task?.done ?? '',
-  teamId: task?.teamId ?? '',
-  size: task?.size ?? ('medium' satisfies TaskSize),
-  due: task?.due ?? '',
-  playbookId: task?.playbookId ?? '',
-});
-
-/** The fields the shared schema can refuse, in the form's order, each with what is said under it. */
-const lacking = { title: words.noTitle, why: words.noWhy, done: words.noDone };
-type Lacking = keyof typeof lacking;
-
-/** What is said when a task was written, by where it then stands. */
-const said: Record<TaskState, string> = {
-  open: words.published,
-  draft: words.draftSaved,
-  suggested: words.suggested,
-  declined: words.declined,
-};
-
 /**
  * The form a task is written in: what is to be done, why it matters and what done looks like, its
  * team, its size, the last day to finish it and a playbook. A member who may publish keeps it as a
- * draft or publishes it, and decides on a member's suggestion; anybody else suggests. Nothing is
- * shown as written before the server has answered, because it can refuse: what the shared schema
- * refuses is said under its field first, every such field at once, and nothing is sent. Written, the Board follows, which
- * lists it where it now stands. What was typed stays through every refusal but one: a task that
- * somebody else published or decided on meanwhile is shown as it is now (`onMoved`). A team or a
- * playbook that is gone meanwhile takes only that choice with it.
+ * draft or publishes it, and decides on a member's suggestion; anybody else suggests
+ * (`TaskButtons`). What the shared schema refuses is said under its field, every such field at
+ * once, and nothing is sent (`useSendTask`). What was typed stays through every refusal but one:
+ * a task that somebody else published or decided on meanwhile is shown as it is now (`onMoved`).
+ * A team or a playbook that is gone meanwhile takes only that choice with it.
  */
 export function TaskForm({
   task,
@@ -79,81 +49,31 @@ export function TaskForm({
   /** The server says the member may not publish, whatever the page knew of their role. */
   onNotAllowed: () => void;
 }) {
-  const { chapter } = useMe();
   const [typed, setTyped] = useState(() => typedFrom(task));
   const [wrong, setWrong] = useState<Partial<Record<Lacking, string>>>({});
   const [tries, setTries] = useState(0);
-  const [sending, setSending] = useState<TaskState>();
   const fields = {
     title: useRef<HTMLInputElement>(null),
     why: useRef<HTMLTextAreaElement>(null),
     done: useRef<HTMLTextAreaElement>(null),
   };
-  const navigate = useNavigate();
-  const showToast = useToast();
   const title = useTitleTakesKeyboard();
-
-  const send = (state: TaskState) => {
-    if (sending) return;
-    const none = (id: string) => id || null;
-    const { teamId, due, playbookId } = typed;
-    const all = { ...typed, teamId: none(teamId), due: none(due), playbookId: none(playbookId) };
-    const read =
-      state === 'declined'
-        ? taskChangeSchema.safeParse({ state })
-        : newTaskSchema.safeParse({ ...all, state });
-    setTries(tries + 1);
-    if (!read.success) {
-      // Every field that lacks something is told so at once; the keyboard goes to the first.
-      const named = (Object.keys(lacking) as Lacking[]).filter((field) =>
-        read.error.issues.some(({ path }) => path[0] === field),
-      );
+  const { sending, send } = useSendTask(task, {
+    // Every field that lacks something is told so at once; the keyboard goes to the first.
+    lacking: (named) => {
+      setTries(tries + 1);
       setWrong(Object.fromEntries(named.map((field) => [field, lacking[field]])));
       const [first] = named;
       if (first) fields[first].current?.focus();
-      return;
-    }
-    setWrong({});
-    setSending(state);
-    api
-      .writeTask(chapter.slug, read.data, task?.id)
-      .then(
-        async (answer) => {
-          if ('refused' in answer && answer.refused === 'moved') {
-            showToast({ message: words.changed });
-            onMoved();
-            return;
-          }
-          if ('refused' in answer) {
-            // Its team or its playbook is gone: that choice is taken out and the choices are
-            // asked for anew. Everything else stays as it was typed.
-            const [gone, says] =
-              answer.refused === 'noTeam'
-                ? (['teamId', words.teamGone] as const)
-                : (['playbookId', words.playbookGone] as const);
-            setTyped((before) => ({ ...before, [gone]: '' }));
-            showToast({ message: says });
-            onChoiceGone();
-            return;
-          }
-          showToast({ message: said[state] });
-          await navigate({
-            to: '/$chapter/$place',
-            params: { chapter: chapter.slug, place: 'board' },
-          });
-          // The button that was pressed is gone with the form: the keyboard is on the Board.
-          giveKeyboardTo(null);
-        },
-        (error: unknown) => {
-          if (refusalOf(error) === 'not-allowed') onNotAllowed();
-          // With no answer at all, the server may have written it.
-          else showToast({ message: wasAnswered(error) ? words.notSaved : words.noAnswer });
-        },
-      )
-      .finally(() => {
-        setSending(undefined);
-      });
-  };
+    },
+    // That choice is taken out and the choices are asked for anew; the rest stays as typed.
+    choiceGone: (choice) => {
+      setTyped((before) => ({ ...before, [choice]: '' }));
+      onChoiceGone();
+    },
+    moved: onMoved,
+    notAllowed: onNotAllowed,
+  });
   const control = <Name extends keyof typeof typed>(name: Name) => ({
     name,
     value: typed[name],
@@ -198,7 +118,7 @@ export function TaskForm({
         noValidate
         onSubmit={(event: SubmitEvent<HTMLFormElement>) => {
           event.preventDefault();
-          send(mayPublish ? 'open' : 'suggested');
+          send(mayPublish ? 'open' : 'suggested', typed);
         }}
         className="grid grid-cols-1 gap-16"
       >
@@ -250,42 +170,15 @@ export function TaskForm({
           options={playbooks}
           {...control('playbookId')}
         />
-        {/* One press for each gesture: a second click would send the task a second time. */}
         <div className="grid grid-cols-1 gap-8 pt-8">
-          {mayPublish ? (
-            <>
-              <Button type="submit" loading={sending === 'open'} {...oncePerGesture()}>
-                {words.publish}
-              </Button>
-              {task?.state === 'suggested' ? (
-                <Button
-                  variant="secondary"
-                  loading={sending === 'declined'}
-                  {...oncePerGesture(() => {
-                    send('declined');
-                  })}
-                >
-                  {words.decline}
-                </Button>
-              ) : (
-                (!task || task.state === 'draft') && (
-                  <Button
-                    variant="secondary"
-                    loading={sending === 'draft'}
-                    {...oncePerGesture(() => {
-                      send('draft');
-                    })}
-                  >
-                    {words.saveDraft}
-                  </Button>
-                )
-              )}
-            </>
-          ) : (
-            <Button type="submit" loading={sending === 'suggested'} {...oncePerGesture()}>
-              {words.suggestIt}
-            </Button>
-          )}
+          <TaskButtons
+            task={task}
+            mayPublish={mayPublish}
+            sending={sending}
+            send={(state) => {
+              send(state, typed);
+            }}
+          />
         </div>
       </form>
     </Card>
