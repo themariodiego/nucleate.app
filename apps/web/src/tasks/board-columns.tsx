@@ -6,6 +6,7 @@ import { useMe } from '../shell/chapter';
 import { text } from '../text';
 import { EmptyState } from '../ui/empty-state';
 import { waitingBlock as block, waitingLine as line } from '../ui/skeleton';
+import { Tag } from '../ui/tag';
 import { titleLink } from '../ui/title-link';
 import { TaskFacts } from './task-parts';
 
@@ -52,57 +53,44 @@ export function TaskList({
   );
 }
 
-/** A column's name with how many tasks it holds: "Open 4". */
-export const columnTitle = (state: BoardState, count: number) => `${words.columns[state]} ${count}`;
+/** A column's name with its count: "Open 4", or "Open 1 of 4" while a filter is on. */
+export const columnTitle = (state: BoardState, count: number | string) =>
+  `${words.columns[state]} ${count}`;
+
+interface ColumnOf {
+  state: BoardState;
+  tasks: Task[];
+  board: Tasks;
+  /** The count as words while a filter is on ("1 of 4"); none while it is off, and the count is the tasks'. */
+  count: string | undefined;
+}
 
 /**
  * What one column holds: its tasks as rows, or one line on what will be here, or, under a filter
  * that leaves it empty, that nothing matches.
  */
-function ColumnBody({
-  state,
-  tasks,
-  board,
-  filtered,
-}: {
-  state: BoardState;
-  tasks: Task[];
-  board: Tasks;
-  filtered: boolean;
-}) {
+function ColumnBody({ state, tasks, board, count }: ColumnOf) {
   if (tasks.length > 0)
     return <TaskList name={words.columnLists[state]} tasks={tasks} board={board} />;
-  return <EmptyState>{filtered ? words.noneMatch : words.columnEmpty[state]}</EmptyState>;
+  return <EmptyState>{count ? words.noneMatch : words.columnEmpty[state]}</EmptyState>;
 }
 
 /** One column of the board on a computer: its name and count as a heading, over what it holds. */
-export function Column({
-  state,
-  tasks,
-  board,
-  filtered,
-}: {
-  state: BoardState;
-  tasks: Task[];
-  board: Tasks;
-  filtered: boolean;
-}) {
+export function Column(column: ColumnOf) {
   const id = useId();
+  const { state, tasks, count } = column;
   return (
     <section aria-labelledby={id} className="grid min-w-0 grid-cols-1 content-start gap-16">
       <h2 id={id} className="text-title-sm">
-        {words.columns[state]} <span className="text-ink-soft">{tasks.length}</span>
+        {words.columns[state]} <span className="text-ink-soft">{count ?? tasks.length}</span>
       </h2>
-      <ColumnBody state={state} tasks={tasks} board={board} filtered={filtered} />
+      <ColumnBody {...column} />
     </section>
   );
 }
 
 /** The one column shown on a phone, named by the tab that chose it. */
-export function ShownColumn({
-  tab,
-  ...column
-}: Parameters<typeof ColumnBody>[0] & { tab: string }) {
+export function ShownColumn({ tab, ...column }: ColumnOf & { tab: string }) {
   return (
     <section role="tabpanel" aria-labelledby={tab} className="grid grid-cols-1 gap-16">
       <ColumnBody {...column} />
@@ -110,13 +98,22 @@ export function ShownColumn({
   );
 }
 
-/** Three rows in grey: the fewest a board holds, as a chapter starts with three tasks. */
+/**
+ * Three rows in grey, the fewest a board holds, as a chapter starts with three tasks, each shaped
+ * like the card that replaces it: a title that takes two lines in a column of a computer's board
+ * and one on a phone, as the chapter's own do, with a tag and a size under it.
+ */
 const rowsWaiting = (
-  <div className="grid grid-cols-1 gap-32">
+  <div className="grid grid-cols-1 divide-y divide-line">
     {[0, 1, 2].map((at) => (
-      <div key={at} className="grid grid-cols-1 gap-8">
-        {line(words.columnLists.open, 'text-title-sm')}
-        {line(words.waiting)}
+      <div key={at} className="grid grid-cols-1 gap-4 py-16 first:pt-0 last:pb-0">
+        <p className="inline-flex min-h-control-dense w-fit max-w-full items-center py-8 text-title-sm">
+          <Bar>{words.noneMatch}</Bar>
+        </p>
+        <div className="flex flex-wrap items-center gap-x-8 gap-y-4 text-body-sm">
+          <Tag>{'\u00a0'.repeat(8)}</Tag>
+          {line(words.sizes.medium)}
+        </div>
       </div>
     ))}
   </div>
@@ -153,9 +150,9 @@ export function BoardWaiting({ wide }: { wide: boolean }) {
         </div>
       ) : (
         <>
-          <div className="flex flex-wrap gap-8">
+          <div className="grid grid-cols-2 gap-8 border-t border-line pt-24 sm:flex sm:flex-wrap">
             {boardStates.map((state) => (
-              <div key={state} className={`${control} w-96 bg-line`} />
+              <div key={state} className={`${control} bg-line sm:w-96`} />
             ))}
           </div>
           {rowsWaiting}

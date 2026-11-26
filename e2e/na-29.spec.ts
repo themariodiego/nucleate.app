@@ -23,13 +23,14 @@ const columns = {
 type Column = keyof typeof columns;
 /** A column's heading on a computer, which carries its count: "Open 4". */
 const heading = (page: Page, column: Column) =>
-  page.getByRole('heading', { level: 2, name: new RegExp(`^${column} \\d+$`) });
+  page.getByRole('heading', { level: 2, name: new RegExp(`^${column} \\d+( of \\d+)?$`) });
 /** A column on a computer: the region its heading names. */
 const column = (page: Page, name: Column) =>
-  page.getByRole('region', { name: new RegExp(`^${name} \\d+$`) });
+  page.getByRole('region', { name: new RegExp(`^${name} \\d+( of \\d+)?$`) });
 /** A column's name on a phone, in the row of them: "Open 4". */
 const tab = (page: Page, name: Column) =>
-  page.getByRole('tab', { name: new RegExp(`^${name} \\d+$`) });
+  page.getByRole('tab', { name: new RegExp(`^${name} \\d+( of \\d+)?$`) });
+const clearFilters = (page: Page) => page.getByRole('button', { name: 'Clear filters' });
 const list = (page: Page, name: Column) => page.getByRole('list', { name: columns[name] });
 const rowOf = (page: Page, name: Column, task: string) =>
   list(page, name)
@@ -102,9 +103,9 @@ test('AC1: I see the columns Open, In progress, In review and Done with their ta
     await expect(row).toContainText(dueWords);
   });
   for (const [name, says] of [
-    ['In progress', 'Nothing in progress'],
-    ['In review', 'Nothing in review'],
-    ['Done', 'Nothing done yet'],
+    ['In progress', 'Nothing in progress. A task somebody claims moves here.'],
+    ['In review', 'Nothing in review. Work sent for review waits here.'],
+    ['Done', 'Nothing done yet. Approved work is listed here.'],
   ] as const) {
     await test.step(`${name} counts nothing yet, and says what will be here`, async () => {
       await expect(closeUp(heading(page, name))).toHaveText(`${name} 0`);
@@ -151,19 +152,23 @@ test('AC2: I filter by team, by size and by mine, and my filter is still there w
     await expect(filter.team(page)).toBeVisible();
     await expect(filter.size(page)).toBeVisible();
     await expect(filter.mine(page)).toHaveAttribute('aria-pressed', 'false');
+    // Nothing is filtered: nothing to clear, and the count stands alone.
+    await expect(clearFilters(page)).toHaveCount(0);
     await expectNoAccessibilityViolations(page);
   });
-  await test.step('By team: Events leaves the one task of that team', async () => {
+  await test.step('By team: Events leaves the one task of that team, of six', async () => {
     await filter.team(page).selectOption({ label: 'Events' });
-    await expect(closeUp(heading(page, 'Open'))).toHaveText('Open 1');
+    await expect(closeUp(heading(page, 'Open'))).toHaveText('Open 1 of 6');
     await expectTitles(page, 'Open', [room]);
+    // While a filter is on, a way to take it off stands beside the filters.
+    await expect(clearFilters(page)).toBeVisible();
   });
   await test.step('By size: Small, with every team, leaves the two small tasks', async () => {
     await filter.team(page).selectOption({ label: 'All teams' });
     await filter.size(page).selectOption({ label: 'Small' });
     await expect(closeUp(list(page, 'Open'))).toContainText(posters);
     await expectTitles(page, 'Open', [welcomePost, posters]);
-    await expect(heading(page, 'Open')).toHaveText('Open 2');
+    await expect(heading(page, 'Open')).toHaveText('Open 2 of 6');
     await expectNoAccessibilityViolations(page);
   });
   await test.step('Nora, a member, presses Mine: the task she suggested, and no other', async () => {
@@ -179,14 +184,14 @@ test('AC2: I filter by team, by size and by mine, and my filter is still there w
     await page.reload();
     await expect(page.getByRole('main').locator('[aria-busy="true"]')).toHaveCount(0);
     await expect(closeUp(filter.mine(page))).toHaveAttribute('aria-pressed', 'true');
-    await expect(heading(page, 'Open')).toHaveText('Open 1');
+    await expect(heading(page, 'Open')).toHaveText('Open 1 of 6');
   });
   await test.step('Also by way of Home and back', async () => {
     const places = page.getByRole('navigation', { name: 'Places' });
     await places.getByRole('link', { name: 'Home' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
     await places.getByRole('link', { name: 'Board' }).click();
-    await expect(closeUp(heading(page, 'Open'))).toHaveText('Open 1');
+    await expect(closeUp(heading(page, 'Open'))).toHaveText('Open 1 of 6');
     await expect(filter.mine(page)).toHaveAttribute('aria-pressed', 'true');
   });
   await test.step('Greta’s filter is her own: Small is still chosen for her, and Mine is off', async () => {
@@ -194,11 +199,15 @@ test('AC2: I filter by team, by size and by mine, and my filter is still there w
     await openBoard(page, gamma.slug);
     await expect(closeUp(filter.size(page)).locator('option:checked')).toHaveText('Small');
     await expect(filter.mine(page)).toHaveAttribute('aria-pressed', 'false');
-    await expect(heading(page, 'Open')).toHaveText('Open 2');
+    await expect(heading(page, 'Open')).toHaveText('Open 2 of 6');
   });
-  await test.step('Any size again: all six', async () => {
-    await filter.size(page).selectOption({ label: 'Any size' });
+  await test.step('Clear filters: all six again, and the kept filter is gone', async () => {
+    await clearFilters(page).click();
     await expect(closeUp(heading(page, 'Open'))).toHaveText('Open 6');
+    await expect(clearFilters(page)).toHaveCount(0);
+    await expect(filter.size(page).locator('option:checked')).toHaveText('Any size');
+    await page.reload();
+    await expect(heading(page, 'Open')).toHaveText('Open 6');
   });
 });
 
@@ -377,6 +386,36 @@ test('A lead is told near the top what waits on them, and the keyboard follows a
   await expect(page.getByRole('link', { name: /wait below/ })).toHaveCount(0);
 });
 
+test('On a phone the four column names stand as one control, two by two, set apart from the filters', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page);
+  for (const size of [onPhone, narrowest]) {
+    await page.setViewportSize(size);
+    await openBoard(page, gamma.slug);
+    const tabs = page.getByRole('tablist', { name: 'Columns' });
+    const boxes = await tabs.getByRole('tab').evaluateAll((all) =>
+      all.map((one) => {
+        const { x, y, width } = one.getBoundingClientRect();
+        return { x, y, width };
+      }),
+    );
+    const [first, second, third, fourth] = boxes;
+    // Two rows of two, lined up: each tab as wide as the others in its column, and under the one above.
+    expect(boxes).toHaveLength(4);
+    expect([first?.x, first?.width]).toEqual([third?.x, third?.width]);
+    expect([second?.x, second?.width]).toEqual([fourth?.x, fourth?.width]);
+    expect(first?.y).toBe(second?.y);
+    expect(third?.y).toBe(fourth?.y);
+    expect(third?.y).toBeGreaterThan(first?.y ?? 0);
+    // A line parts the row of columns from the filters above it.
+    const parted = await tabs.evaluate((row) => getComputedStyle(row.parentElement as Element));
+    expect(parted.borderTopWidth).toBe('1px');
+    expect(await misfits(page)).toEqual([]);
+    await expectNoAccessibilityViolations(page);
+  }
+});
+
 test('A filter that leaves a column empty says so, and the chosen column and Mine keep a mark where a contrast theme takes their fill', async ({
   page,
 }) => {
@@ -385,7 +424,7 @@ test('A filter that leaves a column empty says so, and the chosen column and Min
   await openBoard(page, gamma.slug);
   await filter.mine(page).click();
   await expect(page.getByRole('tabpanel')).toContainText('No tasks here match your filter.');
-  await expect(tab(page, 'Open')).toHaveText('Open 0');
+  await expect(tab(page, 'Open')).toHaveText('Open 0 of 3');
 
   const marks = (thing: Locator) =>
     thing.evaluate((drawn) => getComputedStyle(drawn).textDecorationLine);
@@ -402,11 +441,19 @@ test('A filter that leaves a column empty says so, and the chosen column and Min
   await expectNoAccessibilityViolations(page);
 });
 
-test('The board waits in its own shape, and says when the tasks could not be loaded', async ({
+test('The board waits in its own shape, so that nothing moves when the tasks arrive, and says when they could not be loaded', async ({
   page,
 }) => {
   const gamma = await gammaWith(page);
+  // A draft waits on Greta: the cue under the title keeps its room from the first moment.
+  await gamma.task({
+    title: 'Order badges',
+    why: 'It matters.',
+    done: 'It is done.',
+    state: 'draft',
+  });
   const main = page.getByRole('main');
+  const button = page.getByRole('button', { name: 'New task' });
   for (const size of [desktop, onPhone]) {
     await page.setViewportSize(size);
     const held: (() => Promise<void>)[] = [];
@@ -416,10 +463,25 @@ test('The board waits in its own shape, and says when the tasks could not be loa
     await expect(waiting).toBeVisible();
     await expect.poll(() => held.length).toBeGreaterThan(0);
     await expect(main.getByRole('list')).toHaveCount(0);
+    const before = { button: await button.boundingBox(), board: await waiting.boundingBox() };
     await expectNoAccessibilityViolations(page);
     for (const release of held.splice(0)) await release();
     await page.unroute(`**${gamma.at}/tasks`);
     await expect(waiting).toHaveCount(0);
+    await expect(page.getByRole('link', { name: /waits? below/ })).toBeVisible();
+    const board = page.getByRole('group', { name: 'Filters' }).locator('xpath=..');
+    const after = { button: await button.boundingBox(), board: await board.boundingBox() };
+    // The button stands where it stood: the cue's room was kept. The board's card is the room
+    // its skeleton took, to within one line of a title: its rows are shaped like the cards that
+    // replace them, and one of the chapter's titles may take a line more or less than the sample.
+    expect(after.button, `${size.width}`).toEqual(before.button);
+    expect(
+      Math.abs((after.board?.height ?? 0) - (before.board?.height ?? 0)),
+      `${size.width}`,
+    ).toBeLessThanOrEqual(16);
+    // From 1024 wide the one button is as wide as a form, not as the whole board.
+    if (size.width >= 1024) expect(after.button?.width).toBeLessThanOrEqual(440);
+    else expect(after.button?.width).toBeGreaterThan(300);
   }
   await page.route(`**${gamma.at}/tasks`, (route) => route.abort());
   await page.goto(`/${gamma.slug}/board`);

@@ -149,3 +149,10 @@ it('reads a kept filter back by its schema, and refuses one that is not a filter
     expect(boardFilterSchema.safeParse(kept).success, JSON.stringify(kept)).toBe(false);
   }
 });
+
+it('lets no write put a task into a column of the board but Open: in progress, in review and done are reached by no write yet', () => {
+  for (const state of ['in progress', 'in review', 'done']) {
+    expect(newTaskSchema.safeParse({ ...clear, state }).success, state).toBe(false);
+    expect(taskChangeSchema.safeParse({ ...clear, state }).success, state).toBe(false);
+  }
+});

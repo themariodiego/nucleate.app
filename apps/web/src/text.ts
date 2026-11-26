@@ -194,8 +194,8 @@ export const text = {
     columnEmpty: {
       open: 'No open tasks. A task is listed here once a lead or coordinator publishes it.',
       'in progress': 'Nothing in progress. A task somebody claims moves here.',
-      'in review': 'Nothing in review. Work that is handed in waits here.',
-      done: 'Nothing done yet. Approved work lands here.',
+      'in review': 'Nothing in review. Work sent for review waits here.',
+      done: 'Nothing done yet. Approved work is listed here.',
     },
     // On a phone, the row of column names, one column shown at a time.
     columnsOf: 'Columns',
@@ -205,6 +205,9 @@ export const text = {
     anySize: 'Any size',
     mine: 'Mine',
     noneMatch: 'No tasks here match your filter.',
+    clearFilters: 'Clear filters',
+    // A column's count while a filter is on: what is shown, of what the column holds.
+    ofAll: (shown: number, all: number) => `${shown} of ${all}`,
     // Near the top, for those who may publish: what waits on them under the board, and the way there.
     waitsBelow: (count: number) =>
       count === 1

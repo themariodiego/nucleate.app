@@ -1,4 +1,3 @@
-import { useRef } from 'react';
 import { chipLook } from './chip';
 
 /**
@@ -6,7 +5,8 @@ import { chipLook } from './chip';
  * of a screen is shown, as the board's columns are on a phone. It is a row of tabs: the chosen one
  * looks like a selected chip and is said so (`aria-selected`), the arrow keys move along the row
  * and choose as they go, Home and End go to the ends, and Tab leaves the row from the chosen one.
- * The part it shows is the caller's, named by the chosen tab (`tabId`).
+ * The part it shows is the caller's, named by the chosen tab (`tabId`). On a phone the names
+ * stand two by two, lined up as one control; from 480 wide they stand in a row.
  */
 export function Segmented<Id extends string>({
   label,
@@ -22,25 +22,27 @@ export function Segmented<Id extends string>({
   chosen: Id;
   onChoose: (id: Id) => void;
 }) {
-  const row = useRef<HTMLDivElement>(null);
   const moveTo = (at: number) => {
     const choice = choices.at(at % choices.length);
     if (!choice) return;
     onChoose(choice.id);
-    row.current?.querySelector<HTMLElement>(`#${tabId(id, choice.id)}`)?.focus();
+    document.getElementById(tabId(id, choice.id))?.focus();
   };
   return (
     <div
-      ref={row}
       role="tablist"
       aria-label={label}
-      className="flex flex-wrap gap-8"
+      // On a phone two by two, lined up as one control; from 480 wide a row.
+      className="grid grid-cols-2 gap-8 sm:flex sm:flex-wrap"
       onKeyDown={(event) => {
         const at = choices.findIndex((choice) => choice.id === chosen);
-        const steps: Record<string, number | undefined> = {
-          ...{ ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: -1 },
-        };
-        const to = steps[event.key];
+        const steps = new Map([
+          ['ArrowRight', at + 1],
+          ['ArrowLeft', at - 1],
+          ['Home', 0],
+          ['End', -1],
+        ]);
+        const to = steps.get(event.key);
         if (to === undefined) return;
         event.preventDefault();
         moveTo(to);
@@ -54,7 +56,7 @@ export function Segmented<Id extends string>({
           id={tabId(id, choice.id)}
           aria-selected={choice.id === chosen}
           tabIndex={choice.id === chosen ? 0 : -1}
-          className={chipLook(choice.id === chosen)}
+          className={`${chipLook(choice.id === chosen)} justify-center`}
           onClick={() => {
             onChoose(choice.id);
           }}

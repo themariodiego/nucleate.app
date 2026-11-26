@@ -19,7 +19,8 @@ export function useWideWindow(): boolean {
   );
 }
 
+// With no token to read, as in a page without the stylesheet, no window is wide.
 const wide = () => {
-  const lg = getComputedStyle(document.documentElement).getPropertyValue('--breakpoint-lg');
-  return matchMedia(`(width >= ${lg.trim() || '1024px'})`);
+  const lg = getComputedStyle(document.documentElement).getPropertyValue('--breakpoint-lg').trim();
+  return matchMedia(lg ? `(width >= ${lg})` : 'not all');
 };
