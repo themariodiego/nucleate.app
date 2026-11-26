@@ -3697,12 +3697,12 @@
       "story": "3.1",
       "title": "Create a task with a clear finish line",
       "parent": "NA-3",
-      "status": "In Review",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-3-stories.md#story-31-create-a-task-with-a-clear-finish-line",
       "criteria": 5,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-26T18:25",
-      "updates": 8,
+      "updated": "2026-11-26T18:39",
+      "updates": 9,
       "comments": [
         {
           "at": "2026-11-26T14:59",
@@ -3751,6 +3751,12 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-26T18:39",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Review, second pass: approved. Range 6ec8898..5b023e3, read by the same code reviewer (no must-fix) and looked at again by the same design reviewer (both must-fix gone; axe clean at 320, 390 and 1280). The orchestrator's five checks on a01a39c: typecheck pass, lint pass, pnpm test 900 of 900, pnpm e2e 217 of 217 (10.7 min), pnpm check pass (backlog, migrations, isolation 119 of 119, shell 150.1 KB of 180). The builder's departures are accepted: draft → draft stays (the first pass was wrong there), a published suggestion stays under Your suggestions, aria-required only where the form can publish, the declined wording with no reason kept (Q67, settled: none in Epic 3), the one-line growing title. Carried items are in docs/reviews/na-28-review.md, second pass: to 3.2 (shell widths, skeleton rows, order, cue for waiting work, keyboard landing, field gaps), 3.3 (bound Your suggestions, a behavioural canBecome test, the swallowed fetch in task-screen.tsx), 3.4 (typed text lost, no Cancel), the gate (title field in Safari and Firefox, Bar into ui/, Beta's task title in wordsOfBeta, XP on sizes stays, rail's mark in forced colours, error that looks like a hint). To QA: five criteria, e2e/na-28.spec.ts lines for AC1 to AC5; AC2's film must show why it matters refused as well as what done looks like."
         }
       ]
     },
