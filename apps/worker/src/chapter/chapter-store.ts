@@ -44,7 +44,14 @@ import {
 } from './schema';
 import { accentOf, changeSettings, nameKept, settingsWithHistory } from './settings';
 import { startingRows } from './starting-content';
-import { changeTask, startTask, tasksFor, type TaskAnswer } from './tasks';
+import {
+  changeTask,
+  startTask,
+  tasksFor,
+  writeDemoTask,
+  type DemoTask,
+  type TaskAnswer,
+} from './tasks';
 import {
   changeTeams,
   teamsFor,
@@ -252,8 +259,8 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /**
-   * Swaps in a demo chapter in one step: its people, and what every chapter starts with, under
-   * ids that every reset gives again. This is the demo data's alone. Anywhere but in the local
+   * Swaps in a demo chapter in one step: its people, its teams, its one task, and what every
+   * chapter starts with, under ids that every reset gives again. This is the demo data's alone. Anywhere but in the local
    * app and the preview it refuses. And it swaps only a store that is a demo chapter's by its own
    * mark: one that holds nothing yet, one of these people, or the demo playbook. Whatever a lead
    * there has added since goes with the rest. No lead can take the mark of its people away: a
@@ -264,6 +271,7 @@ export class ChapterStore extends DurableObject<Env> {
     people: (typeof members.$inferInsert)[],
     now: Date,
     demoTeams: DemoTeam[] = [],
+    demoTask?: DemoTask,
   ): boolean {
     if (!['local', 'preview'].includes(this.env.ENVIRONMENT ?? '')) {
       throw new Error('Demo data is for the local app and the preview only.');
@@ -280,6 +288,7 @@ export class ChapterStore extends DurableObject<Env> {
       writeStartingContent(tx, startingRows(now, demoId));
       if (people.length > 0) tx.insert(members).values(people).run();
       writeDemoTeams(tx, demoTeams, now);
+      if (demoTask) writeDemoTask(tx, demoTask, now);
       return true;
     });
   }

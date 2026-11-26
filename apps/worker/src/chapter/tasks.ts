@@ -1,6 +1,7 @@
 import {
   can,
   canBecome,
+  dateIn,
   isOffBoard,
   type NewTask,
   type Task,
@@ -126,4 +127,19 @@ export function changeTask(
   const change = { ...asked, updatedAt: now, ...(asked.state === 'open' && published(actor, now)) };
   tx.update(tasks).set(change).where(eq(tasks.id, id)).run();
   return told(tx, { ...before, ...change }, actor);
+}
+
+/** A demo chapter's own task, as the demo data writes it: what it says, whose it is and who published it. */
+export type DemoTask = Pick<Row, 'id' | 'title' | 'why' | 'done' | 'teamId' | 'publishedBy'>;
+
+/**
+ * Writes a demo chapter's task, in the store's one step of loading the demo data: published as
+ * the reset runs, of medium size, and due three weeks later, a day of the chapter's calendar.
+ */
+export function writeDemoTask(tx: Transaction, task: DemoTask, now: Date): void {
+  const inThreeWeeks = new Date(now.getTime() + 21 * 24 * 60 * 60 * 1000);
+  const due = dateIn(inThreeWeeks, settingsForTasks(tx).timeZone);
+  tx.insert(tasks)
+    .values({ ...task, due, state: 'open', createdAt: now, publishedAt: now })
+    .run();
 }

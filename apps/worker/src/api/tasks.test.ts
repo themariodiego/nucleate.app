@@ -59,7 +59,9 @@ async function signedIn(person: string, chapter = person.split('.')[0]) {
   };
 }
 const written = async (answer: Response) => taskSchema.parse(await answer.json());
-const open = startingTasks.map((title) => `${title} (open)`);
+// The demo data's own task in Alpha, beside the three every chapter starts with.
+const demoTask = 'Book a room for the winter meetup';
+const open = [...startingTasks, demoTask].map((title) => `${title} (open)`);
 
 /** What Alpha's store keeps of its tasks, read from its own table. */
 const rows = () =>
@@ -80,8 +82,8 @@ afterEach(() => {
 it('tells every member the tasks a chapter starts with, each a clear task on the board, and what a task is written with', async () => {
   for (const person of ['alpha.lead', 'alpha.coordinator', 'alpha.member1']) {
     const { tasks, teams, playbooks, xp, timeZone } = await (await signedIn(person)).tasks();
-    expect(tasks.map(({ title }) => title)).toEqual(startingTasks);
-    for (const task of tasks) {
+    expect(tasks.map(({ title }) => title)).toEqual([...startingTasks, demoTask]);
+    for (const task of tasks.slice(0, 3)) {
       expect(task).toMatchObject({ state: 'open', example: true, suggestedBy: null });
       expect([task.why, task.done].every((words) => words.length > 20)).toBe(true);
     }
@@ -93,6 +95,29 @@ it('tells every member the tasks a chapter starts with, each a clear task on the
     // What every chapter starts with, until a lead sets something else.
     expect({ xp, timeZone }).toEqual({ xp: { small: 10, medium: 25, large: 50 }, timeZone: 'UTC' });
   }
+});
+
+it('has in the demo data one task that a lead published for a team, due three weeks after the reset', async () => {
+  vi.spyOn(clock, 'now').mockReturnValue(new Date('2026-12-01T22:30:00Z'));
+  expect((await ask('/api/demo/reset', { method: 'POST', headers: seed })).status).toBe(204);
+  const { tasks } = await (await signedIn('alpha.member1')).tasks();
+  expect(tasks.at(-1)).toMatchObject({
+    id: 'demo-alpha-task-1',
+    title: demoTask,
+    teamId: events,
+    size: 'medium',
+    due: '2026-12-22',
+    state: 'open',
+    example: false,
+  });
+  expect((await rows()).at(-1)).toMatchObject({
+    published_by: 'member-demo-alpha.lead',
+    published_at: Date.parse('2026-12-01T22:30:00Z'),
+  });
+  // Beta has one of its own, for one of its own teams.
+  const ofBeta = (await (await signedIn('beta.member1')).tasks()).tasks.at(-1);
+  expect(ofBeta).toMatchObject({ id: 'demo-beta-task-1', teamId: 'demo-beta-team-1' });
+  expect(ofBeta?.title).not.toBe(demoTask);
 });
 
 it('tells the XP of each size and the time zone as a lead set them', async () => {
@@ -210,7 +235,7 @@ it('keeps a draft for those who may publish, and off the board for everybody els
   expect(await alma.titles()).toEqual(open);
   const contents = await ask('/api/c/alpha/contents', { headers: alma.headers });
   const listed = chapterContentsSchema.parse(await contents.json()).tasks;
-  expect(listed.map(({ title }) => title).sort()).toEqual([...startingTasks].sort());
+  expect(listed.map(({ title }) => title).sort()).toEqual([...startingTasks, demoTask].sort());
   expect((await rows()).at(-1)).toMatchObject({ published_by: null, published_at: null });
 
   // Saved again as a draft, with other words; then published, by the coordinator, a day later.
@@ -368,7 +393,7 @@ it('keeps who decided against a suggestion and when, and a second decision again
     published_at: Date.parse('2026-12-03T09:00:00Z'),
   });
   // A task that was never decided against names nobody.
-  expect((await rows()).slice(0, 3).map((row) => row.decided_by)).toEqual([null, null, null]);
+  expect((await rows()).slice(0, 4).map((row) => row.decided_by)).toEqual([null, null, null, null]);
 });
 
 it('of two who decide on one suggestion at the same moment, takes the first, and tells the second it moved', async () => {
