@@ -150,6 +150,32 @@ it('lets a member neither publish nor write a draft, nor change a task: 403, and
   expect(await rows()).toEqual(before);
 });
 
+it('gives a member who coordinates a team nothing a member lacks, also for that team: chapter roles alone publish (answer A34)', async () => {
+  // Agnes, a member, is the team coordinator of Partnerships, by the demo data.
+  const [agnes, alma] = [await signedIn('alpha.member3'), await signedIn('alpha.member1')];
+  const partnerships = 'demo-alpha-team-2';
+  const teams = await ask('/api/c/alpha/teams', { headers: agnes.headers });
+  const { teams: listed } = await teams.json<{ teams: { id: string; coordinator: string }[] }>();
+  expect(listed.find(({ id }) => id === partnerships)?.coordinator).toBe(
+    'member-demo-alpha.member3',
+  );
+  const forHerTeam = { teamId: partnerships };
+  const suggested = await written(await alma.write({ ...forHerTeam, state: 'suggested' }));
+  const before = await rows();
+
+  expect((await agnes.write({ ...forHerTeam, state: 'draft' })).status).toBe(403);
+  expect((await agnes.write(forHerTeam)).status).toBe(403);
+  // Deciding on a suggestion for her own team is not hers either: neither way.
+  expect((await agnes.change(suggested.id, { ...clear, ...forHerTeam })).status).toBe(403);
+  expect((await agnes.change(suggested.id, { state: 'declined' })).status).toBe(403);
+  expect(await rows()).toEqual(before);
+  // She suggests, like any member, and is not told Alma's suggestion.
+  expect((await agnes.write({ ...forHerTeam, title: 'Hers', state: 'suggested' })).status).toBe(
+    201,
+  );
+  expect(await agnes.titles()).toEqual([...open, 'Hers (suggested)']);
+});
+
 it('publishes no task that does not say why it matters and what done looks like: 400, new or kept as a draft, and nothing is kept', async () => {
   const asta = await signedIn('alpha.lead');
   const draft = await written(await asta.write({ why: '', done: '', state: 'draft' }));
