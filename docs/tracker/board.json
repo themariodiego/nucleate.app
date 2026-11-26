@@ -3859,12 +3859,12 @@
       "story": "3.2",
       "title": "See the board",
       "parent": "NA-3",
-      "status": "In Review",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-3-stories.md#story-32-see-the-board",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-26T20:19",
-      "updates": 4,
+      "updated": "2026-11-26T20:30",
+      "updates": 5,
       "comments": [
         {
           "at": "2026-11-26T18:57",
@@ -3889,6 +3889,12 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-26T20:30",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Review, first pass: approved by both reviewers, no must-fix, and returned for one short pass before QA, on the product owner's precedent for short passes (stories 2.3, 2.4, 2.6). The to-do list is docs/reviews/na-29-review.md under 'Short pass (taken now)', nine items: refresh on a socket's (re)open with a capped backoff and a stop after repeated refusals; broadcast only writes that touch an on-board state; one Origin check through fromOwnPage; the lead's cue keeps its room on load; the primary button capped at a form's width from 1024; the phone's four tabs as one control set apart from the Mine chip; a Clear filters link and 'n of m' in the count while a filter is on; skeleton rows shaped like a card; two sentences of text.ts. Everything else in the review is carried or a nit. The orchestrator's checks on a0d08e2: typecheck pass, lint pass, pnpm test 908 of 908; the browser suite's run was broken by the design reviewer's local app on the same port (157 of 225 failed with ERR_CONNECTION_REFUSED after it was stopped, not the code) and will be run on the short pass's final head with pnpm check."
         }
       ]
     },
