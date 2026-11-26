@@ -108,7 +108,9 @@ export function TextArea({
   return (
     <Labelled {...notes} id={told.id}>
       <textarea
-        rows={lines}
+        // The least height is the class's, in every browser: the rows only say how much is shown
+        // where a browser cannot size a field by its content.
+        rows={lines === 1 ? 1 : 2}
         {...told}
         className={`block field-sizing-content resize-y py-12 leading-reading ${lines === 1 ? 'min-h-control' : 'min-h-96'} ${className}`}
         {...rest}

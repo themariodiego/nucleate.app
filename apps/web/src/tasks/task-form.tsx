@@ -175,6 +175,7 @@ export function TaskForm({
           type="date"
           label={words.dueDate}
           hint={words.dueHint(timeZoneLabel(timeZoneOrDevice(board.timeZone)))}
+          steady
           {...control('due')}
         />
         <Choice label={words.playbook} options={playbooks} {...control('playbookId')} />

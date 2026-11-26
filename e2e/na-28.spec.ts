@@ -648,6 +648,39 @@ test('A team or a playbook that is gone meanwhile is said so, and what was typed
   await expect(rowOf(openTasks(page), 'Print the programme')).toBeVisible();
 });
 
+test('The form for a new task waits in its own shape: nothing moves when it arrives', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page, { nora: 'member' });
+  const main = page.getByRole('main');
+  for (const [who, width, height] of [
+    ['greta', 1280, 720],
+    ['greta', onPhone.width, onPhone.height],
+    ['greta', 320, 568],
+    ['nora', onPhone.width, onPhone.height],
+  ] as const) {
+    await gamma.signInAs(who);
+    await page.setViewportSize({ width, height });
+    const held: (() => Promise<void>)[] = [];
+    await page.route(`**${gamma.at}/tasks`, (route) => void held.push(() => route.continue()));
+    await page.goto(`/${gamma.slug}/task/new`);
+    const waiting = main.locator('[aria-busy="true"]');
+    await expect(waiting).toBeVisible();
+    await expect.poll(() => held.length).toBeGreaterThan(0);
+    // Its title is there already, in grey, and nothing of it is read out or reached.
+    await expect(field(page, 'Title')).toHaveCount(0);
+    const before = { card: await waiting.boundingBox(), page: await main.boundingBox() };
+    await expectNoAccessibilityViolations(page);
+
+    for (const release of held.splice(0)) await release();
+    await page.unroute(`**${gamma.at}/tasks`);
+    await expect(field(page, 'Title')).toBeVisible();
+    const form = main.locator('form').locator('xpath=..');
+    const after = { card: await form.boundingBox(), page: await main.boundingBox() };
+    expect(after, `${who} at ${width}`).toEqual(before);
+  }
+});
+
 test('A title of any length is shown whole in its field on the narrowest phone, and Enter in it sends the form', async ({
   page,
 }) => {

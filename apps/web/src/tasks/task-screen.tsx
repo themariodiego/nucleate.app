@@ -8,6 +8,7 @@ import { text } from '../text';
 import { Card } from '../ui/card';
 import { TaskForm } from './task-form';
 import { standingOf, TaskFacts } from './task-parts';
+import { TaskFormWaiting } from './task-waiting';
 
 const words = text.tasks;
 
@@ -97,7 +98,12 @@ export function TaskScreen({ id }: { id?: string }) {
   // The tasks as they were asked for anew while the form stood, which keeps what was typed in it.
   const [fresh, setFresh] = useState<Tasks>();
   if (refused) return <NotForYourRole action="publish-tasks" saidByTheServer />;
-  if (loaded.state === 'loading') return waiting;
+  const mayPublish = can(member, 'publish-tasks');
+  // A new task is always the form, so it waits in the form's shape; a task by its id may be the
+  // form or a page to read, which is not known before the answer.
+  if (loaded.state === 'loading') {
+    return id === undefined ? <TaskFormWaiting mayPublish={mayPublish} /> : waiting;
+  }
   if (loaded.state === 'refused') {
     return (
       <Card>
@@ -116,7 +122,6 @@ export function TaskScreen({ id }: { id?: string }) {
       </Card>
     );
   }
-  const mayPublish = can(member, 'publish-tasks');
   if (task && !(isOffBoard(task.state) && mayPublish))
     return <TaskRead task={task} board={board} />;
   return (
