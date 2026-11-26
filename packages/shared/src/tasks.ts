@@ -29,23 +29,27 @@ export type OffBoardState = (typeof offBoardStates)[number];
 export const isOffBoard = (state: TaskState): state is OffBoardState =>
   offBoardStates.some((one) => one === state);
 
-/** The moves a task can make, as a table: from each state, the states it may be put in next. */
+/**
+ * The moves a task can make, as a table: from each state, the states it may be written as. A
+ * state that names itself can be written where it stands: a draft is saved again, and deciding
+ * against a suggestion a second time answers as the first did. Nothing else stays where it is.
+ */
 const moves: Record<TaskState, readonly TaskState[]> = {
   suggested: ['open', 'declined'],
-  draft: ['open'],
+  draft: ['draft', 'open'],
   // A suggestion decided against can still be published: the decision can be taken back.
-  declined: ['open'],
+  declined: ['declined', 'open'],
   // What a published task does next is stories 3.3 to 3.5.
   open: [],
 };
 
 /**
  * Whether a task that is `from` may be written as `to`. Only a task that is not on the board is
- * written at all, which is asked before the table: where it stands (`to` is `from`), or by a move
- * of the table. So no move that a later story adds for a task on the board lets this write it.
+ * written at all, which is asked before the table. So no move that a later story adds for a task
+ * on the board lets this write it.
  */
 export const canBecome = (from: TaskState, to: TaskState): boolean =>
-  isOffBoard(from) && (from === to || moves[from].includes(to));
+  isOffBoard(from) && moves[from].includes(to);
 
 /** Words of several lines, as a task keeps them: without the spaces around them. */
 const text = z.string().trim().max(taskLimits.text);

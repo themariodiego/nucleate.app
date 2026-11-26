@@ -20,19 +20,20 @@ const clear: NewTask = {
   state: 'open',
 };
 
-it('moves a task as the table says, one test for every pair of states', () => {
+it('moves a task as the table says, and by no move that nothing can ask for', () => {
   const allowed = taskStates.flatMap((from) =>
     taskStates.filter((to) => canBecome(from, to)).map((to) => `${from} → ${to}`),
   );
   expect(allowed).toEqual([
-    // A suggestion is published or decided against, and may be written while it waits.
-    'suggested → suggested',
+    // A suggestion is published or decided against. No change can ask for it to stay a
+    // suggestion (`taskChangeSchema`), so the table has no such move.
     'suggested → open',
     'suggested → declined',
-    // A draft is saved again, or published.
+    // A draft is saved again, which Save draft on a kept draft asks for, or published.
     'draft → draft',
     'draft → open',
-    // A decision against a suggestion can be taken back by publishing it.
+    // A decision against a suggestion can be taken back by publishing it; deciding against it a
+    // second time changes nothing and answers as the first time did.
     'declined → open',
     'declined → declined',
     // A published task is written by nothing here: not again, and not back to a draft.
