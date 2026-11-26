@@ -285,6 +285,42 @@ it('lets a lead or coordinator decide on a suggestion: published with their chan
   expect(await written(afterAll)).toMatchObject({ state: 'open', suggestedBy: 'Alma Example' });
 });
 
+it('keeps who decided against a suggestion and when, and a second decision against it replaces neither', async () => {
+  const [alma, asta, aksel] = [
+    await signedIn('alpha.member1'),
+    await signedIn('alpha.lead'),
+    await signedIn('alpha.coordinator'),
+  ];
+  const stickers = await written(await alma.write({ title: 'Stickers', state: 'suggested' }));
+  expect((await rows()).at(-1)).toMatchObject({ decided_by: null, decided_at: null });
+
+  vi.spyOn(clock, 'now').mockReturnValue(new Date('2026-12-02T09:00:00Z'));
+  expect((await asta.change(stickers.id, { state: 'declined' })).status).toBe(200);
+  const decided = {
+    state: 'declined',
+    decided_by: 'member-demo-alpha.lead',
+    decided_at: Date.parse('2026-12-02T09:00:00Z'),
+  };
+  expect((await rows()).at(-1)).toMatchObject({ ...decided, published_by: null });
+  const afterTheFirst = await rows();
+
+  // The coordinator decides the same a day later: the row is as the lead's decision left it.
+  vi.spyOn(clock, 'now').mockReturnValue(new Date('2026-12-03T09:00:00Z'));
+  expect((await aksel.change(stickers.id, { state: 'declined' })).status).toBe(200);
+  expect(await rows()).toEqual(afterTheFirst);
+
+  // Published after all: who published it and when joins who had decided against it.
+  expect((await aksel.change(stickers.id, { ...clear, title: 'Stickers' })).status).toBe(200);
+  expect((await rows()).at(-1)).toMatchObject({
+    ...decided,
+    state: 'open',
+    published_by: 'member-demo-alpha.coordinator',
+    published_at: Date.parse('2026-12-03T09:00:00Z'),
+  });
+  // A task that was never decided against names nobody.
+  expect((await rows()).slice(0, 3).map((row) => row.decided_by)).toEqual([null, null, null]);
+});
+
 it('of two who decide on one suggestion at the same moment, takes the first, and tells the second it moved', async () => {
   const [alma, asta, aksel] = [
     await signedIn('alpha.member1'),

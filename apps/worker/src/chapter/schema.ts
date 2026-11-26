@@ -106,8 +106,9 @@ export const teams = sqliteTable('teams', {
  * A task (story 3.1): what is to be done, why it matters and what done looks like, with the team
  * whose work it is, its size, the last day to finish it, a day of the chapter's calendar, and a
  * playbook that says how. `state` is where it stands: only an `open` task is on the board, and one
- * says what done looks like. `suggestedBy` is the member whose suggestion it was, `publishedBy`
- * who put it on the board, and when: a member's row is never deleted, so both keep their names.
+ * says why it matters and what done looks like. `suggestedBy` is the member whose suggestion it
+ * was, `publishedBy` who put it on the board, and when, and `decidedBy` who decided against a
+ * suggestion, and when: a member's row is never deleted, so each keeps their name.
  * Nothing deletes a team or a playbook yet; the story that does decides what becomes of the tasks
  * that name it. A row from before story 3.1 is a draft.
  */
@@ -128,6 +129,8 @@ export const tasks = sqliteTable('tasks', {
   publishedBy: text().references(() => members.id),
   publishedAt: integer({ mode: 'timestamp_ms' }),
   updatedAt: integer({ mode: 'timestamp_ms' }),
+  decidedBy: text().references(() => members.id),
+  decidedAt: integer({ mode: 'timestamp_ms' }),
 });
 
 // A member on a team, and a member's request to join one, are each a pair and named by it: a

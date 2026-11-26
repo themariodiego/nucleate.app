@@ -98,8 +98,8 @@ export function startTask(tx: Transaction, actor: Member, asked: NewTask, now: D
  * Changes a task that is not on the board, for a member who may publish: all it says, kept as a
  * draft or published, or the decision against a suggestion. Where the task stands decides what it
  * may become (`canBecome`): one that was published or decided on meanwhile is `moved`, and is not
- * written over. Deciding against one that is declined already changes nothing and answers as the
- * first time did.
+ * written over. A decision against a suggestion is kept with who made it and when; deciding
+ * against one that is declined already changes nothing and answers as the first time did.
  */
 export function changeTask(
   tx: Transaction,
@@ -112,7 +112,14 @@ export function changeTask(
   const before = tx.select().from(tasks).where(eq(tasks.id, id)).get();
   if (!before) return { refused: 'noTask' };
   if (!canBecome(before.state, asked.state)) return { refused: 'moved' };
-  const refused = asked.state === 'declined' ? undefined : unknownIn(tx, asked);
+  if (asked.state === 'declined') {
+    // The first decision stands, with who made it and when: a second one writes nothing.
+    if (before.state === 'declined') return told(tx, before);
+    const decided = { state: asked.state, decidedBy: actor.id, decidedAt: now, updatedAt: now };
+    tx.update(tasks).set(decided).where(eq(tasks.id, id)).run();
+    return told(tx, { ...before, ...decided });
+  }
+  const refused = unknownIn(tx, asked);
   if (refused) return refused;
   const change = { ...asked, updatedAt: now, ...(asked.state === 'open' && published(actor, now)) };
   tx.update(tasks).set(change).where(eq(tasks.id, id)).run();

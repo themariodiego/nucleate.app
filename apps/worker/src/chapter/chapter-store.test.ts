@@ -35,7 +35,7 @@ it('migrates when it wakes, and a second wake changes nothing', async () => {
   await chapter.loadDemo([member('Asta Example')], now);
   const first = await wake(chapter);
   expect(first.schema.map((entry) => entry.name)).toContain('members');
-  expect(first.applied).toHaveLength(7);
+  expect(first.applied).toHaveLength(8);
 
   await evictDurableObject(chapter);
   const second = await wake(chapter);
