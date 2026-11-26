@@ -690,6 +690,30 @@ test('On a phone, the board, a task and its form stand inside the window, down t
   }
 });
 
+test('What done looks like stays set apart where a contrast theme takes its tint away', async ({
+  page,
+  as,
+}) => {
+  await as('alpha.member1');
+  await page.goto('/alpha/task/demo-task-1');
+  const done = page.getByRole('region', { name: 'What done looks like' });
+  await expect(done).toBeVisible();
+  const edge = () =>
+    done.evaluate((part) => {
+      const { outlineStyle, outlineWidth, outlineColor, backgroundColor } = getComputedStyle(part);
+      const drawn = outlineStyle === 'solid' && outlineWidth === '1px';
+      return { drawn, asTheFill: outlineColor === backgroundColor };
+    });
+  // At rest the edge is the tint's own colour, and is not seen.
+  expect(await edge()).toEqual({ drawn: true, asTheFill: true });
+  const before = await done.boundingBox();
+  await page.emulateMedia({ forcedColors: 'active' });
+  // The theme takes the tint and draws the edge in a colour of its own: still a box of its own.
+  expect(await edge()).toEqual({ drawn: true, asTheFill: false });
+  expect(await done.boundingBox()).toEqual(before);
+  await expectNoAccessibilityViolations(page);
+});
+
 test('A tag keeps its edge where a contrast theme takes its fill away, and its place whatever way its label is written', async ({
   page,
 }) => {

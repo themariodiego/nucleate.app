@@ -25,7 +25,9 @@ function Part({
   return (
     <section
       aria-labelledby={id}
-      className={`grid grid-cols-1 gap-8 ${apart ? 'rounded-field bg-accent-tint p-16' : ''}`}
+      // Set apart by its tint, and by an edge in the tint's own colour, which is not seen: a
+      // contrast theme takes the tint away and draws that edge in a colour of its own.
+      className={`grid grid-cols-1 gap-8 ${apart ? 'rounded-field bg-accent-tint p-16 outline-1 -outline-offset-1 outline-accent-tint outline-solid' : ''}`}
     >
       <h2 id={id} className={`text-body-sm ${apart ? 'text-accent-ink' : 'text-ink-soft'}`}>
         {title}
