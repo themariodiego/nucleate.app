@@ -1,109 +1,22 @@
-import { randomBytes } from 'node:crypto';
-import {
-  dateIn,
-  dayOfDate,
-  outboxSchema,
-  taskSchema,
-  tasksSchema,
-  timeZoneLabel,
-  type NewTask,
-  type Role,
-} from '@nucleate/shared';
-import { expect, type Cookie, type Locator, type Page } from '@playwright/test';
-import { readSettings } from '../scripts/lib/local-settings.mjs';
+import { dateIn, dayOfDate, timeZoneLabel } from '@nucleate/shared';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { phone } from '../scripts/lib/screens.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import { caption, closeUp, test } from './support/evidence';
+import {
+  copenhagen,
+  gammaWith,
+  ownPage,
+  startingTasks,
+  welcomePlaybook,
+  written,
+} from './support/gamma';
 import { misfits } from './support/measure';
 
-// Each test writes tasks in a chapter of its own, started as `pnpm chapter:create` starts one: a
-// reset of the demo data, which another spec asks for while this one runs, takes Alpha's tasks
-// back to the three every chapter starts with. Its people join by their own invitation, read from
-// the local app's outbox, and say their name as their first screen would.
-const { SEED_TOKEN, OPERATOR_TOKEN } = readSettings();
-const bearer = (token = '') => ({ Authorization: `Bearer ${token}` });
-const ownPage = () => ({ Origin: test.info().project.use.baseURL ?? '' });
-const names = { greta: 'Greta Example', carl: 'Carl Example', nora: 'Nora Example' };
-type Who = keyof typeof names;
-const noProfile = { line: '', work: '', skills: [], wants: [], timeZone: null, showEmail: false };
 const onPhone = { width: phone.viewport.width, height: phone.viewport.height };
-const copenhagen = 'Europe/Copenhagen';
 /** A day some weeks from now, as a date is kept, and as a person reads it on Copenhagen's clock. */
 const due = dateIn(new Date(Date.now() + 30 * 86_400_000), copenhagen);
 const dueWords = `Due ${dayOfDate(due, copenhagen)}`;
-const welcomePlaybook = 'Welcome to your chapter workspace';
-const startingTasks = [
-  'Write a welcome post for new members',
-  'Plan the first chapter meetup',
-  'List three partners to contact',
-];
-
-/** A task as a test writes it without the page: what is not said is left empty. */
-const written = (task: Partial<NewTask> & Pick<NewTask, 'title' | 'state'>): NewTask => ({
-  why: '',
-  done: '',
-  teamId: null,
-  size: 'medium',
-  due: null,
-  playbookId: null,
-  ...task,
-});
-
-/**
- * Starts Gamma, on Copenhagen's clock, with Greta, its lead, and whoever else is named, each in
- * their role, and a team, Events. The page is signed in as Greta; `signInAs` puts it in the shoes
- * of any of them.
- */
-async function gammaWith(page: Page, others: Partial<Record<Who, Role>> = {}) {
-  const mark = randomBytes(3).toString('hex');
-  const slug = `gamma-${mark}`;
-  const at = `/api/c/${slug}`;
-  const email = (who: string) => `${who}.${mark}@nucleate.test`;
-  const send = async (method: string, path: string, data?: unknown, status = 200) => {
-    const sent = await page.request.fetch(path, { method, headers: ownPage(), data });
-    expect(sent.status(), `${method} ${path}`).toBe(status);
-    return sent;
-  };
-  const started = await page.request.post('/api/operator/chapters', {
-    headers: bearer(OPERATOR_TOKEN),
-    data: { name: 'Gamma', slug, lead: email('greta') },
-  });
-  expect(started.status()).toBe(201);
-  const signedIn = new Map<string, Cookie[]>();
-  const join = async (who: Who) => {
-    await page.context().clearCookies();
-    const outbox = await page.request.get(`/api/demo/outbox?to=${email(who)}`, {
-      headers: bearer(SEED_TOKEN),
-    });
-    const token = outboxSchema.parse(await outbox.json())[0]?.link.split('#')[1];
-    await send('POST', '/api/invitation', { token });
-    await send('PUT', `${at}/me`, { ...noProfile, name: names[who] });
-    signedIn.set(who, await page.context().cookies());
-  };
-  const signInAs = async (who: Who) => {
-    await page.context().clearCookies();
-    await page.context().addCookies(signedIn.get(who) ?? []);
-  };
-  await join('greta');
-  const people = Object.entries(others).map(([who, role]) => ({ email: email(who), role }));
-  if (people.length > 0) await send('POST', `${at}/invitations`, { people }, 201);
-  for (const who of Object.keys(others) as Who[]) await join(who);
-  await signInAs('greta');
-  await send('PATCH', `${at}/settings`, { timeZone: copenhagen });
-  await send('POST', `${at}/teams`, { name: 'Events', purpose: 'Plans the chapter’s meetups.' });
-  const kept = async () => tasksSchema.parse(await (await send('GET', `${at}/tasks`)).json());
-  return {
-    slug,
-    at,
-    signInAs,
-    send,
-    /** The chapter's tasks, as whoever is signed in is told them. */
-    kept,
-    /** Writes a task as whoever is signed in, as their page would, and answers it. */
-    task: async (task: Parameters<typeof written>[0]) =>
-      taskSchema.parse(await (await send('POST', `${at}/tasks`, written(task), 201)).json()),
-  };
-}
 
 const title = (page: Page, words: string) => page.getByRole('heading', { level: 1, name: words });
 const openCount = (page: Page) => page.getByRole('heading', { level: 2, name: /^Open/ });
