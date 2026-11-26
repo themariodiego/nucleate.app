@@ -113,8 +113,10 @@ async function expectRingOn(control: Locator) {
  */
 const controls = (page: Page) =>
   page.locator('main').locator(
-    // A field of several lines is among them since story 3.1 brought one to the page.
-    'button:not([disabled]), input:not([disabled]):not([type="radio"]:not(:checked)), textarea:not([disabled]), select:not([disabled]), a[href]',
+    // A field of several lines is among them since story 3.1 brought one to the page. Of a
+    // segmented control (story 3.2) Tab reaches the chosen tab, as of a group of radio buttons:
+    // the arrow keys move among the rest, which story 3.2's spec walks.
+    'button:not([disabled]):not([role="tab"]:not([aria-selected="true"])), input:not([disabled]):not([type="radio"]:not(:checked)), textarea:not([disabled]), select:not([disabled]), a[href]',
   );
 
 /** The toast on screen, if there is one. */
@@ -147,6 +149,7 @@ test('AC1: the components page shows buttons, cards, chips, inputs, big numbers,
       'Orb',
       'Buttons',
       'Chips',
+      'Segmented control',
       'Tags',
       'Avatars',
       'Sheet',
@@ -911,7 +914,7 @@ test('AC5: the page looks right at 360, 768 and 1440 pixels wide', async ({ page
           return [{ borderRadius, paddingLeft, paddingTop, left, right }];
         }),
       );
-      expect(cards.length, 'A card in each of the twelve blocks').toBe(12);
+      expect(cards.length, 'A card in each of the thirteen blocks').toBe(13);
       for (const card of cards) {
         expect(card).toMatchObject({
           borderRadius: radius,
