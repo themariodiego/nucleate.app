@@ -45,3 +45,21 @@ Seen on the way, not this story's: under forced colours the rail's mark of the c
 ### Decided by the orchestrator for the fix round
 
 Taken: the three must-fix; the shared predicate and its six places; self-moves; the decider on the row (two nullable columns); the A34 test; the 409 told apart; `send` and the buttons out of `TaskForm`; the cut title; the forced-colours edge on "done"; the declined suggestion's next step and a word when a suggestion is published; "Suggest a task" and the hints that restate their label; the demo data gains one task with a team and a due date. Carried to story 3.2: the shell's widths, the board's skeleton rows, the order, the place for what waits on a lead, where the keyboard lands after a row is pressed. Carried to story 3.4: what is typed being lost and no Cancel. Carried to the gate: the XP on sizes handed to members (say in the hand-over whether 3.2 needs it), the rail's mark under forced colours, the error that looks like a hint.
+
+## Second pass (26 November 2026)
+
+Range `6ec8898..5b023e3` on `story/na-28`, the fix round. The same code reviewer read the diff from git; the same design reviewer looked again at 320, 390 and 1280, with axe clean on every screen reopened; the orchestrator ran the five checks alone on `a01a39c` (see the ticket for the counts).
+
+**Verdict: approved, In Review → In QA.** No must-fix from either reviewer.
+
+What held: both design must-fix are gone (the components page shows the field of several lines and "Reading, 1.5"; the new task's form waits in its own shape, the card's height the same before and after at every size). Answer A32 is in: "why" and "done" are each needed to publish, said in the hint, marked required where the form can publish, refused with their own sentence; a draft still saves without them. Each decided item has its test, and the builder's red-before claims match the diff. Isolation held: the decider's two columns are told to nobody, `yours` is worked out in the store from the reader, the isolation suite's picture of Beta reads every table whole, and `storeWithoutMembership` is still called once. Earlier tests were adjusted, not weakened.
+
+The builder's departures, all accepted: `draft → draft` stays in the moves table (Save draft on a kept draft asks for it; the first pass was wrong there); a member's published suggestion stays under "Your suggestions"; `aria-required` only where the form can publish; a declined suggestion says "Not published. Ask a lead or coordinator why." since no reason is kept; the title is a one-line field that grows.
+
+### Carried
+
+- Story 3.2: the shell's single 440 column cannot hold four columns or a reading page; the board's skeleton rows; the order; work that waits on a lead sits under the board with no cue at the top; the keyboard is on nothing after Board to form or task; field gaps uneven on phones.
+- Story 3.3: a member's published suggestion stays under "Your suggestions" for good, bound the list once notifications exist; a behavioural test of `canBecome`'s "not on the board" guard when the first on-board state arrives; `task-screen.tsx:137`, a fetch outside `useAnswer` whose failure is swallowed, matters once a team or playbook can be gone.
+- Story 3.4: typed text is lost without a word on leaving the form, and there is no Cancel.
+- Gate: the title field shows one scrolling line where a browser lacks `field-sizing` (look in Safari and Firefox); `ui/skeleton.tsx` imports `Bar` from a screen, move it into `ui/`; `isolation.test.ts:51` should hold the title of Beta's demo task in `wordsOfBeta`; the XP on sizes handed to every member stays (the form's Size menu and the task's page read it; 3.5 wants it again); the rail's mark under forced colours; an error under a field looks like a hint.
+- Product owner: whether a reason is kept with a decision against a suggestion (question in `docs/handoff/questions.md`).
