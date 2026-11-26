@@ -729,6 +729,49 @@ test('What done looks like stays set apart where a contrast theme takes its tint
   await expectNoAccessibilityViolations(page);
 });
 
+test('The components page shows the field of several lines, at rest, with an error and for one long line, and the line height of long text', async ({
+  page,
+}) => {
+  await page.goto('/components');
+  const inputs = page.getByRole('region', { name: 'Inputs', exact: true });
+  const lineHeightOf = (text: ReturnType<typeof field>) =>
+    text.evaluate((drawn) => {
+      const { lineHeight, fontSize } = getComputedStyle(drawn);
+      return parseFloat(lineHeight) / parseFloat(fontSize);
+    });
+
+  const several = inputs.getByLabel('What done looks like');
+  await several.scrollIntoViewIfNeeded();
+  await expect(several).toHaveJSProperty('tagName', 'TEXTAREA');
+  await expect(several).toBeEditable();
+  await expect(several).toHaveAccessibleDescription(
+    'Needed to publish: so exact that nobody has to ask.',
+  );
+  expect(await lineHeightOf(several)).toBe(1.5);
+  // Three lines high at rest, and it grows with what is typed.
+  const atRest = (await several.boundingBox())?.height ?? 0;
+  expect(atRest).toBeGreaterThanOrEqual(96);
+  await several.fill('One.\nTwo.\nThree.\nFour.\nFive.');
+  expect((await several.boundingBox())?.height).toBeGreaterThan(atRest);
+
+  const wrong = inputs.getByLabel('Why it matters');
+  await expect(wrong).toHaveAttribute('aria-invalid', 'true');
+  await expect(wrong).toHaveAccessibleDescription('Say why it matters before you publish.');
+  // One long line of words, shown whole on the lines it needs.
+  const title = inputs.getByLabel('A long title');
+  await expect(title).toHaveJSProperty('tagName', 'TEXTAREA');
+  expect(await title.evaluate((typed) => typed.scrollHeight <= typed.clientHeight)).toBe(true);
+  expect((await title.boundingBox())?.height).toBeGreaterThan(52);
+
+  const type = page.getByRole('region', { name: 'Type', exact: true });
+  const reading = type.getByText(/^Long text is read at one and a half/);
+  await reading.scrollIntoViewIfNeeded();
+  expect(await lineHeightOf(reading)).toBe(1.5);
+  await expect(type.getByText('Reading, 1.5')).toBeVisible();
+  expect(await misfits(page)).toEqual([]);
+  await expectNoAccessibilityViolations(page);
+});
+
 test('A tag keeps its edge where a contrast theme takes its fill away, and its place whatever way its label is written', async ({
   page,
 }) => {

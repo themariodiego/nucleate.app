@@ -8,7 +8,7 @@ import { Chip } from '../ui/chip';
 import { Choice } from '../ui/choice';
 import { ColourChoice } from '../ui/colour-choice';
 import { EmptyState } from '../ui/empty-state';
-import { Field } from '../ui/field';
+import { Field, TextArea } from '../ui/field';
 import { Logo } from '../ui/logo';
 import { Orb } from '../ui/orb';
 import { Select } from '../ui/select';
@@ -274,6 +274,14 @@ export default function ComponentsPage() {
                   defaultValue={words.inputs.chapterName}
                   disabled
                 />
+                <TextArea label={words.inputs.done} hint={words.inputs.doneHint} />
+                <TextArea label={words.inputs.why} error={words.inputs.whyError} steady />
+                <TextArea
+                  lines={1}
+                  label={words.inputs.longTitle}
+                  defaultValue={words.inputs.longTitleTyped}
+                  hint={words.inputs.longTitleHint}
+                />
                 <Row label={words.inputs.oneOfAFew}>
                   <Select label={words.inputs.role} options={words.inputs.roles} />
                   <Select label={words.inputs.role} options={words.inputs.roles} disabled />
@@ -384,6 +392,10 @@ export default function ComponentsPage() {
                   <p className="text-caption text-ink-soft">{name}</p>
                 </div>
               ))}
+              <div className="grid gap-4">
+                <p className="max-w-form leading-reading">{words.type.readingSample}</p>
+                <p className="text-caption text-ink-soft">{words.type.reading}</p>
+              </div>
             </Block>
           </div>
         </div>

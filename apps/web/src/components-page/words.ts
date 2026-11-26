@@ -28,6 +28,10 @@ export const words = {
     body17: 'Body, 17',
     body15: 'Body, 15',
     caption13: 'Caption, 13',
+    // The line height of long text, where short lines keep 1.2.
+    reading: 'Reading, 1.5',
+    readingSample:
+      'Long text is read at one and a half: what a task says, why it matters and what done looks like, on as many lines as it takes.',
   },
   buttons: {
     title: 'Buttons',
@@ -94,6 +98,15 @@ export const words = {
     emailError: 'Enter the whole address, like sam@example.org.',
     chapter: 'Chapter',
     chapterName: 'Alpha',
+    // A field of several lines: at rest with its hint, with an error, and for one long line.
+    done: 'What done looks like',
+    doneHint: 'Needed to publish: so exact that nobody has to ask.',
+    why: 'Why it matters',
+    whyError: 'Say why it matters before you publish.',
+    longTitle: 'A long title',
+    longTitleTyped:
+      'Coordinate the interdisciplinary biotechnology entrepreneurship workshop series',
+    longTitleHint: 'One line of words, shown whole on the lines it needs.',
     firstStep: 'Add your skills',
     oneOfAFew: 'One of a few, in a row of a list; and a list that holds nothing yet',
     role: 'Role',
