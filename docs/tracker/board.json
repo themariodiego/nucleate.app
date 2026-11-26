@@ -3859,12 +3859,12 @@
       "story": "3.2",
       "title": "See the board",
       "parent": "NA-3",
-      "status": "In Review",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-3-stories.md#story-32-see-the-board",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-26T21:20",
-      "updates": 8,
+      "updated": "2026-11-26T21:34",
+      "updates": 9,
       "comments": [
         {
           "at": "2026-11-26T18:57",
@@ -3913,6 +3913,12 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-26T21:34",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Review, second pass: approved. Range 3369120..7518b55 read by the same code reviewer (no must-fix; the socket policy is sound with no timer leak, the broadcast is silent for drafts, suggestions and decisions, fromOwnPage still passes a plain cross-site GET so the isolation suite's GET /live behaves as before) and looked at again by the same design reviewer (all five items hold at 320, 390, 1024, 1280 and 1440; axe clean in six states). The orchestrator's five checks on 59b2aee: typecheck pass, lint pass, pnpm test 914 of 914, pnpm e2e 226 of 226 (9.4 min), pnpm check pass (isolation 120 of 120, shell 152.4 KB of 180). Carried items are in docs/reviews/na-29-review.md, second pass: to 3.3 (refused-open counter never resets after a long loss, a unit test of fromOwnPage, the first pass's items), 3.4 (the task page's column), the gate (Bar from a screen, the kept filter on a shared device, the button pattern elsewhere, forced colours on every board state, Enter on the cue, the segmented block, '0 of 0'). To QA: four criteria at e2e/na-29.spec.ts lines 68, 125, 205, 261 as the hand-over names them; AC4's film must show the row arriving on a member's board without a reload."
         }
       ]
     },
