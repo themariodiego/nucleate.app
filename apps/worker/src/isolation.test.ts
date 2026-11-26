@@ -97,6 +97,8 @@ const taken: Record<string, () => unknown> = {
   'PUT /api/c/:chapter/teams/:team/coordinator': () => ({ member: ofBeta.members }),
   'POST /api/c/:chapter/teams/:team/requests/:member': () => ({ accept: true }),
   'PUT /api/c/:chapter/tasks/:id': () => ({ state: 'declined' }),
+  'POST /api/c/:chapter/tasks/:id/give-back': () => ({ reason: 'Somebody else took it on.' }),
+  'POST /api/c/:chapter/tasks/:id/assign': () => ({ member: ofBeta.members }),
   // Outside a chapter, where Beta is named in the body beside these: a link for Alpha's own lead.
   'POST /api/sign-in/links': () => ({ email: alpha.people[0]?.email }),
 };
@@ -347,6 +349,9 @@ it('asks the routes of every story so far, and a tool', () => {
       'PATCH /api/c/:chapter/settings',
       'POST /api/c/:chapter/tasks',
       'PUT /api/c/:chapter/tasks/:id',
+      'POST /api/c/:chapter/tasks/:id/claim',
+      'POST /api/c/:chapter/tasks/:id/assign',
+      'GET /api/c/:chapter/notifications',
       'POST /api/c/:chapter/connector/consent',
       'POST /api/invitation',
       'POST /api/operator/chapters',

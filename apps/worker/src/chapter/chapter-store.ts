@@ -12,6 +12,7 @@ import {
   type InviteRefused,
   type MemberChange,
   type NewTask,
+  type Notifications,
   type OwnProfile,
   type Person,
   type Profile,
@@ -33,15 +34,18 @@ import { migrate } from 'drizzle-orm/durable-sqlite/migrator';
 import migrations from '../../migrations/chapter/migrations';
 import { askerHeader } from './doors';
 import { changed, isActive, seen, seenColumns } from './members';
+import { notificationsFor } from './notifications';
 import {
   auditLog,
   invitations,
   joinRequests,
   members,
+  notifications,
   onboardingSteps,
   photos,
   playbooks,
   settings,
+  taskEvents,
   tasks,
   teamMembers,
   teams,
@@ -49,7 +53,10 @@ import {
 import { accentOf, changeSettings, nameKept, settingsWithHistory } from './settings';
 import { startingRows } from './starting-content';
 import {
+  assignTask,
   changeTask,
+  claimTask,
+  giveBackTask,
   startTask,
   tasksFor,
   writeDemoTask,
@@ -93,10 +100,10 @@ const holdsTheDemoPlaybook = (tx: Transaction) =>
     .get() !== undefined;
 
 function empty(tx: Transaction): void {
-  // A task first, which names a team, a playbook and members; then a team and what names it, and
-  // the history: they point at its members.
+  // What names a task first, then a task, which names a team, a playbook and members; then a team
+  // and what names it, and the history: they point at its members.
   const people = [auditLog, joinRequests, teamMembers, teams, photos, members, invitations];
-  const everything = [tasks, ...people, settings];
+  const everything = [notifications, taskEvents, tasks, ...people, settings];
   for (const table of [...everything, playbooks, onboardingSteps]) {
     tx.delete(table).run();
   }
@@ -540,6 +547,50 @@ export class ChapterStore extends DurableObject<Env> {
       return [actor && changeTask(tx, actor, id, asked, now), was?.state] as const;
     });
     return this.#boardChanged(answer, before);
+  }
+
+  /**
+   * Claims an open task for the member who asks, in one transaction (`tasks.ts`): of two who claim
+   * at one moment, the second finds it gone. A fourth task is refused.
+   */
+  claimTask(userId: string, id: string, now: Date): TaskAnswer {
+    return this.#boardChanged(
+      this.#db.transaction((tx) => {
+        const actor = this.#actor(tx, userId);
+        return actor && claimTask(tx, actor, id, now);
+      }),
+    );
+  }
+
+  /**
+   * Gives an open task to a member to hold, for a member who may assign tasks (`tasks.ts`), and
+   * tells them, in one transaction. Nothing for anybody else.
+   */
+  assignTask(userId: string, id: string, member: string, now: Date): TaskAnswer {
+    return this.#boardChanged(
+      this.#db.transaction((tx) => {
+        const actor = this.#actor(tx, userId);
+        return actor && assignTask(tx, actor, id, member, now);
+      }),
+    );
+  }
+
+  /** Gives a task back with a reason, for the member who holds it (`tasks.ts`), in one transaction. Nothing for anybody else. */
+  giveBackTask(userId: string, id: string, reason: string, now: Date): TaskAnswer {
+    return this.#boardChanged(
+      this.#db.transaction((tx) => {
+        const actor = this.#actor(tx, userId);
+        return actor && giveBackTask(tx, actor, id, reason, now);
+      }),
+    );
+  }
+
+  /** What a member has been told (`notifications.ts`): their own, newest first, and nothing for anybody else. */
+  notificationsFor(userId: string): Notifications | undefined {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      return actor && notificationsFor(tx, actor);
+    });
   }
 
   /**

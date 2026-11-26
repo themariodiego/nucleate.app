@@ -2,6 +2,7 @@ import {
   accents,
   leaderboards,
   memberStatuses,
+  notificationKinds,
   roles,
   taskSizes,
   taskStates,
@@ -108,9 +109,10 @@ export const teams = sqliteTable('teams', {
  * playbook that says how. `state` is where it stands: only an `open` task is on the board, and one
  * says why it matters and what done looks like. `suggestedBy` is the member whose suggestion it
  * was, `publishedBy` who put it on the board, and when, and `decidedBy` who decided against a
- * suggestion, and when: a member's row is never deleted, so each keeps their name.
- * Nothing deletes a team or a playbook yet; the story that does decides what becomes of the tasks
- * that name it. A row from before story 3.1 is a draft.
+ * suggestion, and when: a member's row is never deleted, so each keeps their name. `holderId` is
+ * the member who works on it while it is in progress, and `heldAt` since when (story 3.3); both
+ * are null while nobody holds it. Nothing deletes a team or a playbook yet; the story that does
+ * decides what becomes of the tasks that name it. A row from before story 3.1 is a draft.
  */
 export const tasks = sqliteTable('tasks', {
   id,
@@ -131,6 +133,48 @@ export const tasks = sqliteTable('tasks', {
   updatedAt: integer({ mode: 'timestamp_ms' }),
   decidedBy: text().references(() => members.id),
   decidedAt: integer({ mode: 'timestamp_ms' }),
+  holderId: text().references(() => members.id),
+  heldAt: integer({ mode: 'timestamp_ms' }),
+});
+
+/**
+ * What happened to a task on the board, in order (story 3.3): who claimed it, who assigned it and
+ * to whom, who gave it back and why. `detail` is what the kind needs: the holder's id for an
+ * assignment, the reason for a task given back, nothing for a claim. Who did it is a member's
+ * row, which is never deleted, so a name stays under what its owner did. The task's page reads
+ * the last reason a task was given back with; the rest is its history, for the activity to come.
+ */
+export const taskEvents = sqliteTable('task_events', {
+  id,
+  taskId: text()
+    .notNull()
+    .references(() => tasks.id, { onDelete: 'cascade' }),
+  memberId: text()
+    .notNull()
+    .references(() => members.id),
+  kind: text({ enum: ['claimed', 'assigned', 'given-back'] }).notNull(),
+  detail: text().notNull().default(''),
+  createdAt,
+});
+
+/**
+ * What a member is told (story 3.3, answer A4): a task was assigned to them, or a suggestion of
+ * theirs was published. Each row is one member's, read by them alone, and names the task and who
+ * did it. The bell, emails and settings are story 4.4's.
+ */
+export const notifications = sqliteTable('notifications', {
+  id,
+  memberId: text()
+    .notNull()
+    .references(() => members.id),
+  kind: text({ enum: notificationKinds }).notNull(),
+  taskId: text()
+    .notNull()
+    .references(() => tasks.id, { onDelete: 'cascade' }),
+  byId: text()
+    .notNull()
+    .references(() => members.id),
+  createdAt,
 });
 
 // A member on a team, and a member's request to join one, are each a pair and named by it: a

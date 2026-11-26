@@ -1,15 +1,21 @@
 import { expect, it } from 'vitest';
 import {
+  assignSchema,
   boardFilterSchema,
   boardStates,
   canBecome,
+  canBeWritten,
+  giveBackSchema,
   isOffBoard,
   isOnBoard,
+  mostHeld,
   newTaskSchema,
   noFilter,
+  notificationSchema,
   passesFilter,
   taskChangeSchema,
   taskLimits,
+  taskRefusedSchema,
   taskStates,
   type NewTask,
   type Task,
@@ -38,21 +44,60 @@ it('moves a task as the table says, and by no move that nothing can ask for', ()
     // A draft is saved again, which Save draft on a kept draft asks for, or published.
     'draft → draft',
     'draft → open',
+    // An open task is claimed or assigned (story 3.3), and one in progress is given back. Neither
+    // is written again where it stands: a second claim is refused, not repeated. What a task in
+    // review does next is story 3.5.
+    'open → in progress',
+    'in progress → open',
     // A decision against a suggestion can be taken back by publishing it; deciding against it a
     // second time changes nothing and answers as the first time did.
     'declined → open',
     'declined → declined',
-    // A published task is written by nothing here: not again, and not back to a draft.
   ]);
 });
 
-it('writes only a task that is not on the board: that is asked before the table of moves', () => {
+it('writes what a task says only while it is not on the board: that is asked before the table of moves', () => {
   expect(taskStates.filter(isOffBoard)).toEqual(['suggested', 'draft', 'declined']);
-  // From a state on the board nothing is allowed, whatever a later story adds to the table:
-  // not another state, and not the same one again, which would write the task over.
+  // From a state on the board no words are written, though the table lets the task move: a change
+  // sent as "open" to a task somebody holds would otherwise write it over.
   for (const from of taskStates.filter((state) => !isOffBoard(state))) {
-    for (const to of taskStates) expect(canBecome(from, to), `${from} → ${to}`).toBe(false);
+    for (const to of taskStates) expect(canBeWritten(from, to), `${from} → ${to}`).toBe(false);
   }
+  expect(canBecome('in progress', 'open')).toBe(true);
+  // Off the board, the words go with the move, as the table has it.
+  expect(canBeWritten('draft', 'open')).toBe(true);
+  expect(canBeWritten('suggested', 'draft')).toBe(false);
+});
+
+it('takes a reason of one short line for giving a task back, and a member for assigning one', () => {
+  expect(giveBackSchema.parse({ reason: '  No time \n this week. ' })).toEqual({
+    reason: 'No time this week.',
+  });
+  for (const reason of ['', '   ', 7, 'a'.repeat(taskLimits.reason + 1)]) {
+    expect(giveBackSchema.safeParse({ reason }).success, JSON.stringify(reason)).toBe(false);
+  }
+  expect(assignSchema.parse({ member: 'm1' })).toEqual({ member: 'm1' });
+  for (const member of ['', null, 5]) {
+    expect(assignSchema.safeParse({ member }).success, JSON.stringify(member)).toBe(false);
+  }
+  expect(mostHeld).toBe(3);
+});
+
+it('names each way a move on the board is refused, and reads a notification by its schema', () => {
+  for (const refused of ['gone', 'holdLimit', 'noMember', 'moved']) {
+    expect(taskRefusedSchema.safeParse({ refused }).success, refused).toBe(true);
+  }
+  expect(taskRefusedSchema.safeParse({ refused: 'claimed' }).success).toBe(false);
+  const told = {
+    id: 'n1',
+    kind: 'assigned',
+    task: { id: 't1', title: 'Book a room' },
+    by: 'Greta Example',
+    at: '2026-12-01T09:00:00.000Z',
+  };
+  expect(notificationSchema.parse(told)).toEqual(told);
+  expect(notificationSchema.safeParse({ ...told, kind: 'nudged' }).success).toBe(false);
+  expect(notificationSchema.safeParse({ ...told, at: 'yesterday' }).success).toBe(false);
 });
 
 it('publishes no task that does not say what done looks like, and keeps a draft or a suggestion without it', () => {
@@ -124,18 +169,31 @@ it('has the four columns of the board in their order, and every other state off 
 });
 
 it('shows a task under a filter by its team, its size and whether it is the reader’s own, each alone and together', () => {
-  const task: Task = { ...clear, id: 't', example: false, suggestedBy: null, yours: false };
+  const nobody = { holder: null, givenBack: null };
+  const task: Task = {
+    ...clear,
+    ...nobody,
+    id: 't',
+    example: false,
+    suggestedBy: null,
+    yours: false,
+  };
   const events = { ...task, teamId: 'events', size: 'small' as const, yours: true };
-  expect(passesFilter(task, noFilter)).toBe(true);
-  expect(passesFilter(task, { ...noFilter, team: 'events' })).toBe(false);
-  expect(passesFilter(events, { ...noFilter, team: 'events' })).toBe(true);
-  expect(passesFilter(task, { ...noFilter, size: 'small' })).toBe(false);
-  expect(passesFilter(events, { ...noFilter, size: 'small' })).toBe(true);
-  // "Mine" is what the reader suggested, until a task can be held (story 3.3).
-  expect(passesFilter(task, { ...noFilter, mine: true })).toBe(false);
-  expect(passesFilter(events, { ...noFilter, mine: true })).toBe(true);
-  expect(passesFilter(events, { team: 'events', size: 'small', mine: true })).toBe(true);
-  expect(passesFilter(events, { team: 'events', size: 'large', mine: true })).toBe(false);
+  const me = 'm1';
+  expect(passesFilter(task, noFilter, me)).toBe(true);
+  expect(passesFilter(task, { ...noFilter, team: 'events' }, me)).toBe(false);
+  expect(passesFilter(events, { ...noFilter, team: 'events' }, me)).toBe(true);
+  expect(passesFilter(task, { ...noFilter, size: 'small' }, me)).toBe(false);
+  expect(passesFilter(events, { ...noFilter, size: 'small' }, me)).toBe(true);
+  // "Mine" is what the reader suggested, and what they hold (story 3.3): not what another holds.
+  const mine = { ...noFilter, mine: true };
+  expect(passesFilter(task, mine, me)).toBe(false);
+  expect(passesFilter(events, mine, me)).toBe(true);
+  const held = { ...task, holder: { id: me, name: 'Me', photo: null } };
+  expect(passesFilter(held, mine, me)).toBe(true);
+  expect(passesFilter(held, mine, 'm2')).toBe(false);
+  expect(passesFilter(events, { team: 'events', size: 'small', mine: true }, me)).toBe(true);
+  expect(passesFilter(events, { team: 'events', size: 'large', mine: true }, me)).toBe(false);
 });
 
 it('reads a kept filter back by its schema, and refuses one that is not a filter', () => {
@@ -150,7 +208,7 @@ it('reads a kept filter back by its schema, and refuses one that is not a filter
   }
 });
 
-it('lets no write put a task into a column of the board but Open: in progress, in review and done are reached by no write yet', () => {
+it('lets no write of what a task says put it into a column of the board but Open: in progress is reached by a claim alone', () => {
   for (const state of ['in progress', 'in review', 'done']) {
     expect(newTaskSchema.safeParse({ ...clear, state }).success, state).toBe(false);
     expect(taskChangeSchema.safeParse({ ...clear, state }).success, state).toBe(false);

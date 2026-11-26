@@ -21,6 +21,8 @@ export interface TeamSubject {
  * `change-settings` is reading the chapter's settings with their history, and changing them
  * (story 2.8). `publish-tasks` is writing a task as a draft, publishing one, and deciding on a
  * member's suggestion (story 3.1); suggesting one is every member's, and asks nothing here.
+ * `assign-tasks` is giving an open task to a member to hold (story 3.3); claiming one and giving
+ * it back are every member's, and ask nothing here either.
  */
 const allowed = {
   invite: { roles: ['lead'] },
@@ -29,6 +31,7 @@ const allowed = {
   'answer-join-requests': { roles: ['lead'], teamCoordinator: true },
   'change-settings': { roles: ['lead'] },
   'publish-tasks': { roles: ['lead', 'coordinator'] },
+  'assign-tasks': { roles: ['lead', 'coordinator'] },
 } as const satisfies Record<string, { roles: readonly Role[]; teamCoordinator?: true }>;
 export type Action = keyof typeof allowed;
 export const actions = Object.keys(allowed) as Action[];

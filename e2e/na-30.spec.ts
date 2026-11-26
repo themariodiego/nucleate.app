@@ -114,7 +114,8 @@ test('AC2: I can hold at most three tasks; a fourth claim tells me why not', asy
   const posters = 'Print posters for the talk';
   const fourth = await gamma.task({ title: posters, ...clear, state: 'open' });
   await gamma.signInAs('nora');
-  for (const named of [welcomePost, meetup, partners]) await claimed(gamma, await idOf(gamma, named));
+  for (const named of [welcomePost, meetup, partners])
+    await claimed(gamma, await idOf(gamma, named));
 
   await test.step('Nora holds three tasks: In progress counts them', async () => {
     await openBoard(page, gamma.slug);
@@ -222,7 +223,9 @@ test('AC4: a lead or coordinator can assign a task to someone, who is told', asy
   await test.step('On a phone too, and nothing sticks out', async () => {
     await page.setViewportSize(onPhone);
     await page.goto(`/${gamma.slug}/home`);
-    await expect(notifications.getByRole('listitem').filter({ hasText: welcomePost })).toBeVisible();
+    await expect(
+      notifications.getByRole('listitem').filter({ hasText: welcomePost }),
+    ).toBeVisible();
     expect(await misfits(page)).toEqual([]);
     await expectNoAccessibilityViolations(page);
   });
