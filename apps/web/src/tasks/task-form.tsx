@@ -1,4 +1,5 @@
 import {
+  isOffBoard,
   neededToPublish,
   newTaskSchema,
   taskChangeSchema,
@@ -150,7 +151,7 @@ export function TaskForm({
   const needed = (field: Lacking) =>
     mayPublish && neededToPublish.some((one) => one === field) ? { 'aria-required': true } : {};
   // A task on the board is never handed to the form: it is read, not written.
-  const kind = task && task.state !== 'open' ? task.state : mayPublish ? 'new' : 'suggest';
+  const kind = task && isOffBoard(task.state) ? task.state : mayPublish ? 'new' : 'suggest';
   const under = task && task.state !== 'draft' ? standingOf(task, true) : words.whatFor;
   const sizes = Object.fromEntries(
     taskSizes.map((size) => [size, words.withXp(words.sizes[size], board.xp[size])]),

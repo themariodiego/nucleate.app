@@ -17,6 +17,18 @@ export type TaskSize = (typeof taskSizes)[number];
 export const taskStates = ['suggested', 'draft', 'open', 'declined'] as const;
 export type TaskState = (typeof taskStates)[number];
 
+/**
+ * The states of a task that is not on the board: a suggestion, a draft, and a suggestion that was
+ * decided against. Every other state, today `open` and from story 3.3 on those of a task
+ * somebody holds, is on the board, where what a task says is no longer written.
+ */
+export const offBoardStates = ['suggested', 'draft', 'declined'] as const satisfies TaskState[];
+export type OffBoardState = (typeof offBoardStates)[number];
+
+/** Whether a task that stands so is not on the board. The one reading of it, for the store and the screens. */
+export const isOffBoard = (state: TaskState): state is OffBoardState =>
+  offBoardStates.some((one) => one === state);
+
 /** The moves a task can make, as a table: from each state, the states it may be put in next. */
 const moves: Record<TaskState, readonly TaskState[]> = {
   suggested: ['open', 'declined'],
@@ -29,10 +41,11 @@ const moves: Record<TaskState, readonly TaskState[]> = {
 
 /**
  * Whether a task that is `from` may be written as `to`. Only a task that is not on the board is
- * written at all: where it stands (`to` is `from`), or by a move of the table.
+ * written at all, which is asked before the table: where it stands (`to` is `from`), or by a move
+ * of the table. So no move that a later story adds for a task on the board lets this write it.
  */
 export const canBecome = (from: TaskState, to: TaskState): boolean =>
-  from !== 'open' && (from === to || moves[from].includes(to));
+  isOffBoard(from) && (from === to || moves[from].includes(to));
 
 /** Words of several lines, as a task keeps them: without the spaces around them. */
 const text = z.string().trim().max(taskLimits.text);

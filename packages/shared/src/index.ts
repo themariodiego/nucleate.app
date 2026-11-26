@@ -89,9 +89,11 @@ export {
 } from './settings';
 export {
   canBecome,
+  isOffBoard,
   neededToPublish,
   newTaskSchema,
   taskChangeSchema,
+  offBoardStates,
   taskLimits,
   taskRefusedSchema,
   taskSchema,
@@ -99,6 +101,7 @@ export {
   taskStates,
   tasksSchema,
   type NewTask,
+  type OffBoardState,
   type Task,
   type TaskChange,
   type TaskRefused,

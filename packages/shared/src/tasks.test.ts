@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import {
   canBecome,
+  isOffBoard,
   newTaskSchema,
   taskChangeSchema,
   taskLimits,
@@ -36,6 +37,15 @@ it('moves a task as the table says, one test for every pair of states', () => {
     'declined → declined',
     // A published task is written by nothing here: not again, and not back to a draft.
   ]);
+});
+
+it('writes only a task that is not on the board: that is asked before the table of moves', () => {
+  expect(taskStates.filter(isOffBoard)).toEqual(['suggested', 'draft', 'declined']);
+  // From a state on the board nothing is allowed, whatever a later story adds to the table:
+  // not another state, and not the same one again, which would write the task over.
+  for (const from of taskStates.filter((state) => !isOffBoard(state))) {
+    for (const to of taskStates) expect(canBecome(from, to), `${from} → ${to}`).toBe(false);
+  }
 });
 
 it('publishes no task that does not say what done looks like, and keeps a draft or a suggestion without it', () => {

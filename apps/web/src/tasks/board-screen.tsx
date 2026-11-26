@@ -1,4 +1,4 @@
-import { can, type Task, type Tasks } from '@nucleate/shared';
+import { can, isOffBoard, type Task, type Tasks } from '@nucleate/shared';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { api, useAnswer } from '../api';
 import { Bar, NotLoaded } from '../home-screen';
@@ -78,8 +78,9 @@ export function BoardScreen() {
   const title = useTitleTakesKeyboard();
   const mayPublish = can(member, 'publish-tasks');
   const board = loaded.state === 'ready' ? loaded.data : undefined;
-  const open = board?.tasks.filter(({ state }) => state === 'open') ?? [];
-  const offBoard = board?.tasks.filter(({ state }) => state !== 'open') ?? [];
+  // Every task on the board is open today: nobody holds one before story 3.3.
+  const open = board?.tasks.filter(({ state }) => !isOffBoard(state)) ?? [];
+  const offBoard = board?.tasks.filter(({ state }) => isOffBoard(state)) ?? [];
   const offBoardName = mayPublish ? words.offBoard : words.yourSuggestions;
   return (
     <>

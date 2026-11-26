@@ -1,4 +1,4 @@
-import { can, type Task, type Tasks } from '@nucleate/shared';
+import { can, isOffBoard, type Task, type Tasks } from '@nucleate/shared';
 import { useId, useState } from 'react';
 import { api, useAnswer } from '../api';
 import { Bar, CouldNotLoadNotice, Notice } from '../home-screen';
@@ -50,7 +50,7 @@ function TaskRead({ task, board }: { task: Task; board: Tasks }) {
         </h1>
         <TaskFacts task={task} board={board} full />
         {/* A member's own suggestion, which is not on the board. */}
-        {task.state !== 'open' && <p className="text-body-sm">{standingOf(task, false)}</p>}
+        {isOffBoard(task.state) && <p className="text-body-sm">{standingOf(task, false)}</p>}
       </div>
       {task.why && <Part title={words.why}>{task.why}</Part>}
       {task.done && (
@@ -113,7 +113,8 @@ export function TaskScreen({ id }: { id?: string }) {
     );
   }
   const mayPublish = can(member, 'publish-tasks');
-  if (task && (task.state === 'open' || !mayPublish)) return <TaskRead task={task} board={board} />;
+  if (task && !(isOffBoard(task.state) && mayPublish))
+    return <TaskRead task={task} board={board} />;
   return (
     <TaskForm
       task={task}

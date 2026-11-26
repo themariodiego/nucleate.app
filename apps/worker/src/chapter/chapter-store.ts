@@ -1,6 +1,7 @@
 import {
   can,
   leavesNoLead,
+  offBoardStates,
   type Accent,
   type Action,
   type memberStatuses,
@@ -23,7 +24,7 @@ import {
   type WhoAmI,
 } from '@nucleate/shared';
 import { DurableObject } from 'cloudflare:workers';
-import { and, desc, eq, ne } from 'drizzle-orm';
+import { and, desc, eq, ne, notInArray } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/durable-sqlite';
 import { migrate } from 'drizzle-orm/durable-sqlite/migrator';
 import migrations from '../../migrations/chapter/migrations';
@@ -586,7 +587,7 @@ export class ChapterStore extends DurableObject<Env> {
       tasks: db
         .select({ title, example })
         .from(tasks)
-        .where(eq(tasks.state, 'open'))
+        .where(notInArray(tasks.state, offBoardStates))
         .orderBy(tasks.createdAt, title)
         .all(),
     };

@@ -1,6 +1,7 @@
 import {
   can,
   canBecome,
+  isOffBoard,
   type NewTask,
   type Task,
   type TaskChange,
@@ -45,8 +46,8 @@ export function tasksFor(tx: Transaction, actor: Member): Tasks {
     .all();
   const mayPublish = can(actor, 'publish-tasks');
   const theirs = ({ suggestedBy }: Row) => mayPublish || suggestedBy === actor.id;
-  const offBoard = rows.filter((row) => row.state !== 'open' && theirs(row)).reverse();
-  const shown = [...rows.filter(({ state }) => state === 'open'), ...offBoard];
+  const offBoard = rows.filter((row) => isOffBoard(row.state) && theirs(row)).reverse();
+  const shown = [...rows.filter(({ state }) => !isOffBoard(state)), ...offBoard];
   return {
     tasks: shown.map((row) => told(tx, row)),
     teams: tx.select({ id: teams.id, name: teams.name }).from(teams).orderBy(teams.nameKey).all(),
