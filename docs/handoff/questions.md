@@ -16,25 +16,6 @@ The product owner answers in this file or in the conversation. An answered quest
 
 These wait for the product owner. Asked and answered on 23 November 2026: Q11, Q18, Q20, Q22, Q33, Q37, Q49, Q52, Q53, Q54 and Q56 (answers A20 to A29); Q47, Q48, Q50, Q51, Q55, Q57 and Q59 were minor and are settled below. Q58 (renaming or deleting a team, withdrawing a request) would add a story, so it waits for the product owner. Q60, from the preview's move on 24 November 2026, asks how `dk.nucleate.app` reaches the production account of answer A24; it is needed before Epic 12. Q61 and Q62, from story 2.8 on 24 November 2026, ask what the chapter's history holds beside changes of settings (with an invited address or without), and three things a chapter's settings start with or allow; each is built one way meanwhile. Q63, from story 2.9 on 24 November 2026, asks whether the screen at another chapter's address should say "not found" in those words; it is minor and is built with the words the design guide has. Q19 needs an answer from HQ: who is responsible for members' data. Q64 to Q66, from story 3.1 on 26 November 2026, ask what a published task must have, what happens to a task after it is written, and who of a team may publish; each is built one way meanwhile.
 
-### Q64 · NA-28, what a published task must have · 2026-11-26
-**Question:** Story 3.1 lets me create a task "with a title, why it matters, what done looks like, a team, a size and a due date", and forbids publishing only a task "that has no description of what done looks like". Must a published task also have a team, a due date, or a sentence on why it matters?
-**Why it matters:** A new chapter has no teams, so a rule that asks for one would stop its leads publishing anything until they make a team. Story 3.7 nudges by the due date, and answer A7 finds the reviewer through the team: both have a fallback for a task with neither. Asking for more later refuses nothing that exists, but a lead would meet a stricter form.
-**Options:** A only a title and what done looks like are needed to publish; team, due date and why are offered, and "No team" and no date are allowed / B why it matters is needed too, as requirement R5 says a task says both / C a team and a due date are needed as well.
-**Meanwhile:** A. The rule is one line of `packages/shared/src/tasks.ts`, which the page, the route and the tests all ask. A due date in the past is also taken: nothing compares it with today yet.
-
-### Q65 · NA-28, a task after it is written · 2026-11-26
-**Question:** No story of Epic 3 says how a lead corrects a published task (a wrong date, a typing mistake), removes one, the three example tasks among them, or clears a draft or a suggestion that was decided against. The architecture names "any → archived by a lead"; no story builds it. Should Epic 3 get a small story for it?
-**Why it matters:** As built, a published task cannot be changed or taken off the board by anybody, and "Drafts and suggestions" keeps every draft and every declined suggestion for good. A chapter's three example tasks stay on its board until somebody does them.
-**Options:** A a story "Change or archive a task" in Epic 3, in your words (a lead or coordinator changes a published task that nobody holds, and archives any task) / B leave it until members ask.
-**Meanwhile:** Nothing built. A draft and a waiting suggestion can be changed before they are published; a decision against a suggestion can be taken back by publishing it.
-
-### Q66 · NA-28, who may publish · 2026-11-26
-**Question:** "As a lead or coordinator, I want to publish a task": is the coordinator the chapter's role alone, or may a team's coordinator who is a member publish tasks for their own team, and decide on suggestions for it?
-**Why it matters:** Answer A7 makes a team's coordinator the reviewer of its tasks, so a member who coordinates a team will approve work on tasks they could not have published. Story 2.6 gave a team coordinator one right, answering requests to join their team, whatever their role.
-**Options:** A the chapter's roles alone: leads and coordinators publish, a team coordinator who is a member suggests / B a team coordinator also publishes, and decides on suggestions, for their own team.
-**Meanwhile:** A. `publish-tasks` in `packages/shared/src/permissions.ts` names the two roles; B would mark it as an action a team's coordinator may take too, as `answer-join-requests` is, and ask it with the task's team.
-
-
 ### Q63 · NA-27, the words of "not found" · 2026-11-24
 **Question:** Story 2.9 says: "Signed in to Alpha, when I change the address to a Beta page I see not found." The screen there, since stories 1.3 and 2.7, is one card that says "There is no chapter here for you", "Check the address, or go to the chapter you belong to." and offers "Go to your chapter" (`docs/DESIGN.md`, section 5). It never says the words "not found". Is that card what the criterion means?
 **Why it matters:** The words are the design guide's and are the same for a chapter one is not in and for an address that no chapter has, so that nothing tells the two apart. Other wording would change that card everywhere it shows, and the tests of four earlier stories that read it.
@@ -189,6 +170,24 @@ These wait for the product owner. Asked and answered on 23 November 2026: Q11, Q
 > 2. A lead can delete a team after confirming; its members stay in the chapter, its coordinator is a member again where no other team makes them one, and open requests to join it end.
 > 3. A member can take back their own request to join before anybody has answered it.
 > 4. A team coordinator and a member cannot rename or delete a team.
+
+### A32 · NA-28 (was Q64) · 2026-11-26
+**Question:** What must a published task have besides what done looks like: a team, a due date, a sentence on why it matters?
+**Answer:** "Also require 'why it matters'." A task is published only with a title, why it matters and what done looks like, as requirement R5 says a task says both. Team and due date stay optional, because a new chapter has no teams; "No team" and no date are allowed. Built in story 3.1's fix round: one rule in `packages/shared/src/tasks.ts`, asked by the page, the route and the tests.
+
+### A33 · NA-28 (was Q65) · 2026-11-26
+**Question:** No story says how a lead corrects a published task, removes one (the three example tasks among them), or clears old drafts and declined suggestions. Should Epic 3 get a small story for it?
+**Answer:** "Yes, a small story in Epic 3." The stories are the product owner's, so this is a suggestion for the product owner to put in `docs/stories/`, in their own words. The orchestrator builds it last in Epic 3 once it is on the board.
+
+> **Suggested story for Epic 3: Change or archive a task.** As a lead or coordinator, I want to correct a task after it is published and take off the board what should not be there, so that the board says what is true.
+> 1. A lead or coordinator can change a published task that nobody holds: its title, why it matters, what done looks like, team, size, due date and playbook; the same rules hold as for a new task.
+> 2. A lead or coordinator can archive any task that nobody holds, a draft, a suggestion or a declined one among them, after confirming; it leaves the board and the lists and is kept, not deleted.
+> 3. A task somebody holds cannot be changed or archived until it is given back or done; the page says why.
+> 4. A member cannot change or archive a task.
+
+### A34 · NA-28 (was Q66) · 2026-11-26
+**Question:** Is "lead or coordinator" the chapter's roles alone, or may a member who coordinates a team (story 2.6) publish tasks for their own team and decide on suggestions for it?
+**Answer:** "Chapter roles only." Leads and the chapter's coordinators publish and decide on suggestions, for any team and for none; a team's coordinator who is a member suggests like any member, and still reviews the team's work as answer A7 says. The PRD's role table says a coordinator "Leads a team" and may "Publish tasks for their team"; this answer reads the chapter role as the coordinator and does not narrow it to one team.
 
 ## Settled by the orchestrator
 
