@@ -3701,8 +3701,8 @@
       "source": "docs/stories/nucleate-app-epic-3-stories.md#story-31-create-a-task-with-a-clear-finish-line",
       "criteria": 5,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-26T17:10",
-      "updates": 5,
+      "updated": "2026-11-26T17:13",
+      "updates": 6,
       "comments": [
         {
           "at": "2026-11-26T14:59",
@@ -3733,6 +3733,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In Progress. Review, first pass: returned. Code approved with no must-fix; the five checks are green on 41dab46 (894 tests, 212 browser tests, isolation 119 of 119); design found two must-fix, both small. docs/reviews/na-28-review.md has all of it, with \"Decided by the orchestrator for the fix round\".\n1. The components page shows neither TextArea nor --leading-reading (DESIGN.md line 111).\n2. The form's loading skeleton is the reading page's four bars, and the card grows by about 900 pixels when the form arrives (DESIGN.md line 137).\n3. Answer A32: a task is published only with a title, why it matters and what done looks like; the hint says which fields are needed.\nAlso taken this round: the should-fix items listed under \"Decided by the orchestrator\"."
+        },
+        {
+          "at": "2026-11-26T17:13",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Fix round after the first review, started from 6ec8898."
         }
       ]
     },
