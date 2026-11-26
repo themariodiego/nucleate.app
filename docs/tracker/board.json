@@ -3859,12 +3859,12 @@
       "story": "3.2",
       "title": "See the board",
       "parent": "NA-3",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-3-stories.md#story-32-see-the-board",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-26T21:34",
-      "updates": 9,
+      "updated": "2026-11-26T21:41",
+      "updates": 15,
       "comments": [
         {
           "at": "2026-11-26T18:57",
@@ -3919,8 +3919,85 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In QA. Review, second pass: approved. Range 3369120..7518b55 read by the same code reviewer (no must-fix; the socket policy is sound with no timer leak, the broadcast is silent for drafts, suggestions and decisions, fromOwnPage still passes a plain cross-site GET so the isolation suite's GET /live behaves as before) and looked at again by the same design reviewer (all five items hold at 320, 390, 1024, 1280 and 1440; axe clean in six states). The orchestrator's five checks on 59b2aee: typecheck pass, lint pass, pnpm test 914 of 914, pnpm e2e 226 of 226 (9.4 min), pnpm check pass (isolation 120 of 120, shell 152.4 KB of 180). Carried items are in docs/reviews/na-29-review.md, second pass: to 3.3 (refused-open counter never resets after a long loss, a unit test of fromOwnPage, the first pass's items), 3.4 (the task page's column), the gate (Bar from a screen, the kept filter on a shared device, the button pattern elsewhere, forced colours on every board state, Enter on the cue, the segmented block, '0 of 0'). To QA: four criteria at e2e/na-29.spec.ts lines 68, 125, 205, 261 as the hand-over names them; AC4's film must show the row arriving on a member's board without a reload."
+        },
+        {
+          "at": "2026-11-26T21:40",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Four columns with their tasks and counts: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Four columns with their tasks and counts",
+              "path": "evidence/NA-29/ac1.webm",
+              "bytes": 2096178
+            }
+          ]
+        },
+        {
+          "at": "2026-11-26T21:40",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Filter by team, size and mine, kept on return: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Filter by team, size and mine, kept on return",
+              "path": "evidence/NA-29/ac2.webm",
+              "bytes": 2208241
+            }
+          ]
+        },
+        {
+          "at": "2026-11-26T21:40",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — One column at a time on a phone, and moving between them: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "One column at a time on a phone, and moving between them",
+              "path": "evidence/NA-29/ac3.webm",
+              "bytes": 1179066
+            }
+          ]
+        },
+        {
+          "at": "2026-11-26T21:40",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — Another's publish arrives within seconds, no reload: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "Another's publish arrives within seconds, no reload",
+              "path": "evidence/NA-29/ac4.webm",
+              "bytes": 970273
+            }
+          ]
+        },
+        {
+          "at": "2026-11-26T21:41",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence, story 3.2 (NA-29). Recorded with `pnpm e2e:evidence e2e/na-29.spec.ts` on `ad5b7dd` (code head `7518b55`; the commits after it touch only the board and the review), after `pnpm seed` on a freshly started local app: 9 of 9 passed, `results.json` holds no `no close-up` note. Each criterion judged from its MP4's frames at full size and at 390 wide (`evidence/NA-29/frames/`), not from the test's green.\n\n- **AC1, pass.** The four columns side by side at 1280; close-ups readable at 390 for 2 s or more: \"Open 4\", a card's \"Events Large · Due Sat 26 Dec\", \"In progress 0\", \"In review 0\", \"Done 0\", each with its sentence (\"Nothing in review. Work sent for review waits here.\", \"Nothing done yet. Approved work is listed here.\"); Nora, a member, then reads the same \"Open 4\". Only Open holds tasks: nothing moves a task into the other three before story 3.3 (the builder's decision 8, accepted by the review), so they show their count of 0 and say what will be there.\n- **AC2, pass.** Team \"Events\" leaves one task, \"Open 1 of 6\" in close-up (about 4 s); Size \"Small\" leaves the two small tasks, each reading \"Small\"; Nora presses Mine and reads \"Open 1 of 6\" with \"Run a quiz night for new members\"; after she comes back (reload, then Home and back) Mine is still pressed with \"1 of 6\" and \"Clear filters\"; Greta's own filter, \"Small\" with \"Open 2 of 6\", is readable for about 8 s; Clear filters brings \"Open 6\" back.\n- **AC3, pass.** At 390 by 844 the four names stand two by two; pressing In review shows \"In review 0\" chosen with \"Nothing in review. Work sent for review waits here.\" and Open's list gone (about 2.5 s); the right arrow chooses \"Done 0\", with the ring, and \"Nothing done yet.\" (about 3.5 s); left twice gives \"Nothing in progress. A task somebody claims moves here.\"; at 320 by 568 \"Open 3\" is chosen and the row stands inside the window (8 s and more).\n- **AC4, pass.** Nora's board is open on \"Open 3\"; Carl publishes from another browser and \"Order name badges for the meetup\" arrives on her board, readable in close-up for about 4 s; sampled at a tenth of a second, \"Open 3\" turns to \"Open 4\" from one frame to the next with no blank page and no skeleton between them, so the page was not loaded again; Carl then publishes Nora's suggestion: \"Run a quiz night for new members\" moves onto her board, and under Your suggestions \"A lead or coordinator will decide.\" becomes \"Published. It is on the board.\", readable for 4 s and more.\n\n**Seen on the way, not failures:**\n- AC2: the Size step's close-up has \"Open 2 of 6\" under the caption's bar; the same words are readable later, under Greta's kept filter.\n- AC3: the close-ups of the Open and In progress steps sit just below the chosen tab, so that tab is read only in the zoom's movement. In review, Done and the 320 shot show the chosen tab plainly.\n- AC4: \"Open 4\" and the step \"The page was not loaded anew\" are only on the whole screen, too small to read at 390. The arriving row and \"Published. It is on the board.\" are the words that prove it in close-up, and the not-reloading is shown by the page staying in place, not by any words.\n- `node scripts/board.mjs evidence` copies the MP4 to `evidence/NA-29/acN.webm`: it is an MP4 under a .webm name, as NA-28's is.\n\nGallery: https://nucleate-app-evidence.pages.dev/na-29/\n\nTo record again: `pnpm dev`, `pnpm seed`, `pnpm e2e:evidence e2e/na-29.spec.ts`, then `pnpm evidence:publish`."
+        },
+        {
+          "at": "2026-11-26T21:41",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-29/"
     },
     {
       "key": "NA-30",

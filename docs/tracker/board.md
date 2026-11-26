@@ -29,12 +29,12 @@ What waits for you is the line in bold under its epic. Change the board with `no
 
 ## Epic 3: Task board (0/8 done)
 
-**Waiting for you: NA-28 ([watch](https://nucleate-app-evidence.pages.dev/na-28/)).** Merge this epic’s pull request to accept it, or comment `send back NA-28: your reason` on it to return it.
+**Waiting for you: NA-28 ([watch](https://nucleate-app-evidence.pages.dev/na-28/)) and NA-29 ([watch](https://nucleate-app-evidence.pages.dev/na-29/)).** Merge this epic’s pull request to accept them, or comment `send back NA-28: your reason` on it to return one.
 
 | Key | Story | Status | Evidence |
 | --- | --- | --- | --- |
 | NA-28 | 3.1 Create a task with a clear finish line | In Acceptance | 5/5 pass · [watch](https://nucleate-app-evidence.pages.dev/na-28/) |
-| NA-29 | 3.2 See the board | In QA |  |
+| NA-29 | 3.2 See the board | In Acceptance | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-29/) |
 | NA-30 | 3.3 Claim a task | New |  |
 | NA-31 | 3.4 Submit my work | New |  |
 | NA-32 | 3.5 Review submitted work | New |  |
