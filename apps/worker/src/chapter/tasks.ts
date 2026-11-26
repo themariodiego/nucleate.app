@@ -20,16 +20,18 @@ type Row = typeof tasks.$inferSelect;
 export type TaskAnswer = Task | TaskRefused | { refused: 'noTask' } | undefined;
 
 /**
- * A task as a member is told it: what it says and where it stands, and who suggested it by the
- * name they have in the chapter, which a member keeps when they are paused or removed.
+ * A task as a member is told it: what it says and where it stands, who suggested it by the name
+ * they have in the chapter, which a member keeps when they are paused or removed, and whether
+ * that was the member who reads it.
  */
-function told(tx: Transaction, row: Row): Task {
+function told(tx: Transaction, row: Row, reader: Member): Task {
   const { id, title, why, done, teamId, size, due, playbookId, state, example } = row;
   const { name } = members;
   const suggester =
     row.suggestedBy && tx.select({ name }).from(members).where(eq(members.id, row.suggestedBy));
   const suggestedBy = suggester ? (suggester.get()?.name ?? null) : null;
-  return { id, title, why, done, teamId, size, due, playbookId, state, example, suggestedBy };
+  const said = { id, title, why, done, teamId, size, due, playbookId, state, example };
+  return { ...said, suggestedBy, yours: row.suggestedBy === reader.id };
 }
 
 /**
@@ -49,7 +51,7 @@ export function tasksFor(tx: Transaction, actor: Member): Tasks {
   const offBoard = rows.filter((row) => isOffBoard(row.state) && theirs(row)).reverse();
   const shown = [...rows.filter(({ state }) => !isOffBoard(state)), ...offBoard];
   return {
-    tasks: shown.map((row) => told(tx, row)),
+    tasks: shown.map((row) => told(tx, row, actor)),
     teams: tx.select({ id: teams.id, name: teams.name }).from(teams).orderBy(teams.nameKey).all(),
     playbooks: tx
       .select({ id: playbooks.id, title: playbooks.title })
@@ -91,7 +93,7 @@ export function startTask(tx: Transaction, actor: Member, asked: NewTask, now: D
     suggestedBy: suggested ? actor.id : null,
     ...(asked.state === 'open' && published(actor, now)),
   };
-  return told(tx, tx.insert(tasks).values(row).returning().get());
+  return told(tx, tx.insert(tasks).values(row).returning().get(), actor);
 }
 
 /**
@@ -114,14 +116,14 @@ export function changeTask(
   if (!canBecome(before.state, asked.state)) return { refused: 'moved' };
   if (asked.state === 'declined') {
     // The first decision stands, with who made it and when: a second one writes nothing.
-    if (before.state === 'declined') return told(tx, before);
+    if (before.state === 'declined') return told(tx, before, actor);
     const decided = { state: asked.state, decidedBy: actor.id, decidedAt: now, updatedAt: now };
     tx.update(tasks).set(decided).where(eq(tasks.id, id)).run();
-    return told(tx, { ...before, ...decided });
+    return told(tx, { ...before, ...decided }, actor);
   }
   const refused = unknownIn(tx, asked);
   if (refused) return refused;
   const change = { ...asked, updatedAt: now, ...(asked.state === 'open' && published(actor, now)) };
   tx.update(tasks).set(change).where(eq(tasks.id, id)).run();
-  return told(tx, { ...before, ...change });
+  return told(tx, { ...before, ...change }, actor);
 }

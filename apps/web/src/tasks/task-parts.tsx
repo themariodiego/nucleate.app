@@ -1,19 +1,21 @@
-import { dayOfDate, timeZoneOrDevice, type Task, type Tasks } from '@nucleate/shared';
+import { dayOfDate, isOffBoard, timeZoneOrDevice, type Task, type Tasks } from '@nucleate/shared';
 import { text } from '../text';
 import { Tag } from '../ui/tag';
 
 const words = text.tasks;
 
 /**
- * Where a task that is not on the board stands, in a line: a draft, a suggestion that waits, or
- * one that was decided against. Who suggested it is said to those who decide; its own member is
- * told that somebody will.
+ * Where a task stands, in a line, for the lists under the board and a suggestion's own page: a
+ * draft, a suggestion that waits, or one that was decided against. Who suggested it is said to
+ * those who decide. Its own member is told what became of it and what they can do next: that
+ * somebody will decide, that it was not published and whom to ask, or that it is on the board.
  */
 export function standingOf(task: Task, mayPublish: boolean): string {
+  if (!isOffBoard(task.state)) return words.publishedYours;
   if (task.state === 'draft') return words.draft;
   const by = mayPublish && task.suggestedBy ? [words.suggestedBy(task.suggestedBy)] : [];
-  if (task.state === 'declined') return [words.notPublished, ...by].join(' · ');
-  return by[0] ?? words.waiting;
+  if (task.state === 'suggested') return by[0] ?? words.waiting;
+  return mayPublish ? [words.notPublished, ...by].join(' · ') : words.notPublishedYours;
 }
 
 /**

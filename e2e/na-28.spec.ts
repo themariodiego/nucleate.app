@@ -516,10 +516,21 @@ test('AC5: as a member, I suggest a task, and a lead or coordinator decides whet
     await openBoard(page, gamma.slug);
     await expect(await seen(rowOf(openTasks(page), quiz))).toBeVisible();
   });
-  await test.step('And is told that the stickers were not published', async () => {
-    await expect(await seen(rowOf(hers(), stickers))).toContainText('Not published');
-    await expect(rowOf(hers(), quiz)).toHaveCount(0);
+  await test.step('Under Your suggestions she is told that it was published', async () => {
+    await expect(await seen(rowOf(hers(), quiz))).toContainText('Published. It is on the board.');
+  });
+  await test.step('And that the stickers were not, with what she can do next', async () => {
+    await expect(await seen(rowOf(hers(), stickers))).toContainText(
+      'Not published. Ask a lead or coordinator why.',
+    );
     await expectNoAccessibilityViolations(page);
+  });
+  await test.step('The suggestion’s own page says the same', async () => {
+    await rowOf(hers(), stickers).getByRole('link').click();
+    await expect(title(page, stickers)).toBeVisible();
+    await expect(
+      closeUp(page.getByText('Not published. Ask a lead or coordinator why.')),
+    ).toBeVisible();
   });
 });
 

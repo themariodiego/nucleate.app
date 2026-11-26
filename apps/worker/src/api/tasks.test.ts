@@ -277,6 +277,28 @@ it('lets every member suggest a task, shows it to its member and to those who ma
   expect((await (await signedIn('alpha.lead')).write({ state: 'suggested' })).status).toBe(201);
 });
 
+it('tells each member which tasks they suggested themselves, also once one is published', async () => {
+  const [alma, anton, aksel] = [
+    await signedIn('alpha.member1'),
+    await signedIn('alpha.member2'),
+    await signedIn('alpha.coordinator'),
+  ];
+  const quiz = await written(await alma.write({ title: 'A quiz night', state: 'suggested' }));
+  expect(quiz.yours).toBe(true);
+  const yours = async (asker: typeof alma) =>
+    (await asker.tasks()).tasks.filter((task) => task.yours).map(({ title }) => title);
+  expect(await yours(alma)).toEqual(['A quiz night']);
+  // To the coordinator who decides it is somebody's, and not his.
+  expect(await yours(aksel)).toEqual([]);
+
+  const published = await written(await aksel.change(quiz.id, { ...clear, title: 'A quiz night' }));
+  // Not his for having published it, and still hers on the board; nobody else's.
+  expect(published.yours).toBe(false);
+  expect(await yours(alma)).toEqual(['A quiz night']);
+  expect(await yours(anton)).toEqual([]);
+  expect(await yours(aksel)).toEqual([]);
+});
+
 it('lets a lead or coordinator decide on a suggestion: published with their changes, or declined, which can be taken back', async () => {
   const [alma, asta, aksel] = [
     await signedIn('alpha.member1'),
@@ -299,8 +321,10 @@ it('lets a lead or coordinator decide on a suggestion: published with their chan
   // Declined by the lead: as she wrote it, and still hers to see. Twice answers the same.
   const declined = await asta.change(stickers.id, { state: 'declined' });
   const again = await aksel.change(stickers.id, { state: 'declined' });
-  expect(await written(declined)).toEqual({ ...stickers, state: 'declined' });
-  expect([again.status, await written(again)]).toEqual([200, { ...stickers, state: 'declined' }]);
+  // To whoever decides, it is as its member wrote it, and not theirs.
+  const asDecided = { ...stickers, state: 'declined', yours: false };
+  expect(await written(declined)).toEqual(asDecided);
+  expect([again.status, await written(again)]).toEqual([200, asDecided]);
   expect(await alma.titles()).toEqual([...open, 'A quiz night (open)', 'Stickers (declined)']);
   // A suggestion is no draft: it is published or declined, not kept as somebody else's draft.
   const asDraft = await asta.change(stickers.id, { ...clear, state: 'draft' });

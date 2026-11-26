@@ -194,6 +194,10 @@ export const text = {
     suggestedBy: (name: string) => `Suggested by ${name}`,
     waiting: 'A lead or coordinator will decide.',
     notPublished: 'Not published',
+    // To the member whose suggestion it was: what became of it, and what they can do next. No
+    // reason is kept with a decision, so the next step is to ask.
+    notPublishedYours: 'Not published. Ask a lead or coordinator why.',
+    publishedYours: 'Published. It is on the board.',
     example: 'Example',
     sizes: { small: 'Small', medium: 'Medium', large: 'Large' },
     withXp: (size: string, xp: number) => `${size} · ${xp} XP`,

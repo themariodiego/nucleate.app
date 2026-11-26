@@ -102,7 +102,8 @@ export type TaskChange = z.infer<typeof taskChangeSchema>;
 
 /**
  * A task, as a member of its chapter who may see it is told it. `example` marks the tasks every
- * chapter starts with; `suggestedBy` is the name of the member who suggested it, if one did.
+ * chapter starts with; `suggestedBy` is the name of the member who suggested it, if one did, and
+ * `yours` says that it was the member who reads it: a name would not, since two may share one.
  */
 export const taskSchema = z.object({
   id: z.string(),
@@ -116,6 +117,7 @@ export const taskSchema = z.object({
   state: z.enum(taskStates),
   example: z.boolean(),
   suggestedBy: z.string().nullable(),
+  yours: z.boolean(),
 });
 export type Task = z.infer<typeof taskSchema>;
 

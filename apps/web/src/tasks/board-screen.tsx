@@ -67,7 +67,8 @@ const listWaiting = (
 /**
  * `/<chapter>/board`: the chapter's published tasks, for every member, and the way to write one.
  * A lead or coordinator writes a task, and finds the drafts and the members' suggestions under the
- * board; a member suggests one, and finds their own suggestions there. The one permissions
+ * board; a member suggests one, and finds their own suggestions there, each with what became of
+ * it. The one permissions
  * function says who may what, and the server tells each member only the tasks they may see.
  * Columns, filters and claiming are stories 3.2 and 3.3: today every published task is open.
  */
@@ -80,7 +81,11 @@ export function BoardScreen() {
   const board = loaded.state === 'ready' ? loaded.data : undefined;
   // Every task on the board is open today: nobody holds one before story 3.3.
   const open = board?.tasks.filter(({ state }) => !isOffBoard(state)) ?? [];
-  const offBoard = board?.tasks.filter(({ state }) => isOffBoard(state)) ?? [];
+  const waiting = board?.tasks.filter(({ state }) => isOffBoard(state)) ?? [];
+  // A member's own suggestions that were published stay listed after those that were not, newest
+  // first, so that a suggestion never leaves the list without a word of what became of it.
+  const published = mayPublish ? [] : open.filter(({ yours }) => yours).reverse();
+  const offBoard = [...waiting, ...published];
   const offBoardName = mayPublish ? words.offBoard : words.yourSuggestions;
   return (
     <>
