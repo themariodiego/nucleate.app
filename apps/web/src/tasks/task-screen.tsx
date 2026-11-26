@@ -1,0 +1,128 @@
+import { can, type Task, type Tasks } from '@nucleate/shared';
+import { useId, useState } from 'react';
+import { api, useAnswer } from '../api';
+import { Bar, CouldNotLoadNotice, Notice } from '../home-screen';
+import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
+import { NotForYourRole } from '../shell/places';
+import { text } from '../text';
+import { Card } from '../ui/card';
+import { TaskForm } from './task-form';
+import { standingOf, TaskFacts } from './task-parts';
+
+const words = text.tasks;
+
+/** One part of what a task says, under a heading of its own; what done looks like is set apart on a tint. */
+function Part({
+  title,
+  apart = false,
+  children,
+}: {
+  title: string;
+  apart?: boolean;
+  children: string;
+}) {
+  const id = useId();
+  return (
+    <section
+      aria-labelledby={id}
+      className={`grid grid-cols-1 gap-8 ${apart ? 'rounded-field bg-accent-tint p-16' : ''}`}
+    >
+      <h2 id={id} className={`text-body-sm ${apart ? 'text-accent-ink' : 'text-ink-soft'}`}>
+        {title}
+      </h2>
+      {/* As it was written, line by line; a word longer than the card breaks inside it. */}
+      <p className="text-body leading-reading wrap-anywhere whitespace-pre-line">{children}</p>
+    </section>
+  );
+}
+
+/**
+ * A task to read: its title, what it is, why it matters, what done looks like, and the playbook
+ * that says how. Claiming it and what follows are stories 3.3 to 3.6.
+ */
+function TaskRead({ task, board }: { task: Task; board: Tasks }) {
+  const playbook = board.playbooks.find(({ id }) => id === task.playbookId);
+  return (
+    <Card className="grid grid-cols-1 gap-24">
+      <div className="grid grid-cols-1 gap-12">
+        <h1 {...useTitleTakesKeyboard()} className="text-title wrap-anywhere sm:text-title-lg">
+          {task.title}
+        </h1>
+        <TaskFacts task={task} board={board} full />
+        {/* A member's own suggestion, which is not on the board. */}
+        {task.state !== 'open' && <p className="text-body-sm">{standingOf(task, false)}</p>}
+      </div>
+      {task.why && <Part title={words.why}>{task.why}</Part>}
+      {task.done && (
+        <Part title={words.done} apart>
+          {task.done}
+        </Part>
+      )}
+      {playbook && <Part title={words.playbook}>{playbook.title}</Part>}
+    </Card>
+  );
+}
+
+/** A task in grey while it is on its way: a title, a line of facts and a few lines of what it says. */
+const waiting = (
+  <Card aria-busy className="grid grid-cols-1 gap-24">
+    <div aria-hidden className="grid grid-cols-1 gap-12">
+      <p className="text-title sm:text-title-lg">
+        <Bar>{words.titles.suggested}</Bar>
+      </p>
+      <p className="text-body-sm">
+        <Bar>{words.waiting}</Bar>
+      </p>
+      <p className="text-body leading-reading">
+        <Bar>{words.whatFor}</Bar>
+      </p>
+    </div>
+    <p className="sr-only">{text.load.waiting}</p>
+  </Card>
+);
+
+/**
+ * `/<chapter>/task/<id>` and `/<chapter>/task/new`: one task. A new one is the form, for a member
+ * who may publish and for a member who suggests. A task that is not on the board is the form
+ * again for a member who may publish it, and a page to read for the member who suggested it; a
+ * published task is a page to read for everybody. A task the member is not told of is no task
+ * here: a draft's address says as little to a member as an address of nothing.
+ */
+export function TaskScreen({ id }: { id?: string }) {
+  const { chapter, member } = useMe();
+  const loaded = useAnswer(() => api.tasks(chapter.slug));
+  const [refused, setRefused] = useState(false);
+  if (refused) return <NotForYourRole action="publish-tasks" saidByTheServer />;
+  if (loaded.state === 'loading') return waiting;
+  if (loaded.state === 'refused') {
+    return (
+      <Card>
+        <CouldNotLoadNotice retry={loaded.retry} />
+      </Card>
+    );
+  }
+  const board = loaded.data;
+  const task = board.tasks.find((one) => one.id === id);
+  if (id !== undefined && !task) {
+    return (
+      <Card>
+        <Notice title={words.noTask}>
+          <p className="text-body-sm text-ink-soft">{text.shell.choosePlace}</p>
+        </Notice>
+      </Card>
+    );
+  }
+  const mayPublish = can(member, 'publish-tasks');
+  if (task && (task.state === 'open' || !mayPublish)) return <TaskRead task={task} board={board} />;
+  return (
+    <TaskForm
+      task={task}
+      board={board}
+      mayPublish={mayPublish}
+      onMoved={loaded.retry}
+      onNotAllowed={() => {
+        setRefused(true);
+      }}
+    />
+  );
+}

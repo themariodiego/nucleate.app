@@ -218,6 +218,7 @@ export default function ComponentsPage() {
                 <Tag>{words.tags.design}</Tag>
                 <Tag>{words.tags.events}</Tag>
                 <Tag>{words.tags.partnersAndGrowth}</Tag>
+                <Tag>{words.tags.rightToLeft}</Tag>
               </Row>
             </Block>
 

@@ -121,11 +121,8 @@ export const text = {
       toCome: 'Your tasks, your week and the feed will be here.',
       firstStep: ['Fill in your profile', 'Change your profile'],
     },
-    board: {
-      name: 'Board',
-      toCome: 'The chapter’s tasks will be here, from open to done.',
-      firstStep: ['Add your skills', 'Change your skills'],
-    },
+    // Board has content of its own since story 3.1: its words are under `tasks`.
+    board: { name: 'Board' },
     focus: {
       name: 'Focus',
       toCome: 'Your focus sessions will be here, with who is working now.',
@@ -176,7 +173,77 @@ export const text = {
       'manage-members': 'change roles, pause memberships and remove people',
       'manage-teams': 'create teams and choose who is on them',
       'change-settings': 'change the chapter’s settings',
+      'publish-tasks': 'write drafts, publish tasks and decide on suggestions',
     },
+  },
+  // The chapter's tasks (Epic 3). Where tasks are is "Board"; the week's ranking is "Rank", and
+  // never a board. A task says why it matters and what done looks like.
+  tasks: {
+    whatFor: 'A task says why it matters and what done looks like, so that anybody can finish it.',
+    newTask: 'New task',
+    suggest: 'Suggest a task',
+    // The published tasks nobody holds yet, with how many they are: the first column to be.
+    open: 'Open',
+    openTasks: 'Open tasks',
+    noneOpen: 'No open tasks. A task is listed here once a lead or coordinator publishes it.',
+    notLoaded: 'The tasks could not be loaded.',
+    // What is not on the board: for those who may publish, and for a member their own.
+    offBoard: 'Drafts and suggestions',
+    yourSuggestions: 'Your suggestions',
+    draft: 'Draft',
+    suggestedBy: (name: string) => `Suggested by ${name}`,
+    waiting: 'A lead or coordinator will decide.',
+    notPublished: 'Not published',
+    example: 'Example',
+    sizes: { small: 'Small', medium: 'Medium', large: 'Large' },
+    withXp: (size: string, xp: number) => `${size} · ${xp} XP`,
+    due: (day: string) => `Due ${day}`,
+    // A task's own page.
+    noTask: 'There is no task here',
+    about: 'About this task',
+    isExample: 'An example of a clear task, which every chapter starts with.',
+    // The form a task is written in. Its titles: a new task, a member's suggestion, and a task
+    // that is not on the board yet, opened by somebody who may publish it.
+    titles: {
+      new: 'New task',
+      suggest: 'Suggest a task',
+      draft: 'Draft',
+      suggested: 'Suggested task',
+      declined: 'Suggested task',
+    },
+    decides: 'A lead or coordinator decides whether to publish it.',
+    title: 'Title',
+    titleHint: 'What is to be done, in a few words.',
+    why: 'Why it matters',
+    whyHint: 'What it leads to, for the chapter or its members.',
+    done: 'What done looks like',
+    doneHint: 'What is there when it is finished, so that nobody has to ask.',
+    team: 'Team',
+    teamHint: 'The team whose work it is.',
+    noTeam: 'No team',
+    size: 'Size',
+    sizeHint: 'How much work it is, with the XP a finished task of that size earns.',
+    dueDate: 'Due date',
+    dueHint: (zone: string) => `The last day to finish it, by the chapter’s clock: ${zone}.`,
+    playbook: 'Playbook',
+    playbookHint: 'A playbook that says how it is done.',
+    noPlaybook: 'No playbook',
+    publish: 'Publish task',
+    saveDraft: 'Save draft',
+    suggestIt: 'Suggest task',
+    decline: 'Don’t publish',
+    noTitle: 'Enter a title.',
+    noDone: 'Say what done looks like before you publish.',
+    // Toasts: one line, about thirty letters on the narrowest phone.
+    published: 'Task published.',
+    draftSaved: 'Draft saved.',
+    suggested: 'Suggestion sent.',
+    declined: 'Suggestion not published.',
+    notSaved: 'Not saved. Try again.',
+    // No answer came: the server may have kept it all the same.
+    noAnswer: 'No answer. Check the board.',
+    // Published or decided on by somebody else a moment ago, or its team is gone: shown as it is now.
+    changed: 'It changed meanwhile. Check it.',
   },
   // A chapter's teams, which everybody sees and a lead starts and fills. A team's coordinator is a
   // "team coordinator" wherever it is named, so that it is never read as the chapter's role.

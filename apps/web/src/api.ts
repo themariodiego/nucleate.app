@@ -13,14 +13,19 @@ import {
   sessionSchema,
   settingsChangedSchema,
   settingsRefusedSchema,
+  taskRefusedSchema,
+  taskSchema,
+  tasksSchema,
   teamRefusedSchema,
   teamsSchema,
   type ConsentDecision,
   type Invite,
+  type NewTask,
   type NewTeam,
   type MemberChange,
   type Profile,
   type SettingsChange,
+  type TaskChange,
 } from '@nucleate/shared';
 import { useEffect, useState } from 'react';
 
@@ -114,6 +119,21 @@ async function changeMember(chapter: string, id: string, change: MemberChange) {
 }
 
 /**
+ * Writes a task: a new one, or, named by its `id`, a change to one that is not on the board. The
+ * task as it is now, or why it was not written (a 409): its team or playbook is gone, or the task
+ * was published or decided on meanwhile. A change the member may not make is `not-allowed`.
+ */
+async function writeTask(chapter: string, asked: NewTask | TaskChange, id?: string) {
+  try {
+    const at = `/api/c/${chapter}/tasks${id ? `/${id}` : ''}`;
+    return taskSchema.parse(await (await ask(at, id ? 'PUT' : 'POST', asked)).json());
+  } catch (error) {
+    if (!(error instanceof Refused) || error.said?.status !== 409) throw error;
+    return taskRefusedSchema.parse(await error.said.json());
+  }
+}
+
+/**
  * The one way the web app talks to its server. Each answer is checked against the schema in
  * `packages/shared` that its route is typed by, so the two cannot drift apart unseen.
  */
@@ -186,6 +206,10 @@ export const api = {
   askToJoin: (chapter: string, team: string) => changeTeams(chapter, `/${team}/requests`, 'POST'),
   answerRequest: (chapter: string, team: string, member: string, accept: boolean) =>
     changeTeams(chapter, `/${team}/requests/${member}`, 'POST', { accept }),
+  /** A chapter's tasks as the member may see them, with what a task is written with. */
+  tasks: async (chapter: string) =>
+    tasksSchema.parse(await (await ask(`/api/c/${chapter}/tasks`)).json()),
+  writeTask,
   /** A chapter's settings with the history of their changes. For a lead: `not-allowed` for anybody else. */
   settings: async (chapter: string) =>
     chapterSettingsSchema.parse(await (await ask(`/api/c/${chapter}/settings`)).json()),

@@ -9,6 +9,9 @@ import { EmptyState } from '../ui/empty-state';
 import { useMe, useTitleTakesKeyboard } from './chapter';
 import type { Place } from './navigation';
 
+/** A place that has nothing of its own yet. Board has: the chapter's tasks (story 3.1). */
+type EmptyPlace = Exclude<Place, 'board'>;
+
 /**
  * A place's card while the place has nothing of its own yet: its name, what `children` add, what
  * will appear there and one first step. It is drawn the same while the chapter is asked who the
@@ -20,7 +23,7 @@ export function PlaceCard({
   children,
   onFirstStep,
 }: {
-  place: Place;
+  place: EmptyPlace;
   /** The member has taken the first step before: it is offered as a change. */
   done?: boolean;
   children?: ReactNode;
@@ -51,9 +54,8 @@ export function PlaceCard({
 
 type Member = Me['member'];
 /** The part of the profile each place's first step leads to, and whether the member has filled it. */
-const firstSteps: Record<Place, [part: string, done: (member: Member) => boolean]> = {
+const firstSteps: Record<EmptyPlace, [part: string, done: (member: Member) => boolean]> = {
   home: ['line', ({ line }) => line !== ''],
-  board: ['skills', ({ skills }) => skills.length > 0],
   focus: ['timeZone', ({ timeZone }) => timeZone !== null],
   rank: ['photo', ({ photo }) => photo !== null],
   events: ['work', ({ work }) => work !== ''],
@@ -65,7 +67,7 @@ const firstSteps: Record<Place, [part: string, done: (member: Member) => boolean
  * A place of a chapter, for one of its members. Each first step today is a part of their profile,
  * which it opens with the keyboard on that part.
  */
-export function PlaceScreen({ place, children }: { place: Place; children?: ReactNode }) {
+export function PlaceScreen({ place, children }: { place: EmptyPlace; children?: ReactNode }) {
   const { chapter, member } = useMe();
   const navigate = useNavigate();
   const [part, done] = firstSteps[place];

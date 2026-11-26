@@ -66,10 +66,13 @@ export const words = {
   },
   tags: {
     title: 'Tags',
-    labels: 'Labels that cannot be pressed. One too long for its room is cut inside its own edges',
+    labels:
+      'Labels that cannot be pressed, the last written from right to left. One too long for its room is cut inside its own edges',
     design: 'Design',
     events: 'Events',
     partnersAndGrowth: 'Partners and growth',
+    // "Events team", in Arabic: a label keeps its own direction of writing.
+    rightToLeft: 'فريق الفعاليات',
   },
   avatars: {
     title: 'Avatars',

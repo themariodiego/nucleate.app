@@ -1,7 +1,7 @@
-import { useId, type ComponentProps } from 'react';
+import { useId, type ComponentProps, type ReactNode } from 'react';
 
-const shape =
-  'h-control w-full min-w-0 rounded-field border bg-surface px-16 text-body text-ink text-ellipsis ease-brand motion-safe:transition motion-safe:duration-fast disabled:cursor-not-allowed disabled:border-line disabled:bg-canvas disabled:text-ink-soft';
+const look =
+  'w-full min-w-0 rounded-field border bg-surface px-16 text-body text-ink ease-brand motion-safe:transition motion-safe:duration-fast disabled:cursor-not-allowed disabled:border-line disabled:bg-canvas disabled:text-ink-soft';
 const edges = {
   // The keyboard's black wins over the pointer's grey when a field has both.
   fine: 'border-line-strong enabled:hover:border-ink-soft enabled:focus-visible:border-ink',
@@ -9,42 +9,39 @@ const edges = {
   wrong: 'border-red-ink',
 };
 
-interface FieldProps extends Omit<
-  ComponentProps<'input'>,
-  'id' | 'aria-describedby' | 'className'
-> {
-  /** Always shown, above the input. */
+interface Noted {
+  /** Always shown, above the control. */
   label: string;
-  /** One line of help under the input. */
-  hint?: string;
+  /** One line of help under the control. */
+  hint?: string | undefined;
   /** A sentence that says what is wrong and what to do. It takes the hint's place, and is read out when it is drawn. */
   error?: string | undefined;
   /** Which error this is, as whoever shows it counts them: with a new number the same sentence is read out again. */
-  errorNumber?: number;
+  errorNumber?: number | undefined;
   /**
-   * Keeps the room of two lines under the input on a phone, where a sentence may take one line or
-   * two: nothing under the field moves when the hint and an error take each other's place.
+   * Keeps the room of two lines under the control on a phone, where a sentence may take one line
+   * or two: nothing under the field moves when the hint and an error take each other's place.
    */
-  steady?: boolean;
+  steady?: boolean | undefined;
 }
 
-/** One line of typed text with its label, and its hint or its error under it. */
-export function Field({ label, hint, error, errorNumber, steady = false, ...rest }: FieldProps) {
-  const id = useId();
-  const note = error ?? hint;
+/** A typed control under its label, with its hint or its error under it: what a field of either kind is made of. */
+function Labelled({
+  id,
+  label,
+  hint,
+  error,
+  errorNumber,
+  steady = false,
+  children,
+}: Noted & { id: string; children: ReactNode }) {
   const room = steady ? 'max-sm:min-h-two-lines' : '';
   return (
     <div className="grid gap-8">
       <label htmlFor={id} className="text-body-sm">
         {label}
       </label>
-      <input
-        id={id}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={note ? `${id}-note` : undefined}
-        className={`${shape} ${error ? edges.wrong : edges.fine}`}
-        {...rest}
-      />
+      {children}
       {/* An error is an alert: a screen reader says it when its line is drawn, wherever the
           keyboard is. The line is a new one whenever the error or its number changes (its key),
           and not otherwise: the same sentence under the same number is said once. */}
@@ -65,5 +62,46 @@ export function Field({ label, hint, error, errorNumber, steady = false, ...rest
         )
       )}
     </div>
+  );
+}
+
+/** What a control is told of its label's notes: that it is wrong, and where its hint or error stands. */
+const noted = (id: string, { hint, error }: Noted) => ({
+  id,
+  'aria-invalid': error ? true : undefined,
+  'aria-describedby': (error ?? hint) ? `${id}-note` : undefined,
+  className: `${look} ${error ? edges.wrong : edges.fine}`,
+});
+
+type Own<Control extends 'input' | 'textarea'> = Noted &
+  Omit<ComponentProps<Control>, 'id' | 'aria-describedby' | 'className'>;
+
+/** One line of typed text with its label, and its hint or its error under it. */
+export function Field({ label, hint, error, errorNumber, steady, ...rest }: Own<'input'>) {
+  const notes = { label, hint, error, errorNumber, steady };
+  const { className, ...told } = noted(useId(), notes);
+  return (
+    <Labelled {...notes} id={told.id}>
+      <input {...told} className={`h-control text-ellipsis ${className}`} {...rest} />
+    </Labelled>
+  );
+}
+
+/**
+ * Typed text of a few sentences, such as what done looks like: a field of three lines, which its
+ * writer can drag taller, set in the line height long text is read in.
+ */
+export function TextArea({ label, hint, error, errorNumber, steady, ...rest }: Own<'textarea'>) {
+  const notes = { label, hint, error, errorNumber, steady };
+  const { className, ...told } = noted(useId(), notes);
+  return (
+    <Labelled {...notes} id={told.id}>
+      <textarea
+        rows={3}
+        {...told}
+        className={`block resize-y py-12 leading-reading ${className}`}
+        {...rest}
+      />
+    </Labelled>
   );
 }
