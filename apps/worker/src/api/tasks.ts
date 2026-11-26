@@ -10,7 +10,7 @@ import { chapterStore } from '../chapter/doors';
 import type { TaskAnswer } from '../chapter/tasks';
 import { clock } from '../clock';
 import type { InChapter } from './api';
-import { bodyOf } from './teams';
+import { bodyOf } from './body';
 
 /**
  * Answers as the chapter's store did: the task as it is now (`made` is 201 for a new one); 403

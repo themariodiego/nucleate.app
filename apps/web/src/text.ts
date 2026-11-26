@@ -201,7 +201,6 @@ export const text = {
     // A task's own page.
     noTask: 'There is no task here',
     about: 'About this task',
-    isExample: 'An example of a clear task, which every chapter starts with.',
     // The form a task is written in. Its titles: a new task, a member's suggestion, and a task
     // that is not on the board yet, opened by somebody who may publish it.
     titles: {

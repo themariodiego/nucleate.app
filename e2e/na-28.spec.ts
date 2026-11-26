@@ -9,7 +9,7 @@ import {
   type NewTask,
   type Role,
 } from '@nucleate/shared';
-import { expect, type Cookie, type Page } from '@playwright/test';
+import { expect, type Cookie, type Locator, type Page } from '@playwright/test';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { phone } from '../scripts/lib/screens.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
@@ -116,6 +116,12 @@ const saveDraft = (page: Page) => page.getByRole('button', { name: 'Save draft' 
 const field = (page: Page, label: string) => page.getByLabel(label, { exact: true });
 const chosenIn = (select: ReturnType<typeof field>) => select.locator('option:checked');
 
+/** Brings a row into the window, as a person scrolling to it would, and names it for the film. */
+async function seen(row: Locator) {
+  await row.scrollIntoViewIfNeeded();
+  return closeUp(row);
+}
+
 /** Opens Gamma's Board and waits until it has the chapter's tasks. */
 async function openBoard(page: Page, slug: string) {
   await page.goto(`/${slug}/board`);
@@ -138,7 +144,7 @@ test('AC1: I create a task with a title, why it matters, what done looks like, a
     'A room for 40 people is booked for 12 March, and its confirmation is in the folder.';
   const row = () => rowOf(openTasks(page), task);
 
-  await test.step('Greta, a lead of Gamma, opens Board: the tasks a chapter starts with', async () => {
+  await test.step('Greta, a lead of Gamma, opens Board', async () => {
     await openBoard(page, gamma.slug);
     await expect(title(page, 'Board')).toBeVisible();
     await expect(openTasks(page).getByRole('link')).toHaveText(startingTasks);
@@ -155,17 +161,19 @@ test('AC1: I create a task with a title, why it matters, what done looks like, a
     ).toHaveAttribute('aria-current', 'true');
     await expectNoAccessibilityViolations(page);
   });
-  await test.step('A title, and why it matters', async () => {
+  await test.step('A title', async () => {
     await field(page, 'Title').fill(task);
-    await field(page, 'Why it matters').fill(why);
     await expect(closeUp(field(page, 'Title'))).toHaveValue(task);
+  });
+  await test.step('Why it matters', async () => {
+    await field(page, 'Why it matters').fill(why);
     await expect(closeUp(field(page, 'Why it matters'))).toHaveValue(why);
   });
   await test.step('What done looks like', async () => {
     await field(page, 'What done looks like').fill(done);
     await expect(closeUp(field(page, 'What done looks like'))).toHaveValue(done);
   });
-  await test.step('A team, and a size: small, medium or large, each with its XP', async () => {
+  await test.step('A team, and a size, each size with its XP', async () => {
     await field(page, 'Team').selectOption({ label: 'Events' });
     await expect(field(page, 'Size').getByRole('option')).toHaveText([
       'Small · 10 XP',
@@ -176,18 +184,18 @@ test('AC1: I create a task with a title, why it matters, what done looks like, a
     await expect(chosenIn(closeUp(field(page, 'Team')))).toHaveText('Events');
     await expect(chosenIn(closeUp(field(page, 'Size')))).toHaveText('Large · 50 XP');
   });
-  await test.step('A due date, a day on the chapter’s clock: Copenhagen’s', async () => {
+  await test.step('A due date, a day on the chapter’s clock', async () => {
     await field(page, 'Due date').fill(due);
     await expect(closeUp(field(page, 'Due date'))).toHaveValue(due);
     await expect(
       closeUp(page.getByText(`By the chapter’s clock: ${timeZoneLabel(copenhagen)}.`)),
     ).toBeVisible();
   });
-  await test.step('Publish task: it is on the Board, with its team, size and due date', async () => {
+  await test.step('Publish task: it is on the Board', async () => {
     await publish(page).click();
     await expect(page).toHaveURL(`/${gamma.slug}/board`);
     await expect(page.getByText('Task published.')).toBeVisible();
-    await expect(closeUp(row())).toContainText('Events');
+    await expect(await seen(row())).toContainText('Events');
     await expect(row()).toContainText('Large');
     await expect(row()).toContainText(dueWords);
     await expectNoAccessibilityViolations(page);
@@ -209,7 +217,7 @@ test('AC1: I create a task with a title, why it matters, what done looks like, a
     await expect(facts).toContainText(dueWords);
     await expectNoAccessibilityViolations(page);
   });
-  await test.step('Nora, a member, finds it on the Board and reads the same', async () => {
+  await test.step('Nora, a member, finds it and reads the same', async () => {
     await gamma.signInAs('nora');
     await openBoard(page, gamma.slug);
     await row().getByRole('link', { name: task }).click();
@@ -227,13 +235,13 @@ test('AC2: I cannot publish a task that has no description of what done looks li
   const refusal = page.getByText('Say what done looks like before you publish.');
   const titlesKept = async () => (await gamma.kept()).tasks.map((one) => one.title);
 
-  await test.step('Greta writes a task with a title and why it matters, and no more', async () => {
+  await test.step('Greta writes a title and why it matters, and no more', async () => {
     await openNewTask(page, gamma.slug);
     await field(page, 'Title').fill(task);
     await field(page, 'Why it matters').fill('Speakers who are thanked come back.');
     await expect(closeUp(field(page, 'What done looks like'))).toHaveValue('');
   });
-  await test.step('Publish task: it is not published, and the form says what is missing', async () => {
+  await test.step('Publish task: the form says what is missing', async () => {
     await publish(page).click();
     await expect(closeUp(refusal)).toBeVisible();
     await expect(field(page, 'What done looks like')).toBeFocused();
@@ -261,7 +269,7 @@ test('AC2: I cannot publish a task that has no description of what done looks li
   await test.step('She saves it as a draft, which may still lack it', async () => {
     await field(page, 'What done looks like').fill('');
     await saveDraft(page).click();
-    await expect(closeUp(rowOf(offBoard(page), task))).toContainText('Draft');
+    await expect(await seen(rowOf(offBoard(page), task))).toContainText('Draft');
   });
   await test.step('The draft cannot be published without it either', async () => {
     await rowOf(offBoard(page), task).getByRole('link').click();
@@ -273,7 +281,7 @@ test('AC2: I cannot publish a task that has no description of what done looks li
   await test.step('Once it says what done looks like, it is published', async () => {
     await field(page, 'What done looks like').fill('Each speaker has a note from us, by name.');
     await publish(page).click();
-    await expect(closeUp(rowOf(openTasks(page), task))).toBeVisible();
+    await expect(await seen(rowOf(openTasks(page), task))).toBeVisible();
     expect((await gamma.kept()).tasks.find((one) => one.title === task)?.state).toBe('open');
   });
 });
@@ -296,18 +304,18 @@ test('AC3: I save a draft and publish it later; only published tasks are on the 
     await expect(page.getByText('Draft saved.')).toBeVisible();
   });
   await test.step('It is kept under Drafts and suggestions, as a draft', async () => {
-    await expect(closeUp(rowOf(offBoard(page), task))).toContainText('Draft');
+    await expect(await seen(rowOf(offBoard(page), task))).toContainText('Draft');
     await expectNoAccessibilityViolations(page);
   });
-  await test.step('It is not on the board: Open still counts the three it had', async () => {
-    await expect(closeUp(openCount(page))).toHaveText('Open 3');
+  await test.step('It is not on the board: Open still counts three', async () => {
+    await expect(await seen(openCount(page))).toHaveText('Open 3');
     await expect(openTasks(page).getByRole('link', { name: task })).toHaveCount(0);
   });
   await test.step('Nora, a member, sees three open tasks, and no drafts', async () => {
     address = (await rowOf(offBoard(page), task).getByRole('link').getAttribute('href')) ?? '';
     await gamma.signInAs('nora');
     await openBoard(page, gamma.slug);
-    await expect(closeUp(openCount(page))).toHaveText('Open 3');
+    await expect(await seen(openCount(page))).toHaveText('Open 3');
     await expect(drafts).toHaveCount(0);
     await expect(page.getByText(task)).toHaveCount(0);
     expect((await gamma.kept()).tasks.map((one) => one.title)).toEqual(startingTasks);
@@ -333,16 +341,16 @@ test('AC3: I save a draft and publish it later; only published tasks are on the 
     await field(page, 'Title').fill(later);
     await publish(page).click();
     await expect(page.getByText('Task published.')).toBeVisible();
-    await expect(closeUp(rowOf(openTasks(page), later))).toBeVisible();
+    await expect(await seen(rowOf(openTasks(page), later))).toBeVisible();
   });
   await test.step('Open counts four, and no draft is left', async () => {
-    await expect(closeUp(openCount(page))).toHaveText('Open 4');
+    await expect(await seen(openCount(page))).toHaveText('Open 4');
     await expect(drafts).toHaveCount(0);
   });
   await test.step('Now Nora finds it on the Board', async () => {
     await gamma.signInAs('nora');
     await openBoard(page, gamma.slug);
-    await expect(closeUp(rowOf(openTasks(page), later))).toBeVisible();
+    await expect(await seen(rowOf(openTasks(page), later))).toBeVisible();
   });
 });
 
@@ -351,7 +359,7 @@ test('AC4: I link a playbook to the task', async ({ page }) => {
   const task = 'Welcome the new members of the spring intake';
   const playbook = () => page.getByRole('region', { name: 'Playbook' });
 
-  await test.step('A new task offers the chapter’s playbooks: the one it starts with', async () => {
+  await test.step('A new task offers the chapter’s playbooks', async () => {
     await openNewTask(page, gamma.slug);
     await field(page, 'Playbook').scrollIntoViewIfNeeded();
     await expect(field(page, 'Playbook').getByRole('option')).toHaveText([
@@ -368,7 +376,7 @@ test('AC4: I link a playbook to the task', async ({ page }) => {
     await field(page, 'Title').fill(task);
     await field(page, 'What done looks like').fill('Every new member has had a welcome note.');
     await publish(page).click();
-    await expect(closeUp(rowOf(openTasks(page), task))).toBeVisible();
+    await expect(await seen(rowOf(openTasks(page), task))).toBeVisible();
   });
   await test.step('The task’s page names its playbook', async () => {
     await rowOf(openTasks(page), task).getByRole('link').click();
@@ -398,13 +406,13 @@ test('AC5: as a member, I suggest a task, and a lead or coordinator decides whet
   const stickers = 'Print chapter stickers';
   const hers = () => offBoard(page, 'Your suggestions');
 
-  await test.step('Nora, a member, is offered Suggest a task on the Board', async () => {
+  await test.step('Nora, a member, is offered Suggest a task', async () => {
     await gamma.signInAs('nora');
     await openBoard(page, gamma.slug);
     await expect(closeUp(page.getByRole('button', { name: 'Suggest a task' }))).toBeVisible();
     await expect(page.getByRole('button', { name: 'New task' })).toHaveCount(0);
   });
-  await test.step('She writes one. A lead or coordinator decides, the form says', async () => {
+  await test.step('A lead or coordinator decides, the form says', async () => {
     await page.getByRole('button', { name: 'Suggest a task' }).click();
     await expect(title(page, 'Suggest a task')).toBeVisible();
     await expect(
@@ -420,14 +428,16 @@ test('AC5: as a member, I suggest a task, and a lead or coordinator decides whet
   await test.step('Suggest task: it waits under Your suggestions', async () => {
     await page.getByRole('button', { name: 'Suggest task' }).click();
     await expect(page.getByText('Suggestion sent.')).toBeVisible();
-    await expect(closeUp(rowOf(hers(), quiz))).toContainText('A lead or coordinator will decide.');
+    await expect(await seen(rowOf(hers(), quiz))).toContainText(
+      'A lead or coordinator will decide.',
+    );
     await expectNoAccessibilityViolations(page);
   });
   await test.step('It is not on the board: Open still counts three', async () => {
-    await expect(closeUp(openCount(page))).toHaveText('Open 3');
+    await expect(await seen(openCount(page))).toHaveText('Open 3');
     await expect(openTasks(page).getByRole('link', { name: quiz })).toHaveCount(0);
   });
-  await test.step('She cannot publish it herself: the server refuses a member', async () => {
+  await test.step('She cannot publish it herself', async () => {
     await gamma.task({ title: stickers, state: 'suggested' });
     const asked = await page.request.post(`${gamma.at}/tasks`, {
       headers: ownPage(),
@@ -436,12 +446,14 @@ test('AC5: as a member, I suggest a task, and a lead or coordinator decides whet
     expect(asked.status()).toBe(403);
     await caption(page, 'Asked to publish as a member: the server answers 403');
   });
-  await test.step('Carl, a coordinator, finds it among Drafts and suggestions', async () => {
+  await test.step('Carl, a coordinator, finds it among the suggestions', async () => {
     await gamma.signInAs('carl');
     await openBoard(page, gamma.slug);
-    await expect(closeUp(rowOf(offBoard(page), quiz))).toContainText('Suggested by Nora Example');
+    await expect(await seen(rowOf(offBoard(page), quiz))).toContainText(
+      'Suggested by Nora Example',
+    );
   });
-  await test.step('He opens it: her words, his to change, and his to decide', async () => {
+  await test.step('He opens it: her words, his to change and decide on', async () => {
     await rowOf(offBoard(page), quiz).getByRole('link').click();
     await expect(title(page, 'Suggested task')).toBeVisible();
     await expect(closeUp(field(page, 'Title'))).toHaveValue(quiz);
@@ -452,27 +464,31 @@ test('AC5: as a member, I suggest a task, and a lead or coordinator decides whet
   await test.step('He publishes it: it is on the Board', async () => {
     await publish(page).click();
     await expect(page.getByText('Task published.')).toBeVisible();
-    await expect(closeUp(rowOf(openTasks(page), quiz))).toBeVisible();
+    await expect(await seen(rowOf(openTasks(page), quiz))).toBeVisible();
   });
-  await test.step('Greta, a lead, opens Nora’s other suggestion and decides against it', async () => {
+  await test.step('Greta, a lead, opens Nora’s other suggestion', async () => {
     await gamma.signInAs('greta');
     await openBoard(page, gamma.slug);
     await rowOf(offBoard(page), stickers).getByRole('link').click();
+    await expect(title(page, 'Suggested task')).toBeVisible();
+    await expect(await seen(page.getByRole('button', { name: 'Don’t publish' }))).toBeVisible();
+  });
+  await test.step('Don’t publish: it stays off the board, marked so', async () => {
     await page.getByRole('button', { name: 'Don’t publish' }).click();
     await expect(page.getByText('Suggestion not published.')).toBeVisible();
-    await expect(closeUp(rowOf(offBoard(page), stickers))).toContainText('Not published');
+    await expect(await seen(rowOf(offBoard(page), stickers))).toContainText('Not published');
   });
-  await test.step('It is not on the board: Open counts the three and the quiz night', async () => {
-    await expect(closeUp(openCount(page))).toHaveText('Open 4');
+  await test.step('Open counts the three and the quiz night', async () => {
+    await expect(await seen(openCount(page))).toHaveText('Open 4');
     await expect(openTasks(page).getByRole('link', { name: stickers })).toHaveCount(0);
   });
   await test.step('Nora finds her quiz night on the Board', async () => {
     await gamma.signInAs('nora');
     await openBoard(page, gamma.slug);
-    await expect(closeUp(rowOf(openTasks(page), quiz))).toBeVisible();
+    await expect(await seen(rowOf(openTasks(page), quiz))).toBeVisible();
   });
   await test.step('And is told that the stickers were not published', async () => {
-    await expect(closeUp(rowOf(hers(), stickers))).toContainText('Not published');
+    await expect(await seen(rowOf(hers(), stickers))).toContainText('Not published');
     await expect(rowOf(hers(), quiz)).toHaveCount(0);
     await expectNoAccessibilityViolations(page);
   });
