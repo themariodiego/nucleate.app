@@ -433,10 +433,21 @@ test('AC5: as a member, I suggest a task, and a lead or coordinator decides whet
     await openBoard(page, gamma.slug);
     await expect(await seen(rowOf(openTasks(page), quiz))).toBeVisible();
   });
-  await test.step('Under Your suggestions she is told that it was published', async () => {
-    await expect(await seen(rowOf(hers(), quiz))).toContainText('Published. It is on the board.');
+  await test.step('On Home she is told that it was published', async () => {
+    // Since story 3.3 a notification says it, and the list under the board holds only what is not
+    // on the board.
+    await page.goto(`/${gamma.slug}/home`);
+    const told = page
+      .getByRole('list', { name: 'Notifications' })
+      .getByRole('listitem')
+      .filter({ hasText: quiz });
+    await expect(await seen(told)).toContainText(
+      `Carl Example published your suggestion “${quiz}”. It is on the board.`,
+    );
   });
-  await test.step('And that the stickers were not, with what she can do next', async () => {
+  await test.step('And on Board that the stickers were not, with what she can do next', async () => {
+    await openBoard(page, gamma.slug);
+    await expect(hers().getByRole('link', { name: quiz })).toHaveCount(0);
     await expect(await seen(rowOf(hers(), stickers))).toContainText(
       'Not published. Ask a lead or coordinator why.',
     );
@@ -672,6 +683,8 @@ test('What done looks like stays set apart where a contrast theme takes its tint
   // The theme takes the tint and draws the edge in a colour of its own: still a box of its own.
   expect(await edge()).toEqual({ drawn: true, asTheFill: false });
   expect(await done.boundingBox()).toEqual(before);
+  // Axe cannot work out the contrast of a theme's own colours, so it looks at the page as drawn.
+  await page.emulateMedia({ forcedColors: null });
   await expectNoAccessibilityViolations(page);
 });
 

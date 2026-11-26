@@ -64,9 +64,19 @@ function Standing({ task }: { task: Task }) {
 /**
  * A task to read: its title, what it is and where it stands, why it matters, what done looks like,
  * the playbook that says how, and what the member can do with it (`TaskActions`, story 3.3).
- * Handing it in and what follows are stories 3.4 to 3.6.
+ * The page hears from the chapter's store when a task on the board was moved, and asks anew,
+ * quietly, so that a task somebody else claims shows its holder while the page stands; the form
+ * does not listen, so that nothing typed into it is taken away. Handing it in and what follows
+ * are stories 3.4 to 3.6.
  */
 function TaskRead({ task, board, onChanged }: { task: Task; board: Tasks; onChanged: () => void }) {
+  const { chapter } = useMe();
+  useLive(chapter.slug, {
+    onEvent: (event) => {
+      if (event === liveEvents.tasks) onChanged();
+    },
+    onReopen: onChanged,
+  });
   const playbook = board.playbooks.find(({ id }) => id === task.playbookId);
   return (
     <Card className="grid grid-cols-1 gap-24">
@@ -126,21 +136,10 @@ export function TaskScreen({ id }: { id?: string }) {
   );
 }
 
-/**
- * The task itself, once it is known whether it is to be read or written. The page hears from the
- * chapter's store when a task on the board was moved, and asks for its tasks anew, quietly, so
- * that a task somebody else claims shows its holder while the page stands; a quiet refresh keeps
- * the form, and what is typed in it, where it is.
- */
+/** The task itself, once it is known whether it is to be read or written. */
 function OneTask({ id }: { id: string | undefined }) {
   const { chapter, member } = useMe();
   const loaded = useAnswer(() => api.tasks(chapter.slug));
-  useLive(chapter.slug, {
-    onEvent: (event) => {
-      if (event === liveEvents.tasks) loaded.refresh();
-    },
-    onReopen: loaded.refresh,
-  });
   const [refused, setRefused] = useState(false);
   if (refused) return <NotForYourRole action="publish-tasks" saidByTheServer />;
   const mayPublish = can(member, 'publish-tasks');

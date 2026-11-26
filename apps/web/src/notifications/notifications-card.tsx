@@ -35,16 +35,22 @@ function Told({ told, zone }: { told: Notification; zone: string }) {
   );
 }
 
-/** One row in grey while the notifications are on their way: a sentence and the line under it. */
-const waiting = (
-  <div aria-hidden className="grid grid-cols-1 gap-4">
-    <p>
-      <Bar>{`${words.told.assigned(text.settings.someone)} “…”.`}</Bar>
+/**
+ * The card while the notifications are on their way: its title in grey over the room of the empty
+ * state, which is what most members find there, so that a member who has been told nothing sees
+ * nothing move when the answer comes. The chapter's shell draws the same shape, unseen, while it
+ * asks who the member is (`chapter-shell.tsx`), so that Home stands where its skeleton stood.
+ */
+export const notificationsWaiting = (
+  <Card aria-busy className="grid grid-cols-1 gap-16">
+    <p aria-hidden className="text-title-sm">
+      <Bar>{words.title}</Bar>
     </p>
-    <p className="text-body-sm">
-      <Bar>{text.settings.when('Mon 1 Dec', '09:00')}</Bar>
-    </p>
-  </div>
+    <div aria-hidden className="invisible">
+      <EmptyState>{words.none}</EmptyState>
+    </div>
+    <p className="sr-only">{text.load.waiting}</p>
+  </Card>
 );
 
 /**
@@ -56,10 +62,10 @@ export function NotificationsCard() {
   const { chapter, member } = useMe();
   const loaded = useAnswer(() => api.notifications(chapter.slug));
   const zone = timeZoneOrDevice(member.timeZone);
+  if (loaded.state === 'loading') return notificationsWaiting;
   return (
-    <Card aria-busy={loaded.state === 'loading' || undefined} className="grid grid-cols-1 gap-16">
+    <Card className="grid grid-cols-1 gap-16">
       <h2 className="text-title-sm">{words.title}</h2>
-      {loaded.state === 'loading' && waiting}
       {loaded.state === 'refused' && <NotLoaded says={words.notLoaded} retry={loaded.retry} />}
       {loaded.state === 'ready' &&
         (loaded.data.length === 0 ? (
