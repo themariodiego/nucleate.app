@@ -6,6 +6,7 @@ import {
   inviteRefusedSchema,
   meSchema,
   memberChangeRefusedSchema,
+  notificationsSchema,
   ownProfileSchema,
   peopleSchema,
   pendingInvitationsSchema,
@@ -18,7 +19,9 @@ import {
   tasksSchema,
   teamRefusedSchema,
   teamsSchema,
+  type Assign,
   type ConsentDecision,
+  type GiveBack,
   type Invite,
   type NewTask,
   type NewTeam,
@@ -26,6 +29,7 @@ import {
   type Profile,
   type SettingsChange,
   type TaskChange,
+  type TaskMove,
 } from '@nucleate/shared';
 import { useEffect, useRef, useState } from 'react';
 import { keepLive, type LiveHandlers } from './live';
@@ -135,6 +139,22 @@ async function writeTask(chapter: string, asked: NewTask | TaskChange, id?: stri
 }
 
 /**
+ * Moves a task on the board (story 3.3): claims it, gives it back with a reason, or assigns it to a
+ * member. The task as it stands, or why it was not moved (a 409): it has gone to somebody else,
+ * whoever is to hold it holds three already, or the member named is nobody here. A move the member
+ * may not make is `not-allowed`.
+ */
+async function moveTask(chapter: string, id: string, move: TaskMove, asked?: GiveBack | Assign) {
+  try {
+    const at = `/api/c/${chapter}/tasks/${id}/${move}`;
+    return taskSchema.parse(await (await ask(at, 'POST', asked)).json());
+  } catch (error) {
+    if (!(error instanceof Refused) || error.said?.status !== 409) throw error;
+    return taskRefusedSchema.parse(await error.said.json());
+  }
+}
+
+/**
  * The one way the web app talks to its server. Each answer is checked against the schema in
  * `packages/shared` that its route is typed by, so the two cannot drift apart unseen.
  */
@@ -211,6 +231,11 @@ export const api = {
   tasks: async (chapter: string) =>
     tasksSchema.parse(await (await ask(`/api/c/${chapter}/tasks`)).json()),
   writeTask,
+  moveTask,
+  /** What the signed-in member has been told in a chapter, newest first. */
+  notifications: async (chapter: string) =>
+    notificationsSchema.parse(await (await ask(`/api/c/${chapter}/notifications`)).json())
+      .notifications,
   /** A chapter's settings with the history of their changes. For a lead: `not-allowed` for anybody else. */
   settings: async (chapter: string) =>
     chapterSettingsSchema.parse(await (await ask(`/api/c/${chapter}/settings`)).json()),
@@ -289,9 +314,12 @@ export function useAnswer<T>(
  * `live.ts`), and hands each word the chapter's store sends to `onEvent`: that something changed,
  * never what (`liveEvents`). The screen then asks for what it shows anew, through the routes; it
  * asks anew as well whenever the socket comes back after it was lost (`onReopen`), since a change
- * made meanwhile was never heard. The route checks membership before any socket is opened.
+ * made meanwhile was never heard. The route checks membership before any socket is opened. When
+ * five opens in a row are refused, the tab asks `/me` whether it may still open the chapter: only
+ * an answer that says not (signed out, or no longer a member) ends the socket; no answer at all,
+ * as from a network that is down, lets it go on trying.
  */
-export function useLive(chapter: string, handlers: LiveHandlers): void {
+export function useLive(chapter: string, handlers: Omit<LiveHandlers, 'stillAllowed'>): void {
   const latest = useRef(handlers);
   useEffect(() => {
     latest.current = handlers;
@@ -306,6 +334,11 @@ export function useLive(chapter: string, handlers: LiveHandlers): void {
       onReopen: () => {
         latest.current.onReopen();
       },
+      stillAllowed: () =>
+        api.me(chapter).then(
+          () => true,
+          (error: unknown) => refusalOf(error) === 'failed',
+        ),
     });
   }, [chapter]);
 }

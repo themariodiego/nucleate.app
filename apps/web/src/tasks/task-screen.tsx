@@ -1,14 +1,15 @@
-import { can, isOffBoard, type Task, type Tasks } from '@nucleate/shared';
+import { can, isOffBoard, liveEvents, type Task, type Tasks } from '@nucleate/shared';
 import { useLocation } from '@tanstack/react-router';
 import { useContext, useId, useState } from 'react';
-import { api, useAnswer } from '../api';
+import { api, useAnswer, useLive } from '../api';
 import { Bar, CouldNotLoadNotice, Notice } from '../home-screen';
 import { TitleTakesKeyboard, useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { NotForYourRole } from '../shell/places';
 import { text } from '../text';
 import { Card } from '../ui/card';
+import { TaskActions } from './task-actions';
 import { TaskForm } from './task-form';
-import { standingOf, TaskFacts } from './task-parts';
+import { HolderLine, standingOf, TaskFacts } from './task-parts';
 import { TaskFormWaiting } from './task-waiting';
 
 const words = text.tasks;
@@ -41,10 +42,31 @@ function Part({
 }
 
 /**
- * A task to read: its title, what it is, why it matters, what done looks like, and the playbook
- * that says how. Claiming it and what follows are stories 3.3 to 3.6.
+ * Where a task stands, under its facts: a member's own suggestion, which is not on the board; who
+ * holds it, and whether that is the reader; or, open again, who last gave it back and why.
  */
-function TaskRead({ task, board }: { task: Task; board: Tasks }) {
+function Standing({ task }: { task: Task }) {
+  const { member } = useMe();
+  if (isOffBoard(task.state)) {
+    return <p className="text-body-sm">{standingOf({ ...task, state: task.state }, false)}</p>;
+  }
+  if (task.holder) {
+    const says = task.holder.id === member.id ? words.heldByYou : words.heldBy(task.holder.name);
+    return <HolderLine holder={task.holder} says={says} />;
+  }
+  if (task.givenBack) {
+    const { by, reason } = task.givenBack;
+    return <p className="text-body-sm wrap-anywhere">{words.givenBackBy(by, reason)}</p>;
+  }
+  return null;
+}
+
+/**
+ * A task to read: its title, what it is and where it stands, why it matters, what done looks like,
+ * the playbook that says how, and what the member can do with it (`TaskActions`, story 3.3).
+ * Handing it in and what follows are stories 3.4 to 3.6.
+ */
+function TaskRead({ task, board, onChanged }: { task: Task; board: Tasks; onChanged: () => void }) {
   const playbook = board.playbooks.find(({ id }) => id === task.playbookId);
   return (
     <Card className="grid grid-cols-1 gap-24">
@@ -52,9 +74,10 @@ function TaskRead({ task, board }: { task: Task; board: Tasks }) {
         <h1 {...useTitleTakesKeyboard()} className="text-title wrap-anywhere sm:text-title-lg">
           {task.title}
         </h1>
-        <TaskFacts task={task} board={board} full />
-        {/* A member's own suggestion, which is not on the board. */}
-        {isOffBoard(task.state) && <p className="text-body-sm">{standingOf(task, false)}</p>}
+        <div role="group" aria-label={words.about} className="grid grid-cols-1 gap-12">
+          <TaskFacts task={task} board={board} full />
+          <Standing task={task} />
+        </div>
       </div>
       {task.why && <Part title={words.why}>{task.why}</Part>}
       {task.done && (
@@ -63,6 +86,7 @@ function TaskRead({ task, board }: { task: Task; board: Tasks }) {
         </Part>
       )}
       {playbook && <Part title={words.playbook}>{playbook.title}</Part>}
+      <TaskActions task={task} onChanged={onChanged} />
     </Card>
   );
 }
@@ -102,13 +126,22 @@ export function TaskScreen({ id }: { id?: string }) {
   );
 }
 
-/** The task itself, once it is known whether it is to be read or written. */
+/**
+ * The task itself, once it is known whether it is to be read or written. The page hears from the
+ * chapter's store when a task on the board was moved, and asks for its tasks anew, quietly, so
+ * that a task somebody else claims shows its holder while the page stands; a quiet refresh keeps
+ * the form, and what is typed in it, where it is.
+ */
 function OneTask({ id }: { id: string | undefined }) {
   const { chapter, member } = useMe();
   const loaded = useAnswer(() => api.tasks(chapter.slug));
+  useLive(chapter.slug, {
+    onEvent: (event) => {
+      if (event === liveEvents.tasks) loaded.refresh();
+    },
+    onReopen: loaded.refresh,
+  });
   const [refused, setRefused] = useState(false);
-  // The tasks as they were asked for anew while the form stood, which keeps what was typed in it.
-  const [fresh, setFresh] = useState<Tasks>();
   if (refused) return <NotForYourRole action="publish-tasks" saidByTheServer />;
   const mayPublish = can(member, 'publish-tasks');
   // A new task is always the form, so it waits in the form's shape; a task by its id may be the
@@ -123,7 +156,7 @@ function OneTask({ id }: { id: string | undefined }) {
       </Card>
     );
   }
-  const board = fresh ?? loaded.data;
+  const board = loaded.data;
   const task = board.tasks.find((one) => one.id === id);
   if (id !== undefined && !task) {
     return (
@@ -135,19 +168,15 @@ function OneTask({ id }: { id: string | undefined }) {
     );
   }
   if (task && !(isOffBoard(task.state) && mayPublish))
-    return <TaskRead task={task} board={board} />;
+    return <TaskRead task={task} board={board} onChanged={loaded.refresh} />;
   return (
     <TaskForm
       task={task}
       board={board}
       mayPublish={mayPublish}
-      onMoved={() => {
-        setFresh(undefined);
-        loaded.retry();
-      }}
-      onChoiceGone={() => {
-        api.tasks(chapter.slug).then(setFresh, () => undefined);
-      }}
+      onMoved={loaded.retry}
+      // The menus are asked for anew; what was typed stays, since the form stands where it is.
+      onChoiceGone={loaded.refresh}
       onNotAllowed={() => {
         setRefused(true);
       }}

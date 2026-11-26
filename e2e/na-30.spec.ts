@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type APIResponse, type Locator, type Page } from '@playwright/test';
 import { phone } from '../scripts/lib/screens.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import { caption, closeUp, test } from './support/evidence';
@@ -112,7 +112,7 @@ test('AC1: I open a task, read what done looks like and claim it; it moves to In
 test('AC2: I can hold at most three tasks; a fourth claim tells me why not', async ({ page }) => {
   const gamma = await gammaWith(page, { nora: 'member' });
   const posters = 'Print posters for the talk';
-  const fourth = await gamma.task({ title: posters, ...clear, state: 'open' });
+  await gamma.task({ title: posters, ...clear, state: 'open' });
   await gamma.signInAs('nora');
   for (const named of [welcomePost, meetup, partners])
     await claimed(gamma, await idOf(gamma, named));
@@ -262,14 +262,22 @@ test('AC5: if two people claim at the same moment, one gets it and the other is 
     await expect(claim(page)).toBeVisible();
   });
   const [carls, noras] = await test.step('Both press Claim task at the same moment', async () => {
-    const [his, hers] = await Promise.all([
-      carl.post(claimAt),
-      page.waitForResponse(
-        (response) => response.url().endsWith(claimAt) && response.request().method() === 'POST',
-      ),
-      claim(page).click(),
-    ]);
-    return [his, hers] as const;
+    // Carl's claim goes out as Nora's leaves her browser, so that the chapter's store has both in
+    // the same moment and serves them in the order they reach it.
+    const his = new Promise<APIResponse>((resolve) => {
+      void page.route(`**${claimAt}`, async (route) => {
+        const sent = carl.post(claimAt);
+        await route.continue();
+        resolve(await sent);
+      });
+    });
+    const hers = page.waitForResponse(
+      (response) => response.url().endsWith(claimAt) && response.request().method() === 'POST',
+    );
+    await claim(page).click();
+    const both = await Promise.all([his, hers]);
+    await page.unroute(`**${claimAt}`);
+    return both;
   });
   const noraWon = noras.status() === 200;
   expect([carls.status(), noras.status()].sort()).toEqual([200, 409]);

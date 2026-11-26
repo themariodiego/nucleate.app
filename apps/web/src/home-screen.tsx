@@ -1,5 +1,6 @@
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { api, useAnswer } from './api';
+import { NotificationsCard } from './notifications/notifications-card';
 import { TitleTakesKeyboard, useMe } from './shell/chapter';
 import { PlaceScreen } from './shell/places';
 import { text } from './text';
@@ -174,19 +175,22 @@ export function NothingHere({
 }
 
 /**
- * A chapter's home: who is signed in and in which chapter, and what will be here. The real home
- * screen is Epic 4's.
+ * A chapter's home: who is signed in and in which chapter, what will be here, and under it what
+ * the member has been told (story 3.3). The real home screen is Epic 4's.
  */
 export function HomeScreen() {
   const { member, chapter } = useMe();
   return (
-    <PlaceScreen place="home">
-      {/* Two lines are kept for the sentence, which is how many most names give it on any screen,
-          and the card waits with them (apps/web/src/shell/chapter-shell.tsx). A name of any
-          length breaks inside the card. */}
-      <p className="min-h-two-lines text-body break-words">
-        {text.home.signedInAs(member.name, text.role[member.role], chapter.name)}
-      </p>
-    </PlaceScreen>
+    <>
+      <PlaceScreen place="home">
+        {/* Two lines are kept for the sentence, which is how many most names give it on any screen,
+            and the card waits with them (apps/web/src/shell/chapter-shell.tsx). A name of any
+            length breaks inside the card. */}
+        <p className="min-h-two-lines text-body break-words">
+          {text.home.signedInAs(member.name, text.role[member.role], chapter.name)}
+        </p>
+      </PlaceScreen>
+      <NotificationsCard />
+    </>
   );
 }
