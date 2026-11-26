@@ -139,6 +139,10 @@ test('AC2: a test signs in as a demo lead, coordinator or member, with no passwo
       await page.goto('/');
       await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible();
       await expect(page.getByText(`You are signed in as ${is}.`)).toBeVisible();
+      // Home is whole before the next person signs in: a request of this person's that is still
+      // on its way would be refused once their session has ended, and the refusal takes the
+      // browser's cookie with it, the next person's by then (story 3.3 gave Home a second card).
+      await expect(page.getByRole('main').locator('[aria-busy="true"]')).toHaveCount(0);
     });
   }
 
