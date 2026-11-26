@@ -11,6 +11,7 @@ import { EmptyState } from '../ui/empty-state';
 import { Field, TextArea } from '../ui/field';
 import { Logo } from '../ui/logo';
 import { Orb } from '../ui/orb';
+import { Segmented, tabId } from '../ui/segmented';
 import { Select } from '../ui/select';
 import { Sheet } from '../ui/sheet';
 import { Stat } from '../ui/stat';
@@ -89,6 +90,12 @@ const typeScale = [
   { name: words.type.caption13, size: 'text-caption' },
 ];
 
+type Segment = keyof typeof words.segmented.choices;
+const segments = (Object.keys(words.segmented.choices) as Segment[]).map((id) => ({
+  id,
+  name: words.segmented.choices[id],
+}));
+
 const filters = [
   { name: words.chips.design, icon: Palette },
   { name: words.chips.events, icon: CalendarDays },
@@ -99,6 +106,7 @@ const filters = [
 /** Shows the building blocks of the interface, each in all its states. Local app and preview only. */
 export default function ComponentsPage() {
   const [chosen, setChosen] = useState<readonly string[]>([words.chips.design]);
+  const [segment, setSegment] = useState<Segment>('open');
   const showToast = useToast();
   const undo = () => {
     showToast({ message: words.toast.undone });
@@ -210,6 +218,27 @@ export default function ComponentsPage() {
                 <Chip icon={Pin} selected disabled>
                   {words.chips.pinned}
                 </Chip>
+              </Row>
+            </Block>
+
+            <Block title={words.segmented.title}>
+              <Row label={words.segmented.says}>
+                <div className="grid gap-16">
+                  <Segmented
+                    label={words.segmented.label}
+                    id="columns"
+                    choices={segments}
+                    chosen={segment}
+                    onChoose={setSegment}
+                  />
+                  <p
+                    role="tabpanel"
+                    aria-labelledby={tabId('columns', segment)}
+                    className="text-body-sm text-ink-soft"
+                  >
+                    {words.segmented.shows(words.segmented.choices[segment])}
+                  </p>
+                </div>
               </Row>
             </Block>
 

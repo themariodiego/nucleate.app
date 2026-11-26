@@ -68,6 +68,13 @@ export const words = {
     archive: 'Archive',
     pinned: 'Pinned',
   },
+  segmented: {
+    title: 'Segmented control',
+    label: 'Columns of a board',
+    says: 'A row of names, one chosen, that says which part of a screen is shown. The arrow keys move along it',
+    choices: { open: 'Open 4', progress: 'In progress 1', review: 'In review 0', done: 'Done 2' },
+    shows: (name: string) => `Shows the ${name} column.`,
+  },
   tags: {
     title: 'Tags',
     labels: 'Labels that cannot be pressed. One too long for its room is cut inside its own edges',
