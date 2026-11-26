@@ -93,18 +93,16 @@ test('AC1: I see the columns Open, In progress, In review and Done with their ta
   await test.step('Each card says its team, its size and its due date', async () => {
     await expect(await seen(rowOf(page, 'Open', room))).toContainText('Large');
   });
-  await test.step('In progress counts nothing yet, and says what will be here', async () => {
-    await expect(closeUp(column(page, 'In progress'))).toContainText('In progress 0');
-    await expect(column(page, 'In progress')).toContainText('Nothing in progress');
-  });
-  await test.step('In review the same', async () => {
-    await expect(closeUp(column(page, 'In review'))).toContainText('In review 0');
-    await expect(column(page, 'In review')).toContainText('Nothing in review');
-  });
-  await test.step('And Done', async () => {
-    await expect(closeUp(column(page, 'Done'))).toContainText('Done 0');
-    await expect(column(page, 'Done')).toContainText('Nothing done yet');
-  });
+  for (const [name, says] of [
+    ['In progress', 'Nothing in progress'],
+    ['In review', 'Nothing in review'],
+    ['Done', 'Nothing done yet'],
+  ] as const) {
+    await test.step(`${name} counts nothing yet, and says what will be here`, async () => {
+      await expect(closeUp(heading(page, name))).toHaveText(`${name} 0`);
+      await expect(closeUp(column(page, name).getByText(says))).toBeVisible();
+    });
+  }
   await test.step('Nora, a member, sees the same four columns and counts', async () => {
     await gamma.signInAs('nora');
     await openBoard(page, gamma.slug);
@@ -216,8 +214,8 @@ test('AC3: on a phone I see one column at a time and can move between them', asy
   await test.step('One column at a time: Open, with its three tasks', async () => {
     await expect(shown).toHaveCount(1);
     await expect(shown).toHaveAccessibleName('Open 3');
-    await expect(closeUp(list(page, 'Open'))).toBeVisible();
     await expectTitles(page, 'Open', startingTasks);
+    await expect(closeUp(rowOf(page, 'Open', startingTasks[0] ?? ''))).toBeVisible();
     for (const name of ['In progress', 'In review', 'Done'] as const) {
       await expect(list(page, name)).toHaveCount(0);
     }
@@ -245,7 +243,8 @@ test('AC3: on a phone I see one column at a time and can move between them', asy
   await test.step('On the narrowest phone the row and the column stand inside the window', async () => {
     await page.setViewportSize(narrowest);
     await tab(page, 'Open').click();
-    await expect(closeUp(list(page, 'Open'))).toBeVisible();
+    await expect(closeUp(tabs)).toBeVisible();
+    await expect(list(page, 'Open')).toBeVisible();
     expect(await misfits(page)).toEqual([]);
     await expectNoAccessibilityViolations(page);
   });
@@ -306,7 +305,8 @@ test('AC4: when someone else moves a task, my board shows it within a few second
   await test.step('And under Your suggestions she reads that it was published', async () => {
     const hers = page.getByRole('list', { name: 'Your suggestions' });
     const row = hers.getByRole('listitem').filter({ hasText: quiz });
-    await expect(await seen(row)).toContainText('Published. It is on the board.');
+    await expect(row).toContainText(quiz);
+    await expect(await seen(row.getByText('Published. It is on the board.'))).toBeVisible();
     expect(await stillTheSamePage(page)).toBe(1);
     await expectNoAccessibilityViolations(page);
   });

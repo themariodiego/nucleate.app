@@ -42,7 +42,7 @@ export function TaskList({
             {task.title}
           </Link>
           {standing ? (
-            <p className="text-body-sm break-words text-ink-soft">{standing(task)}</p>
+            <p className="w-fit text-body-sm break-words text-ink-soft">{standing(task)}</p>
           ) : (
             <TaskFacts task={task} board={board} />
           )}
