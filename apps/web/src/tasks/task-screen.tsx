@@ -92,6 +92,8 @@ export function TaskScreen({ id }: { id?: string }) {
   const { chapter, member } = useMe();
   const loaded = useAnswer(() => api.tasks(chapter.slug));
   const [refused, setRefused] = useState(false);
+  // The tasks as they were asked for anew while the form stood, which keeps what was typed in it.
+  const [fresh, setFresh] = useState<Tasks>();
   if (refused) return <NotForYourRole action="publish-tasks" saidByTheServer />;
   if (loaded.state === 'loading') return waiting;
   if (loaded.state === 'refused') {
@@ -101,7 +103,7 @@ export function TaskScreen({ id }: { id?: string }) {
       </Card>
     );
   }
-  const board = loaded.data;
+  const board = fresh ?? loaded.data;
   const task = board.tasks.find((one) => one.id === id);
   if (id !== undefined && !task) {
     return (
@@ -120,7 +122,13 @@ export function TaskScreen({ id }: { id?: string }) {
       task={task}
       board={board}
       mayPublish={mayPublish}
-      onMoved={loaded.retry}
+      onMoved={() => {
+        setFresh(undefined);
+        loaded.retry();
+      }}
+      onChoiceGone={() => {
+        api.tasks(chapter.slug).then(setFresh, () => undefined);
+      }}
       onNotAllowed={() => {
         setRefused(true);
       }}

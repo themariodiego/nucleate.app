@@ -595,6 +595,44 @@ test('A draft that somebody else published meanwhile is not written over', async
   await expect(field(page, 'Title')).toHaveCount(0);
 });
 
+test('A team or a playbook that is gone meanwhile is said so, and what was typed stays', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page);
+  await openNewTask(page, gamma.slug);
+  await field(page, 'Title').fill('Print the programme');
+  await field(page, 'Why it matters').fill('People plan their evening by it.');
+  await field(page, 'What done looks like').fill('Fifty copies lie at the door.');
+  await field(page, 'Team').selectOption({ label: 'Events' });
+  await field(page, 'Playbook').selectOption({ label: welcomePlaybook });
+  const asked: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().endsWith(`${gamma.at}/tasks`)) asked.push(request.method());
+  });
+
+  // Nothing deletes a team or a playbook yet, so the server's refusal is stood in for.
+  for (const [refused, says, choice, none] of [
+    ['noTeam', 'That team is gone. Check it.', 'Team', 'No team'],
+    ['noPlaybook', 'That playbook is gone. Check it.', 'Playbook', 'No playbook'],
+  ] as const) {
+    await page.route(`**${gamma.at}/tasks`, (route) =>
+      route.request().method() === 'POST'
+        ? route.fulfill({ status: 409, json: { refused } })
+        : route.continue(),
+    );
+    await publish(page).click();
+    await expect(page.getByText(says)).toBeVisible();
+    // The choice that is gone is taken out, and the choices are asked for anew; the rest stays.
+    await expect(chosenIn(field(page, choice))).toHaveText(none);
+    await expect(field(page, 'Title')).toHaveValue('Print the programme');
+    await expect(field(page, 'What done looks like')).toHaveValue('Fifty copies lie at the door.');
+    await expect.poll(() => asked.splice(0)).toEqual(['POST', 'GET']);
+    await page.unroute(`**${gamma.at}/tasks`);
+  }
+  await publish(page).click();
+  await expect(rowOf(openTasks(page), 'Print the programme')).toBeVisible();
+});
+
 test('On a phone, the board, a task and its form stand inside the window, down to 320 pixels', async ({
   page,
 }) => {

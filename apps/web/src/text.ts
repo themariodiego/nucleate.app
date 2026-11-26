@@ -244,8 +244,11 @@ export const text = {
     notSaved: 'Not saved. Try again.',
     // No answer came: the server may have kept it all the same.
     noAnswer: 'No answer. Check the board.',
-    // Published or decided on by somebody else a moment ago, or its team is gone: shown as it is now.
+    // Published or decided on by somebody else a moment ago: shown as it is now.
     changed: 'It changed meanwhile. Check it.',
+    // What it named is no longer the chapter's: that choice is taken out, the rest stays as typed.
+    teamGone: 'That team is gone. Check it.',
+    playbookGone: 'That playbook is gone. Check it.',
   },
   // A chapter's teams, which everybody sees and a lead starts and fills. A team's coordinator is a
   // "team coordinator" wherever it is named, so that it is never read as the chapter's role.

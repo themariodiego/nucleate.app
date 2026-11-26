@@ -57,20 +57,25 @@ const said: Record<TaskState, string> = {
  * shown as written before the server has answered, because it can refuse: what the shared schema
  * refuses is said under its field first, every such field at once, and nothing is sent. Written, the Board follows, which
  * lists it where it now stands. What was typed stays through every refusal but one: a task that
- * somebody else published or decided on meanwhile is shown as it is now (`onMoved`).
+ * somebody else published or decided on meanwhile is shown as it is now (`onMoved`). A team or a
+ * playbook that is gone meanwhile takes only that choice with it.
  */
 export function TaskForm({
   task,
   board,
   mayPublish,
   onMoved,
+  onChoiceGone,
   onNotAllowed,
 }: {
   /** A task that is not on the board, to change; none for a new one. */
   task?: Task | undefined;
   board: Tasks;
   mayPublish: boolean;
+  /** Somebody else published or decided on the task meanwhile: it is shown as it is now. */
   onMoved: () => void;
+  /** A team or a playbook the task named is gone: the choices are asked for anew. */
+  onChoiceGone: () => void;
   /** The server says the member may not publish, whatever the page knew of their role. */
   onNotAllowed: () => void;
 }) {
@@ -114,9 +119,21 @@ export function TaskForm({
       .writeTask(chapter.slug, read.data, task?.id)
       .then(
         async (answer) => {
-          if ('refused' in answer) {
+          if ('refused' in answer && answer.refused === 'moved') {
             showToast({ message: words.changed });
             onMoved();
+            return;
+          }
+          if ('refused' in answer) {
+            // Its team or its playbook is gone: that choice is taken out and the choices are
+            // asked for anew. Everything else stays as it was typed.
+            const [gone, says] =
+              answer.refused === 'noTeam'
+                ? (['teamId', words.teamGone] as const)
+                : (['playbookId', words.playbookGone] as const);
+            setTyped((before) => ({ ...before, [gone]: '' }));
+            showToast({ message: says });
+            onChoiceGone();
             return;
           }
           showToast({ message: said[state] });
