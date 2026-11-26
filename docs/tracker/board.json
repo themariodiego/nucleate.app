@@ -4005,13 +4005,26 @@
       "story": "3.3",
       "title": "Claim a task",
       "parent": "NA-3",
-      "status": "New",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-3-stories.md#story-33-claim-a-task",
       "criteria": 5,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-11-26T21:51",
+      "updates": 2,
+      "comments": [
+        {
+          "at": "2026-11-26T21:51",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-11-26T21:51",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from e1bd32f."
+        }
+      ]
     },
     {
       "key": "NA-31",

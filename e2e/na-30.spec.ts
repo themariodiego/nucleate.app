@@ -1,0 +1,329 @@
+import { expect, type Locator, type Page } from '@playwright/test';
+import { phone } from '../scripts/lib/screens.mjs';
+import { expectNoAccessibilityViolations } from './support/accessibility';
+import { caption, closeUp, test } from './support/evidence';
+import { gammaWith, names, ownPage, startingTasks } from './support/gamma';
+import { misfits } from './support/measure';
+
+const onPhone = { width: phone.viewport.width, height: phone.viewport.height };
+const narrowest = { width: 320, height: 568 };
+const desktop = { width: 1280, height: 720 };
+const [welcomePost = '', meetup = '', partners = ''] = startingTasks;
+const clear = { why: 'It matters.', done: 'It is done.' };
+
+type Column = 'Open' | 'In progress';
+/** A column's heading on a computer, which carries its count: "In progress 1". */
+const heading = (page: Page, column: Column) =>
+  page.getByRole('heading', { level: 2, name: new RegExp(`^${column} \\d+( of \\d+)?$`) });
+/** A task's row in a column of the board on a computer. */
+const rowOf = (page: Page, column: Column, task: string) =>
+  page
+    .getByRole('region', { name: new RegExp(`^${column} \\d+( of \\d+)?$`) })
+    .getByRole('listitem')
+    .filter({ has: page.getByRole('link', { name: task }) });
+const title = (page: Page, words: string) => page.getByRole('heading', { level: 1, name: words });
+const claim = (page: Page) => page.getByRole('button', { name: 'Claim task' });
+const giveBack = (page: Page) => page.getByRole('button', { name: 'Give back' });
+const assignTo = (page: Page) => page.getByLabel('Assign to', { exact: true });
+/** Where the task stands, on its own page: who holds it, or who gave it back and why. */
+const standing = (page: Page) => page.getByRole('group', { name: 'About this task' });
+/** What the page says when a press on it was refused. */
+const refusal = (page: Page) => page.getByRole('alert');
+
+/** Brings a thing into the window, as a person scrolling to it would, and names it for the film. */
+async function seen(thing: Locator) {
+  await thing.scrollIntoViewIfNeeded();
+  return closeUp(thing);
+}
+
+/** Opens Gamma's Board at desktop size and waits until it has the chapter's tasks. */
+async function openBoard(page: Page, slug: string) {
+  await page.setViewportSize(desktop);
+  await page.goto(`/${slug}/board`);
+  await expect(page.getByRole('list', { name: 'Open tasks' })).toBeVisible();
+}
+
+/** Opens one task's page and waits until it is read. */
+async function openTask(page: Page, slug: string, id: string, named: string) {
+  await page.goto(`/${slug}/task/${id}`);
+  await expect(title(page, named)).toBeVisible();
+}
+
+/** The id of one of Gamma's tasks, by its title, as whoever is signed in is told it. */
+async function idOf(gamma: Awaited<ReturnType<typeof gammaWith>>, named: string) {
+  const task = (await gamma.kept()).tasks.find(({ title: one }) => one === named);
+  if (!task) throw new Error(`Gamma has no task “${named}”.`);
+  return task.id;
+}
+
+/** Claims a task as whoever is signed in, as their page would. */
+const claimed = (gamma: Awaited<ReturnType<typeof gammaWith>>, id: string, status = 200) =>
+  gamma.send('POST', `${gamma.at}/tasks/${id}/claim`, {}, status);
+
+test('AC1: I open a task, read what done looks like and claim it; it moves to In progress under my name', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page, { nora: 'member' });
+  await gamma.signInAs('nora');
+  const id = await idOf(gamma, meetup);
+
+  await test.step('Nora, a member of Gamma, opens Board and presses a task', async () => {
+    await openBoard(page, gamma.slug);
+    await expect(heading(page, 'In progress')).toHaveText('In progress 0');
+    await rowOf(page, 'Open', meetup).getByRole('link', { name: meetup }).click();
+    await expect(title(page, meetup)).toBeVisible();
+    await expectNoAccessibilityViolations(page);
+  });
+  await test.step('She reads what done looks like', async () => {
+    await expect(closeUp(page.getByRole('region', { name: 'What done looks like' }))).toContainText(
+      'A date, a place and a short agenda are agreed',
+    );
+  });
+  await test.step('Claim task: the task is hers', async () => {
+    await claim(page).click();
+    await expect(closeUp(standing(page))).toContainText('You hold this task.');
+    await expect(claim(page)).toHaveCount(0);
+    await expectNoAccessibilityViolations(page);
+  });
+  await test.step('On Board it stands under In progress, with her name', async () => {
+    await openBoard(page, gamma.slug);
+    const row = await seen(rowOf(page, 'In progress', meetup));
+    await expect(row).toContainText(names.nora);
+    await expect(heading(page, 'In progress')).toHaveText('In progress 1');
+    await expect(heading(page, 'Open')).toHaveText('Open 2');
+    await expectNoAccessibilityViolations(page);
+  });
+  await test.step('Mine shows the task she holds', async () => {
+    await page.getByRole('button', { name: 'Mine' }).click();
+    await expect(closeUp(heading(page, 'In progress'))).toHaveText('In progress 1 of 1');
+    await expect(heading(page, 'Open')).toHaveText('Open 0 of 2');
+  });
+  await test.step('On a phone the task reads the same, and nothing sticks out', async () => {
+    for (const size of [onPhone, narrowest]) {
+      await page.setViewportSize(size);
+      await openTask(page, gamma.slug, id, meetup);
+      await expect(standing(page)).toContainText('You hold this task.');
+      expect(await misfits(page)).toEqual([]);
+      await expectNoAccessibilityViolations(page);
+    }
+  });
+});
+
+test('AC2: I can hold at most three tasks; a fourth claim tells me why not', async ({ page }) => {
+  const gamma = await gammaWith(page, { nora: 'member' });
+  const posters = 'Print posters for the talk';
+  const fourth = await gamma.task({ title: posters, ...clear, state: 'open' });
+  await gamma.signInAs('nora');
+  for (const named of [welcomePost, meetup, partners]) await claimed(gamma, await idOf(gamma, named));
+
+  await test.step('Nora holds three tasks: In progress counts them', async () => {
+    await openBoard(page, gamma.slug);
+    await expect(closeUp(heading(page, 'In progress'))).toHaveText('In progress 3');
+    await expect(heading(page, 'Open')).toHaveText('Open 1');
+  });
+  await test.step('She opens the fourth and presses Claim task', async () => {
+    await rowOf(page, 'Open', posters).getByRole('link', { name: posters }).click();
+    await expect(title(page, posters)).toBeVisible();
+    await claim(page).click();
+  });
+  await test.step('The page says why not, and the task stays open', async () => {
+    await expect(closeUp(refusal(page))).toHaveText(
+      'You hold 3 tasks already. Give one back to claim this one.',
+    );
+    await expect(claim(page)).toBeVisible();
+    await expectNoAccessibilityViolations(page);
+    // The sentence is words, not a colour: a contrast theme leaves it as it is.
+    await page.emulateMedia({ forcedColors: 'active' });
+    await expect(refusal(page)).toBeVisible();
+    expect(await misfits(page)).toEqual([]);
+    await page.emulateMedia({ forcedColors: null });
+  });
+  await test.step('Board: still three in progress, and the fourth open', async () => {
+    await openBoard(page, gamma.slug);
+    await expect(closeUp(heading(page, 'In progress'))).toHaveText('In progress 3');
+    await expect(rowOf(page, 'Open', posters)).toBeVisible();
+  });
+});
+
+test('AC3: I give a task back with a short reason, and it returns to Open', async ({ page }) => {
+  const gamma = await gammaWith(page, { nora: 'member' });
+  await gamma.signInAs('nora');
+  const id = await idOf(gamma, partners);
+  await claimed(gamma, id);
+  const reason = 'No time this week.';
+  const field = page.getByLabel('Why you give it back', { exact: true });
+
+  await test.step('Nora opens a task she holds', async () => {
+    await page.setViewportSize(desktop);
+    await openTask(page, gamma.slug, id, partners);
+    await expect(closeUp(standing(page))).toContainText('You hold this task.');
+  });
+  await test.step('Give back without a reason: the page asks for one', async () => {
+    await giveBack(page).click();
+    await expect(closeUp(page.getByText('Say why, in a few words.'))).toBeVisible();
+    await expect(field).toBeFocused();
+  });
+  await test.step('A short reason, and Give back', async () => {
+    await field.fill(reason);
+    await expect(closeUp(field)).toHaveValue(reason);
+    await giveBack(page).click();
+    await expect(page.getByText('Task given back.')).toBeVisible();
+  });
+  await test.step('It is open again, and the page says who gave it back and why', async () => {
+    await expect(closeUp(standing(page))).toContainText(`Given back by ${names.nora}: “${reason}”`);
+    await expect(claim(page)).toBeVisible();
+    await expectNoAccessibilityViolations(page);
+  });
+  await test.step('On Board it stands under Open again', async () => {
+    await openBoard(page, gamma.slug);
+    await expect(await seen(rowOf(page, 'Open', partners))).toBeVisible();
+    await expect(heading(page, 'In progress')).toHaveText('In progress 0');
+    await expect(heading(page, 'Open')).toHaveText('Open 3');
+  });
+});
+
+test('AC4: a lead or coordinator can assign a task to someone, who is told', async ({ page }) => {
+  const gamma = await gammaWith(page, { carl: 'coordinator', nora: 'member' });
+  const id = await idOf(gamma, welcomePost);
+  const notifications = page.getByRole('list', { name: 'Notifications' });
+
+  await test.step('Greta, a lead, opens an open task: she can assign it', async () => {
+    await page.setViewportSize(desktop);
+    await openTask(page, gamma.slug, id, welcomePost);
+    await expect(closeUp(assignTo(page))).toBeVisible();
+    await expectNoAccessibilityViolations(page);
+  });
+  await test.step('She chooses Nora and presses Assign', async () => {
+    await assignTo(page).selectOption({ label: names.nora });
+    await page.getByRole('button', { name: 'Assign', exact: true }).click();
+    await expect(page.getByText(`Assigned to ${names.nora}.`)).toBeVisible();
+  });
+  await test.step('The task is held by Nora', async () => {
+    await expect(closeUp(standing(page))).toContainText(`Held by ${names.nora}`);
+    await expect(assignTo(page)).toHaveCount(0);
+    await expectNoAccessibilityViolations(page);
+  });
+  await test.step('Carl, a coordinator, can assign too; Nora, a member, cannot', async () => {
+    const posters = await gamma.task({ title: 'Print posters', ...clear, state: 'open' });
+    await gamma.signInAs('carl');
+    await openTask(page, gamma.slug, posters.id, posters.title);
+    await expect(closeUp(assignTo(page))).toBeVisible();
+    await gamma.signInAs('nora');
+    await openTask(page, gamma.slug, posters.id, posters.title);
+    await expect(assignTo(page)).toHaveCount(0);
+    await expect(claim(page)).toBeVisible();
+  });
+  await test.step('Nora is told on Home: a notification names the task and who assigned it', async () => {
+    await page.goto(`/${gamma.slug}/home`);
+    const row = notifications.getByRole('listitem').filter({ hasText: welcomePost });
+    await expect(await seen(row)).toContainText(`${names.greta} assigned you “${welcomePost}”.`);
+    await expectNoAccessibilityViolations(page);
+  });
+  await test.step('On a phone too, and nothing sticks out', async () => {
+    await page.setViewportSize(onPhone);
+    await page.goto(`/${gamma.slug}/home`);
+    await expect(notifications.getByRole('listitem').filter({ hasText: welcomePost })).toBeVisible();
+    expect(await misfits(page)).toEqual([]);
+    await expectNoAccessibilityViolations(page);
+  });
+  await test.step('The notification leads to the task, which is hers', async () => {
+    await notifications.getByRole('link', { name: welcomePost }).click();
+    await expect(title(page, welcomePost)).toBeVisible();
+    await expect(closeUp(standing(page))).toContainText('You hold this task.');
+  });
+  await test.step('On Board it stands under In progress with her name', async () => {
+    await openBoard(page, gamma.slug);
+    await expect(await seen(rowOf(page, 'In progress', welcomePost))).toContainText(names.nora);
+  });
+});
+
+test('AC5: if two people claim at the same moment, one gets it and the other is told it has gone', async ({
+  page,
+  playwright,
+}) => {
+  const gamma = await gammaWith(page, { carl: 'coordinator', nora: 'member' });
+  const id = await idOf(gamma, meetup);
+  // Carl acts from a browser of his own; Nora's is the page.
+  await gamma.signInAs('carl');
+  const carl = await playwright.request.newContext({
+    baseURL: test.info().project.use.baseURL ?? '',
+    storageState: { cookies: await page.context().cookies(), origins: [] },
+    extraHTTPHeaders: ownPage(),
+  });
+  await gamma.signInAs('nora');
+  const claimAt = `${gamma.at}/tasks/${id}/claim`;
+
+  await test.step('Nora and Carl both have the open task in front of them', async () => {
+    await page.setViewportSize(desktop);
+    await openTask(page, gamma.slug, id, meetup);
+    await expect(claim(page)).toBeVisible();
+  });
+  const [carls, noras] = await test.step('Both press Claim task at the same moment', async () => {
+    const [his, hers] = await Promise.all([
+      carl.post(claimAt),
+      page.waitForResponse(
+        (response) => response.url().endsWith(claimAt) && response.request().method() === 'POST',
+      ),
+      claim(page).click(),
+    ]);
+    return [his, hers] as const;
+  });
+  const noraWon = noras.status() === 200;
+  expect([carls.status(), noras.status()].sort()).toEqual([200, 409]);
+  await test.step(
+    noraWon ? 'Nora got it; Carl is told it has gone' : 'Carl got it; Nora is told it has gone',
+    async () => {
+      if (noraWon) {
+        expect(await carls.json()).toEqual({ refused: 'gone' });
+        await expect(closeUp(standing(page))).toContainText('You hold this task.');
+        await caption(page, 'Carl’s claim, a moment later, was refused: it has gone');
+      } else {
+        expect(await noras.json()).toEqual({ refused: 'gone' });
+        await expect(closeUp(refusal(page))).toHaveText(
+          'It has gone. Somebody claimed it a moment ago.',
+        );
+        await expect(standing(page)).toContainText(`Held by ${names.carl}`);
+        await expect(claim(page)).toHaveCount(0);
+      }
+      await expectNoAccessibilityViolations(page);
+    },
+  );
+  await test.step('Exactly one of them holds it: In progress counts one', async () => {
+    await openBoard(page, gamma.slug);
+    await expect(closeUp(heading(page, 'In progress'))).toHaveText('In progress 1');
+    await expect(rowOf(page, 'In progress', meetup)).toContainText(
+      noraWon ? names.nora : names.carl,
+    );
+    await expect(heading(page, 'Open')).toHaveText('Open 2');
+  });
+  await carl.dispose();
+});
+
+test('The task page hears when somebody else claims the task, and a member who holds nothing is told so on Home', async ({
+  page,
+  playwright,
+}) => {
+  const gamma = await gammaWith(page, { carl: 'coordinator', nora: 'member' });
+  const id = await idOf(gamma, partners);
+  await gamma.signInAs('carl');
+  const carl = await playwright.request.newContext({
+    baseURL: test.info().project.use.baseURL ?? '',
+    storageState: { cookies: await page.context().cookies(), origins: [] },
+    extraHTTPHeaders: ownPage(),
+  });
+  await gamma.signInAs('nora');
+
+  await page.setViewportSize(desktop);
+  await page.goto(`/${gamma.slug}/home`);
+  await expect(page.getByRole('heading', { level: 2, name: 'Notifications' })).toBeVisible();
+  await expect(page.getByText('Nothing for you yet.', { exact: false })).toBeVisible();
+  await expectNoAccessibilityViolations(page);
+
+  await openTask(page, gamma.slug, id, partners);
+  await expect(claim(page)).toBeVisible();
+  expect((await carl.post(`${gamma.at}/tasks/${id}/claim`)).status()).toBe(200);
+  // Within a few seconds, with nothing reloaded: the store told the tab.
+  await expect(standing(page)).toContainText(`Held by ${names.carl}`, { timeout: 5000 });
+  await expect(claim(page)).toHaveCount(0);
+  await carl.dispose();
+});
