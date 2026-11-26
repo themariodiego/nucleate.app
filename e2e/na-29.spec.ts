@@ -2,12 +2,16 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { phone } from '../scripts/lib/screens.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import { caption, closeUp, test } from './support/evidence';
-import { gammaWith, ownPage, startingTasks, written } from './support/gamma';
+import { dateIn, dayOfDate } from '@nucleate/shared';
+import { copenhagen, gammaWith, ownPage, startingTasks, written } from './support/gamma';
 import { misfits } from './support/measure';
 
 const onPhone = { width: phone.viewport.width, height: phone.viewport.height };
 const narrowest = { width: 320, height: 568 };
 const desktop = { width: 1280, height: 720 };
+/** A day some weeks from now, as a date is kept, and as a person reads it on Copenhagen's clock. */
+const due = dateIn(new Date(Date.now() + 30 * 86_400_000), copenhagen);
+const dueWords = `Due ${dayOfDate(due, copenhagen)}`;
 
 /** The four columns of the board, with the name of each one's list. */
 const columns = {
@@ -71,6 +75,7 @@ test('AC1: I see the columns Open, In progress, In review and Done with their ta
     ...{ title: room, why: 'No room, no meetup.', done: 'Booked.', state: 'open' },
     teamId: events,
     size: 'large',
+    due,
   });
 
   await test.step('Greta, a lead of Gamma, opens Board: four columns side by side', async () => {
@@ -91,7 +96,10 @@ test('AC1: I see the columns Open, In progress, In review and Done with their ta
     await expectTitles(page, 'Open', [...startingTasks, room]);
   });
   await test.step('Each card says its team, its size and its due date', async () => {
-    await expect(await seen(rowOf(page, 'Open', room))).toContainText('Large');
+    const row = await seen(rowOf(page, 'Open', room));
+    await expect(row).toContainText('Events');
+    await expect(row).toContainText('Large');
+    await expect(row).toContainText(dueWords);
   });
   for (const [name, says] of [
     ['In progress', 'Nothing in progress'],
