@@ -633,6 +633,36 @@ test('A team or a playbook that is gone meanwhile is said so, and what was typed
   await expect(rowOf(openTasks(page), 'Print the programme')).toBeVisible();
 });
 
+test('A title of any length is shown whole in its field on the narrowest phone, and Enter in it sends the form', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page);
+  const long = 'Coordinate the interdisciplinary biotechnology entrepreneurship workshop series';
+  const draft = await gamma.task({ title: long, state: 'draft' });
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(`/${gamma.slug}/task/${draft.id}`);
+  const title = field(page, 'Title');
+  await expect(title).toHaveValue(long);
+  // Nothing of it is cut or scrolled out of its field: the field takes the lines it needs.
+  const whole = () =>
+    title.evaluate((typed) => ({
+      wide: typed.scrollWidth <= typed.clientWidth,
+      high: typed.scrollHeight <= typed.clientHeight,
+    }));
+  expect(await whole()).toEqual({ wide: true, high: true });
+  expect(await misfits(page)).toEqual([]);
+
+  // A title is one line of words: Enter breaks no line, and presses the primary button.
+  await title.press('End');
+  await title.press('Enter');
+  await expect(title).toHaveValue(long);
+  await expect(page.getByText('Say why it matters before you publish.')).toBeVisible();
+  // A short title takes one line, as high as any field.
+  await title.fill('Short');
+  expect((await title.boundingBox())?.height).toBe(52);
+  await expectNoAccessibilityViolations(page);
+});
+
 test('On a phone, the board, a task and its form stand inside the window, down to 320 pixels', async ({
   page,
 }) => {

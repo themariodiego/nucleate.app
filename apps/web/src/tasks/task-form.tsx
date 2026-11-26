@@ -9,7 +9,7 @@ import {
   type Tasks,
   type TaskSize,
 } from '@nucleate/shared';
-import { useRef, useState, type SubmitEvent } from 'react';
+import { useRef, useState, type KeyboardEvent, type SubmitEvent } from 'react';
 import { useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
 import { Card } from '../ui/card';
@@ -20,6 +20,16 @@ import { TaskButtons } from './task-buttons';
 import { standingOf } from './task-parts';
 
 const words = text.tasks;
+
+/**
+ * A title is one line of words, though its field may show it on several: Enter in it breaks no
+ * line and presses the form's primary button, as in every field of one line.
+ */
+function sendOnEnter(event: KeyboardEvent<HTMLTextAreaElement>) {
+  if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+  event.preventDefault();
+  event.currentTarget.form?.requestSubmit();
+}
 
 /**
  * The form a task is written in: what is to be done, why it matters and what done looks like, its
@@ -53,7 +63,7 @@ export function TaskForm({
   const [wrong, setWrong] = useState<Partial<Record<Lacking, string>>>({});
   const [tries, setTries] = useState(0);
   const fields = {
-    title: useRef<HTMLInputElement>(null),
+    title: useRef<HTMLTextAreaElement>(null),
     why: useRef<HTMLTextAreaElement>(null),
     done: useRef<HTMLTextAreaElement>(null),
   };
@@ -122,8 +132,10 @@ export function TaskForm({
         }}
         className="grid grid-cols-1 gap-16"
       >
-        <Field
+        {/* One line of words, in a field that takes the lines a long title needs to be read whole. */}
+        <TextArea
           ref={fields.title}
+          lines={1}
           label={words.title}
           hint={words.titleHint}
           error={wrong.title}
@@ -132,6 +144,7 @@ export function TaskForm({
           autoComplete="off"
           aria-required
           steady
+          onKeyDown={sendOnEnter}
           {...control('title')}
         />
         <TextArea

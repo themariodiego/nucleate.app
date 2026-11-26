@@ -88,19 +88,29 @@ export function Field({ label, hint, error, errorNumber, steady, ...rest }: Own<
 }
 
 /**
- * Typed text of a few sentences, such as what done looks like: a field of three lines, set in the
- * line height long text is read in. It grows with what is typed where the browser can size a
- * field by its content; where it cannot, its writer drags it taller.
+ * Typed text that may take several lines, set in the line height long text is read in: a field of
+ * three lines for a few sentences, such as what done looks like, or with `lines={1}` a field as
+ * high as any, for one line of words that may be long, such as a task's title, which is then shown
+ * whole and never cut at the field's edge. It grows with what is typed where the browser can size
+ * a field by its content; where it cannot, its writer drags it taller.
  */
-export function TextArea({ label, hint, error, errorNumber, steady, ...rest }: Own<'textarea'>) {
+export function TextArea({
+  label,
+  hint,
+  error,
+  errorNumber,
+  steady,
+  lines = 3,
+  ...rest
+}: Own<'textarea'> & { lines?: 1 | 3 }) {
   const notes = { label, hint, error, errorNumber, steady };
   const { className, ...told } = noted(useId(), notes);
   return (
     <Labelled {...notes} id={told.id}>
       <textarea
-        rows={3}
+        rows={lines}
         {...told}
-        className={`block field-sizing-content min-h-96 resize-y py-12 leading-reading ${className}`}
+        className={`block field-sizing-content resize-y py-12 leading-reading ${lines === 1 ? 'min-h-control' : 'min-h-96'} ${className}`}
         {...rest}
       />
     </Labelled>
