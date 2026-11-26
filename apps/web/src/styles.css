@@ -172,6 +172,10 @@
 @utility min-h-two-lines {
   min-height: 2lh;
 }
+/* Room for one line of the type it is set on, kept while the line has nothing to say yet. */
+@utility min-h-line {
+  min-height: 1lh;
+}
 
 @layer base {
   /* The canvas is the page itself: the first paint and the edge a phone shows on overscroll. */

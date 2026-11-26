@@ -35,10 +35,14 @@ function told(tx: Transaction, row: Row, reader: Member): Task {
   return { ...said, suggestedBy, yours: row.suggestedBy === reader.id };
 }
 
+/** When a task came onto the board: a chapter's first three were there from the start, and name no moment. */
+const onBoardSince = (row: Row) => (row.publishedAt ?? row.createdAt).getTime();
+
 /**
- * The chapter's tasks, for one of its members (`tasksSchema`): the published ones for everybody,
- * oldest first; then what is not on the board, newest first: all of it for a member who may
- * publish, and for anybody else their own suggestions alone. A draft is told to nobody else.
+ * The chapter's tasks, for one of its members (`tasksSchema`): the ones on the board for
+ * everybody, the earliest published first; then what is not on the board, newest first: all of it
+ * for a member who may publish, and for anybody else their own suggestions alone. A draft is told
+ * to nobody else.
  */
 export function tasksFor(tx: Transaction, actor: Member): Tasks {
   // Tasks written at one moment, as a chapter's first three are, in the order they were written.
@@ -50,7 +54,12 @@ export function tasksFor(tx: Transaction, actor: Member): Tasks {
   const mayPublish = can(actor, 'publish-tasks');
   const theirs = ({ suggestedBy }: Row) => mayPublish || suggestedBy === actor.id;
   const offBoard = rows.filter((row) => isOffBoard(row.state) && theirs(row)).reverse();
-  const shown = [...rows.filter(({ state }) => !isOffBoard(state)), ...offBoard];
+  // By when each was published, not written: a draft kept for a week stands after a task
+  // published yesterday (the sort is stable, so tasks of one moment keep the order written).
+  const onBoard = rows
+    .filter(({ state }) => !isOffBoard(state))
+    .sort((one, other) => onBoardSince(one) - onBoardSince(other));
+  const shown = [...onBoard, ...offBoard];
   return {
     tasks: shown.map((row) => told(tx, row, actor)),
     teams: tx.select({ id: teams.id, name: teams.name }).from(teams).orderBy(teams.nameKey).all(),

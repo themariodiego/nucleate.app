@@ -1,12 +1,18 @@
 import { expect, it } from 'vitest';
 import {
+  boardFilterSchema,
+  boardStates,
   canBecome,
   isOffBoard,
+  isOnBoard,
   newTaskSchema,
+  noFilter,
+  passesFilter,
   taskChangeSchema,
   taskLimits,
   taskStates,
   type NewTask,
+  type Task,
 } from './tasks';
 
 const clear: NewTask = {
@@ -107,4 +113,46 @@ it('lets a new task stand only where one starts, and a change only keep, publish
   // A decision against says nothing else: what the suggestion says stays as its member wrote it.
   expect(taskChangeSchema.safeParse({ ...clear, state: 'declined' }).success).toBe(false);
   expect(taskChangeSchema.safeParse({}).success).toBe(false);
+});
+
+it('has the four columns of the board in their order, and every other state off it', () => {
+  expect(boardStates).toEqual(['open', 'in progress', 'in review', 'done']);
+  expect(taskStates.filter(isOnBoard)).toEqual([...boardStates]);
+  expect(taskStates.filter(isOffBoard)).toEqual(['suggested', 'draft', 'declined']);
+  // A task is on the board or off it, never both or neither.
+  for (const state of taskStates) expect(isOnBoard(state)).toBe(!isOffBoard(state));
+});
+
+it('shows a task under a filter by its team, its size and whether it is the reader’s own, each alone and together', () => {
+  const task: Task = { ...clear, id: 't', example: false, suggestedBy: null, yours: false };
+  const events = { ...task, teamId: 'events', size: 'small' as const, yours: true };
+  expect(passesFilter(task, noFilter)).toBe(true);
+  expect(passesFilter(task, { ...noFilter, team: 'events' })).toBe(false);
+  expect(passesFilter(events, { ...noFilter, team: 'events' })).toBe(true);
+  expect(passesFilter(task, { ...noFilter, size: 'small' })).toBe(false);
+  expect(passesFilter(events, { ...noFilter, size: 'small' })).toBe(true);
+  // "Mine" is what the reader suggested, until a task can be held (story 3.3).
+  expect(passesFilter(task, { ...noFilter, mine: true })).toBe(false);
+  expect(passesFilter(events, { ...noFilter, mine: true })).toBe(true);
+  expect(passesFilter(events, { team: 'events', size: 'small', mine: true })).toBe(true);
+  expect(passesFilter(events, { team: 'events', size: 'large', mine: true })).toBe(false);
+});
+
+it('reads a kept filter back by its schema, and refuses one that is not a filter', () => {
+  expect(boardFilterSchema.parse({ team: 'events', size: 'small', mine: true })).toEqual({
+    team: 'events',
+    size: 'small',
+    mine: true,
+  });
+  expect(boardFilterSchema.parse(noFilter)).toEqual(noFilter);
+  for (const kept of [{}, { team: 'events' }, { ...noFilter, size: 'huge' }, 'mine', null]) {
+    expect(boardFilterSchema.safeParse(kept).success, JSON.stringify(kept)).toBe(false);
+  }
+});
+
+it('lets no write put a task into a column of the board but Open: in progress, in review and done are reached by no write yet', () => {
+  for (const state of ['in progress', 'in review', 'done']) {
+    expect(newTaskSchema.safeParse({ ...clear, state }).success, state).toBe(false);
+    expect(taskChangeSchema.safeParse({ ...clear, state }).success, state).toBe(false);
+  }
 });

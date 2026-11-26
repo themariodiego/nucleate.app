@@ -182,10 +182,37 @@ export const text = {
     whatFor: 'A task says why it matters and what done looks like, so that anybody can finish it.',
     newTask: 'New task',
     suggest: 'Suggest a task',
-    // The published tasks nobody holds yet, with how many they are: the first column to be.
-    open: 'Open',
-    openTasks: 'Open tasks',
-    noneOpen: 'No open tasks. A task is listed here once a lead or coordinator publishes it.',
+    // The four columns of the board, each with how many tasks it holds, and each one's list.
+    columns: { open: 'Open', 'in progress': 'In progress', 'in review': 'In review', done: 'Done' },
+    columnLists: {
+      open: 'Open tasks',
+      'in progress': 'Tasks in progress',
+      'in review': 'Tasks in review',
+      done: 'Done tasks',
+    },
+    // What will be in a column that holds nothing, so that an empty board still says how it works.
+    columnEmpty: {
+      open: 'No open tasks. A task is listed here once a lead or coordinator publishes it.',
+      'in progress': 'Nothing in progress. A task somebody claims moves here.',
+      'in review': 'Nothing in review. Work sent for review waits here.',
+      done: 'Nothing done yet. Approved work is listed here.',
+    },
+    // On a phone, the row of column names, one column shown at a time.
+    columnsOf: 'Columns',
+    // The filters above the columns: one team or all, one size or any, and the member's own tasks.
+    filters: 'Filters',
+    allTeams: 'All teams',
+    anySize: 'Any size',
+    mine: 'Mine',
+    noneMatch: 'No tasks here match your filter.',
+    clearFilters: 'Clear filters',
+    // A column's count while a filter is on: what is shown, of what the column holds.
+    ofAll: (shown: number, all: number) => `${shown} of ${all}`,
+    // Near the top, for those who may publish: what waits on them under the board, and the way there.
+    waitsBelow: (count: number) =>
+      count === 1
+        ? '1 draft or suggestion waits below.'
+        : `${count} drafts and suggestions wait below.`,
     notLoaded: 'The tasks could not be loaded.',
     // What is not on the board: for those who may publish, and for a member their own.
     offBoard: 'Drafts and suggestions',

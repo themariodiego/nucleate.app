@@ -1,4 +1,5 @@
-import type { Task, TaskState } from '@nucleate/shared';
+import type { Task } from '@nucleate/shared';
+import type { Written } from './send-task';
 import { text } from '../text';
 import { Button } from '../ui/button';
 import { oncePerGesture } from '../ui/keyboard';
@@ -21,7 +22,7 @@ export function TaskButtons({
   task: Task | undefined;
   mayPublish: boolean;
   /** Where the task that is being sent is to stand, while one is. */
-  sending: TaskState | undefined;
+  sending: Written | undefined;
   /** Sends the task to stand so, for the buttons that do not send the form itself. */
   send: (state: 'draft' | 'declined') => void;
 }) {

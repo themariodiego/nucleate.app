@@ -9,18 +9,25 @@ export const taskSizes = ['small', 'medium', 'large'] as const;
 export type TaskSize = (typeof taskSizes)[number];
 
 /**
- * Where a task stands, as far as story 3.1 takes it. `suggested`: a member's, waiting for somebody
- * who may publish. `draft`: not published yet. `open`: published, and on the board. `declined`: a
- * suggestion that was decided against. Claiming, review and done add their states (stories 3.3
- * to 3.5).
+ * The columns of the board, in their order: a published task that nobody holds, one somebody is
+ * working on, one handed in and waiting for its review, and one approved. Story 3.2 shows them;
+ * what moves a task along them is stories 3.3 to 3.5.
  */
-export const taskStates = ['suggested', 'draft', 'open', 'declined'] as const;
+export const boardStates = ['open', 'in progress', 'in review', 'done'] as const;
+export type BoardState = (typeof boardStates)[number];
+
+/**
+ * Where a task stands. `suggested`: a member's, waiting for somebody who may publish. `draft`: not
+ * published yet. `declined`: a suggestion that was decided against. The rest are the board's
+ * columns (`boardStates`).
+ */
+export const taskStates = ['suggested', 'draft', ...boardStates, 'declined'] as const;
 export type TaskState = (typeof taskStates)[number];
 
 /**
  * The states of a task that is not on the board: a suggestion, a draft, and a suggestion that was
- * decided against. Every other state, today `open` and from story 3.3 on those of a task
- * somebody holds, is on the board, where what a task says is no longer written.
+ * decided against. Every other state is a column of the board, where what a task says is no
+ * longer written.
  */
 export const offBoardStates = ['suggested', 'draft', 'declined'] as const satisfies TaskState[];
 export type OffBoardState = (typeof offBoardStates)[number];
@@ -28,6 +35,9 @@ export type OffBoardState = (typeof offBoardStates)[number];
 /** Whether a task that stands so is not on the board. The one reading of it, for the store and the screens. */
 export const isOffBoard = (state: TaskState): state is OffBoardState =>
   offBoardStates.some((one) => one === state);
+
+/** Whether a task that stands so is on the board, and in which column. */
+export const isOnBoard = (state: TaskState): state is BoardState => !isOffBoard(state);
 
 /**
  * The moves a task can make, as a table: from each state, the states it may be written as. A
@@ -39,8 +49,11 @@ const moves: Record<TaskState, readonly TaskState[]> = {
   draft: ['draft', 'open'],
   // A suggestion decided against can still be published: the decision can be taken back.
   declined: ['declined', 'open'],
-  // What a published task does next is stories 3.3 to 3.5.
+  // What a task on the board does next is stories 3.3 to 3.5: nothing writes it here yet.
   open: [],
+  'in progress': [],
+  'in review': [],
+  done: [],
 };
 
 /**
@@ -136,6 +149,33 @@ export const tasksSchema = z.object({
   timeZone: z.string(),
 });
 export type Tasks = z.infer<typeof tasksSchema>;
+
+/**
+ * What a chapter's store tells its open tabs (story 3.2): one word for each kind of change, and
+ * nothing of the change itself. A tab asks for what it shows anew, through the routes, which tell
+ * each member only what they may see.
+ */
+export const liveEvents = { tasks: 'tasks.changed' } as const;
+
+/**
+ * What a member narrows the board by (story 3.2): one team or any, one size or any, and whether
+ * only their own tasks are shown, those they hold or suggested. The browser keeps it for each
+ * member in each chapter, and reads it back by this schema.
+ */
+export const boardFilterSchema = z.object({
+  team: z.string().nullable(),
+  size: z.enum(taskSizes).nullable(),
+  mine: z.boolean(),
+});
+export type BoardFilter = z.infer<typeof boardFilterSchema>;
+/** No filter: every task of every team and size, everybody's. */
+export const noFilter: BoardFilter = { team: null, size: null, mine: false };
+
+/** Whether a task is shown under a filter: `yours` is what "mine" means until somebody can hold a task (story 3.3). */
+export const passesFilter = (task: Task, filter: BoardFilter): boolean =>
+  (filter.team === null || task.teamId === filter.team) &&
+  (filter.size === null || task.size === filter.size) &&
+  (!filter.mine || task.yours);
 
 /**
  * Why a task was not written, but for one that is not there (404): its team or its playbook is

@@ -1,92 +1,80 @@
-import { can, isOffBoard, type Task, type Tasks } from '@nucleate/shared';
-import { Link, useNavigate } from '@tanstack/react-router';
-import { api, useAnswer } from '../api';
+import {
+  boardStates,
+  can,
+  isOffBoard,
+  isOnBoard,
+  liveEvents,
+  noFilter,
+  passesFilter,
+  type BoardState,
+  type Tasks,
+} from '@nucleate/shared';
+import { useNavigate } from '@tanstack/react-router';
+import { UserRound } from 'lucide-react';
+import { useId, useState } from 'react';
+import { api, useAnswer, useLive } from '../api';
 import { Bar, NotLoaded } from '../home-screen';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
-import { EmptyState } from '../ui/empty-state';
-import { titleLink } from '../ui/title-link';
-import { standingOf, TaskFacts } from './task-parts';
+import { Chip } from '../ui/chip';
+import { Choice } from '../ui/choice';
+import { Segmented, tabId } from '../ui/segmented';
+import { useWideWindow } from '../ui/window';
+import { BoardWaiting, Column, columnTitle, ShownColumn, TaskList } from './board-columns';
+import { useKeptFilter } from './board-filter';
+import { standingOf } from './task-parts';
 
 const words = text.tasks;
-
-/** Tasks as a list of rows: each title leads to the task, with its facts or where it stands under it. */
-function TaskList({
-  name,
-  tasks,
-  board,
-  standing,
-}: {
-  name: string;
-  tasks: Task[];
-  board: Tasks;
-  /** For tasks that are not on the board: where each stands, in place of its facts. */
-  standing?: (task: Task) => string;
-}) {
-  const { chapter } = useMe();
-  return (
-    <ul aria-label={name} className="grid grid-cols-1 divide-y divide-line">
-      {tasks.map((task) => (
-        <li key={task.id} className="grid grid-cols-1 gap-4 py-16 first:pt-0 last:pb-0">
-          <Link
-            to="/$chapter/task/$id"
-            params={{ chapter: chapter.slug, id: task.id }}
-            className={titleLink}
-          >
-            {task.title}
-          </Link>
-          {standing ? (
-            <p className="text-body-sm break-words text-ink-soft">{standing(task)}</p>
-          ) : (
-            <TaskFacts task={task} board={board} />
-          )}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** Two tasks in grey while the list is on its way: a title and a line under it, each. */
-const listWaiting = (
-  <div aria-hidden className="grid grid-cols-1 gap-32">
-    {[0, 1].map((at) => (
-      <div key={at} className="grid grid-cols-1 gap-8">
-        <p className="text-title-sm">
-          <Bar>{words.openTasks}</Bar>
-        </p>
-        <p className="text-body-sm">
-          <Bar>{words.waiting}</Bar>
-        </p>
-      </div>
-    ))}
-  </div>
-);
+/** A choice of none: the first entry of a filter's menu. */
+const none = '';
 
 /**
- * `/<chapter>/board`: the chapter's published tasks, for every member, and the way to write one.
- * A lead or coordinator writes a task, and finds the drafts and the members' suggestions under the
- * board; a member suggests one, and finds their own suggestions there, each with what became of
- * it. The one permissions
- * function says who may what, and the server tells each member only the tasks they may see.
- * Columns, filters and claiming are stories 3.2 and 3.3: today every published task is open.
+ * `/<chapter>/board`: the chapter's tasks by state, for every member (story 3.2), and the way to
+ * write one. Four columns on a computer, one at a time on a phone with the column names as a
+ * segmented control; above them the filters, kept for this member in this browser. A lead or
+ * coordinator finds the drafts and the members' suggestions under the board, with a cue near the
+ * top when any wait; a member suggests one, and finds their own suggestions there. The board hears
+ * from the chapter's store when a task was written, and asks for its tasks anew. The one
+ * permissions function says who may what, and the server tells each member only the tasks they
+ * may see. Claiming and what follows are stories 3.3 to 3.5: today every task on the board is open.
  */
 export function BoardScreen() {
   const { chapter, member } = useMe();
   const loaded = useAnswer(() => api.tasks(chapter.slug));
+  useLive(chapter.slug, {
+    onEvent: (event) => {
+      if (event === liveEvents.tasks) loaded.refresh();
+    },
+    onReopen: loaded.refresh,
+  });
   const navigate = useNavigate();
   const title = useTitleTakesKeyboard();
+  const wide = useWideWindow();
+  const [filter, changeFilter] = useKeptFilter(chapter.slug, member.id);
+  const [shown, setShown] = useState<BoardState>('open');
+  const [columnsId, waitingId] = [useId(), useId()];
   const mayPublish = can(member, 'publish-tasks');
   const board = loaded.state === 'ready' ? loaded.data : undefined;
-  // Every task on the board is open today: nobody holds one before story 3.3.
-  const open = board?.tasks.filter(({ state }) => !isOffBoard(state)) ?? [];
+  const filtered = filter.team !== null || filter.size !== null || filter.mine;
+  const allIn = (state: BoardState) => board?.tasks.filter((task) => task.state === state) ?? [];
+  const inColumn = (state: BoardState) => allIn(state).filter((task) => passesFilter(task, filter));
   const waiting = board?.tasks.filter(({ state }) => isOffBoard(state)) ?? [];
   // A member's own suggestions that were published stay listed after those that were not, newest
   // first, so that a suggestion never leaves the list without a word of what became of it.
-  const published = mayPublish ? [] : open.filter(({ yours }) => yours).reverse();
+  const published = mayPublish
+    ? []
+    : (board?.tasks.filter((task) => isOnBoard(task.state) && task.yours) ?? []).reverse();
   const offBoard = [...waiting, ...published];
   const offBoardName = mayPublish ? words.offBoard : words.yourSuggestions;
+  const columnOf = (ofBoard: Tasks, state: BoardState) => ({
+    state,
+    tasks: inColumn(state),
+    board: ofBoard,
+    // While a filter is on, the count says what is shown of what the column holds: "1 of 4".
+    count: filtered ? words.ofAll(inColumn(state).length, allIn(state).length) : undefined,
+  });
   return (
     <>
       <Card className="grid grid-cols-1 gap-24">
@@ -95,27 +83,129 @@ export function BoardScreen() {
             {text.places.board.name}
           </h1>
           <p className="text-body-sm text-ink-soft">{words.whatFor}</p>
+          {/* What waits on a lead or coordinator stands under the board: said here, with the way
+              there. The line keeps its room from the first moment, so nothing under it moves when
+              the tasks arrive, whether or not anything waits. */}
+          {mayPublish && (
+            <p className="min-h-line text-body-sm">
+              {!board && (
+                <span aria-hidden>
+                  <Bar>{words.waitsBelow(2)}</Bar>
+                </span>
+              )}
+              {board && waiting.length > 0 && (
+                <a
+                  href={`#${waitingId}`}
+                  className="text-ink underline hover:no-underline"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    document.getElementById(waitingId)?.focus();
+                  }}
+                >
+                  {words.waitsBelow(waiting.length)}
+                </a>
+              )}
+            </p>
+          )}
         </div>
-        <Button
-          onClick={() => {
-            void navigate({ to: '/$chapter/task/new', params: { chapter: chapter.slug } });
-          }}
-        >
-          {mayPublish ? words.newTask : words.suggest}
-        </Button>
+        {/* As wide as a form, and no wider, where the board's column is wider than one. */}
+        <div className="grid grid-cols-1 lg:max-w-form">
+          <Button
+            onClick={() => {
+              void navigate({ to: '/$chapter/task/new', params: { chapter: chapter.slug } });
+            }}
+          >
+            {mayPublish ? words.newTask : words.suggest}
+          </Button>
+        </div>
       </Card>
-      <Card aria-busy={loaded.state === 'loading' || undefined} className="grid grid-cols-1 gap-16">
-        <h2 className="text-title-sm">
-          {words.open} {board && <span className="text-ink-soft">{open.length}</span>}
-        </h2>
-        {board && open.length === 0 && <EmptyState>{words.noneOpen}</EmptyState>}
-        {board && open.length > 0 && <TaskList name={words.openTasks} tasks={open} board={board} />}
+      <Card aria-busy={loaded.state === 'loading' || undefined} className="grid grid-cols-1 gap-24">
+        {board && (
+          <div
+            role="group"
+            aria-label={words.filters}
+            className="grid grid-cols-2 gap-16 sm:flex sm:flex-wrap sm:items-end"
+          >
+            <Choice
+              label={words.team}
+              name="team"
+              value={filter.team ?? none}
+              options={{
+                [none]: words.allTeams,
+                ...Object.fromEntries(board.teams.map(({ id, name }) => [id, name])),
+              }}
+              onChange={(team) => {
+                changeFilter({ team: team === none ? null : team });
+              }}
+            />
+            <Choice
+              label={words.size}
+              name="size"
+              value={filter.size ?? none}
+              options={{ [none]: words.anySize, ...words.sizes }}
+              onChange={(size) => {
+                changeFilter({ size: size === none ? null : size });
+              }}
+            />
+            <div className="flex items-end gap-8 self-end">
+              <Chip
+                icon={UserRound}
+                selected={filter.mine}
+                onClick={() => {
+                  changeFilter({ mine: !filter.mine });
+                }}
+              >
+                {words.mine}
+              </Chip>
+              {/* While anything is filtered, the way to see everything again stands beside the filters. */}
+              {filtered && (
+                <Button
+                  variant="quiet"
+                  dense
+                  onClick={() => {
+                    changeFilter(noFilter);
+                  }}
+                >
+                  {words.clearFilters}
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
+        {board && wide && (
+          <div className="grid grid-cols-4 gap-24">
+            {boardStates.map((state) => (
+              <Column key={state} {...columnOf(board, state)} />
+            ))}
+          </div>
+        )}
+        {board && !wide && (
+          <>
+            {/* A line parts the columns' names from the filters, which are pills too. */}
+            <div className="border-t border-line pt-24">
+              <Segmented
+                label={words.columnsOf}
+                id={columnsId}
+                choices={boardStates.map((state) => ({
+                  id: state,
+                  name: columnTitle(state, columnOf(board, state).count ?? inColumn(state).length),
+                }))}
+                chosen={shown}
+                onChoose={setShown}
+              />
+            </div>
+            <ShownColumn tab={tabId(columnsId, shown)} {...columnOf(board, shown)} />
+          </>
+        )}
         {loaded.state === 'refused' && <NotLoaded says={words.notLoaded} retry={loaded.retry} />}
-        {loaded.state === 'loading' && listWaiting}
+        {loaded.state === 'loading' && <BoardWaiting wide={wide} />}
       </Card>
       {board && offBoard.length > 0 && (
         <Card className="grid grid-cols-1 gap-16">
-          <h2 className="text-title-sm">{offBoardName}</h2>
+          {/* It can be given the keyboard by the cue above, and is still not a stop for Tab. */}
+          <h2 id={waitingId} tabIndex={-1} className="text-title-sm">
+            {offBoardName}
+          </h2>
           <TaskList
             name={offBoardName}
             tasks={offBoard}

@@ -8,7 +8,9 @@ import {
 import { runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { askerHeader, chapterStore } from '../chapter/doors';
 import { clock } from '../clock';
+import { chaptersOf } from '../directory/memberships';
 import worker from '../index';
 
 const origin = 'https://nucleate.test';
@@ -499,4 +501,150 @@ it('loads the demo data again over tasks that name a team, a playbook and the me
   expect((await ask('/api/demo/reset', { method: 'POST', headers: seed })).status).toBe(204);
 
   expect(await asta.titles()).toEqual(open);
+});
+
+/** What a tab's socket is answered next: a message, or the close that ended it. */
+const next = (socket: WebSocket) =>
+  new Promise<string>((resolve) => {
+    socket.addEventListener('message', (event) => {
+      resolve(String(event.data));
+    });
+    socket.addEventListener('close', ({ code }) => {
+      resolve(`closed ${code}`);
+    });
+  });
+/** Whether a socket hears anything within a moment: what a tab of another chapter must not. */
+const silence = (socket: WebSocket) =>
+  Promise.race([
+    next(socket),
+    new Promise<string>((resolve) => {
+      setTimeout(() => {
+        resolve('nothing');
+      }, 300);
+    }),
+  ]);
+
+/** Opens a tab's socket into a chapter, as the app's page does: a websocket upgrade from its own page. */
+async function tabOf(person: string, chapter = person.split('.')[0]) {
+  const who = await signedIn(person, chapter);
+  const opened = await ask(`/api/c/${chapter}/live`, {
+    headers: { ...who.headers, Upgrade: 'websocket' },
+  });
+  expect(opened.status).toBe(101);
+  const socket = opened.webSocket;
+  if (!socket) throw new Error('The live route opened no websocket.');
+  socket.accept();
+  return { ...who, socket };
+}
+
+it('tells the open tabs of a chapter, and of no other, that the board changed: a task published, and not a draft, a suggestion or a decision', async () => {
+  const [alma, anton, birk] = [
+    await tabOf('alpha.member1'),
+    await tabOf('alpha.member2'),
+    await tabOf('beta.member1'),
+  ];
+  const asta = await signedIn('alpha.lead');
+
+  // What is not on the board is not every member's to know of: a draft, a suggestion and a
+  // decision against one tell no tab anything.
+  const quiet = Promise.all([silence(alma.socket), silence(anton.socket), silence(birk.socket)]);
+  const draft = await written(await asta.write({ state: 'draft' }));
+  const suggested = await written(await alma.write({ state: 'suggested' }));
+  expect((await asta.change(suggested.id, { state: 'declined' })).status).toBe(200);
+  expect(await quiet).toEqual(['nothing', 'nothing', 'nothing']);
+
+  // Published, it is on the board: every tab of the chapter hears, and no tab of another.
+  let heard = Promise.all([next(alma.socket), next(anton.socket)]);
+  expect((await asta.change(draft.id, { ...clear, state: 'open' })).status).toBe(200);
+  expect(await heard).toEqual(['tasks.changed', 'tasks.changed']);
+  expect(await silence(birk.socket)).toBe('nothing');
+  heard = Promise.all([next(alma.socket), next(anton.socket)]);
+  expect((await asta.write()).status).toBe(201);
+  expect(await heard).toEqual(['tasks.changed', 'tasks.changed']);
+
+  // A write that was refused changes nothing, and tells nobody.
+  const refusing = silence(alma.socket);
+  expect((await alma.write()).status).toBe(403);
+  expect((await asta.change(draft.id, { ...clear, state: 'draft' })).status).toBe(409);
+  expect(await refusing).toBe('nothing');
+
+  // Beta's tabs hear of Beta's changes alone.
+  const betasLead = await signedIn('beta.lead');
+  const birkHears = next(birk.socket);
+  const almaHears = silence(alma.socket);
+  expect((await betasLead.write({ teamId: 'demo-beta-team-1', playbookId: welcome })).status).toBe(
+    201,
+  );
+  expect(await birkHears).toBe('tasks.changed');
+  expect(await almaHears).toBe('nothing');
+});
+
+it('opens a tab for an active member from the app’s own page alone, and closes it when they are paused or removed', async () => {
+  const alma = await signedIn('alpha.member1');
+  const live = '/api/c/alpha/live';
+  // No websocket: 426. Another page: 403. Signed out: 401. Beta's address: 404, as everywhere.
+  expect((await ask(live, { headers: alma.headers })).status).toBe(426);
+  expect(
+    (
+      await worker.fetch(
+        new Request(`${origin}${live}`, {
+          headers: { ...alma.headers, Upgrade: 'websocket', Origin: 'https://elsewhere.test' },
+        }),
+        env,
+      )
+    ).status,
+  ).toBe(403);
+  expect((await ask(live, { headers: { Upgrade: 'websocket' } })).status).toBe(401);
+  expect(
+    (await ask('/api/c/beta/live', { headers: { ...alma.headers, Upgrade: 'websocket' } })).status,
+  ).toBe(404);
+
+  const anton = await tabOf('alpha.member2');
+  const asta = await signedIn('alpha.lead');
+  const ended = next(anton.socket);
+  const paused = await ask('/api/c/alpha/people/member-demo-alpha.member2', {
+    method: 'PATCH',
+    headers: asta.headers,
+    body: JSON.stringify({ status: 'paused' }),
+  });
+  expect(paused.status).toBe(200);
+  expect(await ended).toBe('closed 1000');
+  // Paused, they are refused a new tab before any store is reached.
+  expect((await ask(live, { headers: { ...anton.headers, Upgrade: 'websocket' } })).status).toBe(
+    404,
+  );
+});
+
+it('refuses, in the store itself, a tab of anybody who is not an active member, whatever the route said', async () => {
+  const [alpha] = await chaptersOf(env, 'demo-alpha.lead');
+  if (!alpha) throw new Error('The demo data has no Alpha for its lead.');
+  const store = chapterStore(env, alpha);
+  const tab = (asker?: string) =>
+    store.fetch(
+      new Request('https://chapter', {
+        headers: { Upgrade: 'websocket', ...(asker && { [askerHeader]: asker }) },
+      }),
+    );
+  expect((await tab()).status).toBe(403);
+  expect((await tab('demo-beta.lead')).status).toBe(403);
+  expect((await tab('nobody')).status).toBe(403);
+  expect((await tab('demo-alpha.lead')).status).toBe(101);
+});
+
+it('lists the tasks on the board by when each was published, not written, and the chapter’s first three as they were written', async () => {
+  const asta = await signedIn('alpha.lead');
+  const draft = await written(
+    await asta.write({ title: 'Written first, published last', state: 'draft' }),
+  );
+  vi.spyOn(clock, 'now').mockReturnValue(new Date('2026-11-27T12:00:00Z'));
+  expect((await asta.write({ title: 'Written second, published first' })).status).toBe(201);
+  vi.spyOn(clock, 'now').mockReturnValue(new Date('2026-11-28T12:00:00Z'));
+  const published = { ...clear, title: draft.title, state: 'open' as const };
+  expect((await asta.change(draft.id, published)).status).toBe(200);
+
+  expect(await asta.titles()).toEqual([
+    ...open,
+    'Written second, published first (open)',
+    'Written first, published last (open)',
+  ]);
 });

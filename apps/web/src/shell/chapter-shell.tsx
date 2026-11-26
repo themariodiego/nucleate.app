@@ -45,7 +45,9 @@ const waiting = (
 export function ChapterShell({ chapter }: { chapter: string }) {
   const me = useAnswer(() => api.me(chapter));
   const pathname = useLocation({ select: (location) => location.pathname });
-  const { route } = useWhere();
+  const { route, place } = useWhere();
+  // Every screen stands in a form's column, but the board, which has four columns to hold.
+  const width = route === '/$chapter/$place' && place === 'board' ? 'max-w-board' : 'max-w-form';
   // What the member saved since the chapter answered, and where the name step was saved.
   const [kept, setKept] = useState<Partial<OwnProfile>>({});
   const [keptOfChapter, setKeptOfChapter] = useState<Partial<Me['chapter']>>({});
@@ -90,7 +92,7 @@ export function ChapterShell({ chapter }: { chapter: string }) {
         <div className="sm:hidden">
           <Logo />
         </div>
-        <div className="grid w-full max-w-form grid-cols-1 gap-16">
+        <div className={`grid w-full ${width} grid-cols-1 gap-16`}>
           {me.state === 'refused' && !signedOut ? (
             <Card>
               <CouldNotLoadNotice retry={me.retry} />
