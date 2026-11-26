@@ -36,3 +36,17 @@ Design:
 ### Size
 
 About 720 lines of product code against the aim of 400. The code reviewer finds two separable pieces (the segmented control with its components-page block, about 220 lines; the carried items from 3.1). Not split now: the story is built and green; noted for the epic report.
+
+## Second pass (26 November 2026)
+
+Range `3369120..7518b55` on `story/na-29`, the short pass. The same code reviewer read the diff from git; the same design reviewer looked again at 320, 390, 1024, 1280 and 1440 with axe clean; the orchestrator ran the five checks alone on `59b2aee`: typecheck pass, lint pass, 914 tests, 226 browser tests (9.4 minutes), `pnpm check` pass with isolation 120 of 120 and the shell at 152.4 KB of 180.
+
+**Verdict: approved, In Review → In QA.** No must-fix from either reviewer.
+
+What held: each of the nine items has its test, red before where behaviour changed. A tab's socket (`apps/web/src/live.ts`, with unit tests of its own) refreshes on every reopen, backs off from 3 seconds doubling to a minute, and stops after five refused opens or a close the store meant; one timer at a time, cleared on unmount. The store tells tabs of writes that touch an on-board state alone, so a draft, a suggestion and a decision are silent (a Worker test holds it, and that Beta hears nothing). `fromOwnPage` takes a websocket GET as a change and still passes a plain cross-site GET, so the isolation suite's `GET /live` at Beta's address reaches the membership check and gets 404 as before. No earlier test weakened. The board's cue keeps its room on load; the primary button is a form's width from 1024; the four tabs stand two by two under a divider on a phone; "Clear filters" and "Open 1 of 6" show while a filter is on and not otherwise; the skeleton's rows are card-shaped.
+
+### Carried
+
+- Story 3.3: the counter of refused opens resets only on a successful open, so a network loss longer than about 93 seconds ends live updates for that tab's life, silently (`live.ts:60`); keep trying at the longest wait, or confirm the session ended with `/me` before stopping. A unit test of `fromOwnPage` itself; its two branches are proven through routes alone. The items of the first pass (the moves guard test, the broadcast's payload and S28's trigger, "Mine" widening, where a holder's avatar sits).
+- Story 3.4: the task page in the 440 column at 1280.
+- Gate: `Bar` imported from a screen in `board-screen.tsx` and `skeleton.tsx`; the kept filter on a shared device; the full-width button pattern on the other chapter screens; forced colours on every board state; Enter on the cue; the components page's segmented block.
