@@ -88,8 +88,9 @@ export function Field({ label, hint, error, errorNumber, steady, ...rest }: Own<
 }
 
 /**
- * Typed text of a few sentences, such as what done looks like: a field of three lines, which its
- * writer can drag taller, set in the line height long text is read in.
+ * Typed text of a few sentences, such as what done looks like: a field of three lines, set in the
+ * line height long text is read in. It grows with what is typed where the browser can size a
+ * field by its content; where it cannot, its writer drags it taller.
  */
 export function TextArea({ label, hint, error, errorNumber, steady, ...rest }: Own<'textarea'>) {
   const notes = { label, hint, error, errorNumber, steady };
@@ -99,7 +100,7 @@ export function TextArea({ label, hint, error, errorNumber, steady, ...rest }: O
       <textarea
         rows={3}
         {...told}
-        className={`block resize-y py-12 leading-reading ${className}`}
+        className={`block field-sizing-content min-h-96 resize-y py-12 leading-reading ${className}`}
         {...rest}
       />
     </Labelled>

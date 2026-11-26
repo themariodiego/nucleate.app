@@ -68,10 +68,15 @@ function PlaceLink({
   raised?: boolean;
 }) {
   const Glyph = icons[place];
+  // A task is a part of Board: Board is marked while one is open, as More is for what is behind it.
+  const { route } = useWhere();
+  const within = place === 'board' && (route?.startsWith('/$chapter/task/') ?? false);
   return (
     <Link
       to="/$chapter/$place"
       params={{ chapter, place }}
+      // Only added: on Board itself the link marks itself, as every place's does.
+      {...(within && { 'aria-current': true })}
       className={`${item} ${raised ? 'focus-visible:outline-none' : ''}`}
     >
       <span className={raised ? disc : pill}>

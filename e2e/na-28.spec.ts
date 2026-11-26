@@ -149,6 +149,10 @@ test('AC1: I create a task with a title, why it matters, what done looks like, a
     await expect(page).toHaveURL(`/${gamma.slug}/task/new`);
     await expect(title(page, 'New task')).toBeVisible();
     await expect(field(page, 'Title')).toBeEditable();
+    // A task is a part of Board: the rail still says where she is.
+    await expect(
+      page.getByRole('navigation', { name: 'Places' }).getByRole('link', { name: 'Board' }),
+    ).toHaveAttribute('aria-current', 'true');
     await expectNoAccessibilityViolations(page);
   });
   await test.step('A title, and why it matters', async () => {
@@ -176,7 +180,7 @@ test('AC1: I create a task with a title, why it matters, what done looks like, a
     await field(page, 'Due date').fill(due);
     await expect(closeUp(field(page, 'Due date'))).toHaveValue(due);
     await expect(
-      closeUp(page.getByText(`by the chapter’s clock: ${timeZoneLabel(copenhagen)}`)),
+      closeUp(page.getByText(`By the chapter’s clock: ${timeZoneLabel(copenhagen)}.`)),
     ).toBeVisible();
   });
   await test.step('Publish task: it is on the Board, with its team, size and due date', async () => {
@@ -569,7 +573,7 @@ test('On a phone, the board, a task and its form stand inside the window, down t
   }
 });
 
-test('A tag keeps its edge where a contrast theme takes its fill away; the page shows one written right to left', async ({
+test('A tag keeps its edge where a contrast theme takes its fill away, and its place whatever way its label is written', async ({
   page,
 }) => {
   await page.goto('/components');
@@ -592,8 +596,16 @@ test('A tag keeps its edge where a contrast theme takes its fill away; the page 
   expect(await edge()).toEqual({ drawn: true, asTheFill: false, height: 26 });
   await page.emulateMedia({ forcedColors: null });
 
-  // A cut tag is not on the page, whose own tests hold that nothing there is cut: story 1.6's
-  // test cuts one by taking its room away (e2e/na-18.spec.ts).
-  const rightToLeft = tags.locator('span[dir="auto"]').last();
-  expect(await rightToLeft.evaluate((label) => getComputedStyle(label).direction)).toBe('rtl');
+  // The page shows no label written from right to left: its own tests hold that one typeface
+  // draws all its text, and the brand's has no such letters. So one is written into a tag here,
+  // "Events team" in Hebrew: it is read from the right, and the tag starts where it started.
+  const before = await tag.boundingBox();
+  const written = await tag.evaluate((label) => {
+    label.textContent = 'צוות אירועים';
+    return {
+      direction: getComputedStyle(label).direction,
+      left: label.getBoundingClientRect().left,
+    };
+  });
+  expect(written).toEqual({ direction: 'rtl', left: before?.x });
 });

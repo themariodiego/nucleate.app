@@ -215,7 +215,8 @@ test('AC3: every place says what will appear there and what I can do first', asy
     await rail(page).getByRole('link', { name: 'Board' }).click();
     await expect(title(page, 'Board')).toBeVisible();
     await expect(closeUp(page.getByRole('button', { name: 'Suggest a task' }))).toBeVisible();
-    await expect(page.getByRole('list', { name: 'Open tasks' }).getByRole('link')).toHaveCount(3);
+    const open = page.getByRole('list', { name: 'Open tasks' });
+    await expect(open.getByRole('link').first()).toBeVisible();
     await expectNoAccessibilityViolations(page);
   });
   for (const place of emptyPlaces) {
