@@ -8,6 +8,7 @@ import { chapterStore } from '../chapter/doors';
 import { consent } from '../connector/consent';
 import { chaptersOf, type OwnChapter } from '../directory/memberships';
 import { invitations } from './invitations';
+import { live } from './live';
 import { people } from './people';
 import { profiles } from './profiles';
 import { settings } from './settings';
@@ -46,6 +47,7 @@ const chapter = new Hono<InChapter>()
   .route('/', people)
   .route('/connector', consent)
   .route('/invitations', invitations)
+  .route('/live', live)
   .route('/settings', settings)
   .route('/tasks', tasks)
   .route('/teams', teams);

@@ -39,10 +39,24 @@ export function chapterStore(env: Env, chapter: OwnChapter): Omit<Store, ForNobo
     throw new Error('A chapter’s store opens only for a chapter the membership check handed over.');
   }
   return new Proxy(storeNamed(env, chapter.id), {
-    get: (store, method): unknown =>
-      forNobody.has(method) ? undefined : Reflect.get(store, method),
+    get: (store, method): unknown => {
+      if (forNobody.has(method)) return undefined;
+      // The stub's own `fetch`, which takes a tab's websocket, is called on the stub itself: it
+      // takes no other `this`. Every other method is the store's, reached by the stub's own proxy,
+      // which binds nothing (a `bind` would be sent to the store as a method of that name).
+      if (method === 'fetch') return (request: Request) => store.fetch(request);
+      return Reflect.get(store, method);
+    },
   });
 }
+
+/**
+ * The header in which the route for a chapter's open tabs (`api/live.ts`) names the member whose
+ * tab asks for a socket, to the store's `fetch`, which takes a request and no asker of its own.
+ * The route makes that request itself, after the membership check, and the browser's own headers
+ * are not in it: so the name is the session's, never a tab's claim.
+ */
+export const askerHeader = 'X-Nucleate-Member';
 
 /**
  * A chapter's store where there is no member to check, by the chapter's id. Three callers, and

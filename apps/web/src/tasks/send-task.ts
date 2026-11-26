@@ -1,9 +1,10 @@
 import {
   newTaskSchema,
   taskChangeSchema,
+  type NewTask,
   type Task,
+  type TaskChange,
   type TaskSize,
-  type TaskState,
 } from '@nucleate/shared';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -31,8 +32,11 @@ export type Typed = ReturnType<typeof typedFrom>;
 export const lacking = { title: words.noTitle, why: words.noWhy, done: words.noDone };
 export type Lacking = keyof typeof lacking;
 
+/** Where a write can put a task: the states the form sends it to. */
+export type Written = (NewTask | TaskChange)['state'];
+
 /** What is said when a task was written, by where it then stands. */
-const said: Record<TaskState, string> = {
+const said: Record<Written, string> = {
   open: words.published,
   draft: words.draftSaved,
   suggested: words.suggested,
@@ -60,11 +64,11 @@ interface Told {
  */
 export function useSendTask(task: Task | undefined, told: Told) {
   const { chapter } = useMe();
-  const [sending, setSending] = useState<TaskState>();
+  const [sending, setSending] = useState<Written>();
   const navigate = useNavigate();
   const showToast = useToast();
 
-  const send = (state: TaskState, typed: Typed) => {
+  const send = (state: Written, typed: Typed) => {
     if (sending) return;
     const none = (id: string) => id || null;
     const { teamId, due, playbookId } = typed;

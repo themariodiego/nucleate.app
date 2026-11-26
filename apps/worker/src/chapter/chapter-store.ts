@@ -1,6 +1,7 @@
 import {
   can,
   leavesNoLead,
+  liveEvents,
   offBoardStates,
   type Accent,
   type Action,
@@ -28,6 +29,7 @@ import { and, desc, eq, ne, notInArray } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/durable-sqlite';
 import { migrate } from 'drizzle-orm/durable-sqlite/migrator';
 import migrations from '../../migrations/chapter/migrations';
+import { askerHeader } from './doors';
 import { changed, isActive, seen, seenColumns } from './members';
 import {
   auditLog,
@@ -440,7 +442,8 @@ export class ChapterStore extends DurableObject<Env> {
     change: MemberChange,
     now: Date,
   ): { userId: string; person: Person } | { refused: 'gone' | 'lastLead' } | undefined {
-    return this.#db.transaction((tx) => {
+    type Answer = { userId: string; person: Person } | { refused: 'gone' | 'lastLead' } | undefined;
+    const answer = this.#db.transaction((tx): Answer => {
       if (!this.#may(tx, actor, 'manage-members')) return undefined;
       const everybody = tx.select().from(members).all();
       // Somebody who has not said their name is shown to nobody, and changed by nobody either.
@@ -464,6 +467,11 @@ export class ChapterStore extends DurableObject<Env> {
       if (!person) throw new Error('A member who was just changed is not there.');
       return { userId: member.userId, person };
     });
+    // Somebody who can open the chapter no longer hears nothing more of it, from this moment.
+    if (answer && 'person' in answer && 'status' in change && change.status !== 'active') {
+      this.#closeTabsOf(memberId);
+    }
+    return answer;
   }
 
   /** The chapter's teams, for one of its members (`teams.ts`), and nothing for anybody else. */
@@ -498,10 +506,18 @@ export class ChapterStore extends DurableObject<Env> {
    * published task for a member who may publish. Nothing for anybody else.
    */
   startTask(userId: string, asked: NewTask, now: Date): TaskAnswer {
-    return this.#db.transaction((tx) => {
-      const actor = this.#actor(tx, userId);
-      return actor && startTask(tx, actor, asked, now);
-    });
+    return this.#tasksChanged(
+      this.#db.transaction((tx) => {
+        const actor = this.#actor(tx, userId);
+        return actor && startTask(tx, actor, asked, now);
+      }),
+    );
+  }
+
+  /** Tells the open tabs when a task was written, so that each board asks for its tasks anew. */
+  #tasksChanged(answer: TaskAnswer): TaskAnswer {
+    if (answer && !('refused' in answer)) this.broadcast(liveEvents.tasks);
+    return answer;
   }
 
   /**
@@ -509,10 +525,12 @@ export class ChapterStore extends DurableObject<Env> {
    * (`tasks.ts`): of two who decide on one suggestion at the same moment, the second finds it moved.
    */
   changeTask(userId: string, id: string, asked: TaskChange, now: Date): TaskAnswer {
-    return this.#db.transaction((tx) => {
-      const actor = this.#actor(tx, userId);
-      return actor && changeTask(tx, actor, id, asked, now);
-    });
+    return this.#tasksChanged(
+      this.#db.transaction((tx) => {
+        const actor = this.#actor(tx, userId);
+        return actor && changeTask(tx, actor, id, asked, now);
+      }),
+    );
   }
 
   /**
@@ -602,16 +620,39 @@ export class ChapterStore extends DurableObject<Env> {
     };
   }
 
-  /** Opens a hibernating websocket. No route leads here yet; the one that will checks membership first. */
+  /**
+   * Opens a hibernating websocket for one of the chapter's open tabs (story 3.2). The route that
+   * leads here (`api/live.ts`) has checked membership and names the asker in a header the browser
+   * never set (`askerHeader`, `doors.ts`): a tab of somebody who is not an active member here gets
+   * 403 and no socket, whatever the directory said. The socket is tagged with the member's row, so
+   * that a pause or a removal can close their tabs (`changeMember`). Nothing is told through it
+   * but that something changed: a tab asks for what it shows anew, through the routes.
+   */
   override fetch(request: Request): Response {
     if (request.headers.get('Upgrade') !== 'websocket') return new Response(null, { status: 426 });
+    const userId = request.headers.get(askerHeader) ?? '';
+    const member = this.#db.select({ id: members.id }).from(members).where(activeMember(userId));
+    const here = member.get();
+    if (!here) return new Response(null, { status: 403 });
     const { 0: client, 1: server } = new WebSocketPair();
-    this.ctx.acceptWebSocket(server);
+    this.ctx.acceptWebSocket(server, [here.id]);
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  /** Tells every open tab of this chapter that something changed. */
+  /** A tab that closed its socket is answered in kind, as the platform asks (its own close codes aside). */
+  override webSocketClose(socket: WebSocket, code: number, reason: string): void {
+    const ownCode = code >= 1000 && code < 5000 && ![1004, 1005, 1006, 1015].includes(code);
+    if (ownCode) socket.close(code, reason);
+    else socket.close();
+  }
+
+  /** Tells every open tab of this chapter that something changed. Only this chapter's tabs are here. */
   broadcast(event: string): void {
     for (const socket of this.ctx.getWebSockets()) socket.send(event);
+  }
+
+  /** Closes the open tabs of one member, by their row: once they can open the chapter no longer. */
+  #closeTabsOf(memberId: string): void {
+    for (const socket of this.ctx.getWebSockets(memberId)) socket.close(1000, 'No longer a member');
   }
 }

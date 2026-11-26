@@ -2,6 +2,7 @@ import { evictDurableObject, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { expect, it } from 'vitest';
 import { ChapterStore } from './chapter-store';
+import { askerHeader } from './doors';
 
 // Storage is shared by the tests of one file, so every test makes a chapter of its own.
 const newChapter = () => env.CHAPTER.getByName(crypto.randomUUID());
@@ -502,9 +503,13 @@ it('finds text with FTS5 in the chapter store', async () => {
   expect(titles).toEqual([{ title: 'Welcome' }]);
 });
 
-async function openSocket(chapter: DurableObjectStub<ChapterStore>): Promise<WebSocket> {
+/** Opens a tab's socket for a member, as the live route does: with the asker in its header (story 3.2). */
+async function openSocket(
+  chapter: DurableObjectStub<ChapterStore>,
+  asker: string,
+): Promise<WebSocket> {
   const { webSocket } = await chapter.fetch('https://chapter', {
-    headers: { Upgrade: 'websocket' },
+    headers: { Upgrade: 'websocket', [askerHeader]: asker },
   });
   if (!webSocket) throw new Error('The chapter store did not open a websocket.');
   webSocket.accept();
@@ -520,7 +525,9 @@ const nextMessage = (socket: WebSocket) =>
 
 it('broadcasts to every socket of a chapter, and answers a ping without waking', async () => {
   const chapter = newChapter();
-  const sockets = [await openSocket(chapter), await openSocket(chapter)];
+  const asta = { ...member('Asta Example'), role: 'lead' as const };
+  await chapter.loadDemo([asta], now);
+  const sockets = [await openSocket(chapter, asta.userId), await openSocket(chapter, asta.userId)];
 
   let received = Promise.all(sockets.map(nextMessage));
   await chapter.broadcast('members.changed');
@@ -537,7 +544,7 @@ it('broadcasts to every socket of a chapter, and answers a ping without waking',
   expect(await received).toEqual(['still here', 'still here']);
 });
 
-it('answers a stranger nothing through every method that takes an asker, and has nine that take none', async () => {
+it('answers a stranger nothing through every method that takes an asker, and has ten that take none', async () => {
   const chapter = newChapter();
   await chapter.loadDemo([{ ...member('Asta Example'), role: 'lead' }], now);
   const everything = () =>
@@ -548,11 +555,12 @@ it('answers a stranger nothing through every method that takes an asker, and has
     );
   const before = await everything();
   // Each is bounded another way, which docs/ARCHITECTURE.md, section 4, says: by what the store
-  // holds (the five of the second door), by what it answers (a name, one word), or by having no
-  // caller yet (the two for open tabs).
+  // holds (the five of the second door), by what it answers (a name, one word), or, for the open
+  // tabs, by the asker in the request's header (`fetch`), by reaching this chapter's tabs alone
+  // (`broadcast`), or by being the runtime's own to call (`webSocketClose`).
   const takeNoAsker = [
     ...['start', 'abandon', 'join', 'loadDemo', 'listMembers'],
-    ...['nameKept', 'standingOf', 'fetch', 'broadcast'],
+    ...['nameKept', 'standingOf', 'fetch', 'broadcast', 'webSocketClose'],
   ];
   const methods = Object.getOwnPropertyNames(ChapterStore.prototype).filter(
     (name) => name !== 'constructor',
