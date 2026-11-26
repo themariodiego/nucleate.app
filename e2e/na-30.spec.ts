@@ -84,6 +84,8 @@ test('AC1: I open a task, read what done looks like and claim it; it moves to In
     await expect(closeUp(standing(page))).toContainText('You hold this task.');
     await expect(claim(page)).toHaveCount(0);
     await expectNoAccessibilityViolations(page);
+    // The keyboard went to Give back, at the foot of the card, and the line is at the top.
+    await caption(page, 'Claimed: the task says that Nora holds it', 'bottom');
   });
   await test.step('On Board it stands under In progress, with her name', async () => {
     await openBoard(page, gamma.slug);
@@ -106,6 +108,8 @@ test('AC1: I open a task, read what done looks like and claim it; it moves to In
       expect(await misfits(page)).toEqual([]);
       await expectNoAccessibilityViolations(page);
     }
+    // On a phone the logotype heads the screen: the caption goes along the bottom.
+    await caption(page, 'At 390 and 320 wide the task reads the same', 'bottom');
   });
 });
 
@@ -164,9 +168,11 @@ test('AC3: I give a task back with a short reason, and it returns to Open', asyn
     await expect(closeUp(page.getByText('Say why, in a few words.'))).toBeVisible();
     await expect(field).toBeFocused();
   });
-  await test.step('A short reason, and Give back', async () => {
+  await test.step('A short reason', async () => {
     await field.fill(reason);
     await expect(closeUp(field)).toHaveValue(reason);
+  });
+  await test.step('Give back', async () => {
     await giveBack(page).click();
     await expect(page.getByText('Task given back.')).toBeVisible();
   });
@@ -204,15 +210,17 @@ test('AC4: a lead or coordinator can assign a task to someone, who is told', asy
     await expect(assignTo(page)).toHaveCount(0);
     await expectNoAccessibilityViolations(page);
   });
-  await test.step('Carl, a coordinator, can assign too; Nora, a member, cannot', async () => {
-    const posters = await gamma.task({ title: 'Print posters', ...clear, state: 'open' });
+  const posters = await gamma.task({ title: 'Print posters', ...clear, state: 'open' });
+  await test.step('Carl, a coordinator, can assign too', async () => {
     await gamma.signInAs('carl');
     await openTask(page, gamma.slug, posters.id, posters.title);
     await expect(closeUp(assignTo(page))).toBeVisible();
+  });
+  await test.step('Nora, a member, cannot: she can claim, and nothing more', async () => {
     await gamma.signInAs('nora');
     await openTask(page, gamma.slug, posters.id, posters.title);
     await expect(assignTo(page)).toHaveCount(0);
-    await expect(claim(page)).toBeVisible();
+    await expect(closeUp(claim(page))).toBeVisible();
   });
   await test.step('Nora is told on Home: a notification names the task and who assigned it', async () => {
     await page.goto(`/${gamma.slug}/home`);
@@ -287,7 +295,7 @@ test('AC5: if two people claim at the same moment, one gets it and the other is 
       if (noraWon) {
         expect(await carls.json()).toEqual({ refused: 'gone' });
         await expect(closeUp(standing(page))).toContainText('You hold this task.');
-        await caption(page, 'Carl’s claim, a moment later, was refused: it has gone');
+        await caption(page, 'Carl’s claim, a moment later, was refused: it has gone', 'bottom');
       } else {
         expect(await noras.json()).toEqual({ refused: 'gone' });
         await expect(closeUp(refusal(page))).toHaveText(
