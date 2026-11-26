@@ -31,7 +31,7 @@ What waits for you is the line in bold under its epic. Change the board with `no
 
 | Key | Story | Status | Evidence |
 | --- | --- | --- | --- |
-| NA-28 | 3.1 Create a task with a clear finish line | New |  |
+| NA-28 | 3.1 Create a task with a clear finish line | In Progress |  |
 | NA-29 | 3.2 See the board | New |  |
 | NA-30 | 3.3 Claim a task | New |  |
 | NA-31 | 3.4 Submit my work | New |  |
