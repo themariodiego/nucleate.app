@@ -1,8 +1,9 @@
 import { can, isOffBoard, type Task, type Tasks } from '@nucleate/shared';
-import { useId, useState } from 'react';
+import { useLocation } from '@tanstack/react-router';
+import { useContext, useId, useState } from 'react';
 import { api, useAnswer } from '../api';
 import { Bar, CouldNotLoadNotice, Notice } from '../home-screen';
-import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
+import { TitleTakesKeyboard, useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { NotForYourRole } from '../shell/places';
 import { text } from '../text';
 import { Card } from '../ui/card';
@@ -92,6 +93,17 @@ const waiting = (
  * here: a draft's address says as little to a member as an address of nothing.
  */
 export function TaskScreen({ id }: { id?: string }) {
+  const pressed = useLocation({ select: ({ state }) => 'pressed' in state });
+  const afterTheStep = useContext(TitleTakesKeyboard);
+  return (
+    <TitleTakesKeyboard value={afterTheStep || pressed}>
+      <OneTask id={id} />
+    </TitleTakesKeyboard>
+  );
+}
+
+/** The task itself, once it is known whether it is to be read or written. */
+function OneTask({ id }: { id: string | undefined }) {
   const { chapter, member } = useMe();
   const loaded = useAnswer(() => api.tasks(chapter.slug));
   const [refused, setRefused] = useState(false);

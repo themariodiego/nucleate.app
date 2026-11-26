@@ -27,7 +27,7 @@ import {
   type SettingsChange,
   type TaskChange,
 } from '@nucleate/shared';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 /** Why the server did not give what was asked for: nobody is signed in (401), it is not for this person's role (403), it is not there for this person (404), what was sent cannot be used (400), or it could not be reached or failed. */
 export type Refusal = 'signed-out' | 'not-allowed' | 'not-found' | 'unusable' | 'failed';
@@ -247,11 +247,18 @@ export const photoAt = (chapter: string, photo: string | null) =>
 type Answer<T> =
   { state: 'loading' } | { state: 'ready'; data: T } | { state: 'refused'; refusal: Refusal };
 
-/** Asks the server when a screen opens, and again when `retry` is called. `question` is asked as it was first given. */
-export function useAnswer<T>(question: () => Promise<T>): Answer<T> & { retry: () => void } {
+/**
+ * Asks the server when a screen opens, and again when `retry` is called. `question` is asked as it
+ * was first given. `refresh` asks again too, but quietly, for a screen that was told something
+ * changed (`useLive`): what is shown stays until the new answer comes, and a refused refresh
+ * leaves it there, since the next change will ask again.
+ */
+export function useAnswer<T>(
+  question: () => Promise<T>,
+): Answer<T> & { retry: () => void; refresh: () => void } {
   const [ask] = useState(() => question);
   const [answer, setAnswer] = useState<Answer<T>>({ state: 'loading' });
-  const [attempt, setAttempt] = useState(0);
+  const [attempt, setAttempt] = useState({ count: 0, quiet: false });
   useEffect(() => {
     let wanted = true;
     ask().then(
@@ -259,7 +266,7 @@ export function useAnswer<T>(question: () => Promise<T>): Answer<T> & { retry: (
         if (wanted) setAnswer({ state: 'ready', data });
       },
       (error: unknown) => {
-        if (wanted) setAnswer({ state: 'refused', refusal: refusalOf(error) });
+        if (wanted && !attempt.quiet) setAnswer({ state: 'refused', refusal: refusalOf(error) });
       },
     );
     return () => {
@@ -268,7 +275,50 @@ export function useAnswer<T>(question: () => Promise<T>): Answer<T> & { retry: (
   }, [ask, attempt]);
   const retry = () => {
     setAnswer({ state: 'loading' });
-    setAttempt(attempt + 1);
+    setAttempt({ count: attempt.count + 1, quiet: false });
   };
-  return { ...answer, retry };
+  const refresh = () => {
+    setAttempt({ count: attempt.count + 1, quiet: true });
+  };
+  return { ...answer, retry, refresh };
+}
+
+/** How long a tab waits before it asks for its socket again, after the socket was lost. */
+const reconnectAfter = 3000;
+
+/**
+ * Keeps a tab's socket into a chapter open while a screen stands (story 3.2), and hands each word
+ * the chapter's store sends to `onEvent`: that something changed, never what (`liveEvents`). The
+ * screen then asks for what it shows anew, through the routes. A socket that is lost is opened
+ * again after a moment, unless the store closed it on purpose, as it does for a member who can
+ * open the chapter no longer. The route checks membership before any socket is opened.
+ */
+export function useLive(chapter: string, onEvent: (event: string) => void): void {
+  const latest = useRef(onEvent);
+  useEffect(() => {
+    latest.current = onEvent;
+  });
+  useEffect(() => {
+    let socket: WebSocket | undefined;
+    let again: ReturnType<typeof setTimeout> | undefined;
+    let wanted = true;
+    const connect = () => {
+      const at = new URL(`/api/c/${chapter}/live`, location.href);
+      at.protocol = at.protocol === 'https:' ? 'wss:' : 'ws:';
+      socket = new WebSocket(at);
+      socket.addEventListener('message', (event) => {
+        latest.current(String(event.data));
+      });
+      socket.addEventListener('close', (event) => {
+        const onPurpose = event.wasClean && event.code === 1000;
+        if (wanted && !onPurpose) again = setTimeout(connect, reconnectAfter);
+      });
+    };
+    connect();
+    return () => {
+      wanted = false;
+      clearTimeout(again);
+      socket?.close();
+    };
+  }, [chapter]);
 }

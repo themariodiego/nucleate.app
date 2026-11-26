@@ -31,10 +31,9 @@ const rowOf = (page: Page, name: Column, task: string) =>
   list(page, name)
     .getByRole('listitem')
     .filter({ has: page.getByRole('link', { name: task }) });
-const titlesIn = (page: Page, name: Column) =>
-  list(page, name)
-    .getByRole('link')
-    .evaluateAll((links) => links.map((link) => link.textContent));
+/** Holds a column to exactly these tasks, in this order. */
+const expectTitles = (page: Page, name: Column, titles: string[]) =>
+  expect(list(page, name).getByRole('link')).toHaveText(titles);
 const filter = {
   team: (page: Page) => page.getByLabel('Team', { exact: true }),
   size: (page: Page) => page.getByLabel('Size', { exact: true }),
@@ -50,8 +49,8 @@ async function seen(thing: Locator) {
 /** Opens Gamma's Board and waits until it has the chapter's tasks. */
 async function openBoard(page: Page, slug: string) {
   await page.goto(`/${slug}/board`);
-  await expect(page.getByRole('main').locator('[aria-busy="true"]')).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 1, name: 'Board' })).toBeVisible();
+  await expect(page.getByRole('main').locator('[aria-busy="true"]')).toHaveCount(0);
 }
 
 /** Whether the page is the one that was opened, and not loaded anew since `mark` was set. */
@@ -89,7 +88,7 @@ test('AC1: I see the columns Open, In progress, In review and Done with their ta
   });
   await test.step('Open counts its tasks: the three the chapter started with and the one Greta published', async () => {
     await expect(closeUp(heading(page, 'Open'))).toHaveText('Open 4');
-    expect(await titlesIn(page, 'Open')).toEqual([...startingTasks, room]);
+    await expectTitles(page, 'Open', [...startingTasks, room]);
   });
   await test.step('Each card says its team, its size and its due date', async () => {
     await expect(await seen(rowOf(page, 'Open', room))).toContainText('Large');
@@ -125,6 +124,8 @@ test('AC2: I filter by team, by size and by mine, and my filter is still there w
   const room = 'Book a room for the spring meetup';
   const posters = 'Print posters for the talk';
   const quiz = 'Run a quiz night for new members';
+  // The first task every chapter starts with is small, as the posters are.
+  const [welcomePost = ''] = startingTasks;
   const clear = { why: 'It matters.', done: 'It is done.' };
   await gamma.task({ title: room, ...clear, teamId: events, size: 'large', state: 'open' });
   await gamma.task({ title: posters, ...clear, size: 'small', state: 'open' });
@@ -149,13 +150,14 @@ test('AC2: I filter by team, by size and by mine, and my filter is still there w
   await test.step('By team: Events leaves the one task of that team', async () => {
     await filter.team(page).selectOption({ label: 'Events' });
     await expect(closeUp(heading(page, 'Open'))).toHaveText('Open 1');
-    expect(await titlesIn(page, 'Open')).toEqual([room]);
+    await expectTitles(page, 'Open', [room]);
   });
-  await test.step('By size: Small, with every team, leaves the posters', async () => {
+  await test.step('By size: Small, with every team, leaves the two small tasks', async () => {
     await filter.team(page).selectOption({ label: 'All teams' });
     await filter.size(page).selectOption({ label: 'Small' });
     await expect(closeUp(list(page, 'Open'))).toContainText(posters);
-    await expect(heading(page, 'Open')).toHaveText('Open 1');
+    await expectTitles(page, 'Open', [welcomePost, posters]);
+    await expect(heading(page, 'Open')).toHaveText('Open 2');
     await expectNoAccessibilityViolations(page);
   });
   await test.step('Nora, a member, presses Mine: the task she suggested, and no other', async () => {
@@ -165,7 +167,7 @@ test('AC2: I filter by team, by size and by mine, and my filter is still there w
     await filter.mine(page).click();
     await expect(filter.mine(page)).toHaveAttribute('aria-pressed', 'true');
     await expect(closeUp(list(page, 'Open'))).toContainText(quiz);
-    expect(await titlesIn(page, 'Open')).toEqual([quiz]);
+    await expectTitles(page, 'Open', [quiz]);
   });
   await test.step('She comes back: Mine is still on', async () => {
     await page.reload();
@@ -186,7 +188,7 @@ test('AC2: I filter by team, by size and by mine, and my filter is still there w
     await openBoard(page, gamma.slug);
     await expect(closeUp(filter.size(page)).locator('option:checked')).toHaveText('Small');
     await expect(filter.mine(page)).toHaveAttribute('aria-pressed', 'false');
-    await expect(heading(page, 'Open')).toHaveText('Open 1');
+    await expect(heading(page, 'Open')).toHaveText('Open 2');
   });
   await test.step('Any size again: all six', async () => {
     await filter.size(page).selectOption({ label: 'Any size' });
@@ -215,7 +217,7 @@ test('AC3: on a phone I see one column at a time and can move between them', asy
     await expect(shown).toHaveCount(1);
     await expect(shown).toHaveAccessibleName('Open 3');
     await expect(closeUp(list(page, 'Open'))).toBeVisible();
-    expect(await titlesIn(page, 'Open')).toEqual(startingTasks);
+    await expectTitles(page, 'Open', startingTasks);
     for (const name of ['In progress', 'In review', 'Done'] as const) {
       await expect(list(page, name)).toHaveCount(0);
     }
@@ -322,7 +324,7 @@ test('Open lists tasks in the order they were published, not written', async ({ 
   await gamma.task({ title: 'Written second, published first', ...clear, state: 'open' });
   await gamma.send('PUT', `${gamma.at}/tasks/${first.id}`, written({ ...first, state: 'open' }));
   await openBoard(page, gamma.slug);
-  expect(await titlesIn(page, 'Open')).toEqual([
+  await expectTitles(page, 'Open', [
     ...startingTasks,
     'Written second, published first',
     'Written first, published last',
@@ -388,8 +390,8 @@ test('A filter that leaves a column empty says so, and the chosen column and Min
   expect(await marks(filter.mine(page))).toBe('underline');
   await filter.mine(page).click();
   expect(await marks(filter.mine(page))).toBe('none');
-  await expectNoAccessibilityViolations(page);
   await page.emulateMedia({ forcedColors: null });
+  await expectNoAccessibilityViolations(page);
 });
 
 test('The board waits in its own shape, and says when the tasks could not be loaded', async ({

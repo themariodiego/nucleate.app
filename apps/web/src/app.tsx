@@ -208,6 +208,10 @@ declare module '@tanstack/react-router' {
   interface Register {
     router: typeof router;
   }
+  /** What a step in the history may carry beside its address: that a press on a row led to it (`tasks/board-columns.tsx`). */
+  interface HistoryState {
+    pressed?: boolean;
+  }
 }
 
 /** The app: the screen of the address, and every way from one screen to the next in the page. */
