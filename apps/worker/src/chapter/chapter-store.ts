@@ -1,5 +1,6 @@
 import {
   can,
+  isOnBoard,
   leavesNoLead,
   liveEvents,
   offBoardStates,
@@ -19,6 +20,7 @@ import {
   type SettingsChanged,
   type SettingsRefused,
   type TaskChange,
+  type TaskState,
   type Tasks,
   type TeamAction,
   type Teams,
@@ -506,7 +508,7 @@ export class ChapterStore extends DurableObject<Env> {
    * published task for a member who may publish. Nothing for anybody else.
    */
   startTask(userId: string, asked: NewTask, now: Date): TaskAnswer {
-    return this.#tasksChanged(
+    return this.#boardChanged(
       this.#db.transaction((tx) => {
         const actor = this.#actor(tx, userId);
         return actor && startTask(tx, actor, asked, now);
@@ -514,9 +516,16 @@ export class ChapterStore extends DurableObject<Env> {
     );
   }
 
-  /** Tells the open tabs when a task was written, so that each board asks for its tasks anew. */
-  #tasksChanged(answer: TaskAnswer): TaskAnswer {
-    if (answer && !('refused' in answer)) this.broadcast(liveEvents.tasks);
+  /**
+   * Tells the open tabs when a write put a task on the board, took one off it or changed one
+   * there, so that each board asks for its tasks anew. A draft, a suggestion or a decision
+   * against one is off the board, and not every member's to know of: those tell no tab anything.
+   */
+  #boardChanged(answer: TaskAnswer, before?: TaskState): TaskAnswer {
+    const onBoard = (state: TaskState | undefined) => state !== undefined && isOnBoard(state);
+    if (answer && !('refused' in answer) && (onBoard(before) || onBoard(answer.state))) {
+      this.broadcast(liveEvents.tasks);
+    }
     return answer;
   }
 
@@ -525,12 +534,12 @@ export class ChapterStore extends DurableObject<Env> {
    * (`tasks.ts`): of two who decide on one suggestion at the same moment, the second finds it moved.
    */
   changeTask(userId: string, id: string, asked: TaskChange, now: Date): TaskAnswer {
-    return this.#tasksChanged(
-      this.#db.transaction((tx) => {
-        const actor = this.#actor(tx, userId);
-        return actor && changeTask(tx, actor, id, asked, now);
-      }),
-    );
+    const [answer, before] = this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      const was = tx.select({ state: tasks.state }).from(tasks).where(eq(tasks.id, id)).get();
+      return [actor && changeTask(tx, actor, id, asked, now), was?.state] as const;
+    });
+    return this.#boardChanged(answer, before);
   }
 
   /**

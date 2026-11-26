@@ -8,7 +8,7 @@ import {
 import { runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { chapterStore } from '../chapter/doors';
+import { askerHeader, chapterStore } from '../chapter/doors';
 import { clock } from '../clock';
 import { chaptersOf } from '../directory/memberships';
 import worker from '../index';
@@ -537,7 +537,7 @@ async function tabOf(person: string, chapter = person.split('.')[0]) {
   return { ...who, socket };
 }
 
-it('tells the open tabs of a chapter, and of no other, that its tasks changed: a write, a change, a decision', async () => {
+it('tells the open tabs of a chapter, and of no other, that the board changed: a task published, and not a draft, a suggestion or a decision', async () => {
   const [alma, anton, birk] = [
     await tabOf('alpha.member1'),
     await tabOf('alpha.member2'),
@@ -545,18 +545,26 @@ it('tells the open tabs of a chapter, and of no other, that its tasks changed: a
   ];
   const asta = await signedIn('alpha.lead');
 
-  let heard = Promise.all([next(alma.socket), next(anton.socket)]);
+  // What is not on the board is not every member's to know of: a draft, a suggestion and a
+  // decision against one tell no tab anything.
+  const quiet = Promise.all([silence(alma.socket), silence(anton.socket), silence(birk.socket)]);
   const draft = await written(await asta.write({ state: 'draft' }));
+  const suggested = await written(await alma.write({ state: 'suggested' }));
+  expect((await asta.change(suggested.id, { state: 'declined' })).status).toBe(200);
+  expect(await quiet).toEqual(['nothing', 'nothing', 'nothing']);
+
+  // Published, it is on the board: every tab of the chapter hears, and no tab of another.
+  let heard = Promise.all([next(alma.socket), next(anton.socket)]);
+  expect((await asta.change(draft.id, { ...clear, state: 'open' })).status).toBe(200);
   expect(await heard).toEqual(['tasks.changed', 'tasks.changed']);
   expect(await silence(birk.socket)).toBe('nothing');
-
   heard = Promise.all([next(alma.socket), next(anton.socket)]);
-  expect((await asta.change(draft.id, { ...clear, state: 'open' })).status).toBe(200);
+  expect((await asta.write()).status).toBe(201);
   expect(await heard).toEqual(['tasks.changed', 'tasks.changed']);
 
   // A write that was refused changes nothing, and tells nobody.
   const refusing = silence(alma.socket);
-  expect((await alma.write({ state: 'draft' })).status).toBe(403);
+  expect((await alma.write()).status).toBe(403);
   expect((await asta.change(draft.id, { ...clear, state: 'draft' })).status).toBe(409);
   expect(await refusing).toBe('nothing');
 
@@ -608,7 +616,6 @@ it('opens a tab for an active member from the app’s own page alone, and closes
 });
 
 it('refuses, in the store itself, a tab of anybody who is not an active member, whatever the route said', async () => {
-  const { askerHeader } = await import('../chapter/doors');
   const [alpha] = await chaptersOf(env, 'demo-alpha.lead');
   if (!alpha) throw new Error('The demo data has no Alpha for its lead.');
   const store = chapterStore(env, alpha);
