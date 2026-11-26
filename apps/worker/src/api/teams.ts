@@ -13,7 +13,7 @@ import { clock } from '../clock';
 import type { InChapter } from './api';
 
 /** The body of a request, read by its schema: nothing at all when it cannot be used. */
-async function bodyOf<Body>(
+export async function bodyOf<Body>(
   c: Context<InChapter>,
   schema: { safeParse: (body: unknown) => { success: true; data: Body } | { success: false } },
 ) {

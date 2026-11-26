@@ -1,0 +1,119 @@
+import {
+  can,
+  canBecome,
+  type NewTask,
+  type Task,
+  type TaskChange,
+  type TaskRefused,
+  type Tasks,
+} from '@nucleate/shared';
+import { eq, sql } from 'drizzle-orm';
+import type { Transaction } from './chapter-store';
+import { members, playbooks, tasks, teams } from './schema';
+import { settingsForTasks } from './settings';
+
+type Member = typeof members.$inferSelect;
+type Row = typeof tasks.$inferSelect;
+
+/** What writing a task answers: the task as it is now, why it was not written, or nothing for a member who may not. */
+export type TaskAnswer = Task | TaskRefused | { refused: 'noTask' } | undefined;
+
+/**
+ * A task as a member is told it: what it says and where it stands, and who suggested it by the
+ * name they have in the chapter, which a member keeps when they are paused or removed.
+ */
+function told(tx: Transaction, row: Row): Task {
+  const { id, title, why, done, teamId, size, due, playbookId, state, example } = row;
+  const { name } = members;
+  const suggester =
+    row.suggestedBy && tx.select({ name }).from(members).where(eq(members.id, row.suggestedBy));
+  const suggestedBy = suggester ? (suggester.get()?.name ?? null) : null;
+  return { id, title, why, done, teamId, size, due, playbookId, state, example, suggestedBy };
+}
+
+/**
+ * The chapter's tasks, for one of its members (`tasksSchema`): the published ones for everybody,
+ * oldest first; then what is not on the board, newest first: all of it for a member who may
+ * publish, and for anybody else their own suggestions alone. A draft is told to nobody else.
+ */
+export function tasksFor(tx: Transaction, actor: Member): Tasks {
+  // Tasks written at one moment, as a chapter's first three are, in the order they were written.
+  const rows = tx
+    .select()
+    .from(tasks)
+    .orderBy(tasks.createdAt, sql`${tasks}.rowid`)
+    .all();
+  const mayPublish = can(actor, 'publish-tasks');
+  const theirs = ({ suggestedBy }: Row) => mayPublish || suggestedBy === actor.id;
+  const offBoard = rows.filter((row) => row.state !== 'open' && theirs(row)).reverse();
+  const shown = [...rows.filter(({ state }) => state === 'open'), ...offBoard];
+  return {
+    tasks: shown.map((row) => told(tx, row)),
+    teams: tx.select({ id: teams.id, name: teams.name }).from(teams).orderBy(teams.nameKey).all(),
+    playbooks: tx
+      .select({ id: playbooks.id, title: playbooks.title })
+      .from(playbooks)
+      .orderBy(playbooks.title)
+      .all(),
+    ...settingsForTasks(tx),
+  };
+}
+
+/** Why what a task names cannot be kept: its team or its playbook is none of this chapter's. */
+function unknownIn(
+  tx: Transaction,
+  { teamId, playbookId }: Pick<NewTask, 'teamId' | 'playbookId'>,
+): TaskRefused | undefined {
+  if (teamId && !tx.select().from(teams).where(eq(teams.id, teamId)).get()) {
+    return { refused: 'noTeam' };
+  }
+  const linked = playbookId && tx.select().from(playbooks).where(eq(playbooks.id, playbookId));
+  return linked && !linked.get() ? { refused: 'noPlaybook' } : undefined;
+}
+
+/** What a task's row gains as it is published: who put it on the board, and when. */
+const published = (actor: Member, now: Date) => ({ publishedBy: actor.id, publishedAt: now });
+
+/**
+ * Writes a new task. Every member suggests one; a draft and a published task are for a member who
+ * may publish, by the one permissions function, and nothing is written for anybody else.
+ */
+export function startTask(tx: Transaction, actor: Member, asked: NewTask, now: Date): TaskAnswer {
+  const suggested = asked.state === 'suggested';
+  if (!suggested && !can(actor, 'publish-tasks')) return undefined;
+  const refused = unknownIn(tx, asked);
+  if (refused) return refused;
+  const row = {
+    id: crypto.randomUUID(),
+    ...asked,
+    createdAt: now,
+    suggestedBy: suggested ? actor.id : null,
+    ...(asked.state === 'open' && published(actor, now)),
+  };
+  return told(tx, tx.insert(tasks).values(row).returning().get());
+}
+
+/**
+ * Changes a task that is not on the board, for a member who may publish: all it says, kept as a
+ * draft or published, or the decision against a suggestion. Where the task stands decides what it
+ * may become (`canBecome`): one that was published or decided on meanwhile is `moved`, and is not
+ * written over. Deciding against one that is declined already changes nothing and answers as the
+ * first time did.
+ */
+export function changeTask(
+  tx: Transaction,
+  actor: Member,
+  id: string,
+  asked: TaskChange,
+  now: Date,
+): TaskAnswer {
+  if (!can(actor, 'publish-tasks')) return undefined;
+  const before = tx.select().from(tasks).where(eq(tasks.id, id)).get();
+  if (!before) return { refused: 'noTask' };
+  if (!canBecome(before.state, asked.state)) return { refused: 'moved' };
+  const refused = asked.state === 'declined' ? undefined : unknownIn(tx, asked);
+  if (refused) return refused;
+  const change = { ...asked, updatedAt: now, ...(asked.state === 'open' && published(actor, now)) };
+  tx.update(tasks).set(change).where(eq(tasks.id, id)).run();
+  return told(tx, { ...before, ...change });
+}

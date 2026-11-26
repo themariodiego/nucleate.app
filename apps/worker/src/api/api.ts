@@ -11,6 +11,7 @@ import { invitations } from './invitations';
 import { people } from './people';
 import { profiles } from './profiles';
 import { settings } from './settings';
+import { tasks } from './tasks';
 import { teams } from './teams';
 
 /** What a route under `/api/c/:chapter` is handed: who is signed in, and the chapter, confirmed as theirs. */
@@ -35,7 +36,8 @@ const inChapter = createMiddleware<InChapter>(async (c, next) => {
 
 const chapter = new Hono<InChapter>()
   .use(signedIn, inChapter)
-  // What the chapter holds, until playbooks and tasks have routes of their own (Epics 3 and 5).
+  // What the chapter holds of playbooks and onboarding steps, until they have routes of their own
+  // (Epic 5), and the titles of its published tasks, which `/tasks` now tells in full.
   .get('/contents', async (c) => {
     const contents = await chapterStore(c.env, c.var.chapter).contentsFor(c.var.userId);
     return contents ? c.json<ChapterContents>(contents) : c.notFound();
@@ -45,6 +47,7 @@ const chapter = new Hono<InChapter>()
   .route('/connector', consent)
   .route('/invitations', invitations)
   .route('/settings', settings)
+  .route('/tasks', tasks)
   .route('/teams', teams);
 
 /** What a browser asks the app. Mounted at `/api`. */

@@ -3,6 +3,8 @@ import {
   leaderboards,
   memberStatuses,
   roles,
+  taskSizes,
+  taskStates,
   weekDays,
   type SettingChanged,
 } from '@nucleate/shared';
@@ -68,8 +70,8 @@ export const invitations = sqliteTable('invitations', {
   createdAt,
 });
 
-// Playbooks, the onboarding checklist and tasks, as far as a new chapter's starting content needs
-// them (story 2.2). Epics 3 and 5 own them and add what a task and a playbook really hold.
+// Playbooks and the onboarding checklist, as far as a new chapter's starting content needs them
+// (story 2.2). Epic 5 owns them and adds what a playbook really holds.
 export const playbooks = sqliteTable('playbooks', {
   id,
   title: text().notNull(),
@@ -81,14 +83,6 @@ export const onboardingSteps = sqliteTable('onboarding_steps', {
   id,
   position: integer().notNull(),
   title: text().notNull(),
-  createdAt,
-});
-
-export const tasks = sqliteTable('tasks', {
-  id,
-  title: text().notNull(),
-  /** Marked as an example: there to show what a clear task looks like, and the chapter's to change or remove. */
-  example: integer({ mode: 'boolean' }).notNull().default(false),
   createdAt,
 });
 
@@ -105,6 +99,34 @@ export const teams = sqliteTable('teams', {
   purpose: text().notNull(),
   coordinatorId: text().references(() => members.id, { onDelete: 'set null' }),
   createdAt,
+  updatedAt: integer({ mode: 'timestamp_ms' }),
+});
+
+/**
+ * A task (story 3.1): what is to be done, why it matters and what done looks like, with the team
+ * whose work it is, its size, the last day to finish it, a day of the chapter's calendar, and a
+ * playbook that says how. `state` is where it stands: only an `open` task is on the board, and one
+ * says what done looks like. `suggestedBy` is the member whose suggestion it was, `publishedBy`
+ * who put it on the board, and when: a member's row is never deleted, so both keep their names.
+ * Nothing deletes a team or a playbook yet; the story that does decides what becomes of the tasks
+ * that name it. A row from before story 3.1 is a draft.
+ */
+export const tasks = sqliteTable('tasks', {
+  id,
+  title: text().notNull(),
+  /** Marked as an example: one of the tasks every chapter starts with, there to show what a clear task looks like. */
+  example: integer({ mode: 'boolean' }).notNull().default(false),
+  createdAt,
+  why: text().notNull().default(''),
+  done: text().notNull().default(''),
+  teamId: text().references(() => teams.id),
+  size: text({ enum: taskSizes }).notNull().default('medium'),
+  due: text(),
+  playbookId: text().references(() => playbooks.id),
+  state: text({ enum: taskStates }).notNull().default('draft'),
+  suggestedBy: text().references(() => members.id),
+  publishedBy: text().references(() => members.id),
+  publishedAt: integer({ mode: 'timestamp_ms' }),
   updatedAt: integer({ mode: 'timestamp_ms' }),
 });
 

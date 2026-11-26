@@ -8,6 +8,7 @@ import {
   type ChapterSettings,
   type InviteRefused,
   type MemberChange,
+  type NewTask,
   type OwnProfile,
   type Person,
   type Profile,
@@ -15,6 +16,8 @@ import {
   type SettingsChange,
   type SettingsChanged,
   type SettingsRefused,
+  type TaskChange,
+  type Tasks,
   type TeamAction,
   type Teams,
   type WhoAmI,
@@ -40,6 +43,7 @@ import {
 } from './schema';
 import { accentOf, changeSettings, nameKept, settingsWithHistory } from './settings';
 import { startingRows } from './starting-content';
+import { changeTask, startTask, tasksFor, type TaskAnswer } from './tasks';
 import {
   changeTeams,
   teamsFor,
@@ -77,10 +81,11 @@ const holdsTheDemoPlaybook = (tx: Transaction) =>
     .get() !== undefined;
 
 function empty(tx: Transaction): void {
-  // A team and what names it first, and the history: they point at its members.
+  // A task first, which names a team, a playbook and members; then a team and what names it, and
+  // the history: they point at its members.
   const people = [auditLog, joinRequests, teamMembers, teams, photos, members, invitations];
-  const everything = [...people, settings];
-  for (const table of [...everything, playbooks, onboardingSteps, tasks]) {
+  const everything = [tasks, ...people, settings];
+  for (const table of [...everything, playbooks, onboardingSteps]) {
     tx.delete(table).run();
   }
 }
@@ -470,6 +475,36 @@ export class ChapterStore extends DurableObject<Env> {
     });
   }
 
+  /** The chapter's tasks as one of its members may see them (`tasks.ts`), and nothing for anybody else. */
+  tasksFor(userId: string): Tasks | undefined {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      return actor && tasksFor(tx, actor);
+    });
+  }
+
+  /**
+   * Writes a new task, in one transaction (`tasks.ts`): a suggestion for any member, a draft or a
+   * published task for a member who may publish. Nothing for anybody else.
+   */
+  startTask(userId: string, asked: NewTask, now: Date): TaskAnswer {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      return actor && startTask(tx, actor, asked, now);
+    });
+  }
+
+  /**
+   * Changes a task that is not on the board, in one transaction, for a member who may publish
+   * (`tasks.ts`): of two who decide on one suggestion at the same moment, the second finds it moved.
+   */
+  changeTask(userId: string, id: string, asked: TaskChange, now: Date): TaskAnswer {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      return actor && changeTask(tx, actor, id, asked, now);
+    });
+  }
+
   /**
    * The chapter's settings with their history (`settings.ts`), for a member who may change them,
    * by the one permissions function, and nothing for anybody else. `startedAs` is the chapter's
@@ -532,7 +567,10 @@ export class ChapterStore extends DurableObject<Env> {
     return kept.get()?.jpeg;
   }
 
-  /** What the chapter holds, for one of its members, and nothing for anybody else. */
+  /**
+   * What the chapter holds, for one of its members, and nothing for anybody else. Of its tasks,
+   * those on the board: a draft or a suggestion is not every member's to read (story 3.1).
+   */
   contentsFor(userId: string): ChapterContents | undefined {
     if (!this.memberOf(userId)) return undefined;
     const db = this.#db;
@@ -545,7 +583,12 @@ export class ChapterStore extends DurableObject<Env> {
         .orderBy(playbooks.title)
         .all(),
       onboardingSteps: steps.orderBy(onboardingSteps.position).all(),
-      tasks: db.select({ title, example }).from(tasks).orderBy(tasks.createdAt, title).all(),
+      tasks: db
+        .select({ title, example })
+        .from(tasks)
+        .where(eq(tasks.state, 'open'))
+        .orderBy(tasks.createdAt, title)
+        .all(),
     };
   }
 
