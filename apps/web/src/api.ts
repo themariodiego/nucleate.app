@@ -28,6 +28,7 @@ import {
   type TaskChange,
 } from '@nucleate/shared';
 import { useEffect, useRef, useState } from 'react';
+import { keepLive, type LiveHandlers } from './live';
 
 /** Why the server did not give what was asked for: nobody is signed in (401), it is not for this person's role (403), it is not there for this person (404), what was sent cannot be used (400), or it could not be reached or failed. */
 export type Refusal = 'signed-out' | 'not-allowed' | 'not-found' | 'unusable' | 'failed';
@@ -283,42 +284,28 @@ export function useAnswer<T>(
   return { ...answer, retry, refresh };
 }
 
-/** How long a tab waits before it asks for its socket again, after the socket was lost. */
-const reconnectAfter = 3000;
-
 /**
- * Keeps a tab's socket into a chapter open while a screen stands (story 3.2), and hands each word
- * the chapter's store sends to `onEvent`: that something changed, never what (`liveEvents`). The
- * screen then asks for what it shows anew, through the routes. A socket that is lost is opened
- * again after a moment, unless the store closed it on purpose, as it does for a member who can
- * open the chapter no longer. The route checks membership before any socket is opened.
+ * Keeps a tab's socket into a chapter open while a screen stands (story 3.2, `keepLive` in
+ * `live.ts`), and hands each word the chapter's store sends to `onEvent`: that something changed,
+ * never what (`liveEvents`). The screen then asks for what it shows anew, through the routes; it
+ * asks anew as well whenever the socket comes back after it was lost (`onReopen`), since a change
+ * made meanwhile was never heard. The route checks membership before any socket is opened.
  */
-export function useLive(chapter: string, onEvent: (event: string) => void): void {
-  const latest = useRef(onEvent);
+export function useLive(chapter: string, handlers: LiveHandlers): void {
+  const latest = useRef(handlers);
   useEffect(() => {
-    latest.current = onEvent;
+    latest.current = handlers;
   });
   useEffect(() => {
-    let socket: WebSocket | undefined;
-    let again: ReturnType<typeof setTimeout> | undefined;
-    let wanted = true;
-    const connect = () => {
-      const at = new URL(`/api/c/${chapter}/live`, location.href);
-      at.protocol = at.protocol === 'https:' ? 'wss:' : 'ws:';
-      socket = new WebSocket(at);
-      socket.addEventListener('message', (event) => {
-        latest.current(String(event.data));
-      });
-      socket.addEventListener('close', (event) => {
-        const onPurpose = event.wasClean && event.code === 1000;
-        if (wanted && !onPurpose) again = setTimeout(connect, reconnectAfter);
-      });
-    };
-    connect();
-    return () => {
-      wanted = false;
-      clearTimeout(again);
-      socket?.close();
-    };
+    const at = new URL(`/api/c/${chapter}/live`, location.href);
+    at.protocol = at.protocol === 'https:' ? 'wss:' : 'ws:';
+    return keepLive(at.href, {
+      onEvent: (event) => {
+        latest.current.onEvent(event);
+      },
+      onReopen: () => {
+        latest.current.onReopen();
+      },
+    });
   }, [chapter]);
 }
