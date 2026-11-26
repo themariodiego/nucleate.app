@@ -6,23 +6,26 @@ import { useMe } from '../shell/chapter';
 import { text } from '../text';
 import { Card } from '../ui/card';
 import { EmptyState } from '../ui/empty-state';
-import { titleLink } from '../ui/title-link';
 
 const words = text.notifications;
 
-/** One thing the member was told: a sentence with the task's title in it as a link, and when, on the member's own clock. */
+/**
+ * One thing the member was told: a sentence with the task's title in it as a link, in the
+ * sentence's own line, and when, on the member's own clock. The row is the target, not the link
+ * alone: a word in a sentence is no 44-pixel pill, and the row around it keeps that height.
+ */
 function Told({ told, zone }: { told: Notification; zone: string }) {
   const { chapter } = useMe();
   const at = new Date(told.at);
   return (
     <li className="grid grid-cols-1 gap-4 py-16 first:pt-0 last:pb-0">
-      <p className="wrap-anywhere">
+      <p className="leading-reading wrap-anywhere">
         {words.told[told.kind](told.by)} “
         <Link
           to="/$chapter/task/$id"
           params={{ chapter: chapter.slug, id: told.task.id }}
           state={{ pressed: true }}
-          className={titleLink}
+          className="text-ink underline underline-offset-4 hover:no-underline active:text-ink-soft"
         >
           {told.task.title}
         </Link>

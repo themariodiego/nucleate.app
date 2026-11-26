@@ -168,6 +168,9 @@ export function TaskActions({ task, onChanged }: { task: Task; onChanged: () => 
   if (!isOnBoard(task.state)) return null;
   const open = task.state === 'open';
   const held = task.holder?.id === member.id;
+  // A task somebody else holds leaves nothing to do, and nothing is drawn, unless a refused move
+  // still has to be read: a claim that came a moment too late.
+  if (!open && !held && !refused) return null;
   return (
     <KeyboardPlace>
       <div className="grid grid-cols-1 justify-items-start gap-16 border-t border-line pt-24">
