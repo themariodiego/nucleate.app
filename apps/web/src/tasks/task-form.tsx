@@ -9,7 +9,7 @@ import {
   type Tasks,
   type TaskSize,
 } from '@nucleate/shared';
-import { useNavigate } from '@tanstack/react-router';
+import { useNavigate, useRouter } from '@tanstack/react-router';
 import { useRef, useState, type KeyboardEvent, type SubmitEvent } from 'react';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
@@ -17,6 +17,7 @@ import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { Choice } from '../ui/choice';
 import { Field, TextArea } from '../ui/field';
+import { giveKeyboardTo } from '../ui/keyboard';
 import { useLeaveGuard } from '../ui/leave-guard';
 import { lacking, typedFrom, useSendTask, type Lacking } from './send-task';
 import { TaskButtons } from './task-buttons';
@@ -66,6 +67,7 @@ export function TaskForm({
 }) {
   const { chapter } = useMe();
   const navigate = useNavigate();
+  const router = useRouter();
   const [typed, setTyped] = useState(() => typedFrom(task));
   const [wrong, setWrong] = useState<Partial<Record<Lacking, string>>>({});
   const [tries, setTries] = useState(0);
@@ -78,6 +80,11 @@ export function TaskForm({
     to: '/$chapter/$place',
     params: { chapter: chapter.slug, place: 'board' },
   } as const;
+  /** Cancel: the Board follows with the keyboard on its main content, as after a publish; with something typed the guard asks first, and gives the keyboard itself. */
+  const cancel = async () => {
+    await navigate(toBoard);
+    if (router.state.location.pathname.endsWith('/board')) giveKeyboardTo(null);
+  };
   const fields = {
     title: useRef<HTMLTextAreaElement>(null),
     why: useRef<HTMLTextAreaElement>(null),
@@ -210,7 +217,7 @@ export function TaskForm({
               send(state, typed);
             }}
           />
-          <Button variant="quiet" onClick={() => void navigate(toBoard)}>
+          <Button variant="quiet" onClick={() => void cancel()}>
             {words.cancel}
           </Button>
         </div>

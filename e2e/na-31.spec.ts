@@ -4,7 +4,7 @@ import { phone } from '../scripts/lib/screens.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import { caption, closeUp, test } from './support/evidence';
 import { gammaWith, names, startingTasks } from './support/gamma';
-import { misfits } from './support/measure';
+import { linesOf, misfits } from './support/measure';
 
 const onPhone = { width: phone.viewport.width, height: phone.viewport.height };
 const narrowest = { width: 320, height: 568 };
@@ -13,7 +13,7 @@ const [welcomePost = '', meetup = '', partners = ''] = startingTasks;
 const clear = { why: 'It matters.', done: 'It is done.' };
 const note = 'Drafted the post with the three newest members, and sent it to the list.';
 const links = ['https://example.com/welcome-post', 'https://example.com/photos/welcome'];
-const locked = 'Sent for review. You can change it only if it is sent back.';
+const locked = 'You can change what you sent only if it is sent back.';
 
 type Column = 'Open' | 'In progress' | 'In review';
 /** A column's heading on a computer, which carries its count: "In review 1". */
@@ -34,6 +34,18 @@ const linksField = (page: Page) => page.getByLabel('Links to your work', { exact
 const standing = (page: Page) => page.getByRole('group', { name: 'About this task' });
 /** What the page says when a press on it was refused. */
 const refusal = (page: Page) => page.getByRole('alert');
+
+/** Whether any run of a link's letters between its marks was broken over two lines. */
+const brokenInsideAWord = (link: Locator) =>
+  link.evaluate((drawn) => {
+    const range = document.createRange();
+    return [...drawn.childNodes]
+      .filter((node) => node.nodeType === Node.TEXT_NODE)
+      .some((node) => {
+        range.selectNodeContents(node);
+        return range.getClientRects().length > 1;
+      });
+  });
 
 /** Brings a thing into the window, as a person scrolling to it would, and names it for the film. */
 async function seen(thing: Locator) {
@@ -97,7 +109,7 @@ test('AC1: I submit a task I hold with a note on what I did and at least one lin
   await claimed(gamma, id);
   const noNote = page.getByText('Say what you did.');
   const noLinks = page.getByText('Add at least one https link as proof.');
-  const badLink = page.getByText('Every link must start with https://.');
+  const badLink = page.getByText('Every link must be a web address that starts with https://.');
 
   // The task's page is read in a reading column, 720 wide on a computer: its blocks of text are
   // wider than a close-up, so the page is filmed in a phone-sized window, where a close-up shows
@@ -141,13 +153,18 @@ test('AC1: I submit a task I hold with a note on what I did and at least one lin
     await linksField(page).fill(links.join('\n'));
     await expect(await seen(linksField(page))).toHaveValue(links.join('\n'));
   });
-  await test.step('Send for review', async () => {
+  // The toast leaves after four seconds: the page's clock stops for the two steps that show it.
+  await page.clock.install();
+  await page.clock.pauseAt(Date.now());
+  await test.step('Send for review: the page says so', async () => {
     await sendForReview(page).click();
-    await expect(page.getByText('Sent for review.')).toBeVisible();
+    await expect(closeUp(page.getByText('Sent for review.'))).toBeVisible();
     await expect(sendForReview(page)).toHaveCount(0);
-    // The button she pressed is gone: the keyboard is on the line that says what became of it.
-    await expect(page.locator(':focus')).toHaveText(locked);
   });
+  await test.step('The button she pressed is gone: the keyboard is on the sentence that says what follows', async () => {
+    await expect(closeUp(page.locator(':focus'))).toHaveText(locked);
+  });
+  await page.clock.resume();
   await test.step('Her page says she sent it for review', async () => {
     await expect(await seen(lineOf(page, 'You sent this for review.'))).toBeVisible();
     await expectNoAccessibilityViolations(page);
@@ -181,10 +198,17 @@ test('AC1: I submit a task I hold with a note on what I did and at least one lin
       await page.setViewportSize(size);
       await openTask(page, gamma.slug, id, welcomePost);
       await expect(standing(page)).toContainText('You sent this for review.');
-      await expect(page.getByRole('list', { name: 'Proof' }).getByRole('link')).toHaveText(links);
+      const shown = page.getByRole('list', { name: 'Proof' }).getByRole('link');
+      await expect(shown).toHaveText(links);
+      // A link too long for the line breaks at its own marks, a slash or a dot, never inside a word.
+      expect(await brokenInsideAWord(shown.nth(1))).toBe(false);
       expect(await misfits(page)).toEqual([]);
       await expectNoAccessibilityViolations(page);
     }
+    // At 320 the second link takes two lines, broken at a slash.
+    expect(
+      await linesOf(page.getByRole('list', { name: 'Proof' }).getByRole('link').nth(1)),
+    ).toHaveLength(2);
     // On a phone the logotype heads the screen: the caption goes along the bottom.
     await caption(page, 'At 1280 and 320 wide the task reads the same', 'bottom');
   });
@@ -298,13 +322,23 @@ test('AC3: I can see who will review it', async ({ page }) => {
     await openTask(page, gamma.slug, badges.id, badges.title);
     await expect(closeUp(lineOf(page, `${names.greta} will review it.`))).toBeVisible();
   });
+  await test.step('Greta, the chapter’s one lead, holds a task she published: another lead will review it', async () => {
+    await gamma.signInAs('greta');
+    const hers = await gamma.task({ title: 'Book the hall', ...clear, state: 'open' });
+    await claimed(gamma, hers.id);
+    await openTask(page, gamma.slug, hers.id, hers.title);
+    await expect(closeUp(standing(page).getByText('Another lead will review it.'))).toBeVisible();
+  });
   await test.step('Nora sends her Events task for review', async () => {
     await gamma.signInAs('nora');
     await openTask(page, gamma.slug, venue.id, venue.title);
     await noteField(page).fill(note);
     await linksField(page).fill(links[0] ?? '');
+    await page.clock.install();
+    await page.clock.pauseAt(Date.now());
     await sendForReview(page).click();
-    await expect(page.getByText('Sent for review.')).toBeVisible();
+    await expect(closeUp(page.getByText('Sent for review.'))).toBeVisible();
+    await page.clock.resume();
   });
   await test.step('The reviewer is still named beside what she sent', async () => {
     await expect(await seen(lineOf(page, `${names.carl} will review it.`))).toBeVisible();
@@ -349,12 +383,14 @@ test('What is typed into a task form is not lost without a word: leaving asks fi
   const leave = page.getByRole('dialog', { name: 'Leave without saving?' });
 
   await page.setViewportSize(desktop);
-  // The task form: Cancel with nothing typed goes straight back to Board.
+  // The task form: Cancel with nothing typed goes straight back to Board, with the keyboard on
+  // the Board's main content, as a publish leaves it.
   await page.goto(`/${gamma.slug}/task/new`);
   await expect(field('Title')).toBeEditable();
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(page).toHaveURL(`/${gamma.slug}/board`);
   await expect(page.getByRole('list', { name: 'Open tasks' })).toBeVisible();
+  await expect(page.getByRole('main')).toBeFocused();
 
   // With something typed, leaving asks; Stay keeps the words, Leave lets them go.
   await page.goto(`/${gamma.slug}/task/new`);
@@ -362,6 +398,9 @@ test('What is typed into a task form is not lost without a word: leaving asks fi
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(leave).toBeVisible();
   await expect(leave.getByRole('button', { name: 'Stay' })).toBeFocused();
+  // Stay stands last, at the bottom of the sheet: on a phone the sheet rises under the finger
+  // that tapped a place on the bar, and a second tap lands on Stay and loses nothing.
+  await expect(leave.getByRole('button')).toHaveText(['Leave', 'Stay']);
   await leave.getByRole('button', { name: 'Stay' }).click();
   await expect(leave).toHaveCount(0);
   await expect(page).toHaveURL(`/${gamma.slug}/task/new`);
@@ -372,7 +411,26 @@ test('What is typed into a task form is not lost without a word: leaving asks fi
   await expect(leave).toBeVisible();
   await leave.getByRole('button', { name: 'Leave' }).click();
   await expect(page).toHaveURL(`/${gamma.slug}/board`);
+  await expect(page.getByRole('list', { name: 'Open tasks' })).toBeVisible();
+  await expect(page.getByRole('main')).toBeFocused();
   expect((await gamma.kept()).tasks.map(({ title: one }) => one)).toEqual(startingTasks);
+
+  // On a phone the sheet rises from the bottom, under the finger that tapped Board on the bar: a
+  // second tap in the same place lands on the sheet's last button, Stay, and the words are kept.
+  await page.setViewportSize(onPhone);
+  await page.goto(`/${gamma.slug}/task/new`);
+  await field('Title').fill('Count the chairs');
+  const board = page.getByRole('link', { name: 'Board' });
+  const tapped = await board.boundingBox();
+  if (!tapped) throw new Error('Board is not on the bar.');
+  const [x, y] = [tapped.x + tapped.width / 2, tapped.y + tapped.height / 2];
+  await page.mouse.click(x, y);
+  await expect(leave).toBeVisible();
+  await page.mouse.click(x, y);
+  await expect(leave).toHaveCount(0);
+  await expect(page).toHaveURL(`/${gamma.slug}/task/new`);
+  await expect(field('Title')).toHaveValue('Count the chairs');
+  await page.setViewportSize(desktop);
 
   // The submission form on a task's page is guarded the same.
   await gamma.signInAs('nora');
