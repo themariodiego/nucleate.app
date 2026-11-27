@@ -16,12 +16,13 @@ export const linksIn = (typed: string) =>
     .map((line) => line.trim())
     .filter((line) => line !== '');
 
-/** What is said of the links as a list: none, too many, or one twice. */
-const ofTheList: Record<string, string> = {
+/** What is said of the links as a list, by the schema's own name for each way it fails: none, too many, or one twice. */
+const ofTheList = {
   too_small: words.noLinks,
   too_big: words.tooManyLinks,
   custom: words.linkTwice,
-};
+} satisfies Record<string, string>;
+const isOfTheList = (code: string): code is keyof typeof ofTheList => code in ofTheList;
 
 /**
  * What the shared schema's refusals say, each under its field and one sentence for each cause: no
@@ -37,7 +38,8 @@ export function wrongIn(issues: { path: PropertyKey[]; code: string }[]): Wrong 
     if (field === 'note') wrong.note ??= words.noNote;
     if (field !== 'links') continue;
     const ofOne = code === 'too_big' ? words.tooLongLink(taskLimits.link) : words.badLink;
-    wrong.links ??= line === undefined ? (ofTheList[code] ?? words.noLinks) : ofOne;
+    wrong.links ??=
+      line === undefined ? (isOfTheList(code) ? ofTheList[code] : words.noLinks) : ofOne;
   }
   return wrong;
 }

@@ -118,6 +118,14 @@ export const words = {
       'Proof: a submission’s links, each its own address (a link on the task’s page), breaking at its own marks',
     proofTitle: 'Proof',
     links: ['https://example.com/welcome-post', 'https://example.com/photos/welcome-evening-2026'],
+    review:
+      'A reviewer’s controls (story 3.5): what approving means over Approve, and apart from it the comment to ask for changes with',
+    reviewTitle: 'Review',
+    approveMeans: 'Approving marks it done and gives Nora Example 25 XP.',
+    approve: 'Approve',
+    askForChanges: 'Ask for changes',
+    changes: 'What to change',
+    changesHint: 'A few lines for whoever did the work: what is missing or wrong.',
   },
   sheet: {
     title: 'Sheet',

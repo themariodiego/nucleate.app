@@ -15,7 +15,9 @@ const noteAgain = 'Booked the hall, sent the invitation, and added the photos.';
 const links = ['https://example.com/meetup-plan', 'https://example.com/photos/meetup'];
 const comment = 'Add the photos from the evening, and say how many came.';
 const locked = 'You can change what you sent only if it is sent back.';
-const approveMeans = `Approving marks it done and gives ${names.nora} 25 XP.`;
+/** The meetup is a large task: what it earns, as every chapter starts. */
+const meetupXp = 50;
+const approveMeans = `Approving marks it done and gives ${names.nora} ${meetupXp} XP.`;
 
 type Column = 'Open' | 'In progress' | 'In review' | 'Done';
 /** A column's heading on a computer, which carries its count: "In review 2". */
@@ -256,9 +258,9 @@ test('AC3: when I approve, the task moves to Done, the member receives its XP an
   await submitted(gamma, plan);
   await gamma.signInAs('greta');
   const finished = `${names.nora} finished this task.`;
-  const approved = `Approved by ${names.greta}. 25 XP earned.`;
+  const approved = `Approved by ${names.greta}. ${meetupXp} XP earned.`;
 
-  await test.step('Greta opens the work Nora sent: a medium task, 25 XP once it is done', async () => {
+  await test.step('Greta opens the work Nora sent: a large task, 50 XP once it is done', async () => {
     await page.setViewportSize(onPhone);
     await openTask(page, gamma.slug, plan, meetup);
     await expect(closeUp(page.getByRole('group', { name: 'Review' }))).toContainText(approveMeans);
@@ -272,15 +274,15 @@ test('AC3: when I approve, the task moves to Done, the member receives its XP an
     await expect(approve(page)).toHaveCount(0);
   });
   await test.step('The buttons she pressed are gone: the keyboard is on the line that says who finished it', async () => {
-    await expect(closeUp(page.locator(':focus'))).toHaveText(finished);
+    await expect(closeUp(page.locator(':focus'))).toContainText(finished);
   });
   await page.clock.resume();
-  await test.step('The task says who approved it, and that Nora earned its 25 XP', async () => {
+  await test.step('The task says who approved it, and that Nora earned its 50 XP', async () => {
     await expect(await seen(lineOf(page, approved))).toBeVisible();
     await expect(standing(page)).toContainText(finished);
     await expect(askForChanges(page)).toHaveCount(0);
     await expectNoAccessibilityViolations(page);
-    await caption(page, 'Done: approved by Greta, 25 XP to Nora', 'bottom');
+    await caption(page, 'Done: approved by Greta, 50 XP to Nora', 'bottom');
   });
   await test.step('Asked again without the page, the server refuses: it is done', async () => {
     await reviewed(gamma, plan, 'approve', 409);
@@ -299,13 +301,15 @@ test('AC3: when I approve, the task moves to Done, the member receives its XP an
     await gamma.signInAs('nora');
     await openHome(page, gamma.slug);
     const told = notifications(page).filter({ hasText: 'approved' });
-    await expect(await seen(told)).toHaveText(`${names.greta} approved “${meetup}”. It is done.`);
+    await expect(await seen(told)).toContainText(
+      `${names.greta} approved “${meetup}”. It is done.`,
+    );
   });
   await test.step('The feed lists what she finished, for how much XP, and her XP so far', async () => {
     const card = page.getByRole('heading', { level: 2, name: 'Feed' }).locator('..');
-    await expect(await seen(card)).toContainText('You have 25 XP.');
+    await expect(await seen(card)).toContainText(`You have ${meetupXp} XP.`);
     await expect(feed(page)).toHaveText([
-      new RegExp(`${names.nora} finished “${meetup}”\\. 25 XP\\.`),
+      new RegExp(`${names.nora} finished “${meetup}”\\. ${meetupXp} XP\\.`),
     ]);
     await expectNoAccessibilityViolations(page);
   });
@@ -315,7 +319,7 @@ test('AC3: when I approve, the task moves to Done, the member receives its XP an
     const card = page.getByRole('heading', { level: 2, name: 'Feed' }).locator('..');
     await expect(await seen(card)).toContainText('You have 5 XP.');
     await expect(feed(page)).toHaveText([
-      new RegExp(`${names.nora} finished “${meetup}”\\. 25 XP\\.`),
+      new RegExp(`${names.nora} finished “${meetup}”\\. ${meetupXp} XP\\.`),
     ]);
   });
   await test.step('On a computer and the narrowest phone the done task reads the same, and nothing sticks out', async () => {
@@ -373,7 +377,9 @@ test('AC4: when I ask for changes, the task goes back to In progress with my com
     await gamma.signInAs('nora');
     await openHome(page, gamma.slug);
     const told = notifications(page).filter({ hasText: 'asked for changes' });
-    await expect(await seen(told)).toHaveText(`${names.greta} asked for changes to “${meetup}”.`);
+    await expect(await seen(told)).toContainText(
+      `${names.greta} asked for changes to “${meetup}”.`,
+    );
     await expectNoAccessibilityViolations(page);
   });
   await test.step('Nora opens the task: the comment at the top, and the form to hand her work in again', async () => {

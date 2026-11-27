@@ -29,7 +29,7 @@ it('knows two kinds of award, and reads the feed by its schema', () => {
   };
   expect(feedSchema.parse(feed)).toEqual(feed);
   expect(feedSchema.safeParse({ ...feed, xp: 2.5 }).success).toBe(false);
-  expect(feedSchema.safeParse({ ...feed, items: [{ ...feed.items[0], at: 'today' }] }).success).toBe(
-    false,
-  );
+  expect(
+    feedSchema.safeParse({ ...feed, items: [{ ...feed.items[0], at: 'today' }] }).success,
+  ).toBe(false);
 });

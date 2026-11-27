@@ -6,6 +6,8 @@ import type { NotificationKind } from '@nucleate/shared';
  */
 export const text = {
   logo: 'Nucleate',
+  // A moment, in the reader's own time zone: "Tue 1 Dec, 09:00". Under a notification and a feed row.
+  when: (day: string, time: string) => `${day}, ${time}`,
   signIn: {
     title: 'Sign in to your chapter',
     howItWorks: 'We email you a link that signs you in.',
@@ -177,6 +179,7 @@ export const text = {
       'change-settings': 'change the chapter’s settings',
       'publish-tasks': 'write drafts, publish tasks and decide on suggestions',
       'assign-tasks': 'assign tasks',
+      'review-tasks': 'approve work or ask for changes',
     },
   },
   // The chapter's tasks (Epic 3). Where tasks are is "Board"; the week's ranking is "Rank", and
@@ -242,10 +245,29 @@ export const text = {
     sentByYou: 'You sent this for review.',
     sentBy: (name: string) => `${name} sent this for review.`,
     willReview: (name: string) => `${name} will review it.`,
+    // To the reviewer themselves.
+    youWillReview: 'You will review it.',
     // On a board card, cut to one line: the name first.
     willReviewOnCard: (name: string) => `${name} will review`,
-    // Nobody can be named: the chapter's one lead holds a task they published themselves.
+    // Nobody can be named: the chapter's one lead holds a task they published themselves, and
+    // only another lead could review it (story 3.5).
     anotherLeadReviews: 'Another lead will review it.',
+    // Done (story 3.5): who did the work, in the holder's line's place, and under it who approved
+    // it and what it earned.
+    finishedByYou: 'You finished this task.',
+    finishedBy: (name: string) => `${name} finished this task.`,
+    approvedBy: (name: string, xp: number) => `Approved by ${name}. ${xp} XP earned.`,
+    // The reviewer's comment, at the top of the task's page while its holder works on it again.
+    changesAskedBy: (name: string) => `Changes asked by ${name}`,
+    // The reviewer's controls (story 3.5): two groups, approving and asking for changes.
+    review: 'Review',
+    approveMeans: (name: string, xp: number) =>
+      `Approving marks it done and gives ${name} ${xp} XP.`,
+    approve: 'Approve',
+    askForChanges: 'Ask for changes',
+    changes: 'What to change',
+    changesHint: 'A few lines for whoever did the work: what is missing or wrong.',
+    noChanges: 'Say what to change.',
     // The groups of controls under a task somebody holds, each under its own heading.
     handIn: 'Hand in your work',
     giveItBack: 'Give it back',
@@ -283,6 +305,8 @@ export const text = {
     givenBack: 'Task given back.',
     assigned: (name: string) => `Assigned to ${name}.`,
     sent: 'Sent for review.',
+    approved: 'Approved. It is done.',
+    sentBack: 'Sent back for changes.',
     notMoved: 'That did not work. Try again.',
     // Why a move was refused, said on the page and left there: a toast would be gone before it is read.
     refused: {
@@ -363,6 +387,8 @@ export const text = {
       'taken-back': (by: string) => `${by} took back`,
       reassigned: (by: string) => `${by} gave`,
       submitted: (by: string) => `${by} sent`,
+      approved: (by: string) => `${by} approved`,
+      'sent-back': (by: string) => `${by} asked for changes to`,
     } satisfies Record<NotificationKind, (by: string) => string>,
     after: (kind: NotificationKind, to: string | null) =>
       ({
@@ -371,9 +397,21 @@ export const text = {
         'taken-back': '. It is open again.',
         reassigned: to ? ` to ${to}.` : '.',
         submitted: ' for review.',
+        approved: '. It is done.',
+        'sent-back': '.',
       })[kind],
-    // "Tue 1 Dec, 09:00", in the reader's own time zone.
-    when: (day: string, time: string) => `${day}, ${time}`,
+  },
+  // The chapter's finished work and the member's XP, on Home (story 3.5, answer A4): the small
+  // real feed that stands in for Epic 4's.
+  feed: {
+    title: 'Feed',
+    yourXp: (xp: number) => `You have ${xp} XP.`,
+    // One line: what will be listed here.
+    none: 'Nothing yet. Approved work is listed here.',
+    notLoaded: 'The feed could not be loaded.',
+    // Each sentence has the task's title after it, in quotes, as a link, and `after` ends it.
+    finished: (by: string) => `${by} finished`,
+    after: (xp: number) => `. ${xp} XP.`,
   },
   // A chapter's teams, which everybody sees and a lead starts and fills. A team's coordinator is a
   // "team coordinator" wherever it is named, so that it is never read as the chapter's role.

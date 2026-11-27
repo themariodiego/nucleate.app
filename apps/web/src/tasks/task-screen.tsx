@@ -52,9 +52,10 @@ function Part({
 
 /**
  * Where a task stands, under its facts: a member's own suggestion, which is not on the board; who
- * holds it, or sent it for review, and whether that is the reader (`holderLine`, where the
- * keyboard goes when the controls under the task leave), and under them who will review it
- * (answer A7); or, open again, who last gave it back and why.
+ * holds it, sent it for review or finished it, and whether that is the reader (`holderLine`,
+ * where the keyboard goes when the controls under the task leave), and under them who will review
+ * it (answer A7) or, once it is done, who approved it and what it earned (story 3.5); or, open
+ * again, who last gave it back and why.
  */
 function Standing({
   task,
@@ -69,27 +70,35 @@ function Standing({
   }
   if (task.holder) {
     const mine = task.holder.id === member.id;
-    const inReview = task.state === 'in review';
-    const says = inReview
-      ? mine
-        ? words.sentByYou
-        : words.sentBy(task.holder.name)
-      : mine
-        ? words.heldByYou
-        : words.heldBy(task.holder.name);
+    const { name } = task.holder;
+    const says = {
+      done: mine ? words.finishedByYou : words.finishedBy(name),
+      'in review': mine ? words.sentByYou : words.sentBy(name),
+      'in progress': mine ? words.heldByYou : words.heldBy(name),
+    }[task.state === 'done' || task.state === 'in review' ? task.state : 'in progress'];
     return (
       <>
         <HolderLine
           ref={holderLine}
-          name={task.holder.name}
+          name={name}
           photo={photoAt(chapter.slug, task.holder.photo)}
           says={says}
         />
-        {task.reviewer ? (
+        {task.approved ? (
+          <HolderLine
+            name={task.approved.by.name}
+            photo={photoAt(chapter.slug, task.approved.by.photo)}
+            says={words.approvedBy(task.approved.by.name, task.approved.xp)}
+          />
+        ) : task.state === 'done' ? null : task.reviewer ? (
           <HolderLine
             name={task.reviewer.name}
             photo={photoAt(chapter.slug, task.reviewer.photo)}
-            says={words.willReview(task.reviewer.name)}
+            says={
+              task.reviewer.id === member.id
+                ? words.youWillReview
+                : words.willReview(task.reviewer.name)
+            }
           />
         ) : (
           <p className="text-body-sm">{words.anotherLeadReviews}</p>
@@ -105,10 +114,12 @@ function Standing({
 }
 
 /**
- * A task to read: its title, what it is and where it stands, why it matters, what done looks like,
- * the playbook that says how, while it is in review what was handed in (story 3.4: the note, and
- * the links as they were given, each opening apart from the app and telling the site nothing of
- * where it was pressed), and what the member can do with it (`TaskActions`, stories 3.3 and 3.4).
+ * A task to read: its title, what it is and where it stands, the comment it was sent back with
+ * while its holder works on it again (story 3.5, at the top, since it is what to do next), why
+ * it matters, what done looks like, the playbook that says how, while it is in review what was
+ * handed in (story 3.4: the note, and the links as they were given, each opening apart from the
+ * app and telling the site nothing of where it was pressed), and what the member can do with it
+ * (`TaskActions`, stories 3.3 to 3.5).
  * The page hears from the chapter's store when a task on the board was moved, and asks anew,
  * quietly, so that a task somebody else claims shows its holder while the page stands; the form
  * does not listen, so that nothing typed into it is taken away. What follows a review is stories
@@ -135,6 +146,9 @@ function TaskRead({ task, board, onChanged }: { task: Task; board: Tasks; onChan
           <Standing task={task} holderLine={holderLine} />
         </div>
       </div>
+      {task.sentBack && (
+        <Part title={words.changesAskedBy(task.sentBack.by)}>{task.sentBack.comment}</Part>
+      )}
       {task.why && <Part title={words.why}>{task.why}</Part>}
       {task.done && (
         <Part title={words.done} apart>
@@ -161,7 +175,7 @@ function TaskRead({ task, board, onChanged }: { task: Task; board: Tasks; onChan
           </Part>
         </>
       )}
-      <TaskActions task={task} onChanged={onChanged} elseTo={holderLine} />
+      <TaskActions task={task} xp={board.xp[task.size]} onChanged={onChanged} elseTo={holderLine} />
     </Card>
   );
 }

@@ -7,9 +7,17 @@ import {
   taskSizes,
   taskStates,
   weekDays,
+  xpKinds,
   type SettingChanged,
 } from '@nucleate/shared';
-import { customType, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import {
+  customType,
+  integer,
+  primaryKey,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from 'drizzle-orm/sqlite-core';
 
 const id = text().primaryKey();
 const createdAt = integer({ mode: 'timestamp_ms' }).notNull();
@@ -139,11 +147,13 @@ export const tasks = sqliteTable('tasks', {
 
 /**
  * What happened to a task on the board, in order (story 3.3): who claimed it, who assigned it and
- * to whom, who gave it back and why, who handed it in for review (story 3.4). `detail` is what the
- * kind needs: the holder's id for an assignment, the reason for a task given back, the
- * submission's id for one handed in, nothing for a claim. Who did it is a member's row, which is
- * never deleted, so a name stays under what its owner did. The task's page reads the last reason
- * a task was given back with; the rest is its history, for the activity to come.
+ * to whom, who gave it back and why, who handed it in for review (story 3.4), who approved it or
+ * sent it back and with what comment (story 3.5). `detail` is what the kind needs: the holder's id
+ * for an assignment, the reason for a task given back, the submission's id for one handed in or
+ * approved, the comment for one sent back, nothing for a claim. Who did it is a member's row,
+ * which is never deleted, so a name stays under what its owner did. The task's page reads the
+ * last reason a task was given back with, the comment it was last sent back with while its holder
+ * works on it again, and who approved it; the rest is its history, for the activity to come.
  */
 export const taskEvents = sqliteTable('task_events', {
   id,
@@ -153,7 +163,9 @@ export const taskEvents = sqliteTable('task_events', {
   memberId: text()
     .notNull()
     .references(() => members.id),
-  kind: text({ enum: ['claimed', 'assigned', 'given-back', 'submitted'] }).notNull(),
+  kind: text({
+    enum: ['claimed', 'assigned', 'given-back', 'submitted', 'approved', 'sent-back'],
+  }).notNull(),
   detail: text().notNull().default(''),
   createdAt,
 });
@@ -178,10 +190,35 @@ export const submissions = sqliteTable('submissions', {
 });
 
 /**
+ * XP, as an append-only ledger (story 3.5; `docs/GAMIFICATION.md`): one row for each award, to one
+ * member, with why (`kind`) and, for an award a task earned, which task. Nothing here is ever
+ * changed or deleted, and no total is kept: a member's XP is the sum of their rows, so it cannot
+ * drift from them. A task earns a member each kind once, which the unique index holds: a second
+ * award of the same kind for the same task writes nothing. `reason` is for the corrections the
+ * rules name, which no story has built yet, and empty until then.
+ */
+export const xpLedger = sqliteTable(
+  'xp_ledger',
+  {
+    id,
+    memberId: text()
+      .notNull()
+      .references(() => members.id),
+    amount: integer().notNull(),
+    kind: text({ enum: xpKinds }).notNull(),
+    taskId: text().references(() => tasks.id),
+    reason: text().notNull().default(''),
+    createdAt,
+  },
+  (row) => [uniqueIndex('xp_ledger_once').on(row.kind, row.taskId, row.memberId)],
+);
+
+/**
  * What a member is told (story 3.3, answer A4): a task was assigned to them, a suggestion of
- * theirs was published, or (answer A36) a task they held was taken back or given to somebody else
- * (`toId`, null for the other kinds). Each row is one member's, read by them alone, and names the
- * task and who did it. The bell, emails and settings are story 4.4's.
+ * theirs was published, (answer A36) a task they held was taken back or given to somebody else
+ * (`toId`, null for the other kinds), or (story 3.5) their work was approved or sent back. Each
+ * row is one member's, read by them alone, and names the task and who did it. The bell, emails
+ * and settings are story 4.4's.
  */
 export const notifications = sqliteTable('notifications', {
   id,

@@ -31,7 +31,7 @@ export function ToldRow({
         {words.told[told.kind](told.by)} “{title}”{words.after(told.kind, told.to)}
       </p>
       <p className="text-body-sm text-ink-soft">
-        <time dateTime={told.at}>{words.when(dayOf(at, zone), timeOfDay(at, zone))}</time>
+        <time dateTime={told.at}>{text.when(dayOf(at, zone), timeOfDay(at, zone))}</time>
       </p>
     </li>
   );

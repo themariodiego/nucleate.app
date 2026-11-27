@@ -2,6 +2,7 @@ import {
   chapterSettingsSchema,
   consentAnswerSchema,
   consentSchema,
+  feedSchema,
   invitationOpenedSchema,
   inviteRefusedSchema,
   meSchema,
@@ -27,6 +28,7 @@ import {
   type NewTeam,
   type MemberChange,
   type Profile,
+  type SendBack,
   type SettingsChange,
   type TaskChange,
   type Submit,
@@ -140,17 +142,17 @@ async function writeTask(chapter: string, asked: NewTask | TaskChange, id?: stri
 }
 
 /**
- * Moves a task on the board (stories 3.3 and 3.4): claims it, gives it back with a reason, assigns
- * it to a member, or hands it in for review with a note and links. The task as it stands, or why it
- * was not moved (a 409): it has gone to somebody else, whoever is to hold it holds three already,
- * the member named is nobody here, or it moved meanwhile. A move the member may not make is
- * `not-allowed`.
+ * Moves a task on the board (stories 3.3 to 3.5): claims it, gives it back with a reason, assigns
+ * it to a member, hands it in for review with a note and links, approves it, or sends it back
+ * with a comment. The task as it stands, or why it was not moved (a 409): it has gone to somebody
+ * else, whoever is to hold it holds three already, the member named is nobody here, or it moved
+ * meanwhile. A move the member may not make is `not-allowed`.
  */
 async function moveTask(
   chapter: string,
   id: string,
   move: TaskMove,
-  asked?: GiveBack | Assign | Submit,
+  asked?: GiveBack | Assign | Submit | SendBack,
 ) {
   try {
     const at = `/api/c/${chapter}/tasks/${id}/${move}`;
@@ -239,6 +241,9 @@ export const api = {
     tasksSchema.parse(await (await ask(`/api/c/${chapter}/tasks`)).json()),
   writeTask,
   moveTask,
+  /** The chapter's finished work, newest first, and the signed-in member's own XP (story 3.5). */
+  feed: async (chapter: string) =>
+    feedSchema.parse(await (await ask(`/api/c/${chapter}/feed`)).json()),
   /** What the signed-in member has been told in a chapter, newest first. */
   notifications: async (chapter: string) =>
     notificationsSchema.parse(await (await ask(`/api/c/${chapter}/notifications`)).json())

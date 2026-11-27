@@ -44,13 +44,15 @@ it('lets a task’s named reviewer review it, whatever their role, a lead too, a
     );
   }
   // Nobody is named: a lead may, nobody else; an empty id is nobody's.
-  expect(can({ id: 'greta', role: 'lead' }, 'review-tasks', { holder: 'nora', reviewer: null })).toBe(
-    true,
-  );
-  expect(can({ id: 'carl', role: 'member' }, 'review-tasks', { holder: 'nora', reviewer: null })).toBe(
+  expect(
+    can({ id: 'greta', role: 'lead' }, 'review-tasks', { holder: 'nora', reviewer: null }),
+  ).toBe(true);
+  expect(
+    can({ id: 'carl', role: 'member' }, 'review-tasks', { holder: 'nora', reviewer: null }),
+  ).toBe(false);
+  expect(can({ id: '', role: 'member' }, 'review-tasks', { holder: 'nora', reviewer: '' })).toBe(
     false,
   );
-  expect(can({ id: '', role: 'member' }, 'review-tasks', { holder: 'nora', reviewer: '' })).toBe(false);
 });
 
 it('lets a team’s own team coordinator answer its requests, whatever their role, and nobody else', () => {

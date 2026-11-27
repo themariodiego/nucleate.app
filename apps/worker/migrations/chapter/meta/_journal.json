@@ -78,6 +78,13 @@
       "when": 1795774644424,
       "tag": "0010_submissions",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1795786606735,
+      "tag": "0011_xp_ledger",
+      "breakpoints": true
     }
   ]
 }

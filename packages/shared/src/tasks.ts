@@ -190,7 +190,14 @@ export const sendBackSchema = z.object({ comment: text.min(1) });
 export type SendBack = z.infer<typeof sendBackSchema>;
 
 /** The ways a task on the board moves (stories 3.3 to 3.5), each a route of its own under the task. */
-export const taskMoves = ['claim', 'give-back', 'assign', 'submit', 'approve', 'send-back'] as const;
+export const taskMoves = [
+  'claim',
+  'give-back',
+  'assign',
+  'submit',
+  'approve',
+  'send-back',
+] as const;
 export type TaskMove = (typeof taskMoves)[number];
 
 /** A member as a task names them, its holder or its reviewer, as the chapter's members see them: by name, with their photo's name. */

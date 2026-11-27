@@ -203,7 +203,14 @@ it('has the four columns of the board in their order, and every other state off 
 });
 
 it('shows a task under a filter by its team, its size and whether it is the reader’s own, each alone and together', () => {
-  const nobody = { holder: null, givenBack: null, reviewer: null, submission: null };
+  const nobody = {
+    holder: null,
+    givenBack: null,
+    reviewer: null,
+    submission: null,
+    sentBack: null,
+    approved: null,
+  };
   const task: Task = {
     ...clear,
     ...nobody,

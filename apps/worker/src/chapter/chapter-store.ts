@@ -5,10 +5,10 @@ import {
   liveEvents,
   offBoardStates,
   type Accent,
-  type Action,
   type memberStatuses,
   type ChapterContents,
   type ChapterSettings,
+  type Feed,
   type InviteRefused,
   type MemberChange,
   type NewTask,
@@ -18,13 +18,13 @@ import {
   type Person,
   type Profile,
   type Role,
+  type RoleAction,
   type SettingsChange,
   type SettingsChanged,
   type SettingsRefused,
   type TaskChange,
   type TaskState,
   type Tasks,
-  type TeamAction,
   type Teams,
   type WhoAmI,
 } from '@nucleate/shared';
@@ -51,14 +51,18 @@ import {
   tasks,
   teamMembers,
   teams,
+  xpLedger,
 } from './schema';
 import { accentOf, changeSettings, nameKept, settingsWithHistory } from './settings';
 import { startingRows } from './starting-content';
+import { feedFor } from './xp';
 import {
+  approveTask,
   assignTask,
   changeTask,
   claimTask,
   giveBackTask,
+  sendBackTask,
   startTask,
   submitTask,
   tasksFor,
@@ -106,7 +110,7 @@ function empty(tx: Transaction): void {
   // What names a task first, then a task, which names a team, a playbook and members; then a team
   // and what names it, and the history: they point at its members.
   const people = [auditLog, joinRequests, teamMembers, teams, photos, members, invitations];
-  const everything = [notifications, submissions, taskEvents, tasks, ...people, settings];
+  const everything = [notifications, xpLedger, submissions, taskEvents, tasks, ...people, settings];
   for (const table of [...everything, playbooks, onboardingSteps]) {
     tx.delete(table).run();
   }
@@ -195,7 +199,7 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /** Whether this user is a member here who may do the thing asked: the one permissions function decides. */
-  #may(tx: Transaction, userId: string, action: Exclude<Action, TeamAction>): boolean {
+  #may(tx: Transaction, userId: string, action: RoleAction): boolean {
     const member = this.#actor(tx, userId);
     return member !== undefined && can(member, action);
   }
@@ -606,6 +610,42 @@ export class ChapterStore extends DurableObject<Env> {
         return actor && submitTask(tx, actor, id, asked, now);
       }),
     );
+  }
+
+  /**
+   * Approves a task in review (`tasks.ts`, story 3.5), for its reviewer or a lead who did not do
+   * the work, in one transaction: it is done, its holder is credited its XP and told, and a fast
+   * review earns the reviewer theirs. Nothing for anybody else.
+   */
+  approveTask(userId: string, id: string, now: Date): TaskAnswer {
+    return this.#boardChanged(
+      this.#db.transaction((tx) => {
+        const actor = this.#actor(tx, userId);
+        return actor && approveTask(tx, actor, id, now);
+      }),
+    );
+  }
+
+  /**
+   * Sends a task in review back to its holder with a comment (`tasks.ts`, story 3.5), for its
+   * reviewer or a lead who did not do the work, in one transaction: it is in progress again, the
+   * comment is kept with it and the holder is told. Nothing for anybody else.
+   */
+  sendBackTask(userId: string, id: string, comment: string, now: Date): TaskAnswer {
+    return this.#boardChanged(
+      this.#db.transaction((tx) => {
+        const actor = this.#actor(tx, userId);
+        return actor && sendBackTask(tx, actor, id, comment, now);
+      }),
+    );
+  }
+
+  /** The chapter's finished work and the member's own XP (`xp.ts`), and nothing for anybody else. */
+  feedFor(userId: string): Feed | undefined {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      return actor && feedFor(tx, actor);
+    });
   }
 
   /** What a member has been told (`notifications.ts`): their own, newest first, and nothing for anybody else. */

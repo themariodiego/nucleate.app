@@ -1,5 +1,6 @@
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { api, useAnswer } from './api';
+import { FeedCard } from './feed/feed-card';
 import { NotificationsCard } from './notifications/notifications-card';
 import { TitleTakesKeyboard, useMe } from './shell/chapter';
 import { PlaceScreen } from './shell/places';
@@ -175,8 +176,9 @@ export function NothingHere({
 }
 
 /**
- * A chapter's home: who is signed in and in which chapter, what will be here, and under it what
- * the member has been told (story 3.3). The real home screen is Epic 4's.
+ * A chapter's home: who is signed in and in which chapter, what will be here, under it what the
+ * member has been told (story 3.3), and under that the chapter's finished work with the member's
+ * own XP (story 3.5). The real home screen is Epic 4's.
  */
 export function HomeScreen() {
   const { member, chapter } = useMe();
@@ -191,6 +193,7 @@ export function HomeScreen() {
         </p>
       </PlaceScreen>
       <NotificationsCard />
+      <FeedCard />
     </>
   );
 }

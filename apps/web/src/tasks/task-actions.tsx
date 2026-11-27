@@ -2,9 +2,11 @@ import {
   can,
   isHeld,
   isOnBoard,
+  sendBackSchema,
   taskLimits,
   type Assign,
   type GiveBack,
+  type SendBack,
   type Submit,
   type Task,
   type TaskMove,
@@ -18,9 +20,10 @@ import { ChooseMember } from '../teams/team-parts';
 import { text } from '../text';
 import { Button } from '../ui/button';
 import { ControlGroup } from '../ui/control-group';
-import { Field } from '../ui/field';
+import { Field, TextArea } from '../ui/field';
 import { oncePerGesture } from '../ui/keyboard';
 import { KeyboardPlace } from '../ui/keyboard-place';
+import { useLeaveGuard } from '../ui/leave-guard';
 import { waitingBlock, waitingLine } from '../ui/skeleton';
 import { useToast } from '../ui/toast';
 import { SubmitForm } from './submit-form';
@@ -49,7 +52,12 @@ function useMoveTask(task: Task, onChanged: () => void) {
   const [moving, setMoving] = useState<TaskMove>();
   const [refused, setRefused] = useState<string>();
   const showToast = useToast();
-  const move = (way: TaskMove, said: string, asked?: GiveBack | Assign | Submit, holder = '') => {
+  const move = (
+    way: TaskMove,
+    said: string,
+    asked?: GiveBack | Assign | Submit | SendBack,
+    holder = '',
+  ) => {
     if (moving) return;
     setMoving(way);
     setRefused(undefined);
@@ -208,24 +216,102 @@ function LeadsControls({ moving, move }: Pick<Move, 'moving' | 'move'>) {
 }
 
 /**
- * What a member does with a task on the board (stories 3.3 and 3.4), under what it says. Open:
+ * What the reviewer does with work that was handed in (story 3.5): two groups. "Review", with
+ * what approving means (that the task is done and what its holder earns) over Approve, the
+ * primary button; and "Ask for changes", with the comment for whoever did the work and Ask for
+ * changes, which asks for the comment first ("Say what to change.", the keyboard on the field)
+ * and sends nothing without one. A comment typed and not sent is not lost without a word
+ * (`useLeaveGuard`).
+ */
+function ReviewControls({
+  holder,
+  xp,
+  moving,
+  move,
+}: { holder: string; xp: number } & Pick<Move, 'moving' | 'move'>) {
+  const [comment, setComment] = useState('');
+  const [tries, setTries] = useState(0);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const wrong = tries > 0 && !sendBackSchema.safeParse({ comment }).success;
+  const guard = useLeaveGuard(() => comment !== '');
+  const askForChanges = () => {
+    const read = sendBackSchema.safeParse({ comment });
+    if (!read.success) {
+      setTries(tries + 1);
+      field.current?.focus();
+      return;
+    }
+    move('send-back', words.sentBack, read.data);
+  };
+  return (
+    <>
+      <ControlGroup title={words.review}>
+        <p className="text-body-sm leading-reading text-ink-soft">
+          {words.approveMeans(holder, xp)}
+        </p>
+        <Button
+          loading={moving === 'approve'}
+          {...oncePerGesture(() => {
+            move('approve', words.approved);
+          })}
+        >
+          {words.approve}
+        </Button>
+      </ControlGroup>
+      <ControlGroup title={words.askForChanges}>
+        <div className="grid w-full grid-cols-1">
+          <TextArea
+            ref={field}
+            label={words.changes}
+            hint={words.changesHint}
+            error={wrong ? words.noChanges : undefined}
+            errorNumber={tries}
+            maxLength={taskLimits.text}
+            steady
+            aria-required
+            value={comment}
+            onChange={(event) => {
+              setComment(event.target.value);
+            }}
+          />
+        </div>
+        <Button
+          variant="secondary"
+          loading={moving === 'send-back'}
+          {...oncePerGesture(askForChanges)}
+        >
+          {words.askForChanges}
+        </Button>
+      </ControlGroup>
+      {guard}
+    </>
+  );
+}
+
+/**
+ * What a member does with a task on the board (stories 3.3 to 3.5), under what it says. Open:
  * Claim task, for everybody, and for a lead or coordinator whom to assign it to. Held by the
  * member: two groups, handing their work in (`SubmitForm`) and, under it, why they give it back
  * and Give back. Held by somebody else: nothing for a member, since the page says who; for a lead
  * or coordinator, why they take it from them, and Give back or Assign to (answer A36). Sent for
  * review by the member: one sentence, that it can be changed only once it is sent back, which
- * takes the keyboard when the form leaves; what a reviewer does with it is story 3.5. A move that
- * was refused is said here, under the controls, and the page shows the task as it is now; so a
- * claim that came a moment too late reads that it has gone, and then who holds it. Whichever
- * control stands here after a move takes the keyboard, else its sentence, and when nothing does,
- * the line that says who holds it (`KeyboardPlace`).
+ * takes the keyboard when the form leaves. In review, for whoever may review it (the one
+ * permissions function: its reviewer, or a lead, and never whoever did the work): Approve, and
+ * the comment to ask for changes with (`ReviewControls`, story 3.5). A move that was refused is
+ * said here, under the controls, and the page shows the task as it is now; so a claim that came a
+ * moment too late reads that it has gone, and then who holds it. Whichever control stands here
+ * after a move takes the keyboard, else its sentence, and when nothing does, the line that says
+ * who holds or finished it (`KeyboardPlace`).
  */
 export function TaskActions({
   task,
+  xp,
   onChanged,
   elseTo,
 }: {
   task: Task;
+  /** What the task earns once it is done: its size's XP, from the chapter's settings. */
+  xp: number;
   onChanged: () => void;
   /** The line that says who holds the task: where the keyboard goes when the controls leave. */
   elseTo: RefObject<HTMLElement | null>;
@@ -239,10 +325,16 @@ export function TaskActions({
   const inReview = task.state === 'in review';
   const mayAssign = can(member, 'assign-tasks');
   const heldByAnother = inProgress && !held;
-  // A task somebody else holds, or one in review, leaves a member nothing to do, and nothing is
-  // drawn, unless a refused move still has to be read: a claim that came a moment too late. The
-  // place stays, so that the keyboard is taken somewhere when the controls leave.
-  const drawn = open || (isHeld(task.state) && held) || (heldByAnother && mayAssign) || refused;
+  const mayReview =
+    inReview &&
+    task.holder !== null &&
+    can(member, 'review-tasks', { holder: task.holder.id, reviewer: task.reviewer?.id ?? null });
+  // A task somebody else holds, or one in review that is not theirs to review, leaves a member
+  // nothing to do, and nothing is drawn, unless a refused move still has to be read: a claim that
+  // came a moment too late. The place stays, so that the keyboard is taken somewhere when the
+  // controls leave.
+  const drawn =
+    open || (isHeld(task.state) && held) || (heldByAnother && mayAssign) || mayReview || refused;
   return (
     <KeyboardPlace elseTo={elseTo}>
       {drawn && (
@@ -293,6 +385,9 @@ export function TaskActions({
             <p tabIndex={-1} className="border-t border-line pt-24 text-body-sm leading-reading">
               {words.locked}
             </p>
+          )}
+          {mayReview && task.holder && (
+            <ReviewControls holder={task.holder.name} xp={xp} moving={moving} move={move} />
           )}
           {refused && (
             <p role="alert" className="text-body-sm leading-reading text-red-ink">
