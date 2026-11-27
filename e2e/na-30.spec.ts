@@ -144,10 +144,13 @@ test('AC2: I can hold at most three tasks; a fourth claim tells me why not', asy
     await expectNoAccessibilityViolations(page, { underTheme: true });
     await page.emulateMedia({ forcedColors: null });
   });
-  await test.step('Board: still three in progress, and the fourth open', async () => {
+  await test.step('Board: still three in progress', async () => {
     await openBoard(page, gamma.slug);
     await expect(closeUp(heading(page, 'In progress'))).toHaveText('In progress 3');
-    await expect(rowOf(page, 'Open', posters)).toBeVisible();
+  });
+  await test.step('And the fourth still stands under Open', async () => {
+    await expect(closeUp(heading(page, 'Open'))).toHaveText('Open 1');
+    await expect(await seen(rowOf(page, 'Open', posters))).toBeVisible();
   });
 });
 
@@ -182,11 +185,13 @@ test('AC3: I give a task back with a short reason, and it returns to Open', asyn
     await expect(claim(page)).toBeVisible();
     await expectNoAccessibilityViolations(page);
   });
-  await test.step('On Board it stands under Open again', async () => {
+  await test.step('On Board, Open counts three again and In progress none', async () => {
     await openBoard(page, gamma.slug);
+    await expect(closeUp(heading(page, 'Open'))).toHaveText('Open 3');
+    await expect(closeUp(heading(page, 'In progress'))).toHaveText('In progress 0');
+  });
+  await test.step('And the task stands under Open', async () => {
     await expect(await seen(rowOf(page, 'Open', partners))).toBeVisible();
-    await expect(heading(page, 'In progress')).toHaveText('In progress 0');
-    await expect(heading(page, 'Open')).toHaveText('Open 3');
   });
 });
 
@@ -314,13 +319,20 @@ test('AC5: if two people claim at the same moment, one gets it and the other is 
       await expectNoAccessibilityViolations(page);
     },
   );
+  if (!noraWon) {
+    await test.step('And her page says who holds it now', async () => {
+      await expect(await seen(standing(page))).toContainText(`Held by ${names.carl}.`);
+    });
+  }
   await test.step('Exactly one of them holds it: In progress counts one', async () => {
     await openBoard(page, gamma.slug);
     await expect(closeUp(heading(page, 'In progress'))).toHaveText('In progress 1');
-    await expect(rowOf(page, 'In progress', meetup)).toContainText(
+    await expect(heading(page, 'Open')).toHaveText('Open 2');
+  });
+  await test.step(`The card under In progress says who: ${noraWon ? 'Nora' : 'Carl'}`, async () => {
+    await expect(await seen(rowOf(page, 'In progress', meetup))).toContainText(
       noraWon ? names.nora : names.carl,
     );
-    await expect(heading(page, 'Open')).toHaveText('Open 2');
   });
   await carl.dispose();
 });
