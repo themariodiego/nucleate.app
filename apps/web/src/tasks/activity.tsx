@@ -240,9 +240,10 @@ function OwnComment({
   const save = async () => {
     if (draft && (await writer.write(draft, words.saved, comment.id))) setDraft(undefined);
   };
+  // A quiet button's own padding is pulled back, so that its word stands under the words above.
   const controls = (
     <KeyboardPlace>
-      <div className="flex flex-wrap gap-8">
+      <div className="-ml-24 flex flex-wrap gap-8">
         {draft ? (
           <>
             <Button
