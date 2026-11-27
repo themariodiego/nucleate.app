@@ -4005,12 +4005,12 @@
       "story": "3.3",
       "title": "Claim a task",
       "parent": "NA-3",
-      "status": "In Progress",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-3-stories.md#story-33-claim-a-task",
       "criteria": 5,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-27T09:32",
-      "updates": 28,
+      "updated": "2026-11-27T09:43",
+      "updates": 30,
       "comments": [
         {
           "at": "2026-11-26T21:51",
@@ -4279,6 +4279,18 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "Orchestrator: this is the story's third return (one from review, two from QA), past the two cycles the method allows. Both QA returns were about the films, not the product: the test of AC5 asserts the 409 and holds. The fix is in e2e/na-30.spec.ts alone, so on the product owner's precedent for film-only short passes (story 2.5 at Epic 2's gate; 2.3, 2.4 and 2.6 chosen by him), one short pass is taken rather than parking the story, since stories 3.4 to 3.8 build on claiming. The epic report will say so."
+        },
+        {
+          "at": "2026-11-27T09:43",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Hand-over after QA's second return, story 3.3 (NA-30). Started from `d7ef807`; code head `329ab5c` on `story/na-30`, pushed. The local app is stopped. No product code was touched: one commit, `e2e/na-30.spec.ts` alone (AC5, line 256), so the whole suite was not run again.\n\n**AC5 now:** both claims come from pages. Carl's page is in a browser context of its own with his session (`browser.newContext`, his cookies added); Nora's is the test's page, which is the one filmed. Each page's press is held at the browser's edge (`page.route`) until both have left, then Carl's is let go and Nora's right after it, so the chapter's store meets them in that order every time, as a network delivers two presses of one moment; that the store takes the first of two that reach it in one instant stays held by the Worker test (`apps/worker/src/api/tasks.test.ts`, \"of two who claim one task at the same moment\"). The two answers are read from the two pages' responses: Carl's 200, Nora's 409 `{ refused: 'gone' }`. Then, each a step of its own: \"Nora, a moment too late, is told it has gone\" (the close-up holds \"It has gone. Somebody claimed it a moment ago.\"), \"And her page says who holds it now\" (\"Held by Carl Example.\", with the keyboard on it), \"Carl’s page says the task is his\" (asserted on his own page, which the film cannot show, and then shown on the filmed page signed in as Carl: \"You hold this task.\"), \"Exactly one of them holds it: In progress counts one\", \"The card under In progress says who: Carl\".\n\nThe filming support films the pages of the test's own context only (`e2e/support/evidence.ts`), and two people cannot share one context's cookies, so the loser is shown on the filmed page by making the filmed page the loser every time (the release order above), and the winner's words by the filmed page becoming Carl's for one step. The race is no longer left to chance in the film.\n\nChecks on `329ab5c`: `pnpm typecheck` pass, `pnpm lint` pass, `pnpm e2e e2e/na-30.spec.ts` 9 of 9 (AC5 three times running before that). Recorded once on `329ab5c` after `pnpm seed`: 9 of 9 in 5.0 minutes, `results.json` holds no `no close-up` note. Frames of AC5 cut every two seconds at 390 wide read: \"Claim task\" on Nora's page; \"It has gone. Somebody claimed it a moment ago.\" in red; \"CE Held by Carl Example.\"; \"CE You hold this task.\" on Carl's view; \"In progress 1\"; the card \"Plan the first chapter meetup · Example Large · CE Carl Example\"."
+        },
+        {
+          "at": "2026-11-27T09:43",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-30/"
