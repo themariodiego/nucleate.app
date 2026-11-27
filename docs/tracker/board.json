@@ -4009,8 +4009,8 @@
       "source": "docs/stories/nucleate-app-epic-3-stories.md#story-33-claim-a-task",
       "criteria": 5,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-27T07:28",
-      "updates": 5,
+      "updated": "2026-11-27T07:29",
+      "updates": 7,
       "comments": [
         {
           "at": "2026-11-26T21:51",
@@ -4041,6 +4041,18 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In Progress. Review, first pass: returned. Code approved with no must-fix; design two must-fix. The to-do list is docs/reviews/na-30-review.md: four must-fix (the keyboard on nothing after Assign and a lost race, a shared rule in KeyboardPlace; the holder's long name wraps on the task's page; answer A36, a lead or coordinator takes a held task back or reassigns it with a reason kept in task_events and the former holder told; the holder's photo through the one projection so a paused holder's photo id is never named) and nine should-fix under 'Should-fix (taken in the fix round)'. Answer A35: who may assign stays the chapter's roles (Q70 closed). The orchestrator's five checks on 2ee6033: typecheck pass, lint pass, pnpm test 936 of 936, pnpm e2e 232 of 232 (8.9 min), pnpm check pass (isolation 127 of 127, shell 154.1 KB of 180). Carried items in the review file (3.4: a task in review and the count of three; 3.5: told's queries; gate: the stale-cookie 401 in session.ts, and smaller ones)."
+        },
+        {
+          "at": "2026-11-27T07:29",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Progress."
+        },
+        {
+          "at": "2026-11-27T07:29",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Fix round after the first review, started from 6992de6."
         }
       ]
     },
