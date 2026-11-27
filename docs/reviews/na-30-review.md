@@ -35,3 +35,17 @@ Criteria: all five proven by their tests (`e2e/na-30.spec.ts:63, 112, 149, 186, 
 ### Size
 
 About 970 lines of product code against the aim of 400. Separable: the notifications card with its route and schema (about 150 lines) and the two carried items from 3.2 (about 120 with tests). Not split now; noted for the epic report.
+
+## Second pass (27 November 2026)
+
+Range `6992de6..45d5d56` on `story/na-30`, the fix round. The same code reviewer read the diff from git; the same design reviewer looked again at 320, 390 and 1280 with axe clean; the orchestrator ran the five checks alone on `c60cf53`: typecheck pass, lint pass, 939 tests, the browser suite 234 of 235 in 13.4 minutes with the one failure in story 2.6's setup (a 409 on starting a fresh chapter, a short-name collision seen before, not this story; it passed alone), `pnpm check` pass with isolation 127 of 127 and the shell at 154.4 KB of 180.
+
+**Verdict: approved, In Review → In QA.** No must-fix from either reviewer.
+
+What held: the keyboard's shared rule (`KeyboardPlace.elseTo`: the holder's line, else the main content) fires only when the control that held the keyboard has left, and is reusable for Submit and Approve; the holder's name wraps on the page and is cut on a card alone; answer A36 is in through `can()` and the one moves table (a reassign is two moves in one transaction, the hold limit checked before anything is freed), the reason in `task_events`, the former holder told `taken-back` or `reassigned` and nobody else, a member refused with 403 before the task is read; migration `0009` adds one nullable column; the holder is read through the one projection so a paused holder's photo is named to nobody. The nine should-fix items are in, with axe under forced colours now minus the colour-contrast rule alone in three specs. Earlier tests adjusted or strengthened, none weakened. The red-before of the Worker tests cannot be read from git, since they ship with their store code; the builder's claim stands as such.
+
+### Carried
+
+- Story 3.4: whether a task in review counts toward the three held and keeps its holder; the keyboard rule for Submit.
+- Story 3.5: `told` and `notifications.ts:53` ask one query per row; the hint "for whoever takes it next" under "Why you take it back"; a shared test holding "three" in `text.ts` to `mostHeld`; `text.ts:675` retypes the notification kind union by hand.
+- Gate: the stale-cookie 401 in `session.ts`; the rest of the first pass's gate list; story 2.6's chapter-start 409 and the demo-inbox cold-app failures the builder saw once after a restart, as the suite's known flaky starts.
