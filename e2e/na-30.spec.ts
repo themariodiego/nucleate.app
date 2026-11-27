@@ -185,10 +185,10 @@ test('AC3: I give a task back with a short reason, and it returns to Open', asyn
     await expect(claim(page)).toBeVisible();
     await expectNoAccessibilityViolations(page);
   });
-  await test.step('On Board, Open counts three again and In progress none', async () => {
+  await test.step('On Board, Open counts three again', async () => {
     await openBoard(page, gamma.slug);
     await expect(closeUp(heading(page, 'Open'))).toHaveText('Open 3');
-    await expect(closeUp(heading(page, 'In progress'))).toHaveText('In progress 0');
+    await expect(heading(page, 'In progress')).toHaveText('In progress 0');
   });
   await test.step('And the task stands under Open', async () => {
     await expect(await seen(rowOf(page, 'Open', partners))).toBeVisible();
