@@ -34,6 +34,7 @@ import { and, desc, eq, ne, notInArray } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/durable-sqlite';
 import { migrate } from 'drizzle-orm/durable-sqlite/migrator';
 import migrations from '../../migrations/chapter/migrations';
+import { clock } from '../clock';
 import { askerHeader } from './doors';
 import {
   activityFor,
@@ -44,6 +45,7 @@ import {
 } from './comments';
 import { changed, isActive, seen, seenColumns } from './members';
 import { notificationsFor } from './notifications';
+import { daysPass, nudgePass, snoozeTask, stillOnIt, type Nudged } from './nudges';
 import {
   auditLog,
   comments,
@@ -303,7 +305,7 @@ export class ChapterStore extends DurableObject<Env> {
     if (!['local', 'preview'].includes(this.env.ENVIRONMENT ?? '')) {
       throw new Error('Demo data is for the local app and the preview only.');
     }
-    return this.#db.transaction((tx) => {
+    const loaded = this.#db.transaction((tx) => {
       const ofTheDemo = (member: { userId: string }) =>
         people.some(({ userId }) => userId === member.userId);
       const itsMark =
@@ -318,6 +320,9 @@ export class ChapterStore extends DurableObject<Env> {
       if (demoTask) writeDemoTask(tx, demoTask, now);
       return true;
     });
+    // Nobody holds anything now: whatever the store was to wake for went with the rest.
+    if (loaded) this.#woken({ wake: undefined, moved: false });
+    return loaded;
   }
 
   /**
@@ -532,11 +537,48 @@ export class ChapterStore extends DurableObject<Env> {
    */
   startTask(userId: string, asked: NewTask, now: Date): TaskAnswer {
     return this.#boardChanged(
-      this.#db.transaction((tx) => {
-        const actor = this.#actor(tx, userId);
-        return actor && startTask(tx, actor, asked, now);
-      }),
+      this.#write(userId, now, (tx, actor) => startTask(tx, actor, asked, now)),
     );
+  }
+
+  /**
+   * A write to the chapter's tasks or their discussion, for a member here, in one transaction with
+   * the nudges due by then (`nudges.ts`, story 3.7): a task claimed on its due day is nudged at
+   * once, and whatever changed moves the store's one alarm to the next moment anything is due.
+   * Nothing is written, and the alarm is left as it is, for anybody who is not an active member here.
+   */
+  #write<Answer>(
+    userId: string,
+    now: Date,
+    change: (tx: Transaction, actor: typeof members.$inferSelect) => Answer,
+  ): Answer | undefined {
+    const [answer, nudged] = this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return [undefined, undefined] as const;
+      return [change(tx, actor), nudgePass(tx, now)] as const;
+    });
+    if (nudged) this.#woken(nudged);
+    return answer;
+  }
+
+  /**
+   * What a pass of the nudges leaves the store with: its one alarm set to the next moment anything
+   * is due, or none, and the open tabs told where a task was returned to Open. Cloudflare's alarm
+   * API gives a store one alarm, which `setAlarm` replaces, so every pass sets it anew.
+   */
+  #woken({ wake, moved }: Nudged): void {
+    if (moved) this.broadcast(liveEvents.tasks);
+    if (wake) void this.ctx.storage.setAlarm(wake.getTime());
+    else void this.ctx.storage.deleteAlarm();
+  }
+
+  /**
+   * The store's alarm (story 3.7): the runtime calls it at the moment the last pass asked for, and
+   * it runs one pass of the nudges at the clock's now, inside this chapter's store and no other.
+   * At-least-once: a pass that failed is run again, and writes nothing twice.
+   */
+  override alarm(): void {
+    this.#woken(this.#db.transaction((tx) => nudgePass(tx, clock.now())));
   }
 
   /**
@@ -557,12 +599,11 @@ export class ChapterStore extends DurableObject<Env> {
    * (`tasks.ts`): of two who decide on one suggestion at the same moment, the second finds it moved.
    */
   changeTask(userId: string, id: string, asked: TaskChange, now: Date): TaskAnswer {
-    const [answer, before] = this.#db.transaction((tx) => {
-      const actor = this.#actor(tx, userId);
+    const changed = this.#write(userId, now, (tx, actor) => {
       const was = tx.select({ state: tasks.state }).from(tasks).where(eq(tasks.id, id)).get();
-      return [actor && changeTask(tx, actor, id, asked, now), was?.state] as const;
+      return [changeTask(tx, actor, id, asked, now), was?.state] as const;
     });
-    return this.#boardChanged(answer, before);
+    return this.#boardChanged(changed?.[0], changed?.[1]);
   }
 
   /**
@@ -571,10 +612,7 @@ export class ChapterStore extends DurableObject<Env> {
    */
   claimTask(userId: string, id: string, now: Date): TaskAnswer {
     return this.#boardChanged(
-      this.#db.transaction((tx) => {
-        const actor = this.#actor(tx, userId);
-        return actor && claimTask(tx, actor, id, now);
-      }),
+      this.#write(userId, now, (tx, actor) => claimTask(tx, actor, id, now)),
     );
   }
 
@@ -591,20 +629,51 @@ export class ChapterStore extends DurableObject<Env> {
     now: Date,
   ): TaskAnswer {
     return this.#boardChanged(
-      this.#db.transaction((tx) => {
-        const actor = this.#actor(tx, userId);
-        return actor && assignTask(tx, actor, id, member, reason, now);
-      }),
+      this.#write(userId, now, (tx, actor) => assignTask(tx, actor, id, member, reason, now)),
     );
+  }
+
+  /**
+   * The holder's answer to the question whether they are still on a task (`nudges.ts`, story 3.7):
+   * one event, in one transaction, for the holder alone. Nothing for anybody else.
+   */
+  stillOnIt(userId: string, id: string, now: Date): TaskAnswer {
+    return this.#boardChanged(
+      this.#write(userId, now, (tx, actor) => stillOnIt(tx, actor, id, now)),
+    );
+  }
+
+  /**
+   * The holder's other answer (`nudges.ts`, story 3.7): the nudges about the task are put off for a
+   * day, once for each hold, in one transaction, for the holder alone. Nothing for anybody else.
+   */
+  snoozeNudge(userId: string, id: string, now: Date): TaskAnswer {
+    return this.#boardChanged(
+      this.#write(userId, now, (tx, actor) => snoozeTask(tx, actor, id, now)),
+    );
+  }
+
+  /**
+   * Lets days pass in the chapter, for the local app's browser tests (`nudges.ts`, story 3.7), as
+   * one of its members, and for nobody else. In the local app alone: anywhere else it refuses, as
+   * the demo data does, whatever route led here. Whether the days passed.
+   */
+  daysPass(userId: string, days: number, now: Date): boolean | undefined {
+    if (this.env.ENVIRONMENT !== 'local') {
+      throw new Error('Days pass by hand in the local app only.');
+    }
+    const passed = this.#write(userId, now, (tx) => {
+      daysPass(tx, days);
+      return true;
+    });
+    if (passed) this.broadcast(liveEvents.tasks);
+    return passed;
   }
 
   /** Gives a task back with a reason, for the member who holds it or one who may assign tasks (`tasks.ts`), in one transaction. Nothing for anybody else. */
   giveBackTask(userId: string, id: string, reason: string, now: Date): TaskAnswer {
     return this.#boardChanged(
-      this.#db.transaction((tx) => {
-        const actor = this.#actor(tx, userId);
-        return actor && giveBackTask(tx, actor, id, reason, now);
-      }),
+      this.#write(userId, now, (tx, actor) => giveBackTask(tx, actor, id, reason, now)),
     );
   }
 
@@ -614,10 +683,7 @@ export class ChapterStore extends DurableObject<Env> {
    */
   submitTask(userId: string, id: string, asked: Submit, now: Date): TaskAnswer {
     return this.#boardChanged(
-      this.#db.transaction((tx) => {
-        const actor = this.#actor(tx, userId);
-        return actor && submitTask(tx, actor, id, asked, now);
-      }),
+      this.#write(userId, now, (tx, actor) => submitTask(tx, actor, id, asked, now)),
     );
   }
 
@@ -628,10 +694,7 @@ export class ChapterStore extends DurableObject<Env> {
    */
   approveTask(userId: string, id: string, now: Date): TaskAnswer {
     return this.#boardChanged(
-      this.#db.transaction((tx) => {
-        const actor = this.#actor(tx, userId);
-        return actor && approveTask(tx, actor, id, now);
-      }),
+      this.#write(userId, now, (tx, actor) => approveTask(tx, actor, id, now)),
     );
   }
 
@@ -642,10 +705,7 @@ export class ChapterStore extends DurableObject<Env> {
    */
   sendBackTask(userId: string, id: string, comment: string, now: Date): TaskAnswer {
     return this.#boardChanged(
-      this.#db.transaction((tx) => {
-        const actor = this.#actor(tx, userId);
-        return actor && sendBackTask(tx, actor, id, comment, now);
-      }),
+      this.#write(userId, now, (tx, actor) => sendBackTask(tx, actor, id, comment, now)),
     );
   }
 
@@ -668,10 +728,7 @@ export class ChapterStore extends DurableObject<Env> {
    */
   addComment(userId: string, taskId: string, body: string, now: Date): CommentAnswer {
     return this.#commented(
-      this.#db.transaction((tx) => {
-        const actor = this.#actor(tx, userId);
-        return actor && addComment(tx, actor, taskId, body, now);
-      }),
+      this.#write(userId, now, (tx, actor) => addComment(tx, actor, taskId, body, now)),
     );
   }
 
@@ -684,10 +741,9 @@ export class ChapterStore extends DurableObject<Env> {
     now: Date,
   ): CommentAnswer {
     return this.#commented(
-      this.#db.transaction((tx) => {
-        const actor = this.#actor(tx, userId);
-        return actor && changeComment(tx, actor, taskId, commentId, body, now);
-      }),
+      this.#write(userId, now, (tx, actor) =>
+        changeComment(tx, actor, taskId, commentId, body, now),
+      ),
     );
   }
 
@@ -702,10 +758,7 @@ export class ChapterStore extends DurableObject<Env> {
     now: Date,
   ): true | { refused: 'noTask' } | undefined {
     return this.#commented(
-      this.#db.transaction((tx) => {
-        const actor = this.#actor(tx, userId);
-        return actor && deleteComment(tx, actor, taskId, commentId, now);
-      }),
+      this.#write(userId, now, (tx, actor) => deleteComment(tx, actor, taskId, commentId, now)),
     );
   }
 

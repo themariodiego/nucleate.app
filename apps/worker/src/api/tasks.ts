@@ -58,6 +58,8 @@ const idIn = (c: Context<InChapter>, named = 'id') => {
  * writes a comment at `comments`; the author alone changes one at `comments/:comment`, and the
  * author or a lead deletes it there (answer A40).
  * A comment's mentions must be members here, else 409; a task off the board is 404 to all of these.
+ * The nudges (story 3.7) have two answers for the holder alone, `still-on-it` and `snooze`, each
+ * 403 for anybody else and 409 where no question stands or a snooze was had already.
  */
 export const tasks = new Hono<InChapter>()
   .get('/', async (c) => {
@@ -115,6 +117,18 @@ export const tasks = new Hono<InChapter>()
     const store = chapterStore(c.env, c.var.chapter);
     const answer = await store.sendBackTask(c.var.userId, id, asked.comment, clock.now());
     return answered(c, answer, 200);
+  })
+  .post('/:id/still-on-it', async (c) => {
+    const id = idIn(c);
+    if (!id) return c.body(null, 400);
+    const store = chapterStore(c.env, c.var.chapter);
+    return answered(c, await store.stillOnIt(c.var.userId, id, clock.now()), 200);
+  })
+  .post('/:id/snooze', async (c) => {
+    const id = idIn(c);
+    if (!id) return c.body(null, 400);
+    const store = chapterStore(c.env, c.var.chapter);
+    return answered(c, await store.snoozeNudge(c.var.userId, id, clock.now()), 200);
   })
   .get('/:id/activity', async (c) => {
     const id = idIn(c);

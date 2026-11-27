@@ -192,7 +192,9 @@ export type SendBack = z.infer<typeof sendBackSchema>;
 /**
  * What happens to a task on the board, as its events are kept (stories 3.3 to 3.5): who claimed it,
  * who assigned it and to whom, who gave it back and why, who handed it in, who approved it or sent
- * it back and with what comment. A task's activity (story 3.6) tells them in order.
+ * it back and with what comment; and (story 3.7) that its holder said they were still on it when
+ * asked, or did not answer, so that the chapter's store returned it to Open. A task's activity
+ * (story 3.6) tells them in order.
  */
 export const taskEventKinds = [
   'claimed',
@@ -201,10 +203,16 @@ export const taskEventKinds = [
   'submitted',
   'approved',
   'sent-back',
+  'still-on-it',
+  'returned',
 ] as const;
 export type TaskEventKind = (typeof taskEventKinds)[number];
 
-/** The ways a task on the board moves (stories 3.3 to 3.5), each a route of its own under the task. */
+/**
+ * The ways a task on the board moves (stories 3.3 to 3.5), each a route of its own under the task,
+ * and (story 3.7) the holder's two answers to the question whether they are still on it, which move
+ * nothing on the board but are asked of the task the same way.
+ */
 export const taskMoves = [
   'claim',
   'give-back',
@@ -212,6 +220,8 @@ export const taskMoves = [
   'submit',
   'approve',
   'send-back',
+  'still-on-it',
+  'snooze',
 ] as const;
 export type TaskMove = (typeof taskMoves)[number];
 
@@ -264,7 +274,9 @@ export function reviewerOf(
  * stays with a done task). Once it is done, `holder` is who did the work and `approved` who
  * approved it, when, and the XP the work earned (story 3.5); while it is in
  * progress after being sent back, `sentBack` is the reviewer's comment, by name, until the holder
- * hands it in again.
+ * hands it in again. While it is in progress (story 3.7), `asked` is when its holder was asked
+ * whether they are still on it, while the question stands unanswered, and `snoozedUntil` until when
+ * the holder snoozed the nudges about it; both null otherwise.
  */
 export const taskSchema = z.object({
   id: z.string(),
@@ -287,6 +299,8 @@ export const taskSchema = z.object({
   approved: z
     .object({ by: shownMemberSchema, xp: z.number().int(), at: z.iso.datetime() })
     .nullable(),
+  asked: z.iso.datetime().nullable(),
+  snoozedUntil: z.iso.datetime().nullable(),
 });
 export type Task = z.infer<typeof taskSchema>;
 
@@ -338,11 +352,21 @@ export const passesFilter = (task: Task, filter: BoardFilter, reader: string): b
  * none of this chapter's; the task is no longer where the change takes it from (`moved`: published
  * or decided on a moment ago, by somebody else); it has gone to somebody who claimed it or was
  * given it a moment before (`gone`, story 3.3); whoever is to hold it holds `mostHeld` already
- * (`holdLimit`); the member it is to go to is nobody here (`noMember`); or it is to be taken from
- * its holder with no reason said (`noReason`, answer A36).
+ * (`holdLimit`); the member it is to go to is nobody here (`noMember`); it is to be taken from
+ * its holder with no reason said (`noReason`, answer A36); or (story 3.7) its holder snoozes a
+ * nudge a second time (`snoozed`).
  */
 export const taskRefusedSchema = z.object({
-  refused: z.enum(['noTeam', 'noPlaybook', 'moved', 'gone', 'holdLimit', 'noMember', 'noReason']),
+  refused: z.enum([
+    'noTeam',
+    'noPlaybook',
+    'moved',
+    'gone',
+    'holdLimit',
+    'noMember',
+    'noReason',
+    'snoozed',
+  ]),
 });
 export type TaskRefused = z.infer<typeof taskRefusedSchema>;
 
@@ -350,8 +374,10 @@ export type TaskRefused = z.infer<typeof taskRefusedSchema>;
  * What a member is told of, in the plain list of story 3.3: a task was assigned to them, a
  * suggestion of theirs was published, (answer A36) a task they held was taken back by a lead or
  * coordinator, or given to somebody else, (story 3.4) work waits for their review, (story 3.5)
- * their work was approved, or sent back with changes asked, and (story 3.6) somebody mentioned
- * them in a comment on a task.
+ * their work was approved, or sent back with changes asked, (story 3.6) somebody mentioned
+ * them in a comment on a task, and (story 3.7) the nudges: a task they hold is due in two days, or
+ * today; a task they hold has gone quiet, and are they still on it; and, to a task's coordinator, that
+ * its holder did not answer and the task is open again.
  */
 export const notificationKinds = [
   'assigned',
@@ -362,12 +388,17 @@ export const notificationKinds = [
   'approved',
   'sent-back',
   'mentioned',
+  'due-soon',
+  'due-today',
+  'quiet',
+  'returned',
 ] as const;
 export type NotificationKind = (typeof notificationKinds)[number];
 
 /**
  * One thing a member is told (story 3.3, answer A4): what happened, which task, by whom, and when;
- * for a task given to somebody else, to whom (`to`, by name; null for every other kind). The
+ * for a task given to somebody else, to whom (`to`, by name; null for every other kind). A nudge
+ * (story 3.7) is nobody's doing: its `by` is the member it is for, and the sentence leaves it out. The
  * chapter's store keeps each for its member alone, and tells it to nobody else.
  */
 export const notificationSchema = z.object({

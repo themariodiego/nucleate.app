@@ -172,17 +172,20 @@ export {
   type Tasks,
 } from './tasks';
 export {
+  addDays,
   dateIn,
   dayOf,
   dayOfDate,
   deviceTimeZone,
   isTimeZone,
+  momentOf,
   timeOfDay,
   timeZoneLabel,
   timeZoneNamed,
   timeZoneOrDevice,
   timeZones,
 } from './dates';
+export { answerBy, askAt, dueSoonDay, nudgeRules, snoozedUntil } from './nudges';
 export {
   awardSchema,
   fastReviewHours,
@@ -295,6 +298,9 @@ export const signInLinkSchema = z.object({ token: z.string().regex(/^[0-9a-f]{64
 
 /** What the local app's time helper is told: whose sign-in links grow older, and by how many minutes. */
 export const minutesPassSchema = signInRequestSchema.extend({ minutes: z.number().positive() });
+
+/** What the local app's other time helper is told (story 3.7): how many days pass in a chapter; nought wakes its store once more. */
+export const daysPassSchema = z.object({ days: z.number().int().min(0).max(366) });
 
 /** The emails waiting in the local outbox for one address, newest first, as the demo outbox route answers. */
 export const outboxSchema = z.array(z.object({ to: z.string(), link: z.string() }));

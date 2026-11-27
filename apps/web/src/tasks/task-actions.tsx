@@ -1,9 +1,13 @@
 import {
+  answerBy,
   can,
+  dayOf,
   isHeld,
   isOnBoard,
   sendBackSchema,
   taskLimits,
+  timeOfDay,
+  timeZoneOrDevice,
   type Assign,
   type GiveBack,
   type SendBack,
@@ -37,6 +41,7 @@ function saidOf(refused: TaskRefused['refused'], move: TaskMove, holder: string)
   }
   if (refused === 'gone') return words.refused.gone;
   if (refused === 'noMember') return words.refused.noMember;
+  if (refused === 'snoozed') return words.refused.snoozed;
   return words.changed;
 }
 
@@ -160,6 +165,69 @@ function AssignTo({
 }
 
 type Move = ReturnType<typeof useMoveTask>;
+
+/** A moment as the page writes one, on the reader's own clock: "Thu 4 Dec, 09:00". */
+function whenOn(moment: Date, zone: string) {
+  return text.when(dayOf(moment, zone), timeOfDay(moment, zone));
+}
+
+/**
+ * The question under a task its holder has gone quiet on (story 3.7), first of the holder's
+ * groups since it is what to answer first: that nothing has happened for a week, the moment it goes
+ * back to Open without an answer, on the reader's own clock, and the two answers, "Yes, still on
+ * it" and "Snooze for a day", a secondary and a quiet button. A snooze is had once for each hold: a
+ * sentence stands in the button's place after it.
+ */
+function NudgeControls({
+  asked,
+  snoozedOnce,
+  moving,
+  move,
+}: { asked: string; snoozedOnce: boolean } & Pick<Move, 'moving' | 'move'>) {
+  const { member } = useMe();
+  const by = whenOn(answerBy(new Date(asked)), timeZoneOrDevice(member.timeZone));
+  return (
+    <ControlGroup title={words.nudge.title}>
+      <p className="text-body-sm leading-reading text-ink-soft">{words.nudge.says(by)}</p>
+      <div className="flex flex-wrap items-center gap-8">
+        <Button
+          variant="secondary"
+          loading={moving === 'still-on-it'}
+          {...oncePerGesture(() => {
+            move('still-on-it', words.nudge.kept);
+          })}
+        >
+          {words.nudge.yes}
+        </Button>
+        {snoozedOnce ? (
+          <p className="text-body-sm text-ink-soft">{words.nudge.snoozedOnce}</p>
+        ) : (
+          <Button
+            variant="quiet"
+            loading={moving === 'snooze'}
+            {...oncePerGesture(() => {
+              move('snooze', words.nudge.snoozed);
+            })}
+          >
+            {words.nudge.snooze}
+          </Button>
+        )}
+      </div>
+    </ControlGroup>
+  );
+}
+
+/** Until when the holder's snooze lasts, while it does, on the reader's own clock; nothing once it is over. */
+function SnoozedLine({ until }: { until: string }) {
+  const { member } = useMe();
+  const ends = new Date(until);
+  if (ends.getTime() <= Date.now()) return null;
+  return (
+    <p className="border-t border-line pt-24 text-body-sm leading-reading text-ink-soft">
+      {words.nudge.snoozedUntil(whenOn(ends, timeZoneOrDevice(member.timeZone)))}
+    </p>
+  );
+}
 
 /** What the holder does with their task: why they give it back, and Give back. */
 function HoldersControls({ moving, move }: Pick<Move, 'moving' | 'move'>) {
@@ -301,7 +369,9 @@ function ReviewControls({
  * said here, under the controls, and the page shows the task as it is now; so a claim that came a
  * moment too late reads that it has gone, and then who holds it. Whichever control stands here
  * after a move takes the keyboard, else its sentence, and when nothing does, the line that says
- * who holds or finished it (`KeyboardPlace`).
+ * who holds or finished it (`KeyboardPlace`). A holder who was asked whether they are still on
+ * the task (story 3.7) answers first of all, in a group of its own above the hand-in (`NudgeControls`),
+ * and while a snooze lasts one sentence says until when.
  */
 export function TaskActions({
   task,
@@ -360,6 +430,17 @@ export function TaskActions({
                 </div>
               )}
             </ControlGroup>
+          )}
+          {inProgress && held && task.asked && (
+            <NudgeControls
+              asked={task.asked}
+              snoozedOnce={task.snoozedUntil !== null}
+              moving={moving}
+              move={move}
+            />
+          )}
+          {inProgress && held && !task.asked && task.snoozedUntil && (
+            <SnoozedLine until={task.snoozedUntil} />
           )}
           {inProgress && held && (
             <>

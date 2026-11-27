@@ -106,12 +106,16 @@ it('takes a comment of a few lines for sending work back (story 3.5), kept as wr
   for (const comment of ['', '   ', 7, 'a'.repeat(taskLimits.text + 1)]) {
     expect(sendBackSchema.safeParse({ comment }).success, JSON.stringify(comment)).toBe(false);
   }
-  // Each move on the board is a route of its own under the task.
-  expect(taskMoves).toEqual(['claim', 'give-back', 'assign', 'submit', 'approve', 'send-back']);
+  // Each move on the board is a route of its own under the task, and so are the holder's two
+  // answers to a nudge (story 3.7), which move nothing.
+  expect(taskMoves).toEqual([
+    ...['claim', 'give-back', 'assign', 'submit', 'approve', 'send-back'],
+    ...['still-on-it', 'snooze'],
+  ]);
 });
 
 it('names each way a move on the board is refused, and reads a notification by its schema', () => {
-  for (const refused of ['gone', 'holdLimit', 'noMember', 'noReason', 'moved']) {
+  for (const refused of ['gone', 'holdLimit', 'noMember', 'noReason', 'moved', 'snoozed']) {
     expect(taskRefusedSchema.safeParse({ refused }).success, refused).toBe(true);
   }
   expect(taskRefusedSchema.safeParse({ refused: 'claimed' }).success).toBe(false);
@@ -130,6 +134,10 @@ it('names each way a move on the board is refused, and reads a notification by i
   expect(notificationSchema.safeParse({ ...told, kind: 'submitted' }).success).toBe(true);
   expect(notificationSchema.safeParse({ ...told, kind: 'approved' }).success).toBe(true);
   expect(notificationSchema.safeParse({ ...told, kind: 'sent-back' }).success).toBe(true);
+  // The nudges of story 3.7, each a kind of its own, and nothing else.
+  for (const kind of ['due-soon', 'due-today', 'quiet', 'returned']) {
+    expect(notificationSchema.safeParse({ ...told, kind }).success, kind).toBe(true);
+  }
   expect(notificationSchema.safeParse({ ...told, kind: 'nudged' }).success).toBe(false);
   expect(notificationSchema.safeParse({ ...told, at: 'yesterday' }).success).toBe(false);
 });
@@ -210,6 +218,8 @@ it('shows a task under a filter by its team, its size and whether it is the read
     submission: null,
     sentBack: null,
     approved: null,
+    asked: null,
+    snoozedUntil: null,
   };
   const task: Task = {
     ...clear,

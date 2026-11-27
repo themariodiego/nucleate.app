@@ -23,6 +23,32 @@ export function tell(
   tx.insert(notifications).values(row).run();
 }
 
+/**
+ * Nudges a member about a task they hold (story 3.7): that it is due in two days or today, or the
+ * question whether they are still on it. Nobody's doing, so the row names its member as `byId`,
+ * and the sentence leaves it out. Once a day for its task and kind, held by the table's unique
+ * index: written a second time the same day, it writes nothing. Whether it was written.
+ */
+export function nudge(
+  tx: Transaction,
+  memberId: string,
+  kind: 'due-soon' | 'due-today' | 'quiet',
+  taskId: string,
+  day: string,
+  now: Date,
+): boolean {
+  const row = {
+    id: crypto.randomUUID(),
+    memberId,
+    kind,
+    taskId,
+    byId: memberId,
+    day,
+    createdAt: now,
+  };
+  return tx.insert(notifications).values(row).onConflictDoNothing().returning().all().length > 0;
+}
+
 /** How many of a member's notifications are told: the newest hundred. */
 const most = 100;
 

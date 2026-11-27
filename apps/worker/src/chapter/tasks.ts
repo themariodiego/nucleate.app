@@ -22,12 +22,13 @@ import { and, desc, eq, inArray, max, ne, sql } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
 import { isActive, shownMember } from './members';
 import { tell } from './notifications';
+import { questionOf } from './quiet';
 import { members, playbooks, submissions, taskEvents, tasks, teamMembers, teams } from './schema';
 import { settingsForTasks } from './settings';
 import { approvedXpOf, credit } from './xp';
 
 type Member = typeof members.$inferSelect;
-type Row = typeof tasks.$inferSelect;
+export type Row = typeof tasks.$inferSelect;
 
 /** What writing a task answers: the task as it is now, why it was not written, or nothing for a member who may not. */
 export type TaskAnswer = Task | TaskRefused | { refused: 'noTask' } | undefined;
@@ -88,12 +89,12 @@ const canReview = and(isActive, ne(members.name, ''));
  * reviews it only while they still may publish (a publisher demoted to member reviews nothing by
  * it); and the leads who can, the longest-standing first.
  */
-interface Reviewers {
+export interface Reviewers {
   coordinatorOf: Map<string, string>;
   publishers: Set<string>;
   leads: string[];
 }
-function reviewers(tx: Transaction): Reviewers {
+export function reviewers(tx: Transaction): Reviewers {
   const coordinators = tx
     .select({ teamId: teams.id, id: members.id })
     .from(teams)
@@ -127,7 +128,7 @@ function reviewers(tx: Transaction): Reviewers {
  * shared one, and its candidates are the task's team's coordinator, its publisher and the leads,
  * each as `reviewers` found them.
  */
-const reviewerIdFor = (row: Row, holderId: string, who: Reviewers): string | null =>
+export const reviewerIdFor = (row: Row, holderId: string, who: Reviewers): string | null =>
   reviewerOf(
     {
       coordinator: row.teamId ? (who.coordinatorOf.get(row.teamId) ?? null) : null,
@@ -170,10 +171,12 @@ function submissionOf(tx: Transaction, taskId: string) {
  * that was the member who reads it; while it is held, who holds it, by name and photo, and who
  * will review it; while it is in review, and once it is done, what was handed in; while it is in
  * progress after being sent back, the reviewer's comment; once it is done, who did it and who approved it, for how
- * much XP (story 3.5); and, while it is open, who last gave it back and why. Who could review is
- * read once for every task told together (`reviewers`).
+ * much XP (story 3.5); while it is open, who last gave it back and why; and while it is in
+ * progress (story 3.7), whether its holder has been asked if they are still on it, and until when
+ * they snoozed the nudges about it. Who could review is read once for every task told together
+ * (`reviewers`).
  */
-function told(tx: Transaction, row: Row, reader: Member, who = reviewers(tx)): Task {
+export function told(tx: Transaction, row: Row, reader: Member, who = reviewers(tx)): Task {
   const { id, title, why, done, teamId, size, due, playbookId, state, example } = row;
   const suggestedBy = row.suggestedBy ? nameOf(tx, row.suggestedBy) : null;
   const held = isHeld(state) && row.holderId ? row.holderId : null;
@@ -191,6 +194,8 @@ function told(tx: Transaction, row: Row, reader: Member, who = reviewers(tx)): T
     submission: state === 'in review' || state === 'done' ? submissionOf(tx, id) : null,
     sentBack: state === 'in progress' ? sentBack(tx, id) : null,
     approved: state === 'done' ? approved(tx, id) : null,
+    asked: state === 'in progress' ? (questionOf(tx, row)?.toISOString() ?? null) : null,
+    snoozedUntil: state === 'in progress' ? (row.snoozedUntil?.toISOString() ?? null) : null,
   };
 }
 
@@ -333,7 +338,7 @@ export const onBoard = (tx: Transaction, id: string) => {
 };
 
 /** One thing that happened to a task, written in the transaction that did it. */
-const happened = (
+export const happened = (
   tx: Transaction,
   taskId: string,
   memberId: string,
@@ -353,17 +358,18 @@ const heldBy = (tx: Transaction, memberId: string) =>
     .where(and(eq(tasks.holderId, memberId), inArray(tasks.state, heldStates)))
     .all().length;
 
-/** What a task's row becomes in a member's hands, and out of them. */
+/** What a task's row becomes in a member's hands, and out of them: a snooze goes with the hold it was for. */
 const heldFrom = (holderId: string, now: Date) => ({
   state: 'in progress' as const,
   holderId,
   heldAt: now,
   updatedAt: now,
 });
-const freed = (now: Date) => ({
+export const freed = (now: Date) => ({
   state: 'open' as const,
   holderId: null,
   heldAt: null,
+  snoozedUntil: null,
   updatedAt: now,
 });
 
