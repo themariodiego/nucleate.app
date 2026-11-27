@@ -4005,12 +4005,12 @@
       "story": "3.3",
       "title": "Claim a task",
       "parent": "NA-3",
-      "status": "In Progress",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-3-stories.md#story-33-claim-a-task",
       "criteria": 5,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-27T09:07",
-      "updates": 17,
+      "updated": "2026-11-27T09:22",
+      "updates": 19,
       "comments": [
         {
           "at": "2026-11-26T21:51",
@@ -4163,6 +4163,18 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Progress. QA: returned. One criterion failed on video; nothing was changed by QA.\n\n- **AC3 (give back with a reason; it returns to Open): fail, cannot be read on a phone.** Step \"On Board it stands under Open again\" (`e2e/na-30.spec.ts`, AC3 at line 154): the close-up rests on the card \"List three partners to contact\", the third card of its column, and leaves out the column's heading, so \"Open 3\" is readable only for one frame of the zoom (under half a second); on the whole screen it is about 5 pixels high at 390 wide. What was seen in its place: the card's title and \"Example Medium\" alone. The run noted no `no close-up` for it. To be seen, the step should name the Open column's heading with the card (as AC1's and AC4's Board steps name \"In progress 1\" with the row), or be two steps. The rest of AC3 is readable: \"Say why, in a few words.\", \"No time this week.\", \"Given back by Nora Example: “No time this week.”\".\n- **Worth taking in the same round (AC5 passed):** the Board close-up's bottom edge cuts the holder's line (\"CE Carl Example\") off, and \"Held by Carl Example.\" on the loser's page is only on the whole screen, so which claim won is said by the caption alone; the review asked the film to make it clear. AC2's last close-up cuts the Open column at the left edge (\"…he talk\").\n- Failed criterion's video: `evidence/NA-30/ac3.webm` (MP4 in the test's folder under `test-results/`); frames in `evidence/NA-30/frames/ac3/`."
+        },
+        {
+          "at": "2026-11-27T09:22",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Hand-over after QA's return, story 3.3 (NA-30). Started from `86bfaad`; code head `44b7676` on `story/na-30`, pushed. The local app is stopped. No product code was touched: the two commits (`59dfcae`, `44b7676`) change `e2e/na-30.spec.ts` alone, the framing of three Board steps, so the whole suite was not run again.\n\n- AC3 (line 154): \"On Board it stands under Open again\" became two steps: \"On Board, Open counts three again\", which names the Open heading alone (the close-up reads \"Open 3\"; \"In progress 0\" is checked but not named, since the two headings stand too far apart for one close-up, which the first recording said), and \"And the task stands under Open\", which names the card.\n- AC5 (line 256): when Nora loses, a step of its own, \"And her page says who holds it now\", names the standing line (\"Held by Carl Example.\"); on Board, \"Exactly one of them holds it: In progress counts one\" names the heading alone, and \"The card under In progress says who: Carl\" names the card with its holder's line.\n- AC2 (line 116): \"Board: still three in progress\" names the In progress heading alone, and \"And the fourth still stands under Open\" names the Open heading (\"Open 1\") and then the card, whole.\n\nChecks on `44b7676`: `pnpm typecheck` pass, `pnpm lint` pass, `pnpm e2e e2e/na-30.spec.ts` 9 of 9. Recorded once on `44b7676` after `pnpm seed`: 9 of 9 in 5.0 minutes, `results.json` holds no `no close-up` note (the first recording on `59dfcae` noted AC3's step naming two headings, which `44b7676` took apart). Frames of AC2, AC3 and AC5 cut every two seconds at 390 wide: \"Open 3\" over \"Write a welcome post for new members\" and then the card \"List three partners to contact · Example Medium\" whole; Carl won again: \"It has gone. Somebody claimed it a moment ago.\" then \"CE Held by Carl Example.\" on Nora's page, \"In progress 1\", then the card \"Plan the first chapter meetup · Example Large · CE Carl Example\" whole; \"In progress 3\" and then \"Open 1\" over \"Print posters for the talk · Medium\", whole, with the Open column at the left edge in the picture."
+        },
+        {
+          "at": "2026-11-27T09:22",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-30/"
