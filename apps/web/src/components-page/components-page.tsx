@@ -345,14 +345,7 @@ export default function ComponentsPage() {
                   <ul className="grid grid-cols-1 gap-8 text-body leading-reading">
                     {words.taskControls.links.map((link) => (
                       <li key={link} className="wrap-anywhere">
-                        <a
-                          href={link}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className={inSentence}
-                        >
-                          {breakable(link)}
-                        </a>
+                        <span className={inSentence}>{breakable(link)}</span>
                       </li>
                     ))}
                   </ul>

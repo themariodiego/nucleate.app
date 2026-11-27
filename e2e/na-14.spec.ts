@@ -967,7 +967,7 @@ test('A white control changes its fill on a press, and a field with the keyboard
   // fill has to.
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(componentsPage);
-  for (const name of ['Give task back', 'Skip for now', 'Ask for changes', 'Events']) {
+  for (const name of ['Give task back', 'Skip for now', 'Save for later', 'Events']) {
     const control = page.getByRole('button', { name });
     const fill = () => control.evaluate((button) => getComputedStyle(button).backgroundColor);
     await control.focus();

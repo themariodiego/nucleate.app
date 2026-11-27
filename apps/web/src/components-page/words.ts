@@ -41,7 +41,7 @@ export const words = {
     skip: 'Skip for now',
     dense: 'In a dense row',
     claim: 'Claim task',
-    askForChanges: 'Ask for changes',
+    askForChanges: 'Save for later',
     off: 'Switched off',
     publish: 'Publish task',
     approve: 'Approve task',
@@ -115,7 +115,7 @@ export const words = {
       'The sentence that stands in the controls’ place once the work is sent; it takes the keyboard when the form leaves',
     lockedSays: 'You can change what you sent only if it is sent back.',
     proof:
-      'Proof: a submission’s links, each its own address (a link on the task’s page), breaking at its own marks',
+      'Proof: a submission’s links, each its own address, breaking at its own marks. Drawn as text here, in the look of a link in a sentence, since this page measures every link as a control; on the task’s page each is a link',
     proofTitle: 'Proof',
     links: ['https://example.com/welcome-post', 'https://example.com/photos/welcome-evening-2026'],
     review:
