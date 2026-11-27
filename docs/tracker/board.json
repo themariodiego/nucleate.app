@@ -4917,13 +4917,26 @@
       "story": "3.8",
       "title": "Start from a template",
       "parent": "NA-3",
-      "status": "New",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-3-stories.md#story-38-start-from-a-template",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-11-27T23:41",
+      "updates": 2,
+      "comments": [
+        {
+          "at": "2026-11-27T23:41",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-11-27T23:41",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from 57bbbbe."
+        }
+      ]
     },
     {
       "key": "NA-4",
