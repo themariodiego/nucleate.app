@@ -4405,12 +4405,12 @@
       "story": "3.4",
       "title": "Submit my work",
       "parent": "NA-3",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-3-stories.md#story-34-submit-my-work",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-27T13:11",
-      "updates": 8,
+      "updated": "2026-11-27T13:18",
+      "updates": 13,
       "comments": [
         {
           "at": "2026-11-27T10:06",
@@ -4459,8 +4459,69 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In QA. Review, second pass: approved. Range 538c149..678fdc6 read by the same code reviewer (no must-fix: each item has its test; duplicates refused after the trim with https the only scheme; ControlGroup a labelled group, no landmark; the order test adjusted not weakened; nothing under the store, routes, permissions or migrations changed) and looked at again by the same design reviewer (keyboard on the Board's main after Cancel and Leave; Stay last and under the finger; one refusal sentence per cause; the sent page says it once; links break at their marks; the Task controls block on the components page; axe clean). The orchestrator's five checks on 737dd9e: typecheck pass, lint pass, pnpm test 951 of 951, pnpm e2e 240 of 240 (13.3 min), pnpm check pass (isolation 129 of 129, shell 156.7 KB of 180). DECISIONS S32 corrected to the sheet's order as built. Carried in docs/reviews/na-31-review.md, second pass (3.5: the first pass's list, the sheets' one rule; gate: the draft's width jump, Settings' leave guard, the hand-in fields' width). To QA: three criteria at e2e/na-31.spec.ts (AC1 line 91, AC2 193, AC3 264 as the hand-over names them); the Send steps now close up on their proof."
+        },
+        {
+          "at": "2026-11-27T13:17",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Hand in a held task with a note and at least one https link: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Hand in a held task with a note and at least one https link",
+              "path": "evidence/NA-31/ac1.webm",
+              "bytes": 3448061
+            }
+          ]
+        },
+        {
+          "at": "2026-11-27T13:17",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — In review, and the submission locked unless sent back: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "In review, and the submission locked unless sent back",
+              "path": "evidence/NA-31/ac2.webm",
+              "bytes": 1879200
+            }
+          ]
+        },
+        {
+          "at": "2026-11-27T13:17",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Who will review it: page, card and the reviewer's Home: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Who will review it: page, card and the reviewer's Home",
+              "path": "evidence/NA-31/ac3.webm",
+              "bytes": 1818689
+            }
+          ]
+        },
+        {
+          "at": "2026-11-27T13:18",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence, story 3.4 (NA-31). Recorded once with `pnpm e2e:evidence e2e/na-31.spec.ts` on `d4f9671` (code head `678fdc6`; nothing under the app or `e2e/` changed after it), after `pnpm seed`: 5 of 5 passed in 3.8 minutes, and `results.json` holds no `no close-up` note. The tests now start at lines 103 (AC1), 217 (AC2) and 288 (AC3), not 91/193/264 as the first hand-over says: the short pass moved them, and they are the same tests by name. Frames were cut every two seconds and four a second over each film's last two seconds, plus a fine cut of AC3 from 48 to 58 seconds. Each was read at full size and at 390 wide, in `evidence/NA-31/frames/`.\n\n- **AC1, pass.** Hand in a held task with a note and at least one https link. In a phone-sized window, \"Hand in your work\" over \"What you did\" and \"Links to your work\"; sent empty, \"Say what you did.\" under the note field with the cursor in it; with a note alone, \"Add at least one https link as proof.\"; `http://example.com/welcome-post` is refused with \"Every link must be a web address that starts with https://.\"; two https links one per line, then the toast \"Sent for review.\" (4 s or more); the page reads \"You sent this for review.\" over \"Greta Example will review it.\"; \"What was done\" holds the note and \"Proof\" the two underlined addresses; on Board the card stands under \"In review 1\" with \"Nora Example\" and \"Greta Example will review\". Each close-up holds 2 s or more and reads at 390 wide.\n- **AC2, pass.** In review, and the submission locked unless sent back. Nora's sent task shows \"You sent this for review.\"; the close-up shows \"Proof\" with its two links and under them \"You can change what you sent only if it is sent back.\" (4 s or more), with no field and no Send for review on the whole screen; Board counts \"In review 1\" with her name on the card; a fourth claim reads \"You hold three tasks already. Give one back to claim this one.\"; Greta, a lead, reads \"What was done\" and \"Proof\" with no form. The 409 step has nothing to see on screen (it is checked by the test).\n- **AC3, pass.** Who will review it: on the page, on the card and on the reviewer's Home. \"Carl Example will review it.\" on Nora's Events task; \"Greta Example will review it.\" on a task of no team and on Carl's own Events task; \"Another lead will review it.\" on Gamma's one lead's own task; after sending, \"You sent this for review.\" over \"Carl Example will review it.\"; the In review card names \"Nora Example\" and \"Carl Example will review\"; Carl's Home shows \"Notifications\" over \"Nora Example sent “Set up the meetup venue” for review.\" for about 2.75 s at four frames a second; at 1280 and 320 wide the page reads the same.\n\nSeen on the way, not a verdict:\n- In AC1 the close-up of \"Say what you did.\" starts below the field's label \"What you did\". The label and \"Hand in your work\" are read in close-up in the step just before, on the same field.\n- In AC2 the submission on \"Plan the first chapter meetup\" carries the welcome-post note and links (the test's fixture). Demo data, but a viewer may find it odd.\n- `board.mjs evidence` writes the MP4 it is given as `evidence/NA-31/ac<n>.webm`. Those files are MP4s under a `.webm` name. The gallery takes its MP4s from `test-results/` and is not affected.\n- Only demo names are on screen (Nora, Greta, Carl Example).\n\nGallery: https://nucleate-app-evidence.pages.dev/na-31/\n\nRecord again: `pnpm seed`, then `pnpm e2e:evidence e2e/na-31.spec.ts`, with the local app running (`pnpm dev`)."
+        },
+        {
+          "at": "2026-11-27T13:18",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-31/"
     },
     {
       "key": "NA-32",
