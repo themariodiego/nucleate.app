@@ -683,9 +683,9 @@ test('What done looks like stays set apart where a contrast theme takes its tint
   // The theme takes the tint and draws the edge in a colour of its own: still a box of its own.
   expect(await edge()).toEqual({ drawn: true, asTheFill: false });
   expect(await done.boundingBox()).toEqual(before);
-  // Axe cannot work out the contrast of a theme's own colours, so it looks at the page as drawn.
+  // Under the theme, with every rule but the contrast of its own colours.
+  await expectNoAccessibilityViolations(page, { underTheme: true });
   await page.emulateMedia({ forcedColors: null });
-  await expectNoAccessibilityViolations(page);
 });
 
 test('The components page shows the field of several lines, at rest, with an error and for one long line, and the line height of long text', async ({

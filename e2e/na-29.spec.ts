@@ -437,8 +437,9 @@ test('A filter that leaves a column empty says so, and the chosen column and Min
   expect(await marks(filter.mine(page))).toBe('underline');
   await filter.mine(page).click();
   expect(await marks(filter.mine(page))).toBe('none');
+  // Under the theme, with every rule but the contrast of its own colours.
+  await expectNoAccessibilityViolations(page, { underTheme: true });
   await page.emulateMedia({ forcedColors: null });
-  await expectNoAccessibilityViolations(page);
 });
 
 test('The board waits in its own shape, so that nothing moves when the tasks arrive, and says when they could not be loaded', async ({

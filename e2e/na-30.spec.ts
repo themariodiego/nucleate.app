@@ -133,7 +133,7 @@ test('AC2: I can hold at most three tasks; a fourth claim tells me why not', asy
   });
   await test.step('The page says why not, and the task stays open', async () => {
     await expect(closeUp(refusal(page))).toHaveText(
-      'You hold 3 tasks already. Give one back to claim this one.',
+      'You hold three tasks already. Give one back to claim this one.',
     );
     await expect(claim(page)).toBeVisible();
     await expectNoAccessibilityViolations(page);
@@ -141,6 +141,7 @@ test('AC2: I can hold at most three tasks; a fourth claim tells me why not', asy
     await page.emulateMedia({ forcedColors: 'active' });
     await expect(refusal(page)).toBeVisible();
     expect(await misfits(page)).toEqual([]);
+    await expectNoAccessibilityViolations(page, { underTheme: true });
     await page.emulateMedia({ forcedColors: null });
   });
   await test.step('Board: still three in progress, and the fourth open', async () => {
@@ -206,8 +207,10 @@ test('AC4: a lead or coordinator can assign a task to someone, who is told', asy
     await expect(page.getByText(`Assigned to ${names.nora}.`)).toBeVisible();
   });
   await test.step('The task is held by Nora', async () => {
-    await expect(closeUp(standing(page))).toContainText(`Held by ${names.nora}`);
-    await expect(assignTo(page)).toHaveCount(0);
+    await expect(closeUp(standing(page))).toContainText(`Held by ${names.nora}.`);
+    // The control she pressed is gone with the open task: the keyboard is on what stands there
+    // now, which for a lead is the first control for a task somebody holds (answer A36).
+    await expect(page.locator(':focus')).toHaveText('Give back');
     await expectNoAccessibilityViolations(page);
   });
   const posters = await gamma.task({ title: 'Print posters', ...clear, state: 'open' });
@@ -301,8 +304,10 @@ test('AC5: if two people claim at the same moment, one gets it and the other is 
         await expect(closeUp(refusal(page))).toHaveText(
           'It has gone. Somebody claimed it a moment ago.',
         );
-        await expect(standing(page)).toContainText(`Held by ${names.carl}`);
+        await expect(standing(page)).toContainText(`Held by ${names.carl}.`);
         await expect(claim(page)).toHaveCount(0);
+        // The button she pressed is gone: the keyboard is on the line that says who holds it.
+        await expect(page.locator(':focus')).toContainText(`Held by ${names.carl}.`);
       }
       await expectNoAccessibilityViolations(page);
     },
@@ -335,14 +340,148 @@ test('The task page hears when somebody else claims the task, and a member who h
   await page.setViewportSize(desktop);
   await page.goto(`/${gamma.slug}/home`);
   await expect(page.getByRole('heading', { level: 2, name: 'Notifications' })).toBeVisible();
-  await expect(page.getByText('Nothing for you yet.', { exact: false })).toBeVisible();
+  await expect(page.getByText('Nothing yet. Tasks given to you are listed here.')).toBeVisible();
   await expectNoAccessibilityViolations(page);
 
   await openTask(page, gamma.slug, id, partners);
   await expect(claim(page)).toBeVisible();
   expect((await carl.post(`${gamma.at}/tasks/${id}/claim`)).status()).toBe(200);
   // Within a few seconds, with nothing reloaded: the store told the tab.
-  await expect(standing(page)).toContainText(`Held by ${names.carl}`, { timeout: 5000 });
+  await expect(standing(page)).toContainText(`Held by ${names.carl}.`, { timeout: 5000 });
   await expect(claim(page)).toHaveCount(0);
   await carl.dispose();
+});
+
+test('A lead takes a held task back or gives it to somebody else, with a reason, and the former holder is told (answer A36)', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page, { carl: 'coordinator', nora: 'member' });
+  const id = await idOf(gamma, meetup);
+  await gamma.signInAs('nora');
+  await claimed(gamma, id);
+  await gamma.signInAs('greta');
+  const reason = page.getByLabel('Why you take it back', { exact: true });
+  const toldOn = (home: Page, words: string) =>
+    home
+      .getByRole('list', { name: 'Notifications' })
+      .getByRole('listitem')
+      .filter({ hasText: words });
+
+  await test.step('Greta, a lead, opens a task Nora holds: she can take it back, or give it on', async () => {
+    await page.setViewportSize(desktop);
+    await openTask(page, gamma.slug, id, meetup);
+    await expect(standing(page)).toContainText(`Held by ${names.nora}.`);
+    await expect(closeUp(reason)).toBeVisible();
+    await expect(giveBack(page)).toBeVisible();
+    await expect(assignTo(page)).toBeVisible();
+    await expectNoAccessibilityViolations(page);
+  });
+  await test.step('Assign without a reason: the page asks for one', async () => {
+    await assignTo(page).selectOption({ label: names.carl });
+    await page.getByRole('button', { name: 'Assign', exact: true }).click();
+    await expect(closeUp(page.getByText('Say why, in a few words.'))).toBeVisible();
+    await expect(reason).toBeFocused();
+  });
+  await test.step('With a reason, the task goes to Carl', async () => {
+    await reason.fill('Nora is away this week.');
+    await page.getByRole('button', { name: 'Assign', exact: true }).click();
+    await expect(page.getByText(`Assigned to ${names.carl}.`)).toBeVisible();
+    await expect(closeUp(standing(page))).toContainText(`Held by ${names.carl}.`);
+  });
+  await test.step('Nora is told on Home to whom it went', async () => {
+    await gamma.signInAs('nora');
+    await page.goto(`/${gamma.slug}/home`);
+    await expect(await seen(toldOn(page, `${names.greta} gave`))).toContainText(
+      `${names.greta} gave “${meetup}” to ${names.carl}.`,
+    );
+    await expectNoAccessibilityViolations(page);
+  });
+  await test.step('Greta gives it back on Carl’s behalf, with a reason', async () => {
+    await gamma.signInAs('greta');
+    await openTask(page, gamma.slug, id, meetup);
+    await reason.fill('Carl has three already.');
+    await giveBack(page).click();
+    await expect(page.getByText('Task given back.')).toBeVisible();
+    await expect(closeUp(standing(page))).toContainText(
+      `Given back by ${names.greta}: “Carl has three already.”`,
+    );
+  });
+  await test.step('Carl is told on Home that it was taken back', async () => {
+    await gamma.signInAs('carl');
+    await page.goto(`/${gamma.slug}/home`);
+    await expect(await seen(toldOn(page, `${names.greta} took back`))).toContainText(
+      `${names.greta} took back “${meetup}”. It is open again.`,
+    );
+  });
+  await test.step('A member has none of this on a task somebody else holds', async () => {
+    await claimed(gamma, id);
+    await gamma.signInAs('nora');
+    await openTask(page, gamma.slug, id, meetup);
+    await expect(closeUp(standing(page))).toContainText(`Held by ${names.carl}.`);
+    await expect(reason).toHaveCount(0);
+    await expect(giveBack(page)).toHaveCount(0);
+    await expect(assignTo(page)).toHaveCount(0);
+  });
+});
+
+test('The keyboard is never left on nothing: when the control it is on leaves, it goes to the line that says who holds the task', async ({
+  page,
+  playwright,
+}) => {
+  const gamma = await gammaWith(page, { carl: 'coordinator', nora: 'member' });
+  const id = await idOf(gamma, partners);
+  await gamma.signInAs('carl');
+  const carl = await playwright.request.newContext({
+    baseURL: test.info().project.use.baseURL ?? '',
+    storageState: { cookies: await page.context().cookies(), origins: [] },
+    extraHTTPHeaders: ownPage(),
+  });
+  await gamma.signInAs('nora');
+  await page.setViewportSize(desktop);
+  await openTask(page, gamma.slug, id, partners);
+  await claim(page).focus();
+  await expect(claim(page)).toBeFocused();
+  expect((await carl.post(`${gamma.at}/tasks/${id}/claim`)).status()).toBe(200);
+  await expect(claim(page)).toHaveCount(0, { timeout: 5000 });
+  await expect(page.locator(':focus')).toContainText(`Held by ${names.carl}.`);
+  await carl.dispose();
+});
+
+test('A long holder’s name is read whole on the task’s page and cut on one line of a board card', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page, { nora: 'member' });
+  const id = await idOf(gamma, welcomePost);
+  const longName = 'Nora Example-Christiansen of the Very Long Names';
+  await gamma.signInAs('nora');
+  await gamma.send('PUT', `${gamma.at}/me`, {
+    ...{ line: '', work: '', skills: [], wants: [], timeZone: null, showEmail: false },
+    name: longName,
+  });
+  await claimed(gamma, id);
+  // Greta reads it: to Nora herself the page says "You hold this task."
+  await gamma.signInAs('greta');
+  const line = (where: Locator) => where.getByText(longName, { exact: false });
+  const shape = (words: Locator) =>
+    words.evaluate((drawn) => ({
+      lines: Math.round(
+        drawn.getBoundingClientRect().height / parseFloat(getComputedStyle(drawn).lineHeight),
+      ),
+      cut:
+        drawn.scrollWidth > drawn.clientWidth &&
+        getComputedStyle(drawn).textOverflow === 'ellipsis',
+    }));
+
+  await page.setViewportSize(narrowest);
+  await openTask(page, gamma.slug, id, welcomePost);
+  const onPage = line(standing(page));
+  await expect(onPage).toHaveText(`Held by ${longName}.`);
+  const wrapped = await shape(onPage);
+  expect(wrapped.lines).toBeGreaterThan(1);
+  expect(wrapped.cut).toBe(false);
+  expect(await misfits(page)).toEqual([]);
+
+  await openBoard(page, gamma.slug);
+  const onCard = line(rowOf(page, 'In progress', welcomePost));
+  expect(await shape(onCard)).toEqual({ lines: 1, cut: true });
 });
