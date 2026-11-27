@@ -4010,7 +4010,7 @@
       "criteria": 5,
       "created": "2026-11-19T15:00",
       "updated": "2026-11-27T09:32",
-      "updates": 27,
+      "updates": 28,
       "comments": [
         {
           "at": "2026-11-26T21:51",
@@ -4273,6 +4273,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Progress. QA, second recording: returned. AC1 to AC4 pass. QA changed nothing.\n\n- **AC5 (if two people claim at the same moment, one gets it and the other is told it has gone): fail.** In this recording Nora's browser won. Carl's claim is a request with no page, so the film never shows the app telling him anything. The only words are the caption \"Carl’s claim, a moment later, was refused: it has gone\" over Nora's \"You hold this task.\". The 409 `{ refused: 'gone' }` is asserted in `e2e/na-30.spec.ts` (line 306) but never reaches the screen. The loser is told on film only when Nora loses (\"It has gone. Somebody claimed it a moment ago.\", as in the first recording), so the film depends on which claim wins. For the film to prove the criterion whichever claim wins, the loser's words must be on screen every time, for example with both claims made from pages.\n- Failed criterion's video: `evidence/NA-30/ac5.webm` (MP4 in its test folder under `test-results/`); frames in `evidence/NA-30/frames2/ac5/`."
+        },
+        {
+          "at": "2026-11-27T09:32",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Orchestrator: this is the story's third return (one from review, two from QA), past the two cycles the method allows. Both QA returns were about the films, not the product: the test of AC5 asserts the 409 and holds. The fix is in e2e/na-30.spec.ts alone, so on the product owner's precedent for film-only short passes (story 2.5 at Epic 2's gate; 2.3, 2.4 and 2.6 chosen by him), one short pass is taken rather than parking the story, since stories 3.4 to 3.8 build on claiming. The epic report will say so."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-30/"
