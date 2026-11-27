@@ -35,7 +35,7 @@ What waits for you is the line in bold under its epic. Change the board with `no
 | --- | --- | --- | --- |
 | NA-28 | 3.1 Create a task with a clear finish line | In Acceptance | 5/5 pass · [watch](https://nucleate-app-evidence.pages.dev/na-28/) |
 | NA-29 | 3.2 See the board | In Acceptance | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-29/) |
-| NA-30 | 3.3 Claim a task | In QA | 4/5 pass · [watch](https://nucleate-app-evidence.pages.dev/na-30/) |
+| NA-30 | 3.3 Claim a task | In Progress | 4/5 pass · [watch](https://nucleate-app-evidence.pages.dev/na-30/) |
 | NA-31 | 3.4 Submit my work | New |  |
 | NA-32 | 3.5 Review submitted work | New |  |
 | NA-33 | 3.6 Discuss a task | New |  |
