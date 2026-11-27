@@ -1,7 +1,12 @@
 import type { TaskSize } from '@nucleate/shared';
 
 /** What a clear task says, as the starting content writes one: its title, why it matters, what done looks like, and a size. */
-type ClearTask = { title: string; why: string; done: string; size: TaskSize };
+interface ClearTask {
+  title: string;
+  why: string;
+  done: string;
+  size: TaskSize;
+}
 
 /**
  * What every chapter starts with (story 2.2): a welcome playbook, the onboarding checklist of
