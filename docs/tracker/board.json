@@ -4405,13 +4405,26 @@
       "story": "3.4",
       "title": "Submit my work",
       "parent": "NA-3",
-      "status": "New",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-3-stories.md#story-34-submit-my-work",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-11-27T10:06",
+      "updates": 2,
+      "comments": [
+        {
+          "at": "2026-11-27T10:06",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-11-27T10:06",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from 016c20d."
+        }
+      ]
     },
     {
       "key": "NA-32",
