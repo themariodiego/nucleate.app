@@ -1,5 +1,5 @@
 import { submitSchema, taskLimits, type Submit } from '@nucleate/shared';
-import { useRef, useState, type SubmitEvent } from 'react';
+import { useRef, useState, type SubmitEvent, type Ref } from 'react';
 import { text } from '../text';
 import { Button } from '../ui/button';
 import { TextArea } from '../ui/field';
@@ -19,9 +19,12 @@ const words = text.tasks;
 export function SubmitForm({
   sending,
   onSend,
+  sendButton,
 }: {
   sending: boolean;
   onSend: (asked: Submit) => void;
+  /** The Send for review button, for whoever gives the keyboard to it. */
+  sendButton?: Ref<HTMLButtonElement>;
 }) {
   const [note, setNote] = useState('');
   const [links, setLinks] = useState('');
@@ -88,7 +91,7 @@ export function SubmitForm({
             }}
           />
         </div>
-        <Button type="submit" loading={sending} {...oncePerGesture()}>
+        <Button ref={sendButton} type="submit" loading={sending} {...oncePerGesture()}>
           {words.sendForReview}
         </Button>
       </form>

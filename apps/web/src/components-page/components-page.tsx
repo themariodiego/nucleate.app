@@ -5,6 +5,7 @@ import { ToldRow } from '../notifications/notifications-card';
 import { inSentence } from '../ui/title-link';
 import { ActivityRow } from '../tasks/activity';
 import { MentionChoices } from '../tasks/comment-field';
+import { NudgeQuestion, Refused } from '../tasks/task-actions';
 import { breakable, HolderLine } from '../tasks/task-parts';
 import { Avatar } from '../ui/avatar';
 import { Button } from '../ui/button';
@@ -367,6 +368,15 @@ export default function ComponentsPage() {
                   <p className="border-t border-line pt-24 text-body-sm leading-reading">
                     {words.taskControls.lockedSays}
                   </p>
+                </div>
+              </Row>
+              <Row label={words.taskControls.nudge}>
+                <div className="grid w-full max-w-form grid-cols-1 gap-16">
+                  <NudgeQuestion says={words.taskControls.nudgeSays} level={3}>
+                    <Button variant="secondary">{words.taskControls.yes}</Button>
+                    <Button variant="quiet">{words.taskControls.snooze}</Button>
+                  </NudgeQuestion>
+                  <Refused said={words.taskControls.nudgeRefused} />
                 </div>
               </Row>
               <Row label={words.taskControls.chooser}>

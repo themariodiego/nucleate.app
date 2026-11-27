@@ -29,7 +29,7 @@ export interface InChapter {
  * that does not exist get the same 404, and a handler is only ever handed a chapter that the
  * directory has confirmed for this person: the one id it may open a store with.
  */
-const inChapter = createMiddleware<InChapter>(async (c, next) => {
+export const inChapter = createMiddleware<InChapter>(async (c, next) => {
   const mine = await chaptersOf(c.env, c.var.userId);
   const chapter = mine.find(({ slug }) => slug === c.req.param('chapter'));
   if (!chapter) return c.notFound();

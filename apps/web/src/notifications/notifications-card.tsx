@@ -13,8 +13,9 @@ const words = text.notifications;
 
 /**
  * One thing a member was told, as a row of the list: a sentence with the task's title in it as a
- * link (`title`), on the sentence's own line, and under it when, on the member's own clock. The
- * row is the target, not the link alone, and the row keeps the target's height.
+ * link (`title`), on the sentence's own line, and under it when, on the member's own clock, with
+ * "No longer asked" beside it for a question that no longer stands (story 3.7). The row is the
+ * target, not the link alone, and the row keeps the target's height.
  */
 export function ToldRow({
   told,
@@ -33,6 +34,7 @@ export function ToldRow({
       </p>
       <p className="text-body-sm text-ink-soft">
         <time dateTime={told.at}>{text.when(dayOf(at, zone), timeOfDay(at, zone))}</time>
+        {told.over && ` · ${words.over}`}
       </p>
     </li>
   );

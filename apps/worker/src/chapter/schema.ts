@@ -120,7 +120,9 @@ export const teams = sqliteTable('teams', {
  * was, `publishedBy` who put it on the board, and when, and `decidedBy` who decided against a
  * suggestion, and when: a member's row is never deleted, so each keeps their name. `holderId` is
  * the member who works on it while it is in progress, and `heldAt` since when (story 3.3); both
- * are null while nobody holds it. Nothing deletes a team or a playbook yet; the story that does
+ * are null while nobody holds it. `snoozedUntil` is until when its holder snoozed the nudges about
+ * it (story 3.7), once for each time it is held: null until they do, and null again when it leaves
+ * their hands. Nothing deletes a team or a playbook yet; the story that does
  * decides what becomes of the tasks that name it. A row from before story 3.1 is a draft.
  */
 export const tasks = sqliteTable('tasks', {
@@ -144,12 +146,15 @@ export const tasks = sqliteTable('tasks', {
   decidedAt: integer({ mode: 'timestamp_ms' }),
   holderId: text().references(() => members.id),
   heldAt: integer({ mode: 'timestamp_ms' }),
+  snoozedUntil: integer({ mode: 'timestamp_ms' }),
 });
 
 /**
  * What happened to a task on the board, in order (story 3.3): who claimed it, who assigned it and
  * to whom, who gave it back and why, who handed it in for review (story 3.4), who approved it or
- * sent it back and with what comment (story 3.5). `detail` is what the kind needs: the holder's id
+ * sent it back and with what comment (story 3.5), and (story 3.7) that its holder said they were
+ * still on it, or did not answer and the store returned it to Open, both under the holder's name.
+ * `detail` is what the kind needs: the holder's id
  * for an assignment, the reason for a task given back, the submission's id for one handed in or
  * approved, the comment for one sent back, nothing for a claim. Who did it is a member's row,
  * which is never deleted, so a name stays under what its owner did. The task's page reads the
@@ -234,25 +239,35 @@ export const xpLedger = sqliteTable(
 /**
  * What a member is told (story 3.3, answer A4): a task was assigned to them, a suggestion of
  * theirs was published, (answer A36) a task they held was taken back or given to somebody else
- * (`toId`, null for the other kinds), or (story 3.5) their work was approved or sent back. Each
- * row is one member's, read by them alone, and names the task and who did it. The bell, emails
- * and settings are story 4.4's.
+ * (`toId`, null for the other kinds), (story 3.5) their work was approved or sent back, or (story
+ * 3.7) a nudge: a task they hold is due, or has gone quiet, or, to its coordinator, went back to
+ * Open unanswered. Each row is one member's, read by them alone, and names the task and who did
+ * it; a nudge is nobody's doing and names its member as `byId`. `day` is the chapter's day a nudge
+ * is for, and null for everything a person did: with the unique index it is what makes a nudge
+ * once a day for its task and kind, so that a store that wakes twice writes nothing twice (the
+ * index leaves rows with no day alone, as SQLite holds nulls apart). The bell, emails and
+ * settings are story 4.4's.
  */
-export const notifications = sqliteTable('notifications', {
-  id,
-  memberId: text()
-    .notNull()
-    .references(() => members.id),
-  kind: text({ enum: notificationKinds }).notNull(),
-  taskId: text()
-    .notNull()
-    .references(() => tasks.id, { onDelete: 'cascade' }),
-  byId: text()
-    .notNull()
-    .references(() => members.id),
-  toId: text().references(() => members.id),
-  createdAt,
-});
+export const notifications = sqliteTable(
+  'notifications',
+  {
+    id,
+    memberId: text()
+      .notNull()
+      .references(() => members.id),
+    kind: text({ enum: notificationKinds }).notNull(),
+    taskId: text()
+      .notNull()
+      .references(() => tasks.id, { onDelete: 'cascade' }),
+    byId: text()
+      .notNull()
+      .references(() => members.id),
+    toId: text().references(() => members.id),
+    day: text(),
+    createdAt,
+  },
+  (row) => [uniqueIndex('notifications_once').on(row.kind, row.taskId, row.memberId, row.day)],
+);
 
 // A member on a team, and a member's request to join one, are each a pair and named by it: a
 // member is on a team once, and asks to join it once.

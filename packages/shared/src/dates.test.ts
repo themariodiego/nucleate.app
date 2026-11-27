@@ -1,10 +1,12 @@
 import { expect, it } from 'vitest';
 import {
+  addDays,
   dateIn,
   dayOf,
   dayOfDate,
   deviceTimeZone,
   isTimeZone,
+  momentOf,
   timeOfDay,
   timeZoneNamed,
   timeZoneOrDevice,
@@ -65,4 +67,28 @@ it('tells a kept date as the day it is, the same for every reader, with its year
   const newYear = new Date('2026-12-31T16:00:00Z');
   expect(dayOfDate('2027-01-05', 'Asia/Tokyo', newYear)).toBe('Tue 5 Jan');
   expect(dayOfDate('2027-01-05', 'America/Los_Angeles', newYear)).toBe('Tue 5 Jan 2027');
+});
+
+it('moves a kept date by whole days, across a month’s end and a year’s, with no zone in it', () => {
+  expect(addDays('2026-11-19', 2)).toBe('2026-11-21');
+  expect(addDays('2026-11-30', 2)).toBe('2026-12-02');
+  expect(addDays('2027-01-01', -2)).toBe('2026-12-30');
+  expect(addDays('2026-11-19', 0)).toBe('2026-11-19');
+});
+
+it('finds the moment a date reaches an hour in a zone, in winter and in summer, and on the day the clocks change', () => {
+  expect(momentOf('2026-11-19', 9, 'Europe/Copenhagen').toISOString()).toBe(
+    '2026-11-19T08:00:00.000Z',
+  );
+  expect(momentOf('2026-07-01', 9, 'Europe/Copenhagen').toISOString()).toBe(
+    '2026-07-01T07:00:00.000Z',
+  );
+  // The clocks go back at 03:00 on 25 October 2026: by nine, Copenhagen is an hour from UTC again.
+  expect(momentOf('2026-10-25', 9, 'Europe/Copenhagen').toISOString()).toBe(
+    '2026-10-25T08:00:00.000Z',
+  );
+  expect(momentOf('2026-11-19', 9, 'UTC').toISOString()).toBe('2026-11-19T09:00:00.000Z');
+  expect(momentOf('2026-11-19', 9, 'Pacific/Kiritimati').toISOString()).toBe(
+    '2026-11-18T19:00:00.000Z',
+  );
 });

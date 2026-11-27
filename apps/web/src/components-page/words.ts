@@ -99,7 +99,7 @@ export const words = {
     holder: 'Gudrun Example',
     notification:
       'A notification: a sentence with the task’s title in it (a link on Home), and when',
-    told: { kind: 'reassigned' as const, by: 'Greta Example', to: 'Carl Example' },
+    told: { kind: 'reassigned' as const, by: 'Greta Example', to: 'Carl Example', over: false },
     at: '2026-12-01T09:00:00.000Z',
     zone: 'Europe/Copenhagen',
     comment:
@@ -132,6 +132,13 @@ export const words = {
     askForChanges: 'Ask for changes',
     changes: 'What to change',
     changesHint: 'A few lines for whoever did the work: what is missing or wrong.',
+    nudge:
+      'The question under a task its holder has gone quiet on (story 3.7), set apart on the accent’s tint: what follows without an answer, then Yes, and Snooze, which is had once, one under the other on a phone; and under it a refused answer, said where it was pressed',
+    nudgeSays:
+      'Nothing has happened on this task for a week. Without an answer by Thu 4 Dec, 09:00 it goes back to Open.',
+    nudgeRefused: 'You snoozed this once already. Answer with Yes, still on it.',
+    yes: 'Yes, still on it',
+    snooze: 'Snooze for a day',
     chooser:
       'The people offered for a mention under a comment’s field (story 3.6): a dense button for each who matches what was typed after the @, or one line when nobody does',
     people: [

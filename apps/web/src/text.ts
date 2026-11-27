@@ -314,6 +314,24 @@ export const text = {
       holdLimitOf: (name: string) => `${name} holds three tasks already.`,
       gone: 'It has gone. Somebody claimed it a moment ago.',
       noMember: 'That person is no longer here.',
+      // A snooze is had once for each hold (story 3.7): what to do instead, near the press.
+      snoozed: 'You snoozed this once already. Answer with Yes, still on it.',
+    },
+    // The nudges (story 3.7): the question under a task its holder has gone quiet on, with what
+    // follows without an answer, its two answers, and what a snooze leaves of it.
+    nudge: {
+      title: 'Are you still on it?',
+      says: (by: string) =>
+        `Nothing has happened on this task for a week. Without an answer by ${by} it goes back to Open.`,
+      yes: 'Yes, still on it',
+      snooze: 'Snooze for a day',
+      // In the Snooze button's place once it was pressed for this hold.
+      snoozedOnce: 'You snoozed this once already.',
+      // Under where the task stands, while the snooze lasts.
+      snoozedUntil: (until: string) => `Snoozed. No nudge about this task until ${until}.`,
+      // Toasts: one line, about thirty letters on the narrowest phone.
+      kept: 'Noted. It stays yours.',
+      snoozed: 'Snoozed for a day.',
     },
     // The form a task is written in. Its titles: a new task, a member's suggestion, and a task
     // that is not on the board yet, opened by somebody who may publish it.
@@ -385,6 +403,9 @@ export const text = {
         submitted: 'sent it for review.',
         'sent-back': 'asked for changes.',
         approved: 'approved it.',
+        // The nudges (story 3.7): the holder's answer, and the store's return of a task unanswered.
+        'still-on-it': 'is still on it.',
+        returned: 'did not answer whether they were still on it: it is open again.',
       } satisfies Record<TaskEventKind, string | ((to: string) => string)>,
       // Beside the time of a comment that was changed: the one mark an edit leaves.
       edited: 'Edited',
@@ -441,6 +462,12 @@ export const text = {
       approved: (by: string) => `${by} approved`,
       'sent-back': (by: string) => `${by} asked for changes to`,
       mentioned: (by: string) => `${by} mentioned you in a comment on`,
+      // The nudges (story 3.7) are nobody's doing, so they name nobody: the task alone.
+      'due-soon': () => 'Due in two days:',
+      'due-today': () => 'Due today:',
+      quiet: () => 'Are you still on',
+      returned: (by: string) => `${by} did not answer the nudge about`,
+      unanswered: () => 'You did not answer the nudge about',
     } satisfies Record<NotificationKind, (by: string) => string>,
     after: (kind: NotificationKind, to: string | null) =>
       ({
@@ -452,7 +479,15 @@ export const text = {
         approved: '. It is done.',
         'sent-back': '.',
         mentioned: '.',
+        'due-soon': '.',
+        'due-today': '.',
+        quiet: '?',
+        returned: '. It is open again.',
+        unanswered: '. It is open again.',
       })[kind],
+    // Beside the time of a question that no longer stands: answered, or the task gone from the
+    // holder's hands. It stays listed, and still leads to the task.
+    over: 'No longer asked',
   },
   // The chapter's finished work and the member's XP, on Home (story 3.5, answer A4): the small
   // real feed that stands in for Epic 4's.
