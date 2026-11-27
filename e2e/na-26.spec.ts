@@ -1,4 +1,3 @@
-import { randomBytes } from 'node:crypto';
 import {
   accents,
   chapterSettingsSchema,
@@ -10,6 +9,7 @@ import {
   type SettingsChange,
 } from '@nucleate/shared';
 import { expect, type Cookie, type Locator, type Page } from '@playwright/test';
+import { freshMark } from '../scripts/lib/fresh-mark.mjs';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { phone } from '../scripts/lib/screens.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
@@ -32,7 +32,7 @@ const noProfile = { line: '', work: '', skills: [], wants: [], timeZone: null, s
  * page in as Greta. `signInAs` puts the page in the shoes of any of them.
  */
 async function gammaWith(page: Page, others: Partial<Record<Who, Role>> = {}, name = 'Gamma') {
-  const mark = randomBytes(3).toString('hex');
+  const mark = freshMark();
   const slug = `gamma-${mark}`;
   const at = `/api/c/${slug}`;
   const email = (who: string) => `${who}.${mark}@nucleate.test`;

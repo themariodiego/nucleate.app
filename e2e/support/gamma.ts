@@ -1,6 +1,6 @@
-import { randomBytes } from 'node:crypto';
 import { outboxSchema, taskSchema, tasksSchema, type NewTask, type Role } from '@nucleate/shared';
 import { expect, type Cookie, type Page } from '@playwright/test';
+import { freshMark } from '../../scripts/lib/fresh-mark.mjs';
 import { readSettings } from '../../scripts/lib/local-settings.mjs';
 import { test } from './evidence';
 
@@ -44,7 +44,7 @@ export const written = (task: Partial<NewTask> & Pick<NewTask, 'title' | 'state'
  * of any of them.
  */
 export async function gammaWith(page: Page, others: Partial<Record<Who, Role>> = {}) {
-  const mark = randomBytes(3).toString('hex');
+  const mark = freshMark();
   const slug = `gamma-${mark}`;
   const at = `/api/c/${slug}`;
   const email = (who: string) => `${who}.${mark}@nucleate.test`;

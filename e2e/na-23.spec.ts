@@ -1,7 +1,7 @@
-import { randomBytes } from 'node:crypto';
 import { UnauthorizedError } from '@modelcontextprotocol/client';
 import { meSchema, outboxSchema, peopleSchema, teamsSchema, type Profile } from '@nucleate/shared';
 import { expect, type APIRequestContext, type Page, type Route } from '@playwright/test';
+import { freshMark } from '../scripts/lib/fresh-mark.mjs';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import { atTheClient, connectorClient } from './support/connector-client';
@@ -43,7 +43,7 @@ type Who = keyof typeof people;
  * their own (`browsers`); and a team, Outreach, with Mira and Søren on it.
  */
 async function gamma(page: Page, newBrowser: () => Promise<APIRequestContext>) {
-  const mark = randomBytes(3).toString('hex');
+  const mark = freshMark();
   const email = (first: string) => `${first}.${mark}@nucleate.test`;
   const slug = `gamma-${mark}`;
   const started = await page.request.post('/api/operator/chapters', {
