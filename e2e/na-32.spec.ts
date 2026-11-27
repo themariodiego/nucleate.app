@@ -183,7 +183,7 @@ test('AC2: I can approve, or ask for changes with a comment; I cannot review my 
     await page.setViewportSize(onPhone);
     await openTask(page, gamma.slug, plan, meetup);
     await expect(standing(page)).toContainText(`${names.nora} sent this for review.`);
-    await expect(standing(page)).toContainText('You will review it.');
+    await expect(standing(page)).toContainText(`${names.greta} will review it.`);
     const review = page.getByRole('group', { name: 'Review' });
     await expect(await seen(review)).toContainText(approveMeans);
     await expect(approve(page)).toBeVisible();

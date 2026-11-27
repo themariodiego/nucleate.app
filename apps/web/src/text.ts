@@ -245,8 +245,6 @@ export const text = {
     sentByYou: 'You sent this for review.',
     sentBy: (name: string) => `${name} sent this for review.`,
     willReview: (name: string) => `${name} will review it.`,
-    // To the reviewer themselves.
-    youWillReview: 'You will review it.',
     // On a board card, cut to one line: the name first.
     willReviewOnCard: (name: string) => `${name} will review`,
     // Nobody can be named: the chapter's one lead holds a task they published themselves, and

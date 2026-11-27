@@ -3,7 +3,7 @@ import { Outlet, useLocation } from '@tanstack/react-router';
 import { Bar, MoreSheet, Rail, useWhere } from './navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { api, useAnswer } from '../api';
-import { feedWaiting } from '../feed/feed-card';
+import { feedWaitingShape } from '../feed/feed-card';
 import { CouldNotLoadNotice, NothingHere } from '../home-screen';
 import { notificationsWaiting } from '../notifications/notifications-card';
 import { FirstSignIn, nobodyHere } from '../profile/profile-screens';
@@ -24,7 +24,7 @@ const waiting = (
         <p className="min-h-two-lines text-body" />
       </PlaceCard>
       {notificationsWaiting}
-      {feedWaiting}
+      {feedWaitingShape}
     </div>
     <p className="sr-only">{text.load.waiting}</p>
   </>

@@ -94,11 +94,7 @@ function Standing({
           <HolderLine
             name={task.reviewer.name}
             photo={photoAt(chapter.slug, task.reviewer.photo)}
-            says={
-              task.reviewer.id === member.id
-                ? words.youWillReview
-                : words.willReview(task.reviewer.name)
-            }
+            says={words.willReview(task.reviewer.name)}
           />
         ) : (
           <p className="text-body-sm">{words.anotherLeadReviews}</p>
