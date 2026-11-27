@@ -3,15 +3,17 @@ import { useEffect, useId, useState, type ReactNode } from 'react';
 import { hasRoobert } from '../brand-font';
 import { ToldRow } from '../notifications/notifications-card';
 import { inSentence } from '../ui/title-link';
-import { HolderLine } from '../tasks/task-parts';
+import { breakable, HolderLine } from '../tasks/task-parts';
 import { Avatar } from '../ui/avatar';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { Chip } from '../ui/chip';
 import { Choice } from '../ui/choice';
 import { ColourChoice } from '../ui/colour-choice';
+import { ControlGroup } from '../ui/control-group';
 import { EmptyState } from '../ui/empty-state';
 import { Field, TextArea } from '../ui/field';
+import { LeaveSheet } from '../ui/leave-guard';
 import { Logo } from '../ui/logo';
 import { Orb } from '../ui/orb';
 import { Segmented, tabId } from '../ui/segmented';
@@ -128,6 +130,7 @@ export default function ComponentsPage() {
   }, [sending]);
 
   const [sheet, setSheet] = useState(false);
+  const [leaveSheet, setLeaveSheet] = useState(false);
   const [zone, setZone] = useState<keyof typeof words.inputs.zones>('UTC');
   const [accent, setAccent] = useState<keyof typeof words.inputs.accents>('green');
   return (
@@ -285,6 +288,22 @@ export default function ComponentsPage() {
                     </div>
                     <HolderLine cut name={words.rows.holder} photo={undefined} />
                   </li>
+                  <li className="grid grid-cols-1 gap-4 border-t border-line pt-16">
+                    <p className="inline-flex min-h-control-dense w-fit items-center py-8 text-title-sm">
+                      {words.rows.task}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-x-8 gap-y-4 text-body-sm text-ink-soft">
+                      <Tag>{words.rows.team}</Tag>
+                      <span>{words.rows.facts}</span>
+                    </div>
+                    <HolderLine cut name={words.rows.holder} photo={undefined} />
+                    <HolderLine
+                      cut
+                      name={words.rows.told.to}
+                      photo={undefined}
+                      says={words.rows.reviewer}
+                    />
+                  </li>
                 </ul>
               </Row>
               <Row label={words.rows.notification}>
@@ -295,6 +314,42 @@ export default function ComponentsPage() {
                     title={<span className={inSentence}>{words.rows.task}</span>}
                   />
                 </ul>
+              </Row>
+            </Block>
+
+            <Block title={words.taskControls.title}>
+              <Row label={words.taskControls.group}>
+                <div className="grid w-full max-w-form grid-cols-1">
+                  <ControlGroup title={words.taskControls.groupTitle} level={3}>
+                    <div className="grid w-full grid-cols-1">
+                      <Field
+                        label={words.taskControls.reason}
+                        hint={words.taskControls.reasonHint}
+                        autoComplete="off"
+                      />
+                    </div>
+                    <Button variant="secondary">{words.taskControls.giveBack}</Button>
+                  </ControlGroup>
+                </div>
+              </Row>
+              <Row label={words.taskControls.locked}>
+                <div className="grid w-full max-w-form grid-cols-1">
+                  <p className="border-t border-line pt-24 text-body-sm leading-reading">
+                    {words.taskControls.lockedSays}
+                  </p>
+                </div>
+              </Row>
+              <Row label={words.taskControls.proof}>
+                <div className="grid w-full max-w-form grid-cols-1 gap-8">
+                  <p className="text-body-sm text-ink-soft">{words.taskControls.proofTitle}</p>
+                  <ul className="grid grid-cols-1 gap-8 text-body leading-reading">
+                    {words.taskControls.links.map((link) => (
+                      <li key={link} className="wrap-anywhere">
+                        <span className={inSentence}>{breakable(link)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               </Row>
             </Block>
 
@@ -310,6 +365,16 @@ export default function ComponentsPage() {
                   }}
                 >
                   {words.sheet.open}
+                </Button>
+              </Row>
+              <Row label={words.sheet.leave}>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setLeaveSheet(true);
+                  }}
+                >
+                  {words.sheet.openLeave}
                 </Button>
               </Row>
             </Block>
@@ -473,6 +538,15 @@ export default function ComponentsPage() {
           </a>
         </div>
       </Sheet>
+      <LeaveSheet
+        open={leaveSheet}
+        onStay={() => {
+          setLeaveSheet(false);
+        }}
+        onLeave={() => {
+          setLeaveSheet(false);
+        }}
+      />
     </>
   );
 }

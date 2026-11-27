@@ -91,7 +91,8 @@ export const words = {
   rows: {
     title: 'Rows',
     boardCard:
-      'A board card: the title (a link on the board), what the task is, and who holds it, on one line',
+      'A board card: the title (a link on the board), what the task is, and who holds it, on one line; under In review, who will review it too',
+    reviewer: 'Carl Example will review',
     task: 'Plan the meetup',
     team: 'Events',
     facts: 'Large · Due Fri 18 Dec',
@@ -102,6 +103,22 @@ export const words = {
     at: '2026-12-01T09:00:00.000Z',
     zone: 'Europe/Copenhagen',
   },
+  taskControls: {
+    title: 'Task controls',
+    group:
+      'A group of controls under a task: parted from what is above by a line, named by a small heading',
+    groupTitle: 'Give it back',
+    reason: 'Why you give it back',
+    reasonHint: 'A short line for whoever takes it next.',
+    giveBack: 'Give back',
+    locked:
+      'The sentence that stands in the controls’ place once the work is sent; it takes the keyboard when the form leaves',
+    lockedSays: 'You can change what you sent only if it is sent back.',
+    proof:
+      'Proof: a submission’s links, each its own address (a link on the task’s page), breaking at its own marks',
+    proofTitle: 'Proof',
+    links: ['https://example.com/welcome-post', 'https://example.com/photos/welcome-evening-2026'],
+  },
   sheet: {
     title: 'Sheet',
     symbol: 'The symbol, at the top of the rail, where no logotype is beside it',
@@ -109,6 +126,9 @@ export const words = {
     open: 'Open a sheet',
     inside: 'Escape, Close or a press on the dimmed page closes it.',
     link: 'A link in the sheet',
+    leave:
+      'The question a form asks before its words are lost: Leave, then Stay, which has the keyboard',
+    openLeave: 'Open the leave sheet',
   },
   inputs: {
     title: 'Inputs',

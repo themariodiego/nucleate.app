@@ -5,12 +5,27 @@ import {
   type Task,
   type Tasks,
 } from '@nucleate/shared';
-import type { Ref } from 'react';
+import { Fragment, type ReactNode, type Ref } from 'react';
 import { text } from '../text';
 import { Avatar } from '../ui/avatar';
 import { Tag } from '../ui/tag';
 
 const words = text.tasks;
+
+/**
+ * A web address as a line of text that breaks at its own marks: after each slash, dot, hyphen and
+ * the like a line may end (`<wbr>`), so a link too long for its line is read in whole pieces and
+ * not cut inside a word. The address itself is unchanged: a break opportunity is no letter.
+ */
+export function breakable(address: string): ReactNode {
+  const pieces = address.split(/(?<=[/.?&=_#-])/);
+  return pieces.map((piece, at) => (
+    <Fragment key={`${at}-${piece}`}>
+      {at > 0 && <wbr />}
+      {piece}
+    </Fragment>
+  ));
+}
 
 /**
  * Where a task that is not on the board stands, in a line, for the lists under the board and a

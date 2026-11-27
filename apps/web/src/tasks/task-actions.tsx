@@ -10,13 +10,14 @@ import {
   type TaskMove,
   type TaskRefused,
 } from '@nucleate/shared';
-import { useId, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useRef, useState, type RefObject } from 'react';
 import { api, refusalOf, useAnswer, wasAnswered } from '../api';
 import { NotLoaded } from '../home-screen';
 import { useMe } from '../shell/chapter';
 import { ChooseMember } from '../teams/team-parts';
 import { text } from '../text';
 import { Button } from '../ui/button';
+import { ControlGroup } from '../ui/control-group';
 import { Field } from '../ui/field';
 import { oncePerGesture } from '../ui/keyboard';
 import { KeyboardPlace } from '../ui/keyboard-place';
@@ -152,29 +153,6 @@ function AssignTo({
 
 type Move = ReturnType<typeof useMoveTask>;
 
-/**
- * One group of controls under a task, parted from what is above by a line and, where two groups
- * stand together, named by a small heading, so that the holder's two ways with their task, handing
- * it in and giving it back, and a lead's way with somebody else's, read as groups and not as one
- * long run of controls.
- */
-function Group({ title, children }: { title?: string; children: ReactNode }) {
-  const id = useId();
-  return (
-    <section
-      aria-labelledby={title ? id : undefined}
-      className="grid grid-cols-1 justify-items-start gap-16 border-t border-line pt-24"
-    >
-      {title && (
-        <h2 id={id} className="text-body-sm text-ink-soft">
-          {title}
-        </h2>
-      )}
-      {children}
-    </section>
-  );
-}
-
 /** What the holder does with their task: why they give it back, and Give back. */
 function HoldersControls({ moving, move }: Pick<Move, 'moving' | 'move'>) {
   const { control, reasonOr } = useReason(words.reason);
@@ -270,7 +248,7 @@ export function TaskActions({
       {drawn && (
         <div className="grid grid-cols-1 gap-24">
           {open && (
-            <Group>
+            <ControlGroup>
               <Button
                 loading={moving === 'claim'}
                 {...oncePerGesture(() => {
@@ -289,27 +267,27 @@ export function TaskActions({
                   />
                 </div>
               )}
-            </Group>
+            </ControlGroup>
           )}
           {inProgress && held && (
             <>
-              <Group title={words.handIn}>
+              <ControlGroup title={words.handIn}>
                 <SubmitForm
                   sending={moving === 'submit'}
                   onSend={(asked) => {
                     move('submit', words.sent, asked);
                   }}
                 />
-              </Group>
-              <Group title={words.giveItBack}>
+              </ControlGroup>
+              <ControlGroup title={words.giveItBack}>
                 <HoldersControls moving={moving} move={move} />
-              </Group>
+              </ControlGroup>
             </>
           )}
           {heldByAnother && mayAssign && (
-            <Group title={words.takeItBack}>
+            <ControlGroup title={words.takeItBack}>
               <LeadsControls moving={moving} move={move} />
-            </Group>
+            </ControlGroup>
           )}
           {inReview && held && (
             <p tabIndex={-1} className="border-t border-line pt-24 text-body-sm leading-reading">
