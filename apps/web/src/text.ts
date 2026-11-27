@@ -258,10 +258,14 @@ export const text = {
     sendForReview: 'Send for review',
     noNote: 'Say what you did.',
     noLinks: 'Add at least one https link as proof.',
-    badLink: 'Every link must start with https://.',
-    tooManyLinks: 'At most five links.',
-    // Once sent, the submission is read and not written (story 3.4): story 3.5 sends it back.
-    locked: 'Sent for review. You can change it only if it is sent back.',
+    // One sentence for each way a link is refused: what it is not, how long it may be, and twice.
+    badLink: 'Every link must be a web address that starts with https://.',
+    tooLongLink: (letters: number) => `A link has at most ${letters} letters.`,
+    tooManyLinks: 'Add at most five links.',
+    linkTwice: 'Each link once.',
+    // Once sent, the submission is read and not written (story 3.4): story 3.5 sends it back. The
+    // line above the task says that it was sent, so this one says only what follows.
+    locked: 'You can change what you sent only if it is sent back.',
     whatWasDone: 'What was done',
     proof: 'Proof',
     claim: 'Claim task',

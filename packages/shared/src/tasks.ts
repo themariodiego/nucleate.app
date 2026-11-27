@@ -168,12 +168,17 @@ export const httpsLinkSchema = z
 
 /**
  * What handing a task in sends (story 3.4): a note on what was done, a few lines at most, and the
- * links that prove it, at least one and at most `taskLimits.links`. The one rule for it, asked by
- * the page before it sends, by the route before any store is, and by the tests.
+ * links that prove it, at least one and at most `taskLimits.links`, each once: a link listed twice
+ * is refused, named on the list, rather than kept once unseen. The one rule for it, asked by the
+ * page before it sends, by the route before any store is, and by the tests.
  */
 export const submitSchema = z.object({
   note: text.min(1),
-  links: z.array(httpsLinkSchema).min(1).max(taskLimits.links),
+  links: z
+    .array(httpsLinkSchema)
+    .min(1)
+    .max(taskLimits.links)
+    .refine((links) => new Set(links).size === links.length),
 });
 export type Submit = z.infer<typeof submitSchema>;
 

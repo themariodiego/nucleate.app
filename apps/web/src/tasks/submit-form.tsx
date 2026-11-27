@@ -5,42 +5,9 @@ import { Button } from '../ui/button';
 import { TextArea } from '../ui/field';
 import { oncePerGesture } from '../ui/keyboard';
 import { useLeaveGuard } from '../ui/leave-guard';
+import { linksIn, wrongIn, type Wrong } from './handing-in';
 
 const words = text.tasks;
-
-/** What is said under each field the shared schema refused. */
-interface Wrong {
-  note?: string | undefined;
-  links?: string | undefined;
-}
-
-/** The links field's lines as links: one address on each, with the lines that say nothing let go. */
-export const linksIn = (typed: string) =>
-  typed
-    .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line !== '');
-
-/**
- * What the shared schema's refusals say, each under its field: no note; no link, too many, or one
- * that is no https address (the refusal names its line, so the words need not).
- */
-function wrongIn(issues: { path: PropertyKey[]; code: string }[]): Wrong {
-  const wrong: Wrong = {};
-  for (const { path, code } of issues) {
-    const [field, line] = path;
-    if (field === 'note') wrong.note ??= words.noNote;
-    if (field === 'links') {
-      const whole = line === undefined;
-      wrong.links ??= whole
-        ? code === 'too_big'
-          ? words.tooManyLinks
-          : words.noLinks
-        : words.badLink;
-    }
-  }
-  return wrong;
-}
 
 /**
  * The form a holder hands their work in with (story 3.4): a note on what they did and the links

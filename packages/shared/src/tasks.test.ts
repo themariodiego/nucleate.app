@@ -243,15 +243,17 @@ it('takes a submission with a note and one to five https links, kept as given, a
   for (const note of ['', '   ', 7, 'a'.repeat(taskLimits.text + 1)]) {
     expect(submitSchema.safeParse({ note, links }).success, JSON.stringify(note)).toBe(false);
   }
-  // At least one link, and at most five; each a web address that begins https.
+  // At least one link, and at most five, each once; each a web address that begins https.
   expect(submitSchema.safeParse({ note: 'Done.', links: [] }).success).toBe(false);
+  const twice = submitSchema.safeParse({ note: 'Done.', links: [link, `${link}#top`, link] });
+  expect(twice.success).toBe(false);
+  expect(twice.error?.issues.map(({ path, code }) => [path.join('.'), code])).toEqual([
+    ['links', 'custom'],
+  ]);
   expect(submitSchema.safeParse({ note: 'Done.' }).success).toBe(false);
-  expect(
-    submitSchema.safeParse({ note: 'Done.', links: Array<string>(5).fill(link) }).success,
-  ).toBe(true);
-  expect(
-    submitSchema.safeParse({ note: 'Done.', links: Array<string>(6).fill(link) }).success,
-  ).toBe(false);
+  const many = (count: number) => Array.from({ length: count }, (_, at) => `${link}/${at}`);
+  expect(submitSchema.safeParse({ note: 'Done.', links: many(5) }).success).toBe(true);
+  expect(submitSchema.safeParse({ note: 'Done.', links: many(6) }).success).toBe(false);
   for (const bad of [
     'http://example.com/post',
     'ftp://example.com/post',
