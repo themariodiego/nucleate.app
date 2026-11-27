@@ -4529,12 +4529,12 @@
       "story": "3.5",
       "title": "Review submitted work",
       "parent": "NA-3",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-3-stories.md#story-35-review-submitted-work",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-27T15:56",
-      "updates": 8,
+      "updated": "2026-11-27T16:04",
+      "updates": 14,
       "comments": [
         {
           "at": "2026-11-27T13:27",
@@ -4583,8 +4583,85 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In QA. Review, second pass: approved. Range cc3f65b..fd27790 read by the same code reviewer (no must-fix: AC4's comment asserted at the top and apart; the reader's own awards filtered by the actor behind the door; Bar and NotLoaded moved verbatim into ui/; one text.when; the one earlier test adjusted not weakened) and looked at again by the same design reviewer (every should-fix taken; axe clean). The orchestrator's five checks on c7bfb4b: typecheck pass, lint pass, pnpm test 966 of 966, pnpm e2e 243 of 244 in 13.5 min with the one failure in the demo inbox test's setup (the known short-name 409; passed alone), pnpm check pass (isolation 134 of 134, shell 158.1 KB of 180). Carried in docs/reviews/na-32-review.md, second pass (3.6: the send-back history in the activity; gate: two components named Bar, told's queries, the comparator, the redundant from check, a glance at forced colours; product owner: a correction for a wrong approval). To QA: four criteria at e2e/na-32.spec.ts (AC1 to AC4 as the hand-over names them, lines may have moved); AC4's film must show the comment at the top of the holder's page, AC3's the XP with its reason."
+        },
+        {
+          "at": "2026-11-27T16:03",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Work waiting for review, oldest first: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Work waiting for review, oldest first",
+              "path": "evidence/NA-32/ac1.webm",
+              "bytes": 1478168
+            }
+          ]
+        },
+        {
+          "at": "2026-11-27T16:03",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Approve or ask for changes with a comment; never one's own work: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Approve or ask for changes with a comment; never one's own work",
+              "path": "evidence/NA-32/ac2.webm",
+              "bytes": 1299707
+            }
+          ]
+        },
+        {
+          "at": "2026-11-27T16:03",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Approve: Done, the member's XP, the feed: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Approve: Done, the member's XP, the feed",
+              "path": "evidence/NA-32/ac3.webm",
+              "bytes": 3267073
+            }
+          ]
+        },
+        {
+          "at": "2026-11-27T16:03",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — Ask for changes: back to In progress, comment at the top: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "Ask for changes: back to In progress, comment at the top",
+              "path": "evidence/NA-32/ac4.webm",
+              "bytes": 2589783
+            }
+          ]
+        },
+        {
+          "at": "2026-11-27T16:04",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence, story 3.5 (NA-32). Recorded once with `pnpm e2e:evidence e2e/na-32.spec.ts` on `165e3b4` (code head `fd27790`) after `pnpm seed`: 4 of 4 in 4.5 minutes; `results.json` holds no `no close-up` note. Frames cut one every two seconds (two a second around each proof, the last two seconds at four a second) into `evidence/NA-32/frames/` and read at 390 wide.\n\n- AC1, pass (`evidence/NA-32/ac1.webm`, 39 s). Close-up of \"In review 2\" over \"Plan the first chapter meetup\" with \"Nora Example\" and \"Greta Example will review\", then \"Write a welcome post for new members\" under it, readable for about six seconds; on a phone \"In review 2\" over the meetup; on Home the two notifications, the welcome post (newest) first.\n- AC2, pass (`evidence/NA-32/ac2.webm`, 51 s). \"Review\" over \"Approving marks it done and gives Nora Example 50 XP. This cannot be undone.\" over Approve, about eight seconds; pressed empty, \"Say what to change.\" in red under the field with \"Ask for changes\" under it, about nine seconds; Nora's page ends on \"You can change what you sent only if it is sent back.\" with nothing to press; Carl's page reads \"Nora Example sent this for review.\" / \"Greta Example will review it.\"; Greta's own \"Book the hall\": \"You sent this for review.\" over \"Another lead will review it.\", about ten seconds.\n- AC3, pass (`evidence/NA-32/ac3.webm`, 74 s). The toast \"Approved. It is done.\" about four seconds; \"Nora Example finished this task.\" over \"Approved by Greta Example. 50 XP earned.\"; Board \"Done 1\" over the meetup with \"Nora Example\"; Nora's Home: \"Greta Example approved “Plan the first chapter meetup”. It is done.\", then \"Feed\" over \"You have 50 XP.\" over \"50 XP for finishing “Plan the first chapter meetup”.\" and \"Nora Example finished “Plan the first chapter meetup”. 50 XP.\"; Greta's Home: \"You have 5 XP.\" over \"5 XP for a fast review of “…”.\" with the same feed entry.\n- AC4, pass (`evidence/NA-32/ac4.webm`, 66 s). \"What to change\" filled; the toast \"Sent back for changes.\" about four seconds; \"Changes asked by Greta Example\" over the comment on the mint tint, just under the holder lines and above \"Why it matters\", on Greta's and on Nora's page (about six seconds each); Board \"In progress 1\" over the meetup with \"Nora Example\"; Nora's Home: \"Greta Example asked for changes to “Plan the first chapter meetup”.\"; handed in again, \"What was done\" holds the new note; at 320 \"Held by Nora Example.\" over the comment at the top.\n\nSeen on the way, none of them a verdict:\n1. AC2's last step, \"On a computer and the narrowest phone the review controls read the same\", films the top of the task page: at 1280 the Review group is a sliver at the bottom edge and at 320 it is below the fold. The caption promises more than the frame shows; the controls themselves are proven earlier in the film.\n2. AC2's refusal close-up starts below the \"Ask for changes\" heading and the \"What to change\" label (both read only on the whole screen); the button's own words \"Ask for changes\" stay in it.\n3. `board.mjs evidence` names its copy `ac<n>.webm` whatever it is given, so `evidence/NA-32/ac*.webm` hold the MP4s (as NA-31's do). The gallery takes the MP4s from `test-results/`, so nothing published is wrong.\n\nGallery: https://nucleate-app-evidence.pages.dev/na-32/\n\nRecord again: `pnpm seed && pnpm e2e:evidence e2e/na-32.spec.ts` with the local app running (`pnpm dev`), then `pnpm evidence:publish`."
+        },
+        {
+          "at": "2026-11-27T16:04",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-32/"
     },
     {
       "key": "NA-33",
