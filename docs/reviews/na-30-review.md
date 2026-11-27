@@ -49,3 +49,4 @@ What held: the keyboard's shared rule (`KeyboardPlace.elseTo`: the holder's line
 - Story 3.4: whether a task in review counts toward the three held and keeps its holder; the keyboard rule for Submit.
 - Story 3.5: `told` and `notifications.ts:53` ask one query per row; the hint "for whoever takes it next" under "Why you take it back"; a shared test holding "three" in `text.ts` to `mostHeld`; `text.ts:675` retypes the notification kind union by hand.
 - Gate: the stale-cookie 401 in `session.ts`; the rest of the first pass's gate list; story 2.6's chapter-start 409 and the demo-inbox cold-app failures the builder saw once after a restart, as the suite's known flaky starts.
+- Story 3.4 (nit): the lead's held-task block has three controls under one divider; Submit and Approve will crowd it.

@@ -4005,12 +4005,12 @@
       "story": "3.3",
       "title": "Claim a task",
       "parent": "NA-3",
-      "status": "In Review",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-3-stories.md#story-33-claim-a-task",
       "criteria": 5,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-27T08:36",
-      "updates": 9,
+      "updated": "2026-11-27T08:58",
+      "updates": 10,
       "comments": [
         {
           "at": "2026-11-26T21:51",
@@ -4065,6 +4065,12 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-27T08:58",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Review, second pass: approved. Range 6992de6..45d5d56 read by the same code reviewer (no must-fix: A36 through can() and the one moves table, the reason in task_events, the former holder told and nobody else, 403 before the task is read; the holder through the one projection; KeyboardPlace.elseTo sound) and looked at again by the same design reviewer (both must-fix fixed, all should-fix fixed, A36 reads well; axe clean on 19 states). The orchestrator's five checks on c60cf53: typecheck pass, lint pass, pnpm test 939 of 939, pnpm e2e 234 of 235 in 13.4 min with the one failure in story 2.6's setup (a 409 starting a fresh chapter, a short-name collision seen before; passed alone), pnpm check pass (isolation 127 of 127, shell 154.4 KB of 180). Carried items in docs/reviews/na-30-review.md, second pass (3.4: a task in review and the count of three, the keyboard rule for Submit, the crowded block; 3.5: told's queries and three small ones; gate: the stale-cookie 401, the suite's known flaky starts). To QA: five criteria at e2e/na-30.spec.ts (AC1 to AC5 as the hand-over names them); AC5's film must make clear which of the two claims won and that the other was told it has gone; A36's take back and reassign should be seen in a film if a test shows it."
         }
       ]
     },
