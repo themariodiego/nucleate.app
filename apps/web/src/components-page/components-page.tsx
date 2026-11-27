@@ -372,7 +372,7 @@ export default function ComponentsPage() {
               </Row>
               <Row label={words.taskControls.nudge}>
                 <div className="grid w-full max-w-form grid-cols-1 gap-16">
-                  <NudgeQuestion says={words.taskControls.nudgeSays}>
+                  <NudgeQuestion says={words.taskControls.nudgeSays} level={3}>
                     <Button variant="secondary">{words.taskControls.yes}</Button>
                     <Button variant="quiet">{words.taskControls.snooze}</Button>
                   </NudgeQuestion>

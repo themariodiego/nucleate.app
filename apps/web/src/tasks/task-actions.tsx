@@ -194,14 +194,18 @@ export function Refused({ said }: { said: string }) {
  */
 export function NudgeQuestion({
   says,
+  level = 2,
   children,
 }: {
   /** What follows without an answer, with the moment on the reader's own clock. */
   says: string;
+  /** The heading's level: a level 2 under a page's title; the components page, whose blocks are level 2, shows one at level 3. */
+  level?: 2 | 3;
   /** The answers. */
   children: ReactNode;
 }) {
   const id = useId();
+  const Heading = level === 2 ? 'h2' : 'h3';
   return (
     <section
       role="group"
@@ -211,9 +215,9 @@ export function NudgeQuestion({
       className="grid grid-cols-1 gap-16 rounded-field bg-accent-tint p-16 outline-1 -outline-offset-1 outline-accent-tint outline-solid"
     >
       <div className="grid grid-cols-1 gap-8">
-        <h2 id={id} className="text-body-sm text-accent-ink">
+        <Heading id={id} className="text-body-sm text-accent-ink">
           {words.nudge.title}
-        </h2>
+        </Heading>
         <p className="text-body leading-reading">{says}</p>
       </div>
       <div className="grid grid-cols-1 gap-8 sm:flex sm:flex-wrap sm:items-center">{children}</div>

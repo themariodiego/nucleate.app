@@ -219,8 +219,8 @@ test('AC2: a quiet task asks me whether I am still on it, and goes back to Open 
     await expect(await seen(question(page).getByRole('paragraph'))).toHaveText(
       `Nothing has happened on this task for a week. Without an answer by ${when(by, zone)} it goes back to Open.`,
     );
-    await expect(closeUp(stillOnIt(page))).toBeVisible();
-    await expect(closeUp(snooze(page))).toBeVisible();
+    await expect(stillOnIt(page)).toBeVisible();
+    await expect(snooze(page)).toBeVisible();
     await expectNoAccessibilityViolations(page);
   });
   // The toast leaves after four seconds: the page's clock stops for the step that shows it.
