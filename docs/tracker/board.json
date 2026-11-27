@@ -4405,12 +4405,12 @@
       "story": "3.4",
       "title": "Submit my work",
       "parent": "NA-3",
-      "status": "In Review",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-3-stories.md#story-34-submit-my-work",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-27T12:52",
-      "updates": 7,
+      "updated": "2026-11-27T13:11",
+      "updates": 8,
       "comments": [
         {
           "at": "2026-11-27T10:06",
@@ -4453,6 +4453,12 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-27T13:11",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Review, second pass: approved. Range 538c149..678fdc6 read by the same code reviewer (no must-fix: each item has its test; duplicates refused after the trim with https the only scheme; ControlGroup a labelled group, no landmark; the order test adjusted not weakened; nothing under the store, routes, permissions or migrations changed) and looked at again by the same design reviewer (keyboard on the Board's main after Cancel and Leave; Stay last and under the finger; one refusal sentence per cause; the sent page says it once; links break at their marks; the Task controls block on the components page; axe clean). The orchestrator's five checks on 737dd9e: typecheck pass, lint pass, pnpm test 951 of 951, pnpm e2e 240 of 240 (13.3 min), pnpm check pass (isolation 129 of 129, shell 156.7 KB of 180). DECISIONS S32 corrected to the sheet's order as built. Carried in docs/reviews/na-31-review.md, second pass (3.5: the first pass's list, the sheets' one rule; gate: the draft's width jump, Settings' leave guard, the hand-in fields' width). To QA: three criteria at e2e/na-31.spec.ts (AC1 line 91, AC2 193, AC3 264 as the hand-over names them); the Send steps now close up on their proof."
         }
       ]
     },

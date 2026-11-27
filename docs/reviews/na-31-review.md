@@ -44,3 +44,4 @@ What held: each of the eight items has its test, red before where behaviour chan
 
 - Story 3.5: the first pass's list (a sent-back task handed in again; who approves where `reviewerOf` names nobody; a demoted publisher; `reviewerFor`'s queries; Approve reusing the locked line's keyboard place and the group pattern); the components page's proof list is `span`s where its words say "a link"; `ofTheList` typed as any string.
 - Gate: the draft opened by its address waiting at 720 and arriving at 440; Settings without a leave guard; the hand-in fields' width.
+- Story 3.5: the leave sheet's order (Leave, then the primary Stay last) is the reverse of the People change sheet (its primary first, Cancel last); DESIGN.md's Sheet entry should say which habit holds where, so 3.5's sheets follow one rule.
