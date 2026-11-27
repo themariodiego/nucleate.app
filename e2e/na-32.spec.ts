@@ -74,6 +74,23 @@ async function atTheTopAndApart(page: Page) {
   expect(done).not.toBeNull();
 }
 
+/** The pages whose clock the test has taken over: a page's clock is installed once, whatever the steps. */
+const clocks = new WeakSet<Page>();
+
+/**
+ * Stops the page's clock, for a step that names a toast, which would otherwise leave after four
+ * seconds. The clock is installed once for the page and paused a second ahead of the page's own
+ * time, read from the page: a slow runner's page clock, after an earlier pause and resume, can
+ * stand past the test runner's `Date.now()`, and a pause at a moment the page has passed is refused.
+ */
+async function stopClock(page: Page) {
+  if (!clocks.has(page)) {
+    await page.clock.install();
+    clocks.add(page);
+  }
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+}
+
 /** Brings a thing into the window, as a person scrolling to it would, and names it for the film. */
 async function seen(thing: Locator) {
   await thing.scrollIntoViewIfNeeded();
@@ -289,8 +306,7 @@ test('AC3: when I approve, the task moves to Done, the member receives its XP an
     await expect(closeUp(page.getByRole('group', { name: 'Review' }))).toContainText(approveMeans);
   });
   // The toast leaves after four seconds: the page's clock stops for the two steps that show it.
-  await page.clock.install();
-  await page.clock.pauseAt(Date.now());
+  await stopClock(page);
   await test.step('Approve: the page says so', async () => {
     await approve(page).click();
     await expect(closeUp(page.getByText('Approved. It is done.'))).toBeVisible();
@@ -389,8 +405,7 @@ test('AC4: when I ask for changes, the task goes back to In progress with my com
     await changesField(page).fill(comment);
     await expect(await seen(changesField(page))).toHaveValue(comment);
   });
-  await page.clock.install();
-  await page.clock.pauseAt(Date.now());
+  await stopClock(page);
   await test.step('Ask for changes: the page says so', async () => {
     await askForChanges(page).click();
     await expect(closeUp(page.getByText('Sent back for changes.'))).toBeVisible();
@@ -433,8 +448,7 @@ test('AC4: when I ask for changes, the task goes back to In progress with my com
   await test.step('She hands it in again, with a new note', async () => {
     await noteField(page).fill(noteAgain);
     await linksField(page).fill(links.join('\n'));
-    await page.clock.install();
-    await page.clock.pauseAt(Date.now());
+    await stopClock(page);
     await sendForReview(page).click();
     await expect(closeUp(page.getByText('Sent for review.'))).toBeVisible();
     await page.clock.resume();
