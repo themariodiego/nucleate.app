@@ -13,7 +13,7 @@ import {
 } from '@nucleate/shared';
 import { and, desc, eq, ne, sql } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
-import { isActive } from './members';
+import { isActive, seen, seenColumns } from './members';
 import { tell } from './notifications';
 import { members, photos, playbooks, taskEvents, tasks, teams } from './schema';
 import { settingsForTasks } from './settings';
@@ -40,6 +40,23 @@ function givenBack(tx: Transaction, taskId: string) {
 }
 
 /**
+ * Who holds a task, as the other members see a member (`seen`, the one projection): by name and
+ * photo, where a paused member's photo is served to nobody and so named to nobody. The name stays
+ * while they are paused or removed, for what they hold.
+ */
+function holderOf(tx: Transaction, holderId: string) {
+  const row = tx
+    .select(seenColumns)
+    .from(members)
+    .leftJoin(photos, eq(photos.memberId, members.id))
+    .where(eq(members.id, holderId))
+    .get();
+  if (!row) return null;
+  const { id, name, photo } = seen(false)(row);
+  return { id, name, photo };
+}
+
+/**
  * A task as a member is told it: what it says and where it stands, who suggested it by the name
  * they have in the chapter, which a member keeps when they are paused or removed, and whether
  * that was the member who reads it; who holds it while it is in progress, by name and photo; and,
@@ -48,14 +65,7 @@ function givenBack(tx: Transaction, taskId: string) {
 function told(tx: Transaction, row: Row, reader: Member): Task {
   const { id, title, why, done, teamId, size, due, playbookId, state, example } = row;
   const suggestedBy = row.suggestedBy ? nameOf(tx, row.suggestedBy) : null;
-  const holder = row.holderId
-    ? (tx
-        .select({ id: members.id, name: members.name, photo: photos.id })
-        .from(members)
-        .leftJoin(photos, eq(photos.memberId, members.id))
-        .where(eq(members.id, row.holderId))
-        .get() ?? null)
-    : null;
+  const holder = row.holderId ? holderOf(tx, row.holderId) : null;
   const said = { id, title, why, done, teamId, size, due, playbookId, state, example };
   return {
     ...said,
@@ -193,6 +203,28 @@ const happened = (
   tx.insert(taskEvents).values(event).run();
 };
 
+/** How many tasks a member holds: what a claim or an assignment counts against `mostHeld`. */
+const heldBy = (tx: Transaction, memberId: string) =>
+  tx
+    .select({ id: tasks.id })
+    .from(tasks)
+    .where(and(eq(tasks.holderId, memberId), eq(tasks.state, 'in progress')))
+    .all().length;
+
+/** What a task's row becomes in a member's hands, and out of them. */
+const heldFrom = (holderId: string, now: Date) => ({
+  state: 'in progress' as const,
+  holderId,
+  heldAt: now,
+  updatedAt: now,
+});
+const freed = (now: Date) => ({
+  state: 'open' as const,
+  holderId: null,
+  heldAt: null,
+  updatedAt: now,
+});
+
 /**
  * Puts an open task into `holder`'s hands, for `actor` who claims it or assigns it (story 3.3).
  * One that is not open any more has `gone`: to whoever claimed it or was given it a moment
@@ -202,52 +234,65 @@ const happened = (
 function takeUp(
   tx: Transaction,
   actor: Member,
-  id: string,
+  before: Row,
   holder: Member,
   kind: 'claimed' | 'assigned',
   now: Date,
 ): TaskAnswer {
-  const before = onBoard(tx, id);
-  if (!before) return { refused: 'noTask' };
   if (!canBecome(before.state, 'in progress')) return { refused: 'gone' };
-  const held = tx
-    .select({ id: tasks.id })
-    .from(tasks)
-    .where(and(eq(tasks.holderId, holder.id), eq(tasks.state, 'in progress')))
-    .all();
-  if (held.length >= mostHeld) return { refused: 'holdLimit' };
-  const change = {
-    state: 'in progress' as const,
-    holderId: holder.id,
-    heldAt: now,
-    updatedAt: now,
-  };
-  tx.update(tasks).set(change).where(eq(tasks.id, id)).run();
-  happened(tx, id, actor.id, kind, kind === 'assigned' ? holder.id : '', now);
+  if (heldBy(tx, holder.id) >= mostHeld) return { refused: 'holdLimit' };
+  const change = heldFrom(holder.id, now);
+  tx.update(tasks).set(change).where(eq(tasks.id, before.id)).run();
+  happened(tx, before.id, actor.id, kind, kind === 'assigned' ? holder.id : '', now);
   return told(tx, { ...before, ...change }, actor);
 }
 
 /** Claims an open task for the member who asks: every member may, up to `mostHeld` at a time. */
-export const claimTask = (tx: Transaction, actor: Member, id: string, now: Date): TaskAnswer =>
-  takeUp(tx, actor, id, actor, 'claimed', now);
+export function claimTask(tx: Transaction, actor: Member, id: string, now: Date): TaskAnswer {
+  const before = onBoard(tx, id);
+  return before ? takeUp(tx, actor, before, actor, 'claimed', now) : { refused: 'noTask' };
+}
 
 /**
- * Gives an open task to a member to hold, for a member who may assign tasks (the one permissions
+ * Gives a task to a member to hold, for a member who may assign tasks (the one permissions
  * function) and nothing for anybody else. The member is one of the chapter's who can open it and
- * has said their name, or `noMember`; they are told, unless they assigned it to themselves.
+ * has said their name, or `noMember`; they are told, unless they assigned it to themselves. A
+ * task somebody else holds is taken from them first (answer A36), with a reason said, else
+ * `noReason`: it is given back on their behalf and then given on, two moves of the table in one
+ * transaction, and the former holder is told to whom it went. Nothing is taken from anybody when
+ * the new holder holds `mostHeld` already.
  */
 export function assignTask(
   tx: Transaction,
   actor: Member,
   id: string,
   memberId: string,
+  reason: string | undefined,
   now: Date,
 ): TaskAnswer {
   if (!can(actor, 'assign-tasks')) return undefined;
   const shown = and(eq(members.id, memberId), isActive, ne(members.name, ''));
   const holder = tx.select().from(members).where(shown).get();
   if (!holder) return { refused: 'noMember' };
-  const answer = takeUp(tx, actor, id, holder, 'assigned', now);
+  const before = onBoard(tx, id);
+  if (!before) return { refused: 'noTask' };
+  const taken = before.state === 'in progress' && before.holderId;
+  if (taken) {
+    if (taken === holder.id || !canBecome(before.state, 'open')) return { refused: 'gone' };
+    if (reason === undefined) return { refused: 'noReason' };
+    if (heldBy(tx, holder.id) >= mostHeld) return { refused: 'holdLimit' };
+    tx.update(tasks).set(freed(now)).where(eq(tasks.id, id)).run();
+    happened(tx, id, actor.id, 'given-back', reason, now);
+    tell(tx, taken, 'reassigned', id, actor.id, now, holder.id);
+  }
+  const answer = takeUp(
+    tx,
+    actor,
+    { ...before, ...(taken && freed(now)) },
+    holder,
+    'assigned',
+    now,
+  );
   if (answer && !('refused' in answer) && holder.id !== actor.id) {
     tell(tx, holder.id, 'assigned', id, actor.id, now);
   }
@@ -255,9 +300,10 @@ export function assignTask(
 }
 
 /**
- * Gives a task back, for the member who holds it, with their reason, which is kept with the task
- * for whoever takes it next: it is open again. Nothing for anybody else, holder or not; one that
- * is not in progress any more is `moved`.
+ * Gives a task back with a reason, which is kept with the task for whoever takes it next: it is
+ * open again. For the member who holds it, and (answer A36) for a member who may assign tasks,
+ * on the holder's behalf, who is then told. Nothing for anybody else, which is asked before the
+ * task is looked at; one that is not in progress any more is `moved`.
  */
 export function giveBackTask(
   tx: Transaction,
@@ -268,11 +314,13 @@ export function giveBackTask(
 ): TaskAnswer {
   const before = onBoard(tx, id);
   if (!before) return { refused: 'noTask' };
+  const holds = before.holderId === actor.id;
+  if (!holds && !can(actor, 'assign-tasks')) return undefined;
   if (!canBecome(before.state, 'open')) return { refused: 'moved' };
-  if (before.holderId !== actor.id) return undefined;
-  const change = { state: 'open' as const, holderId: null, heldAt: null, updatedAt: now };
+  const change = freed(now);
   tx.update(tasks).set(change).where(eq(tasks.id, id)).run();
   happened(tx, id, actor.id, 'given-back', reason, now);
+  if (!holds && before.holderId) tell(tx, before.holderId, 'taken-back', id, actor.id, now);
   return told(tx, { ...before, ...change }, actor);
 }
 

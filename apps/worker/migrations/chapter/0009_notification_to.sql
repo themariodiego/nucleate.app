@@ -1,0 +1,1 @@
+ALTER TABLE `notifications` ADD `to_id` text REFERENCES members(id);

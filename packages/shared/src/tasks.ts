@@ -126,8 +126,15 @@ export type TaskChange = z.infer<typeof taskChangeSchema>;
 export const giveBackSchema = z.object({ reason: oneLine(taskLimits.reason) });
 export type GiveBack = z.infer<typeof giveBackSchema>;
 
-/** What assigning a task sends (story 3.3): the member who is to hold it, by their id in the chapter. */
-export const assignSchema = z.object({ member: idInChapterSchema });
+/**
+ * What assigning a task sends (story 3.3): the member who is to hold it, by their id in the
+ * chapter, and, for a task somebody holds already (answer A36), why it is taken from them, in one
+ * short line kept with the task.
+ */
+export const assignSchema = z.object({
+  member: idInChapterSchema,
+  reason: oneLine(taskLimits.reason).optional(),
+});
 export type Assign = z.infer<typeof assignSchema>;
 
 /** The three ways a task on the board moves (story 3.3), each a route of its own under the task. */
@@ -215,25 +222,32 @@ export const passesFilter = (task: Task, filter: BoardFilter, reader: string): b
  * none of this chapter's; the task is no longer where the change takes it from (`moved`: published
  * or decided on a moment ago, by somebody else); it has gone to somebody who claimed it or was
  * given it a moment before (`gone`, story 3.3); whoever is to hold it holds `mostHeld` already
- * (`holdLimit`); or the member it is to go to is nobody here (`noMember`).
+ * (`holdLimit`); the member it is to go to is nobody here (`noMember`); or it is to be taken from
+ * its holder with no reason said (`noReason`, answer A36).
  */
 export const taskRefusedSchema = z.object({
-  refused: z.enum(['noTeam', 'noPlaybook', 'moved', 'gone', 'holdLimit', 'noMember']),
+  refused: z.enum(['noTeam', 'noPlaybook', 'moved', 'gone', 'holdLimit', 'noMember', 'noReason']),
 });
 export type TaskRefused = z.infer<typeof taskRefusedSchema>;
 
-/** What a member is told of, in the plain list of story 3.3: a task was assigned to them, or a suggestion of theirs was published. */
-export const notificationKinds = ['assigned', 'published'] as const;
+/**
+ * What a member is told of, in the plain list of story 3.3: a task was assigned to them, a
+ * suggestion of theirs was published, and (answer A36) a task they held was taken back by a lead
+ * or coordinator, or given to somebody else.
+ */
+export const notificationKinds = ['assigned', 'published', 'taken-back', 'reassigned'] as const;
 
 /**
- * One thing a member is told (story 3.3, answer A4): what happened, which task, by whom, and when.
- * The chapter's store keeps each for its member alone, and tells it to nobody else.
+ * One thing a member is told (story 3.3, answer A4): what happened, which task, by whom, and when;
+ * for a task given to somebody else, to whom (`to`, by name; null for every other kind). The
+ * chapter's store keeps each for its member alone, and tells it to nobody else.
  */
 export const notificationSchema = z.object({
   id: z.string(),
   kind: z.enum(notificationKinds),
   task: z.object({ id: z.string(), title: z.string() }),
   by: z.string(),
+  to: z.string().nullable(),
   at: z.iso.datetime(),
 });
 export type Notification = z.infer<typeof notificationSchema>;

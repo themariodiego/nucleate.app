@@ -77,14 +77,20 @@ it('takes a reason of one short line for giving a task back, and a member for as
     expect(giveBackSchema.safeParse({ reason }).success, JSON.stringify(reason)).toBe(false);
   }
   expect(assignSchema.parse({ member: 'm1' })).toEqual({ member: 'm1' });
+  // Taking a task from its holder says why (answer A36): the reason is read like the other.
+  expect(assignSchema.parse({ member: 'm1', reason: ' Away \n this week. ' })).toEqual({
+    member: 'm1',
+    reason: 'Away this week.',
+  });
   for (const member of ['', null, 5]) {
     expect(assignSchema.safeParse({ member }).success, JSON.stringify(member)).toBe(false);
   }
+  expect(assignSchema.safeParse({ member: 'm1', reason: '' }).success).toBe(false);
   expect(mostHeld).toBe(3);
 });
 
 it('names each way a move on the board is refused, and reads a notification by its schema', () => {
-  for (const refused of ['gone', 'holdLimit', 'noMember', 'moved']) {
+  for (const refused of ['gone', 'holdLimit', 'noMember', 'noReason', 'moved']) {
     expect(taskRefusedSchema.safeParse({ refused }).success, refused).toBe(true);
   }
   expect(taskRefusedSchema.safeParse({ refused: 'claimed' }).success).toBe(false);
@@ -93,9 +99,13 @@ it('names each way a move on the board is refused, and reads a notification by i
     kind: 'assigned',
     task: { id: 't1', title: 'Book a room' },
     by: 'Greta Example',
+    to: null,
     at: '2026-12-01T09:00:00.000Z',
   };
   expect(notificationSchema.parse(told)).toEqual(told);
+  const given = { ...told, kind: 'reassigned', to: 'Carl Example' };
+  expect(notificationSchema.parse(given)).toEqual(given);
+  expect(notificationSchema.safeParse({ ...told, kind: 'taken-back' }).success).toBe(true);
   expect(notificationSchema.safeParse({ ...told, kind: 'nudged' }).success).toBe(false);
   expect(notificationSchema.safeParse({ ...told, at: 'yesterday' }).success).toBe(false);
 });

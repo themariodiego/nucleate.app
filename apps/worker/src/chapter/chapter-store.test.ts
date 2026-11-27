@@ -36,8 +36,8 @@ it('migrates when it wakes, and a second wake changes nothing', async () => {
   await chapter.loadDemo([member('Asta Example')], now);
   const first = await wake(chapter);
   expect(first.schema.map((entry) => entry.name)).toContain('members');
-  // One migration per story that changed the schema: story 3.3's is the ninth.
-  expect(first.applied).toHaveLength(9);
+  // One migration per story that changed the schema: story 3.3 has two, the ninth and the tenth.
+  expect(first.applied).toHaveLength(10);
 
   await evictDurableObject(chapter);
   const second = await wake(chapter);

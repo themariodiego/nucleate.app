@@ -158,9 +158,10 @@ export const taskEvents = sqliteTable('task_events', {
 });
 
 /**
- * What a member is told (story 3.3, answer A4): a task was assigned to them, or a suggestion of
- * theirs was published. Each row is one member's, read by them alone, and names the task and who
- * did it. The bell, emails and settings are story 4.4's.
+ * What a member is told (story 3.3, answer A4): a task was assigned to them, a suggestion of
+ * theirs was published, or (answer A36) a task they held was taken back or given to somebody else
+ * (`toId`, null for the other kinds). Each row is one member's, read by them alone, and names the
+ * task and who did it. The bell, emails and settings are story 4.4's.
  */
 export const notifications = sqliteTable('notifications', {
   id,
@@ -174,6 +175,7 @@ export const notifications = sqliteTable('notifications', {
   byId: text()
     .notNull()
     .references(() => members.id),
+  toId: text().references(() => members.id),
   createdAt,
 });
 

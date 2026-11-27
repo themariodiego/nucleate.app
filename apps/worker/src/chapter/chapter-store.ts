@@ -563,19 +563,26 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /**
-   * Gives an open task to a member to hold, for a member who may assign tasks (`tasks.ts`), and
-   * tells them, in one transaction. Nothing for anybody else.
+   * Gives a task to a member to hold, for a member who may assign tasks (`tasks.ts`), and tells
+   * them, in one transaction; a task somebody else holds is taken from them first, with a reason,
+   * and they are told (answer A36). Nothing for anybody else.
    */
-  assignTask(userId: string, id: string, member: string, now: Date): TaskAnswer {
+  assignTask(
+    userId: string,
+    id: string,
+    member: string,
+    reason: string | undefined,
+    now: Date,
+  ): TaskAnswer {
     return this.#boardChanged(
       this.#db.transaction((tx) => {
         const actor = this.#actor(tx, userId);
-        return actor && assignTask(tx, actor, id, member, now);
+        return actor && assignTask(tx, actor, id, member, reason, now);
       }),
     );
   }
 
-  /** Gives a task back with a reason, for the member who holds it (`tasks.ts`), in one transaction. Nothing for anybody else. */
+  /** Gives a task back with a reason, for the member who holds it or one who may assign tasks (`tasks.ts`), in one transaction. Nothing for anybody else. */
   giveBackTask(userId: string, id: string, reason: string, now: Date): TaskAnswer {
     return this.#boardChanged(
       this.#db.transaction((tx) => {

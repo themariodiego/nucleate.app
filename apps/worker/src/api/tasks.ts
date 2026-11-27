@@ -75,6 +75,7 @@ export const tasks = new Hono<InChapter>()
     const [id, asked] = [idIn(c), await bodyOf(c, assignSchema)];
     if (!asked || !id) return c.body(null, 400);
     const store = chapterStore(c.env, c.var.chapter);
-    const answer = await store.assignTask(c.var.userId, id, asked.member, clock.now());
+    const { member, reason } = asked;
+    const answer = await store.assignTask(c.var.userId, id, member, reason, clock.now());
     return answered(c, answer, 200);
   });

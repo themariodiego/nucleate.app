@@ -6,8 +6,9 @@ import { members, notifications, tasks } from './schema';
 type Member = typeof members.$inferSelect;
 
 /**
- * Tells a member one thing (story 3.3, answer A4): what happened to which task, and who did it.
- * Written in the transaction that did it, so that nobody is told of what was not done.
+ * Tells a member one thing (story 3.3, answer A4): what happened to which task, who did it, and,
+ * for a task given to somebody else, to whom. Written in the transaction that did it, so that
+ * nobody is told of what was not done.
  */
 export function tell(
   tx: Transaction,
@@ -16,8 +17,9 @@ export function tell(
   taskId: string,
   byId: string,
   now: Date,
+  toId: string | null = null,
 ): void {
-  const row = { id: crypto.randomUUID(), memberId, kind, taskId, byId, createdAt: now };
+  const row = { id: crypto.randomUUID(), memberId, kind, taskId, byId, toId, createdAt: now };
   tx.insert(notifications).values(row).run();
 }
 
@@ -37,6 +39,7 @@ export function notificationsFor(tx: Transaction, actor: Member): Notifications 
       taskId: notifications.taskId,
       title: tasks.title,
       by: members.name,
+      toId: notifications.toId,
       at: notifications.createdAt,
     })
     .from(notifications)
@@ -46,12 +49,17 @@ export function notificationsFor(tx: Transaction, actor: Member): Notifications 
     .orderBy(desc(notifications.createdAt), desc(sql`${notifications}.rowid`))
     .limit(most)
     .all();
+  // Whom a task went to, by name: one more small query for the few rows that name somebody.
+  const nameOf = (memberId: string) =>
+    tx.select({ name: members.name }).from(members).where(eq(members.id, memberId)).get()?.name ??
+    null;
   return {
-    notifications: rows.map(({ id, kind, taskId, title, by, at }) => ({
+    notifications: rows.map(({ id, kind, taskId, title, by, toId, at }) => ({
       id,
       kind,
       task: { id: taskId, title },
       by,
+      to: toId ? nameOf(toId) : null,
       at: at.toISOString(),
     })),
   };

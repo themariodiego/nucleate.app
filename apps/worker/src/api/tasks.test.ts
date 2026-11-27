@@ -62,7 +62,8 @@ async function signedIn(person: string, chapter = person.split('.')[0]) {
     claim: (id: string) => send(`/${id}/claim`, 'POST', {}),
     giveBack: (id: string, body: unknown = { reason: 'No time this week.' }) =>
       send(`/${id}/give-back`, 'POST', body),
-    assign: (id: string, member: string) => send(`/${id}/assign`, 'POST', { member }),
+    assign: (id: string, member: string, reason?: string) =>
+      send(`/${id}/assign`, 'POST', { member, ...(reason !== undefined && { reason }) }),
     /** What this person has been told, newest first. */
     told: async () => {
       const answer = await ask(`/api/c/${chapter}/notifications`, { headers });
@@ -598,8 +599,8 @@ it('lets the holder give a task back with a reason, which is kept and told with 
   ];
   expect((await alma.claim('demo-task-1')).status).toBe(200);
   const before = await rows();
-  // Not the lead's, and not another member's, to give back; a reason is needed.
-  expect((await asta.giveBack('demo-task-1')).status).toBe(403);
+  // Not another member's to give back (a lead's it is, on her behalf: answer A36, below); a
+  // reason is needed.
   expect((await anton.giveBack('demo-task-1')).status).toBe(403);
   for (const body of [{}, { reason: '' }, { reason: '   ' }, { reason: 'a'.repeat(141) }]) {
     expect((await alma.giveBack('demo-task-1', body)).status, JSON.stringify(body)).toBe(400);
@@ -617,8 +618,10 @@ it('lets the holder give a task back with a reason, which is kept and told with 
     { member_id: alpha.member1, kind: 'claimed', detail: '' },
     { member_id: alpha.member1, kind: 'given-back', detail: 'No time this week.' },
   ]);
-  // Given back twice is refused as moved; claimed again, the reason is no longer told.
-  const again = await alma.giveBack('demo-task-1');
+  // Given back twice: Alma holds it no more, 403; the lead, who may, finds it moved. Claimed
+  // again, the reason is no longer told.
+  expect((await alma.giveBack('demo-task-1')).status).toBe(403);
+  const again = await asta.giveBack('demo-task-1');
   expect([again.status, await again.json()]).toEqual([409, { refused: 'moved' }]);
   expect(await written(await anton.claim('demo-task-1'))).toMatchObject({ givenBack: null });
 });
@@ -656,6 +659,7 @@ it('lets a lead or coordinator assign an open task to a member, who is told; a m
       kind: 'assigned',
       task: { id: 'demo-task-1', title: startingTasks[0] },
       by: 'Asta Example',
+      to: null,
       at: '2026-12-01T09:00:00.000Z',
     },
   ]);
@@ -672,6 +676,146 @@ it('lets a lead or coordinator assign an open task to a member, who is told; a m
   expect([toPaused.status, await toPaused.json()]).toEqual([409, { refused: 'noMember' }]);
 });
 
+it('lets a lead or coordinator give a held task back on the holder’s behalf, with a reason kept, and tells the holder; a member cannot (answer A36)', async () => {
+  vi.spyOn(clock, 'now').mockReturnValue(new Date('2026-12-01T09:00:00Z'));
+  const [alma, anton, asta, aksel] = [
+    await signedIn('alpha.member1'),
+    await signedIn('alpha.member2'),
+    await signedIn('alpha.lead'),
+    await signedIn('alpha.coordinator'),
+  ];
+  expect((await alma.claim('demo-task-1')).status).toBe(200);
+  expect((await alma.claim('demo-task-2')).status).toBe(200);
+  // Another member is refused by role, before the task is looked at: 403, also for an open task.
+  expect((await anton.giveBack('demo-task-1')).status).toBe(403);
+  expect((await anton.giveBack('demo-task-3')).status).toBe(403);
+  // The lead, on Alma's behalf, with a reason; the coordinator too.
+  const back = await asta.giveBack('demo-task-1', { reason: 'Alma is away this week.' });
+  expect(await written(back)).toMatchObject({
+    state: 'open',
+    holder: null,
+    givenBack: { by: 'Asta Example', reason: 'Alma is away this week.' },
+  });
+  expect((await aksel.giveBack('demo-task-2', { reason: 'Handed on.' })).status).toBe(200);
+  expect(await eventsOf('demo-task-1')).toEqual([
+    { member_id: alpha.member1, kind: 'claimed', detail: '' },
+    { member_id: alpha.lead, kind: 'given-back', detail: 'Alma is away this week.' },
+  ]);
+  // Alma is told, once for each; nobody else is.
+  expect((await alma.told()).map(({ kind, task, by, to }) => ({ kind, task, by, to }))).toEqual([
+    {
+      kind: 'taken-back',
+      task: { id: 'demo-task-2', title: startingTasks[1] },
+      by: 'Aksel Example',
+      to: null,
+    },
+    {
+      kind: 'taken-back',
+      task: { id: 'demo-task-1', title: startingTasks[0] },
+      by: 'Asta Example',
+      to: null,
+    },
+  ]);
+  expect(await anton.told()).toEqual([]);
+  expect(await asta.told()).toEqual([]);
+  // A lead who holds a task gives it back as its holder: nobody is told.
+  expect((await asta.claim('demo-task-3')).status).toBe(200);
+  expect((await asta.giveBack('demo-task-3', { reason: 'No time.' })).status).toBe(200);
+  expect(await asta.told()).toEqual([]);
+  // Given back already: moved, to the lead as to the holder.
+  const again = await asta.giveBack('demo-task-1', { reason: 'Twice.' });
+  expect([again.status, await again.json()]).toEqual([409, { refused: 'moved' }]);
+});
+
+it('lets a lead or coordinator give a held task to somebody else, with a reason, in one move: both are told, the events say it, and the limit holds (answer A36)', async () => {
+  vi.spyOn(clock, 'now').mockReturnValue(new Date('2026-12-01T09:00:00Z'));
+  const [alma, anton, asta] = [
+    await signedIn('alpha.member1'),
+    await signedIn('alpha.member2'),
+    await signedIn('alpha.lead'),
+  ];
+  expect((await alma.claim('demo-task-1')).status).toBe(200);
+  const before = await rows();
+  // A member cannot; a lead must say why; the holder is not somebody else.
+  expect((await anton.assign('demo-task-1', alpha.member2, 'Mine now.')).status).toBe(403);
+  const noReason = await asta.assign('demo-task-1', alpha.member2);
+  expect([noReason.status, await noReason.json()]).toEqual([409, { refused: 'noReason' }]);
+  const same = await asta.assign('demo-task-1', alpha.member1, 'To herself.');
+  expect([same.status, await same.json()]).toEqual([409, { refused: 'gone' }]);
+  expect(await rows()).toEqual(before);
+
+  const given = await asta.assign('demo-task-1', alpha.member2, 'Alma is away this week.');
+  expect(await written(given)).toMatchObject({
+    state: 'in progress',
+    holder: { id: alpha.member2, name: 'Anton Example' },
+    givenBack: null,
+  });
+  expect(await eventsOf('demo-task-1')).toEqual([
+    { member_id: alpha.member1, kind: 'claimed', detail: '' },
+    { member_id: alpha.lead, kind: 'given-back', detail: 'Alma is away this week.' },
+    { member_id: alpha.lead, kind: 'assigned', detail: alpha.member2 },
+  ]);
+  const toldOf = async (who: typeof alma) =>
+    (await who.told()).map(({ kind, task, by, to }) => ({ kind, task, by, to }));
+  const task = { id: 'demo-task-1', title: startingTasks[0] };
+  expect(await toldOf(alma)).toEqual([
+    { kind: 'reassigned', task, by: 'Asta Example', to: 'Anton Example' },
+  ]);
+  expect(await toldOf(anton)).toEqual([{ kind: 'assigned', task, by: 'Asta Example', to: null }]);
+  expect(await asta.told()).toEqual([]);
+
+  // Somebody who holds three takes no fourth this way either, and nothing is taken from Anton.
+  for (const id of ['demo-task-2', 'demo-task-3', 'demo-alpha-task-1']) {
+    expect((await alma.claim(id)).status).toBe(200);
+  }
+  const held = await rows();
+  const full = await asta.assign('demo-task-1', alpha.member1, 'Back to Alma.');
+  expect([full.status, await full.json()]).toEqual([409, { refused: 'holdLimit' }]);
+  expect(await rows()).toEqual(held);
+  // Given back on Alma's behalf and then assigned, open, without a reason, as before.
+  expect((await asta.giveBack('demo-task-2', { reason: 'Freed.' })).status).toBe(200);
+  expect((await asta.assign('demo-task-2', alpha.member2)).status).toBe(200);
+  expect((await eventsOf('demo-task-2')).slice(1)).toEqual([
+    { member_id: alpha.lead, kind: 'given-back', detail: 'Freed.' },
+    { member_id: alpha.lead, kind: 'assigned', detail: alpha.member2 },
+  ]);
+});
+
+it('names a paused holder’s photo to nobody: the holder is told through the one projection of a member', async () => {
+  const [alma, anton, asta] = [
+    await signedIn('alpha.member1'),
+    await signedIn('alpha.member2'),
+    await signedIn('alpha.lead'),
+  ];
+  const photo = await ask('/api/c/alpha/me/photo', {
+    method: 'PUT',
+    headers: { ...alma.headers, 'Content-Type': 'image/jpeg' },
+    body: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]),
+  });
+  expect(photo.status).toBe(200);
+  const { photo: named } = await photo.json<{ photo: string }>();
+  expect((await alma.claim('demo-task-1')).status).toBe(200);
+  expect((await anton.tasks()).tasks[0]?.holder).toEqual({
+    id: alpha.member1,
+    name: 'Alma Example',
+    photo: named,
+  });
+  const paused = await ask(`/api/c/alpha/people/${alpha.member1}`, {
+    method: 'PATCH',
+    headers: asta.headers,
+    body: JSON.stringify({ status: 'paused' }),
+  });
+  expect(paused.status).toBe(200);
+  // Still the holder, by name; the photo is served to nobody (story 2.5), so it is named to nobody.
+  for (const who of [anton, asta]) {
+    expect((await who.tasks()).tasks[0]?.holder).toEqual({
+      id: alpha.member1,
+      name: 'Alma Example',
+      photo: null,
+    });
+  }
+});
+
 it('tells a member whose suggestion somebody else published, newest first, and keeps the list to their own', async () => {
   vi.spyOn(clock, 'now').mockReturnValue(new Date('2026-12-01T09:00:00Z'));
   const [alma, aksel] = [await signedIn('alpha.member1'), await signedIn('alpha.coordinator')];
@@ -679,17 +823,21 @@ it('tells a member whose suggestion somebody else published, newest first, and k
   expect((await aksel.change(quiz.id, { ...clear, title: 'A quiz night' })).status).toBe(200);
   vi.spyOn(clock, 'now').mockReturnValue(new Date('2026-12-02T09:00:00Z'));
   expect((await aksel.assign('demo-task-1', alpha.member1)).status).toBe(200);
-  expect((await alma.told()).map(({ kind, task, by, at }) => ({ kind, task, by, at }))).toEqual([
+  expect(
+    (await alma.told()).map(({ kind, task, by, to, at }) => ({ kind, task, by, to, at })),
+  ).toEqual([
     {
       kind: 'assigned',
       task: { id: 'demo-task-1', title: startingTasks[0] },
       by: 'Aksel Example',
+      to: null,
       at: '2026-12-02T09:00:00.000Z',
     },
     {
       kind: 'published',
       task: { id: quiz.id, title: 'A quiz night' },
       by: 'Aksel Example',
+      to: null,
       at: '2026-12-01T09:00:00.000Z',
     },
   ]);
