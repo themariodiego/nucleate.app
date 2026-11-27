@@ -5,6 +5,7 @@ import {
   liveEvents,
   offBoardStates,
   type Accent,
+  type Activity,
   type memberStatuses,
   type ChapterContents,
   type ChapterSettings,
@@ -34,10 +35,18 @@ import { drizzle } from 'drizzle-orm/durable-sqlite';
 import { migrate } from 'drizzle-orm/durable-sqlite/migrator';
 import migrations from '../../migrations/chapter/migrations';
 import { askerHeader } from './doors';
+import {
+  activityFor,
+  addComment,
+  changeComment,
+  deleteComment,
+  type CommentAnswer,
+} from './comments';
 import { changed, isActive, seen, seenColumns } from './members';
 import { notificationsFor } from './notifications';
 import {
   auditLog,
+  comments,
   invitations,
   joinRequests,
   members,
@@ -110,8 +119,8 @@ function empty(tx: Transaction): void {
   // What names a task first, then a task, which names a team, a playbook and members; then a team
   // and what names it, and the history: they point at its members.
   const people = [auditLog, joinRequests, teamMembers, teams, photos, members, invitations];
-  const everything = [notifications, xpLedger, submissions, taskEvents, tasks, ...people, settings];
-  for (const table of [...everything, playbooks, onboardingSteps]) {
+  const everything = [notifications, xpLedger, submissions, taskEvents, comments, tasks];
+  for (const table of [...everything, ...people, settings, playbooks, onboardingSteps]) {
     tx.delete(table).run();
   }
 }
@@ -638,6 +647,68 @@ export class ChapterStore extends DurableObject<Env> {
         return actor && sendBackTask(tx, actor, id, comment, now);
       }),
     );
+  }
+
+  /**
+   * A task's activity (`comments.ts`, story 3.6): what happened to it and every comment on it, in
+   * order, for one of the chapter's members, and nothing for anybody else. A task off the board is
+   * no task here.
+   */
+  activityFor(userId: string, taskId: string): Activity | { refused: 'noTask' } | undefined {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      return actor && activityFor(tx, taskId);
+    });
+  }
+
+  /**
+   * Writes a comment on a task on the board (`comments.ts`), for any member here, in one
+   * transaction: whoever it mentions is told, and the chapter's open tabs hear that the task
+   * changed. Nothing for anybody else.
+   */
+  addComment(userId: string, taskId: string, body: string, now: Date): CommentAnswer {
+    return this.#commented(
+      this.#db.transaction((tx) => {
+        const actor = this.#actor(tx, userId);
+        return actor && addComment(tx, actor, taskId, body, now);
+      }),
+    );
+  }
+
+  /** Changes a comment, for its author alone (`comments.ts`), in one transaction. Nothing for anybody else. */
+  changeComment(
+    userId: string,
+    taskId: string,
+    commentId: string,
+    body: string,
+    now: Date,
+  ): CommentAnswer {
+    return this.#commented(
+      this.#db.transaction((tx) => {
+        const actor = this.#actor(tx, userId);
+        return actor && changeComment(tx, actor, taskId, commentId, body, now);
+      }),
+    );
+  }
+
+  /** Deletes a comment, for its author alone (`comments.ts`), in one transaction. Nothing for anybody else. */
+  deleteComment(
+    userId: string,
+    taskId: string,
+    commentId: string,
+  ): true | { refused: 'noTask' } | undefined {
+    return this.#commented(
+      this.#db.transaction((tx) => {
+        const actor = this.#actor(tx, userId);
+        return actor && deleteComment(tx, actor, taskId, commentId);
+      }),
+    );
+  }
+
+  /** Tells the open tabs that a task changed when a comment on it was written, changed or deleted: the one live word, as a move says it. */
+  #commented<Answer extends object | true | undefined>(answer: Answer): Answer {
+    if (answer && (answer === true || !('refused' in answer))) this.broadcast(liveEvents.tasks);
+    return answer;
   }
 
   /** The chapter's finished work and the member's own XP (`xp.ts`), and nothing for anybody else. */

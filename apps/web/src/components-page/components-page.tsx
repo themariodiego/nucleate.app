@@ -3,6 +3,7 @@ import { useEffect, useId, useState, type ReactNode } from 'react';
 import { hasRoobert } from '../brand-font';
 import { ToldRow } from '../notifications/notifications-card';
 import { inSentence } from '../ui/title-link';
+import { ActivityRow } from '../tasks/activity';
 import { breakable, HolderLine } from '../tasks/task-parts';
 import { Avatar } from '../ui/avatar';
 import { Button } from '../ui/button';
@@ -312,6 +313,34 @@ export default function ComponentsPage() {
                     told={{ ...words.rows.told, at: words.rows.at }}
                     zone={words.rows.zone}
                     title={<span className={inSentence}>{words.rows.task}</span>}
+                  />
+                </ul>
+              </Row>
+              <Row label={words.rows.comment}>
+                <ul className="grid w-full max-w-form grid-cols-1 divide-y divide-line">
+                  <ActivityRow
+                    entry={{
+                      kind: 'sent-back',
+                      id: 'event',
+                      by: { id: 'greta', name: words.rows.told.by, photo: null },
+                      at: words.rows.at,
+                      detail: words.rows.sentBackWith,
+                    }}
+                    photo={undefined}
+                    zone={words.rows.zone}
+                  />
+                  <ActivityRow
+                    entry={{
+                      kind: 'comment',
+                      id: 'comment',
+                      by: { id: 'gudrun', name: words.rows.holder, photo: null },
+                      at: words.rows.at,
+                      body: words.rows.said,
+                      mentions: [...words.rows.mentions],
+                      editedAt: words.rows.editedAt,
+                    }}
+                    photo={undefined}
+                    zone={words.rows.zone}
                   />
                 </ul>
               </Row>

@@ -4,6 +4,7 @@ import {
   memberStatuses,
   notificationKinds,
   roles,
+  taskEventKinds,
   taskSizes,
   taskStates,
   weekDays,
@@ -163,11 +164,28 @@ export const taskEvents = sqliteTable('task_events', {
   memberId: text()
     .notNull()
     .references(() => members.id),
-  kind: text({
-    enum: ['claimed', 'assigned', 'given-back', 'submitted', 'approved', 'sent-back'],
-  }).notNull(),
+  kind: text({ enum: taskEventKinds }).notNull(),
   detail: text().notNull().default(''),
   createdAt,
+});
+
+/**
+ * A comment on a task (story 3.6): plain words, with each mention kept as the member's id in the
+ * form `mentionsIn` reads (`@[id]`), so that a name is looked up as it is now. `editedAt` is the one
+ * mark an edit leaves: no earlier wording is kept. A deleted comment is deleted. Who wrote it is a
+ * member's row, which is never deleted, so a name stays under what its owner wrote.
+ */
+export const comments = sqliteTable('comments', {
+  id,
+  taskId: text()
+    .notNull()
+    .references(() => tasks.id, { onDelete: 'cascade' }),
+  memberId: text()
+    .notNull()
+    .references(() => members.id),
+  body: text().notNull(),
+  createdAt,
+  editedAt: integer({ mode: 'timestamp_ms' }),
 });
 
 /**

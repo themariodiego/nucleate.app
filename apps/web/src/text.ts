@@ -1,4 +1,4 @@
-import type { NotificationKind, XpKind } from '@nucleate/shared';
+import type { NotificationKind, TaskEventKind, XpKind } from '@nucleate/shared';
 
 /**
  * Every string a person reads, in one place, so the words can be reviewed and translated together.
@@ -371,6 +371,55 @@ export const text = {
     // What it named is no longer the chapter's: that choice is taken out, the rest stays as typed.
     teamGone: 'That team is gone. Check it.',
     playbookGone: 'That playbook is gone. Check it.',
+    // A task's activity (story 3.6): what happened to it and the comments on it, in order, and
+    // the field to add a comment. A mention is typed with @ and chosen from the chapter's people.
+    activity: {
+      title: 'Activity',
+      none: 'Nothing yet. Comments, and what happens to this task, are listed here.',
+      notLoaded: 'The activity could not be loaded.',
+      // What happened, as a line under who did it; the reason or the comment follows, where there is one.
+      did: {
+        claimed: 'claimed this task.',
+        assigned: (to: string) => `assigned it to ${to}.`,
+        'given-back': 'gave it back.',
+        submitted: 'sent it for review.',
+        'sent-back': 'asked for changes.',
+        approved: 'approved it.',
+      } satisfies Record<TaskEventKind, string | ((to: string) => string)>,
+      // Beside the time of a comment that was changed: the one mark an edit leaves.
+      edited: 'Edited',
+      // The field, its label while a comment is written anew and while one is changed, and its hint.
+      comment: 'Add a comment',
+      editComment: 'Edit your comment',
+      commentHint: 'Type @ to mention somebody. They are told.',
+      add: 'Add comment',
+      noComment: 'Write a comment.',
+      save: 'Save',
+      cancel: 'Cancel',
+      edit: 'Edit',
+      delete: 'Delete',
+      // The people offered for a mention, under the field, each a button; and when nobody matches.
+      mention: 'Mention',
+      mentionNamed: (name: string) => `Mention ${name}`,
+      nobodyMatches: 'Nobody here matches.',
+      // Before a comment goes: it is the author's own, and nothing brings it back.
+      deleteAsk: {
+        title: 'Delete this comment?',
+        means: 'It cannot be brought back.',
+        delete: 'Delete',
+        cancel: 'Cancel',
+      },
+      // Toasts: one line, about thirty letters on the narrowest phone.
+      added: 'Comment added.',
+      saved: 'Comment saved.',
+      deleted: 'Comment deleted.',
+      notKept: 'That did not work. Try again.',
+      // No answer came: the server may have kept it. The activity is asked for anew.
+      noAnswer: 'No answer. Check the activity.',
+      // Somebody mentioned is no longer here, or the comment is gone meanwhile.
+      noMember: 'Somebody you mention is no longer here.',
+      gone: 'That comment is gone.',
+    },
   },
   // What a member is told (story 3.3): a plain list on Home, until story 4.4 adds the bell and the emails.
   notifications: {
@@ -388,6 +437,7 @@ export const text = {
       submitted: (by: string) => `${by} sent`,
       approved: (by: string) => `${by} approved`,
       'sent-back': (by: string) => `${by} asked for changes to`,
+      mentioned: (by: string) => `${by} mentioned you in a comment on`,
     } satisfies Record<NotificationKind, (by: string) => string>,
     after: (kind: NotificationKind, to: string | null) =>
       ({
@@ -398,6 +448,7 @@ export const text = {
         submitted: ' for review.',
         approved: '. It is done.',
         'sent-back': '.',
+        mentioned: '.',
       })[kind],
   },
   // The chapter's finished work and the member's XP, on Home (story 3.5, answer A4): the small

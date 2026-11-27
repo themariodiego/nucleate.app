@@ -12,7 +12,6 @@ import {
   reviewerOf,
   whoMay,
   type NewTask,
-  type ShownMember,
   type Submit,
   type Task,
   type TaskChange,
@@ -21,18 +20,9 @@ import {
 } from '@nucleate/shared';
 import { and, desc, eq, inArray, max, ne, sql } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
-import { isActive, seen, seenColumns } from './members';
+import { isActive, shownMember } from './members';
 import { tell } from './notifications';
-import {
-  members,
-  photos,
-  playbooks,
-  submissions,
-  taskEvents,
-  tasks,
-  teamMembers,
-  teams,
-} from './schema';
+import { members, playbooks, submissions, taskEvents, tasks, teamMembers, teams } from './schema';
 import { settingsForTasks } from './settings';
 import { approvedXpOf, credit } from './xp';
 
@@ -86,23 +76,6 @@ function approved(tx: Transaction, taskId: string) {
   const last = newestEvent(tx, taskId, 'approved');
   const by = last && shownMember(tx, last.memberId);
   return last && by ? { by, xp: approvedXpOf(tx, taskId), at: last.at.toISOString() } : null;
-}
-
-/**
- * A member a task names, its holder or its reviewer, as the other members see a member (`seen`,
- * the one projection): by name and photo, where a paused member's photo is served to nobody and
- * so named to nobody. The name stays while they are paused or removed, for what they hold.
- */
-function shownMember(tx: Transaction, memberId: string): ShownMember | null {
-  const row = tx
-    .select(seenColumns)
-    .from(members)
-    .leftJoin(photos, eq(photos.memberId, members.id))
-    .where(eq(members.id, memberId))
-    .get();
-  if (!row) return null;
-  const { id, name, photo } = seen(false)(row);
-  return { id, name, photo };
 }
 
 /** A member who can review: one who can open the chapter and has said their name. */
@@ -353,8 +326,8 @@ export function changeTask(
   return told(tx, { ...before, ...change }, actor);
 }
 
-/** A task on the board, by its id, for a move: one that is not there, or not on the board, is no task to anybody who moves one. */
-const onBoard = (tx: Transaction, id: string) => {
+/** A task on the board, by its id, for a move or a comment: one that is not there, or not on the board, is no task to anybody who moves or discusses one. */
+export const onBoard = (tx: Transaction, id: string) => {
   const row = tx.select().from(tasks).where(eq(tasks.id, id)).get();
   return row && !isOffBoard(row.state) ? row : undefined;
 };

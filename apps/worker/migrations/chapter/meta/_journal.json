@@ -85,6 +85,13 @@
       "when": 1795786606735,
       "tag": "0011_xp_ledger",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1795796372935,
+      "tag": "0012_comments",
+      "breakpoints": true
     }
   ]
 }

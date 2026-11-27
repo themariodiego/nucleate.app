@@ -1,4 +1,4 @@
-import { can, isOffBoard, liveEvents, type Task, type Tasks } from '@nucleate/shared';
+import { can, isOffBoard, isOnBoard, liveEvents, type Task, type Tasks } from '@nucleate/shared';
 import { useLocation } from '@tanstack/react-router';
 import { useContext, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { api, photoAt, useAnswer, useLive } from '../api';
@@ -9,6 +9,7 @@ import { NotForYourRole } from '../shell/places';
 import { text } from '../text';
 import { Card } from '../ui/card';
 import { inSentence } from '../ui/title-link';
+import { Activity } from './activity';
 import { TaskActions } from './task-actions';
 import { TaskForm } from './task-form';
 import { breakable, HolderLine, standingOf, TaskFacts } from './task-parts';
@@ -120,16 +121,22 @@ function Standing({
  * (`TaskActions`, stories 3.3 to 3.5).
  * The page hears from the chapter's store when a task on the board was moved, and asks anew,
  * quietly, so that a task somebody else claims shows its holder while the page stands; the form
- * does not listen, so that nothing typed into it is taken away. What follows a review is stories
- * 3.5 and 3.6.
+ * does not listen, so that nothing typed into it is taken away. Under the controls, for a task on
+ * the board, its activity (story 3.6): what happened to it and the comments on it, which hears
+ * the same word and asks anew as well (`heard`).
  */
 function TaskRead({ task, board, onChanged }: { task: Task; board: Tasks; onChanged: () => void }) {
   const { chapter } = useMe();
+  const [heard, setHeard] = useState(0);
+  const changed = () => {
+    onChanged();
+    setHeard((times) => times + 1);
+  };
   useLive(chapter.slug, {
     onEvent: (event) => {
-      if (event === liveEvents.tasks) onChanged();
+      if (event === liveEvents.tasks) changed();
     },
-    onReopen: onChanged,
+    onReopen: changed,
   });
   const playbook = board.playbooks.find(({ id }) => id === task.playbookId);
   const holderLine = useRef<HTMLDivElement>(null);
@@ -176,6 +183,7 @@ function TaskRead({ task, board, onChanged }: { task: Task; board: Tasks; onChan
         </>
       )}
       <TaskActions task={task} xp={board.xp[task.size]} onChanged={onChanged} elseTo={holderLine} />
+      {isOnBoard(task.state) && <Activity taskId={task.id} heard={heard} />}
     </Card>
   );
 }
