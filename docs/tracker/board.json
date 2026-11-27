@@ -4793,12 +4793,12 @@
       "story": "3.7",
       "title": "Get nudged about due and quiet tasks",
       "parent": "NA-3",
-      "status": "In Review",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-3-stories.md#story-37-get-nudged-about-due-and-quiet-tasks",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-27T22:16",
-      "updates": 7,
+      "updated": "2026-11-27T22:37",
+      "updates": 8,
       "comments": [
         {
           "at": "2026-11-27T19:42",
@@ -4841,6 +4841,12 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-27T22:37",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Review, second pass: approved. Range e65102b..7fe8627 read by the same code reviewer (no must-fix: givenBack reads the newest event of any kind; the alarm awaited with the runtime's retries and idempotent passes; a snooze puts off the question alone; the holder told of a return; earlier tests adjusted not weakened) and looked at again by the same design reviewer (all five items met; axe clean). The orchestrator's five checks on d883342: typecheck pass, lint pass, pnpm test 1017 of 1017, pnpm e2e 249 of 250 in 14.4 min with the one failure story 3.5's AC3 falling in its setup on the chapter-start 409 (passed alone; the test support's fault, handed to a fix of its own before QA records), pnpm check pass (isolation 157 of 157, shell 162.0 KB of 180). Carried in docs/reviews/na-34-review.md, second pass (gate: a wake pass that throws would block the chapter, fail soft; the query counts; past questions kept on Home for Epic 4's bell). To QA: three criteria at e2e/na-34.spec.ts (AC1 to AC3 as the hand-over names them)."
         }
       ]
     },
