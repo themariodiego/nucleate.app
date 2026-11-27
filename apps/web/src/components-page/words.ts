@@ -102,6 +102,12 @@ export const words = {
     told: { kind: 'reassigned' as const, by: 'Greta Example', to: 'Carl Example' },
     at: '2026-12-01T09:00:00.000Z',
     zone: 'Europe/Copenhagen',
+    comment:
+      'A row of a task’s activity (story 3.6): who, and in the same line what happened; a comment’s words with a mention as the member’s name; when, on the reader’s clock, marked Edited where it was changed',
+    said: 'Thanks @[carl], can you book the hall for the meetup?',
+    mentions: [{ id: 'carl', name: 'Carl Example' }],
+    editedAt: '2026-12-01T09:20:00.000Z',
+    sentBackWith: 'Add the photos from the evening, and say how many came.',
   },
   taskControls: {
     title: 'Task controls',
@@ -126,6 +132,12 @@ export const words = {
     askForChanges: 'Ask for changes',
     changes: 'What to change',
     changesHint: 'A few lines for whoever did the work: what is missing or wrong.',
+    chooser:
+      'The people offered for a mention under a comment’s field (story 3.6): a dense button for each who matches what was typed after the @, or one line when nobody does',
+    people: [
+      { id: 'nora', name: 'Nora Example' },
+      { id: 'carl', name: 'Carl Example' },
+    ],
   },
   sheet: {
     title: 'Sheet',

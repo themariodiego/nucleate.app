@@ -106,6 +106,25 @@ export const settingChangedSchema = z.object({
 });
 export type SettingChanged = z.infer<typeof settingChangedSchema>;
 
+/**
+ * A comment a lead deleted that was not their own (story 3.6, answer A40), as the history lists
+ * it: who deleted it, whose it was, by the name they have in the chapter now, and on which task,
+ * as it is titled now. The words themselves are gone with the comment.
+ */
+export const commentDeletedSchema = z.object({
+  id: z.string(),
+  by: z.string(),
+  at: z.iso.datetime(),
+  kind: z.literal('comment-deleted'),
+  author: z.string(),
+  task: z.object({ id: z.string(), title: z.string() }),
+});
+export type CommentDeleted = z.infer<typeof commentDeletedSchema>;
+
+/** One entry of the chapter's history: a setting changed, or a comment a lead deleted. */
+export const historyEntrySchema = z.union([settingChangedSchema, commentDeletedSchema]);
+export type HistoryEntry = z.infer<typeof historyEntrySchema>;
+
 /** Why a change of settings was not made: it would leave the XP of the three sizes out of order. */
 export const settingsRefusedSchema = z.object({ refused: z.literal('xpOrder') });
 export type SettingsRefused = z.infer<typeof settingsRefusedSchema>;
@@ -122,7 +141,7 @@ export const historyShown = 100;
 export const chapterSettingsSchema = z.object({
   settings: settingsSchema,
   timeZoneSaved: z.boolean(),
-  history: z.array(settingChangedSchema),
+  history: z.array(historyEntrySchema),
   older: z.boolean(),
 });
 export type ChapterSettings = z.infer<typeof chapterSettingsSchema>;

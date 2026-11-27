@@ -4,6 +4,7 @@ import {
   sessionSchema,
   startingSettings,
   type SettingsChange,
+  type HistoryEntry,
 } from '@nucleate/shared';
 import { runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
@@ -22,6 +23,9 @@ const ask = (path: string, { headers, ...init }: Asked = {}) =>
     env,
   );
 const cookieOf = (answer: Response) => (answer.headers.get('Set-Cookie') ?? '').split(';')[0] ?? '';
+/** The settings' changes among a history, which since story 3.6 lists comments a lead deleted too. */
+const settingsIn = (history: HistoryEntry[]) =>
+  history.flatMap((entry) => ('setting' in entry ? [entry] : []));
 const memberId = (person: string) => `member-demo-${person}`;
 
 /** A browser signed in as a demo person, and what it asks of its chapter's settings. */
@@ -109,7 +113,9 @@ it('changes settings for a lead, and lists each change with who made it and when
     xpMedium: 30,
     xpLarge: 60,
   });
-  expect(twice.history.map(({ setting, from, to, at }) => [setting, from, to, at])).toEqual([
+  expect(
+    settingsIn(twice.history).map(({ setting, from, to, at }) => [setting, from, to, at]),
+  ).toEqual([
     ['xpLarge', 50, 60, later.toISOString()],
     ['xpMedium', 25, 30, later.toISOString()],
     ['xpSmall', 10, 15, later.toISOString()],
@@ -165,7 +171,7 @@ it('lists changes in the order the store made them, also when the clocks of two 
 
   // Newest first as the store made them, each from what the one before it left; the time is kept
   // as it was read, for what a person is shown.
-  expect(history.map(({ from, to, at }) => [from, to, at])).toEqual([
+  expect(settingsIn(history).map(({ from, to, at }) => [from, to, at])).toEqual([
     [11, 12, earlier],
     [10, 11, later],
   ]);
@@ -227,7 +233,7 @@ it('lists nothing for a setting that is set to what it is', async () => {
     timeZoneSaved: false,
   });
   const one = await changed(await asta.change({ name: 'Alpha', xpSmall: 12, xpMedium: 25 }));
-  expect(one.history.map(({ setting, from, to }) => [setting, from, to])).toEqual([
+  expect(settingsIn(one.history).map(({ setting, from, to }) => [setting, from, to])).toEqual([
     ['xpSmall', 10, 12],
   ]);
 });
@@ -404,7 +410,9 @@ it('keeps the changes of two leads, to the same setting too, each under the name
   expect(settings).toMatchObject({ weekStart: 'sunday', leaderboard: 'opt-in' });
   // Nothing is lost unseen: the later change of the two is the setting, and the history holds both,
   // the later one from what the earlier one made it.
-  const large = history.filter(({ setting }) => setting === 'xpLarge').reverse();
+  const large = settingsIn(history)
+    .filter(({ setting }) => setting === 'xpLarge')
+    .reverse();
   expect(large.map(({ by }) => by).sort()).toEqual(['Aksel Example', 'Asta Example']);
   expect(large.map(({ from }) => from)).toEqual([50, large[0]?.to]);
   expect(settings.xpLarge).toBe(large[1]?.to);
@@ -456,7 +464,8 @@ it('answers the hundred newest changes, and says that older ones are kept', asyn
   const { history, older } = await asta.settings();
   expect(history).toHaveLength(100);
   expect(older).toBe(true);
-  expect([history[0]?.to, history.at(-1)?.to]).toEqual([200, 101]);
+  const changes = settingsIn(history);
+  expect([changes[0]?.to, changes.at(-1)?.to]).toEqual([200, 101]);
 });
 
 it('goes back to what a chapter starts with when the demo data is loaded again', async () => {

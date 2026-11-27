@@ -20,6 +20,11 @@ export interface ReviewSubject {
   reviewer: string | null;
 }
 
+/** A comment, as far as who may edit or delete it (story 3.6): the member who wrote it, by their id in the chapter. */
+export interface CommentSubject {
+  author: string;
+}
+
 /**
  * Who may do what, as a table: for each thing that can be asked, the roles that may, and whether
  * the team coordinator of the team it is asked for may too. `invite` is everything about a
@@ -34,7 +39,10 @@ export interface ReviewSubject {
  * it back are every member's, and ask nothing here either. `review-tasks` is approving work that
  * was handed in, or sending it back with a comment (story 3.5): for the task's named reviewer,
  * whatever their role (`reviewer`), and for a lead; never for whoever did the work, whatever
- * their role, which is asked before anything else.
+ * their role, which is asked before anything else. `edit-comments` is changing a comment on a
+ * task (story 3.6): for its author alone (`author`), whatever their role, and for no role as such,
+ * a lead's included. `delete-comments` is deleting one: for its author, and for a lead (answer
+ * A40), whose deletion of another's is listed in the chapter's history.
  */
 const allowed = {
   invite: { roles: ['lead'] },
@@ -45,9 +53,11 @@ const allowed = {
   'publish-tasks': { roles: ['lead', 'coordinator'] },
   'assign-tasks': { roles: ['lead', 'coordinator'] },
   'review-tasks': { roles: ['lead'], reviewer: true },
+  'edit-comments': { roles: [], author: true },
+  'delete-comments': { roles: ['lead'], author: true },
 } as const satisfies Record<
   string,
-  { roles: readonly Role[]; teamCoordinator?: true; reviewer?: true }
+  { roles: readonly Role[]; teamCoordinator?: true; reviewer?: true; author?: true }
 >;
 export type Action = keyof typeof allowed;
 export const actions = Object.keys(allowed) as Action[];
@@ -62,14 +72,20 @@ export type ReviewAction = {
   [A in Action]: (typeof allowed)[A] extends { reviewer: true } ? A : never;
 }[Action];
 
+/** The actions that are asked for one comment, which its author may take whatever their role. */
+export type AuthorAction = {
+  [A in Action]: (typeof allowed)[A] extends { author: true } ? A : never;
+}[Action];
+
 /** The actions that are asked of nothing but the member's role. */
-export type RoleAction = Exclude<Action, TeamAction | ReviewAction>;
+export type RoleAction = Exclude<Action, TeamAction | ReviewAction | AuthorAction>;
 
 /**
  * Whether a member of a chapter may do something there. The one place that decides it: a chapter's
  * store asks here before it does anything, and a screen only to leave out what would be refused.
  * An action asked for one team is asked with the team, and the member's id in the chapter; one
- * asked for a task in review with the task, the same way.
+ * asked for a task in review with the task, and one asked for a comment with the comment, the
+ * same way.
  */
 export function can(actor: { role: Role }, action: RoleAction): boolean;
 export function can(
@@ -83,9 +99,14 @@ export function can(
   task: ReviewSubject,
 ): boolean;
 export function can(
+  actor: { id: string; role: Role },
+  action: AuthorAction,
+  comment: CommentSubject,
+): boolean;
+export function can(
   actor: { id?: string; role: Role },
   action: Action,
-  subject?: TeamSubject | ReviewSubject,
+  subject?: TeamSubject | ReviewSubject | CommentSubject,
 ) {
   // Nobody reviews their own work, whatever their role: asked before the role is.
   if (subject && 'holder' in subject && subject.holder === actor.id) return false;
@@ -95,6 +116,9 @@ export function can(
   }
   if (subject && 'reviewer' in subject && 'reviewer' in allowed[action]) {
     return Boolean(subject.reviewer && subject.reviewer === actor.id);
+  }
+  if (subject && 'author' in subject && 'author' in allowed[action]) {
+    return Boolean(subject.author && subject.author === actor.id);
   }
   return false;
 }

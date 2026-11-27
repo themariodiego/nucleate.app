@@ -1,5 +1,7 @@
 import {
+  activitySchema,
   chapterSettingsSchema,
+  commentEntrySchema,
   consentAnswerSchema,
   consentSchema,
   feedSchema,
@@ -164,6 +166,24 @@ async function moveTask(
 }
 
 /**
+ * Writes a comment on a task (story 3.6): a new one, or, named by its `comment`, a change to one of
+ * the member's own. The comment as it is now, or why it was not written (a 409): somebody it
+ * mentions is no member here. One that is not the member's to change is `not-allowed`, and a
+ * comment or task that is gone `not-found`.
+ */
+async function writeComment(chapter: string, task: string, body: string, comment?: string) {
+  try {
+    const at = `/api/c/${chapter}/tasks/${task}/comments${comment ? `/${comment}` : ''}`;
+    return commentEntrySchema.parse(
+      await (await ask(at, comment ? 'PUT' : 'POST', { body })).json(),
+    );
+  } catch (error) {
+    if (!(error instanceof Refused) || error.said?.status !== 409) throw error;
+    return taskRefusedSchema.parse(await error.said.json());
+  }
+}
+
+/**
  * The one way the web app talks to its server. Each answer is checked against the schema in
  * `packages/shared` that its route is typed by, so the two cannot drift apart unseen.
  */
@@ -241,6 +261,15 @@ export const api = {
     tasksSchema.parse(await (await ask(`/api/c/${chapter}/tasks`)).json()),
   writeTask,
   moveTask,
+  /** A task's activity (story 3.6): what happened to it and the comments on it, oldest first. `not-found` is a task off the board. */
+  activity: async (chapter: string, task: string) =>
+    activitySchema.parse(await (await ask(`/api/c/${chapter}/tasks/${task}/activity`)).json())
+      .activity,
+  writeComment,
+  /** Deletes one of the member's own comments. */
+  deleteComment: async (chapter: string, task: string, comment: string) => {
+    await ask(`/api/c/${chapter}/tasks/${task}/comments/${comment}`, 'DELETE');
+  },
   /** The chapter's finished work, newest first, and the signed-in member's own XP (story 3.5). */
   feed: async (chapter: string) =>
     feedSchema.parse(await (await ask(`/api/c/${chapter}/feed`)).json()),

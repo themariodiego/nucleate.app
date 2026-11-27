@@ -402,7 +402,10 @@ test('AC4: each change is listed in a history with who made it and when', async 
     await expect(entries).toHaveText([/^Greta Example set the time zone to/, /the chapter’s name/]);
   });
   await test.step('With the day and the time the server made it', async () => {
-    const made = (await gamma.kept()).history.find(({ setting }) => setting === 'name');
+    // The history holds settings' changes and, since story 3.6, comments a lead deleted.
+    const made = (await gamma.kept()).history
+      .flatMap((entry) => ('setting' in entry ? [entry] : []))
+      .find(({ setting }) => setting === 'name');
     expect(made?.by).toBe('Greta Example');
     const when = await whenOf(made?.at ?? '');
     expect(when).toMatch(/^\w{3} \d{1,2} \w{3}, \d\d:\d\d$/);

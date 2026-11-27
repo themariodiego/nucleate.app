@@ -104,6 +104,8 @@ const taken: Record<string, () => unknown> = {
     links: ['https://example.com/proof'],
   }),
   'POST /api/c/:chapter/tasks/:id/send-back': () => ({ comment: 'Add the photos.' }),
+  'POST /api/c/:chapter/tasks/:id/comments': () => ({ body: 'Looks good to me.' }),
+  'PUT /api/c/:chapter/tasks/:id/comments/:comment': () => ({ body: 'Looks good to me.' }),
   // Outside a chapter, where Beta is named in the body beside these: a link for Alpha's own lead.
   'POST /api/sign-in/links': () => ({ email: alpha.people[0]?.email }),
 };
@@ -214,7 +216,8 @@ const reached = () =>
 beforeAll(async () => {
   expect((await ask('/api/demo/reset', { method: 'POST', headers: seedToken })).status).toBe(204);
   const [betasLead, birk] = [await signedInAs('beta.lead'), await signedInAs('beta.member1')];
-  // Birk has a photo and asks to join a team; Beta's lead invites a guest and keeps a draft.
+  // Birk has a photo, asks to join a team and comments on a task; Beta's lead invites a guest and
+  // keeps a draft.
   const photo = await ask('/api/c/beta/me/photo', {
     method: 'PUT',
     headers: { ...birk, 'Content-Type': 'image/jpeg' },
@@ -230,9 +233,14 @@ beforeAll(async () => {
     ...{ title: 'A draft of Beta’s lead', why: '', done: '', size: 'small', state: 'draft' },
     ...{ teamId: ofBeta.teams, due: null, playbookId: null },
   });
-  expect([photo.status, request.status, invited.status, draft.status]).toEqual([
-    ...[200, 200, 201, 201],
+  // On one of the tasks every chapter starts with, which is on Beta's board.
+  const comment = await asked(birk, 'POST', '/api/c/beta/tasks/demo-task-1/comments', {
+    body: 'Who takes this one?',
+  });
+  expect([photo.status, request.status, invited.status, draft.status, comment.status]).toEqual([
+    ...[200, 200, 201, 201, 201],
   ]);
+  ofBeta.comments = (await comment.json<{ id: string }>()).id;
   expect((await approvedFor(birk, beta.slug)).status).toBe(200);
   ofBeta.photos = (await photo.json<{ photo: string }>()).photo;
   ofBeta.tasks = (await draft.json<{ id: string }>()).id;

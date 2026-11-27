@@ -1,15 +1,19 @@
 import {
   assignSchema,
+  commentSchema,
   giveBackSchema,
   idInChapterSchema,
   newTaskSchema,
   sendBackSchema,
   submitSchema,
   taskChangeSchema,
+  type Activity,
+  type CommentEntry,
   type Task,
   type Tasks,
 } from '@nucleate/shared';
 import { Hono, type Context } from 'hono';
+import type { CommentAnswer } from '../chapter/comments';
 import { chapterStore } from '../chapter/doors';
 import type { TaskAnswer } from '../chapter/tasks';
 import { clock } from '../clock';
@@ -21,15 +25,21 @@ import { bodyOf } from './body';
  * for a member who may not; 404 for a task that is not there; 409 with the reason for anything
  * else it refused.
  */
-function answered(c: Context<InChapter>, answer: TaskAnswer, made: 200 | 201) {
+function answered(
+  c: Context<InChapter>,
+  answer: TaskAnswer | CommentAnswer | true | { refused: 'noTask' },
+  made: 200 | 201,
+) {
   if (!answer) return c.body(null, 403);
-  if (!('refused' in answer)) return c.json<Task>(answer, made);
+  // A deletion has nothing to answer with.
+  if (answer === true) return c.body(null, 204);
+  if (!('refused' in answer)) return c.json<Task | CommentEntry>(answer, made);
   return answer.refused === 'noTask' ? c.notFound() : c.json(answer, 409);
 }
 
-/** A task's id as it stands in an address, or nothing for one that is no id of this chapter's shape. */
-const idIn = (c: Context<InChapter>) => {
-  const id = c.req.param('id');
+/** A task's id as it stands in an address, or that of a comment, or nothing for one that is no id of this chapter's shape. */
+const idIn = (c: Context<InChapter>, named = 'id') => {
+  const id = c.req.param(named);
   return idInChapterSchema.safeParse(id).success ? id : undefined;
 };
 
@@ -43,7 +53,11 @@ const idIn = (c: Context<InChapter>) => {
  * for every member; `give-back`, with a reason, for its holder; `assign`, with a member, for a
  * lead or coordinator; `submit`, with a note and at least one link, for its holder; and (story
  * 3.5) `approve` and `send-back`, with a comment, for its reviewer or a lead who did not do the
- * work. Each answers the task as it stands, or 409 with why not.
+ * work. Each answers the task as it stands, or 409 with why not. A task's discussion (story 3.6):
+ * every member reads its `activity`, what happened to it and the comments on it in order, and
+ * writes a comment at `comments`; the author alone changes one at `comments/:comment`, and the
+ * author or a lead deletes it there (answer A40).
+ * A comment's mentions must be members here, else 409; a task off the board is 404 to all of these.
  */
 export const tasks = new Hono<InChapter>()
   .get('/', async (c) => {
@@ -100,5 +114,31 @@ export const tasks = new Hono<InChapter>()
     if (!asked || !id) return c.body(null, 400);
     const store = chapterStore(c.env, c.var.chapter);
     const answer = await store.sendBackTask(c.var.userId, id, asked.comment, clock.now());
+    return answered(c, answer, 200);
+  })
+  .get('/:id/activity', async (c) => {
+    const id = idIn(c);
+    if (!id) return c.body(null, 400);
+    const answer = await chapterStore(c.env, c.var.chapter).activityFor(c.var.userId, id);
+    return answer && !('refused' in answer) ? c.json<Activity>(answer) : c.notFound();
+  })
+  .post('/:id/comments', async (c) => {
+    const [id, asked] = [idIn(c), await bodyOf(c, commentSchema)];
+    if (!asked || !id) return c.body(null, 400);
+    const store = chapterStore(c.env, c.var.chapter);
+    return answered(c, await store.addComment(c.var.userId, id, asked.body, clock.now()), 201);
+  })
+  .put('/:id/comments/:comment', async (c) => {
+    const [id, comment, asked] = [idIn(c), idIn(c, 'comment'), await bodyOf(c, commentSchema)];
+    if (!asked || !id || !comment) return c.body(null, 400);
+    const store = chapterStore(c.env, c.var.chapter);
+    const answer = await store.changeComment(c.var.userId, id, comment, asked.body, clock.now());
+    return answered(c, answer, 200);
+  })
+  .delete('/:id/comments/:comment', async (c) => {
+    const [id, comment] = [idIn(c), idIn(c, 'comment')];
+    if (!id || !comment) return c.body(null, 400);
+    const store = chapterStore(c.env, c.var.chapter);
+    const answer = await store.deleteComment(c.var.userId, id, comment, clock.now());
     return answered(c, answer, 200);
   });

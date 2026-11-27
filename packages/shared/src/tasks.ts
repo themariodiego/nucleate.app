@@ -189,6 +189,21 @@ export type Submit = z.infer<typeof submitSchema>;
 export const sendBackSchema = z.object({ comment: text.min(1) });
 export type SendBack = z.infer<typeof sendBackSchema>;
 
+/**
+ * What happens to a task on the board, as its events are kept (stories 3.3 to 3.5): who claimed it,
+ * who assigned it and to whom, who gave it back and why, who handed it in, who approved it or sent
+ * it back and with what comment. A task's activity (story 3.6) tells them in order.
+ */
+export const taskEventKinds = [
+  'claimed',
+  'assigned',
+  'given-back',
+  'submitted',
+  'approved',
+  'sent-back',
+] as const;
+export type TaskEventKind = (typeof taskEventKinds)[number];
+
 /** The ways a task on the board moves (stories 3.3 to 3.5), each a route of its own under the task. */
 export const taskMoves = [
   'claim',
@@ -334,8 +349,9 @@ export type TaskRefused = z.infer<typeof taskRefusedSchema>;
 /**
  * What a member is told of, in the plain list of story 3.3: a task was assigned to them, a
  * suggestion of theirs was published, (answer A36) a task they held was taken back by a lead or
- * coordinator, or given to somebody else, (story 3.4) work waits for their review, and (story
- * 3.5) their work was approved, or sent back with changes asked.
+ * coordinator, or given to somebody else, (story 3.4) work waits for their review, (story 3.5)
+ * their work was approved, or sent back with changes asked, and (story 3.6) somebody mentioned
+ * them in a comment on a task.
  */
 export const notificationKinds = [
   'assigned',
@@ -345,6 +361,7 @@ export const notificationKinds = [
   'submitted',
   'approved',
   'sent-back',
+  'mentioned',
 ] as const;
 export type NotificationKind = (typeof notificationKinds)[number];
 

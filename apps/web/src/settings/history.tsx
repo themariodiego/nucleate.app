@@ -3,6 +3,7 @@ import {
   timeOfDay,
   timeZoneOrDevice,
   type ChapterSettings,
+  type HistoryEntry,
   type SettingChanged,
   type SettingName,
 } from '@nucleate/shared';
@@ -41,6 +42,12 @@ function sentence({
   return from === to ? words.set(who, what, after) : words.changed(who, what, before, after);
 }
 
+/** One entry as a sentence: a setting's change, or (story 3.6, answer A40) a comment a lead deleted, by the names and the title as they are now. */
+const sentenceOf = (entry: HistoryEntry) =>
+  'setting' in entry
+    ? sentence(entry)
+    : words.deletedComment(entry.by || words.someone, entry.author, entry.task.title);
+
 /** How many changes are shown at first, and how many more with each press of "Show older changes". */
 const step = 20;
 
@@ -67,18 +74,18 @@ export function History({ history, older }: Pick<ChapterSettings, 'history' | 'o
   return (
     <>
       <ul ref={list} aria-label={words.history} className="grid grid-cols-1 divide-y divide-line">
-        {history.slice(0, shown).map(({ id, by, at, setting, from, to }, index) => (
+        {history.slice(0, shown).map((entry, index) => (
           <li
-            key={id}
+            key={entry.id}
             // Only to be given the keyboard as it is first shown: no stop for Tab.
             tabIndex={index === firstNew ? -1 : undefined}
             className="grid grid-cols-1 gap-4 py-16 first:pt-0 last:pb-0"
           >
             {/* A name of any length, a person's or a chapter's, breaks inside the card. */}
-            <p className="wrap-anywhere">{sentence({ by, setting, from, to })}</p>
+            <p className="wrap-anywhere">{sentenceOf(entry)}</p>
             <p className="text-body-sm text-ink-soft">
-              <time dateTime={at}>
-                {text.when(dayOf(new Date(at), zone), timeOfDay(new Date(at), zone))}
+              <time dateTime={entry.at}>
+                {text.when(dayOf(new Date(entry.at), zone), timeOfDay(new Date(entry.at), zone))}
               </time>
             </p>
           </li>
