@@ -4405,12 +4405,12 @@
       "story": "3.4",
       "title": "Submit my work",
       "parent": "NA-3",
-      "status": "In Review",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-3-stories.md#story-34-submit-my-work",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-27T11:20",
-      "updates": 4,
+      "updated": "2026-11-27T12:13",
+      "updates": 5,
       "comments": [
         {
           "at": "2026-11-27T10:06",
@@ -4435,6 +4435,12 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-27T12:13",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Review, first pass: approved by both reviewers with no must-fix, and returned for one short pass before QA (as story 3.2), since three should-fix items are what this epic returned 3.1 and 3.3 for, or what QA returned 3.3 for. The to-do list is docs/reviews/na-31-review.md under 'Short pass (taken now)', eight items: the keyboard handed to the Board after Cancel and after Leave; Leave not landing under the finger on a phone; the components page shows the story's pieces (headed group, locked sentence, proof links, In review card, leave sheet); the two Send steps get a close-up on their proof; one refusal sentence per cause for a bad link; a browser step for 'Another lead will review it.'; the words ('Add at most five links.', the sent page says it once, short links break at their marks); duplicate links decided in the schema. Answer A37: the reviewer stays read live (Q72 closed). The orchestrator's five checks on 7bc5a0c: typecheck pass, lint pass, pnpm test 949 of 949, pnpm e2e 240 of 240 (13.4 min), pnpm check pass (isolation 129 of 129, shell 156.4 KB of 180)."
         }
       ]
     },
