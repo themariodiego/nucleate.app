@@ -4005,12 +4005,12 @@
       "story": "3.3",
       "title": "Claim a task",
       "parent": "NA-3",
-      "status": "In Review",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-3-stories.md#story-33-claim-a-task",
       "criteria": 5,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-27T09:22",
-      "updates": 19,
+      "updated": "2026-11-27T09:24",
+      "updates": 20,
       "comments": [
         {
           "at": "2026-11-26T21:51",
@@ -4175,6 +4175,12 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-27T09:24",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Review, third pass: spec only. The diff 86bfaad..44b7676 touches e2e/na-30.spec.ts alone (three Board steps split so that a close-up holds the column heading with its count, or the card with its holder's line); no product code, so no reviewer was asked again. The orchestrator confirmed typecheck pass, lint pass, the story's spec 9 of 9. To QA: record again on this head; judge AC3's Board close-up for 'Open 3', AC5's for who holds the task, AC2's for the Open column whole."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-30/"

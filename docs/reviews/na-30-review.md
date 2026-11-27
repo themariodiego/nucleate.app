@@ -50,3 +50,7 @@ What held: the keyboard's shared rule (`KeyboardPlace.elseTo`: the holder's line
 - Story 3.5: `told` and `notifications.ts:53` ask one query per row; the hint "for whoever takes it next" under "Why you take it back"; a shared test holding "three" in `text.ts` to `mostHeld`; `text.ts:675` retypes the notification kind union by hand.
 - Gate: the stale-cookie 401 in `session.ts`; the rest of the first pass's gate list; story 2.6's chapter-start 409 and the demo-inbox cold-app failures the builder saw once after a restart, as the suite's known flaky starts.
 - Story 3.4 (nit): the lead's held-task block has three controls under one divider; Submit and Approve will crowd it.
+
+## Third pass (27 November 2026)
+
+Range `86bfaad..44b7676`: one file, `e2e/na-30.spec.ts`, 19 lines in and 7 out, after QA returned criterion 3 for a film whose Board close-up held the card without its column heading. No product code changed, so no reviewer was asked again; the orchestrator confirmed the diff's one file, typecheck, lint and the story's spec (9 of 9). **In Review → In QA.**
