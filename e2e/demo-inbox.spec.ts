@@ -1,6 +1,6 @@
-import { randomBytes } from 'node:crypto';
 import { demoInboxSchema, outboxSchema, type DemoInbox } from '@nucleate/shared';
 import { expect, type Page } from '@playwright/test';
+import { freshMark } from '../scripts/lib/fresh-mark.mjs';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import { closeUp, test } from './support/evidence';
@@ -139,7 +139,7 @@ const bearer = (token = '') => ({ Authorization: `Bearer ${token}` });
 
 /** Starts a chapter and signs its lead in by her invitation, with her name said as her first screen asks. */
 async function chapterWithItsLead(page: Page) {
-  const mark = randomBytes(3).toString('hex');
+  const mark = freshMark();
   const [slug, lead] = [`gamma-${mark}`, `lead.${mark}@nucleate.test`];
   const started = await page.request.post('/api/operator/chapters', {
     headers: bearer(OPERATOR_TOKEN),
