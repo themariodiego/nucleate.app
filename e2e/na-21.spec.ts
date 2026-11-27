@@ -1,6 +1,6 @@
-import { randomBytes } from 'node:crypto';
 import { outboxSchema, pendingInvitationsSchema } from '@nucleate/shared';
 import { expect, type Page, type Route } from '@playwright/test';
+import { freshMark } from '../scripts/lib/fresh-mark.mjs';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import { closeUp, openEvidencePage, show, test } from './support/evidence';
@@ -27,7 +27,7 @@ const noTimeZone = { line: '', work: '', skills: [], wants: [], timeZone: null, 
 
 /** Starts a chapter, signs its lead in by her invitation, and names people nobody has invited yet. */
 async function chapterWithItsLead(page: Page, name = 'Gamma') {
-  const mark = randomBytes(3).toString('hex');
+  const mark = freshMark();
   const [slug, lead] = [`${name.toLowerCase()}-${mark}`, `lead.${mark}@nucleate.test`];
   const started = await page.request.post('/api/operator/chapters', {
     headers: bearer(OPERATOR_TOKEN),

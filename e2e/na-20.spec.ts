@@ -1,6 +1,6 @@
-import { randomBytes } from 'node:crypto';
 import { chapterContentsSchema, outboxSchema } from '@nucleate/shared';
 import { expect, type Page } from '@playwright/test';
+import { freshMark } from '../scripts/lib/fresh-mark.mjs';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { closeUp, openEvidencePage, run, show, test } from './support/evidence';
 
@@ -11,7 +11,7 @@ const { SEED_TOKEN, OPERATOR_TOKEN } = readSettings();
 const bearer = (token = '') => ({ Authorization: `Bearer ${token}` });
 
 function newChapter(name = 'Gamma') {
-  const slug = `${name.toLowerCase()}-${randomBytes(3).toString('hex')}`;
+  const slug = `${name.toLowerCase()}-${freshMark()}`;
   return { name, slug, lead: `${slug}.lead@nucleate.test` };
 }
 type Chapter = ReturnType<typeof newChapter>;

@@ -1,6 +1,6 @@
-import { randomBytes } from 'node:crypto';
 import { meSchema, outboxSchema } from '@nucleate/shared';
 import { expect, type Page, type Route } from '@playwright/test';
+import { freshMark } from '../scripts/lib/fresh-mark.mjs';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { phone } from '../scripts/lib/screens.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
@@ -385,7 +385,7 @@ const longName = 'Maximiliane Alexandra Konstantinopoulou-Wolfeschlegelsteiner';
 
 /** Starts a chapter and opens its lead's invitation: she stands at its name step. */
 async function ownChapter(page: Page, name = 'Gamma') {
-  const mark = randomBytes(3).toString('hex');
+  const mark = freshMark();
   const [slug, lead] = [`gamma-${mark}`, `lead.${mark}@nucleate.test`];
   const started = await page.request.post('/api/operator/chapters', {
     headers: { Authorization: `Bearer ${OPERATOR_TOKEN}` },

@@ -1,6 +1,6 @@
-import { randomBytes } from 'node:crypto';
 import { outboxSchema } from '@nucleate/shared';
 import { expect, type Cookie, type Page, type Route } from '@playwright/test';
+import { freshMark } from '../scripts/lib/fresh-mark.mjs';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { phone } from '../scripts/lib/screens.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
@@ -28,7 +28,7 @@ interface Teams {
  * its lead. `signInAs` puts the page in the shoes of any of them; nobody signs in twice.
  */
 async function gammaWith(page: Page, people: Record<string, 'member' | 'coordinator'>) {
-  const mark = randomBytes(3).toString('hex');
+  const mark = freshMark();
   const slug = `gamma-${mark}`;
   const email = (who: string) => `${who}.${mark}@nucleate.test`;
   const nameOf = (who: string) => `${who[0]?.toUpperCase() ?? ''}${who.slice(1)} Example`;

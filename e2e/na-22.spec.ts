@@ -1,6 +1,6 @@
-import { randomBytes } from 'node:crypto';
 import { meSchema, outboxSchema, photoLimits, profileLimits, type Profile } from '@nucleate/shared';
 import { expect, type Locator, type Page } from '@playwright/test';
+import { freshMark } from '../scripts/lib/fresh-mark.mjs';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import { claudeCallback, connectorClient } from './support/connector-client';
@@ -50,7 +50,7 @@ async function signInAgain(page: Page, email: string) {
 
 /** Starts a chapter and opens its lead's invitation: she arrives at the chapter, with no name yet. */
 async function chapterWithItsLead(page: Page, first = 'lead') {
-  const mark = randomBytes(3).toString('hex');
+  const mark = freshMark();
   const [slug, lead] = [`gamma-${mark}`, `${first}.${mark}@nucleate.test`];
   const started = await page.request.post('/api/operator/chapters', {
     headers: bearer(OPERATOR_TOKEN),
