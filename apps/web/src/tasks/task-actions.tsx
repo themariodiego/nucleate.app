@@ -1,9 +1,11 @@
 import {
   can,
+  isHeld,
   isOnBoard,
   taskLimits,
   type Assign,
   type GiveBack,
+  type Submit,
   type Task,
   type TaskMove,
   type TaskRefused,
@@ -15,11 +17,13 @@ import { useMe } from '../shell/chapter';
 import { ChooseMember } from '../teams/team-parts';
 import { text } from '../text';
 import { Button } from '../ui/button';
+import { ControlGroup } from '../ui/control-group';
 import { Field } from '../ui/field';
 import { oncePerGesture } from '../ui/keyboard';
 import { KeyboardPlace } from '../ui/keyboard-place';
 import { waitingBlock, waitingLine } from '../ui/skeleton';
 import { useToast } from '../ui/toast';
+import { SubmitForm } from './submit-form';
 
 const words = text.tasks;
 
@@ -45,7 +49,7 @@ function useMoveTask(task: Task, onChanged: () => void) {
   const [moving, setMoving] = useState<TaskMove>();
   const [refused, setRefused] = useState<string>();
   const showToast = useToast();
-  const move = (way: TaskMove, said: string, asked?: GiveBack | Assign, holder = '') => {
+  const move = (way: TaskMove, said: string, asked?: GiveBack | Assign | Submit, holder = '') => {
     if (moving) return;
     setMoving(way);
     setRefused(undefined);
@@ -204,14 +208,17 @@ function LeadsControls({ moving, move }: Pick<Move, 'moving' | 'move'>) {
 }
 
 /**
- * What a member does with a task on the board (story 3.3), under what it says. Open: Claim task,
- * for everybody, and for a lead or coordinator whom to assign it to. Held by the member: why they
- * give it back, and Give back. Held by somebody else: nothing for a member, since the page says
- * who; for a lead or coordinator, why they take it from them, and Give back or Assign to
- * (answer A36). A move that was refused is said here, under the controls, and the page shows
- * the task as it is now; so a claim that came a moment too late reads that it has gone, and then
- * who holds it. Whichever control stands here after a move takes the keyboard, and when none
- * does, the line that says who holds it (`KeyboardPlace`).
+ * What a member does with a task on the board (stories 3.3 and 3.4), under what it says. Open:
+ * Claim task, for everybody, and for a lead or coordinator whom to assign it to. Held by the
+ * member: two groups, handing their work in (`SubmitForm`) and, under it, why they give it back
+ * and Give back. Held by somebody else: nothing for a member, since the page says who; for a lead
+ * or coordinator, why they take it from them, and Give back or Assign to (answer A36). Sent for
+ * review by the member: one sentence, that it can be changed only once it is sent back, which
+ * takes the keyboard when the form leaves; what a reviewer does with it is story 3.5. A move that
+ * was refused is said here, under the controls, and the page shows the task as it is now; so a
+ * claim that came a moment too late reads that it has gone, and then who holds it. Whichever
+ * control stands here after a move takes the keyboard, else its sentence, and when nothing does,
+ * the line that says who holds it (`KeyboardPlace`).
  */
 export function TaskActions({
   task,
@@ -228,38 +235,65 @@ export function TaskActions({
   if (!isOnBoard(task.state)) return null;
   const open = task.state === 'open';
   const held = task.holder?.id === member.id;
+  const inProgress = task.state === 'in progress';
+  const inReview = task.state === 'in review';
   const mayAssign = can(member, 'assign-tasks');
-  const heldByAnother = task.state === 'in progress' && !held;
-  // A task somebody else holds leaves a member nothing to do, and nothing is drawn, unless a
-  // refused move still has to be read: a claim that came a moment too late. The place stays, so
-  // that the keyboard is taken somewhere when the controls leave.
-  const drawn = open || held || (heldByAnother && mayAssign) || refused;
+  const heldByAnother = inProgress && !held;
+  // A task somebody else holds, or one in review, leaves a member nothing to do, and nothing is
+  // drawn, unless a refused move still has to be read: a claim that came a moment too late. The
+  // place stays, so that the keyboard is taken somewhere when the controls leave.
+  const drawn = open || (isHeld(task.state) && held) || (heldByAnother && mayAssign) || refused;
   return (
     <KeyboardPlace elseTo={elseTo}>
       {drawn && (
-        <div className="grid grid-cols-1 justify-items-start gap-16 border-t border-line pt-24">
+        <div className="grid grid-cols-1 gap-24">
           {open && (
-            <Button
-              loading={moving === 'claim'}
-              {...oncePerGesture(() => {
-                move('claim', words.claimed);
-              })}
-            >
-              {words.claim}
-            </Button>
+            <ControlGroup>
+              <Button
+                loading={moving === 'claim'}
+                {...oncePerGesture(() => {
+                  move('claim', words.claimed);
+                })}
+              >
+                {words.claim}
+              </Button>
+              {mayAssign && (
+                <div className="grid w-full grid-cols-1">
+                  <AssignTo
+                    onAssign={(chosen, name) => {
+                      move('assign', words.assigned(name), { member: chosen }, name);
+                      return true;
+                    }}
+                  />
+                </div>
+              )}
+            </ControlGroup>
           )}
-          {open && mayAssign && (
-            <div className="grid w-full grid-cols-1">
-              <AssignTo
-                onAssign={(chosen, name) => {
-                  move('assign', words.assigned(name), { member: chosen }, name);
-                  return true;
-                }}
-              />
-            </div>
+          {inProgress && held && (
+            <>
+              <ControlGroup title={words.handIn}>
+                <SubmitForm
+                  sending={moving === 'submit'}
+                  onSend={(asked) => {
+                    move('submit', words.sent, asked);
+                  }}
+                />
+              </ControlGroup>
+              <ControlGroup title={words.giveItBack}>
+                <HoldersControls moving={moving} move={move} />
+              </ControlGroup>
+            </>
           )}
-          {held && <HoldersControls moving={moving} move={move} />}
-          {heldByAnother && mayAssign && <LeadsControls moving={moving} move={move} />}
+          {heldByAnother && mayAssign && (
+            <ControlGroup title={words.takeItBack}>
+              <LeadsControls moving={moving} move={move} />
+            </ControlGroup>
+          )}
+          {inReview && held && (
+            <p tabIndex={-1} className="border-t border-line pt-24 text-body-sm leading-reading">
+              {words.locked}
+            </p>
+          )}
           {refused && (
             <p role="alert" className="text-body-sm leading-reading text-red-ink">
               {refused}

@@ -6,12 +6,9 @@ import { Bar, NotLoaded } from '../home-screen';
 import { useMe } from '../shell/chapter';
 import { text } from '../text';
 import { Card } from '../ui/card';
+import { inSentence } from '../ui/title-link';
 
 const words = text.notifications;
-
-/** How the task's title is linked in a sentence: a word in it, not a 44-pixel pill. */
-export const inSentence =
-  'text-ink underline underline-offset-4 hover:no-underline active:text-ink-soft';
 
 /**
  * One thing a member was told, as a row of the list: a sentence with the task's title in it as a

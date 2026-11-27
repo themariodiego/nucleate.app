@@ -3,6 +3,7 @@ import {
   giveBackSchema,
   idInChapterSchema,
   newTaskSchema,
+  submitSchema,
   taskChangeSchema,
   type Task,
   type Tasks,
@@ -37,9 +38,10 @@ const idIn = (c: Context<InChapter>) => {
  * suggests one; who may write a draft, publish and decide on a suggestion is the store's to say,
  * by the one permissions function. What is asked is read by its schema before any store is: a
  * task that would be published without saying what done looks like is 400, and nothing is kept.
- * The three moves of a task on the board (story 3.3) are each a route under the task: `claim`,
+ * The moves of a task on the board (stories 3.3 and 3.4) are each a route under the task: `claim`,
  * for every member; `give-back`, with a reason, for its holder; `assign`, with a member, for a
- * lead or coordinator. Each answers the task as it stands, or 409 with why not.
+ * lead or coordinator; `submit`, with a note and at least one link, for its holder. Each answers
+ * the task as it stands, or 409 with why not.
  */
 export const tasks = new Hono<InChapter>()
   .get('/', async (c) => {
@@ -78,4 +80,10 @@ export const tasks = new Hono<InChapter>()
     const { member, reason } = asked;
     const answer = await store.assignTask(c.var.userId, id, member, reason, clock.now());
     return answered(c, answer, 200);
+  })
+  .post('/:id/submit', async (c) => {
+    const [id, asked] = [idIn(c), await bodyOf(c, submitSchema)];
+    if (!asked || !id) return c.body(null, 400);
+    const store = chapterStore(c.env, c.var.chapter);
+    return answered(c, await store.submitTask(c.var.userId, id, asked, clock.now()), 200);
   });

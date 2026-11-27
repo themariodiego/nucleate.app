@@ -6,6 +6,8 @@ import {
   canBecome,
   canBeWritten,
   giveBackSchema,
+  heldStates,
+  isHeld,
   isOffBoard,
   isOnBoard,
   mostHeld,
@@ -13,6 +15,8 @@ import {
   noFilter,
   notificationSchema,
   passesFilter,
+  reviewerOf,
+  submitSchema,
   taskChangeSchema,
   taskLimits,
   taskRefusedSchema,
@@ -44,11 +48,12 @@ it('moves a task as the table says, and by no move that nothing can ask for', ()
     // A draft is saved again, which Save draft on a kept draft asks for, or published.
     'draft → draft',
     'draft → open',
-    // An open task is claimed or assigned (story 3.3), and one in progress is given back. Neither
-    // is written again where it stands: a second claim is refused, not repeated. What a task in
-    // review does next is story 3.5.
+    // An open task is claimed or assigned (story 3.3), and one in progress is given back or handed
+    // in for review (story 3.4). None is written again where it stands: a second claim is refused,
+    // not repeated. What a task in review does next is story 3.5.
     'open → in progress',
     'in progress → open',
+    'in progress → in review',
     // A decision against a suggestion can be taken back by publishing it; deciding against it a
     // second time changes nothing and answers as the first time did.
     'declined → open',
@@ -106,6 +111,7 @@ it('names each way a move on the board is refused, and reads a notification by i
   const given = { ...told, kind: 'reassigned', to: 'Carl Example' };
   expect(notificationSchema.parse(given)).toEqual(given);
   expect(notificationSchema.safeParse({ ...told, kind: 'taken-back' }).success).toBe(true);
+  expect(notificationSchema.safeParse({ ...told, kind: 'submitted' }).success).toBe(true);
   expect(notificationSchema.safeParse({ ...told, kind: 'nudged' }).success).toBe(false);
   expect(notificationSchema.safeParse({ ...told, at: 'yesterday' }).success).toBe(false);
 });
@@ -179,7 +185,7 @@ it('has the four columns of the board in their order, and every other state off 
 });
 
 it('shows a task under a filter by its team, its size and whether it is the reader’s own, each alone and together', () => {
-  const nobody = { holder: null, givenBack: null };
+  const nobody = { holder: null, givenBack: null, reviewer: null, submission: null };
   const task: Task = {
     ...clear,
     ...nobody,
@@ -223,4 +229,66 @@ it('lets no write of what a task says put it into a column of the board but Open
     expect(newTaskSchema.safeParse({ ...clear, state }).success, state).toBe(false);
     expect(taskChangeSchema.safeParse({ ...clear, state }).success, state).toBe(false);
   }
+});
+
+it('takes a submission with a note and one to five https links, kept as given, and nothing less (story 3.4)', () => {
+  const links = ['https://example.com/post', 'https://example.com/photos?set=1#top'];
+  expect(submitSchema.parse({ note: '  Drafted the post.\nSent it. ', links })).toEqual({
+    note: 'Drafted the post.\nSent it.',
+    links,
+  });
+  const [link = ''] = links;
+  // A space around an address is let go of: what is kept is the address.
+  expect(submitSchema.parse({ note: 'Done.', links: [` ${link} `] }).links).toEqual([link]);
+  for (const note of ['', '   ', 7, 'a'.repeat(taskLimits.text + 1)]) {
+    expect(submitSchema.safeParse({ note, links }).success, JSON.stringify(note)).toBe(false);
+  }
+  // At least one link, and at most five, each once; each a web address that begins https.
+  expect(submitSchema.safeParse({ note: 'Done.', links: [] }).success).toBe(false);
+  const twice = submitSchema.safeParse({ note: 'Done.', links: [link, `${link}#top`, link] });
+  expect(twice.success).toBe(false);
+  expect(twice.error?.issues.map(({ path, code }) => [path.join('.'), code])).toEqual([
+    ['links', 'custom'],
+  ]);
+  expect(submitSchema.safeParse({ note: 'Done.' }).success).toBe(false);
+  const many = (count: number) => Array.from({ length: count }, (_, at) => `${link}/${at}`);
+  expect(submitSchema.safeParse({ note: 'Done.', links: many(5) }).success).toBe(true);
+  expect(submitSchema.safeParse({ note: 'Done.', links: many(6) }).success).toBe(false);
+  for (const bad of [
+    'http://example.com/post',
+    'ftp://example.com/post',
+    'example.com/post',
+    'https://',
+    'https://localhost/post',
+    `https://example.com/${'a'.repeat(taskLimits.link)}`,
+    7,
+  ]) {
+    const refused = submitSchema.safeParse({ note: 'Done.', links: [link, bad] });
+    expect(refused.success, JSON.stringify(bad)).toBe(false);
+    // The refusal names the link, so that a page can say which line.
+    expect(refused.error?.issues.map(({ path }) => path.join('.'))).toEqual(['links.1']);
+  }
+});
+
+it('counts a task in review as held, with one in progress: both toward the three', () => {
+  expect(heldStates).toEqual(['in progress', 'in review']);
+  expect(taskStates.filter(isHeld)).toEqual(['in progress', 'in review']);
+  expect(mostHeld).toBe(3);
+});
+
+it('names a task’s reviewer by the one rule of answer A7: the team coordinator, else the publisher, else a lead, never the holder', () => {
+  const chapter = { coordinator: 'carl', publisher: 'greta', leads: ['greta', 'lena'] };
+  expect(reviewerOf(chapter, 'nora')).toBe('carl');
+  // The coordinator did the work: whoever published it.
+  expect(reviewerOf(chapter, 'carl')).toBe('greta');
+  // No team, or a team with no coordinator: the publisher.
+  expect(reviewerOf({ ...chapter, coordinator: null }, 'nora')).toBe('greta');
+  // Published by nobody, as a chapter's first three tasks are: a lead, the first preferred.
+  expect(reviewerOf({ ...chapter, coordinator: null, publisher: null }, 'nora')).toBe('greta');
+  // The publisher did the work, and is the first lead: the next lead.
+  expect(reviewerOf({ ...chapter, coordinator: null }, 'greta')).toBe('lena');
+  // The one lead of a chapter holds a task they published: nobody is named.
+  expect(reviewerOf({ coordinator: null, publisher: 'greta', leads: ['greta'] }, 'greta')).toBe(
+    null,
+  );
 });
