@@ -44,7 +44,10 @@ export {
   roles,
   whoMay,
   type Action,
+  type ReviewAction,
+  type ReviewSubject,
   type Role,
+  type RoleAction,
   type TeamAction,
   type TeamSubject,
 } from './permissions';
@@ -109,6 +112,7 @@ export {
   notificationsSchema,
   passesFilter,
   reviewerOf,
+  sendBackSchema,
   shownMemberSchema,
   submissionSchema,
   submitSchema,
@@ -131,6 +135,7 @@ export {
   type NotificationKind,
   type Notifications,
   type OffBoardState,
+  type SendBack,
   type ShownMember,
   type Submission,
   type Submit,
@@ -154,6 +159,17 @@ export {
   timeZoneOrDevice,
   timeZones,
 } from './dates';
+export {
+  fastReviewHours,
+  fastReviewXp,
+  feedItemSchema,
+  feedSchema,
+  isFastReview,
+  xpKinds,
+  type Feed,
+  type FeedItem,
+  type XpKind,
+} from './xp';
 export {
   memberStatuses,
   ownProfileSchema,

@@ -1,17 +1,18 @@
 import { expect, it } from 'vitest';
 import { actions, can, roles, whoMay } from './permissions';
 
+// An action asked of a role alone, or, for the two that take a subject, of a team nobody
+// coordinates and of somebody else's task that names no reviewer: what the role alone decides.
+const byRoleAlone = (role: (typeof roles)[number], action: (typeof actions)[number]) =>
+  action === 'answer-join-requests'
+    ? can({ id: 'm1', role }, action, { coordinator: null })
+    : action === 'review-tasks'
+      ? can({ id: 'm1', role }, action, { holder: 'm2', reviewer: null })
+      : can({ role }, action);
+
 it('decides every action for every role, as the table says', () => {
-  const nobodyCoordinates = { coordinator: null };
   const table = Object.fromEntries(
-    actions.map((action) => [
-      action,
-      roles.map((role) =>
-        action === 'answer-join-requests'
-          ? can({ id: 'm1', role }, action, nobodyCoordinates)
-          : can({ role }, action),
-      ),
-    ]),
+    actions.map((action) => [action, roles.map((role) => byRoleAlone(role, action))]),
   );
   // In the order of the roles: a lead, a coordinator, a member.
   expect(table).toEqual({
@@ -22,7 +23,34 @@ it('decides every action for every role, as the table says', () => {
     'change-settings': [true, false, false],
     'publish-tasks': [true, true, false],
     'assign-tasks': [true, true, false],
+    'review-tasks': [true, false, false],
   });
+});
+
+it('lets a task’s named reviewer review it, whatever their role, a lead too, and never whoever did the work (story 3.5)', () => {
+  const norasWork = { holder: 'nora', reviewer: 'carl' };
+  for (const role of roles) {
+    expect(can({ id: 'carl', role }, 'review-tasks', norasWork), role).toBe(true);
+  }
+  // A lead who is not the named reviewer may; a coordinator or a member who is not may not.
+  expect(can({ id: 'greta', role: 'lead' }, 'review-tasks', norasWork)).toBe(true);
+  expect(can({ id: 'greta', role: 'coordinator' }, 'review-tasks', norasWork)).toBe(false);
+  expect(can({ id: 'greta', role: 'member' }, 'review-tasks', norasWork)).toBe(false);
+  // The holder never reviews their own work: not as the named reviewer, not as a lead.
+  for (const role of roles) {
+    expect(can({ id: 'nora', role }, 'review-tasks', norasWork), role).toBe(false);
+    expect(can({ id: 'nora', role }, 'review-tasks', { holder: 'nora', reviewer: 'nora' })).toBe(
+      false,
+    );
+  }
+  // Nobody is named: a lead may, nobody else; an empty id is nobody's.
+  expect(can({ id: 'greta', role: 'lead' }, 'review-tasks', { holder: 'nora', reviewer: null })).toBe(
+    true,
+  );
+  expect(can({ id: 'carl', role: 'member' }, 'review-tasks', { holder: 'nora', reviewer: null })).toBe(
+    false,
+  );
+  expect(can({ id: '', role: 'member' }, 'review-tasks', { holder: 'nora', reviewer: '' })).toBe(false);
 });
 
 it('lets a team’s own team coordinator answer its requests, whatever their role, and nobody else', () => {
@@ -39,13 +67,9 @@ it('lets a team’s own team coordinator answer its requests, whatever their rol
   expect(can({ id: '', role: 'member' }, 'answer-join-requests', { coordinator: '' })).toBe(false);
 });
 
-it('names who may do each action by role, as `can` decides it for a team nobody coordinates', () => {
+it('names who may do each action by role, as `can` decides it for a team nobody coordinates and a task that names no reviewer', () => {
   for (const action of actions) {
-    const may = (role: (typeof roles)[number]) =>
-      action === 'answer-join-requests'
-        ? can({ id: 'm1', role }, action, { coordinator: null })
-        : can({ role }, action);
-    expect(whoMay(action)).toEqual(roles.filter(may));
+    expect(whoMay(action)).toEqual(roles.filter((role) => byRoleAlone(role, action)));
   }
   expect(whoMay('invite')).toEqual(['lead']);
   expect(whoMay('publish-tasks')).toEqual(['lead', 'coordinator']);
