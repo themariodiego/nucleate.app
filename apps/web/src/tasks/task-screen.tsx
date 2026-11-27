@@ -1,7 +1,7 @@
 import { can, isOffBoard, liveEvents, type Task, type Tasks } from '@nucleate/shared';
 import { useLocation } from '@tanstack/react-router';
-import { useContext, useId, useState } from 'react';
-import { api, useAnswer, useLive } from '../api';
+import { useContext, useId, useRef, useState, type RefObject } from 'react';
+import { api, photoAt, useAnswer, useLive } from '../api';
 import { Bar, CouldNotLoadNotice, Notice } from '../home-screen';
 import { TitleTakesKeyboard, useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { NotForYourRole } from '../shell/places';
@@ -43,16 +43,30 @@ function Part({
 
 /**
  * Where a task stands, under its facts: a member's own suggestion, which is not on the board; who
- * holds it, and whether that is the reader; or, open again, who last gave it back and why.
+ * holds it, and whether that is the reader (`holderLine`, where the keyboard goes when the
+ * controls under the task leave); or, open again, who last gave it back and why.
  */
-function Standing({ task }: { task: Task }) {
-  const { member } = useMe();
+function Standing({
+  task,
+  holderLine,
+}: {
+  task: Task;
+  holderLine: RefObject<HTMLDivElement | null>;
+}) {
+  const { chapter, member } = useMe();
   if (isOffBoard(task.state)) {
     return <p className="text-body-sm">{standingOf({ ...task, state: task.state }, false)}</p>;
   }
   if (task.holder) {
     const says = task.holder.id === member.id ? words.heldByYou : words.heldBy(task.holder.name);
-    return <HolderLine holder={task.holder} says={says} />;
+    return (
+      <HolderLine
+        ref={holderLine}
+        name={task.holder.name}
+        photo={photoAt(chapter.slug, task.holder.photo)}
+        says={says}
+      />
+    );
   }
   if (task.givenBack) {
     const { by, reason } = task.givenBack;
@@ -78,6 +92,7 @@ function TaskRead({ task, board, onChanged }: { task: Task; board: Tasks; onChan
     onReopen: onChanged,
   });
   const playbook = board.playbooks.find(({ id }) => id === task.playbookId);
+  const holderLine = useRef<HTMLDivElement>(null);
   return (
     <Card className="grid grid-cols-1 gap-24">
       <div className="grid grid-cols-1 gap-12">
@@ -86,7 +101,7 @@ function TaskRead({ task, board, onChanged }: { task: Task; board: Tasks; onChan
         </h1>
         <div role="group" aria-label={words.about} className="grid grid-cols-1 gap-12">
           <TaskFacts task={task} board={board} full />
-          <Standing task={task} />
+          <Standing task={task} holderLine={holderLine} />
         </div>
       </div>
       {task.why && <Part title={words.why}>{task.why}</Part>}
@@ -96,7 +111,7 @@ function TaskRead({ task, board, onChanged }: { task: Task; board: Tasks; onChan
         </Part>
       )}
       {playbook && <Part title={words.playbook}>{playbook.title}</Part>}
-      <TaskActions task={task} onChanged={onChanged} />
+      <TaskActions task={task} onChanged={onChanged} elseTo={holderLine} />
     </Card>
   );
 }

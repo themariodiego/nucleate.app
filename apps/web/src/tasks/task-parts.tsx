@@ -1,13 +1,11 @@
 import {
   dayOfDate,
   timeZoneOrDevice,
-  type Holder,
   type OffBoardState,
   type Task,
   type Tasks,
 } from '@nucleate/shared';
-import { photoAt } from '../api';
-import { useMe } from '../shell/chapter';
+import type { Ref } from 'react';
 import { text } from '../text';
 import { Avatar } from '../ui/avatar';
 import { Tag } from '../ui/tag';
@@ -30,16 +28,34 @@ export function standingOf(task: Task & { state: OffBoardState }, mayPublish: bo
 
 /**
  * Who holds a task (story 3.3): their photo, 32 pixels, and beside it their name, or on the
- * task's own page what they are to the reader ("You hold this task.", "Held by Nora Example").
- * One line, whatever the width: a name too long for a board's column of 186 pixels, at 1024,
- * is cut with an ellipsis after the photo, and read whole on the task's page.
+ * task's own page what they are to the reader ("You hold this task.", "Held by Nora Example.").
+ * On a board card (`cut`) it is one line whatever the width: a name too long for a column of 186
+ * pixels, at 1024, is cut with an ellipsis after the photo. On the task's page the words wrap, so
+ * that a name is read whole. The line can be given the keyboard: it is where the keyboard goes
+ * when the task's controls leave the page (`KeyboardPlace`).
  */
-export function HolderLine({ holder, says = holder.name }: { holder: Holder; says?: string }) {
-  const { chapter } = useMe();
+export function HolderLine({
+  name,
+  photo,
+  says = name,
+  cut = false,
+  ref,
+}: {
+  name: string;
+  /** Where the holder's photo is shown from, or nothing for their letters. */
+  photo: string | undefined;
+  says?: string;
+  cut?: boolean;
+  ref?: Ref<HTMLDivElement>;
+}) {
   return (
-    <div className="flex min-w-0 items-center gap-8 text-body-sm">
-      <Avatar size="small" name={holder.name} src={photoAt(chapter.slug, holder.photo)} alt="" />
-      <span className="min-w-0 truncate">{says}</span>
+    <div
+      ref={ref}
+      tabIndex={ref ? -1 : undefined}
+      className={`flex min-w-0 gap-8 text-body-sm ${cut ? 'items-center' : 'items-start'}`}
+    >
+      <Avatar size="small" name={name} src={photo} alt="" />
+      <span className={cut ? 'min-w-0 truncate' : 'min-w-0 self-center wrap-anywhere'}>{says}</span>
     </div>
   );
 }

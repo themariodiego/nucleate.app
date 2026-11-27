@@ -1,6 +1,7 @@
 import { boardStates, type BoardState, type Task, type Tasks } from '@nucleate/shared';
 import { Link } from '@tanstack/react-router';
 import { useId } from 'react';
+import { photoAt } from '../api';
 import { Bar } from '../home-screen';
 import { useMe } from '../shell/chapter';
 import { text } from '../text';
@@ -48,7 +49,13 @@ export function TaskList<Listed extends Task>({
           ) : (
             <TaskFacts task={task} board={board} />
           )}
-          {task.holder && <HolderLine holder={task.holder} />}
+          {task.holder && (
+            <HolderLine
+              cut
+              name={task.holder.name}
+              photo={photoAt(chapter.slug, task.holder.photo)}
+            />
+          )}
         </li>
       ))}
     </ul>

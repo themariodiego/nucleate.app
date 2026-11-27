@@ -234,11 +234,13 @@ export const text = {
     about: 'About this task',
     // Where a task on the board stands (story 3.3): who holds it, or who last gave it back and why.
     heldByYou: 'You hold this task.',
-    heldBy: (name: string) => `Held by ${name}`,
+    heldBy: (name: string) => `Held by ${name}.`,
     givenBackBy: (name: string, reason: string) => `Given back by ${name}: “${reason}”`,
     claim: 'Claim task',
     giveBack: 'Give back',
     reason: 'Why you give it back',
+    // For a lead or coordinator taking a task from its holder (answer A36).
+    reasonToTake: 'Why you take it back',
     reasonHint: 'A short line for whoever takes it next.',
     noReason: 'Say why, in a few words.',
     assignTo: 'Assign to',
@@ -251,9 +253,9 @@ export const text = {
     notMoved: 'That did not work. Try again.',
     // Why a move was refused, said on the page and left there: a toast would be gone before it is read.
     refused: {
-      holdLimit: (most: number) =>
-        `You hold ${most} tasks already. Give one back to claim this one.`,
-      holdLimitOf: (name: string, most: number) => `${name} holds ${most} tasks already.`,
+      // The limit is `mostHeld`, three, spelt out as a word in a sentence.
+      holdLimit: 'You hold three tasks already. Give one back to claim this one.',
+      holdLimitOf: (name: string) => `${name} holds three tasks already.`,
       gone: 'It has gone. Somebody claimed it a moment ago.',
       noMember: 'That person is no longer here.',
     },
@@ -309,14 +311,26 @@ export const text = {
   // What a member is told (story 3.3): a plain list on Home, until story 4.4 adds the bell and the emails.
   notifications: {
     title: 'Notifications',
-    none: 'Nothing for you yet. When a task is assigned to you, or a suggestion of yours is published, it is listed here.',
+    // One line: what will be listed here.
+    none: 'Nothing yet. Tasks given to you are listed here.',
     notLoaded: 'The notifications could not be loaded.',
-    // Each sentence has the task's title after it, in quotes, as a link; `after` ends the sentence.
+    // Each sentence has the task's title after it, in quotes, as a link, and `after` ends it: for
+    // a task given to somebody else, with their name.
     told: {
       assigned: (by: string) => `${by} assigned you`,
       published: (by: string) => `${by} published your suggestion`,
+      'taken-back': (by: string) => `${by} took back`,
+      reassigned: (by: string) => `${by} gave`,
     },
-    after: { assigned: '', published: ' It is on the board.' },
+    after: (kind: 'assigned' | 'published' | 'taken-back' | 'reassigned', to: string | null) =>
+      ({
+        assigned: '.',
+        published: '. It is on the board.',
+        'taken-back': '. It is open again.',
+        reassigned: to ? ` to ${to}.` : '.',
+      })[kind],
+    // "Tue 1 Dec, 09:00", in the reader's own time zone.
+    when: (day: string, time: string) => `${day}, ${time}`,
   },
   // A chapter's teams, which everybody sees and a lead starts and fills. A team's coordinator is a
   // "team coordinator" wherever it is named, so that it is never read as the chapter's role.
