@@ -2,7 +2,7 @@ import { boardStates, type BoardState, type Task, type Tasks } from '@nucleate/s
 import { Link } from '@tanstack/react-router';
 import { useId } from 'react';
 import { photoAt } from '../api';
-import { Bar } from '../home-screen';
+import { Bar } from '../ui/skeleton';
 import { useMe } from '../shell/chapter';
 import { text } from '../text';
 import { EmptyState } from '../ui/empty-state';

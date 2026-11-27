@@ -1,4 +1,4 @@
-import type { NotificationKind } from '@nucleate/shared';
+import type { NotificationKind, XpKind } from '@nucleate/shared';
 
 /**
  * Every string a person reads, in one place, so the words can be reviewed and translated together.
@@ -122,7 +122,7 @@ export const text = {
   places: {
     home: {
       name: 'Home',
-      toCome: 'Your tasks, your week and the feed will be here.',
+      toCome: 'Your tasks and your week will be here.',
       firstStep: ['Fill in your profile', 'Change your profile'],
     },
     // Board has content of its own since story 3.1: its words are under `tasks`.
@@ -259,8 +259,9 @@ export const text = {
     changesAskedBy: (name: string) => `Changes asked by ${name}`,
     // The reviewer's controls (story 3.5): two groups, approving and asking for changes.
     review: 'Review',
+    // The consequence before the press: it is final, and nothing takes it back.
     approveMeans: (name: string, xp: number) =>
-      `Approving marks it done and gives ${name} ${xp} XP.`,
+      `Approving marks it done and gives ${name} ${xp} XP. This cannot be undone.`,
     approve: 'Approve',
     askForChanges: 'Ask for changes',
     changes: 'What to change',
@@ -404,6 +405,13 @@ export const text = {
   feed: {
     title: 'Feed',
     yourXp: (xp: number) => `You have ${xp} XP.`,
+    // The member's own awards, each with what earned it: the task's title follows, in quotes, as
+    // a link, and a full stop ends it.
+    yourAwards: 'Your XP',
+    earned: {
+      'task-approved': (xp: number) => `${xp} XP for finishing`,
+      'fast-review': (xp: number) => `${xp} XP for a fast review of`,
+    } satisfies Record<XpKind, (xp: number) => string>,
     // One line: what will be listed here.
     none: 'Nothing yet. Approved work is listed here.',
     notLoaded: 'The feed could not be loaded.',
@@ -562,7 +570,6 @@ export const text = {
       xpLarge: 'the XP for a large task',
     },
     // "Tue 24 Nov, 14:05", in the reader's own time zone.
-    when: (day: string, time: string) => `${day}, ${time}`,
     // The newest twenty are shown; this shows twenty more, of the hundred the server answers.
     showOlder: 'Show older changes',
     // Under the hundredth: there are more, and this page has no way to them yet.

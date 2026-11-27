@@ -1,4 +1,15 @@
-import { Bar } from '../home-screen';
+/**
+ * Words that are on their way, as a grey bar along each line they will take. The words are the
+ * screen's own, in their own type, so the bars take exactly their room. Nobody reads them here: they
+ * are invisible, and a skeleton is hidden from screen readers.
+ */
+export function Bar({ children }: { children: string }) {
+  return (
+    <span className="rounded-field bg-line box-decoration-clone">
+      <span className="invisible">{children}</span>
+    </span>
+  );
+}
 
 /**
  * What a form's skeleton is made of (docs/DESIGN.md, section 4): the form's own layout, with a

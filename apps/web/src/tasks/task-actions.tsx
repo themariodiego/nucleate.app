@@ -14,7 +14,7 @@ import {
 } from '@nucleate/shared';
 import { useRef, useState, type RefObject } from 'react';
 import { api, refusalOf, useAnswer, wasAnswered } from '../api';
-import { NotLoaded } from '../home-screen';
+import { NotLoaded } from '../ui/not-loaded';
 import { useMe } from '../shell/chapter';
 import { ChooseMember } from '../teams/team-parts';
 import { text } from '../text';

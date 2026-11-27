@@ -9,7 +9,8 @@ import {
 import { Link } from '@tanstack/react-router';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { photoAt } from '../api';
-import { Bar, NotLoaded } from '../home-screen';
+import { NotLoaded } from '../ui/not-loaded';
+import { Bar } from '../ui/skeleton';
 import { KeepMe, useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
 import { Avatar } from '../ui/avatar';
