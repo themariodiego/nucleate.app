@@ -55,10 +55,15 @@ function newestEvent(tx: Transaction, taskId: string, ofKind?: EventKind) {
     .get();
 }
 
-/** Who last gave a task back, and why: the newest of its events that says so. */
+/**
+ * Who gave a task back, and why, while that is the last thing that happened to it: the newest
+ * event says. A task held anew since and returned to Open by the store (story 3.7) was given back
+ * by nobody.
+ */
 function givenBack(tx: Transaction, taskId: string) {
-  const last = newestEvent(tx, taskId, 'given-back');
-  return last ? { by: nameOf(tx, last.memberId), reason: last.detail } : null;
+  const last = newestEvent(tx, taskId);
+  if (last?.kind !== 'given-back') return null;
+  return { by: nameOf(tx, last.memberId), reason: last.detail };
 }
 
 /**

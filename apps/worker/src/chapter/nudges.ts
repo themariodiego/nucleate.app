@@ -61,13 +61,15 @@ const heldTasks = (tx: Transaction) =>
 /**
  * Returns a task to Open whose holder was asked whether they are still on it and did not answer
  * in time (story 3.7): `in progress → open` of the one table, an event under the holder's name
- * that the activity shows, and its coordinator told, by the rule of answer A7 (the team's
- * coordinator, else the publisher, else a lead; nobody where the rule names nobody).
+ * that the activity shows, the holder told that it is open again (`unanswered`), and its
+ * coordinator told (`returned`), by the rule of answer A7 (the team's coordinator, else the
+ * publisher, else a lead; nobody where the rule names nobody).
  */
 function returnTask(tx: Transaction, row: Row, holder: string, who: Reviewers, now: Date): boolean {
   if (!canBecome(row.state, 'open')) return false;
   tx.update(tasks).set(freed(now)).where(eq(tasks.id, row.id)).run();
   happened(tx, row.id, holder, 'returned', '', now);
+  tell(tx, holder, 'unanswered', row.id, holder, now);
   const coordinator = reviewerIdFor(row, holder, who);
   if (coordinator) tell(tx, coordinator, 'returned', row.id, holder, now);
   return true;
@@ -79,8 +81,9 @@ function returnTask(tx: Transaction, row: Row, holder: string, who: Reviewers, n
  * should wake next. A due date is a day of the chapter's calendar (story 3.1), so its two nudges go
  * out at the chapter's morning, nine by its clock (`nudgeRules`), two days before and on the day;
  * a task first held later that day is nudged at once. A task nothing has happened to for a week
- * asks its holder whether they are still on it, and three days without an answer return it. While
- * a task is snoozed nothing is written about it. A nudge is written once a day for its task and
+ * asks its holder whether they are still on it, and three days without an answer return it. A
+ * snooze puts the question off, and the question alone: a due date's nudge inside the snoozed day
+ * goes out. A nudge is written once a day for its task and
  * kind, whatever wakes the store (`nudge` in `notifications.ts`), so a pass that runs twice writes
  * nothing twice. The next wake is the earliest moment anything will be due, strictly after `now`.
  */
@@ -95,10 +98,6 @@ export function nudgePass(tx: Transaction, now: Date): Nudged {
   let who: Reviewers | undefined;
   for (const row of heldTasks(tx)) {
     const holder = row.holderId ?? '';
-    if (row.snoozedUntil && row.snoozedUntil > now) {
-      later(row.snoozedUntil);
-      continue;
-    }
     // Asked and unanswered for three days: it goes back to Open, and nothing else is due about it.
     const activity = lastActivityOf(tx, row);
     const asked = questionOf(tx, row, activity);
@@ -119,6 +118,7 @@ export function nudgePass(tx: Transaction, now: Date): Nudged {
     }
     if (asked) later(answerBy(asked));
     else {
+      // A snoozed question is asked again as the snooze ends, where a week's quiet came first.
       const ask = new Date(Math.max(askAt(activity).getTime(), row.snoozedUntil?.getTime() ?? 0));
       // Asked now, the holder has three days to answer: the store wakes then.
       if (ask <= now) later(answerBy(nudge(tx, holder, 'quiet', row.id, today, now) ? now : ask));
@@ -156,10 +156,10 @@ export function stillOnIt(tx: Transaction, actor: Member, id: string, now: Date)
 }
 
 /**
- * The holder snoozes the nudges about a task they were asked about (story 3.7): nothing is written
- * about it for a day (`nudgeRules.snoozeForHours`), and then the question is asked again. Once
- * for each time a task is held: a second snooze is `snoozed`, asked before the question is, so
- * that it is refused for that reason and no other. For the holder alone.
+ * The holder snoozes the question about a task they were asked about (story 3.7): it is put off
+ * for a day (`nudgeRules.snoozeForHours`) and then asked again; a due date's nudge is not put off.
+ * Once for each time a task is held: a second snooze is `snoozed`, asked before the question is,
+ * so that it is refused for that reason and no other. For the holder alone.
  */
 export function snoozeTask(tx: Transaction, actor: Member, id: string, now: Date): TaskAnswer {
   const found = askedOf(tx, actor, id);
@@ -175,10 +175,12 @@ export function snoozeTask(tx: Transaction, actor: Member, id: string, now: Date
 const aged: { table: SQLiteTable; moments: SQLiteColumn[]; days?: SQLiteColumn[] }[] = [
   {
     table: tasks,
-    moments: [tasks.createdAt, tasks.publishedAt, tasks.updatedAt, tasks.decidedAt],
+    moments: [
+      ...[tasks.createdAt, tasks.publishedAt, tasks.updatedAt, tasks.decidedAt],
+      ...[tasks.heldAt, tasks.snoozedUntil],
+    ],
     days: [tasks.due],
   },
-  { table: tasks, moments: [tasks.heldAt, tasks.snoozedUntil] },
   { table: taskEvents, moments: [taskEvents.createdAt] },
   { table: comments, moments: [comments.createdAt, comments.editedAt] },
   { table: submissions, moments: [submissions.createdAt] },

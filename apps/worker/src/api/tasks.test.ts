@@ -699,6 +699,7 @@ it('lets a lead or coordinator assign an open task to a member, who is told; a m
       by: 'Asta Example',
       to: null,
       at: '2026-12-01T09:00:00.000Z',
+      over: false,
     },
   ]);
   expect(await alma.told()).toEqual([]);
@@ -1003,6 +1004,7 @@ it('lets the holder hand a task in with a note and at least one link (story 3.4)
       by: 'Alma Example',
       to: null,
       at: '2026-12-01T09:00:00.000Z',
+      over: false,
     },
   ]);
   expect(await alma.told()).toEqual([]);

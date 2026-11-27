@@ -1,6 +1,7 @@
 import {
   activitySchema,
   addDays,
+  answerBy,
   dateIn,
   dayOf,
   notificationsSchema,
@@ -213,7 +214,7 @@ test('AC2: a quiet task asks me whether I am still on it, and goes back to Open 
     await notifications(page).getByRole('link', { name: newsletter }).click();
     await expect(title(page, newsletter)).toBeVisible();
     const [quiet] = (await toldTo(gamma)).filter(({ kind }) => kind === 'quiet');
-    const by = new Date(Date.parse(quiet?.at ?? '') + 3 * 24 * 60 * 60 * 1000).toISOString();
+    const by = answerBy(new Date(quiet?.at ?? '')).toISOString();
     // The group is taller than a close-up on a phone: its sentence is what the film moves in on.
     await expect(await seen(question(page).getByRole('paragraph'))).toHaveText(
       `Nothing has happened on this task for a week. Without an answer by ${when(by, zone)} it goes back to Open.`,
@@ -230,13 +231,25 @@ test('AC2: a quiet task asks me whether I am still on it, and goes back to Open 
     await expect(closeUp(page.getByText('Noted. It stays yours.'))).toBeVisible();
   });
   await page.clock.resume();
-  await test.step('The question is gone, the task is still hers, and the activity keeps her answer', async () => {
+  await test.step('The question is gone, the keyboard is on the next thing to do, the task is still hers, and the activity keeps her answer', async () => {
     await expect(question(page)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Send for review' })).toBeFocused();
     await expect(page.getByText('You hold this task.')).toBeVisible();
     await expect(await seen(activityRow(page, 'is still on it'))).toContainText(
       `${names.nora} is still on it.`,
     );
     expect((await taskOf(gamma, id)).state).toBe('in progress');
+    await expectNoAccessibilityViolations(page);
+  });
+  await test.step('On Home the question is marked as no longer asked, and still leads to the task', async () => {
+    await openHome(page, gamma.slug);
+    const row = notifications(page).filter({ hasText: 'still on' });
+    await expect(await seen(row)).toContainText([asked]);
+    await expect(row).toContainText('No longer asked');
+    await expect(row.getByRole('link', { name: newsletter })).toHaveAttribute(
+      'href',
+      `/${gamma.slug}/task/${id}`,
+    );
     await expectNoAccessibilityViolations(page);
   });
   await test.step('Seven more quiet days: she is asked again', async () => {
@@ -268,15 +281,20 @@ test('AC2: a quiet task asks me whether I am still on it, and goes back to Open 
     ]);
     await expectNoAccessibilityViolations(page);
   });
-  await test.step('Greta, a lead who is not its coordinator, and Nora herself are told nothing of the return', async () => {
-    for (const who of ['greta', 'nora'] as const) {
-      await gamma.signInAs(who);
-      expect(
-        (await toldTo(gamma)).filter(({ kind }) => kind === 'returned'),
-        who,
-      ).toEqual([]);
-    }
-    await caption(page, 'Asked without the page: the coordinator alone is told');
+  await test.step('Nora is told on Home too, and her questions are over', async () => {
+    await gamma.signInAs('nora');
+    await openHome(page, gamma.slug);
+    const row = notifications(page).filter({ hasText: 'You did not answer' });
+    await expect(await seen(row)).toContainText([
+      `You did not answer the nudge about “${newsletter}”. It is open again.`,
+    ]);
+    await expect(notifications(page).filter({ hasText: 'No longer asked' })).toHaveCount(2);
+    await expectNoAccessibilityViolations(page);
+  });
+  await test.step('Greta, a lead who is not its coordinator, is told nothing of the return', async () => {
+    await gamma.signInAs('greta');
+    expect((await toldTo(gamma)).filter(({ kind }) => kind === 'returned')).toEqual([]);
+    await caption(page, 'Asked without the page: the coordinator and the holder alone are told');
   });
   await test.step('On a computer and the narrowest phone the activity reads the same, and nothing sticks out', async () => {
     for (const size of [desktop, narrowest]) {
@@ -298,13 +316,21 @@ test('AC3: I can snooze a nudge once', async ({ page }) => {
   const zone = timeZoneOrDevice(null);
   await daysPass(page, gamma, 7);
 
-  await test.step('Asked whether she is still on it, Nora can snooze the question for a day', async () => {
+  await test.step('Asked whether she is still on it, Nora can snooze the question for a day: on a phone the two answers stand one under the other, each the full width', async () => {
     await page.setViewportSize(onPhone);
     await openTask(page, gamma.slug, id, partners);
     await expect(question(page)).toBeVisible();
     await expect(await seen(snooze(page))).toBeVisible();
+    const [yes, later] = [await stillOnIt(page).boundingBox(), await snooze(page).boundingBox()];
+    expect(later?.x).toBe(yes?.x);
+    expect(later?.width).toBe(yes?.width);
+    expect((later?.y ?? 0) > (yes?.y ?? 0)).toBe(true);
     await expectNoAccessibilityViolations(page);
   });
+  // A second tab, open on the same question before the snooze: it does not know of it yet.
+  const stale = await page.context().newPage();
+  await stale.setViewportSize(onPhone);
+  await openTask(stale, gamma.slug, id, partners);
   await page.clock.install();
   await page.clock.pauseAt(Date.now());
   await test.step('Snooze: the page says so', async () => {
@@ -312,13 +338,30 @@ test('AC3: I can snooze a nudge once', async ({ page }) => {
     await expect(closeUp(page.getByText('Snoozed for a day.'))).toBeVisible();
   });
   await page.clock.resume();
-  await test.step('The question is gone, and the page says until when nothing nudges her', async () => {
+  await test.step('The question is gone, the page says until when the question is put off, and the keyboard is on that sentence', async () => {
     await expect(question(page)).toHaveCount(0);
     const { snoozedUntil } = await taskOf(gamma, id);
-    await expect(await seen(page.getByText('Snoozed.'))).toHaveText(
+    const line = page.getByText('Snoozed.');
+    await expect(await seen(line)).toHaveText(
       `Snoozed. No nudge about this task until ${when(snoozedUntil ?? '', zone)}.`,
     );
+    await expect(line).toBeFocused();
     await expectNoAccessibilityViolations(page);
+  });
+  await test.step('A second tab that still shows the question presses Snooze: refused, near the press, with what to do instead', async () => {
+    await snooze(stale).click();
+    const refused = stale.getByRole('alert');
+    await expect(await seen(refused)).toHaveText(
+      'You snoozed this once already. Answer with Yes, still on it.',
+    );
+    // Said where the question stood, above the hand-in, and not at the foot of the controls.
+    const [said, handIn] = [
+      await refused.boundingBox(),
+      await stale.getByRole('heading', { name: 'Hand in your work' }).boundingBox(),
+    ];
+    expect((said?.y ?? 0) < (handIn?.y ?? 0)).toBe(true);
+    await expectNoAccessibilityViolations(stale);
+    await stale.close();
   });
   await test.step('Asked without the page, the server refuses a second snooze', async () => {
     const again = await gamma.send('POST', `${gamma.at}/tasks/${id}/snooze`, undefined, 409);

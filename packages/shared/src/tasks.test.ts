@@ -126,6 +126,7 @@ it('names each way a move on the board is refused, and reads a notification by i
     by: 'Greta Example',
     to: null,
     at: '2026-12-01T09:00:00.000Z',
+    over: false,
   };
   expect(notificationSchema.parse(told)).toEqual(told);
   const given = { ...told, kind: 'reassigned', to: 'Carl Example' };
@@ -135,7 +136,7 @@ it('names each way a move on the board is refused, and reads a notification by i
   expect(notificationSchema.safeParse({ ...told, kind: 'approved' }).success).toBe(true);
   expect(notificationSchema.safeParse({ ...told, kind: 'sent-back' }).success).toBe(true);
   // The nudges of story 3.7, each a kind of its own, and nothing else.
-  for (const kind of ['due-soon', 'due-today', 'quiet', 'returned']) {
+  for (const kind of ['due-soon', 'due-today', 'quiet', 'returned', 'unanswered']) {
     expect(notificationSchema.safeParse({ ...told, kind }).success, kind).toBe(true);
   }
   expect(notificationSchema.safeParse({ ...told, kind: 'nudged' }).success).toBe(false);

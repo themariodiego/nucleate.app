@@ -314,8 +314,8 @@ export const text = {
       holdLimitOf: (name: string) => `${name} holds three tasks already.`,
       gone: 'It has gone. Somebody claimed it a moment ago.',
       noMember: 'That person is no longer here.',
-      // A snooze is had once for each hold (story 3.7).
-      snoozed: 'You snoozed this once already.',
+      // A snooze is had once for each hold (story 3.7): what to do instead, near the press.
+      snoozed: 'You snoozed this once already. Answer with Yes, still on it.',
     },
     // The nudges (story 3.7): the question under a task its holder has gone quiet on, with what
     // follows without an answer, its two answers, and what a snooze leaves of it.
@@ -467,6 +467,7 @@ export const text = {
       'due-today': () => 'Due today:',
       quiet: () => 'Are you still on',
       returned: (by: string) => `${by} did not answer the nudge about`,
+      unanswered: () => 'You did not answer the nudge about',
     } satisfies Record<NotificationKind, (by: string) => string>,
     after: (kind: NotificationKind, to: string | null) =>
       ({
@@ -482,7 +483,11 @@ export const text = {
         'due-today': '.',
         quiet: '?',
         returned: '. It is open again.',
+        unanswered: '. It is open again.',
       })[kind],
+    // Beside the time of a question that no longer stands: answered, or the task gone from the
+    // holder's hands. It stays listed, and still leads to the task.
+    over: 'No longer asked',
   },
   // The chapter's finished work and the member's XP, on Home (story 3.5, answer A4): the small
   // real feed that stands in for Epic 4's.

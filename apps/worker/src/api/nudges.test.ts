@@ -1,5 +1,5 @@
 import { notificationsSchema, tasksSchema, type NewTask } from '@nucleate/shared';
-import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
+import { evictDurableObject, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { ChapterStore } from '../chapter/chapter-store';
@@ -62,12 +62,12 @@ async function signedIn(person: string, chapter = person.split('.')[0]) {
     stillOnIt: (id: string) => send(`/tasks/${id}/still-on-it`, 'POST'),
     snooze: (id: string) => send(`/tasks/${id}/snooze`, 'POST'),
     settings: (change: unknown) => send('/settings', 'PATCH', change),
-    /** The kinds this person has been told, newest first, with the task each names. */
+    /** The kinds this person has been told, newest first, with the task each names, and "over" where a question no longer stands. */
     told: async () => {
       const answer = await ask(`${at}/notifications`, { headers });
       return notificationsSchema
         .parse(await answer.json())
-        .notifications.map(({ kind, task }) => `${kind} ${task.id}`);
+        .notifications.map(({ kind, task, over }) => `${kind} ${task.id}${over ? ' over' : ''}`);
     },
     /** Days pass in the chapter, as the local app's tests ask it, with the seed token. */
     daysPass: (days: unknown, token: Record<string, string> = seed, where = chapter) =>
@@ -148,7 +148,7 @@ it('nudges the holder two days before the due date and on the day, at the chapte
   expect(await alarmAt()).toBe('2026-12-03T08:00:00.000Z');
   // Woken again the same day, by whatever: nothing twice.
   await runInDurableObject(store(), (chapter: ChapterStore) => {
-    chapter.alarm();
+    return chapter.alarm();
   });
   expect(await alma.told()).toEqual([`due-soon ${id}`]);
 
@@ -210,7 +210,7 @@ it('asks the holder whether they are still on a task after a week in which nothi
   expect(await alarmAt()).toBe('2026-12-15T09:00:00.000Z');
   // Asked again the same day, nothing twice.
   await runInDurableObject(store(), (chapter: ChapterStore) => {
-    chapter.alarm();
+    return chapter.alarm();
   });
   expect(await alma.told()).toEqual(['quiet demo-task-1']);
   expect(await aksel.told()).toEqual([]);
@@ -237,6 +237,8 @@ it('keeps a task whose holder says they are still on it: one event under their n
   const kept = await alma.stillOnIt('demo-task-1');
   expect(kept.status).toBe(200);
   expect(await kept.json()).toMatchObject({ state: 'in progress', asked: null });
+  // Answered, the question on Home is marked over, and stays listed.
+  expect(await alma.told()).toEqual(['quiet demo-task-1 over']);
   expect(await eventsOf('demo-task-1')).toEqual([
     `claimed ${alpha.member1}`,
     `still-on-it ${alpha.member1}`,
@@ -249,7 +251,7 @@ it('keeps a task whose holder says they are still on it: one event under their n
   expect(await alma.task('demo-task-1')).toMatchObject({ state: 'in progress' });
   expect(await alarmAt()).toBe('2026-12-16T10:00:00.000Z');
   expect(await wakeAt('2026-12-16T10:00:00Z')).toBe(true);
-  expect(await alma.told()).toEqual(['quiet demo-task-1', 'quiet demo-task-1']);
+  expect(await alma.told()).toEqual(['quiet demo-task-1', 'quiet demo-task-1 over']);
 });
 
 it('returns a task to Open three days after an unanswered question, with an event the activity shows and its coordinator told by the rule of answer A7, and tells the open tabs', async () => {
@@ -293,8 +295,13 @@ it('returns a task to Open three days after an unanswered question, with an even
   }
   expect(await aksel.told()).toEqual(['returned demo-alpha-task-1']);
   expect(await asta.told()).toEqual(['returned demo-task-1']);
-  // The holder reads it in the activity, and is told nothing more.
-  expect(await alma.told()).toEqual(['quiet demo-alpha-task-1', 'quiet demo-task-1']);
+  // The holder is told too, and the questions no longer stand.
+  expect(await alma.told()).toEqual([
+    'unanswered demo-alpha-task-1',
+    'unanswered demo-task-1',
+    'quiet demo-alpha-task-1 over',
+    'quiet demo-task-1 over',
+  ]);
   expect(await alarmAt()).toBeNull();
   // Open again, nobody may answer for it.
   expect((await alma.stillOnIt('demo-task-1')).status).toBe(403);
@@ -319,12 +326,12 @@ it('snoozes the nudges once for each hold: nothing for a day, then the question 
   });
   const again = await alma.snooze('demo-task-1');
   expect([again.status, await again.json()]).toEqual([409, { refused: 'snoozed' }]);
-  // Nothing while the snooze lasts, and no return either; the store wakes when it ends.
+  // No question while the snooze lasts, and no return either; the store wakes when it ends.
   expect(await alarmAt()).toBe('2026-12-09T10:00:00.000Z');
   expect(await wakeAt('2026-12-09T09:59:00Z')).toBe(true);
-  expect(await alma.told()).toEqual(['quiet demo-task-1']);
+  expect(await alma.told()).toEqual(['quiet demo-task-1 over']);
   expect(await wakeAt('2026-12-09T10:00:00Z')).toBe(true);
-  expect(await alma.told()).toEqual(['quiet demo-task-1', 'quiet demo-task-1']);
+  expect(await alma.told()).toEqual(['quiet demo-task-1', 'quiet demo-task-1 over']);
   expect(await alma.task('demo-task-1')).toMatchObject({
     state: 'in progress',
     asked: '2026-12-09T10:00:00.000Z',
@@ -345,6 +352,58 @@ it('snoozes the nudges once for each hold: nothing for a day, then the question 
   expect(await alma.task('demo-task-1')).toMatchObject({ snoozedUntil: null });
   expect(await wakeAt('2026-12-16T10:00:00Z')).toBe(true);
   expect((await alma.snooze('demo-task-1')).status).toBe(200);
+});
+
+it('puts the question alone off with a snooze: a due date’s nudge inside the snoozed day still goes out', async () => {
+  const [asta, alma] = [await signedIn('alpha.lead'), await signedIn('alpha.member1')];
+  vi.spyOn(clock, 'now').mockReturnValue(new Date('2026-12-01T09:00:00Z'));
+  const id = await asta.write({ due: '2026-12-09' });
+  expect((await alma.claim(id)).status).toBe(200);
+  expect(await wakeAt('2026-12-07T09:00:00Z')).toBe(true);
+  expect(await alma.told()).toEqual([`due-soon ${id}`]);
+  expect(await wakeAt('2026-12-08T09:00:00Z')).toBe(true);
+  expect(await alma.told()).toEqual([`quiet ${id}`, `due-soon ${id}`]);
+  vi.spyOn(clock, 'now').mockReturnValue(new Date('2026-12-08T10:00:00Z'));
+  expect((await alma.snooze(id)).status).toBe(200);
+  // The due day's morning comes inside the snooze: the store wakes for it, and writes it.
+  expect(await alarmAt()).toBe('2026-12-09T09:00:00.000Z');
+  expect(await wakeAt('2026-12-09T09:00:00Z')).toBe(true);
+  expect(await alma.told()).toEqual([`due-today ${id}`, `quiet ${id} over`, `due-soon ${id}`]);
+  expect(await alarmAt()).toBe('2026-12-09T10:00:00.000Z');
+});
+
+it('shows no "given back by" on a task returned to Open after somebody else gave it back with a reason', async () => {
+  const [alma, anton] = [await signedIn('alpha.member1'), await signedIn('alpha.member2')];
+  vi.spyOn(clock, 'now').mockReturnValue(new Date('2026-12-01T09:00:00Z'));
+  expect((await alma.claim('demo-task-1')).status).toBe(200);
+  expect((await alma.giveBack('demo-task-1')).status).toBe(200);
+  expect(await anton.task('demo-task-1')).toMatchObject({
+    givenBack: { by: 'Alma Example', reason: 'No time.' },
+  });
+  expect((await anton.claim('demo-task-1')).status).toBe(200);
+  expect(await wakeAt('2026-12-08T09:00:00Z')).toBe(true);
+  expect(await wakeAt('2026-12-11T09:00:00Z')).toBe(true);
+  // Open again by the store's return, not by Alma's give-back of a week before.
+  expect(await alma.task('demo-task-1')).toMatchObject({ state: 'open', givenBack: null });
+});
+
+it('wakes a store that holds tasks and has no alarm with one pass, and moves the alarm when the chapter’s zone changes', async () => {
+  const [asta, alma] = [await signedIn('alpha.lead'), await signedIn('alpha.member1')];
+  vi.spyOn(clock, 'now').mockReturnValue(new Date('2026-12-01T06:00:00Z'));
+  const id = await asta.write({ due: '2026-12-03' });
+  expect((await alma.claim(id)).status).toBe(200);
+  expect(await alarmAt()).toBe('2026-12-01T09:00:00.000Z');
+  // A store from before the nudges, or one whose alarm the runtime gave up on: no alarm set.
+  await runInDurableObject(store(), (_: ChapterStore, { storage }) => storage.deleteAlarm());
+  expect(await alarmAt()).toBeNull();
+  await evictDurableObject(store());
+  // Woken by any request, it sets its alarm again, and writes what is due by now.
+  vi.spyOn(clock, 'now').mockReturnValue(new Date('2026-12-01T09:30:00Z'));
+  expect(await alma.told()).toEqual([`due-soon ${id}`]);
+  expect(await alarmAt()).toBe('2026-12-03T09:00:00.000Z');
+  // The chapter moves to Tokyo: its morning is midnight UTC, and the alarm follows.
+  expect((await asta.settings({ timeZone: 'Asia/Tokyo' })).status).toBe(200);
+  expect(await alarmAt()).toBe('2026-12-03T00:00:00.000Z');
 });
 
 it('lets days pass in a chapter for the local app’s tests, as one of its members with the seed token and for nobody else: everything grows older, and the nudges due are written', async () => {

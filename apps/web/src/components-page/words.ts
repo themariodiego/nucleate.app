@@ -99,7 +99,7 @@ export const words = {
     holder: 'Gudrun Example',
     notification:
       'A notification: a sentence with the task’s title in it (a link on Home), and when',
-    told: { kind: 'reassigned' as const, by: 'Greta Example', to: 'Carl Example' },
+    told: { kind: 'reassigned' as const, by: 'Greta Example', to: 'Carl Example', over: false },
     at: '2026-12-01T09:00:00.000Z',
     zone: 'Europe/Copenhagen',
     comment:
@@ -137,6 +137,7 @@ export const words = {
     nudgeTitle: 'Are you still on it?',
     nudgeSays:
       'Nothing has happened on this task for a week. Without an answer by Thu 4 Dec, 09:00 it goes back to Open.',
+    nudgeRefused: 'You snoozed this once already. Answer with Yes, still on it.',
     yes: 'Yes, still on it',
     snooze: 'Snooze for a day',
     chooser:

@@ -376,8 +376,9 @@ export type TaskRefused = z.infer<typeof taskRefusedSchema>;
  * coordinator, or given to somebody else, (story 3.4) work waits for their review, (story 3.5)
  * their work was approved, or sent back with changes asked, (story 3.6) somebody mentioned
  * them in a comment on a task, and (story 3.7) the nudges: a task they hold is due in two days, or
- * today; a task they hold has gone quiet, and are they still on it; and, to a task's coordinator, that
- * its holder did not answer and the task is open again.
+ * today; a task they hold has gone quiet, and are they still on it; and, when its holder did not
+ * answer and the task is open again, to the holder (`unanswered`) and to the task's coordinator
+ * (`returned`).
  */
 export const notificationKinds = [
   'assigned',
@@ -392,14 +393,17 @@ export const notificationKinds = [
   'due-today',
   'quiet',
   'returned',
+  'unanswered',
 ] as const;
 export type NotificationKind = (typeof notificationKinds)[number];
 
 /**
  * One thing a member is told (story 3.3, answer A4): what happened, which task, by whom, and when;
  * for a task given to somebody else, to whom (`to`, by name; null for every other kind). A nudge
- * (story 3.7) is nobody's doing: its `by` is the member it is for, and the sentence leaves it out. The
- * chapter's store keeps each for its member alone, and tells it to nobody else.
+ * (story 3.7) is nobody's doing: its `by` is the member it is for, and the sentence leaves it out;
+ * `over` marks a question that no longer stands, answered or the task gone from the holder's hands,
+ * and is false for everything else. The chapter's store keeps each for its member alone, and tells
+ * it to nobody else.
  */
 export const notificationSchema = z.object({
   id: z.string(),
@@ -408,6 +412,7 @@ export const notificationSchema = z.object({
   by: z.string(),
   to: z.string().nullable(),
   at: z.iso.datetime(),
+  over: z.boolean(),
 });
 export type Notification = z.infer<typeof notificationSchema>;
 

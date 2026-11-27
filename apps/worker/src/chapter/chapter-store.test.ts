@@ -255,9 +255,9 @@ it('has no way to swap a chapter’s people but the demo data’s, which never e
 
   for (const ENVIRONMENT of ['production', '', undefined]) {
     const elsewhere = { ...env, ENVIRONMENT } as Env;
-    const swapped = runInDurableObject(demo, (_: ChapterStore, state) => {
-      new ChapterStore(state, elsewhere).loadDemo([asta], now);
-    });
+    const swapped = runInDurableObject(demo, (_: ChapterStore, state) =>
+      new ChapterStore(state, elsewhere).loadDemo([asta], now),
+    );
     await expect(swapped, String(ENVIRONMENT)).rejects.toThrow('local app and the preview');
   }
   // A chapter that waits for its lead, and one whose lead has joined, are not the demo data's.

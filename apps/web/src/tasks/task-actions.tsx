@@ -16,7 +16,7 @@ import {
   type TaskMove,
   type TaskRefused,
 } from '@nucleate/shared';
-import { useRef, useState, type RefObject } from 'react';
+import { useId, useRef, useState, type RefObject } from 'react';
 import { api, refusalOf, useAnswer, wasAnswered } from '../api';
 import { NotLoaded } from '../ui/not-loaded';
 import { useMe } from '../shell/chapter';
@@ -55,7 +55,8 @@ function saidOf(refused: TaskRefused['refused'], move: TaskMove, holder: string)
 function useMoveTask(task: Task, onChanged: () => void) {
   const { chapter } = useMe();
   const [moving, setMoving] = useState<TaskMove>();
-  const [refused, setRefused] = useState<string>();
+  // What was refused, and which move it was, so that it is said near the press.
+  const [refused, setRefused] = useState<{ move: TaskMove; said: string }>();
   const showToast = useToast();
   const move = (
     way: TaskMove,
@@ -70,14 +71,15 @@ function useMoveTask(task: Task, onChanged: () => void) {
       .moveTask(chapter.slug, task.id, way, asked)
       .then(
         (answer) => {
-          if ('refused' in answer) setRefused(saidOf(answer.refused, way, holder));
-          else showToast({ message: said });
+          if ('refused' in answer) {
+            setRefused({ move: way, said: saidOf(answer.refused, way, holder) });
+          } else showToast({ message: said });
           onChanged();
         },
         (error: unknown) => {
           // Not theirs to move any more, or not their role's: the task is shown as it is now.
           if (refusalOf(error) === 'not-allowed') {
-            setRefused(words.changed);
+            setRefused({ move: way, said: words.changed });
             onChanged();
           } else showToast({ message: wasAnswered(error) ? words.notMoved : words.noAnswer });
         },
@@ -171,12 +173,24 @@ function whenOn(moment: Date, zone: string) {
   return text.when(dayOf(moment, zone), timeOfDay(moment, zone));
 }
 
+/** A refused move said on the page, where it stays to be read. */
+function Refused({ said }: { said: string }) {
+  return (
+    <p role="alert" className="text-body-sm leading-reading text-red-ink">
+      {said}
+    </p>
+  );
+}
+
 /**
  * The question under a task its holder has gone quiet on (story 3.7), first of the holder's
- * groups since it is what to answer first: that nothing has happened for a week, the moment it goes
- * back to Open without an answer, on the reader's own clock, and the two answers, "Yes, still on
- * it" and "Snooze for a day", a secondary and a quiet button. A snooze is had once for each hold: a
- * sentence stands in the button's place after it.
+ * groups since it is what to answer first, and set apart on the accent's tint as the comment a
+ * task was sent back with is, so that it reads as the next thing and not as one more group of
+ * controls: that nothing has happened for a week, the moment it goes back to Open without an
+ * answer, on the reader's own clock, in ink at body size, and the two answers, "Yes, still on it"
+ * and "Snooze for a day", a secondary and a quiet button, side by side where there is room and
+ * each the full width under the other on a phone. A snooze is had once for each hold: a sentence
+ * stands in the button's place after it.
  */
 function NudgeControls({
   asked,
@@ -185,11 +199,23 @@ function NudgeControls({
   move,
 }: { asked: string; snoozedOnce: boolean } & Pick<Move, 'moving' | 'move'>) {
   const { member } = useMe();
+  const id = useId();
   const by = whenOn(answerBy(new Date(asked)), timeZoneOrDevice(member.timeZone));
   return (
-    <ControlGroup title={words.nudge.title}>
-      <p className="text-body-sm leading-reading text-ink-soft">{words.nudge.says(by)}</p>
-      <div className="flex flex-wrap items-center gap-8">
+    <section
+      role="group"
+      aria-labelledby={id}
+      // Set apart by the tint, with an edge in the tint's own colour for a contrast theme, as "What
+      // done looks like" is.
+      className="grid grid-cols-1 gap-16 rounded-field bg-accent-tint p-16 outline-1 -outline-offset-1 outline-accent-tint outline-solid"
+    >
+      <div className="grid grid-cols-1 gap-8">
+        <h2 id={id} className="text-body-sm text-accent-ink">
+          {words.nudge.title}
+        </h2>
+        <p className="text-body leading-reading">{words.nudge.says(by)}</p>
+      </div>
+      <div className="grid grid-cols-1 gap-8 sm:flex sm:flex-wrap sm:items-center">
         <Button
           variant="secondary"
           loading={moving === 'still-on-it'}
@@ -213,21 +239,69 @@ function NudgeControls({
           </Button>
         )}
       </div>
-    </ControlGroup>
+    </section>
   );
 }
 
-/** Until when the holder's snooze lasts, while it does, on the reader's own clock; nothing once it is over. */
+/**
+ * Until when the holder's snooze lasts, while it does, on the reader's own clock; nothing once it
+ * is over. It can be given the keyboard: it is what stands where the question stood.
+ */
 function SnoozedLine({ until }: { until: string }) {
   const { member } = useMe();
   const ends = new Date(until);
   if (ends.getTime() <= Date.now()) return null;
   return (
-    <p className="border-t border-line pt-24 text-body-sm leading-reading text-ink-soft">
+    <p
+      tabIndex={-1}
+      className="border-t border-line pt-24 text-body-sm leading-reading text-ink-soft"
+    >
       {words.nudge.snoozedUntil(whenOn(ends, timeZoneOrDevice(member.timeZone)))}
     </p>
   );
 }
+
+/**
+ * Where the question stands, for the holder of a task in progress: the question while it stands,
+ * else the sentence that says until when it is snoozed, else nothing; and under either, a refused
+ * answer, near the press. A place of its own for the keyboard (`KeyboardPlace`): after Snooze the
+ * sentence takes it, and after Yes, when nothing stands here, the next thing to do, Send for
+ * review.
+ */
+function NudgeSpot({
+  task,
+  moving,
+  refused,
+  move,
+  elseTo,
+}: { task: Task; elseTo: RefObject<HTMLElement | null> } & Pick<
+  Move,
+  'moving' | 'refused' | 'move'
+>) {
+  const snoozed = task.snoozedUntil && !task.asked && new Date(task.snoozedUntil) > new Date();
+  const ofANudge = refused && isAnAnswer(refused.move);
+  if (!task.asked && !snoozed && !ofANudge) return null;
+  return (
+    <KeyboardPlace elseTo={elseTo}>
+      <div className="grid grid-cols-1 gap-16">
+        {task.asked ? (
+          <NudgeControls
+            asked={task.asked}
+            snoozedOnce={task.snoozedUntil !== null}
+            moving={moving}
+            move={move}
+          />
+        ) : (
+          snoozed && task.snoozedUntil && <SnoozedLine until={task.snoozedUntil} />
+        )}
+        {ofANudge && <Refused said={refused.said} />}
+      </div>
+    </KeyboardPlace>
+  );
+}
+
+/** Whether a move is one of the holder's two answers to the question, which move nothing on the board. */
+const isAnAnswer = (move: TaskMove) => move === 'still-on-it' || move === 'snooze';
 
 /** What the holder does with their task: why they give it back, and Give back. */
 function HoldersControls({ moving, move }: Pick<Move, 'moving' | 'move'>) {
@@ -370,8 +444,8 @@ function ReviewControls({
  * moment too late reads that it has gone, and then who holds it. Whichever control stands here
  * after a move takes the keyboard, else its sentence, and when nothing does, the line that says
  * who holds or finished it (`KeyboardPlace`). A holder who was asked whether they are still on
- * the task (story 3.7) answers first of all, in a group of its own above the hand-in (`NudgeControls`),
- * and while a snooze lasts one sentence says until when.
+ * the task (story 3.7) answers first of all, set apart above the hand-in (`NudgeSpot`), where a
+ * refused answer is said and, while a snooze lasts, one sentence says until when.
  */
 export function TaskActions({
   task,
@@ -388,6 +462,7 @@ export function TaskActions({
 }) {
   const { member } = useMe();
   const { moving, refused, move } = useMoveTask(task, onChanged);
+  const sendButton = useRef<HTMLButtonElement>(null);
   if (!isOnBoard(task.state)) return null;
   const open = task.state === 'open';
   const held = task.holder?.id === member.id;
@@ -431,21 +506,18 @@ export function TaskActions({
               )}
             </ControlGroup>
           )}
-          {inProgress && held && task.asked && (
-            <NudgeControls
-              asked={task.asked}
-              snoozedOnce={task.snoozedUntil !== null}
-              moving={moving}
-              move={move}
-            />
-          )}
-          {inProgress && held && !task.asked && task.snoozedUntil && (
-            <SnoozedLine until={task.snoozedUntil} />
-          )}
           {inProgress && held && (
             <>
+              <NudgeSpot
+                task={task}
+                moving={moving}
+                refused={refused}
+                move={move}
+                elseTo={sendButton}
+              />
               <ControlGroup title={words.handIn}>
                 <SubmitForm
+                  sendButton={sendButton}
                   sending={moving === 'submit'}
                   onSend={(asked) => {
                     move('submit', words.sent, asked);
@@ -470,11 +542,7 @@ export function TaskActions({
           {mayReview && task.holder && (
             <ReviewControls holder={task.holder.name} xp={xp} moving={moving} move={move} />
           )}
-          {refused && (
-            <p role="alert" className="text-body-sm leading-reading text-red-ink">
-              {refused}
-            </p>
-          )}
+          {refused && !isAnAnswer(refused.move) && <Refused said={refused.said} />}
         </div>
       )}
     </KeyboardPlace>

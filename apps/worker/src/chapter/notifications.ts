@@ -1,6 +1,7 @@
 import type { Notifications, notificationKinds } from '@nucleate/shared';
 import { desc, eq, sql } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
+import { questionOf } from './quiet';
 import { members, notifications, tasks } from './schema';
 
 type Member = typeof members.$inferSelect;
@@ -55,15 +56,16 @@ const most = 100;
 /**
  * What a member has been told, newest first: their own rows and nobody else's, each with the
  * task's title as it is now and the name of who did it, which a member keeps when they are
- * paused or removed.
+ * paused or removed. A question whether they are still on a task (story 3.7) is `over` once it no
+ * longer stands: answered, or the task gone from their hands; it stays listed, and still leads to
+ * the task.
  */
 export function notificationsFor(tx: Transaction, actor: Member): Notifications {
   const rows = tx
     .select({
       id: notifications.id,
       kind: notifications.kind,
-      taskId: notifications.taskId,
-      title: tasks.title,
+      task: tasks,
       by: members.name,
       toId: notifications.toId,
       at: notifications.createdAt,
@@ -79,14 +81,20 @@ export function notificationsFor(tx: Transaction, actor: Member): Notifications 
   const nameOf = (memberId: string) =>
     tx.select({ name: members.name }).from(members).where(eq(members.id, memberId)).get()?.name ??
     null;
+  const over = (kind: string, task: typeof tasks.$inferSelect, at: Date) =>
+    kind === 'quiet' &&
+    (task.state !== 'in progress' ||
+      task.holderId !== actor.id ||
+      questionOf(tx, task)?.getTime() !== at.getTime());
   return {
-    notifications: rows.map(({ id, kind, taskId, title, by, toId, at }) => ({
+    notifications: rows.map(({ id, kind, task, by, toId, at }) => ({
       id,
       kind,
-      task: { id: taskId, title },
+      task: { id: task.id, title: task.title },
       by,
       to: toId ? nameOf(toId) : null,
       at: at.toISOString(),
+      over: over(kind, task, at),
     })),
   };
 }

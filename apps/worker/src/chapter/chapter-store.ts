@@ -30,7 +30,7 @@ import {
   type WhoAmI,
 } from '@nucleate/shared';
 import { DurableObject } from 'cloudflare:workers';
-import { and, desc, eq, ne, notInArray } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, ne, notInArray } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/durable-sqlite';
 import { migrate } from 'drizzle-orm/durable-sqlite/migrator';
 import migrations from '../../migrations/chapter/migrations';
@@ -136,8 +136,22 @@ export class ChapterStore extends DurableObject<Env> {
     this.#db = open(ctx.storage);
     // The runtime answers heartbeats itself, so they never wake a sleeping chapter.
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
-    // Nothing is served until the schema is current.
-    void ctx.blockConcurrencyWhile(() => migrate(this.#db, migrations));
+    // Nothing is served until the schema is current, and until a store that holds tasks and has no
+    // alarm (one from before the nudges, or one whose alarm the runtime gave up on) has run one
+    // pass of the nudges and set it (story 3.7). A store with an alarm is left to it: setting one
+    // here would write over the moment the last pass asked for.
+    void ctx.blockConcurrencyWhile(async () => {
+      await migrate(this.#db, migrations);
+      if ((await ctx.storage.getAlarm()) === null && this.#holdsTasks()) {
+        await this.#woken(this.#db.transaction((tx) => nudgePass(tx, clock.now())));
+      }
+    });
+  }
+
+  /** Whether anybody is working on a task here: what the nudges are about. */
+  #holdsTasks(): boolean {
+    const held = and(eq(tasks.state, 'in progress'), isNotNull(tasks.holderId));
+    return this.#db.select({ id: tasks.id }).from(tasks).where(held).get() !== undefined;
   }
 
   /**
@@ -296,12 +310,12 @@ export class ChapterStore extends DurableObject<Env> {
    * removed member keeps their row (`changeMember`). Any other store is a chapter that somebody started:
    * it is never emptied, and the answer is false. A statement binds at most 100 values: 20 people.
    */
-  loadDemo(
+  async loadDemo(
     people: (typeof members.$inferInsert)[],
     now: Date,
     demoTeams: DemoTeam[] = [],
     demoTask?: DemoTask,
-  ): boolean {
+  ): Promise<boolean> {
     if (!['local', 'preview'].includes(this.env.ENVIRONMENT ?? '')) {
       throw new Error('Demo data is for the local app and the preview only.');
     }
@@ -321,7 +335,7 @@ export class ChapterStore extends DurableObject<Env> {
       return true;
     });
     // Nobody holds anything now: whatever the store was to wake for went with the rest.
-    if (loaded) this.#woken({ wake: undefined, moved: false });
+    if (loaded) await this.#woken({ wake: undefined, moved: false });
     return loaded;
   }
 
@@ -535,50 +549,53 @@ export class ChapterStore extends DurableObject<Env> {
    * Writes a new task, in one transaction (`tasks.ts`): a suggestion for any member, a draft or a
    * published task for a member who may publish. Nothing for anybody else.
    */
-  startTask(userId: string, asked: NewTask, now: Date): TaskAnswer {
+  async startTask(userId: string, asked: NewTask, now: Date): Promise<TaskAnswer> {
     return this.#boardChanged(
-      this.#write(userId, now, (tx, actor) => startTask(tx, actor, asked, now)),
+      await this.#write(userId, now, (tx, actor) => startTask(tx, actor, asked, now)),
     );
   }
 
   /**
-   * A write to the chapter's tasks or their discussion, for a member here, in one transaction with
-   * the nudges due by then (`nudges.ts`, story 3.7): a task claimed on its due day is nudged at
-   * once, and whatever changed moves the store's one alarm to the next moment anything is due.
-   * Nothing is written, and the alarm is left as it is, for anybody who is not an active member here.
+   * A write to the chapter's tasks, their discussion or its settings, for a member here, in one
+   * transaction with the nudges due by then (`nudges.ts`, story 3.7): a task claimed on its due
+   * day is nudged at once, and whatever changed, a zone included, moves the store's one alarm to
+   * the next moment anything is due. Nothing is written, and the alarm is left as it is, for
+   * anybody who is not an active member here.
    */
-  #write<Answer>(
+  async #write<Answer>(
     userId: string,
     now: Date,
     change: (tx: Transaction, actor: typeof members.$inferSelect) => Answer,
-  ): Answer | undefined {
+  ): Promise<Answer | undefined> {
     const [answer, nudged] = this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
       if (!actor) return [undefined, undefined] as const;
       return [change(tx, actor), nudgePass(tx, now)] as const;
     });
-    if (nudged) this.#woken(nudged);
+    if (nudged) await this.#woken(nudged);
     return answer;
   }
 
   /**
    * What a pass of the nudges leaves the store with: its one alarm set to the next moment anything
    * is due, or none, and the open tabs told where a task was returned to Open. Cloudflare's alarm
-   * API gives a store one alarm, which `setAlarm` replaces, so every pass sets it anew.
+   * API gives a store one alarm, which `setAlarm` replaces, so every pass sets it anew; both are
+   * awaited, so that a refusal reaches the caller, and the runtime runs an alarm again.
    */
-  #woken({ wake, moved }: Nudged): void {
+  async #woken({ wake, moved }: Nudged): Promise<void> {
     if (moved) this.broadcast(liveEvents.tasks);
-    if (wake) void this.ctx.storage.setAlarm(wake.getTime());
-    else void this.ctx.storage.deleteAlarm();
+    if (wake) await this.ctx.storage.setAlarm(wake.getTime());
+    else await this.ctx.storage.deleteAlarm();
   }
 
   /**
    * The store's alarm (story 3.7): the runtime calls it at the moment the last pass asked for, and
    * it runs one pass of the nudges at the clock's now, inside this chapter's store and no other.
-   * At-least-once: a pass that failed is run again, and writes nothing twice.
+   * At-least-once: a pass that failed, or an alarm that could not be set, is run again, and
+   * writes nothing twice.
    */
-  override alarm(): void {
-    this.#woken(this.#db.transaction((tx) => nudgePass(tx, clock.now())));
+  override async alarm(): Promise<void> {
+    await this.#woken(this.#db.transaction((tx) => nudgePass(tx, clock.now())));
   }
 
   /**
@@ -598,8 +615,8 @@ export class ChapterStore extends DurableObject<Env> {
    * Changes a task that is not on the board, in one transaction, for a member who may publish
    * (`tasks.ts`): of two who decide on one suggestion at the same moment, the second finds it moved.
    */
-  changeTask(userId: string, id: string, asked: TaskChange, now: Date): TaskAnswer {
-    const changed = this.#write(userId, now, (tx, actor) => {
+  async changeTask(userId: string, id: string, asked: TaskChange, now: Date): Promise<TaskAnswer> {
+    const changed = await this.#write(userId, now, (tx, actor) => {
       const was = tx.select({ state: tasks.state }).from(tasks).where(eq(tasks.id, id)).get();
       return [changeTask(tx, actor, id, asked, now), was?.state] as const;
     });
@@ -610,9 +627,9 @@ export class ChapterStore extends DurableObject<Env> {
    * Claims an open task for the member who asks, in one transaction (`tasks.ts`): of two who claim
    * at one moment, the second finds it gone. A fourth task is refused.
    */
-  claimTask(userId: string, id: string, now: Date): TaskAnswer {
+  async claimTask(userId: string, id: string, now: Date): Promise<TaskAnswer> {
     return this.#boardChanged(
-      this.#write(userId, now, (tx, actor) => claimTask(tx, actor, id, now)),
+      await this.#write(userId, now, (tx, actor) => claimTask(tx, actor, id, now)),
     );
   }
 
@@ -621,15 +638,15 @@ export class ChapterStore extends DurableObject<Env> {
    * them, in one transaction; a task somebody else holds is taken from them first, with a reason,
    * and they are told (answer A36). Nothing for anybody else.
    */
-  assignTask(
+  async assignTask(
     userId: string,
     id: string,
     member: string,
     reason: string | undefined,
     now: Date,
-  ): TaskAnswer {
+  ): Promise<TaskAnswer> {
     return this.#boardChanged(
-      this.#write(userId, now, (tx, actor) => assignTask(tx, actor, id, member, reason, now)),
+      await this.#write(userId, now, (tx, actor) => assignTask(tx, actor, id, member, reason, now)),
     );
   }
 
@@ -637,20 +654,19 @@ export class ChapterStore extends DurableObject<Env> {
    * The holder's answer to the question whether they are still on a task (`nudges.ts`, story 3.7):
    * one event, in one transaction, for the holder alone. Nothing for anybody else.
    */
-  stillOnIt(userId: string, id: string, now: Date): TaskAnswer {
+  async stillOnIt(userId: string, id: string, now: Date): Promise<TaskAnswer> {
     return this.#boardChanged(
-      this.#write(userId, now, (tx, actor) => stillOnIt(tx, actor, id, now)),
+      await this.#write(userId, now, (tx, actor) => stillOnIt(tx, actor, id, now)),
     );
   }
 
   /**
-   * The holder's other answer (`nudges.ts`, story 3.7): the nudges about the task are put off for a
-   * day, once for each hold, in one transaction, for the holder alone. Nothing for anybody else.
+   * The holder's other answer (`nudges.ts`, story 3.7): the question is put off for a day, once for
+   * each hold, in one transaction, for the holder alone. Nothing for anybody else, and nothing for
+   * the open tabs: nothing on the board or in the activity changed.
    */
-  snoozeNudge(userId: string, id: string, now: Date): TaskAnswer {
-    return this.#boardChanged(
-      this.#write(userId, now, (tx, actor) => snoozeTask(tx, actor, id, now)),
-    );
+  snoozeNudge(userId: string, id: string, now: Date): Promise<TaskAnswer> {
+    return this.#write(userId, now, (tx, actor) => snoozeTask(tx, actor, id, now));
   }
 
   /**
@@ -658,11 +674,11 @@ export class ChapterStore extends DurableObject<Env> {
    * one of its members, and for nobody else. In the local app alone: anywhere else it refuses, as
    * the demo data does, whatever route led here. Whether the days passed.
    */
-  daysPass(userId: string, days: number, now: Date): boolean | undefined {
+  async daysPass(userId: string, days: number, now: Date): Promise<boolean | undefined> {
     if (this.env.ENVIRONMENT !== 'local') {
       throw new Error('Days pass by hand in the local app only.');
     }
-    const passed = this.#write(userId, now, (tx) => {
+    const passed = await this.#write(userId, now, (tx) => {
       daysPass(tx, days);
       return true;
     });
@@ -671,9 +687,9 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /** Gives a task back with a reason, for the member who holds it or one who may assign tasks (`tasks.ts`), in one transaction. Nothing for anybody else. */
-  giveBackTask(userId: string, id: string, reason: string, now: Date): TaskAnswer {
+  async giveBackTask(userId: string, id: string, reason: string, now: Date): Promise<TaskAnswer> {
     return this.#boardChanged(
-      this.#write(userId, now, (tx, actor) => giveBackTask(tx, actor, id, reason, now)),
+      await this.#write(userId, now, (tx, actor) => giveBackTask(tx, actor, id, reason, now)),
     );
   }
 
@@ -681,9 +697,9 @@ export class ChapterStore extends DurableObject<Env> {
    * Hands a task in for review, for the member who holds it (`tasks.ts`), in one transaction: the
    * submission is kept, the task is in review, and its reviewer is told. Nothing for anybody else.
    */
-  submitTask(userId: string, id: string, asked: Submit, now: Date): TaskAnswer {
+  async submitTask(userId: string, id: string, asked: Submit, now: Date): Promise<TaskAnswer> {
     return this.#boardChanged(
-      this.#write(userId, now, (tx, actor) => submitTask(tx, actor, id, asked, now)),
+      await this.#write(userId, now, (tx, actor) => submitTask(tx, actor, id, asked, now)),
     );
   }
 
@@ -692,9 +708,9 @@ export class ChapterStore extends DurableObject<Env> {
    * the work, in one transaction: it is done, its holder is credited its XP and told, and a fast
    * review earns the reviewer theirs. Nothing for anybody else.
    */
-  approveTask(userId: string, id: string, now: Date): TaskAnswer {
+  async approveTask(userId: string, id: string, now: Date): Promise<TaskAnswer> {
     return this.#boardChanged(
-      this.#write(userId, now, (tx, actor) => approveTask(tx, actor, id, now)),
+      await this.#write(userId, now, (tx, actor) => approveTask(tx, actor, id, now)),
     );
   }
 
@@ -703,9 +719,9 @@ export class ChapterStore extends DurableObject<Env> {
    * reviewer or a lead who did not do the work, in one transaction: it is in progress again, the
    * comment is kept with it and the holder is told. Nothing for anybody else.
    */
-  sendBackTask(userId: string, id: string, comment: string, now: Date): TaskAnswer {
+  async sendBackTask(userId: string, id: string, comment: string, now: Date): Promise<TaskAnswer> {
     return this.#boardChanged(
-      this.#write(userId, now, (tx, actor) => sendBackTask(tx, actor, id, comment, now)),
+      await this.#write(userId, now, (tx, actor) => sendBackTask(tx, actor, id, comment, now)),
     );
   }
 
@@ -726,22 +742,27 @@ export class ChapterStore extends DurableObject<Env> {
    * transaction: whoever it mentions is told, and the chapter's open tabs hear that the task
    * changed. Nothing for anybody else.
    */
-  addComment(userId: string, taskId: string, body: string, now: Date): CommentAnswer {
+  async addComment(
+    userId: string,
+    taskId: string,
+    body: string,
+    now: Date,
+  ): Promise<CommentAnswer> {
     return this.#commented(
-      this.#write(userId, now, (tx, actor) => addComment(tx, actor, taskId, body, now)),
+      await this.#write(userId, now, (tx, actor) => addComment(tx, actor, taskId, body, now)),
     );
   }
 
   /** Changes a comment, for its author alone (`comments.ts`), in one transaction. Nothing for anybody else. */
-  changeComment(
+  async changeComment(
     userId: string,
     taskId: string,
     commentId: string,
     body: string,
     now: Date,
-  ): CommentAnswer {
+  ): Promise<CommentAnswer> {
     return this.#commented(
-      this.#write(userId, now, (tx, actor) =>
+      await this.#write(userId, now, (tx, actor) =>
         changeComment(tx, actor, taskId, commentId, body, now),
       ),
     );
@@ -751,14 +772,16 @@ export class ChapterStore extends DurableObject<Env> {
    * Deletes a comment, for its author or a lead (`comments.ts`, answer A40), in one transaction,
    * with the history's entry for a lead's deletion of another's. Nothing for anybody else.
    */
-  deleteComment(
+  async deleteComment(
     userId: string,
     taskId: string,
     commentId: string,
     now: Date,
-  ): true | { refused: 'noTask' } | undefined {
+  ): Promise<true | { refused: 'noTask' } | undefined> {
     return this.#commented(
-      this.#write(userId, now, (tx, actor) => deleteComment(tx, actor, taskId, commentId, now)),
+      await this.#write(userId, now, (tx, actor) =>
+        deleteComment(tx, actor, taskId, commentId, now),
+      ),
     );
   }
 
@@ -805,12 +828,13 @@ export class ChapterStore extends DurableObject<Env> {
     change: SettingsChange,
     startedAs: string,
     now: Date,
-  ): SettingsChanged | SettingsRefused | undefined {
-    return this.#db.transaction((tx) => {
-      const actor = this.#actor(tx, userId);
-      if (!actor || !can(actor, 'change-settings')) return undefined;
-      return changeSettings(tx, actor.id, change, startedAs, now);
-    });
+  ): Promise<SettingsChanged | SettingsRefused | undefined> {
+    // Through `#write`, since a new time zone moves the chapter's morning, and the alarm with it.
+    return this.#write(userId, now, (tx, actor) =>
+      can(actor, 'change-settings')
+        ? changeSettings(tx, actor.id, change, startedAs, now)
+        : undefined,
+    );
   }
 
   /**
