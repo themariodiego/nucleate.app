@@ -17,7 +17,7 @@ const comment = 'Add the photos from the evening, and say how many came.';
 const locked = 'You can change what you sent only if it is sent back.';
 /** The meetup is a large task: what it earns, as every chapter starts. */
 const meetupXp = 50;
-const approveMeans = `Approving marks it done and gives ${names.nora} ${meetupXp} XP.`;
+const approveMeans = `Approving marks it done and gives ${names.nora} ${meetupXp} XP. This cannot be undone.`;
 
 type Column = 'Open' | 'In progress' | 'In review' | 'Done';
 /** A column's heading on a computer, which carries its count: "In review 2". */
@@ -50,6 +50,29 @@ const notifications = (page: Page) =>
   page.getByRole('list', { name: 'Notifications' }).getByRole('listitem');
 /** The rows of the feed on Home: who finished what, for how much XP. */
 const feed = (page: Page) => page.getByRole('list', { name: 'Feed' }).getByRole('listitem');
+/** The member's own awards on Home, each XP with what earned it. */
+const yourXp = (page: Page) => page.getByRole('list', { name: 'Your XP' }).getByRole('listitem');
+
+/**
+ * Holds that the reviewer's comment stands at the top of the task, before "Why it matters", and
+ * is set apart as "What done looks like" is: on the same tint.
+ */
+async function atTheTopAndApart(page: Page) {
+  const [comment, why, done] = await Promise.all(
+    [
+      changesAsked(page),
+      page.getByRole('region', { name: 'Why it matters' }),
+      page.getByRole('region', { name: 'What done looks like' }),
+    ].map((part) => part.boundingBox()),
+  );
+  expect(comment?.y, 'The comment stands above "Why it matters"').toBeLessThan(why?.y ?? 0);
+  const tintOf = (part: Locator) =>
+    part.evaluate((drawn) => getComputedStyle(drawn).backgroundColor);
+  expect(await tintOf(changesAsked(page))).toBe(
+    await tintOf(page.getByRole('region', { name: 'What done looks like' })),
+  );
+  expect(done).not.toBeNull();
+}
 
 /** Brings a thing into the window, as a person scrolling to it would, and names it for the film. */
 async function seen(thing: Locator) {
@@ -284,6 +307,12 @@ test('AC3: when I approve, the task moves to Done, the member receives its XP an
     await expectNoAccessibilityViolations(page);
     await caption(page, 'Done: approved by Greta, 50 XP to Nora', 'bottom');
   });
+  await test.step('The work that was reviewed stays on the done task: the note and the proof', async () => {
+    await expect(await seen(page.getByRole('region', { name: 'What was done' }))).toContainText(
+      note,
+    );
+    await expect(page.getByRole('list', { name: 'Proof' }).getByRole('link')).toHaveText(links);
+  });
   await test.step('Asked again without the page, the server refuses: it is done', async () => {
     await reviewed(gamma, plan, 'approve', 409);
     await reviewed(gamma, plan, 'send-back', 409);
@@ -305,28 +334,38 @@ test('AC3: when I approve, the task moves to Done, the member receives its XP an
       `${names.greta} approved “${meetup}”. It is done.`,
     );
   });
-  await test.step('The feed lists what she finished, for how much XP, and her XP so far', async () => {
+  await test.step('Her XP so far, with what earned it', async () => {
     const card = page.getByRole('heading', { level: 2, name: 'Feed' }).locator('..');
-    await expect(await seen(card)).toContainText(`You have ${meetupXp} XP.`);
-    await expect(feed(page)).toHaveText([
+    await expect(card).toContainText(`You have ${meetupXp} XP.`);
+    await expect(await seen(yourXp(page))).toHaveText([
+      new RegExp(`${meetupXp} XP for finishing “${meetup}”\\.`),
+    ]);
+  });
+  await test.step('The feed lists what she finished, for how much XP', async () => {
+    await expect(await seen(feed(page))).toHaveText([
       new RegExp(`${names.nora} finished “${meetup}”\\. ${meetupXp} XP\\.`),
     ]);
     await expectNoAccessibilityViolations(page);
   });
-  await test.step('Greta’s Home has the same entry, and her 5 XP for a review within 48 hours', async () => {
+  await test.step('Greta’s Home has the same entry, and her 5 XP for a review within 48 hours, said so', async () => {
     await gamma.signInAs('greta');
     await openHome(page, gamma.slug);
     const card = page.getByRole('heading', { level: 2, name: 'Feed' }).locator('..');
-    await expect(await seen(card)).toContainText('You have 5 XP.');
+    await expect(card).toContainText('You have 5 XP.');
+    await expect(await seen(yourXp(page))).toHaveText([
+      new RegExp(`5 XP for a fast review of “${meetup}”\\.`),
+    ]);
     await expect(feed(page)).toHaveText([
       new RegExp(`${names.nora} finished “${meetup}”\\. ${meetupXp} XP\\.`),
     ]);
+    await expectNoAccessibilityViolations(page);
   });
   await test.step('On a computer and the narrowest phone the done task reads the same, and nothing sticks out', async () => {
     for (const size of [desktop, narrowest]) {
       await page.setViewportSize(size);
       await openTask(page, gamma.slug, plan, meetup);
       await expect(standing(page)).toContainText(approved);
+      await expect(page.getByRole('region', { name: 'What was done' })).toContainText(note);
       expect(await misfits(page)).toEqual([]);
       await expectNoAccessibilityViolations(page);
     }
@@ -358,8 +397,9 @@ test('AC4: when I ask for changes, the task goes back to In progress with my com
     await expect(askForChanges(page)).toHaveCount(0);
   });
   await page.clock.resume();
-  await test.step('The task is in progress again, still Nora’s, with Greta’s comment at the top', async () => {
+  await test.step('The task is in progress again, still Nora’s, with Greta’s comment at the top, set apart', async () => {
     await expect(await seen(changesAsked(page))).toContainText(comment);
+    await atTheTopAndApart(page);
     await expect(standing(page)).toContainText(`Held by ${names.nora}.`);
     expect(await stateOf(gamma, plan)).toBe('in progress');
     // The review controls are gone: the keyboard is on the first control that stands in their
@@ -385,6 +425,7 @@ test('AC4: when I ask for changes, the task goes back to In progress with my com
   await test.step('Nora opens the task: the comment at the top, and the form to hand her work in again', async () => {
     await openTask(page, gamma.slug, plan, meetup);
     await expect(closeUp(changesAsked(page))).toContainText(comment);
+    await atTheTopAndApart(page);
     await expect(standing(page)).toContainText('You hold this task.');
     await expect(noteField(page)).toBeEditable();
     await expectNoAccessibilityViolations(page);
@@ -406,11 +447,14 @@ test('AC4: when I ask for changes, the task goes back to In progress with my com
     await expect(standing(page)).toContainText('You sent this for review.');
     expect(await stateOf(gamma, plan)).toBe('in review');
   });
-  await test.step('Greta earned 5 XP for a review within 48 hours; nothing yet is in the feed', async () => {
+  await test.step('Greta earned 5 XP for a review within 48 hours, said so; nothing yet is in the feed', async () => {
     await gamma.signInAs('greta');
     await openHome(page, gamma.slug);
     const card = page.getByRole('heading', { level: 2, name: 'Feed' }).locator('..');
-    await expect(await seen(card)).toContainText('You have 5 XP.');
+    await expect(card).toContainText('You have 5 XP.');
+    await expect(await seen(yourXp(page))).toHaveText([
+      new RegExp(`5 XP for a fast review of “${meetup}”\\.`),
+    ]);
     await expect(card).toContainText('Nothing yet. Approved work is listed here.');
     await expect(feed(page)).toHaveCount(0);
   });
@@ -423,6 +467,7 @@ test('AC4: when I ask for changes, the task goes back to In progress with my com
       await page.setViewportSize(size);
       await openTask(page, gamma.slug, plan, meetup);
       await expect(changesAsked(page)).toContainText(comment);
+      await atTheTopAndApart(page);
       expect(await misfits(page)).toEqual([]);
       await expectNoAccessibilityViolations(page);
     }

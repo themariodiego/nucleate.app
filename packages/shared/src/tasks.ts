@@ -244,9 +244,10 @@ export function reviewerOf(
  * `yours` says that it was the member who reads it: a name would not, since two may share one.
  * `holder` is who works on it while it is in progress, and whose it stays while it is in review
  * (story 3.3), and `givenBack` who last gave it back and why, while it is open again. While it is
- * held, `reviewer` is who will review it (`reviewerOf`, answer A7), and while it is in review
- * `submission` is what was handed in (story 3.4). Once it is done, `holder` is who did the work
- * and `approved` who approved it, when, and the XP the work earned (story 3.5); while it is in
+ * held, `reviewer` is who will review it (`reviewerOf`, answer A7), and while it is in review, and
+ * once it is done, `submission` is what was handed in (story 3.4; the evidence that was reviewed
+ * stays with a done task). Once it is done, `holder` is who did the work and `approved` who
+ * approved it, when, and the XP the work earned (story 3.5); while it is in
  * progress after being sent back, `sentBack` is the reviewer's comment, by name, until the holder
  * hands it in again.
  */

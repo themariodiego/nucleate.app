@@ -195,8 +195,8 @@ function submissionOf(tx: Transaction, taskId: string) {
  * A task as a member is told it: what it says and where it stands, who suggested it by the name
  * they have in the chapter, which a member keeps when they are paused or removed, and whether
  * that was the member who reads it; while it is held, who holds it, by name and photo, and who
- * will review it; while it is in review, what was handed in; while it is in progress after being
- * sent back, the reviewer's comment; once it is done, who did it and who approved it, for how
+ * will review it; while it is in review, and once it is done, what was handed in; while it is in
+ * progress after being sent back, the reviewer's comment; once it is done, who did it and who approved it, for how
  * much XP (story 3.5); and, while it is open, who last gave it back and why. Who could review is
  * read once for every task told together (`reviewers`).
  */
@@ -214,7 +214,8 @@ function told(tx: Transaction, row: Row, reader: Member, who = reviewers(tx)): T
     holder: didIt ? shownMember(tx, didIt) : null,
     givenBack: state === 'open' ? givenBack(tx, id) : null,
     reviewer: held ? reviewerFor(tx, row, held, who) : null,
-    submission: state === 'in review' ? submissionOf(tx, id) : null,
+    // What was handed in stays with a done task: the evidence that was reviewed.
+    submission: state === 'in review' || state === 'done' ? submissionOf(tx, id) : null,
     sentBack: state === 'in progress' ? sentBack(tx, id) : null,
     approved: state === 'done' ? approved(tx, id) : null,
   };

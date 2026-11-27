@@ -40,7 +40,7 @@ The product owner asked for the app to be gamified "like Promethee": focus sessi
 
 ## XP rules
 
-XP is an append-only ledger. Nothing is ever edited; a correction is a new entry with a reason. The ledger is built (story 3.5, `xp_ledger` in each chapter's store): one entry for each award, never a running total, and a member's XP is the sum of their entries. Of the rows below, the first three and the fast review are built; the rest come with their epics. The rules that are numbers of their own are in `packages/shared/src/xp.ts`, which the store reads.
+XP is an append-only ledger. Nothing is ever edited; a correction is a new entry with a reason. The ledger is built (story 3.5, `xp_ledger` in each chapter's store): one entry for each award, never a running total, and a member's XP is the sum of their entries. Of the rows below, the first three and the fast review are built; the rest come with their epics. A member's XP is never shown without what earned it: Home lists their own awards, each with its kind and task ("5 XP for a fast review of “…”."), beside their total. The rules that are numbers of their own are in `packages/shared/src/xp.ts`, which the store reads.
 
 | Event | XP | Notes |
 | --- | --- | --- |

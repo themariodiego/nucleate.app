@@ -121,7 +121,7 @@ export const words = {
     review:
       'A reviewer’s controls (story 3.5): what approving means over Approve, and apart from it the comment to ask for changes with',
     reviewTitle: 'Review',
-    approveMeans: 'Approving marks it done and gives Nora Example 25 XP.',
+    approveMeans: 'Approving marks it done and gives Nora Example 25 XP. This cannot be undone.',
     approve: 'Approve',
     askForChanges: 'Ask for changes',
     changes: 'What to change',

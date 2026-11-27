@@ -1280,7 +1280,8 @@ it('lets the reviewer approve work that was handed in (story 3.5): the task is d
     state: 'done',
     holder: { id: alpha.member1, name: 'Alma Example' },
     reviewer: null,
-    submission: null,
+    // The work that was reviewed stays with the done task.
+    submission: { note: handedIn.note, links: handedIn.links },
     sentBack: null,
     approved: {
       by: { id: alpha.lead, name: 'Asta Example', photo: null },
@@ -1314,9 +1315,21 @@ it('lets the reviewer approve work that was handed in (story 3.5): the task is d
     xp: 10,
     at: '2026-12-02T09:00:00.000Z',
   };
-  expect(await alma.feed()).toEqual({ xp: 10, items: [entry] });
-  expect(await asta.feed()).toEqual({ xp: 5, items: [entry] });
-  expect(await anton.feed()).toEqual({ xp: 0, items: [entry] });
+  // ...and each one's own awards, with what earned each: nobody's XP stands without its reason.
+  const award = (kind: string, xp: number) => ({
+    id: expect.any(String) as string,
+    kind,
+    task: { id: 'demo-task-1', title: startingTasks[0] },
+    xp,
+    at: '2026-12-02T09:00:00.000Z',
+  });
+  expect(await alma.feed()).toEqual({
+    xp: 10,
+    mine: [award('task-approved', 10)],
+    items: [entry],
+  });
+  expect(await asta.feed()).toEqual({ xp: 5, mine: [award('fast-review', 5)], items: [entry] });
+  expect(await anton.feed()).toEqual({ xp: 0, mine: [], items: [entry] });
   // Done is the end of it: approved again, or sent back, it is moved, and nothing more is written.
   const again = await asta.approve('demo-task-1');
   expect([again.status, await again.json()]).toEqual([409, { refused: 'moved' }]);
@@ -1358,8 +1371,9 @@ it('lets the reviewer send work back with a comment (story 3.5): the task is in 
   expect(await ledger()).toEqual([
     { member_id: alpha.lead, amount: 5, kind: 'fast-review', task_id: 'demo-task-1' },
   ]);
-  // Nothing is in the feed yet: nothing is finished.
-  expect(await alma.feed()).toEqual({ xp: 0, items: [] });
+  // Nothing is in the feed yet: nothing is finished; the reviewer's own award says what it is for.
+  expect(await alma.feed()).toEqual({ xp: 0, mine: [], items: [] });
+  expect((await asta.feed()).mine.map(({ kind, xp }) => [kind, xp])).toEqual([['fast-review', 5]]);
   // The holder hands it in again: the newest submission is the task's, and the comment is history.
   vi.spyOn(clock, 'now').mockReturnValue(new Date('2026-12-01T11:00:00Z'));
   const again = await alma.submit('demo-task-1', { ...handedIn, note: 'Added the photos.' });

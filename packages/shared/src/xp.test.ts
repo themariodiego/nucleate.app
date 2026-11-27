@@ -17,6 +17,15 @@ it('knows two kinds of award, and reads the feed by its schema', () => {
   expect(xpKinds).toEqual(['task-approved', 'fast-review']);
   const feed = {
     xp: 30,
+    mine: [
+      {
+        id: 'x2',
+        kind: 'fast-review',
+        task: { id: 't1', title: 'Book a room' },
+        xp: 5,
+        at: '2026-12-01T09:00:00.000Z',
+      },
+    ],
     items: [
       {
         id: 'x1',
@@ -29,6 +38,9 @@ it('knows two kinds of award, and reads the feed by its schema', () => {
   };
   expect(feedSchema.parse(feed)).toEqual(feed);
   expect(feedSchema.safeParse({ ...feed, xp: 2.5 }).success).toBe(false);
+  expect(
+    feedSchema.safeParse({ ...feed, mine: [{ ...feed.mine[0], kind: 'cheer' }] }).success,
+  ).toBe(false);
   expect(
     feedSchema.safeParse({ ...feed, items: [{ ...feed.items[0], at: 'today' }] }).success,
   ).toBe(false);

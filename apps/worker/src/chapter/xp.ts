@@ -1,5 +1,5 @@
 import type { Feed, XpKind } from '@nucleate/shared';
-import { desc, eq, sql, sum } from 'drizzle-orm';
+import { and, desc, eq, sql, sum } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
 import { seen, seenColumns } from './members';
 import { members, photos, tasks, xpLedger } from './schema';
@@ -38,7 +38,7 @@ export function approvedXpOf(tx: Transaction, taskId: string): number {
   const award = tx
     .select({ amount: xpLedger.amount })
     .from(xpLedger)
-    .where(sql`${xpLedger.taskId} = ${taskId} and ${xpLedger.kind} = 'task-approved'`)
+    .where(and(eq(xpLedger.taskId, taskId), eq(xpLedger.kind, 'task-approved')))
     .get();
   return award?.amount ?? 0;
 }
@@ -46,14 +46,33 @@ export function approvedXpOf(tx: Transaction, taskId: string): number {
 /** How many pieces of finished work the feed tells: the newest hundred. */
 const most = 100;
 
+/** The newest of a ledger's rows first: by when, then by the order written. */
+const newestFirst = [desc(xpLedger.createdAt), desc(sql`${xpLedger}.rowid`)];
+
 /**
  * The chapter's finished work, for one of its members, with their own XP (answer A4, standing in
  * for Epic 4's feed): every approval in the ledger, newest first, each with the task as it is
  * now and whoever did the work through the one projection of a member, so that a paused member's
- * photo is named to nobody. Read from the ledger itself, so that what the feed says somebody
- * earned is what they were credited.
+ * photo is named to nobody; and the member's own awards, newest first, each with its kind and
+ * task, so that no XP of theirs is shown without what earned it. Read from the ledger itself, so
+ * that what the feed says somebody earned is what they were credited.
  */
 export function feedFor(tx: Transaction, actor: Member): Feed {
+  const mine = tx
+    .select({
+      id: xpLedger.id,
+      kind: xpLedger.kind,
+      taskId: tasks.id,
+      title: tasks.title,
+      xp: xpLedger.amount,
+      at: xpLedger.createdAt,
+    })
+    .from(xpLedger)
+    .innerJoin(tasks, eq(tasks.id, xpLedger.taskId))
+    .where(eq(xpLedger.memberId, actor.id))
+    .orderBy(...newestFirst)
+    .limit(most)
+    .all();
   const rows = tx
     .select({
       entry: xpLedger.id,
@@ -68,11 +87,18 @@ export function feedFor(tx: Transaction, actor: Member): Feed {
     .innerJoin(members, eq(members.id, xpLedger.memberId))
     .leftJoin(photos, eq(photos.memberId, members.id))
     .where(eq(xpLedger.kind, 'task-approved'))
-    .orderBy(desc(xpLedger.createdAt), desc(sql`${xpLedger}.rowid`))
+    .orderBy(...newestFirst)
     .limit(most)
     .all();
   return {
     xp: xpOf(tx, actor.id),
+    mine: mine.map(({ id, kind, taskId, title, xp, at }) => ({
+      id,
+      kind,
+      task: { id: taskId, title },
+      xp,
+      at: at.toISOString(),
+    })),
     items: rows.map(({ entry, amount, at, taskId, title, ...member }) => {
       const { id, name, photo } = seen(false)(member);
       const by = { id, name, photo };

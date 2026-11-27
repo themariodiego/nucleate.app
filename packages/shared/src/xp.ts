@@ -39,8 +39,26 @@ export const feedItemSchema = z.object({
 export type FeedItem = z.infer<typeof feedItemSchema>;
 
 /**
- * What Home shows of the chapter's finished work and the reader's XP: the newest approvals first,
- * at most the newest hundred, and the reader's XP so far, the sum of their ledger.
+ * One award of the reader's own, with what earned it: XP is never shown without its reason
+ * (`docs/GAMIFICATION.md`), so the reader is told each entry of their ledger by its kind and task.
  */
-export const feedSchema = z.object({ xp: z.number().int(), items: z.array(feedItemSchema) });
+export const awardSchema = z.object({
+  id: z.string(),
+  kind: z.enum(xpKinds),
+  task: z.object({ id: z.string(), title: z.string() }),
+  xp: z.number().int(),
+  at: z.iso.datetime(),
+});
+export type Award = z.infer<typeof awardSchema>;
+
+/**
+ * What Home shows of the chapter's finished work and the reader's XP: the reader's XP so far, the
+ * sum of their ledger; their own awards, newest first, each with what earned it (`mine`); and the
+ * chapter's approvals, newest first; each list at most the newest hundred.
+ */
+export const feedSchema = z.object({
+  xp: z.number().int(),
+  mine: z.array(awardSchema),
+  items: z.array(feedItemSchema),
+});
 export type Feed = z.infer<typeof feedSchema>;

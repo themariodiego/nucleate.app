@@ -160,12 +160,14 @@ export {
   timeZones,
 } from './dates';
 export {
+  awardSchema,
   fastReviewHours,
   fastReviewXp,
   feedItemSchema,
   feedSchema,
   isFastReview,
   xpKinds,
+  type Award,
   type Feed,
   type FeedItem,
   type XpKind,
