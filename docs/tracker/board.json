@@ -4669,12 +4669,12 @@
       "story": "3.6",
       "title": "Discuss a task",
       "parent": "NA-3",
-      "status": "In Review",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-3-stories.md#story-36-discuss-a-task",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-27T17:12",
-      "updates": 4,
+      "updated": "2026-11-27T17:47",
+      "updates": 5,
       "comments": [
         {
           "at": "2026-11-27T16:13",
@@ -4699,6 +4699,12 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-27T17:47",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Review, first pass: approved by both reviewers with no must-fix, and returned for one fix round because the product owner's answer A40 is new behaviour: a lead may delete, never edit, another member's comment, listed in the chapter's history (docs/handoff/questions.md). The to-do list is docs/reviews/na-33-review.md under 'Fix round', eight items: A40 with its tests and SECURITY_PRIVACY; the body's length with mentions said truthfully; one writer per comment field; an edit in progress kept as the new draft is; Cancel on an edit hands the keyboard to Edit; a word when a kept draft waits (or carried with a reason); S35 names its departure from S32; the chooser on the components page. The orchestrator's five checks on 3e33344: typecheck pass, lint pass, pnpm test 986 of 986, pnpm e2e 245 of 247 in 13.3 min with both failures outside the story (story 2.6's chapter-start 409, passed alone; story 1.4's AC2 waiting on a green GitHub run), pnpm check pass (isolation 142 of 142, shell 160.7 KB of 180). The design reviewer keeps story 3.5's top box beside the activity row."
         }
       ]
     },
