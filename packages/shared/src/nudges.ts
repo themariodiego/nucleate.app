@@ -5,8 +5,8 @@ import { addDays } from './dates';
  * the task's page, which says what follows. A nudge about a due date goes out at the chapter's
  * morning, nine by its own clock, two days before the due date and on the day. A task in progress
  * that nothing has happened to for a week asks its holder whether they are still on it; without an
- * answer within three days it goes back to Open. A snooze puts every nudge about the task off for
- * a day, once for each time it is held.
+ * answer within three days it goes back to Open. A snooze puts the question off for a day, and the
+ * question alone, once for each time it is held.
  */
 export const nudgeRules = {
   morningHour: 9,
@@ -29,6 +29,6 @@ export const askAt = (lastActivity: Date): Date =>
 export const answerBy = (asked: Date): Date =>
   new Date(asked.getTime() + nudgeRules.answerWithinDays * day);
 
-/** Until when a snooze puts the nudges about a task off: a day from the press. */
+/** Until when a snooze puts the question off: a day from the press. */
 export const snoozedUntil = (now: Date): Date =>
   new Date(now.getTime() + nudgeRules.snoozeForHours * 60 * 60 * 1000);

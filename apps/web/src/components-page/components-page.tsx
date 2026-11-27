@@ -5,6 +5,7 @@ import { ToldRow } from '../notifications/notifications-card';
 import { inSentence } from '../ui/title-link';
 import { ActivityRow } from '../tasks/activity';
 import { MentionChoices } from '../tasks/comment-field';
+import { NudgeQuestion, Refused } from '../tasks/task-actions';
 import { breakable, HolderLine } from '../tasks/task-parts';
 import { Avatar } from '../ui/avatar';
 import { Button } from '../ui/button';
@@ -370,16 +371,12 @@ export default function ComponentsPage() {
                 </div>
               </Row>
               <Row label={words.taskControls.nudge}>
-                <div className="grid w-full max-w-form grid-cols-1">
-                  <ControlGroup title={words.taskControls.nudgeTitle} level={3}>
-                    <p className="text-body-sm leading-reading text-ink-soft">
-                      {words.taskControls.nudgeSays}
-                    </p>
-                    <div className="flex flex-wrap items-center gap-8">
-                      <Button variant="secondary">{words.taskControls.yes}</Button>
-                      <Button variant="quiet">{words.taskControls.snooze}</Button>
-                    </div>
-                  </ControlGroup>
+                <div className="grid w-full max-w-form grid-cols-1 gap-16">
+                  <NudgeQuestion says={words.taskControls.nudgeSays}>
+                    <Button variant="secondary">{words.taskControls.yes}</Button>
+                    <Button variant="quiet">{words.taskControls.snooze}</Button>
+                  </NudgeQuestion>
+                  <Refused said={words.taskControls.nudgeRefused} />
                 </div>
               </Row>
               <Row label={words.taskControls.chooser}>

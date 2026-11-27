@@ -16,7 +16,7 @@ import {
   type TaskMove,
   type TaskRefused,
 } from '@nucleate/shared';
-import { useId, useRef, useState, type RefObject } from 'react';
+import { useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { api, refusalOf, useAnswer, wasAnswered } from '../api';
 import { NotLoaded } from '../ui/not-loaded';
 import { useMe } from '../shell/chapter';
@@ -174,7 +174,7 @@ function whenOn(moment: Date, zone: string) {
 }
 
 /** A refused move said on the page, where it stays to be read. */
-function Refused({ said }: { said: string }) {
+export function Refused({ said }: { said: string }) {
   return (
     <p role="alert" className="text-body-sm leading-reading text-red-ink">
       {said}
@@ -192,15 +192,16 @@ function Refused({ said }: { said: string }) {
  * each the full width under the other on a phone. A snooze is had once for each hold: a sentence
  * stands in the button's place after it.
  */
-function NudgeControls({
-  asked,
-  snoozedOnce,
-  moving,
-  move,
-}: { asked: string; snoozedOnce: boolean } & Pick<Move, 'moving' | 'move'>) {
-  const { member } = useMe();
+export function NudgeQuestion({
+  says,
+  children,
+}: {
+  /** What follows without an answer, with the moment on the reader's own clock. */
+  says: string;
+  /** The answers. */
+  children: ReactNode;
+}) {
   const id = useId();
-  const by = whenOn(answerBy(new Date(asked)), timeZoneOrDevice(member.timeZone));
   return (
     <section
       role="group"
@@ -213,9 +214,25 @@ function NudgeControls({
         <h2 id={id} className="text-body-sm text-accent-ink">
           {words.nudge.title}
         </h2>
-        <p className="text-body leading-reading">{words.nudge.says(by)}</p>
+        <p className="text-body leading-reading">{says}</p>
       </div>
-      <div className="grid grid-cols-1 gap-8 sm:flex sm:flex-wrap sm:items-center">
+      <div className="grid grid-cols-1 gap-8 sm:flex sm:flex-wrap sm:items-center">{children}</div>
+    </section>
+  );
+}
+
+/** The question with its two answers, as the holder of a task in progress has it. */
+function NudgeControls({
+  asked,
+  snoozedOnce,
+  moving,
+  move,
+}: { asked: string; snoozedOnce: boolean } & Pick<Move, 'moving' | 'move'>) {
+  const { member } = useMe();
+  const by = whenOn(answerBy(new Date(asked)), timeZoneOrDevice(member.timeZone));
+  return (
+    <NudgeQuestion says={words.nudge.says(by)}>
+      <>
         <Button
           variant="secondary"
           loading={moving === 'still-on-it'}
@@ -238,8 +255,8 @@ function NudgeControls({
             {words.nudge.snooze}
           </Button>
         )}
-      </div>
-    </section>
+      </>
+    </NudgeQuestion>
   );
 }
 
