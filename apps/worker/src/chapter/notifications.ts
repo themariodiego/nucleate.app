@@ -1,0 +1,66 @@
+import type { Notifications, notificationKinds } from '@nucleate/shared';
+import { desc, eq, sql } from 'drizzle-orm';
+import type { Transaction } from './chapter-store';
+import { members, notifications, tasks } from './schema';
+
+type Member = typeof members.$inferSelect;
+
+/**
+ * Tells a member one thing (story 3.3, answer A4): what happened to which task, who did it, and,
+ * for a task given to somebody else, to whom. Written in the transaction that did it, so that
+ * nobody is told of what was not done.
+ */
+export function tell(
+  tx: Transaction,
+  memberId: string,
+  kind: (typeof notificationKinds)[number],
+  taskId: string,
+  byId: string,
+  now: Date,
+  toId: string | null = null,
+): void {
+  const row = { id: crypto.randomUUID(), memberId, kind, taskId, byId, toId, createdAt: now };
+  tx.insert(notifications).values(row).run();
+}
+
+/** How many of a member's notifications are told: the newest hundred. */
+const most = 100;
+
+/**
+ * What a member has been told, newest first: their own rows and nobody else's, each with the
+ * task's title as it is now and the name of who did it, which a member keeps when they are
+ * paused or removed.
+ */
+export function notificationsFor(tx: Transaction, actor: Member): Notifications {
+  const rows = tx
+    .select({
+      id: notifications.id,
+      kind: notifications.kind,
+      taskId: notifications.taskId,
+      title: tasks.title,
+      by: members.name,
+      toId: notifications.toId,
+      at: notifications.createdAt,
+    })
+    .from(notifications)
+    .innerJoin(tasks, eq(tasks.id, notifications.taskId))
+    .innerJoin(members, eq(members.id, notifications.byId))
+    .where(eq(notifications.memberId, actor.id))
+    .orderBy(desc(notifications.createdAt), desc(sql`${notifications}.rowid`))
+    .limit(most)
+    .all();
+  // Whom a task went to, by name: one more small query for the few rows that name somebody.
+  const nameOf = (memberId: string) =>
+    tx.select({ name: members.name }).from(members).where(eq(members.id, memberId)).get()?.name ??
+    null;
+  return {
+    notifications: rows.map(({ id, kind, taskId, title, by, toId, at }) => ({
+      id,
+      kind,
+      task: { id: taskId, title },
+      by,
+      to: toId ? nameOf(toId) : null,
+      at: at.toISOString(),
+    })),
+  };
+}

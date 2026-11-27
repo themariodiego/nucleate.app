@@ -4005,13 +4005,399 @@
       "story": "3.3",
       "title": "Claim a task",
       "parent": "NA-3",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-3-stories.md#story-33-claim-a-task",
       "criteria": 5,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-11-27T09:53",
+      "updates": 39,
+      "comments": [
+        {
+          "at": "2026-11-26T21:51",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-11-26T21:51",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Started from e1bd32f."
+        },
+        {
+          "at": "2026-11-26T23:15",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Hand-over, story 3.3 (NA-30). Base `e1bd32f`, head `ade57a7` on `story/na-30`, pushed. The local app is stopped.\n\n**Checks, all in one round on `ade57a7`**\n- `pnpm typecheck`: pass.\n- `pnpm lint`: pass.\n- `pnpm test`: 936 of 936 (60 files; 914 before). The isolation suite inside it: 127 of 127 (120 before: `claim`, `assign`, `give-back` and `/notifications`, each asked at Beta's address and with Beta's records in Alpha).\n- `pnpm e2e`: 232 of 232 (226 before).\n- `pnpm check`: pass. Backlog pass, migrations match the schema (the ninth, `0008_task_holder`), isolation 127 of 127, shell 154.1 KB of 180 KB (152.4 before).\n- Factory loop: 4 rounds. Round 1: typecheck pass, lint pass, related tests pass, the story's spec pass (6 of 6); regression: unit tests 936 of 936, browser suite 227 of 232. The five that failed: story 1.3's home-screen test (Home gained a second card after its skeleton: fixed in the code, the shell now waits with both cards' room); story 3.1's \"a draft that somebody else published meanwhile is not written over\" (the task page listened to the store and took the form away under the lead's hands: fixed in the code, only the reading page listens); story 3.1's AC5 and story 3.2's AC4, whose last steps read \"Published. It is on the board.\" under Your suggestions, which a notification now says (the carried item; both tests changed, below); and story 3.1's contrast-theme test, where axe cannot work out the contrast of the theme's own colours on the new primary button (the test looks at the page as drawn, as story 3.2's does). Round 2: all seven steps pass. Round 3, after two things the look at the screens found (a notification's link was a row-sized pill that broke its sentence, now an inline link; a task somebody else holds drew an empty block of actions under a line, now nothing) and the recording's three spec-only fixes: six steps pass and the browser suite 231 of 232. The one that failed, story 1.3's AC2, failed again 1 in 3 alone: its trace shows a request of Home's new notifications card, still on its way for the person before, refused with 401 once that person's session had ended by the next sign-in, and the refusal deleting the browser's cookie, the next person's by then (`refuse` in `apps/worker/src/auth/session.ts`). The test now waits for Home to be whole before the next person signs in (6 of 6 alone), and the race is noted for the gate in `docs/STATE.md`: it is the server's, not this story's, and possible for a person with two tabs. Round 4, on the final head `ade57a7`: all seven steps pass, with the counts above.\n- Before the build, the spec was run as story 3.2 left the app: all six tests failed at the first thing they ask of it (Claim task, the claim route, Assign to, Notifications).\n- Recorded with `pnpm e2e:evidence e2e/na-30.spec.ts` on the final head: 6 of 6 on the final tree, the third recording: the first noted three steps with no close-up (\"A short reason, and Give back\" and \"Carl can assign too; Nora cannot\" named things gone by the step's end, now two steps each) and one named thing under the caption (the holder's line after Claim, since the keyboard went to Give back at the card's foot: the caption now lies along the bottom), the second a caption that cut the logotype on a phone and the same edge in AC5 when Nora won; `results.json` of the third holds no `no close-up` note. Frames of each criterion's film at 390 wide: \"You hold this task.\" under \"Plan the first chapter meetup\", the row under \"In progress 1\" with \"Nora Example\", \"In progress 1 of 1\" under Mine; \"You hold 3 tasks already. Give one back to claim this one.\" in red over Claim task, \"In progress 3\"; \"Say why, in a few words.\" under the empty field, \"No time this week.\" in it, \"Given back by Nora Example: “No time this week.”\"; \"Assign to\" over \"Choose a member\", \"Held by Nora Example\", \"Greta Example assigned you “Write a welcome post for new members”.\" on Home, \"Nora Example\" under the row on Board; AC5 went to Nora in the recording: \"You hold this task.\" with the caption \"Carl’s claim, a moment later, was refused: it has gone\" along the bottom, then \"In progress 1\" with her name.\n\n**Each criterion and its test (`e2e/na-30.spec.ts`)**\n- AC1, line 63: Nora opens a task from Board, reads what done looks like, presses Claim task; the page says \"You hold this task.\"; on Board the row stands under In progress with her name, \"In progress 1\", \"Open 2\"; Mine shows it (\"In progress 1 of 1\"); at 390 and 320 the page reads the same with nothing sticking out. Axe at 1280, 390 and 320.\n- AC2, line 112: Nora holds three; she presses Claim task on a fourth and the page says \"You hold 3 tasks already. Give one back to claim this one.\", under a contrast theme too; the task stays open and Board still counts three in progress.\n- AC3, line 149: Nora holds a task; Give back with nothing typed asks \"Say why, in a few words.\" and puts the keyboard on the field; with \"No time this week.\" the task is open again, the page says \"Given back by Nora Example: “No time this week.”\" with Claim task back, and Board counts it under Open.\n- AC4, line 186: Greta, a lead, chooses Nora under Assign to and presses Assign: \"Held by Nora Example\"; Carl, a coordinator, has Assign to; Nora, a member, has not; Nora's Home lists \"Greta Example assigned you “Write a welcome post for new members”.\" (at 1280 and 390), the link leads to the task, which she holds, and Board shows her name under In progress.\n- AC5, line 243: Nora's page and Carl's request context press Claim in the same moment (her request is held as it leaves the browser while his is sent, then let go); the two answers are 200 and 409 `{ refused: 'gone' }` whichever came first; the loser's words are read (\"It has gone. Somebody claimed it a moment ago.\" on her page, or his 409 body with a caption); Board counts one in progress under the winner's name.\n- One more test, line 313: Home's empty state for a member told nothing; the task page shows \"Held by Carl Example\" within five seconds of his claim from another browser, with nothing reloaded.\n- Lower tests: `packages/shared/src/tasks.test.ts` (the two moves in the table; `canBeWritten` false from every on-board state; the give-back and assign schemas; the refusal kinds and the notification schema; Mine by the reader's id), `packages/shared/src/permissions.test.ts` (`assign-tasks`), `apps/worker/src/api/tasks.test.ts` (nine added: any member claims, the row and its event, a member told nothing; three held and no more, also by assignment; the holder alone gives back, with a reason that is kept and told, nobody else, 400 without one; a lead or coordinator assigns and the member is told once, a member cannot, nobody who is not here is given one, a paused member neither; a published suggestion tells its member, newest first, nothing of one's own doing, nothing to Beta; two claims at one moment; a change sent as open to a held task is refused as moved and writes nothing; drafts and suggestions are no task to any move, 404; the open tabs hear every move), `apps/worker/src/auth/own-page.test.ts` (new, carried: reads pass, changes from the app's page alone, a websocket's GET as a change), `apps/web/src/live.test.ts` (three changed or added: after five refused opens the tab asks whether it may still open the chapter, stops only when told it may not, goes on at the longest wait otherwise, and opens nothing once stopped).\n- The browser tests were red before the code. The lower tests were written with their code, so I claim no red for them.\n\n**What was built** (about 970 lines of product code added and 112 removed, against the aim of 400, comments included; about 770 lines of tests)\n- Shared (`packages/shared/src/tasks.ts`, `permissions.ts`): `canBecome` is the one table, with `open → in progress` and `in progress → open`; `canBeWritten` asks `isOffBoard` before it, for what a task says; `mostHeld` (3); `giveBackSchema` (one line, 140 letters), `assignSchema`, `taskMoves`; `holder` and `givenBack` on a task; `taskRefusedSchema` gains `gone`, `holdLimit`, `noMember`; `notificationSchema`, `notificationsSchema`; `passesFilter` takes the reader's id; the action `assign-tasks` for lead and coordinator.\n- Worker: `tasks` gains `holder_id` and `held_at`; `task_events` (who, what, when, for an assignment whom, for a task given back why) and `notifications` (a member's own rows) in migration `0008_task_holder`; `claimTask`, `assignTask`, `giveBackTask` and `notificationsFor` on the store, each one transaction behind `#actor`; `tell` and `notificationsFor` in `chapter/notifications.ts`; `told` adds the holder by name and photo and the newest reason a task was given back with; `changeTask` tells a member whose suggestion somebody else published; routes `POST /tasks/:id/claim`, `/give-back`, `/assign` and `GET /notifications`, each behind the membership check, with their bodies in the isolation suite's `taken`.\n- Web: `tasks/task-actions.tsx` (Claim task, Why you give it back and Give back, Assign to with Assign through the teams' `ChooseMember`, the refusal said under the buttons, `KeyboardPlace` around them), `task-screen.tsx` (where a task stands under its facts, the reading page listens to the store, the form's two callbacks go through `useAnswer`: the carried swallowed fetch is gone), `task-parts.tsx` (`HolderLine`), `board-columns.tsx` (the holder's line on a card), `board-screen.tsx` (Mine by the reader's id; a published suggestion leaves Your suggestions), `notifications/notifications-card.tsx` and `home-screen.tsx` (the list on Home with its three states), `shell/chapter-shell.tsx` (waits with both of Home's cards), `live.ts` and `api.ts` (`stillAllowed`: after five refused opens the tab asks `/me`, stops only when told the session ended), `api.ts` (`moveTask`, `notifications`), `text.ts`.\n- Documents: `docs/ARCHITECTURE.md` (the moves, the holder, `task_events`, notifications, the state machine, the live socket), `docs/DESIGN.md` (the board card's holder line and where it sits, the Task page's actions and refusals, Home's notifications, Your suggestions, the shell's waiting), `docs/TEST_STRATEGY.md` (two people at one moment), `DECISIONS.md` (S29 the live word stays one word, S30 notifications on Home), `docs/STATE.md` (story 3.3's two carried lines taken; one line left for 3.5), `docs/handoff/questions.md` (Q70).\n\n**Decisions made without asking**\n1. Who may assign: the chapter's roles alone, lead and coordinator (`assign-tasks`), as answer A34 reads \"coordinator\" for publishing; whether a team coordinator who is a member may assign their own team's tasks (A7 makes them its reviewer) is question Q70, built the narrower way, since widening a permission is harder to take back than adding one.\n2. Who may claim: every member, up to three; who may give back: the holder alone, a lead included only when they hold it. Assigning is for an open task: a held task is given back first, which keeps one move per route and the holder's reason on record.\n3. The 409 kinds: `gone` for a claim on a task that is no longer open (somebody has it, or it moved on), apart from `moved`, which the form's words are for; `holdLimit` for the fourth task, also by assignment; `noMember` for a member who is nobody here. A draft or a suggestion is 404 to every move, so nobody learns a draft's id by claiming it.\n4. The store's live word stays `tasks.changed` with no payload, and nothing is shown before the store answers (S29): a payload would be a second way to read a task, and a claim is answered within a spinner's time; the loser of a race is told by the store's answer, which an optimistic claim could only take back. TanStack Query waits on. The task's reading page listens too, so a Claim button leaves when somebody else claims; the form does not, so nothing typed is taken away.\n5. Notifications on Home, under the place's card, as a card of their own with the three states (S30), and not behind More: Home is where a member lands; a page behind More would have cost a route, a sheet row and a screen for a list 4.4 reshapes. Two kinds: assigned, and a suggestion published by somebody else; one is not told of what one did oneself. Nothing is marked read.\n6. A published suggestion leaves \"Your suggestions\" (the notification says it), which bounds the carried list; story 3.1's AC5 and story 3.2's AC4 read it on Home or see it gone, below.\n7. The reason a task is given back with is kept in `task_events`, which the architecture names for 3.3, not on the task's row: the row keeps who holds it now; the events keep what happened, and the page reads the newest reason while the task is open. The architecture's `task_events` was due with claiming.\n8. The holder on a card: a line of its own under the facts, avatar first (32 pixels) and the name beside it, truncated in a column of 186 pixels at 1024 (about 146 pixels for the name) and read whole on the page; not at the card's right edge, where a narrow column would part a name from its photo.\n9. A refused move is said on the page under the buttons, in red-ink body-small, and stays; a toast would be gone before it is read, and the film can move in on it. A move that was made is a toast.\n10. The live socket after five refused opens asks `/me`: only 401, 403 or 404 ends it; no answer at all (a network that is down) lets it go on at the longest wait, and it asks again after five more. The earlier test that stopped after five became two tests.\n11. Where axe is asked under a contrast theme it cannot work out the theme's own colours on a primary button, so story 3.1's contrast-theme test looks at the page as drawn first, as story 3.2's does.\n12. A refused stale cookie: left as it is (`signedIn` deletes a cookie that is no live session), noted for the gate rather than changed here, since it is sign-in behaviour of story 1.3 with a comment that means it, and the case needs two tabs and a sign-out and a sign-in between a request and its answer.\n13. The claim race in the browser test is made with `page.route`: Nora's request is held as it leaves her browser, Carl's is sent, hers goes on. Both reach the store within a millisecond and it serves them in the order they arrive; the test asserts on both answers whichever came first, and the recording's captions say which did.\n\n**Tests of earlier stories that I changed, and why**\n- `e2e/na-28.spec.ts` (story 3.1): AC5's step \"Under Your suggestions she is told that it was published\" is now \"On Home she is told that it was published\" (the notification) and the next step holds that the quiz has left Your suggestions; the contrast-theme test asks axe after the theme is taken off.\n- `e2e/na-15.spec.ts` (story 1.3): AC2 waits for Home to be whole (`aria-busy` gone) before the next person signs in, since Home has a second request now (the cookie race above).\n- `e2e/na-29.spec.ts` (story 3.2): AC4's last step holds that Your suggestions is gone once its one suggestion is published and that Open counts five, on the same page, in place of reading \"Published. It is on the board.\" there.\n- `apps/web/src/live.test.ts` (story 3.2): \"stops asking after five opens in a row were refused\" became the two tests above.\n- `apps/worker/src/chapter/chapter-store.test.ts` (story 1.1): nine migrations and thirteen tables.\n- `packages/shared/src/tasks.test.ts` (stories 3.1 and 3.2): the moves table has the two new moves; the guard test asks `canBeWritten`; the filter is asked with the reader's id; the test of the three unreachable columns names in progress as reached by a claim alone.\n\n**Carried from reviews: taken and left**\n- Taken: the behavioural test of the \"not on the board\" guard (a PUT sent as open to a held task is refused as moved, Worker test); the refused-open counter (`live.ts`); the unit test of `fromOwnPage`; a published suggestion bounded by a notification; the fetch outside `useAnswer` in `task-screen.tsx`; \"Mine\" widened; the broadcast's payload decided (S29); where a holder's avatar sits (decision 8).\n- Left for 3.5: Q70 (whether a team coordinator may assign), and `told` asking up to three small queries per task (one query each would do once a board holds hundreds); both in `docs/STATE.md`.\n\n**For the reviewer and the product owner to look at**\n- `apps/web/src/tasks/task-actions.tsx` and `apps/worker/src/chapter/tasks.ts` hold the behaviour.\n- The size: about 970 lines of product code against the aim of 400. The criteria did not separate: a claim needs the moves, the holder on the card and the page (1, 2, 3, 5), and \"is told\" needs the table, the route and a place to read it (4). The notifications card with its route is the one piece that could stand alone (about 150 lines).\n- Q70 in `docs/handoff/questions.md`."
+        },
+        {
+          "at": "2026-11-26T23:15",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-27T07:28",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Review, first pass: returned. Code approved with no must-fix; design two must-fix. The to-do list is docs/reviews/na-30-review.md: four must-fix (the keyboard on nothing after Assign and a lost race, a shared rule in KeyboardPlace; the holder's long name wraps on the task's page; answer A36, a lead or coordinator takes a held task back or reassigns it with a reason kept in task_events and the former holder told; the holder's photo through the one projection so a paused holder's photo id is never named) and nine should-fix under 'Should-fix (taken in the fix round)'. Answer A35: who may assign stays the chapter's roles (Q70 closed). The orchestrator's five checks on 2ee6033: typecheck pass, lint pass, pnpm test 936 of 936, pnpm e2e 232 of 232 (8.9 min), pnpm check pass (isolation 127 of 127, shell 154.1 KB of 180). Carried items in the review file (3.4: a task in review and the count of three; 3.5: told's queries; gate: the stale-cookie 401 in session.ts, and smaller ones)."
+        },
+        {
+          "at": "2026-11-27T07:29",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Progress."
+        },
+        {
+          "at": "2026-11-27T07:29",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Fix round after the first review, started from 6992de6."
+        },
+        {
+          "at": "2026-11-27T08:36",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Hand-over after the fix round, story 3.3 (NA-30). The round started from `6992de6`; code head `45d5d56` on `story/na-30`, pushed. The local app is stopped. The to-do list was `docs/reviews/na-30-review.md`: four must-fix and nine should-fix, each taken; Q70 is answered as built (A35), nothing to do.\n\n**Checks, all in one round on `45d5d56`**\n- `pnpm typecheck`: pass.\n- `pnpm lint`: pass.\n- `pnpm test`: 939 of 939 (60 files; 936 before the round). The isolation suite inside it: 127 of 127.\n- `pnpm e2e`: 235 of 235 (12.9 minutes) (232 before the round).\n- `pnpm check`: pass. Backlog pass, migrations match the schema (the tenth, `0009_notification_to`), isolation 127 of 127, shell 154.4 KB of 180 KB (154.1 before).\n- `pnpm e2e:evidence e2e/na-30.spec.ts`, once on `45d5d56`: 9 of 9, and `results.json` holds no `no close-up` note. Frames at 390 wide: \"Held by Nora Example.\" with the keyboard on Give back, \"Nora Example holds three tasks already.\" is not shown (nobody holds three in that film), \"Greta Example gave “Plan the first chapter meetup” to Carl Example.\" on Nora's Home, \"Given back by Greta Example: “Carl has three already.”\", \"Greta Example took back “Plan the first chapter meetup”. It is open again.\" on Carl's Home.\n- Factory loop: 3 rounds in the fix round. Round 1, the affected specs after the code: 7 red, each a spec or a small thing (the components page's sample name was cut, which its own test forbids; the sentence's stop moved; the keyboard lands on \"Give back\" for a lead, not the holder's line; the focused line's text carries the avatar's letters; a chosen member was dropped when the reason was asked for, fixed in `ChooseMember`; the long name's reader was its holder; story 1.3's inner smoke run on a cold app). Round 2: 3 red (the sample card's link in a sentence against the page's 44-pixel rule, now words; two notifications on one task picked by their sentence; the long name's lines). Round 3: green; the whole suite 235 of 235 and `pnpm check` pass on `51284b2`; the first recording noted three steps whose named line the keyboard had scrolled to the window's edge (captions along the bottom, `45d5d56`); then all seven steps on the final head, with the counts above.\n- Each change of behaviour had its test red first: the three Worker tests of A36 and the projection failed before the store's code (5 red, two of them for the notification's new field); the browser tests of the take-back, the keyboard's place and the long name ran red against the first commit's app before the web code. The should-fix words and layout have their assertions in the same tests.\n\n**Each item, its commit and its test**\nMust-fix:\n1. The keyboard's place (`84df1e6`, `apps/web/src/ui/keyboard-place.tsx`): `KeyboardPlace` takes `elseTo`; when nothing stands in the place any more the keyboard goes there (the task page hands it the line that says who holds the task), else to the main content through `giveKeyboardTo`. The place now stays mounted while the controls leave. Tests: `e2e/na-30.spec.ts:427` (Nora's keyboard is on Claim task when Carl claims from another browser: it goes to \"Held by Carl Example.\"), AC5's lost-race branch (line 254, the same line), and AC4 (line 193: after Assign, for a lead, the first control for a held task, \"Give back\", takes it, as the rule says: what now stands there first).\n2. The holder's name (`84df1e6`, `task-parts.tsx`): `HolderLine` cuts only with `cut`, which the board card passes; on the page it wraps. Test: `e2e/na-30.spec.ts:450` (a name of 47 letters at 320 wide takes more than one line and is not cut on the page; on a card at 1280 it is one line, cut with an ellipsis).\n3. Answer A36 (`be47060`, `apps/worker/src/chapter/tasks.ts`, `notifications.ts`, `schema.ts`, migration `0009_notification_to`; the page in `84df1e6`, `task-actions.tsx`): a member who may `assign-tasks` gives a held task back on the holder's behalf (`giveBackTask`, event `given-back` by the lead with the reason, the holder told `taken-back`) or assigns it to somebody else (`assignTask` with `reason`: `in progress → open` and `open → in progress` of the one table in one transaction, events `given-back` and `assigned`, the former holder told `reassigned` with the new holder's name, `toId` on the row; refused `noReason` without a reason, `gone` for the holder themselves, `holdLimit` with nothing taken when the new holder holds three). On the page a lead or coordinator on a task somebody else holds has \"Why you take it back\", Give back and Assign to. Tests: `apps/worker/src/api/tasks.test.ts:679` and `:730` (a member refused 403, the coordinator too may, the events, both notifications, the limit, a lead who holds a task gives it back as its holder and nobody is told), `e2e/na-30.spec.ts:355` (Greta assigns Nora's task to Carl with a reason, Nora reads \"Greta Example gave “…” to Carl Example.\" on Home, Greta gives it back on Carl's behalf, Carl reads \"Greta Example took back “…”. It is open again.\", a member has none of it).\n4. The holder's photo (`be47060`, `holderOf` in `tasks.ts`): read through `seen(false)` on `seenColumns`, so a paused holder's photo is null. Test: `apps/worker/src/api/tasks.test.ts:784` (Alma with a photo holds a task; paused, her name stays and her photo is named to nobody).\n\nShould-fix (`84df1e6` unless said):\n- Assign to offers active members only (`AssignTo` filters `status !== 'paused'`, which a lead is told); no test of its own: a paused member is refused by the store either way (`tasks.test.ts:626`).\n- One copy of `taskLimits.reason` (`useReason`).\n- The refusal stands under the controls (`TaskActions`), at the reading line height; AC2 and AC5 read it there.\n- Home's notifications empty state is one sentence (`nothingYet` in `notifications-card.tsx`), and the shell's waiting shape follows; `e2e/na-30.spec.ts:326` reads it.\n- The components page shows a board card's holder line and a notification row under \"Rows\" (`components-page.tsx`, `words.ts`); story 1.2's block list and card count learned the fourteenth block (`e2e/na-14.spec.ts`). The sample's title is words, not a link: the page's own test asks every control to be 44 or 52 high, which a link in a sentence is not.\n- Words (`text.ts`): \"Held by Nora Example.\" with a stop; \"three\" spelt out; the empty state in one line; `leading-reading` on the refusal; the notification sentences end in a stop before \"It is on the board.\"\n- 403 before 409 (`be47060`, `giveBackTask`): whoever neither holds the task nor may assign is refused by role before the task is looked at; `tasks.test.ts:594` (a member on an open task, 403; the holder who gave it back, 403; the lead, 409 moved).\n- Axe under a contrast theme (`204da3a`, `e2e/support/accessibility.ts`): `expectNoAccessibilityViolations(page, { underTheme: true })` leaves the colour-contrast rule alone out and checks the rest under the theme; `na-28.spec.ts` (what done looks like), `na-29.spec.ts` (the tabs and the chip) and `na-30.spec.ts` AC2 ask so, under the theme, before taking it off.\n\n**Decisions made without asking**\n1. The reassign is the two moves of the table, not a self-move `in progress → in progress`: the table stays as the architecture draws it, a claim on a held task is still `gone`, and the events say what happened (given back with the reason, then assigned).\n2. The lead's one reason field serves both Give back and Assign; a member chosen in \"Assign to\" stays chosen while the reason is asked for (`ChooseMember` keeps the choice when `onChoose` answers `false`).\n3. After Assign, for a lead, the keyboard goes to \"Give back\", the first control that now stands in the place, by the rule of `KeyboardPlace` (what stands there first, else the named line, else main); for a member, whose place empties, to the holder's line. The design guide says so under \"Where the keyboard goes when its control leaves\".\n4. The holder who gave a task back and presses again is 403, not 409: they hold it no more and may not assign, so the role refusal comes first, as the review asked; a lead pressing twice is 409 `moved`.\n5. The notification of a reassign names the new holder (`to`), one nullable column and one field of the schema, so the former holder reads to whom it went.\n\n**Tests of earlier stories that I changed, and why**\n- `e2e/na-14.spec.ts` (story 1.2): the fourteenth block, \"Rows\".\n- `e2e/na-28.spec.ts` and `e2e/na-29.spec.ts`: axe under the theme with the contrast rule alone left out, as the review asked, in place of taking the theme off first.\n- `apps/worker/src/api/tasks.test.ts` (this story's first pass): the give-back test's lead now succeeds on the holder's behalf (A36), and the second press of the former holder is 403.\n- `apps/worker/src/chapter/chapter-store.test.ts` (story 1.1): the tenth migration.\n\n**Documents:** `docs/DESIGN.md` (the keyboard rule under Components, the holder line's two shapes, the lead's controls and the refusal's place on the Task page, Home's one-line empty state and the two new notifications), `docs/ARCHITECTURE.md` (the take-back and reassign moves, the former holder told, the holder through the one projection, `toId` and migration `0009`), `docs/STATE.md` (the review's carried lines for 3.4, 3.5 and the gate).\n\n**Size of the round:** about 480 lines of product code added and 210 removed (comments included), and about 330 of tests.\n\n**For the reviewer:** `apps/web/src/tasks/task-actions.tsx` (the lead's controls on a held task) and `apps/worker/src/chapter/tasks.ts` (`assignTask` on a held task) hold the round's behaviour; `apps/web/src/ui/keyboard-place.tsx` the rule."
+        },
+        {
+          "at": "2026-11-27T08:36",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-27T08:58",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Review, second pass: approved. Range 6992de6..45d5d56 read by the same code reviewer (no must-fix: A36 through can() and the one moves table, the reason in task_events, the former holder told and nobody else, 403 before the task is read; the holder through the one projection; KeyboardPlace.elseTo sound) and looked at again by the same design reviewer (both must-fix fixed, all should-fix fixed, A36 reads well; axe clean on 19 states). The orchestrator's five checks on c60cf53: typecheck pass, lint pass, pnpm test 939 of 939, pnpm e2e 234 of 235 in 13.4 min with the one failure in story 2.6's setup (a 409 starting a fresh chapter, a short-name collision seen before; passed alone), pnpm check pass (isolation 127 of 127, shell 154.4 KB of 180). Carried items in docs/reviews/na-30-review.md, second pass (3.4: a task in review and the count of three, the keyboard rule for Submit, the crowded block; 3.5: told's queries and three small ones; gate: the stale-cookie 401, the suite's known flaky starts). To QA: five criteria at e2e/na-30.spec.ts (AC1 to AC5 as the hand-over names them); AC5's film must make clear which of the two claims won and that the other was told it has gone; A36's take back and reassign should be seen in a film if a test shows it."
+        },
+        {
+          "at": "2026-11-27T09:06",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Open a task, read what done looks like, claim it: In progress under her name: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Open a task, read what done looks like, claim it: In progress under her name",
+              "path": "evidence/NA-30/ac1.webm",
+              "bytes": 2149413
+            }
+          ]
+        },
+        {
+          "at": "2026-11-27T09:06",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — A fourth claim is refused and says why: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "A fourth claim is refused and says why",
+              "path": "evidence/NA-30/ac2.webm",
+              "bytes": 1116822
+            }
+          ]
+        },
+        {
+          "at": "2026-11-27T09:06",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Give back with a reason; it returns to Open (Open not readable on a phone): fail",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "fail",
+              "label": "Give back with a reason; it returns to Open (Open not readable on a phone)",
+              "path": "evidence/NA-30/ac3.webm",
+              "bytes": 2358387
+            }
+          ]
+        },
+        {
+          "at": "2026-11-27T09:06",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — A lead or coordinator assigns; a member cannot; the assignee is told on Home: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "A lead or coordinator assigns; a member cannot; the assignee is told on Home",
+              "path": "evidence/NA-30/ac4.webm",
+              "bytes": 2318436
+            }
+          ]
+        },
+        {
+          "at": "2026-11-27T09:06",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC5 — Two claims at one moment: one holds it, the other is told it has gone: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 5,
+              "result": "pass",
+              "label": "Two claims at one moment: one holds it, the other is told it has gone",
+              "path": "evidence/NA-30/ac5.webm",
+              "bytes": 854107
+            }
+          ]
+        },
+        {
+          "at": "2026-11-27T09:07",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence, story 3.3 (NA-30). Recorded once with `pnpm seed && pnpm e2e:evidence e2e/na-30.spec.ts` on `a75e695` (code head `45d5d56`): 9 of 9 tests passed in 4.6 min; `results.json` holds no `no close-up` note. Frames cut every two seconds (the last two at four a second, and AC3's Board step at five a second) into `evidence/NA-30/frames/`, looked at full size and at 390 wide.\n\n- **AC1: pass.** Nora opens \"Plan the first chapter meetup\", the close-up reads \"What done looks like\" and its text; after Claim task \"NE You hold this task.\" is readable for about 4 s; on Board the close-up reads \"In progress 1\", the row and \"NE Nora Example\" (4 s); Mine reads \"In progress 1 of 1\"; at 390 and 320 the page reads the same. Video: `test-results/na-30-AC1-I-open-a-task-re-e9a24-o-In-progress-under-my-name-evidence/video.mp4`\n- **AC2: pass.** Board reads \"In progress 3\"; on the fourth task, after Claim task, the close-up reads \"You hold three tasks already. Give one back to claim this one.\" in red under the button for about 4 s; Board still reads \"In progress 3\". (The last close-up cuts the Open column at the left edge, \"…he talk\"; the refusal is the proof.) Video: `test-results/na-30-AC2-I-can-hold-at-mo-f98c7-urth-claim-tells-me-why-not-evidence/video.mp4`\n- **AC3: fail, cannot be read on a phone.** The refusal \"Say why, in a few words.\" under the empty field and \"No time this week.\" in it are readable, and so is \"Given back by Nora Example: “No time this week.”\" (about 5 s). But the step \"On Board it stands under Open again\" never shows the word Open readably: the whole screen holds \"Open 3\" at about 5 pixels at 390 wide, and the close-up comes to rest on the card \"List three partners to contact · Example Medium\", the third in its column, with no column heading in it. \"Open 3\" above the card passes through one frame of the zoom (under half a second). \"It returns to Open\" is therefore not seen. Video: `test-results/na-30-AC3-I-give-a-task-ba-90a63-ason-and-it-returns-to-Open-evidence/video.mp4`\n- **AC4: pass.** Greta, a lead: \"Claim task\", \"Assign to\", \"Choose a member\", \"Assign\" readable; after Assign \"NE Held by Nora Example.\" (4 s); Carl, a coordinator: \"Assign to\" readable; Nora, a member: the close-up shows \"Claim task\" and the card's end, no Assign to; Nora's Home: \"Greta Example assigned you “Write a welcome post for new members”.\" (about 8 s, at 1280 and on a phone); the link leads to \"You hold this task.\"; Board reads \"In progress 1\" with \"NE Nora Example\". Video: `test-results/na-30-AC4-a-lead-or-coordi-fe5c9-task-to-someone-who-is-told-evidence/video.mp4`\n- **AC5: pass.** Carl won this recording. Nora's page reads \"It has gone. Somebody claimed it a moment ago.\" in the close-up for about 4 s; Board reads \"In progress 1\" with one card. Two things are seen only in the caption, not in the app's readable words: who won (\"Held by Carl Example.\" on Nora's page is only on the whole screen) and the holder's name on Board (the close-up's bottom edge cuts the \"CE Carl Example\" line off). The criterion (\"one gets it, the other is told it has gone\") is proven; the review's wish that the film make clear which claim won rests on the caption. Video: `test-results/na-30-AC5-if-two-people-cl-32fb4-e-other-is-told-it-has-gone-evidence/video.mp4`\n\n**Beyond the criteria: answer A36 (a lead takes a held task back or reassigns it).** Film: `test-results/na-30-A-lead-takes-a-held--05257--holder-is-told-answer-A36--evidence/video.mp4`, copied to `evidence/NA-30/a36.mp4`. Readable: \"Why you take it back\", \"Say why, in a few words.\" when Assign is pressed with no reason, \"Nora is away this week.\", \"CE Held by Carl Example.\", on Nora's Home \"Greta Example gave “Plan the first chapter meetup” to Carl Example.\", \"Given back by Greta Example: “Carl has three already.”\", on Carl's Home \"Greta Example took back “Plan the first chapter meetup”. It is open again.\", and a member's page with \"Held by Carl Example.\" and nothing to press. It reads well. The gallery shows only tests named for a criterion, so this film is not on it.\n\nGallery: https://nucleate-app-evidence.pages.dev/na-30/ . Note: the gallery page labels every criterion \"Passed\", AC3 included, because `pnpm evidence:publish` writes the test's status, not QA's verdict; the board's AC3 says fail.\n\nRecord again: `pnpm seed && pnpm e2e:evidence e2e/na-30.spec.ts && pnpm evidence:publish`"
+        },
+        {
+          "at": "2026-11-27T09:07",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Progress. QA: returned. One criterion failed on video; nothing was changed by QA.\n\n- **AC3 (give back with a reason; it returns to Open): fail, cannot be read on a phone.** Step \"On Board it stands under Open again\" (`e2e/na-30.spec.ts`, AC3 at line 154): the close-up rests on the card \"List three partners to contact\", the third card of its column, and leaves out the column's heading, so \"Open 3\" is readable only for one frame of the zoom (under half a second); on the whole screen it is about 5 pixels high at 390 wide. What was seen in its place: the card's title and \"Example Medium\" alone. The run noted no `no close-up` for it. To be seen, the step should name the Open column's heading with the card (as AC1's and AC4's Board steps name \"In progress 1\" with the row), or be two steps. The rest of AC3 is readable: \"Say why, in a few words.\", \"No time this week.\", \"Given back by Nora Example: “No time this week.”\".\n- **Worth taking in the same round (AC5 passed):** the Board close-up's bottom edge cuts the holder's line (\"CE Carl Example\") off, and \"Held by Carl Example.\" on the loser's page is only on the whole screen, so which claim won is said by the caption alone; the review asked the film to make it clear. AC2's last close-up cuts the Open column at the left edge (\"…he talk\").\n- Failed criterion's video: `evidence/NA-30/ac3.webm` (MP4 in the test's folder under `test-results/`); frames in `evidence/NA-30/frames/ac3/`."
+        },
+        {
+          "at": "2026-11-27T09:22",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Hand-over after QA's return, story 3.3 (NA-30). Started from `86bfaad`; code head `44b7676` on `story/na-30`, pushed. The local app is stopped. No product code was touched: the two commits (`59dfcae`, `44b7676`) change `e2e/na-30.spec.ts` alone, the framing of three Board steps, so the whole suite was not run again.\n\n- AC3 (line 154): \"On Board it stands under Open again\" became two steps: \"On Board, Open counts three again\", which names the Open heading alone (the close-up reads \"Open 3\"; \"In progress 0\" is checked but not named, since the two headings stand too far apart for one close-up, which the first recording said), and \"And the task stands under Open\", which names the card.\n- AC5 (line 256): when Nora loses, a step of its own, \"And her page says who holds it now\", names the standing line (\"Held by Carl Example.\"); on Board, \"Exactly one of them holds it: In progress counts one\" names the heading alone, and \"The card under In progress says who: Carl\" names the card with its holder's line.\n- AC2 (line 116): \"Board: still three in progress\" names the In progress heading alone, and \"And the fourth still stands under Open\" names the Open heading (\"Open 1\") and then the card, whole.\n\nChecks on `44b7676`: `pnpm typecheck` pass, `pnpm lint` pass, `pnpm e2e e2e/na-30.spec.ts` 9 of 9. Recorded once on `44b7676` after `pnpm seed`: 9 of 9 in 5.0 minutes, `results.json` holds no `no close-up` note (the first recording on `59dfcae` noted AC3's step naming two headings, which `44b7676` took apart). Frames of AC2, AC3 and AC5 cut every two seconds at 390 wide: \"Open 3\" over \"Write a welcome post for new members\" and then the card \"List three partners to contact · Example Medium\" whole; Carl won again: \"It has gone. Somebody claimed it a moment ago.\" then \"CE Held by Carl Example.\" on Nora's page, \"In progress 1\", then the card \"Plan the first chapter meetup · Example Large · CE Carl Example\" whole; \"In progress 3\" and then \"Open 1\" over \"Print posters for the talk · Medium\", whole, with the Open column at the left edge in the picture."
+        },
+        {
+          "at": "2026-11-27T09:22",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-27T09:24",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Review, third pass: spec only. The diff 86bfaad..44b7676 touches e2e/na-30.spec.ts alone (three Board steps split so that a close-up holds the column heading with its count, or the card with its holder's line); no product code, so no reviewer was asked again. The orchestrator confirmed typecheck pass, lint pass, the story's spec 9 of 9. To QA: record again on this head; judge AC3's Board close-up for 'Open 3', AC5's for who holds the task, AC2's for the Open column whole."
+        },
+        {
+          "at": "2026-11-27T09:31",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Open a task, read what done looks like, claim it: In progress under her name: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Open a task, read what done looks like, claim it: In progress under her name",
+              "path": "evidence/NA-30/ac1.webm",
+              "bytes": 2149595
+            }
+          ]
+        },
+        {
+          "at": "2026-11-27T09:31",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — A fourth claim is refused and says why: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "A fourth claim is refused and says why",
+              "path": "evidence/NA-30/ac2.webm",
+              "bytes": 1612254
+            }
+          ]
+        },
+        {
+          "at": "2026-11-27T09:31",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Give back with a reason; it returns to Open: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Give back with a reason; it returns to Open",
+              "path": "evidence/NA-30/ac3.webm",
+              "bytes": 2843207
+            }
+          ]
+        },
+        {
+          "at": "2026-11-27T09:31",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — A lead or coordinator assigns; a member cannot; the assignee is told on Home: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "A lead or coordinator assigns; a member cannot; the assignee is told on Home",
+              "path": "evidence/NA-30/ac4.webm",
+              "bytes": 2326784
+            }
+          ]
+        },
+        {
+          "at": "2026-11-27T09:31",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC5 — Two claims at one moment: the loser's being told is only a caption when Carl loses: fail",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 5,
+              "result": "fail",
+              "label": "Two claims at one moment: the loser's being told is only a caption when Carl loses",
+              "path": "evidence/NA-30/ac5.webm",
+              "bytes": 1435410
+            }
+          ]
+        },
+        {
+          "at": "2026-11-27T09:32",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence, second recording, story 3.3 (NA-30). Recorded once with `pnpm seed && pnpm e2e:evidence e2e/na-30.spec.ts` on `c10697a` (code head `44b7676`): 9 of 9 passed in 5.1 min, no `no close-up` note. Frames in `evidence/NA-30/frames2/`, looked at full size and at 390 wide.\n\n- **AC1: pass.** \"NE You hold this task.\" (about 4 s); Board close-up \"In progress 1\", the row and \"NE Nora Example\"; Mine \"In progress 1 of 1\". Video: `test-results/na-30-AC1-I-open-a-task-re-e9a24-o-In-progress-under-my-name-evidence/video.mp4`\n- **AC2: pass.** \"In progress 3\"; \"You hold three tasks already. Give one back to claim this one.\" under Claim task (about 4 s); Board \"In progress 3\", then \"Open 1\" with \"Print posters for the talk\". Video: `test-results/na-30-AC2-I-can-hold-at-mo-f98c7-urth-claim-tells-me-why-not-evidence/video.mp4`\n- **AC3: pass.** \"Say why, in a few words.\"; \"No time this week.\"; \"Given back by Nora Example: “No time this week.”\"; Board close-up \"Open 3\" (about 4 s), then the card \"List three partners to contact\". Video: `test-results/na-30-AC3-I-give-a-task-ba-90a63-ason-and-it-returns-to-Open-evidence/video.mp4`\n- **AC4: pass.** Greta and Carl have \"Assign to\"; after Assign \"NE Held by Nora Example.\"; Nora has Claim task and nothing more; on Home \"Greta Example assigned you “Write a welcome post for new members”.\" (1280 and phone); \"You hold this task.\"; Board \"In progress 1\" with \"NE Nora Example\". Video: `test-results/na-30-AC4-a-lead-or-coordi-fe5c9-task-to-someone-who-is-told-evidence/video.mp4`\n- **AC5: fail: the loser being told is not on screen.** In this recording Nora won: her page reads \"NE You hold this task.\" and Board reads \"In progress 1\", then the card with \"NE Nora Example\". Carl is a request with no page, so \"Carl’s claim, a moment later, was refused: it has gone\" is the film's caption alone. No words of the app tell the loser anything on screen. The 409 `{ refused: 'gone' }` is asserted by the test (line 306), not filmed. The criterion's second half, \"the other is told it has gone\", is shown only when Nora loses, which depends on the race. Video: `test-results/na-30-AC5-if-two-people-cl-32fb4-e-other-is-told-it-has-gone-evidence/video.mp4`\n\n**Beyond the criteria, answer A36:** `test-results/na-30-A-lead-takes-a-held--05257--holder-is-told-answer-A36--evidence/video.mp4` (copy at `evidence/NA-30/a36.mp4`). As before, every line reads at 390 wide: \"Held by Carl Example.\", \"Given back by Greta Example: “Carl has three already.”\", \"Greta Example took back “Plan the first chapter meetup”. It is open again.\" on Carl's Home, and a member's page with nothing to press.\n\nGallery: https://nucleate-app-evidence.pages.dev/na-30/. The gallery shows each test's status, so AC5 is marked \"Passed\" there. The board says fail.\n\nRecord again: `pnpm seed && pnpm e2e:evidence e2e/na-30.spec.ts && pnpm evidence:publish`"
+        },
+        {
+          "at": "2026-11-27T09:32",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Progress. QA, second recording: returned. AC1 to AC4 pass. QA changed nothing.\n\n- **AC5 (if two people claim at the same moment, one gets it and the other is told it has gone): fail.** In this recording Nora's browser won. Carl's claim is a request with no page, so the film never shows the app telling him anything. The only words are the caption \"Carl’s claim, a moment later, was refused: it has gone\" over Nora's \"You hold this task.\". The 409 `{ refused: 'gone' }` is asserted in `e2e/na-30.spec.ts` (line 306) but never reaches the screen. The loser is told on film only when Nora loses (\"It has gone. Somebody claimed it a moment ago.\", as in the first recording), so the film depends on which claim wins. For the film to prove the criterion whichever claim wins, the loser's words must be on screen every time, for example with both claims made from pages.\n- Failed criterion's video: `evidence/NA-30/ac5.webm` (MP4 in its test folder under `test-results/`); frames in `evidence/NA-30/frames2/ac5/`."
+        },
+        {
+          "at": "2026-11-27T09:32",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Orchestrator: this is the story's third return (one from review, two from QA), past the two cycles the method allows. Both QA returns were about the films, not the product: the test of AC5 asserts the 409 and holds. The fix is in e2e/na-30.spec.ts alone, so on the product owner's precedent for film-only short passes (story 2.5 at Epic 2's gate; 2.3, 2.4 and 2.6 chosen by him), one short pass is taken rather than parking the story, since stories 3.4 to 3.8 build on claiming. The epic report will say so."
+        },
+        {
+          "at": "2026-11-27T09:43",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Hand-over after QA's second return, story 3.3 (NA-30). Started from `d7ef807`; code head `329ab5c` on `story/na-30`, pushed. The local app is stopped. No product code was touched: one commit, `e2e/na-30.spec.ts` alone (AC5, line 256), so the whole suite was not run again.\n\n**AC5 now:** both claims come from pages. Carl's page is in a browser context of its own with his session (`browser.newContext`, his cookies added); Nora's is the test's page, which is the one filmed. Each page's press is held at the browser's edge (`page.route`) until both have left, then Carl's is let go and Nora's right after it, so the chapter's store meets them in that order every time, as a network delivers two presses of one moment; that the store takes the first of two that reach it in one instant stays held by the Worker test (`apps/worker/src/api/tasks.test.ts`, \"of two who claim one task at the same moment\"). The two answers are read from the two pages' responses: Carl's 200, Nora's 409 `{ refused: 'gone' }`. Then, each a step of its own: \"Nora, a moment too late, is told it has gone\" (the close-up holds \"It has gone. Somebody claimed it a moment ago.\"), \"And her page says who holds it now\" (\"Held by Carl Example.\", with the keyboard on it), \"Carl’s page says the task is his\" (asserted on his own page, which the film cannot show, and then shown on the filmed page signed in as Carl: \"You hold this task.\"), \"Exactly one of them holds it: In progress counts one\", \"The card under In progress says who: Carl\".\n\nThe filming support films the pages of the test's own context only (`e2e/support/evidence.ts`), and two people cannot share one context's cookies, so the loser is shown on the filmed page by making the filmed page the loser every time (the release order above), and the winner's words by the filmed page becoming Carl's for one step. The race is no longer left to chance in the film.\n\nChecks on `329ab5c`: `pnpm typecheck` pass, `pnpm lint` pass, `pnpm e2e e2e/na-30.spec.ts` 9 of 9 (AC5 three times running before that). Recorded once on `329ab5c` after `pnpm seed`: 9 of 9 in 5.0 minutes, `results.json` holds no `no close-up` note. Frames of AC5 cut every two seconds at 390 wide read: \"Claim task\" on Nora's page; \"It has gone. Somebody claimed it a moment ago.\" in red; \"CE Held by Carl Example.\"; \"CE You hold this task.\" on Carl's view; \"In progress 1\"; the card \"Plan the first chapter meetup · Example Large · CE Carl Example\"."
+        },
+        {
+          "at": "2026-11-27T09:43",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-27T09:46",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Review, fourth pass: spec only. The diff d7ef807..329ab5c touches e2e/na-30.spec.ts alone (AC5's two claims from two pages, the loser's and the winner's sentences each a step); no product code, no reviewer asked again. The orchestrator confirmed typecheck pass, lint pass, the spec 9 of 9. To QA: record again; judge AC5 for the loser told on screen and the winner holding, whichever way; the other four as before."
+        },
+        {
+          "at": "2026-11-27T09:52",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Open a task, read what done looks like, claim it: In progress under her name: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Open a task, read what done looks like, claim it: In progress under her name",
+              "path": "evidence/NA-30/ac1.webm",
+              "bytes": 2182094
+            }
+          ]
+        },
+        {
+          "at": "2026-11-27T09:52",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — A fourth claim is refused and says why: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "A fourth claim is refused and says why",
+              "path": "evidence/NA-30/ac2.webm",
+              "bytes": 1636155
+            }
+          ]
+        },
+        {
+          "at": "2026-11-27T09:52",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Give back with a reason; it returns to Open: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Give back with a reason; it returns to Open",
+              "path": "evidence/NA-30/ac3.webm",
+              "bytes": 2836681
+            }
+          ]
+        },
+        {
+          "at": "2026-11-27T09:52",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — A lead or coordinator assigns; a member cannot; the assignee is told on Home: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "A lead or coordinator assigns; a member cannot; the assignee is told on Home",
+              "path": "evidence/NA-30/ac4.webm",
+              "bytes": 2267248
+            }
+          ]
+        },
+        {
+          "at": "2026-11-27T09:52",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC5 — Two claims at one moment: one holds it, the other is told it has gone: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 5,
+              "result": "pass",
+              "label": "Two claims at one moment: one holds it, the other is told it has gone",
+              "path": "evidence/NA-30/ac5.webm",
+              "bytes": 2280951
+            }
+          ]
+        },
+        {
+          "at": "2026-11-27T09:53",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence, third recording, story 3.3 (NA-30): every criterion passes. Recorded once with `pnpm seed && pnpm e2e:evidence e2e/na-30.spec.ts` on `4aab91d` (code head `44b7676` plus the spec at `329ab5c`): 9 of 9 passed in 5.1 min, no `no close-up` note. Frames in `evidence/NA-30/frames3/`, looked at full size and at 390 wide.\n\n- **AC1: pass.** The close-up reads \"What done looks like\" and its text; \"NE You hold this task.\" (about 4 s); Board \"In progress 1\", the row and \"NE Nora Example\"; Mine \"In progress 1 of 1\". Video: `test-results/na-30-AC1-I-open-a-task-re-e9a24-o-In-progress-under-my-name-evidence/video.mp4`\n- **AC2: pass.** \"In progress 3\"; \"You hold three tasks already. Give one back to claim this one.\" under Claim task (about 4 s); Board \"In progress 3\", then \"Open 1\" with \"Print posters for the talk\". Video: `test-results/na-30-AC2-I-can-hold-at-mo-f98c7-urth-claim-tells-me-why-not-evidence/video.mp4`\n- **AC3: pass.** \"Say why, in a few words.\" under the empty field; \"No time this week.\"; \"Given back by Nora Example: “No time this week.”\"; Board close-up \"Open 3\", then the card \"List three partners to contact\". Video: `test-results/na-30-AC3-I-give-a-task-ba-90a63-ason-and-it-returns-to-Open-evidence/video.mp4`\n- **AC4: pass.** Greta, a lead, and Carl, a coordinator, both have \"Assign to\"; after Assign \"NE Held by Nora Example.\"; Nora, a member, has Claim task and nothing more; on Home \"Greta Example assigned you “Write a welcome post for new members”.\" (1280 and phone); \"You hold this task.\"; Board \"In progress 1\" with \"NE Nora Example\". Video: `test-results/na-30-AC4-a-lead-or-coordi-fe5c9-task-to-someone-who-is-told-evidence/video.mp4`\n- **AC5: pass.** Carl won this recording. Nora's page reads \"It has gone. Somebody claimed it a moment ago.\" (about 4 s), then \"CE Held by Carl Example.\"; Carl's page reads \"CE You hold this task.\"; Board \"In progress 1\", then the card with \"CE Carl Example\". Both halves are now the app's words on screen. Video: `test-results/na-30-AC5-if-two-people-cl-32fb4-e-other-is-told-it-has-gone-evidence/video.mp4`\n\n**Beyond the criteria, answer A36:** `test-results/na-30-A-lead-takes-a-held--05257--holder-is-told-answer-A36--evidence/video.mp4` (copy at `evidence/NA-30/a36.mp4`). The film reads as before: \"Say why, in a few words.\" for an Assign with no reason, \"Held by Carl Example.\", on Nora's Home \"Greta Example gave “Plan the first chapter meetup” to Carl Example.\", Greta's reason under the title once she gives it back, Carl told on Home, and a member with nothing to press.\n\nGallery: https://nucleate-app-evidence.pages.dev/na-30/\n\nRecord again: `pnpm seed && pnpm e2e:evidence e2e/na-30.spec.ts && pnpm evidence:publish`"
+        },
+        {
+          "at": "2026-11-27T09:53",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-11-27T09:53",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "Correction to the summary above: the third recording was made on 4aab91d, whose code head is 329ab5c."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-30/"
     },
     {
       "key": "NA-31",

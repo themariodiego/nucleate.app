@@ -1,6 +1,8 @@
 import { Archive, CalendarDays, Handshake, Palette, Pin, Sprout } from 'lucide-react';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { hasRoobert } from '../brand-font';
+import { inSentence, ToldRow } from '../notifications/notifications-card';
+import { HolderLine } from '../tasks/task-parts';
 import { Avatar } from '../ui/avatar';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
@@ -266,6 +268,32 @@ export default function ComponentsPage() {
                   src={undefined}
                   alt={words.avatars.photo}
                 />
+              </Row>
+            </Block>
+
+            <Block title={words.rows.title}>
+              <Row label={words.rows.boardCard}>
+                <ul className="grid w-full max-w-form grid-cols-1">
+                  <li className="grid grid-cols-1 gap-4">
+                    <p className="inline-flex min-h-control-dense w-fit items-center py-8 text-title-sm">
+                      {words.rows.task}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-x-8 gap-y-4 text-body-sm text-ink-soft">
+                      <Tag>{words.rows.team}</Tag>
+                      <span>{words.rows.facts}</span>
+                    </div>
+                    <HolderLine cut name={words.rows.holder} photo={undefined} />
+                  </li>
+                </ul>
+              </Row>
+              <Row label={words.rows.notification}>
+                <ul className="grid w-full max-w-form grid-cols-1">
+                  <ToldRow
+                    told={{ ...words.rows.told, at: words.rows.at }}
+                    zone={words.rows.zone}
+                    title={<span className={inSentence}>{words.rows.task}</span>}
+                  />
+                </ul>
               </Row>
             </Block>
 

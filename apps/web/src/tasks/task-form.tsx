@@ -99,7 +99,10 @@ export function TaskForm({
     mayPublish && neededToPublish.some((one) => one === field) ? { 'aria-required': true } : {};
   // A task on the board is never handed to the form: it is read, not written.
   const kind = task && isOffBoard(task.state) ? task.state : mayPublish ? 'new' : 'suggest';
-  const under = task && task.state !== 'draft' ? standingOf(task, true) : words.whatFor;
+  const under =
+    task && isOffBoard(task.state) && task.state !== 'draft'
+      ? standingOf({ ...task, state: task.state }, true)
+      : words.whatFor;
   const sizes = Object.fromEntries(
     taskSizes.map((size) => [size, words.withXp(words.sizes[size], board.xp[size])]),
   ) as Record<TaskSize, string>;

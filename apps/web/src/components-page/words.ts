@@ -88,6 +88,20 @@ export const words = {
     name: 'Gudrun Example',
     photo: 'Photo of Gudrun Example',
   },
+  rows: {
+    title: 'Rows',
+    boardCard:
+      'A board card: the title (a link on the board), what the task is, and who holds it, on one line',
+    task: 'Plan the meetup',
+    team: 'Events',
+    facts: 'Large · Due Fri 18 Dec',
+    holder: 'Gudrun Example',
+    notification:
+      'A notification: a sentence with the task’s title in it (a link on Home), and when',
+    told: { kind: 'reassigned' as const, by: 'Greta Example', to: 'Carl Example' },
+    at: '2026-12-01T09:00:00.000Z',
+    zone: 'Europe/Copenhagen',
+  },
   sheet: {
     title: 'Sheet',
     symbol: 'The symbol, at the top of the rail, where no logotype is beside it',

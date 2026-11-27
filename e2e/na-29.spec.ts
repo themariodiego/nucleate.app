@@ -319,11 +319,11 @@ test('AC4: when someone else moves a task, my board shows it within a few second
     await expect(await seen(rowOf(page, 'Open', quiz))).toBeVisible({ timeout: 5000 });
     await expect(heading(page, 'Open')).toHaveText('Open 5');
   });
-  await test.step('And under Your suggestions she reads that it was published', async () => {
-    const hers = page.getByRole('list', { name: 'Your suggestions' });
-    const row = hers.getByRole('listitem').filter({ hasText: quiz });
-    await expect(row).toContainText(quiz);
-    await expect(await seen(row.getByText('Published. It is on the board.'))).toBeVisible();
+  await test.step('And it has left Your suggestions, which has nothing more to say: the board has it', async () => {
+    // Since story 3.3 a notification on Home says it was published, so the list under the board
+    // holds only what is not on the board, and leaves with its last suggestion.
+    await expect(page.getByRole('list', { name: 'Your suggestions' })).toHaveCount(0);
+    await expect(closeUp(heading(page, 'Open'))).toHaveText('Open 5');
     expect(await stillTheSamePage(page)).toBe(1);
     await expectNoAccessibilityViolations(page);
   });
@@ -437,8 +437,9 @@ test('A filter that leaves a column empty says so, and the chosen column and Min
   expect(await marks(filter.mine(page))).toBe('underline');
   await filter.mine(page).click();
   expect(await marks(filter.mine(page))).toBe('none');
+  // Under the theme, with every rule but the contrast of its own colours.
+  await expectNoAccessibilityViolations(page, { underTheme: true });
   await page.emulateMedia({ forcedColors: null });
-  await expectNoAccessibilityViolations(page);
 });
 
 test('The board waits in its own shape, so that nothing moves when the tasks arrive, and says when they could not be loaded', async ({

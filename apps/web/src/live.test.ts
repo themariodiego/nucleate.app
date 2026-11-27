@@ -29,12 +29,19 @@ class FakeSocket {
 
 const heard: string[] = [];
 let reopened = 0;
+/** What the chapter answers when the tab asks whether it may still open it, and how often it asked. */
+let allowed = true;
+let asked = 0;
 const handlers = {
   onEvent: (event: string) => {
     heard.push(event);
   },
   onReopen: () => {
     reopened += 1;
+  },
+  stillAllowed: () => {
+    asked += 1;
+    return Promise.resolve(allowed);
   },
 };
 const live = () => keepLive('ws://chapter/live', handlers, (url) => new FakeSocket(url));
@@ -45,6 +52,8 @@ beforeEach(() => {
   FakeSocket.made = [];
   heard.length = 0;
   reopened = 0;
+  allowed = true;
+  asked = 0;
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -103,20 +112,56 @@ it('never waits longer than a minute between tries', () => {
   }
 });
 
-it('stops asking after five opens in a row were refused, and after the store closed the socket on purpose', () => {
-  live();
+/** Five opens in a row refused, each waited out: what a network loss of a few minutes looks like to a tab. */
+async function fiveRefused() {
   for (let refused = 1; refused <= liveTiming.refusalsAllowed; refused += 1) {
     latest()?.lost();
-    vi.advanceTimersByTime(liveTiming.longestWait);
+    await vi.advanceTimersByTimeAsync(liveTiming.longestWait);
   }
+}
+
+it('asks whether it may still open the chapter after five refused opens, and stops only when told it may not, or when the store closed the socket on purpose', async () => {
+  allowed = false;
+  live();
+  await fiveRefused();
+  expect(asked).toBe(1);
   expect(FakeSocket.made).toHaveLength(liveTiming.refusalsAllowed);
 
   FakeSocket.made = [];
   live();
   latest()?.opens();
   latest()?.tells('close', { wasClean: true, code: 1000 });
-  vi.advanceTimersByTime(liveTiming.longestWait);
+  await vi.advanceTimersByTimeAsync(liveTiming.longestWait);
   expect(FakeSocket.made).toHaveLength(1);
+  expect(asked).toBe(1);
+});
+
+it('goes on trying at the longest wait while the chapter does not say it may not: a network that is down ends nothing', async () => {
+  live();
+  // Open once, then the network goes: the first try after it is lost is three seconds later.
+  latest()?.opens();
+  latest()?.lost();
+  await vi.advanceTimersByTimeAsync(liveTiming.firstWait);
+  const tries = () => FakeSocket.made.length - 1;
+  await fiveRefused();
+  // Told it may still open the chapter: the sixth try, a minute later, and the question again after five more.
+  expect([asked, tries()]).toEqual([1, liveTiming.refusalsAllowed + 1]);
+  await fiveRefused();
+  expect([asked, tries()]).toEqual([2, 2 * liveTiming.refusalsAllowed + 1]);
+  // The network is back: the socket opens, the screen asks anew, and the waits start over.
+  latest()?.opens();
+  expect(reopened).toBe(1);
+  latest()?.lost();
+  await vi.advanceTimersByTimeAsync(liveTiming.firstWait);
+  expect(tries()).toBe(2 * liveTiming.refusalsAllowed + 2);
+});
+
+it('opens nothing more once the screen stopped it while the chapter was being asked', async () => {
+  const stop = live();
+  await fiveRefused();
+  stop();
+  await vi.advanceTimersByTimeAsync(liveTiming.longestWait);
+  expect(FakeSocket.made).toHaveLength(liveTiming.refusalsAllowed + 1);
 });
 
 it('opens nothing more once the screen has stopped it', () => {

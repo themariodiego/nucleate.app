@@ -2,11 +2,12 @@ import {
   boardStates,
   can,
   isOffBoard,
-  isOnBoard,
   liveEvents,
   noFilter,
   passesFilter,
   type BoardState,
+  type OffBoardState,
+  type Task,
   type Tasks,
 } from '@nucleate/shared';
 import { useNavigate } from '@tanstack/react-router';
@@ -38,7 +39,8 @@ const none = '';
  * top when any wait; a member suggests one, and finds their own suggestions there. The board hears
  * from the chapter's store when a task was written, and asks for its tasks anew. The one
  * permissions function says who may what, and the server tells each member only the tasks they
- * may see. Claiming and what follows are stories 3.3 to 3.5: today every task on the board is open.
+ * may see. A task on the board is claimed, given back and assigned on its own page (story 3.3);
+ * handing it in and reviewing it are stories 3.4 and 3.5.
  */
 export function BoardScreen() {
   const { chapter, member } = useMe();
@@ -59,14 +61,14 @@ export function BoardScreen() {
   const board = loaded.state === 'ready' ? loaded.data : undefined;
   const filtered = filter.team !== null || filter.size !== null || filter.mine;
   const allIn = (state: BoardState) => board?.tasks.filter((task) => task.state === state) ?? [];
-  const inColumn = (state: BoardState) => allIn(state).filter((task) => passesFilter(task, filter));
-  const waiting = board?.tasks.filter(({ state }) => isOffBoard(state)) ?? [];
-  // A member's own suggestions that were published stay listed after those that were not, newest
-  // first, so that a suggestion never leaves the list without a word of what became of it.
-  const published = mayPublish
-    ? []
-    : (board?.tasks.filter((task) => isOnBoard(task.state) && task.yours) ?? []).reverse();
-  const offBoard = [...waiting, ...published];
+  const inColumn = (state: BoardState) =>
+    allIn(state).filter((task) => passesFilter(task, filter, member.id));
+  // What is not on the board: drafts and suggestions for those who publish, a member's own
+  // suggestions for them. A suggestion that is published leaves the list; a notification on Home
+  // says so (story 3.3).
+  const offBoard = (board?.tasks ?? []).filter((task): task is Task & { state: OffBoardState } =>
+    isOffBoard(task.state),
+  );
   const offBoardName = mayPublish ? words.offBoard : words.yourSuggestions;
   const columnOf = (ofBoard: Tasks, state: BoardState) => ({
     state,
@@ -93,7 +95,7 @@ export function BoardScreen() {
                   <Bar>{words.waitsBelow(2)}</Bar>
                 </span>
               )}
-              {board && waiting.length > 0 && (
+              {board && offBoard.length > 0 && (
                 <a
                   href={`#${waitingId}`}
                   className="text-ink underline hover:no-underline"
@@ -102,7 +104,7 @@ export function BoardScreen() {
                     document.getElementById(waitingId)?.focus();
                   }}
                 >
-                  {words.waitsBelow(waiting.length)}
+                  {words.waitsBelow(offBoard.length)}
                 </a>
               )}
             </p>
