@@ -31,3 +31,18 @@ Criteria: all three proven by their tests (`e2e/na-33.spec.ts:87, 181, 286`), re
 ### Size
 
 About 980 lines of product code against the aim of 400. Separable: the activity of events alone (about 210 lines) before the story; the mention chooser (about 130) after plain comments. Not split now; noted for the epic report.
+
+## Second pass (27 November 2026)
+
+Range `d6b6cb7..bae5150` on `story/na-33`, the fix round, with the epic branch's Home skeleton fix (`cbefe45`) merged in afterwards. The same code reviewer read the diff from git; the same design reviewer looked again at 390, 1280 and 1440 with axe clean; the orchestrator ran the five checks alone on `6441918`: typecheck pass, lint pass, 989 tests, the browser suite 246 of 247 in 13.9 minutes with the one failure story 1.4's AC2, which needs a green GitHub run of the checks to have opened an artifact (the run on `cbefe45` is that run), `pnpm check` pass with isolation 142 of 142 and the shell at 161.1 KB of 180.
+
+**Verdict: approved, In Review → In QA.** No must-fix from either reviewer.
+
+What held: answer A40 is in through the one `can()`: `delete-comments` for the author or a lead, tested for every role (a coordinator and a member refused on another's; `edit-comments` still no role), the deletion written into the chapter's history as `comment-deleted` with the task and the author and no words, shown to leads with the settings by name; the too-long refusal computes on the stored body with its mentions; one writer per comment field; a kept edit under a key of chapter, task, member and comment; Cancel hands the keyboard to Edit; S35 names its departure from S32; the chooser is on the components page. Item 6 (a word when a kept draft waits far down) is carried to the gate with a reason. The two earlier tests changed (story 2.8's spec and the settings Worker test, the history's kinds) adjusted, not weakened. The orchestrator corrected one ARCHITECTURE sentence the round left behind (the author mark).
+
+Between the two passes, two faults found by GitHub's runs on the epic branch were fixed on branches of their own and merged: story 3.5's spec paused the page's clock where a slow runner's page had already passed (`517dfdd`), and the Feed card's skeleton of story 3.5 was 17 pixels shorter than the loaded card, which the Home test of story 1.3 had passed locally only by measuring before the cards answered (`0b98cf5`; the test now waits for the page to settle).
+
+### Carried
+
+- Gate: a word when a kept comment draft waits far down the page; opening Edit writes an untouched draft to `localStorage` at once, and a kept edit of a comment deleted elsewhere is never removed; `toldEntry` asks two queries per deletion entry (joins the `told` queries); the first pass's gate list.
+- Stories 3.7 and 3.8: the first pass's list.
