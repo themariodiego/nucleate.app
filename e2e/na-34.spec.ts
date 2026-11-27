@@ -214,11 +214,12 @@ test('AC2: a quiet task asks me whether I am still on it, and goes back to Open 
     await expect(title(page, newsletter)).toBeVisible();
     const [quiet] = (await toldTo(gamma)).filter(({ kind }) => kind === 'quiet');
     const by = new Date(Date.parse(quiet?.at ?? '') + 3 * 24 * 60 * 60 * 1000).toISOString();
-    await expect(await seen(question(page))).toContainText(
+    // The group is taller than a close-up on a phone: its sentence is what the film moves in on.
+    await expect(await seen(question(page).getByRole('paragraph'))).toHaveText(
       `Nothing has happened on this task for a week. Without an answer by ${when(by, zone)} it goes back to Open.`,
     );
-    await expect(stillOnIt(page)).toBeVisible();
-    await expect(snooze(page)).toBeVisible();
+    await expect(closeUp(stillOnIt(page))).toBeVisible();
+    await expect(closeUp(snooze(page))).toBeVisible();
     await expectNoAccessibilityViolations(page);
   });
   // The toast leaves after four seconds: the page's clock stops for the step that shows it.
@@ -241,7 +242,10 @@ test('AC2: a quiet task asks me whether I am still on it, and goes back to Open 
   await test.step('Seven more quiet days: she is asked again', async () => {
     await daysPass(page, gamma, 7);
     await openTask(page, gamma.slug, id, newsletter);
-    await expect(await seen(question(page))).toBeVisible();
+    await expect(await seen(question(page).getByRole('heading'))).toHaveText(
+      'Are you still on it?',
+    );
+    await expect(stillOnIt(page)).toBeVisible();
     expect((await toldTo(gamma)).filter(({ kind }) => kind === 'quiet')).toHaveLength(2);
   });
   await test.step('Three days with no answer: the task is open again, and the activity says why', async () => {
@@ -297,8 +301,8 @@ test('AC3: I can snooze a nudge once', async ({ page }) => {
   await test.step('Asked whether she is still on it, Nora can snooze the question for a day', async () => {
     await page.setViewportSize(onPhone);
     await openTask(page, gamma.slug, id, partners);
-    await expect(await seen(question(page))).toBeVisible();
-    await expect(snooze(page)).toBeVisible();
+    await expect(question(page)).toBeVisible();
+    await expect(await seen(snooze(page))).toBeVisible();
     await expectNoAccessibilityViolations(page);
   });
   await page.clock.install();
@@ -324,8 +328,9 @@ test('AC3: I can snooze a nudge once', async ({ page }) => {
   await test.step('A day passes: she is asked again, and this time she can only answer', async () => {
     await daysPass(page, gamma, 1);
     await openTask(page, gamma.slug, id, partners);
-    await expect(await seen(question(page))).toContainText('You snoozed this once already.');
-    await expect(stillOnIt(page)).toBeVisible();
+    const onceAlready = question(page).getByText('You snoozed this once already.');
+    await expect(await seen(onceAlready)).toBeVisible();
+    await expect(closeUp(stillOnIt(page))).toBeVisible();
     await expect(snooze(page)).toHaveCount(0);
     expect((await toldTo(gamma)).filter(({ kind }) => kind === 'quiet')).toHaveLength(2);
     await expectNoAccessibilityViolations(page);
