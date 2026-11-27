@@ -38,7 +38,7 @@ What waits for you is the line in bold under its epic. Change the board with `no
 | NA-30 | 3.3 Claim a task | In Acceptance | 5/5 pass · [watch](https://nucleate-app-evidence.pages.dev/na-30/) |
 | NA-31 | 3.4 Submit my work | In Acceptance | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-31/) |
 | NA-32 | 3.5 Review submitted work | In Acceptance | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-32/) |
-| NA-33 | 3.6 Discuss a task | In Progress |  |
+| NA-33 | 3.6 Discuss a task | In Review |  |
 | NA-34 | 3.7 Get nudged about due and quiet tasks | New |  |
 | NA-35 | 3.8 Start from a template | New |  |
 
