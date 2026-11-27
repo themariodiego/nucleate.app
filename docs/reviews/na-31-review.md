@@ -31,3 +31,16 @@ Criteria: all three proven by their tests (`e2e/na-31.spec.ts:91, 193, 264`), re
 ### Size
 
 About 730 lines of product code against the aim of 400. Separable: the carried items (leave guard with Cancel, the skeleton's room, the reading column, the phone gaps; about 170 lines) as a change before the story. Not split now; noted for the epic report.
+
+## Second pass (27 November 2026)
+
+Range `538c149..678fdc6` on `story/na-31`, the short pass. The same code reviewer read the diff from git; the same design reviewer looked again at 320, 390 and 1280 with axe clean; the orchestrator ran the five checks alone on `737dd9e`: typecheck pass, lint pass, 951 tests, 240 browser tests (13.3 minutes), `pnpm check` pass with isolation 129 of 129 and the shell at 156.7 KB of 180.
+
+**Verdict: approved, In Review → In QA.** No must-fix from either reviewer.
+
+What held: each of the eight items has its test, red before where behaviour changed. Cancel and the guard's Leave hand the keyboard to the Board's main; Stay stands last and with the keyboard, so a second tap on a phone lands on it (DECISIONS S32 now says so); the components page's fifteenth block "Task controls" shows the headed group (`ControlGroup`, a group with a label, no landmark), the locked sentence, the proof list, the In review card and the leave sheet; the Send steps close up on their proof; one refusal sentence per cause; a link given twice is refused by the schema after the trim, `https` still the only scheme and the kept value unchanged; links break at their own marks with the address untouched. One change outside the list: story 3.2's Worker order test resets on its own mocked clock, adjusted and not weakened. Nothing under the chapter's store, the routes, the permissions or the migrations changed.
+
+### Carried
+
+- Story 3.5: the first pass's list (a sent-back task handed in again; who approves where `reviewerOf` names nobody; a demoted publisher; `reviewerFor`'s queries; Approve reusing the locked line's keyboard place and the group pattern); the components page's proof list is `span`s where its words say "a link"; `ofTheList` typed as any string.
+- Gate: the draft opened by its address waiting at 720 and arriving at 440; Settings without a leave guard; the hand-in fields' width.
