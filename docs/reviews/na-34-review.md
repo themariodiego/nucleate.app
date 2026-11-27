@@ -4,7 +4,7 @@
 
 Range `d006348..6e9df02` on `story/na-34`. A fresh code reviewer read from git; a fresh design reviewer looked at the nudged states (its findings below); the orchestrator ran the five checks alone on `4c45eea` (code head `6e9df02`): typecheck pass, lint pass, 1014 tests, 250 browser tests (14.4 minutes, story 1.4's AC2 green again now that GitHub's run opened its artifact), `pnpm check` pass with isolation 157 of 157 and the shell at 161.7 KB of 180.
 
-**Verdict: returned.** Code: one must-fix. The product owner's answer A41 keeps the nudges' hour, snooze and place as built.
+**Verdict: returned.** Code: one must-fix. Design: approved, no must-fix, five should-fix taken in the same round. The product owner's answer A41 keeps the nudges' hour, snooze and place as built.
 
 Criteria: all three proven by their tests (`e2e/na-34.spec.ts:134, 194, 294`), red without the code; the hour (nine by the chapter's clock, UTC with no zone) proven at the Worker. Rule 1 holds: the alarm runs inside the chapter's store on its own database; the three routes sit behind the membership check and in the isolation suite with bodies; the days-pass path is behind the build switch, the seed token and a store that throws elsewhere, so no production browser reaches it; migration `0013` adds only; the unique index holds "once a day per task and kind" under a double wake. `nudgeRules`, `addDays` and `momentOf` in `shared`; `tell` and `did` reused as carried; earlier tests adjusted, not weakened; S36 sound.
 
@@ -19,9 +19,21 @@ Criteria: all three proven by their tests (`e2e/na-34.spec.ts:134, 194, 294`), r
 - Decision 5: the holder is told nothing when their task returns to Open and may find it gone with only the activity saying why. Tell the holder too (decided by the orchestrator, minor): one more notification, no email.
 - `chapter-store.ts:550-562`: a chapter from before this story, or one whose alarm failed six times, sets no alarm until its next task write; on wake, after migrating, run one pass when `getAlarm()` is null and anything is held; a zone change in `changeSettings` runs no pass, so the alarm stays at the old morning.
 
+
+Design (taken in the fix round):
+- The question "Are you still on it?" is dressed exactly like "Hand in your work" and the eye lands on "Send for review"; set it apart as the send-back comment is (the accent tint), or at least its sentence in ink at body size.
+- At 390 and 320 the two answers stack and Snooze, a quiet button, lands on its own line indented with no edge; full width under Yes, or no side padding when it starts a line.
+- After Snooze the keyboard goes to "Send for review", past the sentence that took the group's place ("Snoozed. No nudge about this task until …"); the rule says "else its sentence". After Yes, "Send for review" is a fair landing; say so in DESIGN.
+- The refused second snooze stands two groups below the press and says what happened, not what to do: "You snoozed this once already. Answer with Yes, still on it."
+- Home keeps every question listed after it is answered or the task returned, with nothing marking it as over, and its link leads to a page with no question; mark it over (or drop it) once answered or returned.
+
 ### Nits
 
-"You snoozed this once already." twice in `text.ts`; `tasks` listed twice in `aged`; `SnoozedLine` reads `Date.now()` at render alone; `#boardChanged` broadcasts for `still-on-it` and `snooze`, which move nothing; `3 * 24 * 60 * 60 * 1000` by hand where `answerBy` is the helper; `askedOf` checks the holder directly as `submitTask` does, holder-only still no `can()` action (a question for the gate).
+"You snoozed this once already." twice in `text.ts`; `tasks` listed twice in `aged`; `SnoozedLine` reads `Date.now()` at render alone; `#boardChanged` broadcasts for `still-on-it` and `snooze`, which move nothing; `3 * 24 * 60 * 60 * 1000` by hand where `answerBy` is the helper; `askedOf` checks the holder directly as `submitTask` does, holder-only still no `can()` action (a question for the gate); Home's nudges state a fact and leave the next step to the link; the components page shows the question group at rest alone.
+
+### Carried
+
+- Gate: the answered or stale state of a question on Home for Epic 4's bell; the question's weight against the primary button once Epic 4 reshapes Home and the task page; one keyboard rule for a group that leaves a sentence behind; `askedOf` and `submitTask` check the holder directly, holder-only as a `can()` action or not; `told` asks three more queries per held task.
 
 ### Size
 
