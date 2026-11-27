@@ -1,4 +1,4 @@
-import { expect, type APIResponse, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { phone } from '../scripts/lib/screens.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import { caption, closeUp, test } from './support/evidence';
@@ -260,81 +260,85 @@ test('AC4: a lead or coordinator can assign a task to someone, who is told', asy
 
 test('AC5: if two people claim at the same moment, one gets it and the other is told it has gone', async ({
   page,
-  playwright,
+  browser,
 }) => {
   const gamma = await gammaWith(page, { carl: 'coordinator', nora: 'member' });
   const id = await idOf(gamma, meetup);
-  // Carl acts from a browser of his own; Nora's is the page.
+  // Carl acts from a browser of his own, with his own session; Nora's is the page, which is filmed.
   await gamma.signInAs('carl');
-  const carl = await playwright.request.newContext({
-    baseURL: test.info().project.use.baseURL ?? '',
-    storageState: { cookies: await page.context().cookies(), origins: [] },
-    extraHTTPHeaders: ownPage(),
-  });
+  const carlsBrowser = await browser.newContext({ baseURL: test.info().project.use.baseURL ?? '' });
+  await carlsBrowser.addCookies(await page.context().cookies());
+  const carlsPage = await carlsBrowser.newPage();
   await gamma.signInAs('nora');
   const claimAt = `${gamma.at}/tasks/${id}/claim`;
+  /** Holds a page's claim as it leaves the browser, and says when it has, so that both can be let go together. */
+  const held = (whose: Page) => {
+    let letGo!: () => Promise<void>;
+    const arrived = new Promise<void>((resolve) => {
+      void whose.route(`**${claimAt}`, (route) => {
+        letGo = () => route.continue();
+        resolve();
+      });
+    });
+    const answer = whose.waitForResponse(
+      (response) => response.url().endsWith(claimAt) && response.request().method() === 'POST',
+    );
+    return { arrived, letGo: () => letGo(), answer };
+  };
 
-  await test.step('Nora and Carl both have the open task in front of them', async () => {
+  await test.step('Nora and Carl each have the open task in front of them', async () => {
     await page.setViewportSize(desktop);
     await openTask(page, gamma.slug, id, meetup);
     await expect(claim(page)).toBeVisible();
+    await carlsPage.setViewportSize(desktop);
+    await openTask(carlsPage, gamma.slug, id, meetup);
+    await expect(claim(carlsPage)).toBeVisible();
   });
-  const [carls, noras] = await test.step('Both press Claim task at the same moment', async () => {
-    // Carl's claim goes out as Nora's leaves her browser, so that the chapter's store has both in
-    // the same moment and serves them in the order they reach it.
-    const his = new Promise<APIResponse>((resolve) => {
-      void page.route(`**${claimAt}`, async (route) => {
-        const sent = carl.post(claimAt);
-        await route.continue();
-        resolve(await sent);
-      });
-    });
-    const hers = page.waitForResponse(
-      (response) => response.url().endsWith(claimAt) && response.request().method() === 'POST',
-    );
-    await claim(page).click();
-    const both = await Promise.all([his, hers]);
-    await page.unroute(`**${claimAt}`);
-    return both;
+  const [carls, noras] = await test.step('Both press Claim task at one moment', async () => {
+    // Both presses leave their browsers at once and are held at the edge; Carl's goes on first
+    // and Nora's right after, so the chapter's store meets them in that order, as a network
+    // would deliver two presses of one moment. That the store takes the first of two that reach
+    // it in one instant is held by a Worker test (apps/worker/src/api/tasks.test.ts).
+    const [hers, his] = [held(page), held(carlsPage)];
+    await Promise.all([claim(page).click(), claim(carlsPage).click(), hers.arrived, his.arrived]);
+    await his.letGo();
+    const carlsAnswer = await his.answer;
+    await hers.letGo();
+    const norasAnswer = await hers.answer;
+    await Promise.all([page.unroute(`**${claimAt}`), carlsPage.unroute(`**${claimAt}`)]);
+    return [carlsAnswer, norasAnswer];
   });
-  const noraWon = noras.status() === 200;
   expect([carls.status(), noras.status()].sort()).toEqual([200, 409]);
-  await test.step(
-    noraWon ? 'Nora got it; Carl is told it has gone' : 'Carl got it; Nora is told it has gone',
-    async () => {
-      if (noraWon) {
-        expect(await carls.json()).toEqual({ refused: 'gone' });
-        await expect(closeUp(standing(page))).toContainText('You hold this task.');
-        await caption(page, 'Carl’s claim, a moment later, was refused: it has gone', 'bottom');
-      } else {
-        expect(await noras.json()).toEqual({ refused: 'gone' });
-        await expect(closeUp(refusal(page))).toHaveText(
-          'It has gone. Somebody claimed it a moment ago.',
-        );
-        await expect(standing(page)).toContainText(`Held by ${names.carl}.`);
-        await expect(claim(page)).toHaveCount(0);
-        // The button she pressed is gone: the keyboard is on the line that says who holds it.
-        await expect(page.locator(':focus')).toContainText(`Held by ${names.carl}.`);
-      }
-      await expectNoAccessibilityViolations(page);
-    },
-  );
-  if (!noraWon) {
-    await test.step('And her page says who holds it now', async () => {
-      await expect(await seen(standing(page))).toContainText(`Held by ${names.carl}.`);
-    });
-  }
+  expect(await noras.json()).toEqual({ refused: 'gone' });
+  await test.step('Nora, a moment too late, is told it has gone', async () => {
+    await expect(closeUp(refusal(page))).toHaveText(
+      'It has gone. Somebody claimed it a moment ago.',
+    );
+    await expect(claim(page)).toHaveCount(0);
+    await expectNoAccessibilityViolations(page);
+  });
+  await test.step('And her page says who holds it now', async () => {
+    await expect(await seen(standing(page))).toContainText(`Held by ${names.carl}.`);
+    // The button she pressed is gone: the keyboard is on the line that says who holds it.
+    await expect(page.locator(':focus')).toContainText(`Held by ${names.carl}.`);
+  });
+  await test.step('Carl’s page says the task is his', async () => {
+    // On his own browser, which is not filmed; then the same page as Carl, for the film.
+    await expect(standing(carlsPage)).toContainText('You hold this task.');
+    await expect(claim(carlsPage)).toHaveCount(0);
+    await gamma.signInAs('carl');
+    await openTask(page, gamma.slug, id, meetup);
+    await expect(closeUp(standing(page))).toContainText('You hold this task.');
+  });
   await test.step('Exactly one of them holds it: In progress counts one', async () => {
     await openBoard(page, gamma.slug);
     await expect(closeUp(heading(page, 'In progress'))).toHaveText('In progress 1');
     await expect(heading(page, 'Open')).toHaveText('Open 2');
   });
-  await test.step(`The card under In progress says who: ${noraWon ? 'Nora' : 'Carl'}`, async () => {
-    await expect(await seen(rowOf(page, 'In progress', meetup))).toContainText(
-      noraWon ? names.nora : names.carl,
-    );
+  await test.step('The card under In progress says who: Carl', async () => {
+    await expect(await seen(rowOf(page, 'In progress', meetup))).toContainText(names.carl);
   });
-  await carl.dispose();
+  await carlsBrowser.close();
 });
 
 test('The task page hears when somebody else claims the task, and a member who holds nothing is told so on Home', async ({
