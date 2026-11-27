@@ -86,37 +86,41 @@ export function SubmitForm({
         }}
         className="grid w-full grid-cols-1 justify-items-start gap-16"
       >
-        <TextArea
-          ref={fields.note}
-          label={words.note}
-          hint={words.noteHint}
-          error={wrong.note}
-          errorNumber={tries}
-          maxLength={taskLimits.text}
-          steady
-          aria-required
-          value={note}
-          onChange={(event) => {
-            setNote(event.target.value);
-            setWrong((before) => ({ ...before, note: undefined }));
-          }}
-        />
-        <TextArea
-          ref={fields.links}
-          label={words.links}
-          hint={words.linksHint}
-          error={wrong.links}
-          errorNumber={tries}
-          steady
-          aria-required
-          autoComplete="off"
-          spellCheck={false}
-          value={links}
-          onChange={(event) => {
-            setLinks(event.target.value);
-            setWrong((before) => ({ ...before, links: undefined }));
-          }}
-        />
+        <div className="grid w-full grid-cols-1">
+          <TextArea
+            ref={fields.note}
+            label={words.note}
+            hint={words.noteHint}
+            error={wrong.note}
+            errorNumber={tries}
+            maxLength={taskLimits.text}
+            steady
+            aria-required
+            value={note}
+            onChange={(event) => {
+              setNote(event.target.value);
+              setWrong((before) => ({ ...before, note: undefined }));
+            }}
+          />
+        </div>
+        <div className="grid w-full grid-cols-1">
+          <TextArea
+            ref={fields.links}
+            label={words.links}
+            hint={words.linksHint}
+            error={wrong.links}
+            errorNumber={tries}
+            steady
+            aria-required
+            autoComplete="off"
+            spellCheck={false}
+            value={links}
+            onChange={(event) => {
+              setLinks(event.target.value);
+              setWrong((before) => ({ ...before, links: undefined }));
+            }}
+          />
+        </div>
         <Button type="submit" loading={sending} {...oncePerGesture()}>
           {words.sendForReview}
         </Button>

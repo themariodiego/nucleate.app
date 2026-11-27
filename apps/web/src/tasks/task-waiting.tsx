@@ -39,16 +39,18 @@ export function TaskFormWaiting({ mayPublish }: { mayPublish: boolean }) {
           {line(mayPublish ? words.whatFor : words.decides)}
         </div>
         <div className="grid grid-cols-1 gap-16">
-          {control(words.title, field, steady(words.titleHint))}
+          {control(words.title, field, line(words.titleHint))}
           {control(words.why, lines, steady(words.whyHint))}
           {control(words.done, lines, steady(words.doneHint))}
           {control(words.team, menu)}
           {control(words.size, menu, line(words.sizeHint))}
-          {control(words.dueDate, field, steady(words.dueHint(aZone)))}
+          {control(words.dueDate, field, line(words.dueHint(aZone)))}
           {control(words.playbook, menu)}
           <div className="grid grid-cols-1 gap-8 pt-8">
             {button}
             {mayPublish && button}
+            {/* Cancel, a quiet button: the room of a control, as wide as its word. */}
+            {block('h-control w-96 rounded-control')}
           </div>
         </div>
       </div>

@@ -154,7 +154,9 @@ export function TaskForm({
         }}
         className="grid grid-cols-1 gap-16"
       >
-        {/* One line of words, in a field that takes the lines a long title needs to be read whole. */}
+        {/* One line of words, in a field that takes the lines a long title needs to be read whole.
+            Its hint and its error are each one short line, so no room is kept for a second (story
+            3.4: the two-line room under Title and Due date made the form's gaps uneven on phones). */}
         <TextArea
           ref={fields.title}
           lines={1}
@@ -165,7 +167,6 @@ export function TaskForm({
           maxLength={taskLimits.title}
           autoComplete="off"
           aria-required
-          steady
           onKeyDown={sendOnEnter}
           {...control('title')}
         />
@@ -197,7 +198,6 @@ export function TaskForm({
           type="date"
           label={words.dueDate}
           hint={words.dueHint(timeZoneLabel(timeZoneOrDevice(board.timeZone)))}
-          steady
           {...control('due')}
         />
         <Choice label={words.playbook} options={playbooks} {...control('playbookId')} />
