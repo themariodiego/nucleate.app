@@ -37,9 +37,9 @@ it('migrates when it wakes, and a second wake changes nothing', async () => {
   const first = await wake(chapter);
   expect(first.schema.map((entry) => entry.name)).toContain('members');
   // One migration per story that changed the schema: story 3.3 has two, the ninth and the tenth,
-  // story 3.4 the eleventh, story 3.5 the twelfth, story 3.6 the thirteenth and story 3.7 the
-  // fourteenth.
-  expect(first.applied).toHaveLength(14);
+  // story 3.4 the eleventh, story 3.5 the twelfth, story 3.6 the thirteenth, story 3.7 the
+  // fourteenth and story 3.8 the fifteenth.
+  expect(first.applied).toHaveLength(15);
 
   await evictDurableObject(chapter);
   const second = await wake(chapter);
@@ -127,8 +127,8 @@ it('takes a chapter back only for the start that made it, and only while nobody 
   expect([await rowsIn(unjoined), await rowsIn(joined)]).toEqual(before);
 
   expect(await unjoined.abandon(started ?? '')).toBe(true);
-  // Nothing in any table of the app's own: there are sixteen since story 3.6.
-  expect(await rowsIn(unjoined)).toEqual(Array.from({ length: 16 }, () => 0));
+  // Nothing in any table of the app's own: there are seventeen since story 3.8.
+  expect(await rowsIn(unjoined)).toEqual(Array.from({ length: 17 }, () => 0));
   expect(await unjoined.join(lead, now)).toBe(false);
 });
 
@@ -552,9 +552,16 @@ it('answers a stranger nothing through every method that takes an asker, and has
   await chapter.loadDemo([{ ...member('Asta Example'), role: 'lead' }], now);
   const everything = () =>
     runInDurableObject(chapter, (_: ChapterStore, { storage }) =>
-      ['members', 'teams', 'invitations', 'photos', 'settings', 'audit_log', 'tasks'].map((table) =>
-        storage.sql.exec(`SELECT * FROM ${table}`).toArray(),
-      ),
+      [
+        'members',
+        'teams',
+        'invitations',
+        'photos',
+        'settings',
+        'audit_log',
+        'tasks',
+        'templates',
+      ].map((table) => storage.sql.exec(`SELECT * FROM ${table}`).toArray()),
     );
   const before = await everything();
   // Each is bounded another way, which docs/ARCHITECTURE.md, section 4, says: by what the store

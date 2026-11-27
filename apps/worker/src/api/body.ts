@@ -1,3 +1,4 @@
+import { idInChapterSchema } from '@nucleate/shared';
 import type { Context } from 'hono';
 import type { InChapter } from './api';
 
@@ -9,3 +10,9 @@ export async function bodyOf<Body>(
   const read = schema.safeParse(await c.req.json().catch(() => undefined));
   return read.success ? read.data : undefined;
 }
+
+/** An id as it stands in an address, named `id` or otherwise, or nothing for one that is no id of this chapter's shape. */
+export const idIn = (c: Context<InChapter>, named = 'id') => {
+  const id = c.req.param(named);
+  return idInChapterSchema.safeParse(id).success ? id : undefined;
+};

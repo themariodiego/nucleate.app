@@ -109,6 +109,48 @@ const content = {
 };
 
 /**
+ * A template (story 3.8): a task's words, kept for the next task like it, and nothing of the task
+ * itself. The title, why it matters, what done looks like, the size, and the team and the playbook
+ * where it names one; never the task's state, its holder, its publisher or its due date, which is
+ * each task's own. What saving one sends is read here, by the page before it sends and by the
+ * route before any store is.
+ */
+export const newTemplateSchema = z.object(content).omit({ due: true });
+export type NewTemplate = z.infer<typeof newTemplateSchema>;
+
+/** A template as a member who may publish is told it: its words, by the id it is deleted by. */
+export const templateSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  why: z.string(),
+  done: z.string(),
+  size: z.enum(taskSizes),
+  teamId: z.string().nullable(),
+  playbookId: z.string().nullable(),
+});
+export type Template = z.infer<typeof templateSchema>;
+
+/** A task's words as a template keeps them: the one reading of what a template is, for the page that saves one from a task and for the tests. */
+export const templateOf = ({
+  title,
+  why,
+  done,
+  size,
+  teamId,
+  playbookId,
+}: Pick<Task, keyof NewTemplate>): NewTemplate => ({ title, why, done, size, teamId, playbookId });
+
+/**
+ * Why a template was not saved: its team or its playbook is none of this chapter's, or the chapter
+ * has a template of this title already (`templateExists`): a chapter has one of each title, so
+ * that a menu of them never offers one name twice.
+ */
+export const templateRefusedSchema = z.object({
+  refused: z.enum(['noTeam', 'noPlaybook', 'templateExists']),
+});
+export type TemplateRefused = z.infer<typeof templateRefusedSchema>;
+
+/**
  * The one rule of publishing (story 3.1, answer A32): a task on the board says why it matters and
  * what done looks like. A draft and a suggestion may still lack either. These are the fields it
  * asks for, beside the title, which every task has; the page marks them by this list.
@@ -309,12 +351,14 @@ export type Task = z.infer<typeof taskSchema>;
  * first, what is not on the board and theirs to see: every draft and suggestion for a member who
  * may publish, and for anybody else their own suggestions. With them, what a task is written
  * with: the chapter's teams and playbooks by name, what each size earns, and the time zone a due
- * date is a day of.
+ * date is a day of; and (story 3.8) the chapter's templates, for a member who may publish, who
+ * alone starts a task from one, and none for anybody else.
  */
 export const tasksSchema = z.object({
   tasks: z.array(taskSchema),
   teams: z.array(z.object({ id: z.string(), name: z.string() })),
   playbooks: z.array(z.object({ id: z.string(), title: z.string() })),
+  templates: z.array(templateSchema),
   xp: z.object({ small: z.number(), medium: z.number(), large: z.number() }),
   timeZone: z.string(),
 });

@@ -150,6 +150,26 @@ export const tasks = sqliteTable('tasks', {
 });
 
 /**
+ * A template (story 3.8): a task's words kept for the next task like it, its title, why it
+ * matters, what done looks like, its size, and its team and playbook where it names one; nothing
+ * of a task's state, holder, due date or publisher. A chapter has one template of each title,
+ * which the unique index holds, so that a menu of them never offers one name twice. `createdBy` is
+ * the member who saved it, or nobody for the three every chapter starts with. A deleted template
+ * is deleted, and the tasks made from it stand as they are.
+ */
+export const templates = sqliteTable('templates', {
+  id,
+  title: text().notNull().unique(),
+  why: text().notNull().default(''),
+  done: text().notNull().default(''),
+  size: text({ enum: taskSizes }).notNull().default('medium'),
+  teamId: text().references(() => teams.id),
+  playbookId: text().references(() => playbooks.id),
+  createdBy: text().references(() => members.id),
+  createdAt,
+});
+
+/**
  * What happened to a task on the board, in order (story 3.3): who claimed it, who assigned it and
  * to whom, who gave it back and why, who handed it in for review (story 3.4), who approved it or
  * sent it back and with what comment (story 3.5), and (story 3.7) that its holder said they were

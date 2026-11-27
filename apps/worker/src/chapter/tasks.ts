@@ -25,6 +25,7 @@ import { tell } from './notifications';
 import { questionOf } from './quiet';
 import { members, playbooks, submissions, taskEvents, tasks, teamMembers, teams } from './schema';
 import { settingsForTasks } from './settings';
+import { templatesFor } from './templates';
 import { approvedXpOf, credit } from './xp';
 
 type Member = typeof members.$inferSelect;
@@ -222,7 +223,8 @@ function handedInAt(tx: Transaction): Map<string, number> {
  * everybody, the earliest published first, but for those in review, which stand in the order
  * they were handed in, the oldest first (story 3.5: the work that has waited longest for its
  * review is first); then what is not on the board, newest first: all of it for a member who may
- * publish, and for anybody else their own suggestions alone. A draft is told to nobody else.
+ * publish, and for anybody else their own suggestions alone. A draft is told to nobody else. The
+ * chapter's templates (story 3.8) go to a member who may publish, who alone starts a task from one.
  */
 export function tasksFor(tx: Transaction, actor: Member): Tasks {
   // Tasks written at one moment, as a chapter's first three are, in the order they were written.
@@ -261,15 +263,16 @@ export function tasksFor(tx: Transaction, actor: Member): Tasks {
       .from(playbooks)
       .orderBy(playbooks.title)
       .all(),
+    templates: mayPublish ? templatesFor(tx) : [],
     ...settingsForTasks(tx),
   };
 }
 
-/** Why what a task names cannot be kept: its team or its playbook is none of this chapter's. */
-function unknownIn(
+/** Why what a task, or a template, names cannot be kept: its team or its playbook is none of this chapter's. */
+export function unknownIn(
   tx: Transaction,
   { teamId, playbookId }: Pick<NewTask, 'teamId' | 'playbookId'>,
-): TaskRefused | undefined {
+): { refused: 'noTeam' | 'noPlaybook' } | undefined {
   if (teamId && !tx.select().from(teams).where(eq(teams.id, teamId)).get()) {
     return { refused: 'noTeam' };
   }

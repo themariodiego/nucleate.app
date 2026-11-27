@@ -16,6 +16,7 @@ import { profiles } from './profiles';
 import { settings } from './settings';
 import { tasks } from './tasks';
 import { teams } from './teams';
+import { templates } from './templates';
 
 /** What a route under `/api/c/:chapter` is handed: who is signed in, and the chapter, confirmed as theirs. */
 export interface InChapter {
@@ -54,7 +55,8 @@ const chapter = new Hono<InChapter>()
   .route('/notifications', notifications)
   .route('/settings', settings)
   .route('/tasks', tasks)
-  .route('/teams', teams);
+  .route('/teams', teams)
+  .route('/templates', templates);
 
 /** What a browser asks the app. Mounted at `/api`. */
 export const api = new Hono<{ Bindings: Env }>()

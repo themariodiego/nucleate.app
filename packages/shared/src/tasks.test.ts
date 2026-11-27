@@ -12,6 +12,7 @@ import {
   isOnBoard,
   mostHeld,
   newTaskSchema,
+  newTemplateSchema,
   noFilter,
   notificationSchema,
   passesFilter,
@@ -23,6 +24,8 @@ import {
   taskLimits,
   taskRefusedSchema,
   taskStates,
+  templateOf,
+  templateRefusedSchema,
   type NewTask,
   type Task,
 } from './tasks';
@@ -327,4 +330,44 @@ it('names a task’s reviewer by the one rule of answer A7: the team coordinator
   expect(reviewerOf({ coordinator: null, publisher: 'greta', leads: ['greta'] }, 'greta')).toBe(
     null,
   );
+});
+
+it('keeps as a template a task’s words and nothing of the task itself (story 3.8): no state, no due date, no holder, no publisher', () => {
+  const task = {
+    ...clear,
+    id: 'task-1',
+    example: false,
+    suggestedBy: null,
+    yours: false,
+    holder: { id: 'member-1', name: 'Nora Example', photo: null },
+    givenBack: null,
+    reviewer: null,
+    submission: null,
+    sentBack: null,
+    approved: null,
+    asked: null,
+    snoozedUntil: null,
+  } satisfies Task;
+  const template = templateOf(task);
+
+  expect(template).toEqual({
+    title: 'Book a room',
+    why: 'Without a room there is no meetup.',
+    done: 'A room for 40 is booked.',
+    size: 'medium',
+    teamId: null,
+    playbookId: null,
+  });
+  // What is sent is read by the same shape: a state or a due date sent along is left out.
+  expect(newTemplateSchema.parse({ ...template, state: 'open', due: '2027-03-12' })).toEqual(
+    template,
+  );
+  // A template may lack why it matters and what done looks like, as a draft may; never a title.
+  expect(newTemplateSchema.safeParse({ ...template, why: '', done: '' }).success).toBe(true);
+  expect(newTemplateSchema.safeParse({ ...template, title: '  ' }).success).toBe(false);
+  expect(newTemplateSchema.safeParse({ ...template, size: 'huge' }).success).toBe(false);
+  for (const refused of ['noTeam', 'noPlaybook', 'templateExists']) {
+    expect(templateRefusedSchema.safeParse({ refused }).success).toBe(true);
+  }
+  expect(templateRefusedSchema.safeParse({ refused: 'moved' }).success).toBe(false);
 });
