@@ -4010,7 +4010,7 @@
       "criteria": 5,
       "created": "2026-11-19T15:00",
       "updated": "2026-11-27T09:53",
-      "updates": 38,
+      "updates": 39,
       "comments": [
         {
           "at": "2026-11-26T21:51",
@@ -4389,6 +4389,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-11-27T09:53",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "Correction to the summary above: the third recording was made on 4aab91d, whose code head is 329ab5c."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-30/"
