@@ -132,6 +132,13 @@ export const words = {
     askForChanges: 'Ask for changes',
     changes: 'What to change',
     changesHint: 'A few lines for whoever did the work: what is missing or wrong.',
+    nudge:
+      'The question under a task its holder has gone quiet on (story 3.7): what follows without an answer, then Yes, and Snooze, which is had once',
+    nudgeTitle: 'Are you still on it?',
+    nudgeSays:
+      'Nothing has happened on this task for a week. Without an answer by Thu 4 Dec, 09:00 it goes back to Open.',
+    yes: 'Yes, still on it',
+    snooze: 'Snooze for a day',
     chooser:
       'The people offered for a mention under a comment’s field (story 3.6): a dense button for each who matches what was typed after the @, or one line when nobody does',
     people: [
