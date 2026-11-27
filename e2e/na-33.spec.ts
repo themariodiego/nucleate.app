@@ -292,8 +292,9 @@ test('AC2: I can edit or delete my own comment, and an edited comment is marked'
     await gamma.signInAs('greta');
     await page.setViewportSize(desktop);
     await openTask(page, gamma.slug, plan, meetup);
-    await expect(await seen(rowWith(page, oneMore))).toContainText(names.nora);
-    await expect(remove(rowWith(page, oneMore))).toBeVisible();
+    await expect(rowWith(page, oneMore)).toContainText(names.nora);
+    // The row is as wide as the reading column at 1280: the button is what the film moves in on.
+    await expect(await seen(remove(rowWith(page, oneMore)))).toBeVisible();
     await expect(edit(rowWith(page, oneMore))).toHaveCount(0);
     await expect(edit(rowWith(page, gretas))).toBeVisible();
     await expect(remove(rowWith(page, gretas))).toBeVisible();
