@@ -1,0 +1,28 @@
+# Review of NA-34, story 3.7: get nudged about due and quiet tasks
+
+## First pass (27 November 2026)
+
+Range `d006348..6e9df02` on `story/na-34`. A fresh code reviewer read from git; a fresh design reviewer looked at the nudged states (its findings below); the orchestrator ran the five checks alone on `4c45eea` (code head `6e9df02`): typecheck pass, lint pass, 1014 tests, 250 browser tests (14.4 minutes, story 1.4's AC2 green again now that GitHub's run opened its artifact), `pnpm check` pass with isolation 157 of 157 and the shell at 161.7 KB of 180.
+
+**Verdict: returned.** Code: one must-fix. The product owner's answer A41 keeps the nudges' hour, snooze and place as built.
+
+Criteria: all three proven by their tests (`e2e/na-34.spec.ts:134, 194, 294`), red without the code; the hour (nine by the chapter's clock, UTC with no zone) proven at the Worker. Rule 1 holds: the alarm runs inside the chapter's store on its own database; the three routes sit behind the membership check and in the isolation suite with bodies; the days-pass path is behind the build switch, the seed token and a store that throws elsewhere, so no production browser reaches it; migration `0013` adds only; the unique index holds "once a day per task and kind" under a double wake. `nudgeRules`, `addDays` and `momentOf` in `shared`; `tell` and `did` reused as carried; earlier tests adjusted, not weakened; S36 sound.
+
+### Must-fix
+
+1. `apps/worker/src/chapter/tasks.ts:59-62`: `givenBack` reads the newest `given-back` event whatever came after it. Until now a task reached Open only by a give-back; a task given back by A with a reason, then held by B and returned by the store, shows "Given back by A: “…”" on its page, which is false. Right: as `sentBack` does, read the newest event of any kind and answer only when it is a `given-back`; add the case to the Worker tests (give back, claim anew, return: `givenBack` null).
+
+### Should-fix (taken in the fix round)
+
+- `chapter-store.ts:571-580`: `setAlarm` and `deleteAlarm` fired with `void`, `alarm()` synchronous; Cloudflare's examples await both and declare `alarm` async. A rejected `setAlarm` is an unhandled rejection with no retry.
+- `nudges.ts:98-101`: a snooze skips the whole task, so a due-today nudge inside the snoozed day is never written. The story snoozes "a nudge": put off the question alone, never the due-date nudges (decided by the orchestrator, minor).
+- Decision 5: the holder is told nothing when their task returns to Open and may find it gone with only the activity saying why. Tell the holder too (decided by the orchestrator, minor): one more notification, no email.
+- `chapter-store.ts:550-562`: a chapter from before this story, or one whose alarm failed six times, sets no alarm until its next task write; on wake, after migrating, run one pass when `getAlarm()` is null and anything is held; a zone change in `changeSettings` runs no pass, so the alarm stays at the old morning.
+
+### Nits
+
+"You snoozed this once already." twice in `text.ts`; `tasks` listed twice in `aged`; `SnoozedLine` reads `Date.now()` at render alone; `#boardChanged` broadcasts for `still-on-it` and `snooze`, which move nothing; `3 * 24 * 60 * 60 * 1000` by hand where `answerBy` is the helper; `askedOf` checks the holder directly as `submitTask` does, holder-only still no `can()` action (a question for the gate).
+
+### Size
+
+About 720 lines of product code against the aim of 400. Separable: the alarm, the index and the due nudges with the days-pass path first; the question, the answers and the snooze after. Not split now; noted for the epic report.
