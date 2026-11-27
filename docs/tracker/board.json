@@ -4669,12 +4669,12 @@
       "story": "3.6",
       "title": "Discuss a task",
       "parent": "NA-3",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-3-stories.md#story-36-discuss-a-task",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-27T19:21",
-      "updates": 8,
+      "updated": "2026-11-27T19:28",
+      "updates": 13,
       "comments": [
         {
           "at": "2026-11-27T16:13",
@@ -4723,8 +4723,69 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In QA. Review, second pass: approved. Range d6b6cb7..bae5150 read by the same code reviewer (no must-fix: A40 through the one can(), tested for every role; the history entry carries no comment words; the kept edit keyed per chapter, task, member and comment) and looked at again by the same design reviewer (Cancel hands the keyboard to Edit; a lead sees Delete alone on another's comment and the history names it by names; 'Too long. Shorten it by 8 letters.'; the chooser on the components page; Home stands where its skeleton stood at 1440 and 390; axe clean on nine states). The orchestrator's five checks on 6441918: typecheck pass, lint pass, pnpm test 989 of 989, pnpm e2e 246 of 247 in 13.9 min with the one failure story 1.4's AC2, which needs a green GitHub run of the checks (the run on cbefe45), pnpm check pass (isolation 142 of 142, shell 161.1 KB of 180). Between the passes two faults GitHub's runs found on the epic branch were fixed and merged (story 3.5's clock in its spec; the feed card's skeleton 17 px short), both now in this branch. Carried in docs/reviews/na-33-review.md, second pass. To QA: three criteria at e2e/na-33.spec.ts (AC1 to AC3 as the hand-over names them); A40's lead deletion has its own test and may be filmed as beyond the criteria."
+        },
+        {
+          "at": "2026-11-27T19:27",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Comment with an @mention; the mentioned member is told: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Comment with an @mention; the mentioned member is told",
+              "path": "evidence/NA-33/ac1.webm",
+              "bytes": 1745941
+            }
+          ]
+        },
+        {
+          "at": "2026-11-27T19:27",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Edit or delete one's own comment; an edit is marked: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Edit or delete one's own comment; an edit is marked",
+              "path": "evidence/NA-33/ac2.webm",
+              "bytes": 3559157
+            }
+          ]
+        },
+        {
+          "at": "2026-11-27T19:27",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Comments in order, times in my time zone: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Comments in order, times in my time zone",
+              "path": "evidence/NA-33/ac3.webm",
+              "bytes": 1340282
+            }
+          ]
+        },
+        {
+          "at": "2026-11-27T19:28",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence, story 3.6 (NA-33). Recorded once with `pnpm e2e:evidence e2e/na-33.spec.ts` on `075eef7` (code head `dd63a02` plus the merged Home skeleton fix) after `pnpm seed`: 3 of 3 passed in 3.9 minutes, and `results.json` holds no `no close-up` note. Every criterion was judged from its film's frames (one every two seconds, the last two seconds at four a second, and the delete sheet at two a second), read at 390 wide. Frames: `evidence/NA-33/frames/`.\n\n- **AC1, pass** (`evidence/NA-33/ac1.webm`, MP4 data). Under \"Add a comment\", \"Thanks @Gre\" brings up \"Mention\" with \"Mention Greta Example\" alone. The field then reads \"Thanks @Greta Example\", and \"Comment added.\" shows. Under \"Activity\", the close-up of the row reads \"Nora Example\", \"Thanks @Greta Example can you book the hall?\" (the mention as her name, in the accent's ink) and \"Fri 27 Nov, 19:22\", with Edit and Delete, for about 6 seconds. On Greta's Home the close-up reads \"Notifications\" over \"Nora Example mentioned you in a comment on “Plan the first chapter meetup”.\" for 2 seconds or more.\n- **AC2, pass** (`evidence/NA-33/ac2.webm`). Under \"Activity\", Nora's row has Edit and Delete and Greta's has neither. Edit opens \"Edit your comment\" with her words. Emptied, it shows \"Write a comment.\" in the edit's own field, and a kept edit survives a reload. Cancel puts the words back. Save shows \"Comment saved.\" The close-up reads \"I can book the hall on Friday.\" over \"Fri 27 Nov, 19:23 · Edited\" for about 4 seconds. The sheet \"Delete this comment?\" / \"It cannot be brought back.\" / Delete is in close-up for about 2.5 seconds, then \"Comment deleted.\", then only Greta's row stays under \"Activity\" for about 2.5 seconds. **A40 is filmed:** Greta, a lead, sees Delete alone under Nora's new comment (\"One more thought: ask the caretake…\", cut at the close-up's right edge; Delete is readable). She deletes it through the sheet at 1280, and \"Comment deleted.\" shows. Under \"History\" on Settings the close-up reads \"Greta Example deleted a comment by Nora Example on “Plan the first chapter meetup”.\" over \"Fri 27 Nov, 19:24\" for 2 seconds or more.\n- **AC3, pass** (`evidence/NA-33/ac3.webm`). Nora's activity reads in order: claimed, sent for review, \"Greta Example asked for changes.\" with \"Add the photos from the evening…\", then the three comments oldest first (\"Which photos do you mean?\", \"The ones from the hall.\", \"Found them, adding now.\"). The newest comment is in close-up under \"Nora Example\" with \"Fri 27 Nov, 09:25\", captioned \"Nora, on Honolulu's clock\". On Greta's page the same row reads \"Sat 28 Nov, 04:25\", captioned \"Greta, on Tokyo's clock\". The two zones read as different, 19 hours apart as Honolulu and Tokyo are. Nora's new comment \"Done: the photos are in.\" then appears last on Greta's page with nothing reloaded.\n\nSeen on the way, not a verdict: in all three films, the last step (\"At 1280 and 320 wide … reads the same\") ends on the top of the task at 320 wide (title, \"Why it matters\", \"What done looks like\"). The comment and the activity are not in frame there. At 1280 the comment is on screen for about a second. The proving moments are earlier in each film, so this is a note for the builder and not a fail. Only demo people appear on screen (\"… Example\").\n\nGallery: https://nucleate-app-evidence.pages.dev/na-33/\n\nTo record again: `pnpm dev`, then `pnpm seed && pnpm e2e:evidence e2e/na-33.spec.ts && pnpm evidence:publish`."
+        },
+        {
+          "at": "2026-11-27T19:28",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-33/"
     },
     {
       "key": "NA-34",
