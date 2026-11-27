@@ -85,6 +85,9 @@ async function eventsCoordinatedBy(gamma: Gamma, who: keyof typeof names) {
   return events.id;
 }
 
+/** The line of the task's standing that says these words: who holds or sent it, or who will review it, with their avatar. */
+const lineOf = (page: Page, words: string) => standing(page).getByText(words).locator('..');
+
 test('AC1: I submit a task I hold with a note on what I did and at least one link as proof', async ({
   page,
 }) => {
@@ -94,19 +97,26 @@ test('AC1: I submit a task I hold with a note on what I did and at least one lin
   await claimed(gamma, id);
   const noNote = page.getByText('Say what you did.');
   const noLinks = page.getByText('Add at least one https link as proof.');
+  const badLink = page.getByText('Every link must start with https://.');
 
+  // The task's page is read in a reading column, 720 wide on a computer: its blocks of text are
+  // wider than a close-up, so the page is filmed in a phone-sized window, where a close-up shows
+  // the whole width; the Board, whose columns need a computer, at desktop size.
   await test.step('Nora holds a task: under it, the form to hand her work in', async () => {
-    await page.setViewportSize(desktop);
+    await page.setViewportSize(onPhone);
     await openTask(page, gamma.slug, id, welcomePost);
     await expect(standing(page)).toContainText('You hold this task.');
-    await expect(closeUp(noteField(page))).toBeEditable();
+    await expect(
+      await seen(page.getByRole('heading', { name: 'Hand in your work' })),
+    ).toBeVisible();
+    await expect(noteField(page)).toBeEditable();
     await expect(linksField(page)).toBeEditable();
     await expect(sendForReview(page)).toBeVisible();
     await expectNoAccessibilityViolations(page);
   });
   await test.step('Send for review with nothing: the form asks what she did', async () => {
     await sendForReview(page).click();
-    await expect(closeUp(noNote)).toBeVisible();
+    await expect(await seen(noNote)).toBeVisible();
     await expect(noteField(page)).toBeFocused();
     expect((await gamma.kept()).tasks.find((one) => one.id === id)?.state).toBe('in progress');
   });
@@ -114,31 +124,35 @@ test('AC1: I submit a task I hold with a note on what I did and at least one lin
     await noteField(page).fill(note);
     await expect(noNote).toHaveCount(0);
     await sendForReview(page).click();
-    await expect(closeUp(noLinks)).toBeVisible();
+    await expect(await seen(noLinks)).toBeVisible();
     await expect(linksField(page)).toBeFocused();
   });
   await test.step('A link that is not https is refused, in words and not by colour alone', async () => {
     await linksField(page).fill('http://example.com/welcome-post');
     await sendForReview(page).click();
-    await expect(closeUp(page.getByText('Every link must start with https://.'))).toBeVisible();
+    await expect(await seen(badLink)).toBeVisible();
     await page.emulateMedia({ forcedColors: 'active' });
-    await expect(page.getByText('Every link must start with https://.')).toBeVisible();
+    await expect(badLink).toBeVisible();
     expect(await misfits(page)).toEqual([]);
     await expectNoAccessibilityViolations(page, { underTheme: true });
     await page.emulateMedia({ forcedColors: null });
   });
-  await test.step('Two links, one per line, and Send for review', async () => {
+  await test.step('Two links, one per line', async () => {
     await linksField(page).fill(links.join('\n'));
-    await expect(closeUp(linksField(page))).toHaveValue(links.join('\n'));
+    await expect(await seen(linksField(page))).toHaveValue(links.join('\n'));
+  });
+  await test.step('Send for review', async () => {
     await sendForReview(page).click();
     await expect(page.getByText('Sent for review.')).toBeVisible();
-  });
-  await test.step('Her page says she sent it for review', async () => {
-    await expect(closeUp(standing(page))).toContainText('You sent this for review.');
     await expect(sendForReview(page)).toHaveCount(0);
     // The button she pressed is gone: the keyboard is on the line that says what became of it.
     await expect(page.locator(':focus')).toHaveText(locked);
+  });
+  await test.step('Her page says she sent it for review', async () => {
+    await expect(await seen(lineOf(page, 'You sent this for review.'))).toBeVisible();
     await expectNoAccessibilityViolations(page);
+    // The line stands at the top of the page: the caption goes along the bottom.
+    await caption(page, 'Sent: the task says that Nora sent it for review', 'bottom');
   });
   await test.step('The note is kept with the task', async () => {
     const whatWasDone = page.getByRole('region', { name: 'What was done' });
@@ -162,8 +176,8 @@ test('AC1: I submit a task I hold with a note on what I did and at least one lin
     await expect(heading(page, 'In progress')).toHaveText('In progress 0');
     await expectNoAccessibilityViolations(page);
   });
-  await test.step('On a phone the task reads the same, and nothing sticks out', async () => {
-    for (const size of [onPhone, narrowest]) {
+  await test.step('On a computer and the narrowest phone the task reads the same, and nothing sticks out', async () => {
+    for (const size of [desktop, narrowest]) {
       await page.setViewportSize(size);
       await openTask(page, gamma.slug, id, welcomePost);
       await expect(standing(page)).toContainText('You sent this for review.');
@@ -172,7 +186,7 @@ test('AC1: I submit a task I hold with a note on what I did and at least one lin
       await expectNoAccessibilityViolations(page);
     }
     // On a phone the logotype heads the screen: the caption goes along the bottom.
-    await caption(page, 'At 390 and 320 wide the task reads the same', 'bottom');
+    await caption(page, 'At 1280 and 320 wide the task reads the same', 'bottom');
   });
 });
 
@@ -191,13 +205,13 @@ test('AC2: after I submit, the task is In review and I can no longer change the 
   await submitted(gamma, id);
 
   await test.step('Nora opens the task she sent for review', async () => {
-    await page.setViewportSize(desktop);
+    await page.setViewportSize(onPhone);
     await openTask(page, gamma.slug, id, meetup);
-    await expect(closeUp(standing(page))).toContainText('You sent this for review.');
+    await expect(closeUp(lineOf(page, 'You sent this for review.'))).toBeVisible();
     await expectNoAccessibilityViolations(page);
   });
   await test.step('The submission is locked: nothing to type into, and the page says why', async () => {
-    await expect(closeUp(page.getByText(locked))).toBeVisible();
+    await expect(await seen(page.getByText(locked))).toBeVisible();
     await expect(noteField(page)).toHaveCount(0);
     await expect(linksField(page)).toHaveCount(0);
     await expect(sendForReview(page)).toHaveCount(0);
@@ -227,9 +241,10 @@ test('AC2: after I submit, the task is In review and I can no longer change the 
   await test.step('A task in review is still hers: it counts toward the three she may hold', async () => {
     await claimed(gamma, await idOf(gamma, welcomePost));
     await claimed(gamma, await idOf(gamma, partners));
+    await page.setViewportSize(onPhone);
     await openTask(page, gamma.slug, posters.id, posters.title);
     await claim(page).click();
-    await expect(closeUp(refusal(page))).toHaveText(
+    await expect(await seen(refusal(page))).toHaveText(
       'You hold three tasks already. Give one back to claim this one.',
     );
   });
@@ -263,25 +278,25 @@ test('AC3: I can see who will review it', async ({ page }) => {
   });
   const noTeam = await idOf(gamma, welcomePost);
 
-  await test.step('Nora holds an Events task: its team coordinator, Carl, will review it', async () => {
+  await test.step('Nora holds an Events task: Carl, its team coordinator, will review it', async () => {
     await gamma.signInAs('nora');
     await claimed(gamma, venue.id);
-    await page.setViewportSize(desktop);
+    await page.setViewportSize(onPhone);
     await openTask(page, gamma.slug, venue.id, venue.title);
-    await expect(closeUp(standing(page))).toContainText(`${names.carl} will review it.`);
+    await expect(closeUp(lineOf(page, `${names.carl} will review it.`))).toBeVisible();
     await expect(standing(page)).toContainText('You hold this task.');
     await expectNoAccessibilityViolations(page);
   });
-  await test.step('A task of no team, published by nobody: a lead, Greta, will review it', async () => {
+  await test.step('A task of no team, published by nobody: Greta, a lead, will review it', async () => {
     await claimed(gamma, noTeam);
     await openTask(page, gamma.slug, noTeam, welcomePost);
-    await expect(closeUp(standing(page))).toContainText(`${names.greta} will review it.`);
+    await expect(closeUp(lineOf(page, `${names.greta} will review it.`))).toBeVisible();
   });
   await test.step('When the team coordinator does the work himself, whoever published it reviews it', async () => {
     await gamma.signInAs('carl');
     await claimed(gamma, badges.id);
     await openTask(page, gamma.slug, badges.id, badges.title);
-    await expect(closeUp(standing(page))).toContainText(`${names.greta} will review it.`);
+    await expect(closeUp(lineOf(page, `${names.greta} will review it.`))).toBeVisible();
   });
   await test.step('Nora sends her Events task for review', async () => {
     await gamma.signInAs('nora');
@@ -289,8 +304,12 @@ test('AC3: I can see who will review it', async ({ page }) => {
     await noteField(page).fill(note);
     await linksField(page).fill(links[0] ?? '');
     await sendForReview(page).click();
-    await expect(closeUp(standing(page))).toContainText(`${names.carl} will review it.`);
+    await expect(page.getByText('Sent for review.')).toBeVisible();
+  });
+  await test.step('The reviewer is still named beside what she sent', async () => {
+    await expect(await seen(lineOf(page, `${names.carl} will review it.`))).toBeVisible();
     await expect(standing(page)).toContainText('You sent this for review.');
+    await caption(page, 'Sent: Carl will review it', 'bottom');
   });
   await test.step('On Board the card under In review names her and her reviewer', async () => {
     await openBoard(page, gamma.slug);
@@ -301,6 +320,7 @@ test('AC3: I can see who will review it', async ({ page }) => {
   });
   await test.step('Carl is told on Home that work waits for him', async () => {
     await gamma.signInAs('carl');
+    await page.setViewportSize(onPhone);
     await page.goto(`/${gamma.slug}/home`);
     const told = page
       .getByRole('list', { name: 'Notifications' })
@@ -309,15 +329,15 @@ test('AC3: I can see who will review it', async ({ page }) => {
     await expect(await seen(told)).toContainText(`${names.nora} sent “${venue.title}” for review.`);
     await expectNoAccessibilityViolations(page);
   });
-  await test.step('On a phone the reviewer is read the same, and nothing sticks out', async () => {
-    for (const size of [onPhone, narrowest]) {
+  await test.step('On a computer and the narrowest phone the reviewer is read the same, and nothing sticks out', async () => {
+    for (const size of [desktop, narrowest]) {
       await page.setViewportSize(size);
       await openTask(page, gamma.slug, venue.id, venue.title);
       await expect(standing(page)).toContainText(`${names.carl} will review it.`);
       expect(await misfits(page)).toEqual([]);
       await expectNoAccessibilityViolations(page);
     }
-    await caption(page, 'At 390 and 320 wide the reviewer is named the same', 'bottom');
+    await caption(page, 'At 1280 and 320 wide the reviewer is named the same', 'bottom');
   });
 });
 
