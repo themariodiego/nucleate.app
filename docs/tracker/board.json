@@ -4005,12 +4005,12 @@
       "story": "3.3",
       "title": "Claim a task",
       "parent": "NA-3",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-3-stories.md#story-33-claim-a-task",
       "criteria": 5,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-27T09:46",
-      "updates": 31,
+      "updated": "2026-11-27T09:53",
+      "updates": 38,
       "comments": [
         {
           "at": "2026-11-26T21:51",
@@ -4297,6 +4297,98 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In QA. Review, fourth pass: spec only. The diff d7ef807..329ab5c touches e2e/na-30.spec.ts alone (AC5's two claims from two pages, the loser's and the winner's sentences each a step); no product code, no reviewer asked again. The orchestrator confirmed typecheck pass, lint pass, the spec 9 of 9. To QA: record again; judge AC5 for the loser told on screen and the winner holding, whichever way; the other four as before."
+        },
+        {
+          "at": "2026-11-27T09:52",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Open a task, read what done looks like, claim it: In progress under her name: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Open a task, read what done looks like, claim it: In progress under her name",
+              "path": "evidence/NA-30/ac1.webm",
+              "bytes": 2182094
+            }
+          ]
+        },
+        {
+          "at": "2026-11-27T09:52",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — A fourth claim is refused and says why: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "A fourth claim is refused and says why",
+              "path": "evidence/NA-30/ac2.webm",
+              "bytes": 1636155
+            }
+          ]
+        },
+        {
+          "at": "2026-11-27T09:52",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Give back with a reason; it returns to Open: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Give back with a reason; it returns to Open",
+              "path": "evidence/NA-30/ac3.webm",
+              "bytes": 2836681
+            }
+          ]
+        },
+        {
+          "at": "2026-11-27T09:52",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — A lead or coordinator assigns; a member cannot; the assignee is told on Home: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "A lead or coordinator assigns; a member cannot; the assignee is told on Home",
+              "path": "evidence/NA-30/ac4.webm",
+              "bytes": 2267248
+            }
+          ]
+        },
+        {
+          "at": "2026-11-27T09:52",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC5 — Two claims at one moment: one holds it, the other is told it has gone: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 5,
+              "result": "pass",
+              "label": "Two claims at one moment: one holds it, the other is told it has gone",
+              "path": "evidence/NA-30/ac5.webm",
+              "bytes": 2280951
+            }
+          ]
+        },
+        {
+          "at": "2026-11-27T09:53",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence, third recording, story 3.3 (NA-30): every criterion passes. Recorded once with `pnpm seed && pnpm e2e:evidence e2e/na-30.spec.ts` on `4aab91d` (code head `44b7676` plus the spec at `329ab5c`): 9 of 9 passed in 5.1 min, no `no close-up` note. Frames in `evidence/NA-30/frames3/`, looked at full size and at 390 wide.\n\n- **AC1: pass.** The close-up reads \"What done looks like\" and its text; \"NE You hold this task.\" (about 4 s); Board \"In progress 1\", the row and \"NE Nora Example\"; Mine \"In progress 1 of 1\". Video: `test-results/na-30-AC1-I-open-a-task-re-e9a24-o-In-progress-under-my-name-evidence/video.mp4`\n- **AC2: pass.** \"In progress 3\"; \"You hold three tasks already. Give one back to claim this one.\" under Claim task (about 4 s); Board \"In progress 3\", then \"Open 1\" with \"Print posters for the talk\". Video: `test-results/na-30-AC2-I-can-hold-at-mo-f98c7-urth-claim-tells-me-why-not-evidence/video.mp4`\n- **AC3: pass.** \"Say why, in a few words.\" under the empty field; \"No time this week.\"; \"Given back by Nora Example: “No time this week.”\"; Board close-up \"Open 3\", then the card \"List three partners to contact\". Video: `test-results/na-30-AC3-I-give-a-task-ba-90a63-ason-and-it-returns-to-Open-evidence/video.mp4`\n- **AC4: pass.** Greta, a lead, and Carl, a coordinator, both have \"Assign to\"; after Assign \"NE Held by Nora Example.\"; Nora, a member, has Claim task and nothing more; on Home \"Greta Example assigned you “Write a welcome post for new members”.\" (1280 and phone); \"You hold this task.\"; Board \"In progress 1\" with \"NE Nora Example\". Video: `test-results/na-30-AC4-a-lead-or-coordi-fe5c9-task-to-someone-who-is-told-evidence/video.mp4`\n- **AC5: pass.** Carl won this recording. Nora's page reads \"It has gone. Somebody claimed it a moment ago.\" (about 4 s), then \"CE Held by Carl Example.\"; Carl's page reads \"CE You hold this task.\"; Board \"In progress 1\", then the card with \"CE Carl Example\". Both halves are now the app's words on screen. Video: `test-results/na-30-AC5-if-two-people-cl-32fb4-e-other-is-told-it-has-gone-evidence/video.mp4`\n\n**Beyond the criteria, answer A36:** `test-results/na-30-A-lead-takes-a-held--05257--holder-is-told-answer-A36--evidence/video.mp4` (copy at `evidence/NA-30/a36.mp4`). The film reads as before: \"Say why, in a few words.\" for an Assign with no reason, \"Held by Carl Example.\", on Nora's Home \"Greta Example gave “Plan the first chapter meetup” to Carl Example.\", Greta's reason under the title once she gives it back, Carl told on Home, and a member with nothing to press.\n\nGallery: https://nucleate-app-evidence.pages.dev/na-30/\n\nRecord again: `pnpm seed && pnpm e2e:evidence e2e/na-30.spec.ts && pnpm evidence:publish`"
+        },
+        {
+          "at": "2026-11-27T09:53",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-30/"
