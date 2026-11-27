@@ -212,6 +212,8 @@ test('AC4: a lead or coordinator can assign a task to someone, who is told', asy
     // now, which for a lead is the first control for a task somebody holds (answer A36).
     await expect(page.locator(':focus')).toHaveText('Give back');
     await expectNoAccessibilityViolations(page);
+    // The keyboard took the window down to Give back: the line is at the top.
+    await caption(page, 'Assigned: the task says that Nora holds it', 'bottom');
   });
   const posters = await gamma.task({ title: 'Print posters', ...clear, state: 'open' });
   await test.step('Carl, a coordinator, can assign too', async () => {
@@ -386,7 +388,8 @@ test('A lead takes a held task back or gives it to somebody else, with a reason,
     await reason.fill('Nora is away this week.');
     await page.getByRole('button', { name: 'Assign', exact: true }).click();
     await expect(page.getByText(`Assigned to ${names.carl}.`)).toBeVisible();
-    await expect(closeUp(standing(page))).toContainText(`Held by ${names.carl}.`);
+    await expect(await seen(standing(page))).toContainText(`Held by ${names.carl}.`);
+    await caption(page, 'Given on: the task says that Carl holds it', 'bottom');
   });
   await test.step('Nora is told on Home to whom it went', async () => {
     await gamma.signInAs('nora');
@@ -402,9 +405,10 @@ test('A lead takes a held task back or gives it to somebody else, with a reason,
     await reason.fill('Carl has three already.');
     await giveBack(page).click();
     await expect(page.getByText('Task given back.')).toBeVisible();
-    await expect(closeUp(standing(page))).toContainText(
+    await expect(await seen(standing(page))).toContainText(
       `Given back by ${names.greta}: “Carl has three already.”`,
     );
+    await caption(page, 'Open again, with Greta’s reason under the title', 'bottom');
   });
   await test.step('Carl is told on Home that it was taken back', async () => {
     await gamma.signInAs('carl');

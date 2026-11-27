@@ -90,7 +90,8 @@ export const words = {
   },
   rows: {
     title: 'Rows',
-    boardCard: 'A board card: the title as a link, what the task is, and who holds it, on one line',
+    boardCard:
+      'A board card: the title (a link on the board), what the task is, and who holds it, on one line',
     task: 'Plan the meetup',
     team: 'Events',
     facts: 'Large · Due Fri 18 Dec',
