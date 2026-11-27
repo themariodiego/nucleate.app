@@ -4529,12 +4529,12 @@
       "story": "3.5",
       "title": "Review submitted work",
       "parent": "NA-3",
-      "status": "In Review",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-3-stories.md#story-35-review-submitted-work",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-27T14:38",
-      "updates": 4,
+      "updated": "2026-11-27T15:06",
+      "updates": 5,
       "comments": [
         {
           "at": "2026-11-27T13:27",
@@ -4559,6 +4559,12 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-27T15:06",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Review, first pass: approved by both reviewers with no must-fix, and returned for one short pass before QA (as stories 3.2 and 3.4). The to-do list is docs/reviews/na-32-review.md under 'Short pass (taken now)', eleven items: AC4's test asserts the comment is at the top; the sent-back comment set apart as What done looks like is; a done task keeps its last submission; the reviewer's fast-review XP shown with its reason; 'This cannot be undone.' on the Approve line; text.when in place of settings.when; Bar and NotLoaded into ui/; FeedRow folded in or shown on the components page; the raw sql filter in xp.ts; Home's place card drops 'and the feed'; a TEST_STRATEGY line on not running a spec beside the suite. Answers A38 and A39: who reviews and what a fast review is stay as built (Q73, Q74 closed). The orchestrator's five checks on 5301465: typecheck pass, lint pass, pnpm test 966 of 966, pnpm e2e 244 of 244 (13.8 min), pnpm check pass (isolation 134 of 134, shell 157.9 KB of 180). Carried: 3.6 (the send-back history and a done task's submissions in the activity), the gate (told's queries, the in-review comparator, a redundant from check, a glance at forced colours by a person), the product owner (a correction for a wrong approval)."
         }
       ]
     },
