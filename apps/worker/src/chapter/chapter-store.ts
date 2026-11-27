@@ -12,6 +12,7 @@ import {
   type InviteRefused,
   type MemberChange,
   type NewTask,
+  type Submit,
   type Notifications,
   type OwnProfile,
   type Person,
@@ -45,6 +46,7 @@ import {
   photos,
   playbooks,
   settings,
+  submissions,
   taskEvents,
   tasks,
   teamMembers,
@@ -58,6 +60,7 @@ import {
   claimTask,
   giveBackTask,
   startTask,
+  submitTask,
   tasksFor,
   writeDemoTask,
   type DemoTask,
@@ -103,7 +106,7 @@ function empty(tx: Transaction): void {
   // What names a task first, then a task, which names a team, a playbook and members; then a team
   // and what names it, and the history: they point at its members.
   const people = [auditLog, joinRequests, teamMembers, teams, photos, members, invitations];
-  const everything = [notifications, taskEvents, tasks, ...people, settings];
+  const everything = [notifications, submissions, taskEvents, tasks, ...people, settings];
   for (const table of [...everything, playbooks, onboardingSteps]) {
     tx.delete(table).run();
   }
@@ -588,6 +591,19 @@ export class ChapterStore extends DurableObject<Env> {
       this.#db.transaction((tx) => {
         const actor = this.#actor(tx, userId);
         return actor && giveBackTask(tx, actor, id, reason, now);
+      }),
+    );
+  }
+
+  /**
+   * Hands a task in for review, for the member who holds it (`tasks.ts`), in one transaction: the
+   * submission is kept, the task is in review, and its reviewer is told. Nothing for anybody else.
+   */
+  submitTask(userId: string, id: string, asked: Submit, now: Date): TaskAnswer {
+    return this.#boardChanged(
+      this.#db.transaction((tx) => {
+        const actor = this.#actor(tx, userId);
+        return actor && submitTask(tx, actor, id, asked, now);
       }),
     );
   }

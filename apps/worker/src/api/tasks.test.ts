@@ -64,6 +64,7 @@ async function signedIn(person: string, chapter = person.split('.')[0]) {
       send(`/${id}/give-back`, 'POST', body),
     assign: (id: string, member: string, reason?: string) =>
       send(`/${id}/assign`, 'POST', { member, ...(reason !== undefined && { reason }) }),
+    submit: (id: string, body: unknown = handedIn) => send(`/${id}/submit`, 'POST', body),
     /** What this person has been told, newest first. */
     told: async () => {
       const answer = await ask(`/api/c/${chapter}/notifications`, { headers });
@@ -77,7 +78,23 @@ const alpha = {
   coordinator: 'member-demo-alpha.coordinator',
   member1: 'member-demo-alpha.member1',
   member2: 'member-demo-alpha.member2',
+  member3: 'member-demo-alpha.member3',
 };
+/** What a holder hands a task in with (story 3.4), as a page sends it. */
+const handedIn = {
+  note: 'Drafted the post with the newest members, and sent it to the list.',
+  links: ['https://example.com/welcome-post', 'https://example.com/photos/welcome'],
+};
+/** The submissions a task keeps, in order, read from Alpha's own table. */
+const submissionsOf = async (taskId: string) =>
+  runInDurableObject(env.CHAPTER.getByName('demo-alpha'), (_, { storage }) =>
+    storage.sql
+      .exec<Record<string, string | number | null>>(
+        'SELECT id, member_id, note, links FROM submissions WHERE task_id = ? ORDER BY rowid',
+        taskId,
+      )
+      .toArray(),
+  );
 /** The events a task's history keeps, in order. */
 const eventsOf = async (taskId: string) =>
   (
@@ -912,6 +929,188 @@ async function tabOf(person: string, chapter = person.split('.')[0]) {
   socket.accept();
   return { ...who, socket };
 }
+
+it('lets the holder hand a task in with a note and at least one link (story 3.4): it is in review and stays theirs, what was handed in is kept as given, and the reviewer is told', async () => {
+  vi.spyOn(clock, 'now').mockReturnValue(new Date('2026-12-01T09:00:00Z'));
+  const [alma, anton, asta] = [
+    await signedIn('alpha.member1'),
+    await signedIn('alpha.member2'),
+    await signedIn('alpha.lead'),
+  ];
+  expect((await alma.claim('demo-task-1')).status).toBe(200);
+  // Held and not yet handed in: the task names who will review it, and no submission.
+  expect((await alma.tasks()).tasks[0]).toMatchObject({
+    reviewer: { id: alpha.lead, name: 'Asta Example', photo: null },
+    submission: null,
+  });
+  const sent = await alma.submit('demo-task-1', {
+    note: '  Drafted the post.\nSent it to the list. ',
+    links: [' https://example.com/welcome-post ', 'https://example.com/photos/welcome'],
+  });
+  expect(sent.status).toBe(200);
+  expect(await written(sent)).toMatchObject({
+    state: 'in review',
+    holder: { id: alpha.member1, name: 'Alma Example' },
+    reviewer: { id: alpha.lead, name: 'Asta Example' },
+    submission: {
+      note: 'Drafted the post.\nSent it to the list.',
+      links: ['https://example.com/welcome-post', 'https://example.com/photos/welcome'],
+      at: '2026-12-01T09:00:00.000Z',
+    },
+  });
+  expect((await rows())[0]).toMatchObject({ state: 'in review', holder_id: alpha.member1 });
+  const [submission] = await submissionsOf('demo-task-1');
+  expect(submission).toMatchObject({
+    member_id: alpha.member1,
+    note: 'Drafted the post.\nSent it to the list.',
+    links: JSON.stringify([
+      'https://example.com/welcome-post',
+      'https://example.com/photos/welcome',
+    ]),
+  });
+  expect(await eventsOf('demo-task-1')).toEqual([
+    { member_id: alpha.member1, kind: 'claimed', detail: '' },
+    { member_id: alpha.member1, kind: 'submitted', detail: submission?.id },
+  ]);
+  // Every member reads what was handed in; the reviewer is told that work waits, nobody else is.
+  expect((await anton.tasks()).tasks[0]?.submission?.links).toHaveLength(2);
+  expect(await asta.told()).toEqual([
+    {
+      id: expect.any(String) as string,
+      kind: 'submitted',
+      task: { id: 'demo-task-1', title: startingTasks[0] },
+      by: 'Alma Example',
+      to: null,
+      at: '2026-12-01T09:00:00.000Z',
+    },
+  ]);
+  expect(await alma.told()).toEqual([]);
+  expect(await anton.told()).toEqual([]);
+});
+
+it('lets nobody but the holder hand a task in, 403 before anything is written; refuses what is not a submission with 400; and knows no task off the board, 404', async () => {
+  const [alma, anton, aksel, asta] = [
+    await signedIn('alpha.member1'),
+    await signedIn('alpha.member2'),
+    await signedIn('alpha.coordinator'),
+    await signedIn('alpha.lead'),
+  ];
+  expect((await alma.claim('demo-task-1')).status).toBe(200);
+  const before = await rows();
+  for (const other of [anton, aksel, asta]) {
+    expect((await other.submit('demo-task-1')).status).toBe(403);
+  }
+  // A task nobody holds is nobody's to hand in.
+  expect((await alma.submit('demo-task-2')).status).toBe(403);
+  const [link = ''] = handedIn.links;
+  for (const body of [
+    {},
+    { note: handedIn.note },
+    { note: '', links: [link] },
+    { note: '   ', links: [link] },
+    { note: 'a'.repeat(601), links: [link] },
+    { note: 'Done.', links: [] },
+    { note: 'Done.', links: ['http://example.com/post'] },
+    { note: 'Done.', links: ['example.com/post'] },
+    { note: 'Done.', links: Array<string>(6).fill(link) },
+    { note: 'Done.', links: link },
+  ]) {
+    expect((await alma.submit('demo-task-1', body)).status, JSON.stringify(body)).toBe(400);
+  }
+  expect(await rows()).toEqual(before);
+  expect(await submissionsOf('demo-task-1')).toEqual([]);
+  expect(await asta.told()).toEqual([]);
+  // A draft is no task to hand in, so nobody learns of one by its id.
+  const draft = await written(await asta.write({ state: 'draft' }));
+  expect((await alma.submit(draft.id)).status).toBe(404);
+  expect((await alma.submit('no-such-task')).status).toBe(404);
+});
+
+it('takes a submission once: a second one, a claim, an assignment, a give-back and a change all find the task moved, so it stands until it is sent back', async () => {
+  const [alma, anton, asta] = [
+    await signedIn('alpha.member1'),
+    await signedIn('alpha.member2'),
+    await signedIn('alpha.lead'),
+  ];
+  expect((await alma.claim('demo-task-1')).status).toBe(200);
+  expect((await alma.submit('demo-task-1')).status).toBe(200);
+  const before = [await rows(), await submissionsOf('demo-task-1')];
+  const again = await alma.submit('demo-task-1', {
+    note: 'Changed my mind.',
+    links: handedIn.links,
+  });
+  expect([again.status, await again.json()]).toEqual([409, { refused: 'moved' }]);
+  const back = await alma.giveBack('demo-task-1');
+  expect([back.status, await back.json()]).toEqual([409, { refused: 'moved' }]);
+  const taken = await anton.claim('demo-task-1');
+  expect([taken.status, await taken.json()]).toEqual([409, { refused: 'gone' }]);
+  const given = await asta.assign('demo-task-1', alpha.member2, 'Alma is away.');
+  expect([given.status, await given.json()]).toEqual([409, { refused: 'gone' }]);
+  const changed = await asta.change('demo-task-1', { ...clear, title: 'Written over' });
+  expect([changed.status, await changed.json()]).toEqual([409, { refused: 'moved' }]);
+  expect([await rows(), await submissionsOf('demo-task-1')]).toEqual(before);
+});
+
+it('counts a task in review as held: with one in review and two in progress, a fourth is refused, by claim and by assignment', async () => {
+  const [alma, asta] = [await signedIn('alpha.member1'), await signedIn('alpha.lead')];
+  for (const id of ['demo-task-1', 'demo-task-2', 'demo-task-3']) {
+    expect((await alma.claim(id)).status).toBe(200);
+  }
+  expect((await alma.submit('demo-task-1')).status).toBe(200);
+  const fourth = await alma.claim('demo-alpha-task-1');
+  expect([fourth.status, await fourth.json()]).toEqual([409, { refused: 'holdLimit' }]);
+  const given = await asta.assign('demo-alpha-task-1', alpha.member1);
+  expect([given.status, await given.json()]).toEqual([409, { refused: 'holdLimit' }]);
+  // One given back makes room; the one in review stays hers.
+  expect((await alma.giveBack('demo-task-2')).status).toBe(200);
+  expect((await alma.claim('demo-alpha-task-1')).status).toBe(200);
+  expect((await rows())[0]).toMatchObject({ state: 'in review', holder_id: alpha.member1 });
+});
+
+it('names who will review a held task by the one rule (answer A7): the team coordinator, else the publisher, else a lead, never the holder, and only somebody who can review', async () => {
+  const [alma, aksel, asta, agnes] = [
+    await signedIn('alpha.member1'),
+    await signedIn('alpha.coordinator'),
+    await signedIn('alpha.lead'),
+    await signedIn('alpha.member3'),
+  ];
+  const reviewerOf = async (who: Awaited<ReturnType<typeof signedIn>>, id: string) =>
+    (await who.tasks()).tasks.find((task) => task.id === id)?.reviewer?.id ?? null;
+  // Open: nobody holds it, so nobody is named yet.
+  expect(await reviewerOf(alma, 'demo-alpha-task-1')).toBeNull();
+  // The demo task is Events', whose team coordinator is Aksel: he reviews what Alma does.
+  expect((await alma.claim('demo-alpha-task-1')).status).toBe(200);
+  expect(await reviewerOf(alma, 'demo-alpha-task-1')).toBe(alpha.coordinator);
+  // The team coordinator does the work himself: whoever published it, the lead.
+  expect((await alma.giveBack('demo-alpha-task-1')).status).toBe(200);
+  expect((await aksel.claim('demo-alpha-task-1')).status).toBe(200);
+  expect(await reviewerOf(aksel, 'demo-alpha-task-1')).toBe(alpha.lead);
+  // No team and published by nobody, as the first three tasks are: a lead.
+  expect((await aksel.claim('demo-task-1')).status).toBe(200);
+  expect(await reviewerOf(aksel, 'demo-task-1')).toBe(alpha.lead);
+  // The chapter's one lead holds such a task: nobody can be named.
+  expect((await asta.claim('demo-task-2')).status).toBe(200);
+  expect(await reviewerOf(asta, 'demo-task-2')).toBeNull();
+  // Partnerships' team coordinator is Agnes, a member; paused, she can review nothing, and the
+  // publisher is named in her place.
+  const partners = await written(await asta.write({ teamId: 'demo-alpha-team-2' }));
+  expect((await alma.claim(partners.id)).status).toBe(200);
+  expect(await reviewerOf(alma, partners.id)).toBe(alpha.member3);
+  expect(await reviewerOf(agnes, partners.id)).toBe(alpha.member3);
+  const paused = await ask(`/api/c/alpha/people/${alpha.member3}`, {
+    method: 'PATCH',
+    headers: asta.headers,
+    body: JSON.stringify({ status: 'paused' }),
+  });
+  expect(paused.status).toBe(200);
+  expect(await reviewerOf(alma, partners.id)).toBe(alpha.lead);
+  // Handed in, the reviewer is who is told, and the task names them still.
+  expect((await alma.submit(partners.id)).status).toBe(200);
+  expect(await reviewerOf(alma, partners.id)).toBe(alpha.lead);
+  expect((await asta.told()).map(({ kind, task }) => [kind, task.id])).toEqual([
+    ['submitted', partners.id],
+  ]);
+});
 
 it('tells the open tabs of a chapter, and of no other, that the board changed: a task published, and not a draft, a suggestion or a decision', async () => {
   const [alma, anton, birk] = [

@@ -1,3 +1,5 @@
+import type { NotificationKind } from '@nucleate/shared';
+
 /**
  * Every string a person reads, in one place, so the words can be reviewed and translated together.
  * A heading is a title and ends without a full stop; the sentences under it end with one.
@@ -232,10 +234,36 @@ export const text = {
     // A task's own page.
     noTask: 'There is no task here',
     about: 'About this task',
-    // Where a task on the board stands (story 3.3): who holds it, or who last gave it back and why.
+    // Where a task on the board stands (story 3.3): who holds it, or who last gave it back and why;
+    // in review (story 3.4), who sent it, and while it is held, who will review it (answer A7).
     heldByYou: 'You hold this task.',
     heldBy: (name: string) => `Held by ${name}.`,
     givenBackBy: (name: string, reason: string) => `Given back by ${name}: “${reason}”`,
+    sentByYou: 'You sent this for review.',
+    sentBy: (name: string) => `${name} sent this for review.`,
+    willReview: (name: string) => `${name} will review it.`,
+    // On a board card, cut to one line: the name first.
+    willReviewOnCard: (name: string) => `${name} will review`,
+    // Nobody can be named: the chapter's one lead holds a task they published themselves.
+    anotherLeadReviews: 'Another lead will review it.',
+    // The groups of controls under a task somebody holds, each under its own heading.
+    handIn: 'Hand in your work',
+    giveItBack: 'Give it back',
+    takeItBack: 'Take it back',
+    // The form a task is handed in with (story 3.4).
+    note: 'What you did',
+    noteHint: 'A few lines on what you did, for whoever reviews it.',
+    links: 'Links to your work',
+    linksHint: 'One https link per line, up to five, as proof.',
+    sendForReview: 'Send for review',
+    noNote: 'Say what you did.',
+    noLinks: 'Add at least one https link as proof.',
+    badLink: 'Every link must start with https://.',
+    tooManyLinks: 'At most five links.',
+    // Once sent, the submission is read and not written (story 3.4): story 3.5 sends it back.
+    locked: 'Sent for review. You can change it only if it is sent back.',
+    whatWasDone: 'What was done',
+    proof: 'Proof',
     claim: 'Claim task',
     giveBack: 'Give back',
     reason: 'Why you give it back',
@@ -250,6 +278,7 @@ export const text = {
     claimed: 'Task claimed.',
     givenBack: 'Task given back.',
     assigned: (name: string) => `Assigned to ${name}.`,
+    sent: 'Sent for review.',
     notMoved: 'That did not work. Try again.',
     // Why a move was refused, said on the page and left there: a toast would be gone before it is read.
     refused: {
@@ -288,6 +317,14 @@ export const text = {
     noPlaybook: 'No playbook',
     publish: 'Publish task',
     saveDraft: 'Save draft',
+    // Back to the Board with nothing written; with something typed, leaving asks first.
+    cancel: 'Cancel',
+    leave: {
+      title: 'Leave without saving?',
+      means: 'What you typed will be lost.',
+      stay: 'Stay',
+      leave: 'Leave',
+    },
     // One wording for suggesting: the Board's button, the page's title and the form's button.
     suggestIt: 'Suggest a task',
     decline: 'Don’t publish',
@@ -321,13 +358,15 @@ export const text = {
       published: (by: string) => `${by} published your suggestion`,
       'taken-back': (by: string) => `${by} took back`,
       reassigned: (by: string) => `${by} gave`,
-    },
-    after: (kind: 'assigned' | 'published' | 'taken-back' | 'reassigned', to: string | null) =>
+      submitted: (by: string) => `${by} sent`,
+    } satisfies Record<NotificationKind, (by: string) => string>,
+    after: (kind: NotificationKind, to: string | null) =>
       ({
         assigned: '.',
         published: '. It is on the board.',
         'taken-back': '. It is open again.',
         reassigned: to ? ` to ${to}.` : '.',
+        submitted: ' for review.',
       })[kind],
     // "Tue 1 Dec, 09:00", in the reader's own time zone.
     when: (day: string, time: string) => `${day}, ${time}`,

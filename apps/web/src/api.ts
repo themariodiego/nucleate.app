@@ -29,6 +29,7 @@ import {
   type Profile,
   type SettingsChange,
   type TaskChange,
+  type Submit,
   type TaskMove,
 } from '@nucleate/shared';
 import { useEffect, useRef, useState } from 'react';
@@ -139,12 +140,18 @@ async function writeTask(chapter: string, asked: NewTask | TaskChange, id?: stri
 }
 
 /**
- * Moves a task on the board (story 3.3): claims it, gives it back with a reason, or assigns it to a
- * member. The task as it stands, or why it was not moved (a 409): it has gone to somebody else,
- * whoever is to hold it holds three already, or the member named is nobody here. A move the member
- * may not make is `not-allowed`.
+ * Moves a task on the board (stories 3.3 and 3.4): claims it, gives it back with a reason, assigns
+ * it to a member, or hands it in for review with a note and links. The task as it stands, or why it
+ * was not moved (a 409): it has gone to somebody else, whoever is to hold it holds three already,
+ * the member named is nobody here, or it moved meanwhile. A move the member may not make is
+ * `not-allowed`.
  */
-async function moveTask(chapter: string, id: string, move: TaskMove, asked?: GiveBack | Assign) {
+async function moveTask(
+  chapter: string,
+  id: string,
+  move: TaskMove,
+  asked?: GiveBack | Assign | Submit,
+) {
   try {
     const at = `/api/c/${chapter}/tasks/${id}/${move}`;
     return taskSchema.parse(await (await ask(at, 'POST', asked)).json());

@@ -15,9 +15,9 @@ const words = text.tasks;
 
 /**
  * Tasks as a list of rows: each title leads to the task, with its facts or where it stands under
- * it, and under those who holds it, while somebody does (story 3.3). A row pressed hands the
- * keyboard on to the task's title (`task-screen.tsx`), so that it is never left on nothing when
- * the row has gone.
+ * it, and under those who holds it, while somebody does (story 3.3), and, while it is in review,
+ * who will review it (story 3.4). A row pressed hands the keyboard on to the task's title
+ * (`task-screen.tsx`), so that it is never left on nothing when the row has gone.
  */
 export function TaskList<Listed extends Task>({
   name,
@@ -54,6 +54,14 @@ export function TaskList<Listed extends Task>({
               cut
               name={task.holder.name}
               photo={photoAt(chapter.slug, task.holder.photo)}
+            />
+          )}
+          {task.state === 'in review' && task.reviewer && (
+            <HolderLine
+              cut
+              name={task.reviewer.name}
+              photo={photoAt(chapter.slug, task.reviewer.photo)}
+              says={words.willReviewOnCard(task.reviewer.name)}
             />
           )}
         </li>

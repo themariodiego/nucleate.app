@@ -1,7 +1,8 @@
 import { Archive, CalendarDays, Handshake, Palette, Pin, Sprout } from 'lucide-react';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { hasRoobert } from '../brand-font';
-import { inSentence, ToldRow } from '../notifications/notifications-card';
+import { ToldRow } from '../notifications/notifications-card';
+import { inSentence } from '../ui/title-link';
 import { HolderLine } from '../tasks/task-parts';
 import { Avatar } from '../ui/avatar';
 import { Button } from '../ui/button';

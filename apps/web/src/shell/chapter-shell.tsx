@@ -48,8 +48,15 @@ export function ChapterShell({ chapter }: { chapter: string }) {
   const me = useAnswer(() => api.me(chapter));
   const pathname = useLocation({ select: (location) => location.pathname });
   const { route, place } = useWhere();
-  // Every screen stands in a form's column, but the board, which has four columns to hold.
-  const width = route === '/$chapter/$place' && place === 'board' ? 'max-w-board' : 'max-w-form';
+  // Every screen stands in a form's column, but the board, which has four columns to hold, and a
+  // task's own page, which is read in a reading column (story 3.4); the form a task is written in
+  // keeps a form's width inside it, since the two share that address.
+  const width =
+    route === '/$chapter/$place' && place === 'board'
+      ? 'max-w-board'
+      : route === '/$chapter/task/$id'
+        ? 'max-w-reading'
+        : 'max-w-form';
   // What the member saved since the chapter answered, and where the name step was saved.
   const [kept, setKept] = useState<Partial<OwnProfile>>({});
   const [keptOfChapter, setKeptOfChapter] = useState<Partial<Me['chapter']>>({});

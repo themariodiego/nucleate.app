@@ -3,19 +3,33 @@ import {
   canBecome,
   canBeWritten,
   dateIn,
+  heldStates,
+  isHeld,
   isOffBoard,
   mostHeld,
+  reviewerOf,
   type NewTask,
+  type ShownMember,
+  type Submit,
   type Task,
   type TaskChange,
   type TaskRefused,
   type Tasks,
 } from '@nucleate/shared';
-import { and, desc, eq, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
 import { isActive, seen, seenColumns } from './members';
 import { tell } from './notifications';
-import { members, photos, playbooks, taskEvents, tasks, teams } from './schema';
+import {
+  members,
+  photos,
+  playbooks,
+  submissions,
+  taskEvents,
+  tasks,
+  teamMembers,
+  teams,
+} from './schema';
 import { settingsForTasks } from './settings';
 
 type Member = typeof members.$inferSelect;
@@ -40,39 +54,98 @@ function givenBack(tx: Transaction, taskId: string) {
 }
 
 /**
- * Who holds a task, as the other members see a member (`seen`, the one projection): by name and
- * photo, where a paused member's photo is served to nobody and so named to nobody. The name stays
- * while they are paused or removed, for what they hold.
+ * A member a task names, its holder or its reviewer, as the other members see a member (`seen`,
+ * the one projection): by name and photo, where a paused member's photo is served to nobody and
+ * so named to nobody. The name stays while they are paused or removed, for what they hold.
  */
-function holderOf(tx: Transaction, holderId: string) {
+function shownMember(tx: Transaction, memberId: string): ShownMember | null {
   const row = tx
     .select(seenColumns)
     .from(members)
     .leftJoin(photos, eq(photos.memberId, members.id))
-    .where(eq(members.id, holderId))
+    .where(eq(members.id, memberId))
     .get();
   if (!row) return null;
   const { id, name, photo } = seen(false)(row);
   return { id, name, photo };
 }
 
+/** A member who can review: one who can open the chapter and has said their name. */
+const canReview = and(isActive, ne(members.name, ''));
+
+/**
+ * Who will review a held task (answer A7, `reviewerOf`): its team's coordinator, while they are on
+ * the team and can review; else whoever published it, while they can; else a lead who can, the
+ * longest-standing first. The rule is the shared one; this reads its candidates from the store.
+ */
+function reviewerFor(tx: Transaction, row: Row, holderId: string): ShownMember | null {
+  const coordinator =
+    row.teamId &&
+    tx
+      .select({ id: members.id })
+      .from(teams)
+      .innerJoin(members, eq(members.id, teams.coordinatorId))
+      .innerJoin(
+        teamMembers,
+        and(eq(teamMembers.teamId, teams.id), eq(teamMembers.memberId, members.id)),
+      )
+      .where(and(eq(teams.id, row.teamId), canReview))
+      .get();
+  const publisher =
+    row.publishedBy &&
+    tx
+      .select({ id: members.id })
+      .from(members)
+      .where(and(eq(members.id, row.publishedBy), canReview))
+      .get();
+  const leads = tx
+    .select({ id: members.id })
+    .from(members)
+    .where(and(eq(members.role, 'lead'), canReview))
+    .orderBy(members.createdAt, sql`${members}.rowid`)
+    .all();
+  const reviewer = reviewerOf(
+    {
+      coordinator: coordinator ? coordinator.id : null,
+      publisher: publisher ? publisher.id : null,
+      leads: leads.map(({ id }) => id),
+    },
+    holderId,
+  );
+  return reviewer ? shownMember(tx, reviewer) : null;
+}
+
+/** What a task in review was handed in with: its newest submission, as it was given. */
+function submissionOf(tx: Transaction, taskId: string) {
+  const newest = tx
+    .select({ note: submissions.note, links: submissions.links, at: submissions.createdAt })
+    .from(submissions)
+    .where(eq(submissions.taskId, taskId))
+    .orderBy(desc(submissions.createdAt), desc(sql`${submissions}.rowid`))
+    .get();
+  return newest ? { ...newest, at: newest.at.toISOString() } : null;
+}
+
 /**
  * A task as a member is told it: what it says and where it stands, who suggested it by the name
  * they have in the chapter, which a member keeps when they are paused or removed, and whether
- * that was the member who reads it; who holds it while it is in progress, by name and photo; and,
- * while it is open, who last gave it back and why.
+ * that was the member who reads it; while it is held, who holds it, by name and photo, and who
+ * will review it; while it is in review, what was handed in; and, while it is open, who last gave
+ * it back and why.
  */
 function told(tx: Transaction, row: Row, reader: Member): Task {
   const { id, title, why, done, teamId, size, due, playbookId, state, example } = row;
   const suggestedBy = row.suggestedBy ? nameOf(tx, row.suggestedBy) : null;
-  const holder = row.holderId ? holderOf(tx, row.holderId) : null;
+  const held = isHeld(state) && row.holderId ? row.holderId : null;
   const said = { id, title, why, done, teamId, size, due, playbookId, state, example };
   return {
     ...said,
     suggestedBy,
     yours: row.suggestedBy === reader.id,
-    holder: state === 'in progress' ? holder : null,
+    holder: held ? shownMember(tx, held) : null,
     givenBack: state === 'open' ? givenBack(tx, id) : null,
+    reviewer: held ? reviewerFor(tx, row, held) : null,
+    submission: state === 'in review' ? submissionOf(tx, id) : null,
   };
 }
 
@@ -203,12 +276,12 @@ const happened = (
   tx.insert(taskEvents).values(event).run();
 };
 
-/** How many tasks a member holds: what a claim or an assignment counts against `mostHeld`. */
+/** How many tasks a member holds, in progress or in review: what a claim or an assignment counts against `mostHeld`. */
 const heldBy = (tx: Transaction, memberId: string) =>
   tx
     .select({ id: tasks.id })
     .from(tasks)
-    .where(and(eq(tasks.holderId, memberId), eq(tasks.state, 'in progress')))
+    .where(and(eq(tasks.holderId, memberId), inArray(tasks.state, heldStates)))
     .all().length;
 
 /** What a task's row becomes in a member's hands, and out of them. */
@@ -321,6 +394,37 @@ export function giveBackTask(
   tx.update(tasks).set(change).where(eq(tasks.id, id)).run();
   happened(tx, id, actor.id, 'given-back', reason, now);
   if (!holds && before.holderId) tell(tx, before.holderId, 'taken-back', id, actor.id, now);
+  return told(tx, { ...before, ...change }, actor);
+}
+
+/**
+ * Hands a task in for review (story 3.4), for the member who holds it and nobody else, which is
+ * asked before anything is written: 403 for anybody else, also a lead. What is handed in is the
+ * one rule of `submitSchema`, read at the route. The task is in review and stays its holder's;
+ * the submission is kept as given, and the move is one event; whoever will review it (answer A7)
+ * is told that work waits for them. A task that is not in progress any more is `moved`, so a
+ * second submission changes nothing: it can be changed only once the task is sent back (3.5).
+ */
+export function submitTask(
+  tx: Transaction,
+  actor: Member,
+  id: string,
+  asked: Submit,
+  now: Date,
+): TaskAnswer {
+  const before = onBoard(tx, id);
+  if (!before) return { refused: 'noTask' };
+  if (before.holderId !== actor.id) return undefined;
+  if (!canBecome(before.state, 'in review')) return { refused: 'moved' };
+  const submission = { id: crypto.randomUUID(), taskId: id, memberId: actor.id, createdAt: now };
+  tx.insert(submissions)
+    .values({ ...submission, ...asked })
+    .run();
+  const change = { state: 'in review' as const, updatedAt: now };
+  tx.update(tasks).set(change).where(eq(tasks.id, id)).run();
+  happened(tx, id, actor.id, 'submitted', submission.id, now);
+  const reviewer = reviewerFor(tx, before, actor.id);
+  if (reviewer) tell(tx, reviewer.id, 'submitted', id, actor.id, now);
   return told(tx, { ...before, ...change }, actor);
 }
 

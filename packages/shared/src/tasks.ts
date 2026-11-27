@@ -1,10 +1,18 @@
 import { idInChapterSchema, oneLine } from './teams';
 import { z } from './zod';
 
-/** How long a task's title may be, each of its two texts (why it matters, what done looks like), and the reason it is given back with. */
-export const taskLimits = { title: 80, text: 600, reason: 140 } as const;
+/**
+ * How long a task's title may be, each of its texts (why it matters, what done looks like, and the
+ * note a submission is handed in with), the reason it is given back with, and of a submission's
+ * links how many at most and how long each.
+ */
+export const taskLimits = { title: 80, text: 600, reason: 140, links: 5, link: 2048 } as const;
 
-/** How many tasks one member may hold at a time (story 3.3): the fourth claim is refused. */
+/**
+ * How many tasks one member may hold at a time (story 3.3): the fourth claim is refused. A task in
+ * review is still held (story 3.4): it is its holder's until it is approved, and if it is sent back
+ * it is in their hands again with no room to be made for it.
+ */
 export const mostHeld = 3;
 
 /** The sizes of a task. Each earns the XP its chapter's settings give that size. */
@@ -43,6 +51,17 @@ export const isOffBoard = (state: TaskState): state is OffBoardState =>
 export const isOnBoard = (state: TaskState): state is BoardState => !isOffBoard(state);
 
 /**
+ * The states in which a task has a holder: somebody is working on it, or has handed it in and
+ * waits for its review (story 3.4). Both count toward `mostHeld`.
+ */
+export const heldStates = ['in progress', 'in review'] as const satisfies BoardState[];
+export type HeldState = (typeof heldStates)[number];
+
+/** Whether a task that stands so is in somebody's hands. */
+export const isHeld = (state: TaskState): state is HeldState =>
+  heldStates.some((one) => one === state);
+
+/**
  * The moves a task can make, as a table: from each state, the states it may go to. A state that
  * names itself can be written where it stands: a draft is saved again, and deciding against a
  * suggestion a second time answers as the first did. Nothing else stays where it is.
@@ -54,9 +73,11 @@ const moves: Record<TaskState, readonly TaskState[]> = {
   declined: ['declined', 'open'],
   // Claimed by a member, or assigned to one by a lead or coordinator (story 3.3).
   open: ['in progress'],
-  // Given back by its holder, with a reason (story 3.3). Handing it in is story 3.4.
-  'in progress': ['open'],
-  // What a task in review does next is story 3.5: nothing moves it yet.
+  // Given back by its holder, with a reason (story 3.3), or handed in for review by its holder,
+  // with a note and at least one link (story 3.4).
+  'in progress': ['open', 'in review'],
+  // What a task in review does next is story 3.5: approved, or sent back to its holder. Nothing
+  // moves it yet, so a submission cannot be changed until then.
   'in review': [],
   done: [],
 };
@@ -137,24 +158,73 @@ export const assignSchema = z.object({
 });
 export type Assign = z.infer<typeof assignSchema>;
 
-/** The three ways a task on the board moves (story 3.3), each a route of its own under the task. */
-export const taskMoves = ['claim', 'give-back', 'assign'] as const;
+/**
+ * A link a submission names as proof (story 3.4): a web address that begins `https://`, kept as it
+ * was given and shown as it was given. Nothing of the address's page is ever fetched.
+ */
+export const httpsLinkSchema = z
+  .url({ protocol: /^https$/, hostname: z.regexes.domain })
+  .max(taskLimits.link);
+
+/**
+ * What handing a task in sends (story 3.4): a note on what was done, a few lines at most, and the
+ * links that prove it, at least one and at most `taskLimits.links`. The one rule for it, asked by
+ * the page before it sends, by the route before any store is, and by the tests.
+ */
+export const submitSchema = z.object({
+  note: text.min(1),
+  links: z.array(httpsLinkSchema).min(1).max(taskLimits.links),
+});
+export type Submit = z.infer<typeof submitSchema>;
+
+/** The ways a task on the board moves (stories 3.3 and 3.4), each a route of its own under the task. */
+export const taskMoves = ['claim', 'give-back', 'assign', 'submit'] as const;
 export type TaskMove = (typeof taskMoves)[number];
 
-/** Who holds a task, as its chapter's members see them: by name, with their photo's name. */
-export const holderSchema = z.object({
+/** A member as a task names them, its holder or its reviewer, as the chapter's members see them: by name, with their photo's name. */
+export const shownMemberSchema = z.object({
   id: z.string(),
   name: z.string(),
   photo: z.string().nullable(),
 });
-export type Holder = z.infer<typeof holderSchema>;
+export type ShownMember = z.infer<typeof shownMemberSchema>;
+
+/** A submission as a task is told it (story 3.4): the note, the links as they were given, and when it was handed in. */
+export const submissionSchema = z.object({
+  note: z.string(),
+  links: z.array(z.string()),
+  at: z.iso.datetime(),
+});
+export type Submission = z.infer<typeof submissionSchema>;
+
+/**
+ * Who reviews a task (answer A7), the one rule for it: its team's coordinator; if the team has
+ * none, or the coordinator did the work, whoever published the task; failing that, any lead. Each
+ * is named by their id in the chapter, or null where there is nobody for it; `leads` are those
+ * who could, in the order the chapter prefers them. Whoever holds the task never reviews their
+ * own work, so the first candidate who is not the holder is the reviewer, or null when there is
+ * none, which only a chapter whose one lead holds the task comes to. Story 3.5 asks the same.
+ */
+export function reviewerOf(
+  {
+    coordinator,
+    publisher,
+    leads,
+  }: { coordinator: string | null; publisher: string | null; leads: readonly string[] },
+  holder: string,
+): string | null {
+  const candidates = [coordinator, publisher, ...leads];
+  return candidates.find((one): one is string => one !== null && one !== holder) ?? null;
+}
 
 /**
  * A task, as a member of its chapter who may see it is told it. `example` marks the tasks every
  * chapter starts with; `suggestedBy` is the name of the member who suggested it, if one did, and
  * `yours` says that it was the member who reads it: a name would not, since two may share one.
- * `holder` is who works on it while it is in progress (story 3.3), and `givenBack` who last gave
- * it back and why, while it is open again.
+ * `holder` is who works on it while it is in progress, and whose it stays while it is in review
+ * (story 3.3), and `givenBack` who last gave it back and why, while it is open again. While it is
+ * held, `reviewer` is who will review it (`reviewerOf`, answer A7), and while it is in review
+ * `submission` is what was handed in (story 3.4).
  */
 export const taskSchema = z.object({
   id: z.string(),
@@ -169,8 +239,10 @@ export const taskSchema = z.object({
   example: z.boolean(),
   suggestedBy: z.string().nullable(),
   yours: z.boolean(),
-  holder: holderSchema.nullable(),
+  holder: shownMemberSchema.nullable(),
   givenBack: z.object({ by: z.string(), reason: z.string() }).nullable(),
+  reviewer: shownMemberSchema.nullable(),
+  submission: submissionSchema.nullable(),
 });
 export type Task = z.infer<typeof taskSchema>;
 
@@ -232,10 +304,17 @@ export type TaskRefused = z.infer<typeof taskRefusedSchema>;
 
 /**
  * What a member is told of, in the plain list of story 3.3: a task was assigned to them, a
- * suggestion of theirs was published, and (answer A36) a task they held was taken back by a lead
- * or coordinator, or given to somebody else.
+ * suggestion of theirs was published, (answer A36) a task they held was taken back by a lead or
+ * coordinator, or given to somebody else, and (story 3.4) work waits for their review.
  */
-export const notificationKinds = ['assigned', 'published', 'taken-back', 'reassigned'] as const;
+export const notificationKinds = [
+  'assigned',
+  'published',
+  'taken-back',
+  'reassigned',
+  'submitted',
+] as const;
+export type NotificationKind = (typeof notificationKinds)[number];
 
 /**
  * One thing a member is told (story 3.3, answer A4): what happened, which task, by whom, and when;

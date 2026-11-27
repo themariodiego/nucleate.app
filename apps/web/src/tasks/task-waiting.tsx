@@ -32,7 +32,7 @@ const aZone = timeZoneLabel(startingSettings.timeZone);
  */
 export function TaskFormWaiting({ mayPublish }: { mayPublish: boolean }) {
   return (
-    <Card aria-busy className="grid grid-cols-1 gap-24">
+    <Card aria-busy className="grid w-full max-w-form grid-cols-1 gap-24 justify-self-center">
       <div aria-hidden className="grid grid-cols-1 gap-24">
         <div className="grid grid-cols-1 gap-8">
           {line(words.titles[mayPublish ? 'new' : 'suggest'], 'text-title sm:text-title-lg')}

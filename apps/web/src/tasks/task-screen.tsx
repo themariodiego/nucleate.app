@@ -1,12 +1,13 @@
 import { can, isOffBoard, liveEvents, type Task, type Tasks } from '@nucleate/shared';
 import { useLocation } from '@tanstack/react-router';
-import { useContext, useId, useRef, useState, type RefObject } from 'react';
+import { useContext, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { api, photoAt, useAnswer, useLive } from '../api';
 import { Bar, CouldNotLoadNotice, Notice } from '../home-screen';
 import { TitleTakesKeyboard, useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { NotForYourRole } from '../shell/places';
 import { text } from '../text';
 import { Card } from '../ui/card';
+import { inSentence } from '../ui/title-link';
 import { TaskActions } from './task-actions';
 import { TaskForm } from './task-form';
 import { HolderLine, standingOf, TaskFacts } from './task-parts';
@@ -14,7 +15,11 @@ import { TaskFormWaiting } from './task-waiting';
 
 const words = text.tasks;
 
-/** One part of what a task says, under a heading of its own; what done looks like is set apart on a tint. */
+/**
+ * One part of what a task says, under a heading of its own; what done looks like is set apart on
+ * a tint. Words are shown as they were written; anything else, such as the list of a submission's
+ * links, is drawn as given.
+ */
 function Part({
   title,
   apart = false,
@@ -22,7 +27,7 @@ function Part({
 }: {
   title: string;
   apart?: boolean;
-  children: string;
+  children: ReactNode;
 }) {
   const id = useId();
   return (
@@ -36,15 +41,20 @@ function Part({
         {title}
       </h2>
       {/* As it was written, line by line; a word longer than the card breaks inside it. */}
-      <p className="text-body leading-reading wrap-anywhere whitespace-pre-line">{children}</p>
+      {typeof children === 'string' ? (
+        <p className="text-body leading-reading wrap-anywhere whitespace-pre-line">{children}</p>
+      ) : (
+        children
+      )}
     </section>
   );
 }
 
 /**
  * Where a task stands, under its facts: a member's own suggestion, which is not on the board; who
- * holds it, and whether that is the reader (`holderLine`, where the keyboard goes when the
- * controls under the task leave); or, open again, who last gave it back and why.
+ * holds it, or sent it for review, and whether that is the reader (`holderLine`, where the
+ * keyboard goes when the controls under the task leave), and under them who will review it
+ * (answer A7); or, open again, who last gave it back and why.
  */
 function Standing({
   task,
@@ -58,14 +68,33 @@ function Standing({
     return <p className="text-body-sm">{standingOf({ ...task, state: task.state }, false)}</p>;
   }
   if (task.holder) {
-    const says = task.holder.id === member.id ? words.heldByYou : words.heldBy(task.holder.name);
+    const mine = task.holder.id === member.id;
+    const inReview = task.state === 'in review';
+    const says = inReview
+      ? mine
+        ? words.sentByYou
+        : words.sentBy(task.holder.name)
+      : mine
+        ? words.heldByYou
+        : words.heldBy(task.holder.name);
     return (
-      <HolderLine
-        ref={holderLine}
-        name={task.holder.name}
-        photo={photoAt(chapter.slug, task.holder.photo)}
-        says={says}
-      />
+      <>
+        <HolderLine
+          ref={holderLine}
+          name={task.holder.name}
+          photo={photoAt(chapter.slug, task.holder.photo)}
+          says={says}
+        />
+        {task.reviewer ? (
+          <HolderLine
+            name={task.reviewer.name}
+            photo={photoAt(chapter.slug, task.reviewer.photo)}
+            says={words.willReview(task.reviewer.name)}
+          />
+        ) : (
+          <p className="text-body-sm">{words.anotherLeadReviews}</p>
+        )}
+      </>
     );
   }
   if (task.givenBack) {
@@ -77,11 +106,13 @@ function Standing({
 
 /**
  * A task to read: its title, what it is and where it stands, why it matters, what done looks like,
- * the playbook that says how, and what the member can do with it (`TaskActions`, story 3.3).
+ * the playbook that says how, while it is in review what was handed in (story 3.4: the note, and
+ * the links as they were given, each opening apart from the app and telling the site nothing of
+ * where it was pressed), and what the member can do with it (`TaskActions`, stories 3.3 and 3.4).
  * The page hears from the chapter's store when a task on the board was moved, and asks anew,
  * quietly, so that a task somebody else claims shows its holder while the page stands; the form
- * does not listen, so that nothing typed into it is taken away. Handing it in and what follows
- * are stories 3.4 to 3.6.
+ * does not listen, so that nothing typed into it is taken away. What follows a review is stories
+ * 3.5 and 3.6.
  */
 function TaskRead({ task, board, onChanged }: { task: Task; board: Tasks; onChanged: () => void }) {
   const { chapter } = useMe();
@@ -111,6 +142,25 @@ function TaskRead({ task, board, onChanged }: { task: Task; board: Tasks; onChan
         </Part>
       )}
       {playbook && <Part title={words.playbook}>{playbook.title}</Part>}
+      {task.submission && (
+        <>
+          <Part title={words.whatWasDone}>{task.submission.note}</Part>
+          <Part title={words.proof}>
+            <ul
+              aria-label={words.proof}
+              className="grid grid-cols-1 gap-8 text-body leading-reading"
+            >
+              {task.submission.links.map((link, at) => (
+                <li key={`${at}-${link}`} className="wrap-anywhere">
+                  <a href={link} target="_blank" rel="noopener noreferrer" className={inSentence}>
+                    {link}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </Part>
+        </>
+      )}
       <TaskActions task={task} onChanged={onChanged} elseTo={holderLine} />
     </Card>
   );

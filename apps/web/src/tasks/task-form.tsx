@@ -9,12 +9,15 @@ import {
   type Tasks,
   type TaskSize,
 } from '@nucleate/shared';
+import { useNavigate } from '@tanstack/react-router';
 import { useRef, useState, type KeyboardEvent, type SubmitEvent } from 'react';
-import { useTitleTakesKeyboard } from '../shell/chapter';
+import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
+import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { Choice } from '../ui/choice';
 import { Field, TextArea } from '../ui/field';
+import { useLeaveGuard } from '../ui/leave-guard';
 import { lacking, typedFrom, useSendTask, type Lacking } from './send-task';
 import { TaskButtons } from './task-buttons';
 import { standingOf } from './task-parts';
@@ -38,7 +41,9 @@ function sendOnEnter(event: KeyboardEvent<HTMLTextAreaElement>) {
  * (`TaskButtons`). What the shared schema refuses is said under its field, every such field at
  * once, and nothing is sent (`useSendTask`). What was typed stays through every refusal but one:
  * a task that somebody else published or decided on meanwhile is shown as it is now (`onMoved`).
- * A team or a playbook that is gone meanwhile takes only that choice with it.
+ * A team or a playbook that is gone meanwhile takes only that choice with it. Cancel goes back to
+ * the Board, and leaving with something typed and not written asks first (`useLeaveGuard`). The
+ * card keeps a form's width wherever it stands: a task's address is a reading column (story 3.4).
  */
 export function TaskForm({
   task,
@@ -59,9 +64,20 @@ export function TaskForm({
   /** The server says the member may not publish, whatever the page knew of their role. */
   onNotAllowed: () => void;
 }) {
+  const { chapter } = useMe();
+  const navigate = useNavigate();
   const [typed, setTyped] = useState(() => typedFrom(task));
   const [wrong, setWrong] = useState<Partial<Record<Lacking, string>>>({});
   const [tries, setTries] = useState(0);
+  // Once written, the Board follows: nothing typed is to be kept any more.
+  const written = useRef(false);
+  const guard = useLeaveGuard(
+    () => !written.current && JSON.stringify(typed) !== JSON.stringify(typedFrom(task)),
+  );
+  const toBoard = {
+    to: '/$chapter/$place',
+    params: { chapter: chapter.slug, place: 'board' },
+  } as const;
   const fields = {
     title: useRef<HTMLTextAreaElement>(null),
     why: useRef<HTMLTextAreaElement>(null),
@@ -83,6 +99,9 @@ export function TaskForm({
     },
     moved: onMoved,
     notAllowed: onNotAllowed,
+    written: () => {
+      written.current = true;
+    },
   });
   const control = <Name extends keyof typeof typed>(name: Name) => ({
     name,
@@ -118,7 +137,7 @@ export function TaskForm({
     board.playbooks.map(({ id, title: words }) => [id, words]),
   );
   return (
-    <Card className="grid grid-cols-1 gap-24">
+    <Card className="grid w-full max-w-form grid-cols-1 gap-24 justify-self-center">
       <div className="grid grid-cols-1 gap-8">
         <h1 {...title} className="text-title sm:text-title-lg">
           {words.titles[kind]}
@@ -191,8 +210,12 @@ export function TaskForm({
               send(state, typed);
             }}
           />
+          <Button variant="quiet" onClick={() => void navigate(toBoard)}>
+            {words.cancel}
+          </Button>
         </div>
       </form>
+      {guard}
     </Card>
   );
 }

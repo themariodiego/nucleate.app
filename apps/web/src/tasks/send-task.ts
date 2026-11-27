@@ -53,6 +53,8 @@ interface Told {
   moved: () => void;
   /** The server says the member may not publish, whatever the page knew of their role. */
   notAllowed: () => void;
+  /** The task was written and the Board follows: nothing typed is to be kept any more. */
+  written: () => void;
 }
 
 /**
@@ -90,6 +92,7 @@ export function useSendTask(task: Task | undefined, told: Told) {
         async (answer) => {
           if (!('refused' in answer)) {
             showToast({ message: said[state] });
+            told.written();
             const board = { chapter: chapter.slug, place: 'board' };
             await navigate({ to: '/$chapter/$place', params: board });
             // The button that was pressed is gone with the form: the keyboard is on the Board.

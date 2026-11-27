@@ -180,7 +180,11 @@ test('AC2: after I submit, the task is In review and I can no longer change the 
   page,
 }) => {
   const gamma = await gammaWith(page, { nora: 'member' });
-  const posters = await gamma.task({ title: 'Print posters for the talk', ...clear, state: 'open' });
+  const posters = await gamma.task({
+    title: 'Print posters for the talk',
+    ...clear,
+    state: 'open',
+  });
   await gamma.signInAs('nora');
   const id = await idOf(gamma, meetup);
   await claimed(gamma, id);
@@ -233,9 +237,9 @@ test('AC2: after I submit, the task is In review and I can no longer change the 
     await gamma.signInAs('greta');
     await openTask(page, gamma.slug, id, meetup);
     await expect(standing(page)).toContainText(`${names.nora} sent this for review.`);
-    await expect(
-      await seen(page.getByRole('region', { name: 'What was done' })),
-    ).toContainText(note);
+    await expect(await seen(page.getByRole('region', { name: 'What was done' }))).toContainText(
+      note,
+    );
     await expect(noteField(page)).toHaveCount(0);
     await expect(sendForReview(page)).toHaveCount(0);
     await expectNoAccessibilityViolations(page);
@@ -302,9 +306,7 @@ test('AC3: I can see who will review it', async ({ page }) => {
       .getByRole('list', { name: 'Notifications' })
       .getByRole('listitem')
       .filter({ hasText: venue.title });
-    await expect(await seen(told)).toContainText(
-      `${names.nora} sent “${venue.title}” for review.`,
-    );
+    await expect(await seen(told)).toContainText(`${names.nora} sent “${venue.title}” for review.`);
     await expectNoAccessibilityViolations(page);
   });
   await test.step('On a phone the reviewer is read the same, and nothing sticks out', async () => {
@@ -376,7 +378,8 @@ test('The task’s page is read in a reading column, and the form stays as wide 
 }) => {
   const gamma = await gammaWith(page);
   const id = await idOf(gamma, meetup);
-  const widthOf = (thing: Locator) => thing.evaluate((drawn) => drawn.getBoundingClientRect().width);
+  const widthOf = (thing: Locator) =>
+    thing.evaluate((drawn) => drawn.getBoundingClientRect().width);
   await page.setViewportSize(desktop);
   await openTask(page, gamma.slug, id, meetup);
   // The reading column, 720 pixels: the card fills it.

@@ -139,10 +139,11 @@ export const tasks = sqliteTable('tasks', {
 
 /**
  * What happened to a task on the board, in order (story 3.3): who claimed it, who assigned it and
- * to whom, who gave it back and why. `detail` is what the kind needs: the holder's id for an
- * assignment, the reason for a task given back, nothing for a claim. Who did it is a member's
- * row, which is never deleted, so a name stays under what its owner did. The task's page reads
- * the last reason a task was given back with; the rest is its history, for the activity to come.
+ * to whom, who gave it back and why, who handed it in for review (story 3.4). `detail` is what the
+ * kind needs: the holder's id for an assignment, the reason for a task given back, the
+ * submission's id for one handed in, nothing for a claim. Who did it is a member's row, which is
+ * never deleted, so a name stays under what its owner did. The task's page reads the last reason
+ * a task was given back with; the rest is its history, for the activity to come.
  */
 export const taskEvents = sqliteTable('task_events', {
   id,
@@ -152,8 +153,27 @@ export const taskEvents = sqliteTable('task_events', {
   memberId: text()
     .notNull()
     .references(() => members.id),
-  kind: text({ enum: ['claimed', 'assigned', 'given-back'] }).notNull(),
+  kind: text({ enum: ['claimed', 'assigned', 'given-back', 'submitted'] }).notNull(),
   detail: text().notNull().default(''),
+  createdAt,
+});
+
+/**
+ * What a holder handed in for review (story 3.4): a note on what they did and the links that
+ * prove it, as they were given. One row for each time a task is sent for review; the newest is
+ * the task's submission while it is in review, and the rest its history, for a task sent back and
+ * handed in again (story 3.5). Who handed it in is a member's row, which is never deleted.
+ */
+export const submissions = sqliteTable('submissions', {
+  id,
+  taskId: text()
+    .notNull()
+    .references(() => tasks.id, { onDelete: 'cascade' }),
+  memberId: text()
+    .notNull()
+    .references(() => members.id),
+  note: text().notNull(),
+  links: text({ mode: 'json' }).$type<string[]>().notNull(),
   createdAt,
 });
 
