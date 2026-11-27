@@ -1,6 +1,6 @@
 import { can, type Me } from '@nucleate/shared';
 import { useId } from 'react';
-import { NotLoaded } from '../home-screen';
+import { NotLoaded } from '../ui/not-loaded';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { NotForYourRole } from '../shell/places';
 import { text } from '../text';

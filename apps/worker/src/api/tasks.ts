@@ -3,6 +3,7 @@ import {
   giveBackSchema,
   idInChapterSchema,
   newTaskSchema,
+  sendBackSchema,
   submitSchema,
   taskChangeSchema,
   type Task,
@@ -40,8 +41,9 @@ const idIn = (c: Context<InChapter>) => {
  * task that would be published without saying what done looks like is 400, and nothing is kept.
  * The moves of a task on the board (stories 3.3 and 3.4) are each a route under the task: `claim`,
  * for every member; `give-back`, with a reason, for its holder; `assign`, with a member, for a
- * lead or coordinator; `submit`, with a note and at least one link, for its holder. Each answers
- * the task as it stands, or 409 with why not.
+ * lead or coordinator; `submit`, with a note and at least one link, for its holder; and (story
+ * 3.5) `approve` and `send-back`, with a comment, for its reviewer or a lead who did not do the
+ * work. Each answers the task as it stands, or 409 with why not.
  */
 export const tasks = new Hono<InChapter>()
   .get('/', async (c) => {
@@ -86,4 +88,17 @@ export const tasks = new Hono<InChapter>()
     if (!asked || !id) return c.body(null, 400);
     const store = chapterStore(c.env, c.var.chapter);
     return answered(c, await store.submitTask(c.var.userId, id, asked, clock.now()), 200);
+  })
+  .post('/:id/approve', async (c) => {
+    const id = idIn(c);
+    if (!id) return c.body(null, 400);
+    const store = chapterStore(c.env, c.var.chapter);
+    return answered(c, await store.approveTask(c.var.userId, id, clock.now()), 200);
+  })
+  .post('/:id/send-back', async (c) => {
+    const [id, asked] = [idIn(c), await bodyOf(c, sendBackSchema)];
+    if (!asked || !id) return c.body(null, 400);
+    const store = chapterStore(c.env, c.var.chapter);
+    const answer = await store.sendBackTask(c.var.userId, id, asked.comment, clock.now());
+    return answered(c, answer, 200);
   });

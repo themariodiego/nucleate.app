@@ -1,6 +1,6 @@
 # Focus, XP and ranks
 
-The product owner asked for the app to be gamified "like Promethee": focus sessions, rankings between members, points linked to work done. This page says what we take from Promethee, what we leave, and the exact rules. Every number here is a chapter setting with the default shown. Since story 2.8 a lead can set three of them on the chapter's settings page, the XP of a small, a medium and a large task, with the leaderboard's setting and the first day of the week; a larger task never earns less than a smaller one there, equal allowed; they are kept and shown there, and nothing reads them until tasks, XP and the weekly board are built (Epics 3 and 8). The other numbers are not settings yet.
+The product owner asked for the app to be gamified "like Promethee": focus sessions, rankings between members, points linked to work done. This page says what we take from Promethee, what we leave, and the exact rules. Every number here is a chapter setting with the default shown. Since story 2.8 a lead can set three of them on the chapter's settings page, the XP of a small, a medium and a large task, with the leaderboard's setting and the first day of the week; a larger task never earns less than a smaller one there, equal allowed; they are kept and shown there, and since story 3.5 an approved task credits whoever did it the XP its size has there at that moment. The weekly board is Epic 8's. The other numbers are not settings yet.
 
 ## What Promethee does (version 1.4.2, looked at on 19 November 2026)
 
@@ -40,7 +40,7 @@ The product owner asked for the app to be gamified "like Promethee": focus sessi
 
 ## XP rules
 
-XP is an append-only ledger. Nothing is ever edited; a correction is a new entry with a reason.
+XP is an append-only ledger. Nothing is ever edited; a correction is a new entry with a reason. The ledger is built (story 3.5, `xp_ledger` in each chapter's store): one entry for each award, never a running total, and a member's XP is the sum of their entries. Of the rows below, the first three and the fast review are built; the rest come with their epics. A member's XP is never shown without what earned it: Home lists their own awards, each with its kind and task ("5 XP for a fast review of “…”."), beside their total. The rules that are numbers of their own are in `packages/shared/src/xp.ts`, which the store reads.
 
 | Event | XP | Notes |
 | --- | --- | --- |
@@ -50,7 +50,7 @@ XP is an append-only ledger. Nothing is ever edited; a correction is a new entry
 | Onboarding finished | 30 | Once |
 | Event crewed and wrapped up | 15 | Per crew member |
 | Playbook published (first version) | 20 | To its author |
-| Review done within 48 hours | 5 | To the reviewer. Rewards fast feedback |
+| Review done within 48 hours | 5 | To the reviewer. Rewards fast feedback. Within 48 hours of the submission it answers; approving and asking for changes both count, since both are the feedback; a task earns a reviewer this once, so a send-back and the approval that follows it earn 5, not 10 (story 3.5) |
 | Focus time | 1 per 10 minutes | At most 6 a day, so one hour counts and more does not add XP |
 | Correction by a lead | any | Needs a reason. Visible to the member |
 

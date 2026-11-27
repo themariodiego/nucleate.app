@@ -16,8 +16,10 @@ import {
   notificationSchema,
   passesFilter,
   reviewerOf,
+  sendBackSchema,
   submitSchema,
   taskChangeSchema,
+  taskMoves,
   taskLimits,
   taskRefusedSchema,
   taskStates,
@@ -50,10 +52,13 @@ it('moves a task as the table says, and by no move that nothing can ask for', ()
     'draft → open',
     // An open task is claimed or assigned (story 3.3), and one in progress is given back or handed
     // in for review (story 3.4). None is written again where it stands: a second claim is refused,
-    // not repeated. What a task in review does next is story 3.5.
+    // not repeated.
     'open → in progress',
     'in progress → open',
     'in progress → in review',
+    // Reviewed (story 3.5): approved, or sent back to its holder. Nothing moves a task that is done.
+    'in review → in progress',
+    'in review → done',
     // A decision against a suggestion can be taken back by publishing it; deciding against it a
     // second time changes nothing and answers as the first time did.
     'declined → open',
@@ -94,6 +99,17 @@ it('takes a reason of one short line for giving a task back, and a member for as
   expect(mostHeld).toBe(3);
 });
 
+it('takes a comment of a few lines for sending work back (story 3.5), kept as written, and never none', () => {
+  expect(sendBackSchema.parse({ comment: ' Add the photos.\nSay how many came. ' })).toEqual({
+    comment: 'Add the photos.\nSay how many came.',
+  });
+  for (const comment of ['', '   ', 7, 'a'.repeat(taskLimits.text + 1)]) {
+    expect(sendBackSchema.safeParse({ comment }).success, JSON.stringify(comment)).toBe(false);
+  }
+  // Each move on the board is a route of its own under the task.
+  expect(taskMoves).toEqual(['claim', 'give-back', 'assign', 'submit', 'approve', 'send-back']);
+});
+
 it('names each way a move on the board is refused, and reads a notification by its schema', () => {
   for (const refused of ['gone', 'holdLimit', 'noMember', 'noReason', 'moved']) {
     expect(taskRefusedSchema.safeParse({ refused }).success, refused).toBe(true);
@@ -112,6 +128,8 @@ it('names each way a move on the board is refused, and reads a notification by i
   expect(notificationSchema.parse(given)).toEqual(given);
   expect(notificationSchema.safeParse({ ...told, kind: 'taken-back' }).success).toBe(true);
   expect(notificationSchema.safeParse({ ...told, kind: 'submitted' }).success).toBe(true);
+  expect(notificationSchema.safeParse({ ...told, kind: 'approved' }).success).toBe(true);
+  expect(notificationSchema.safeParse({ ...told, kind: 'sent-back' }).success).toBe(true);
   expect(notificationSchema.safeParse({ ...told, kind: 'nudged' }).success).toBe(false);
   expect(notificationSchema.safeParse({ ...told, at: 'yesterday' }).success).toBe(false);
 });
@@ -185,7 +203,14 @@ it('has the four columns of the board in their order, and every other state off 
 });
 
 it('shows a task under a filter by its team, its size and whether it is the reader’s own, each alone and together', () => {
-  const nobody = { holder: null, givenBack: null, reviewer: null, submission: null };
+  const nobody = {
+    holder: null,
+    givenBack: null,
+    reviewer: null,
+    submission: null,
+    sentBack: null,
+    approved: null,
+  };
   const task: Task = {
     ...clear,
     ...nobody,

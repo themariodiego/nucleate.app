@@ -13,11 +13,7 @@ const places = ['Home', 'Board', 'Focus', 'Rank', 'Events', 'Playbooks', 'Growth
 // since story 3.1: it has content of its own, the chapter's tasks, and a first step of its own.
 type EmptyPlace = Exclude<(typeof places)[number], 'Board'>;
 const emptyStates: Record<EmptyPlace, [string, string, string]> = {
-  Home: [
-    'Your tasks, your week and the feed will be here.',
-    'Fill in your profile',
-    'A line about you',
-  ],
+  Home: ['Your tasks and your week will be here.', 'Fill in your profile', 'A line about you'],
   Focus: [
     'Your focus sessions will be here, with who is working now.',
     'Set your time zone',

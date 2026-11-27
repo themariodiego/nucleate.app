@@ -2,7 +2,8 @@ import { dayOf, timeOfDay, timeZoneOrDevice, type Notification } from '@nucleate
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { api, useAnswer } from '../api';
-import { Bar, NotLoaded } from '../home-screen';
+import { NotLoaded } from '../ui/not-loaded';
+import { Bar } from '../ui/skeleton';
 import { useMe } from '../shell/chapter';
 import { text } from '../text';
 import { Card } from '../ui/card';
@@ -31,7 +32,7 @@ export function ToldRow({
         {words.told[told.kind](told.by)} “{title}”{words.after(told.kind, told.to)}
       </p>
       <p className="text-body-sm text-ink-soft">
-        <time dateTime={told.at}>{words.when(dayOf(at, zone), timeOfDay(at, zone))}</time>
+        <time dateTime={told.at}>{text.when(dayOf(at, zone), timeOfDay(at, zone))}</time>
       </p>
     </li>
   );

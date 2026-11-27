@@ -3,6 +3,7 @@ import { Outlet, useLocation } from '@tanstack/react-router';
 import { Bar, MoreSheet, Rail, useWhere } from './navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { api, useAnswer } from '../api';
+import { feedWaitingShape } from '../feed/feed-card';
 import { CouldNotLoadNotice, NothingHere } from '../home-screen';
 import { notificationsWaiting } from '../notifications/notifications-card';
 import { FirstSignIn, nobodyHere } from '../profile/profile-screens';
@@ -13,7 +14,7 @@ import { KeepChapter, KeepMe, MeInChapter, TitleTakesKeyboard } from './chapter'
 import { PlaceCard } from './places';
 
 /**
- * While the chapter is asked who the member is, Home's two cards unseen: they take the room Home
+ * While the chapter is asked who the member is, Home's three cards unseen: they take the room Home
  * will take, the screen most often opened, so that nothing moves when the answer comes.
  */
 const waiting = (
@@ -23,6 +24,7 @@ const waiting = (
         <p className="min-h-two-lines text-body" />
       </PlaceCard>
       {notificationsWaiting}
+      {feedWaitingShape}
     </div>
     <p className="sr-only">{text.load.waiting}</p>
   </>

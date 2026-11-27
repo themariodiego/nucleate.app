@@ -1,7 +1,8 @@
 import { User, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api, refusalOf, useAnswer } from '../api';
-import { Bar, CouldNotLoad, Notice } from '../home-screen';
+import { CouldNotLoad, Notice } from '../home-screen';
+import { Bar } from '../ui/skeleton';
 import { text } from '../text';
 import { Button } from '../ui/button';
 import { Centred } from '../ui/centred';

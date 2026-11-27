@@ -78,7 +78,7 @@ export function History({ history, older }: Pick<ChapterSettings, 'history' | 'o
             <p className="wrap-anywhere">{sentence({ by, setting, from, to })}</p>
             <p className="text-body-sm text-ink-soft">
               <time dateTime={at}>
-                {words.when(dayOf(new Date(at), zone), timeOfDay(new Date(at), zone))}
+                {text.when(dayOf(new Date(at), zone), timeOfDay(new Date(at), zone))}
               </time>
             </p>
           </li>

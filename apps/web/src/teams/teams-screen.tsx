@@ -10,7 +10,8 @@ import {
 import { Link } from '@tanstack/react-router';
 import { useRef, useState, type SubmitEvent } from 'react';
 import { api, wasAnswered } from '../api';
-import { Bar, NotLoaded } from '../home-screen';
+import { NotLoaded } from '../ui/not-loaded';
+import { Bar } from '../ui/skeleton';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
 import { Button } from '../ui/button';

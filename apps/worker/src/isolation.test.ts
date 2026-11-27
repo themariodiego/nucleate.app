@@ -103,6 +103,7 @@ const taken: Record<string, () => unknown> = {
     note: 'Done, as asked.',
     links: ['https://example.com/proof'],
   }),
+  'POST /api/c/:chapter/tasks/:id/send-back': () => ({ comment: 'Add the photos.' }),
   // Outside a chapter, where Beta is named in the body beside these: a link for Alpha's own lead.
   'POST /api/sign-in/links': () => ({ email: alpha.people[0]?.email }),
 };

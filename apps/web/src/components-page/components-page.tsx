@@ -351,6 +351,25 @@ export default function ComponentsPage() {
                   </ul>
                 </div>
               </Row>
+              <Row label={words.taskControls.review}>
+                <div className="grid w-full max-w-form grid-cols-1 gap-24">
+                  <ControlGroup title={words.taskControls.reviewTitle} level={3}>
+                    <p className="text-body-sm leading-reading text-ink-soft">
+                      {words.taskControls.approveMeans}
+                    </p>
+                    <Button>{words.taskControls.approve}</Button>
+                  </ControlGroup>
+                  <ControlGroup title={words.taskControls.askForChanges} level={3}>
+                    <div className="grid w-full grid-cols-1">
+                      <TextArea
+                        label={words.taskControls.changes}
+                        hint={words.taskControls.changesHint}
+                      />
+                    </div>
+                    <Button variant="secondary">{words.taskControls.askForChanges}</Button>
+                  </ControlGroup>
+                </div>
+              </Row>
             </Block>
 
             <Block title={words.sheet.title}>

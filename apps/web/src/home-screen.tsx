@@ -1,5 +1,6 @@
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { api, useAnswer } from './api';
+import { FeedCard } from './feed/feed-card';
 import { NotificationsCard } from './notifications/notifications-card';
 import { TitleTakesKeyboard, useMe } from './shell/chapter';
 import { PlaceScreen } from './shell/places';
@@ -50,19 +51,6 @@ export function Notice({
 }
 
 /**
- * Words that are on their way, as a grey bar along each line they will take. The words are the
- * screen's own, in their own type, so the bars take exactly their room. Nobody reads them here: they
- * are invisible, and a skeleton is hidden from screen readers.
- */
-export function Bar({ children }: { children: string }) {
-  return (
-    <span className="rounded-field bg-line box-decoration-clone">
-      <span className="invisible">{children}</span>
-    </span>
-  );
-}
-
-/**
  * What a screen says when the server could not be asked. Nothing is guessed: the person can ask
  * again. Try again leaves the keyboard on the main content of the screen that asks once more, and
  * not on nothing.
@@ -79,28 +67,6 @@ export function CouldNotLoadNotice({ retry }: { retry: () => void }) {
     <Notice title={text.load.failed} action={<Button onClick={again}>{text.load.retry}</Button>}>
       <p className="text-body-sm text-ink-soft">{text.load.checkConnection}</p>
     </Notice>
-  );
-}
-
-/**
- * What a card says, under the screen's own title, when what it lists could not be loaded: one
- * line, and Try again, which leaves with the line and hands the keyboard to the screen's main
- * content.
- */
-export function NotLoaded({ says, retry }: { says: string; retry: () => void }) {
-  return (
-    <div className="grid grid-cols-1 justify-items-start gap-16">
-      <p className="text-body-sm text-ink-soft">{says}</p>
-      <Button
-        variant="secondary"
-        onClick={() => {
-          giveKeyboardTo(null);
-          retry();
-        }}
-      >
-        {text.load.retry}
-      </Button>
-    </div>
   );
 }
 
@@ -175,8 +141,9 @@ export function NothingHere({
 }
 
 /**
- * A chapter's home: who is signed in and in which chapter, what will be here, and under it what
- * the member has been told (story 3.3). The real home screen is Epic 4's.
+ * A chapter's home: who is signed in and in which chapter, what will be here, under it what the
+ * member has been told (story 3.3), and under that the chapter's finished work with the member's
+ * own XP (story 3.5). The real home screen is Epic 4's.
  */
 export function HomeScreen() {
   const { member, chapter } = useMe();
@@ -191,6 +158,7 @@ export function HomeScreen() {
         </p>
       </PlaceScreen>
       <NotificationsCard />
+      <FeedCard />
     </>
   );
 }

@@ -76,9 +76,9 @@ const moves: Record<TaskState, readonly TaskState[]> = {
   // Given back by its holder, with a reason (story 3.3), or handed in for review by its holder,
   // with a note and at least one link (story 3.4).
   'in progress': ['open', 'in review'],
-  // What a task in review does next is story 3.5: approved, or sent back to its holder. Nothing
-  // moves it yet, so a submission cannot be changed until then.
-  'in review': [],
+  // Reviewed (story 3.5): approved, which is the end of it, or sent back to its holder with a
+  // comment, in whose hands it is again. Nothing moves a task that is done.
+  'in review': ['done', 'in progress'],
   done: [],
 };
 
@@ -182,8 +182,22 @@ export const submitSchema = z.object({
 });
 export type Submit = z.infer<typeof submitSchema>;
 
-/** The ways a task on the board moves (stories 3.3 and 3.4), each a route of its own under the task. */
-export const taskMoves = ['claim', 'give-back', 'assign', 'submit'] as const;
+/**
+ * What sending a task back sends (story 3.5): the reviewer's comment, a few lines at most, kept
+ * with the task and shown at the top of its page to whoever holds it.
+ */
+export const sendBackSchema = z.object({ comment: text.min(1) });
+export type SendBack = z.infer<typeof sendBackSchema>;
+
+/** The ways a task on the board moves (stories 3.3 to 3.5), each a route of its own under the task. */
+export const taskMoves = [
+  'claim',
+  'give-back',
+  'assign',
+  'submit',
+  'approve',
+  'send-back',
+] as const;
 export type TaskMove = (typeof taskMoves)[number];
 
 /** A member as a task names them, its holder or its reviewer, as the chapter's members see them: by name, with their photo's name. */
@@ -208,7 +222,9 @@ export type Submission = z.infer<typeof submissionSchema>;
  * is named by their id in the chapter, or null where there is nobody for it; `leads` are those
  * who could, in the order the chapter prefers them. Whoever holds the task never reviews their
  * own work, so the first candidate who is not the holder is the reviewer, or null when there is
- * none, which only a chapter whose one lead holds the task comes to. Story 3.5 asks the same.
+ * none, which only a chapter whose one lead holds the task comes to. Who may then approve or send
+ * the work back is `can(actor, 'review-tasks', task)` (story 3.5): the reviewer named here, or
+ * any lead, and never the holder.
  */
 export function reviewerOf(
   {
@@ -228,8 +244,12 @@ export function reviewerOf(
  * `yours` says that it was the member who reads it: a name would not, since two may share one.
  * `holder` is who works on it while it is in progress, and whose it stays while it is in review
  * (story 3.3), and `givenBack` who last gave it back and why, while it is open again. While it is
- * held, `reviewer` is who will review it (`reviewerOf`, answer A7), and while it is in review
- * `submission` is what was handed in (story 3.4).
+ * held, `reviewer` is who will review it (`reviewerOf`, answer A7), and while it is in review, and
+ * once it is done, `submission` is what was handed in (story 3.4; the evidence that was reviewed
+ * stays with a done task). Once it is done, `holder` is who did the work and `approved` who
+ * approved it, when, and the XP the work earned (story 3.5); while it is in
+ * progress after being sent back, `sentBack` is the reviewer's comment, by name, until the holder
+ * hands it in again.
  */
 export const taskSchema = z.object({
   id: z.string(),
@@ -248,6 +268,10 @@ export const taskSchema = z.object({
   givenBack: z.object({ by: z.string(), reason: z.string() }).nullable(),
   reviewer: shownMemberSchema.nullable(),
   submission: submissionSchema.nullable(),
+  sentBack: z.object({ by: z.string(), comment: z.string(), at: z.iso.datetime() }).nullable(),
+  approved: z
+    .object({ by: shownMemberSchema, xp: z.number().int(), at: z.iso.datetime() })
+    .nullable(),
 });
 export type Task = z.infer<typeof taskSchema>;
 
@@ -310,7 +334,8 @@ export type TaskRefused = z.infer<typeof taskRefusedSchema>;
 /**
  * What a member is told of, in the plain list of story 3.3: a task was assigned to them, a
  * suggestion of theirs was published, (answer A36) a task they held was taken back by a lead or
- * coordinator, or given to somebody else, and (story 3.4) work waits for their review.
+ * coordinator, or given to somebody else, (story 3.4) work waits for their review, and (story
+ * 3.5) their work was approved, or sent back with changes asked.
  */
 export const notificationKinds = [
   'assigned',
@@ -318,6 +343,8 @@ export const notificationKinds = [
   'taken-back',
   'reassigned',
   'submitted',
+  'approved',
+  'sent-back',
 ] as const;
 export type NotificationKind = (typeof notificationKinds)[number];
 

@@ -3,11 +3,14 @@ import {
   canBecome,
   canBeWritten,
   dateIn,
+  fastReviewXp,
   heldStates,
+  isFastReview,
   isHeld,
   isOffBoard,
   mostHeld,
   reviewerOf,
+  whoMay,
   type NewTask,
   type ShownMember,
   type Submit,
@@ -16,7 +19,7 @@ import {
   type TaskRefused,
   type Tasks,
 } from '@nucleate/shared';
-import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, max, ne, sql } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
 import { isActive, seen, seenColumns } from './members';
 import { tell } from './notifications';
@@ -31,6 +34,7 @@ import {
   teams,
 } from './schema';
 import { settingsForTasks } from './settings';
+import { approvedXpOf, credit } from './xp';
 
 type Member = typeof members.$inferSelect;
 type Row = typeof tasks.$inferSelect;
@@ -42,15 +46,46 @@ export type TaskAnswer = Task | TaskRefused | { refused: 'noTask' } | undefined;
 const nameOf = (tx: Transaction, memberId: string) =>
   tx.select({ name: members.name }).from(members).where(eq(members.id, memberId)).get()?.name ?? '';
 
-/** Who last gave a task back, and why: the newest of its events that says so. */
-function givenBack(tx: Transaction, taskId: string) {
-  const last = tx
-    .select({ memberId: taskEvents.memberId, reason: taskEvents.detail })
+type EventKind = (typeof taskEvents.$inferInsert)['kind'];
+
+/** The newest of a task's events, of these kinds or of any. */
+function newestEvent(tx: Transaction, taskId: string, ofKind?: EventKind) {
+  const ofTask = eq(taskEvents.taskId, taskId);
+  return tx
+    .select({
+      memberId: taskEvents.memberId,
+      kind: taskEvents.kind,
+      detail: taskEvents.detail,
+      at: taskEvents.createdAt,
+    })
     .from(taskEvents)
-    .where(and(eq(taskEvents.taskId, taskId), eq(taskEvents.kind, 'given-back')))
+    .where(ofKind ? and(ofTask, eq(taskEvents.kind, ofKind)) : ofTask)
     .orderBy(desc(taskEvents.createdAt), desc(sql`${taskEvents}.rowid`))
     .get();
-  return last ? { by: nameOf(tx, last.memberId), reason: last.reason } : null;
+}
+
+/** Who last gave a task back, and why: the newest of its events that says so. */
+function givenBack(tx: Transaction, taskId: string) {
+  const last = newestEvent(tx, taskId, 'given-back');
+  return last ? { by: nameOf(tx, last.memberId), reason: last.detail } : null;
+}
+
+/**
+ * The comment a task in progress was sent back with (story 3.5), by whom and when, while nothing
+ * has happened to it since: once its holder hands it in again, or gives it back, the comment is
+ * history. The newest event says: it is the sending back, or it is not.
+ */
+function sentBack(tx: Transaction, taskId: string) {
+  const last = newestEvent(tx, taskId);
+  if (last?.kind !== 'sent-back') return null;
+  return { by: nameOf(tx, last.memberId), comment: last.detail, at: last.at.toISOString() };
+}
+
+/** Who approved a done task and when, and the XP its holder was credited for it. */
+function approved(tx: Transaction, taskId: string) {
+  const last = newestEvent(tx, taskId, 'approved');
+  const by = last && shownMember(tx, last.memberId);
+  return last && by ? { by, xp: approvedXpOf(tx, taskId), at: last.at.toISOString() } : null;
 }
 
 /**
@@ -74,89 +109,137 @@ function shownMember(tx: Transaction, memberId: string): ShownMember | null {
 const canReview = and(isActive, ne(members.name, ''));
 
 /**
- * Who will review a held task (answer A7, `reviewerOf`): its team's coordinator, while they are on
- * the team and can review; else whoever published it, while they can; else a lead who can, the
- * longest-standing first. The rule is the shared one; this reads its candidates from the store.
+ * Everybody who could review a task today, read once for however many tasks are told (the board
+ * reads every held task in one go): each team's coordinator, while they are on the team and can
+ * review; the members who may publish now and can review, so that whoever published a task
+ * reviews it only while they still may publish (a publisher demoted to member reviews nothing by
+ * it); and the leads who can, the longest-standing first.
  */
-function reviewerFor(tx: Transaction, row: Row, holderId: string): ShownMember | null {
-  const coordinator =
-    row.teamId &&
-    tx
-      .select({ id: members.id })
-      .from(teams)
-      .innerJoin(members, eq(members.id, teams.coordinatorId))
-      .innerJoin(
-        teamMembers,
-        and(eq(teamMembers.teamId, teams.id), eq(teamMembers.memberId, members.id)),
-      )
-      .where(and(eq(teams.id, row.teamId), canReview))
-      .get();
-  const publisher =
-    row.publishedBy &&
-    tx
-      .select({ id: members.id })
-      .from(members)
-      .where(and(eq(members.id, row.publishedBy), canReview))
-      .get();
+interface Reviewers {
+  coordinatorOf: Map<string, string>;
+  publishers: Set<string>;
+  leads: string[];
+}
+function reviewers(tx: Transaction): Reviewers {
+  const coordinators = tx
+    .select({ teamId: teams.id, id: members.id })
+    .from(teams)
+    .innerJoin(members, eq(members.id, teams.coordinatorId))
+    .innerJoin(
+      teamMembers,
+      and(eq(teamMembers.teamId, teams.id), eq(teamMembers.memberId, members.id)),
+    )
+    .where(canReview)
+    .all();
+  const publishers = tx
+    .select({ id: members.id })
+    .from(members)
+    .where(and(canReview, inArray(members.role, [...whoMay('publish-tasks')])))
+    .all();
   const leads = tx
     .select({ id: members.id })
     .from(members)
     .where(and(eq(members.role, 'lead'), canReview))
     .orderBy(members.createdAt, sql`${members}.rowid`)
     .all();
-  const reviewer = reviewerOf(
+  return {
+    coordinatorOf: new Map(coordinators.map(({ teamId, id }) => [teamId, id])),
+    publishers: new Set(publishers.map(({ id }) => id)),
+    leads: leads.map(({ id }) => id),
+  };
+}
+
+/**
+ * Who will review a held task (answer A7, `reviewerOf`), by their id, or nobody: the rule is the
+ * shared one, and its candidates are the task's team's coordinator, its publisher and the leads,
+ * each as `reviewers` found them.
+ */
+const reviewerIdFor = (row: Row, holderId: string, who: Reviewers): string | null =>
+  reviewerOf(
     {
-      coordinator: coordinator ? coordinator.id : null,
-      publisher: publisher ? publisher.id : null,
-      leads: leads.map(({ id }) => id),
+      coordinator: row.teamId ? (who.coordinatorOf.get(row.teamId) ?? null) : null,
+      publisher: row.publishedBy && who.publishers.has(row.publishedBy) ? row.publishedBy : null,
+      leads: who.leads,
     },
     holderId,
   );
+
+/** Who will review a held task, as the members see a member, or null where nobody can be named. */
+function reviewerFor(tx: Transaction, row: Row, holderId: string, who: Reviewers) {
+  const reviewer = reviewerIdFor(row, holderId, who);
   return reviewer ? shownMember(tx, reviewer) : null;
 }
 
 /** What a task in review was handed in with: its newest submission, as it was given. */
-function submissionOf(tx: Transaction, taskId: string) {
-  const newest = tx
-    .select({ note: submissions.note, links: submissions.links, at: submissions.createdAt })
+function newestSubmission(tx: Transaction, taskId: string) {
+  return tx
+    .select({
+      id: submissions.id,
+      note: submissions.note,
+      links: submissions.links,
+      at: submissions.createdAt,
+    })
     .from(submissions)
     .where(eq(submissions.taskId, taskId))
     .orderBy(desc(submissions.createdAt), desc(sql`${submissions}.rowid`))
     .get();
-  return newest ? { ...newest, at: newest.at.toISOString() } : null;
+}
+function submissionOf(tx: Transaction, taskId: string) {
+  const newest = newestSubmission(tx, taskId);
+  if (!newest) return null;
+  const { note, links, at } = newest;
+  return { note, links, at: at.toISOString() };
 }
 
 /**
  * A task as a member is told it: what it says and where it stands, who suggested it by the name
  * they have in the chapter, which a member keeps when they are paused or removed, and whether
  * that was the member who reads it; while it is held, who holds it, by name and photo, and who
- * will review it; while it is in review, what was handed in; and, while it is open, who last gave
- * it back and why.
+ * will review it; while it is in review, and once it is done, what was handed in; while it is in
+ * progress after being sent back, the reviewer's comment; once it is done, who did it and who approved it, for how
+ * much XP (story 3.5); and, while it is open, who last gave it back and why. Who could review is
+ * read once for every task told together (`reviewers`).
  */
-function told(tx: Transaction, row: Row, reader: Member): Task {
+function told(tx: Transaction, row: Row, reader: Member, who = reviewers(tx)): Task {
   const { id, title, why, done, teamId, size, due, playbookId, state, example } = row;
   const suggestedBy = row.suggestedBy ? nameOf(tx, row.suggestedBy) : null;
   const held = isHeld(state) && row.holderId ? row.holderId : null;
+  // A done task keeps who did the work, as the row keeps its holder.
+  const didIt = held ?? (state === 'done' ? row.holderId : null);
   const said = { id, title, why, done, teamId, size, due, playbookId, state, example };
   return {
     ...said,
     suggestedBy,
     yours: row.suggestedBy === reader.id,
-    holder: held ? shownMember(tx, held) : null,
+    holder: didIt ? shownMember(tx, didIt) : null,
     givenBack: state === 'open' ? givenBack(tx, id) : null,
-    reviewer: held ? reviewerFor(tx, row, held) : null,
-    submission: state === 'in review' ? submissionOf(tx, id) : null,
+    reviewer: held ? reviewerFor(tx, row, held, who) : null,
+    // What was handed in stays with a done task: the evidence that was reviewed.
+    submission: state === 'in review' || state === 'done' ? submissionOf(tx, id) : null,
+    sentBack: state === 'in progress' ? sentBack(tx, id) : null,
+    approved: state === 'done' ? approved(tx, id) : null,
   };
 }
 
 /** When a task came onto the board: a chapter's first three were there from the start, and name no moment. */
 const onBoardSince = (row: Row) => (row.publishedAt ?? row.createdAt).getTime();
 
+/** When each task that has been handed in was last handed in, by its id: one query for the board. */
+function handedInAt(tx: Transaction): Map<string, number> {
+  const rows = tx
+    .select({ taskId: submissions.taskId, at: max(submissions.createdAt) })
+    .from(submissions)
+    .groupBy(submissions.taskId)
+    .all();
+  return new Map(rows.map(({ taskId, at }) => [taskId, at ? new Date(at).getTime() : 0]));
+}
+
 /**
  * The chapter's tasks, for one of its members (`tasksSchema`): the ones on the board for
- * everybody, the earliest published first; then what is not on the board, newest first: all of it
- * for a member who may publish, and for anybody else their own suggestions alone. A draft is told
- * to nobody else.
+ * everybody, the earliest published first, but for those in review, which stand in the order
+ * they were handed in, the oldest first (story 3.5: the work that has waited longest for its
+ * review is first); then what is not on the board, newest first: all of it for a member who may
+ * publish, and for anybody else their own suggestions alone. A draft is told to nobody else.
  */
 export function tasksFor(tx: Transaction, actor: Member): Tasks {
   // Tasks written at one moment, as a chapter's first three are, in the order they were written.
@@ -173,9 +256,22 @@ export function tasksFor(tx: Transaction, actor: Member): Tasks {
   const onBoard = rows
     .filter(({ state }) => !isOffBoard(state))
     .sort((one, other) => onBoardSince(one) - onBoardSince(other));
+  // The tasks in review take their places among themselves anew, by when each was handed in, the
+  // oldest first; every other task keeps its place.
+  const handedIn = handedInAt(tx);
+  const places = onBoard.flatMap((row, at) => (row.state === 'in review' ? [at] : []));
+  const inReview = places
+    .map((at) => onBoard[at])
+    .filter((row): row is Row => row !== undefined)
+    .sort((one, other) => (handedIn.get(one.id) ?? 0) - (handedIn.get(other.id) ?? 0));
+  for (const [index, at] of places.entries()) {
+    const row = inReview[index];
+    if (row) onBoard[at] = row;
+  }
   const shown = [...onBoard, ...offBoard];
+  const who = reviewers(tx);
   return {
-    tasks: shown.map((row) => told(tx, row, actor)),
+    tasks: shown.map((row) => told(tx, row, actor, who)),
     teams: tx.select({ id: teams.id, name: teams.name }).from(teams).orderBy(teams.nameKey).all(),
     playbooks: tx
       .select({ id: playbooks.id, title: playbooks.title })
@@ -268,7 +364,7 @@ const happened = (
   tx: Transaction,
   taskId: string,
   memberId: string,
-  kind: (typeof taskEvents.$inferInsert)['kind'],
+  kind: EventKind,
   detail: string,
   now: Date,
 ) => {
@@ -312,7 +408,11 @@ function takeUp(
   kind: 'claimed' | 'assigned',
   now: Date,
 ): TaskAnswer {
-  if (!canBecome(before.state, 'in progress')) return { refused: 'gone' };
+  // The move is `open → in progress`, and that one alone: a task in review goes to in progress too,
+  // by being sent back, which is no claim.
+  if (before.state !== 'open' || !canBecome(before.state, 'in progress')) {
+    return { refused: 'gone' };
+  }
   if (heldBy(tx, holder.id) >= mostHeld) return { refused: 'holdLimit' };
   const change = heldFrom(holder.id, now);
   tx.update(tasks).set(change).where(eq(tasks.id, before.id)).run();
@@ -423,10 +523,74 @@ export function submitTask(
   const change = { state: 'in review' as const, updatedAt: now };
   tx.update(tasks).set(change).where(eq(tasks.id, id)).run();
   happened(tx, id, actor.id, 'submitted', submission.id, now);
-  const reviewer = reviewerFor(tx, before, actor.id);
-  if (reviewer) tell(tx, reviewer.id, 'submitted', id, actor.id, now);
-  return told(tx, { ...before, ...change }, actor);
+  const who = reviewers(tx);
+  const reviewer = reviewerIdFor(before, actor.id, who);
+  if (reviewer) tell(tx, reviewer, 'submitted', id, actor.id, now);
+  return told(tx, { ...before, ...change }, actor, who);
 }
+
+/**
+ * Reviews a task that was handed in (story 3.5): approves it, which is `in review → done` of the
+ * one table, or sends it back with a comment, `in review → in progress`, into its holder's hands
+ * again. Who may is the one permissions function, `can(actor, 'review-tasks', task)`: the task's
+ * reviewer by the rule of answer A7 (`reviewerIdFor`), or a lead, and never whoever did the work,
+ * whatever their role; anybody else is refused by role, 403, before anything is written, and a
+ * task that is not in review any more is `moved`. The move is one event, with the submission's id
+ * for an approval and the comment for a send-back, and the holder is told. XP is written in the
+ * same transaction, to the ledger and never as a total (`docs/GAMIFICATION.md`): on approval the
+ * holder is credited the task's size's XP from the chapter's settings, once; and either way the
+ * reviewer is credited `fastReviewXp` where the review comes within `fastReviewHours` of the
+ * submission it answers, once for each task, so a send-back and the approval that follows it earn
+ * it once.
+ */
+function reviewTask(
+  tx: Transaction,
+  actor: Member,
+  id: string,
+  decision:
+    { to: 'done'; kind: 'approved' } | { to: 'in progress'; kind: 'sent-back'; comment: string },
+  now: Date,
+): TaskAnswer {
+  const before = onBoard(tx, id);
+  if (!before) return { refused: 'noTask' };
+  const who = reviewers(tx);
+  // An open task has no holder and so nobody's work to review: the table refuses the move below.
+  const holder = before.holderId ?? '';
+  const reviewer = holder ? reviewerIdFor(before, holder, who) : null;
+  if (!can(actor, 'review-tasks', { holder, reviewer })) return undefined;
+  // The move is from `in review`, and from there alone: an open task goes to in progress too, by
+  // being claimed, which is no review.
+  if (before.state !== 'in review' || !canBecome(before.state, decision.to)) {
+    return { refused: 'moved' };
+  }
+  const submission = newestSubmission(tx, id);
+  const change = { state: decision.to, updatedAt: now };
+  tx.update(tasks).set(change).where(eq(tasks.id, id)).run();
+  const detail = decision.kind === 'approved' ? (submission?.id ?? '') : decision.comment;
+  happened(tx, id, actor.id, decision.kind, detail, now);
+  if (decision.to === 'done') {
+    const amount = settingsForTasks(tx).xp[before.size];
+    credit(tx, { memberId: holder, amount, kind: 'task-approved', taskId: id }, now);
+  }
+  if (submission && isFastReview(submission.at, now)) {
+    credit(tx, { memberId: actor.id, amount: fastReviewXp, kind: 'fast-review', taskId: id }, now);
+  }
+  tell(tx, holder, decision.kind, id, actor.id, now);
+  return told(tx, { ...before, ...change }, actor, who);
+}
+
+/** Approves a task in review, for its reviewer or a lead who did not do the work: it is done, and its holder is credited its XP. */
+export const approveTask = (tx: Transaction, actor: Member, id: string, now: Date): TaskAnswer =>
+  reviewTask(tx, actor, id, { to: 'done', kind: 'approved' }, now);
+
+/** Sends a task in review back to its holder with a comment, for its reviewer or a lead who did not do the work. */
+export const sendBackTask = (
+  tx: Transaction,
+  actor: Member,
+  id: string,
+  comment: string,
+  now: Date,
+): TaskAnswer => reviewTask(tx, actor, id, { to: 'in progress', kind: 'sent-back', comment }, now);
 
 /** A demo chapter's own task, as the demo data writes it: what it says, whose it is and who published it. */
 export type DemoTask = Pick<Row, 'id' | 'title' | 'why' | 'done' | 'teamId' | 'publishedBy'>;
