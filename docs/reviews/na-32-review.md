@@ -35,3 +35,17 @@ Criteria: all four proven by their tests (`e2e/na-32.spec.ts:109, 171, 251, 337`
 ### Size
 
 About 620 lines of product code against the aim of 400. Separable: the ledger with approve and send-back, then the feed (about 190 lines), with the `reviewers` once-per-board change (about 60) before either. Not split now; noted for the epic report.
+
+## Second pass (27 November 2026)
+
+Range `cc3f65b..fd27790` on `story/na-32`, the short pass. The same code reviewer read the diff from git; the same design reviewer looked again at 320, 390 and 1280 with axe clean; the orchestrator ran the five checks alone on `c7bfb4b`: typecheck pass, lint pass, 966 tests, the browser suite 243 of 244 in 13.5 minutes with the one failure in the demo inbox test's setup (a 409 starting a fresh chapter, the known short-name collision; it passed alone), `pnpm check` pass with isolation 134 of 134 and the shell at 158.1 KB of 180.
+
+**Verdict: approved, In Review → In QA.** No must-fix from either reviewer.
+
+What held: each of the eleven items has its test; criterion 4's comment is now asserted at the top and apart (its box above "Why it matters", its tint as "What done looks like"); a done task keeps its last submission, told to the same readers as before; the reader's own awards (`mine`) come from the ledger filtered by the actor behind the door, joining tasks alone; `Bar` and `NotLoaded` moved verbatim into `ui/` with fourteen importers repointed and no copy left; one `text.when`; the one earlier test changed (story 2.7's place-card sentence) adjusted, not weakened.
+
+### Carried
+
+- Story 3.6: a sent-back comment should stay visible after a reassign, with the send-back history and a done task's submissions in the activity.
+- Gate: two components named `Bar` in `apps/web/src` (the phone's bottom bar in `shell/navigation.tsx`; rename it); `told`'s per-task queries; the in-review comparator; the redundant `from` check beside `canBecome`; a person's glance at forced colours.
+- Product owner: a correction for a wrong approval, which needs a ledger kind of its own; two reviewers can each earn 5 XP on one task (within A39).
