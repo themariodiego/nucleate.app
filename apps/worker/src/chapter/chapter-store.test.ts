@@ -37,8 +37,9 @@ it('migrates when it wakes, and a second wake changes nothing', async () => {
   const first = await wake(chapter);
   expect(first.schema.map((entry) => entry.name)).toContain('members');
   // One migration per story that changed the schema: story 3.3 has two, the ninth and the tenth,
-  // story 3.4 the eleventh, story 3.5 the twelfth and story 3.6 the thirteenth.
-  expect(first.applied).toHaveLength(13);
+  // story 3.4 the eleventh, story 3.5 the twelfth, story 3.6 the thirteenth and story 3.7 the
+  // fourteenth.
+  expect(first.applied).toHaveLength(14);
 
   await evictDurableObject(chapter);
   const second = await wake(chapter);
@@ -546,7 +547,7 @@ it('broadcasts to every socket of a chapter, and answers a ping without waking',
   expect(await received).toEqual(['still here', 'still here']);
 });
 
-it('answers a stranger nothing through every method that takes an asker, and has ten that take none', async () => {
+it('answers a stranger nothing through every method that takes an asker, and has eleven that take none', async () => {
   const chapter = newChapter();
   await chapter.loadDemo([{ ...member('Asta Example'), role: 'lead' }], now);
   const everything = () =>
@@ -559,10 +560,11 @@ it('answers a stranger nothing through every method that takes an asker, and has
   // Each is bounded another way, which docs/ARCHITECTURE.md, section 4, says: by what the store
   // holds (the five of the second door), by what it answers (a name, one word), or, for the open
   // tabs, by the asker in the request's header (`fetch`), by reaching this chapter's tabs alone
-  // (`broadcast`), or by being the runtime's own to call (`webSocketClose`).
+  // (`broadcast`), or by being the runtime's own to call (`webSocketClose`, and `alarm`, which
+  // runs inside this store alone and which no stub can call).
   const takeNoAsker = [
     ...['start', 'abandon', 'join', 'loadDemo', 'listMembers'],
-    ...['nameKept', 'standingOf', 'fetch', 'broadcast', 'webSocketClose'],
+    ...['nameKept', 'standingOf', 'fetch', 'broadcast', 'webSocketClose', 'alarm'],
   ];
   const methods = Object.getOwnPropertyNames(ChapterStore.prototype).filter(
     (name) => name !== 'constructor',

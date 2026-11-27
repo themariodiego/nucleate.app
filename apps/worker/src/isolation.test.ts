@@ -106,6 +106,8 @@ const taken: Record<string, () => unknown> = {
   'POST /api/c/:chapter/tasks/:id/send-back': () => ({ comment: 'Add the photos.' }),
   'POST /api/c/:chapter/tasks/:id/comments': () => ({ body: 'Looks good to me.' }),
   'PUT /api/c/:chapter/tasks/:id/comments/:comment': () => ({ body: 'Looks good to me.' }),
+  // Days pass in a chapter, for the local app's tests (story 3.7): behind the membership check.
+  'POST /api/demo/c/:chapter/days-pass': () => ({ days: 1 }),
   // Outside a chapter, where Beta is named in the body beside these: a link for Alpha's own lead.
   'POST /api/sign-in/links': () => ({ email: alpha.people[0]?.email }),
 };
@@ -366,6 +368,9 @@ it('asks the routes of every story so far, and a tool', () => {
       'POST /api/c/:chapter/tasks/:id/assign',
       'POST /api/c/:chapter/tasks/:id/submit',
       'GET /api/c/:chapter/notifications',
+      'POST /api/c/:chapter/tasks/:id/still-on-it',
+      'POST /api/c/:chapter/tasks/:id/snooze',
+      'POST /api/demo/c/:chapter/days-pass',
       'POST /api/c/:chapter/connector/consent',
       'POST /api/invitation',
       'POST /api/operator/chapters',

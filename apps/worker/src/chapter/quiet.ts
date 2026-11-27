@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, max, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, gte, max, sql } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
 import { comments, notifications, taskEvents, tasks } from './schema';
 
@@ -23,15 +23,16 @@ export function lastActivityOf(tx: Transaction, row: Row): Date {
 
 /**
  * When the holder of a task was asked whether they are still on it, while the question stands:
- * the newest quiet nudge to them since anything last happened to the task, and since any snooze
- * (a question snoozed is asked again once the snooze is over). Nothing while no question stands.
+ * the newest quiet nudge to them after anything last happened to the task (a question comes a
+ * week after the activity, so one at the very moment of a claim is an earlier hold's), and from
+ * the end of any snooze on (a question snoozed is asked again as the snooze ends). Nothing while
+ * no question stands.
  */
 export function questionOf(
   tx: Transaction,
   row: Row,
   since = lastActivityOf(tx, row),
 ): Date | null {
-  const from = new Date(Math.max(since.getTime(), row.snoozedUntil?.getTime() ?? 0));
   const asked = tx
     .select({ at: notifications.createdAt })
     .from(notifications)
@@ -40,7 +41,8 @@ export function questionOf(
         eq(notifications.taskId, row.id),
         eq(notifications.memberId, row.holderId ?? ''),
         eq(notifications.kind, 'quiet'),
-        gte(notifications.createdAt, from),
+        gt(notifications.createdAt, since),
+        gte(notifications.createdAt, row.snoozedUntil ?? since),
       ),
     )
     .orderBy(desc(notifications.createdAt), desc(sql`${notifications}.rowid`))

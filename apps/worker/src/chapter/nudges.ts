@@ -99,6 +99,13 @@ export function nudgePass(tx: Transaction, now: Date): Nudged {
       later(row.snoozedUntil);
       continue;
     }
+    // Asked and unanswered for three days: it goes back to Open, and nothing else is due about it.
+    const activity = lastActivityOf(tx, row);
+    const asked = questionOf(tx, row, activity);
+    if (asked && answerBy(asked) <= now) {
+      moved = returnTask(tx, row, holder, (who ??= reviewers(tx)), now) || moved;
+      continue;
+    }
     if (row.due) {
       const days = [
         ['due-soon', dueSoonDay(row.due)],
@@ -110,15 +117,11 @@ export function nudgePass(tx: Transaction, now: Date): Nudged {
         else if (day >= today) later(morning);
       }
     }
-    const activity = lastActivityOf(tx, row);
-    const asked = questionOf(tx, row, activity);
-    if (asked) {
-      const by = answerBy(asked);
-      if (by <= now) moved = returnTask(tx, row, holder, (who ??= reviewers(tx)), now) || moved;
-      else later(by);
-    } else {
+    if (asked) later(answerBy(asked));
+    else {
       const ask = new Date(Math.max(askAt(activity).getTime(), row.snoozedUntil?.getTime() ?? 0));
-      if (ask <= now) nudge(tx, holder, 'quiet', row.id, today, now);
+      // Asked now, the holder has three days to answer: the store wakes then.
+      if (ask <= now) later(answerBy(nudge(tx, holder, 'quiet', row.id, today, now) ? now : ask));
       else later(ask);
     }
   }
