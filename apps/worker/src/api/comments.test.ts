@@ -1,5 +1,6 @@
 import {
   activitySchema,
+  chapterSettingsSchema,
   commentEntrySchema,
   notificationsSchema,
   tasksSchema,
@@ -32,6 +33,7 @@ const alpha = {
   member3: 'member-demo-alpha.member3',
 };
 const task = 'demo-task-1';
+const startingTasks = ['Write a welcome post for new members'];
 const at = (path: string, chapter = 'alpha') => `/api/c/${chapter}/tasks/${task}${path}`;
 const mention = (id: string) => `@[${id}]`;
 
@@ -78,6 +80,12 @@ async function signedIn(person: string, chapter = person.split('.')[0]) {
         .reverse();
     },
     move: (way: string, body: unknown = {}) => send(`/${way}`, 'POST', body),
+    /** The chapter's history, newest first, as a lead reads it with the settings. */
+    history: async () => {
+      const answer = await ask(`/api/c/${chapter}/settings`, { headers });
+      expect(answer.status).toBe(200);
+      return chapterSettingsSchema.parse(await answer.json()).history;
+    },
   };
 }
 const kept = async (answer: Response) => commentEntrySchema.parse(await answer.json());
@@ -218,24 +226,58 @@ it('lets the author alone edit a comment, which is then marked, with no earlier 
   expect((await rows())[0]?.body).toBe(`Hi ${mention(alpha.lead)} and ${mention(alpha.member2)}`);
 });
 
-it('lets the author alone delete a comment, which is then gone; nobody else may, a lead included', async () => {
-  const [alma, asta, anton] = [
+it('lets the author delete a comment, which is then gone and listed nowhere; a coordinator or a member may not delete another’s', async () => {
+  const [alma, asta, anton, aksel] = [
     await signedIn('alpha.member1'),
     await signedIn('alpha.lead'),
     await signedIn('alpha.member2'),
+    await signedIn('alpha.coordinator'),
   ];
   const { id } = await kept(await alma.comment({ body: 'Who takes this one?' }));
   const { id: astas } = await kept(await asta.comment({ body: 'I can.' }));
-  expect((await asta.remove(id)).status).toBe(403);
   expect((await anton.remove(id)).status).toBe(403);
+  expect((await aksel.remove(id)).status).toBe(403);
   expect((await alma.remove(astas)).status).toBe(403);
   expect(await rows()).toHaveLength(2);
   expect((await alma.remove(id)).status).toBe(204);
   expect(await rows()).toEqual([{ member_id: alpha.lead, body: 'I can.', edited_at: null }]);
   expect(await anton.lines()).toEqual(['Asta Example: I can.']);
+  // One's own deletion is nobody's business: the history lists nothing.
+  expect(await asta.history()).toEqual([]);
   // Gone is gone: deleted or changed again, it is no comment here.
   expect((await alma.remove(id)).status).toBe(404);
   expect((await alma.change(id, { body: 'Back?' })).status).toBe(404);
+});
+
+it('lets a lead delete another member’s comment, never edit it, and lists the deletion in the chapter’s history with the author and the task (answer A40)', async () => {
+  const [alma, asta] = [await signedIn('alpha.member1'), await signedIn('alpha.lead')];
+  const { id } = await kept(await alma.comment({ body: 'Something that should not stand.' }));
+  expect((await asta.change(id, { body: 'Reworded by a lead.' })).status).toBe(403);
+  vi.spyOn(clock, 'now').mockReturnValue(new Date('2026-12-01T10:00:00Z'));
+  expect((await asta.remove(id)).status).toBe(204);
+  expect(await rows()).toEqual([]);
+  expect(await asta.history()).toEqual([
+    {
+      id: expect.any(String) as string,
+      by: 'Asta Example',
+      at: '2026-12-01T10:00:00.000Z',
+      kind: 'comment-deleted',
+      author: 'Alma Example',
+      task: { id: task, title: startingTasks[0] },
+    },
+  ]);
+  // The history is a lead's: a member reads nothing of it, as before.
+  expect((await ask('/api/c/alpha/settings', { headers: alma.headers })).status).toBe(403);
+  // A setting changed after it stands before it, newest first, with its own words.
+  const renamed = await ask('/api/c/alpha/settings', {
+    method: 'PATCH',
+    headers: asta.headers,
+    body: JSON.stringify({ accent: 'purple' }),
+  });
+  expect(renamed.status).toBe(200);
+  expect(
+    (await asta.history()).map((entry) => ('setting' in entry ? entry.setting : entry.kind)),
+  ).toEqual(['accent', 'comment-deleted']);
 });
 
 it('tells the activity in the order it happened, events and comments together: a send-back keeps its comment after the task is given on to somebody else, and an assignment names the new holder', async () => {

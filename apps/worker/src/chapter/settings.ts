@@ -5,6 +5,7 @@ import {
   startingSettings,
   type Accent,
   type ChapterSettings,
+  type HistoryEntry,
   type Settings,
   type SettingsChange,
   type SettingsChanged,
@@ -13,7 +14,7 @@ import {
 } from '@nucleate/shared';
 import { desc, eq, sql } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
-import { auditLog, members, settings } from './schema';
+import { auditLog, members, settings, tasks, type AuditDetail } from './schema';
 
 const { name, timeZone, weekStart, accent, leaderboard, xpSmall, xpMedium, xpLarge } = settings;
 const asSet = { name, timeZone, weekStart, accent, leaderboard, xpSmall, xpMedium, xpLarge };
@@ -61,28 +62,46 @@ const timeZoneSaved = (tx: Transaction): boolean =>
     .where(sql`json_extract(${auditLog.detail}, '$.setting') = 'timeZone'`)
     .get() !== undefined;
 
+/** A member's name as it is now, for an entry that names one beside who made it; nobody's is empty. */
+const nameOf = (tx: Transaction, memberId: string) =>
+  tx.select({ name: members.name }).from(members).where(eq(members.id, memberId)).get()?.name ?? '';
+
+/** A task's title as it is now, for an entry that names one; a task that is gone has none. */
+const titleOf = (tx: Transaction, taskId: string) =>
+  tx.select({ title: tasks.title }).from(tasks).where(eq(tasks.id, taskId)).get()?.title ?? '';
+
+/** One entry of the history as it is told, by its kind: a setting's change as kept, or a lead's deletion of a comment with the names and the title as they are now. */
+function toldEntry(
+  tx: Transaction,
+  entry: { id: string; by: string; at: Date; kind: string; detail: AuditDetail },
+): HistoryEntry {
+  const { id, by, at, detail } = entry;
+  const told = { id, by, at: at.toISOString() };
+  if ('setting' in detail) return { ...told, ...detail };
+  const task = { id: detail.taskId, title: titleOf(tx, detail.taskId) };
+  return { ...told, kind: 'comment-deleted', author: nameOf(tx, detail.authorId), task };
+}
+
 /**
  * The settings with their history, newest first: each change under the name its member has now,
- * which a member keeps when they are paused or removed. At most the `historyShown` newest changes;
- * `older` says that there are more.
+ * which a member keeps when they are paused or removed, and (story 3.6) each comment a lead
+ * deleted that was not their own. At most the `historyShown` newest entries; `older` says that
+ * there are more.
  */
 export function settingsWithHistory(tx: Transaction, startedAs: string): ChapterSettings {
-  const { id, detail, createdAt } = auditLog;
+  const { id, kind, detail, createdAt } = auditLog;
   // In the order the store wrote them, by its own count of its rows, and not by their time: a
   // request reads the clock before it reaches the store, so of two that cross, the one the store
   // served second may carry the earlier time. The time is kept for what a person is shown.
   const newestFirst = desc(sql`${auditLog}.rowid`);
   const rows = tx
-    .select({ id, by: members.name, at: createdAt, detail })
+    .select({ id, by: members.name, at: createdAt, kind, detail })
     .from(auditLog)
     .innerJoin(members, eq(members.id, auditLog.memberId))
-    .where(eq(auditLog.kind, 'setting'))
     .orderBy(newestFirst)
     .limit(historyShown + 1)
     .all();
-  const history = rows
-    .slice(0, historyShown)
-    .map(({ at, detail: changed, ...entry }) => ({ ...entry, at: at.toISOString(), ...changed }));
+  const history = rows.slice(0, historyShown).map((entry) => toldEntry(tx, entry));
   const [now, older] = [settingsOf(tx, startedAs), rows.length > historyShown];
   return { settings: now, timeZoneSaved: timeZoneSaved(tx), history, older };
 }

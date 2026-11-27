@@ -39,9 +39,10 @@ export interface CommentSubject {
  * it back are every member's, and ask nothing here either. `review-tasks` is approving work that
  * was handed in, or sending it back with a comment (story 3.5): for the task's named reviewer,
  * whatever their role (`reviewer`), and for a lead; never for whoever did the work, whatever
- * their role, which is asked before anything else. `edit-comments` is changing or deleting a
- * comment on a task (story 3.6): for its author alone (`author`), whatever their role, and for no
- * role as such, a lead's included.
+ * their role, which is asked before anything else. `edit-comments` is changing a comment on a
+ * task (story 3.6): for its author alone (`author`), whatever their role, and for no role as such,
+ * a lead's included. `delete-comments` is deleting one: for its author, and for a lead (answer
+ * A40), whose deletion of another's is listed in the chapter's history.
  */
 const allowed = {
   invite: { roles: ['lead'] },
@@ -53,6 +54,7 @@ const allowed = {
   'assign-tasks': { roles: ['lead', 'coordinator'] },
   'review-tasks': { roles: ['lead'], reviewer: true },
   'edit-comments': { roles: [], author: true },
+  'delete-comments': { roles: ['lead'], author: true },
 } as const satisfies Record<
   string,
   { roles: readonly Role[]; teamCoordinator?: true; reviewer?: true; author?: true }
@@ -70,7 +72,7 @@ export type ReviewAction = {
   [A in Action]: (typeof allowed)[A] extends { reviewer: true } ? A : never;
 }[Action];
 
-/** The actions that are asked for one comment, which its author alone may take. */
+/** The actions that are asked for one comment, which its author may take whatever their role. */
 export type AuthorAction = {
   [A in Action]: (typeof allowed)[A] extends { author: true } ? A : never;
 }[Action];

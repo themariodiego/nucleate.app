@@ -4,6 +4,7 @@ import { hasRoobert } from '../brand-font';
 import { ToldRow } from '../notifications/notifications-card';
 import { inSentence } from '../ui/title-link';
 import { ActivityRow } from '../tasks/activity';
+import { MentionChoices } from '../tasks/comment-field';
 import { breakable, HolderLine } from '../tasks/task-parts';
 import { Avatar } from '../ui/avatar';
 import { Button } from '../ui/button';
@@ -366,6 +367,15 @@ export default function ComponentsPage() {
                   <p className="border-t border-line pt-24 text-body-sm leading-reading">
                     {words.taskControls.lockedSays}
                   </p>
+                </div>
+              </Row>
+              <Row label={words.taskControls.chooser}>
+                <div className="grid w-full max-w-form grid-cols-1 gap-16">
+                  <MentionChoices
+                    found={[...words.taskControls.people]}
+                    onChoose={() => undefined}
+                  />
+                  <MentionChoices found={[]} onChoose={() => undefined} />
                 </div>
               </Row>
               <Row label={words.taskControls.proof}>

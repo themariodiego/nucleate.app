@@ -10,7 +10,7 @@ import { and, eq, ne, sql } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
 import { isActive, shownMembers } from './members';
 import { tell } from './notifications';
-import { comments, members, taskEvents } from './schema';
+import { auditLog, comments, members, taskEvents } from './schema';
 import { onBoard } from './tasks';
 
 type Member = typeof members.$inferSelect;
@@ -177,16 +177,28 @@ export function changeComment(
   return answered(tx, { ...before, ...change });
 }
 
-/** Deletes a comment, for its author alone (`edit-comments`): the row goes, and nothing of it is kept. */
+/**
+ * Deletes a comment, for its author, and for a lead (`delete-comments`, answer A40): the row goes,
+ * and nothing of its words is kept. A lead's deletion of another member's comment is listed in
+ * the chapter's history, in the same transaction, with the task and the author; one's own is not.
+ */
 export function deleteComment(
   tx: Transaction,
   actor: Member,
   taskId: string,
   commentId: string,
+  now: Date,
 ): true | { refused: 'noTask' } | undefined {
   const before = commentOf(tx, taskId, commentId);
   if (!before) return { refused: 'noTask' };
-  if (!can(actor, 'edit-comments', { author: before.memberId })) return undefined;
+  if (!can(actor, 'delete-comments', { author: before.memberId })) return undefined;
   tx.delete(comments).where(eq(comments.id, commentId)).run();
+  if (before.memberId !== actor.id) {
+    const detail = { taskId, authorId: before.memberId };
+    const entry = { id: crypto.randomUUID(), memberId: actor.id, kind: 'comment-deleted' as const };
+    tx.insert(auditLog)
+      .values({ ...entry, detail, createdAt: now })
+      .run();
+  }
   return true;
 }

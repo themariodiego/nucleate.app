@@ -9,7 +9,7 @@ const byRoleAlone = (role: (typeof roles)[number], action: (typeof actions)[numb
     ? can({ id: 'm1', role }, action, { coordinator: null })
     : action === 'review-tasks'
       ? can({ id: 'm1', role }, action, { holder: 'm2', reviewer: null })
-      : action === 'edit-comments'
+      : action === 'edit-comments' || action === 'delete-comments'
         ? can({ id: 'm1', role }, action, { author: 'm2' })
         : can({ role }, action);
 
@@ -28,10 +28,11 @@ it('decides every action for every role, as the table says', () => {
     'assign-tasks': [true, true, false],
     'review-tasks': [true, false, false],
     'edit-comments': [false, false, false],
+    'delete-comments': [true, false, false],
   });
 });
 
-it('lets a comment’s author alone edit or delete it, whatever their role, and no lead another’s (story 3.6)', () => {
+it('lets a comment’s author alone edit it, whatever their role, and no lead another’s (story 3.6)', () => {
   const norasComment = { author: 'nora' };
   for (const role of roles) {
     expect(can({ id: 'nora', role }, 'edit-comments', norasComment), role).toBe(true);
@@ -40,6 +41,18 @@ it('lets a comment’s author alone edit or delete it, whatever their role, and 
   // An empty id is nobody's, also on a comment whose author is unknown.
   expect(can({ id: '', role: 'lead' }, 'edit-comments', { author: '' })).toBe(false);
   expect(whoMay('edit-comments')).toEqual([]);
+});
+
+it('lets a comment’s author delete it, whatever their role, and a lead another’s, never a coordinator or a member (answer A40)', () => {
+  const norasComment = { author: 'nora' };
+  for (const role of roles) {
+    expect(can({ id: 'nora', role }, 'delete-comments', norasComment), role).toBe(true);
+  }
+  expect(can({ id: 'greta', role: 'lead' }, 'delete-comments', norasComment)).toBe(true);
+  expect(can({ id: 'greta', role: 'coordinator' }, 'delete-comments', norasComment)).toBe(false);
+  expect(can({ id: 'greta', role: 'member' }, 'delete-comments', norasComment)).toBe(false);
+  expect(can({ id: '', role: 'member' }, 'delete-comments', { author: '' })).toBe(false);
+  expect(whoMay('delete-comments')).toEqual(['lead']);
 });
 
 it('lets a task’s named reviewer review it, whatever their role, a lead too, and never whoever did the work (story 3.5)', () => {

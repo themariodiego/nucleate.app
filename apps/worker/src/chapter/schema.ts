@@ -303,18 +303,24 @@ export const settings = sqliteTable('settings', {
   updatedAt: integer({ mode: 'timestamp_ms' }).notNull(),
 });
 
+/** What an entry of the history holds, by its kind: the setting with its value before and after, or whose comment on which task a lead deleted. */
+export type AuditDetail =
+  Pick<SettingChanged, 'setting' | 'from' | 'to'> | { taskId: string; authorId: string };
+
 /**
  * The chapter's history: who did what, and when, written in the transaction that does it. `kind`
- * says what sort of thing was done and `detail` what exactly, as that kind needs it. So far there
- * is one kind, a change of one setting, with the setting and its value before and after. Who did
- * it is a member's row, which is never deleted, so a name stays under what its owner did.
+ * says what sort of thing was done and `detail` what exactly, as that kind needs it. Two kinds so
+ * far: a change of one setting, with the setting and its value before and after (story 2.8), and a
+ * comment a lead deleted that was not their own, with the task and the author (story 3.6, answer
+ * A40). Who did it is a member's row, which is never deleted, so a name stays under what its owner
+ * did.
  */
 export const auditLog = sqliteTable('audit_log', {
   id,
   memberId: text()
     .notNull()
     .references(() => members.id),
-  kind: text({ enum: ['setting'] }).notNull(),
-  detail: text({ mode: 'json' }).$type<Pick<SettingChanged, 'setting' | 'from' | 'to'>>().notNull(),
+  kind: text({ enum: ['setting', 'comment-deleted'] }).notNull(),
+  detail: text({ mode: 'json' }).$type<AuditDetail>().notNull(),
   createdAt,
 });

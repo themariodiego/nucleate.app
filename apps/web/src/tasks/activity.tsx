@@ -1,11 +1,12 @@
 import {
   can,
   commentDraftSchema,
-  commentSchema,
   dayOf,
   piecesOf,
+  taskLimits,
   timeOfDay,
   timeZoneOrDevice,
+  whyNotAComment,
   type ActivityEntry,
   type CommentEntry,
 } from '@nucleate/shared';
@@ -54,8 +55,8 @@ function didOf(event: Exclude<ActivityEntry, CommentEntry>): string {
  * name, and for something that happened what it was in the same line ("Greta Example asked for
  * changes."); under that the comment's words, or the reason or comment an event carries; and when,
  * on the reader's own clock, marked "Edited" for a comment that was changed. `children` is drawn in
- * the words' place while a comment is edited, and `controls` under the time for the author. The
- * components page shows one, so the photo's address is the caller's to give.
+ * the words' place while a comment is edited, and `controls` under the time for whoever may edit
+ * or delete it. The components page shows one, so the photo's address is the caller's to give.
  */
 export function ActivityRow({
   entry,
@@ -101,23 +102,25 @@ export function ActivityRow({
 }
 
 /**
- * A comment being written survives a reload and a visit elsewhere (`docs/ENGINEERING.md`, section
- * 5): it is kept in this browser for this member and this task, and goes when the comment is sent.
- * A browser that keeps nothing still holds the draft until the page is left.
+ * A comment being written, new or an edit of one's own, survives a reload and a visit elsewhere
+ * (`docs/ENGINEERING.md`, section 5): it is kept in this browser under its key, for this member
+ * and this task (and this comment, for an edit), and goes when it is sent or let go of. Nothing
+ * kept is nothing being written. A browser that keeps nothing still holds a draft until the page
+ * is left.
  */
 function useKeptDraft(key: string) {
-  const [draft, setDraft] = useState<Draft>(() => {
+  const [draft, setDraft] = useState<Draft | undefined>(() => {
     try {
       const read = commentDraftSchema.safeParse(JSON.parse(localStorage.getItem(key) ?? 'null'));
-      return read.success ? read.data : emptyDraft;
+      return read.success ? read.data : undefined;
     } catch {
-      return emptyDraft;
+      return undefined;
     }
   });
-  const change = (next: Draft) => {
+  const change = (next: Draft | undefined) => {
     setDraft(next);
     try {
-      if (next.text === '') localStorage.removeItem(key);
+      if (next === undefined || next.text === '') localStorage.removeItem(key);
       else localStorage.setItem(key, JSON.stringify(next));
     } catch {
       // Kept until the page is left, and no longer.
@@ -126,46 +129,62 @@ function useKeptDraft(key: string) {
   return [draft, change] as const;
 }
 
+/** The key a member's draft of a comment is kept under: for a new one, and for an edit of one of theirs. */
+const draftKey = (chapter: string, taskId: string, member: string, comment = '') =>
+  `comment:${chapter}:${taskId}:${member}${comment && `:${comment}`}`;
+
 /** What a comment's writer is told under the field when the server refused it, by why. */
 const refusedSaid = (refused: string) => (refused === 'noMember' ? words.noMember : words.gone);
 
-/**
- * Writes comments through the one API client, and says what came of it: a toast for a comment
- * kept, deleted or lost without an answer, and under the field why one was refused. The activity is
- * asked for anew after every answer, so that what is shown is what the store holds.
- */
-function useWriteComment(taskId: string, refresh: () => void) {
-  const { chapter } = useMe();
+/** What a writer is told of a draft that is no comment: nothing in it, or too long by how many letters once each mention is an id. */
+function notAComment(body: string): string | undefined {
+  const why = whyNotAComment(body);
+  if (why === 'tooLong') return words.tooLong(body.trim().length - taskLimits.text);
+  return why && words.noComment;
+}
+
+/** What the server's refusal of a comment means to its writer: a toast, and the activity asked for anew. */
+function useRefusalToast(refresh: () => void) {
   const showToast = useToast();
-  const [busy, setBusy] = useState(false);
-  const [refused, setRefused] = useState<string>();
-  const [tries, setTries] = useState(0);
-  const failed = (error: unknown) => {
+  return (error: unknown) => {
     const refusal = refusalOf(error);
     if (refusal === 'not-found' || refusal === 'not-allowed') showToast({ message: words.gone });
     else showToast({ message: wasAnswered(error) ? words.notKept : words.noAnswer });
     refresh();
     return false;
   };
-  /** Sends a draft, new or in place of `comment`; whether it was kept. A draft that is no comment is refused on the page. */
-  const write = async (draft: Draft, said: string, comment?: string) => {
+}
+
+/**
+ * Writes one field's comment through the one API client, new or in place of `comment`, and says
+ * what came of it: a toast for a comment kept or lost without an answer, and under this field why
+ * one was refused, which no other field is told. The activity is asked for anew after every
+ * answer, so that what is shown is what the store holds. One write at a time for the field.
+ */
+function useWriteComment(taskId: string, refresh: () => void, comment?: string) {
+  const { chapter } = useMe();
+  const showToast = useToast();
+  const failed = useRefusalToast(refresh);
+  const [busy, setBusy] = useState(false);
+  const [refused, setRefused] = useState<string>();
+  const [tries, setTries] = useState(0);
+  const refuse = (said: string) => {
+    setRefused(said);
+    setTries((count) => count + 1);
+    return false;
+  };
+  /** Sends a draft; whether it was kept. A draft that is no comment is refused on the page. */
+  const write = async (draft: Draft, said: string) => {
     if (busy) return false;
-    const read = commentSchema.safeParse({ body: bodyOf(draft) });
-    if (!read.success) {
-      setRefused(words.noComment);
-      setTries(tries + 1);
-      return false;
-    }
+    const body = bodyOf(draft);
+    const wrong = notAComment(body);
+    if (wrong) return refuse(wrong);
     setBusy(true);
     setRefused(undefined);
-    return api.writeComment(chapter.slug, taskId, read.data.body, comment).then(
+    return api.writeComment(chapter.slug, taskId, body.trim(), comment).then(
       (answer) => {
         setBusy(false);
-        if ('refused' in answer) {
-          setRefused(refusedSaid(answer.refused));
-          setTries(tries + 1);
-          return false;
-        }
+        if ('refused' in answer) return refuse(refusedSaid(answer.refused));
         showToast({ message: said });
         refresh();
         return true;
@@ -176,24 +195,18 @@ function useWriteComment(taskId: string, refresh: () => void) {
       },
     );
   };
-  const remove = (comment: string) =>
-    api.deleteComment(chapter.slug, taskId, comment).then(() => {
-      showToast({ message: words.deleted });
-      refresh();
-      return true;
-    }, failed);
-  return { busy, refused, tries, write, remove };
+  return { busy, refused, tries, write };
 }
 
-type Writer = ReturnType<typeof useWriteComment>;
-
 /** The field a new comment is written in, with Add comment, at the end of the activity. */
-function NewComment({ taskId, writer }: { taskId: string; writer: Writer }) {
+function NewComment({ taskId, refresh }: { taskId: string; refresh: () => void }) {
   const { chapter, member } = useMe();
-  const [draft, setDraft] = useKeptDraft(`comment:${chapter.slug}:${taskId}:${member.id}`);
+  const [kept, setDraft] = useKeptDraft(draftKey(chapter.slug, taskId, member.id));
+  const draft = kept ?? emptyDraft;
+  const writer = useWriteComment(taskId, refresh);
   const field = useRef<HTMLTextAreaElement>(null);
   const add = async () => {
-    if (await writer.write(draft, words.added)) setDraft(emptyDraft);
+    if (await writer.write(draft, words.added)) setDraft(undefined);
     else field.current?.focus();
   };
   return (
@@ -220,25 +233,34 @@ function NewComment({ taskId, writer }: { taskId: string; writer: Writer }) {
 }
 
 /**
- * The author's own comment: Edit and Delete under it, and while it is edited the field in the
- * words' place with Save and Cancel under it. Whichever button stands where the pressed one was
- * takes the keyboard (`KeyboardPlace`): Edit, once Save or Cancel has gone.
+ * A comment the member may do something with: Edit for its author, Delete for its author and a
+ * lead (answer A40), under it; while it is edited, the field in the words' place with Save and
+ * Cancel under it, and the edit kept in the browser as a new comment is. Whichever button stands
+ * where the pressed one was takes the keyboard (`KeyboardPlace`), and the buttons are keyed so
+ * that Save and Cancel leave as a pair: Edit takes it back when either goes.
  */
-function OwnComment({
+function CommentRow({
+  taskId,
   comment,
   zone,
-  writer,
+  mayEdit,
+  mayDelete,
+  refresh,
   onDelete,
 }: {
+  taskId: string;
   comment: CommentEntry;
   zone: string;
-  writer: Writer;
+  mayEdit: boolean;
+  mayDelete: boolean;
+  refresh: () => void;
   onDelete: () => void;
 }) {
-  const { chapter } = useMe();
-  const [draft, setDraft] = useState<Draft>();
+  const { chapter, member } = useMe();
+  const [draft, setDraft] = useKeptDraft(draftKey(chapter.slug, taskId, member.id, comment.id));
+  const writer = useWriteComment(taskId, refresh, comment.id);
   const save = async () => {
-    if (draft && (await writer.write(draft, words.saved, comment.id))) setDraft(undefined);
+    if (draft && (await writer.write(draft, words.saved))) setDraft(undefined);
   };
   // A quiet button's own padding is pulled back, so that its word stands under the words above.
   const controls = (
@@ -247,6 +269,7 @@ function OwnComment({
         {draft ? (
           <>
             <Button
+              key="save"
               variant="secondary"
               dense
               loading={writer.busy}
@@ -257,6 +280,7 @@ function OwnComment({
               {words.save}
             </Button>
             <Button
+              key="cancel"
               variant="quiet"
               dense
               onClick={() => {
@@ -268,18 +292,23 @@ function OwnComment({
           </>
         ) : (
           <>
-            <Button
-              variant="quiet"
-              dense
-              onClick={() => {
-                setDraft(draftOf(comment));
-              }}
-            >
-              {words.edit}
-            </Button>
-            <Button variant="quiet" dense onClick={onDelete}>
-              {words.delete}
-            </Button>
+            {mayEdit && (
+              <Button
+                key="edit"
+                variant="quiet"
+                dense
+                onClick={() => {
+                  setDraft(draftOf(comment));
+                }}
+              >
+                {words.edit}
+              </Button>
+            )}
+            {mayDelete && (
+              <Button key="delete" variant="quiet" dense onClick={onDelete}>
+                {words.delete}
+              </Button>
+            )}
           </>
         )}
       </div>
@@ -360,10 +389,11 @@ const waiting = (
 /**
  * A task's activity (story 3.6), under what the member can do with it: everything that happened to
  * the task on the board and every comment on it, oldest first, each row with who and when on the
- * reader's own clock; then the field for a new comment. The author alone edits or deletes a
- * comment (the one permissions function), an edited one is marked, and a deleted one is gone. The
- * page hears from the chapter's store when something changed (`heard`) and asks for the activity
- * anew, quietly, so a comment somebody else adds shows while the page stands.
+ * reader's own clock; then the field for a new comment. The author alone edits a comment, the
+ * author or a lead deletes one (the one permissions function; answer A40), an edited one is
+ * marked, and a deleted one is gone. The page hears from the chapter's store when something
+ * changed (`heard`) and asks for the activity anew, quietly, so a comment somebody else adds shows
+ * while the page stands.
  */
 export function Activity({ taskId, heard }: { taskId: string; heard: number }) {
   const { chapter, member } = useMe();
@@ -374,22 +404,28 @@ export function Activity({ taskId, heard }: { taskId: string; heard: number }) {
   useEffect(() => {
     if (heard > 0) refresh.current();
   }, [heard]);
-  const zone = timeZoneOrDevice(member.timeZone);
-  const writer = useWriteComment(taskId, () => {
+  const askAnew = () => {
     refresh.current();
-  });
+  };
+  const zone = timeZoneOrDevice(member.timeZone);
+  const showToast = useToast();
+  const failed = useRefusalToast(askAnew);
   const [deleting, setDeleting] = useState<CommentEntry>();
   const heading = useRef<HTMLHeadingElement>(null);
   const id = useId();
   const remove = (comment: CommentEntry) => {
     setDeleting(undefined);
-    void writer.remove(comment.id).then((gone) => {
+    void api.deleteComment(chapter.slug, taskId, comment.id).then(() => {
+      showToast({ message: words.deleted });
+      askAnew();
       // The row has gone, and the button that was pressed with it: the list's heading takes the keyboard.
-      if (gone) giveKeyboardTo(heading.current);
-    });
+      giveKeyboardTo(heading.current);
+    }, failed);
   };
-  const own = (entry: ActivityEntry): entry is CommentEntry =>
-    entry.kind === 'comment' && can(member, 'edit-comments', { author: entry.by.id });
+  const may = (comment: CommentEntry) => ({
+    mayEdit: can(member, 'edit-comments', { author: comment.by.id }),
+    mayDelete: can(member, 'delete-comments', { author: comment.by.id }),
+  });
   return (
     <section aria-labelledby={id} className="grid grid-cols-1 gap-16 border-t border-line pt-24">
       <h2 id={id} ref={heading} tabIndex={-1} className="text-body-sm text-ink-soft">
@@ -403,12 +439,14 @@ export function Activity({ taskId, heard }: { taskId: string; heard: number }) {
         ) : (
           <ul aria-label={words.title} className="grid grid-cols-1 divide-y divide-line">
             {loaded.data.map((entry) =>
-              own(entry) ? (
-                <OwnComment
+              entry.kind === 'comment' && Object.values(may(entry)).some(Boolean) ? (
+                <CommentRow
                   key={entry.id}
+                  taskId={taskId}
                   comment={entry}
                   zone={zone}
-                  writer={writer}
+                  {...may(entry)}
+                  refresh={askAnew}
                   onDelete={() => {
                     setDeleting(entry);
                   }}
@@ -424,7 +462,7 @@ export function Activity({ taskId, heard }: { taskId: string; heard: number }) {
             )}
           </ul>
         ))}
-      <NewComment taskId={taskId} writer={writer} />
+      <NewComment taskId={taskId} refresh={askAnew} />
       <DeleteSheet
         open={deleting !== undefined}
         onCancel={() => {

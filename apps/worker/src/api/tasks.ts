@@ -55,7 +55,8 @@ const idIn = (c: Context<InChapter>, named = 'id') => {
  * 3.5) `approve` and `send-back`, with a comment, for its reviewer or a lead who did not do the
  * work. Each answers the task as it stands, or 409 with why not. A task's discussion (story 3.6):
  * every member reads its `activity`, what happened to it and the comments on it in order, and
- * writes a comment at `comments`; the author alone changes or deletes one at `comments/:comment`.
+ * writes a comment at `comments`; the author alone changes one at `comments/:comment`, and the
+ * author or a lead deletes it there (answer A40).
  * A comment's mentions must be members here, else 409; a task off the board is 404 to all of these.
  */
 export const tasks = new Hono<InChapter>()
@@ -138,5 +139,6 @@ export const tasks = new Hono<InChapter>()
     const [id, comment] = [idIn(c), idIn(c, 'comment')];
     if (!id || !comment) return c.body(null, 400);
     const store = chapterStore(c.env, c.var.chapter);
-    return answered(c, await store.deleteComment(c.var.userId, id, comment), 200);
+    const answer = await store.deleteComment(c.var.userId, id, comment, clock.now());
+    return answered(c, answer, 200);
   });

@@ -181,11 +181,12 @@ test('AC1: I can comment on a task and mention someone with @; they are notified
 test('AC2: I can edit or delete my own comment, and an edited comment is marked', async ({
   page,
 }) => {
-  const gamma = await gammaWith(page, { nora: 'member' });
+  const gamma = await gammaWith(page, { carl: 'coordinator', nora: 'member' });
   const plan = await idOf(gamma, meetup);
   const first = 'I can book the hall on Thursday.';
   const corrected = 'I can book the hall on Friday.';
   const gretas = 'Thursday is fine, the earlier the better.';
+  const oneMore = 'One more thought: ask the caretaker about the keys.';
   await gamma.signInAs('nora');
   const noras = await commented(gamma, plan, first);
   await gamma.signInAs('greta');
@@ -206,13 +207,37 @@ test('AC2: I can edit or delete my own comment, and an edited comment is marked'
     await expect(edited(rowWith(page, first))).not.toContainText('Edited');
     await expectNoAccessibilityViolations(page);
   });
+  const editField = (page: Page) => page.getByLabel('Edit your comment', { exact: true });
   await test.step('Edit: her words are in a field, to change', async () => {
     await edit(rowWith(page, first)).click();
-    const field = page.getByLabel('Edit your comment', { exact: true });
-    await expect(await seen(field)).toHaveValue(first);
-    await expect(field).toBeFocused();
-    await field.fill(corrected);
+    await expect(await seen(editField(page))).toHaveValue(first);
+    await expect(editField(page)).toBeFocused();
     await expectNoAccessibilityViolations(page);
+  });
+  await test.step('Emptied and saved, the edit’s own field says so, and not the field for a new comment', async () => {
+    await editField(page).fill('');
+    await page.getByRole('button', { name: 'Save' }).click();
+    const row = rowWith(page, 'Write a comment.');
+    await expect(await seen(row.getByRole('alert'))).toHaveText('Write a comment.');
+    await expect(editField(page)).toHaveAttribute('aria-invalid', 'true');
+    await expect(commentField(page)).not.toHaveAttribute('aria-invalid');
+  });
+  await test.step('What she types into the edit survives a reload', async () => {
+    await editField(page).fill(corrected);
+    await page.reload();
+    await expect(title(page, meetup)).toBeVisible();
+    await expect(await seen(editField(page))).toHaveValue(corrected);
+  });
+  await test.step('Cancel: the words stand as they were, and the keyboard is on Edit', async () => {
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await expect(await seen(rowWith(page, first))).toContainText(first);
+    await expect(editField(page)).toHaveCount(0);
+    await expect(edit(rowWith(page, first))).toBeFocused();
+  });
+  await test.step('Edit again, and correct the day', async () => {
+    await edit(rowWith(page, first)).click();
+    await editField(page).fill(corrected);
+    await expect(closeUp(editField(page))).toHaveValue(corrected);
   });
   await page.clock.install();
   await page.clock.pauseAt(Date.now());
@@ -230,13 +255,15 @@ test('AC2: I can edit or delete my own comment, and an edited comment is marked'
     await expect(edit(row)).toBeFocused();
     await expectNoAccessibilityViolations(page);
   });
-  await test.step('Asked without the page, the server refuses Nora Greta’s comment, and Greta, a lead, Nora’s', async () => {
+  await test.step('Asked without the page, the server refuses Nora and Carl Greta’s comment, and Greta, a lead, editing Nora’s', async () => {
     const at = (comment: string) => `${gamma.at}/tasks/${plan}/comments/${comment}`;
     await gamma.send('PUT', at(hers.id), { body: 'Changed by somebody else.' }, 403);
     await gamma.send('DELETE', at(hers.id), undefined, 403);
+    await gamma.signInAs('carl');
+    await gamma.send('PUT', at(hers.id), { body: 'Changed by a coordinator.' }, 403);
+    await gamma.send('DELETE', at(hers.id), undefined, 403);
     await gamma.signInAs('greta');
     await gamma.send('PUT', at(noras.id), { body: 'Changed by a lead.' }, 403);
-    await gamma.send('DELETE', at(noras.id), undefined, 403);
     await gamma.signInAs('nora');
     expect((await commentsOf(gamma, plan)).map(({ body }) => body)).toEqual([corrected, gretas]);
     await caption(page, 'Asked without the page: the server answers 403 to anybody but the author');
@@ -260,26 +287,52 @@ test('AC2: I can edit or delete my own comment, and an edited comment is marked'
     expect((await commentsOf(gamma, plan)).map(({ body }) => body)).toEqual([gretas]);
     await expectNoAccessibilityViolations(page);
   });
-  await test.step('On a computer and the narrowest phone the activity reads the same, and nothing sticks out', async () => {
+  await test.step('Greta, a lead, opens the task on a computer: Nora’s new comment has Delete and no Edit, her own both', async () => {
+    await commented(gamma, plan, oneMore);
     await gamma.signInAs('greta');
-    for (const size of [desktop, narrowest]) {
-      await page.setViewportSize(size);
-      await openTask(page, gamma.slug, plan, meetup);
-      await expect(edit(rowWith(page, gretas))).toBeVisible();
-      await expect(rows(page)).toHaveCount(1);
-      expect(await misfits(page)).toEqual([]);
-      await expectNoAccessibilityViolations(page);
-      // The sheet, where nothing of the page lies under it: on a phone the bar does, which is what
-      // keeps axe from working out the contrast of the sheet's last button (carried since Epic 2).
-      if (size === desktop) {
-        await remove(rowWith(page, gretas)).click();
-        await expect(page.getByRole('dialog', { name: 'Delete this comment?' })).toBeVisible();
-        await expectNoAccessibilityViolations(page);
-        await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
-        await expect(page.getByRole('dialog')).toHaveCount(0);
-      }
-    }
-    await caption(page, 'At 1280 and 320 wide the activity reads the same', 'bottom');
+    await page.setViewportSize(desktop);
+    await openTask(page, gamma.slug, plan, meetup);
+    await expect(await seen(rowWith(page, oneMore))).toContainText(names.nora);
+    await expect(remove(rowWith(page, oneMore))).toBeVisible();
+    await expect(edit(rowWith(page, oneMore))).toHaveCount(0);
+    await expect(edit(rowWith(page, gretas))).toBeVisible();
+    await expect(remove(rowWith(page, gretas))).toBeVisible();
+    expect(await misfits(page)).toEqual([]);
+    await expectNoAccessibilityViolations(page);
+  });
+  await test.step('She deletes it: the page asks first, where nothing of the page lies under the sheet', async () => {
+    // On a phone the bar lies under a sheet that rises from the bottom, which keeps axe from
+    // working out the contrast of its last button (carried since Epic 2); so the sheet is checked here.
+    await remove(rowWith(page, oneMore)).click();
+    const sheet = page.getByRole('dialog', { name: 'Delete this comment?' });
+    await expect(closeUp(sheet.getByRole('heading'))).toHaveText('Delete this comment?');
+    await expectNoAccessibilityViolations(page);
+  });
+  await page.clock.install();
+  await page.clock.pauseAt(Date.now());
+  await test.step('Deleted by a lead: the page says so, and Nora’s comment is gone', async () => {
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+    await expect(closeUp(page.getByText('Comment deleted.'))).toBeVisible();
+    await expect(rowWith(page, oneMore)).toHaveCount(0);
+    expect((await commentsOf(gamma, plan)).map(({ body }) => body)).toEqual([gretas]);
+  });
+  await page.clock.resume();
+  await test.step('The chapter’s history lists it, with whose comment it was and on which task', async () => {
+    await page.goto(`/${gamma.slug}/settings`);
+    const entries = page.getByRole('list', { name: 'History' }).getByRole('listitem');
+    await expect(await seen(entries.first())).toContainText(
+      `${names.greta} deleted a comment by ${names.nora} on “${meetup}”.`,
+    );
+    await expectNoAccessibilityViolations(page);
+  });
+  await test.step('On the narrowest phone the activity reads the same, and nothing sticks out', async () => {
+    await page.setViewportSize(narrowest);
+    await openTask(page, gamma.slug, plan, meetup);
+    await expect(edit(rowWith(page, gretas))).toBeVisible();
+    await expect(rows(page)).toHaveCount(1);
+    expect(await misfits(page)).toEqual([]);
+    await expectNoAccessibilityViolations(page);
+    await caption(page, 'At 320 wide the activity reads the same', 'bottom');
   });
 });
 

@@ -40,6 +40,16 @@ export const commentDraftSchema = z.object({
 });
 export type CommentDraft = z.infer<typeof commentDraftSchema>;
 
+/**
+ * Why a body is no comment, for a page to say so truthfully: nothing in it, or more letters than
+ * a comment takes once each mention is written as the member's id, which is longer than a name;
+ * nothing where it is a comment. The one rule is `commentSchema`; this names which half refused.
+ */
+export function whyNotAComment(body: string): 'empty' | 'tooLong' | undefined {
+  const letters = body.trim().length;
+  return letters === 0 ? 'empty' : letters > taskLimits.text ? 'tooLong' : undefined;
+}
+
 /** What writing a comment sends, new or changed: plain words, a few lines at most, with its mentions as `mentionToken` keeps them. */
 export const commentSchema = z.object({ body: z.string().trim().min(1).max(taskLimits.text) });
 export type Comment = z.infer<typeof commentSchema>;

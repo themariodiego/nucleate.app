@@ -48,33 +48,18 @@ const partialAt = (typed: string, caret: number) =>
 const offered = 6;
 
 /**
- * The chapter's people who match what was typed after the `@`, each a button that mentions them.
- * The people are asked for when the chooser opens, since only a mention needs them; a paused
- * member, whom a lead is told of, holds nothing and is offered to nobody.
+ * The people a mention may name, as the chooser offers them under the field: a group "Mention"
+ * with a dense button for each, or one line when nobody matches. The components page shows it, so
+ * the people are the caller's to give.
  */
-function MentionChooser({
-  partial,
+export function MentionChoices({
+  found,
   onChoose,
 }: {
-  partial: string;
+  found: Mention[];
   onChoose: (person: Mention) => void;
 }) {
-  const { chapter } = useMe();
-  const people = useAnswer(() => api.people(chapter.slug));
   const id = useId();
-  if (people.state === 'loading') {
-    return (
-      <p aria-busy className="text-body-sm">
-        <Bar>{words.mention}</Bar>
-      </p>
-    );
-  }
-  if (people.state === 'refused') {
-    return <NotLoaded says={text.tasks.peopleNotLoaded} retry={people.retry} />;
-  }
-  const found = people.data
-    .filter((person) => person.status !== 'paused' && isFoundBy(partial, { ...person, skills: [] }))
-    .slice(0, offered);
   return (
     <div role="group" aria-labelledby={id} className="grid grid-cols-1 justify-items-start gap-8">
       <p id={id} className="text-body-sm text-ink-soft">
@@ -100,6 +85,37 @@ function MentionChooser({
       )}
     </div>
   );
+}
+
+/**
+ * The chapter's people who match what was typed after the `@`, each a button that mentions them.
+ * The people are asked for when the chooser opens, since only a mention needs them; a paused
+ * member, whom a lead is told of, holds nothing and is offered to nobody.
+ */
+function MentionChooser({
+  partial,
+  onChoose,
+}: {
+  partial: string;
+  onChoose: (person: Mention) => void;
+}) {
+  const { chapter } = useMe();
+  const people = useAnswer(() => api.people(chapter.slug));
+  if (people.state === 'loading') {
+    return (
+      <p aria-busy className="text-body-sm">
+        <Bar>{words.mention}</Bar>
+      </p>
+    );
+  }
+  if (people.state === 'refused') {
+    return <NotLoaded says={text.tasks.peopleNotLoaded} retry={people.retry} />;
+  }
+  const found = people.data
+    .filter((person) => person.status !== 'paused' && isFoundBy(partial, { ...person, skills: [] }))
+    .slice(0, offered)
+    .map(({ id, name }) => ({ id, name }));
+  return <MentionChoices found={found} onChoose={onChoose} />;
 }
 
 /**

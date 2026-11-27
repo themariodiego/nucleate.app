@@ -691,16 +691,20 @@ export class ChapterStore extends DurableObject<Env> {
     );
   }
 
-  /** Deletes a comment, for its author alone (`comments.ts`), in one transaction. Nothing for anybody else. */
+  /**
+   * Deletes a comment, for its author or a lead (`comments.ts`, answer A40), in one transaction,
+   * with the history's entry for a lead's deletion of another's. Nothing for anybody else.
+   */
   deleteComment(
     userId: string,
     taskId: string,
     commentId: string,
+    now: Date,
   ): true | { refused: 'noTask' } | undefined {
     return this.#commented(
       this.#db.transaction((tx) => {
         const actor = this.#actor(tx, userId);
-        return actor && deleteComment(tx, actor, taskId, commentId);
+        return actor && deleteComment(tx, actor, taskId, commentId, now);
       }),
     );
   }

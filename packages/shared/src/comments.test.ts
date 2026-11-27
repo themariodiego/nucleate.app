@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { activitySchema, commentSchema, mentionsIn, piecesOf } from './comments';
+import { activitySchema, commentSchema, mentionsIn, piecesOf, whyNotAComment } from './comments';
 
 const nora = 'member-demo-alpha.member1';
 const greta = '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
@@ -34,6 +34,21 @@ it('takes a comment of plain words, trimmed, a few lines at most, and nothing em
     expect(commentSchema.safeParse({ body }).success, JSON.stringify(body)).toBe(false);
   }
   expect(commentSchema.safeParse({ body: 'a'.repeat(600) }).success).toBe(true);
+});
+
+it('says why a body is no comment: nothing in it, or too long once each mention is an id, and nothing where it is one', () => {
+  expect(whyNotAComment('')).toBe('empty');
+  expect(whyNotAComment('   ')).toBe('empty');
+  expect(whyNotAComment('Looks good.')).toBeUndefined();
+  expect(whyNotAComment(`${'a'.repeat(599)} `)).toBeUndefined();
+  // Typed as 590 letters with a name, sent as more once the name is the member's id.
+  expect(whyNotAComment(`${'a'.repeat(590)} @[${greta}]`)).toBe('tooLong');
+  // The two halves agree with the one rule.
+  for (const body of ['', '  ', 'a'.repeat(601), 'a'.repeat(600), 'x']) {
+    expect(whyNotAComment(body) === undefined, body.length.toString()).toBe(
+      commentSchema.safeParse({ body }).success,
+    );
+  }
 });
 
 it('tells an activity as comments and events, each with who and when', () => {

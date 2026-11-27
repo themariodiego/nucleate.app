@@ -132,6 +132,12 @@ export const words = {
     askForChanges: 'Ask for changes',
     changes: 'What to change',
     changesHint: 'A few lines for whoever did the work: what is missing or wrong.',
+    chooser:
+      'The people offered for a mention under a comment’s field (story 3.6): a dense button for each who matches what was typed after the @, or one line when nobody does',
+    people: [
+      { id: 'nora', name: 'Nora Example' },
+      { id: 'carl', name: 'Carl Example' },
+    ],
   },
   sheet: {
     title: 'Sheet',

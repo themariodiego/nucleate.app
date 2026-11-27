@@ -394,6 +394,9 @@ export const text = {
       commentHint: 'Type @ to mention somebody. They are told.',
       add: 'Add comment',
       noComment: 'Write a comment.',
+      // A mention is sent as the member's id, which is longer than the name typed: the words are
+      // counted as they are sent, and the writer is told by how much.
+      tooLong: (by: number) => `Too long. Shorten it by ${by} ${by === 1 ? 'letter' : 'letters'}.`,
       save: 'Save',
       cancel: 'Cancel',
       edit: 'Edit',
@@ -610,6 +613,9 @@ export const text = {
     quoted: (value: string) => `“${value}”`,
     // Whoever changed something through the server before saying their name.
     someone: 'A lead',
+    // A comment a lead deleted that was not their own (story 3.6, answer A40).
+    deletedComment: (who: string, author: string, task: string) =>
+      `${who} deleted a comment by ${author} on “${task}”.`,
     what: {
       name: 'the chapter’s name',
       timeZone: 'the time zone',
