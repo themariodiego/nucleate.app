@@ -38,3 +38,15 @@ Design (taken in the fix round):
 ### Size
 
 About 720 lines of product code against the aim of 400. Separable: the alarm, the index and the due nudges with the days-pass path first; the question, the answers and the snooze after. Not split now; noted for the epic report.
+
+## Second pass (27 November 2026)
+
+Range `e65102b..7fe8627` on `story/na-34`, the fix round. The same code reviewer read the diff from git; the same design reviewer looked again at 320, 390 and 1280 with axe clean; the orchestrator ran the five checks alone on `d883342`: typecheck pass, lint pass, 1017 tests, the browser suite 249 of 250 in 14.4 minutes with the one failure story 3.5's AC3 falling in its setup on the chapter-start 409 (the known collision in the test support, seen now in four stories of this epic and handed to a fix of its own), `pnpm check` pass with isolation 157 of 157 and the shell at 162.0 KB of 180.
+
+**Verdict: approved, In Review → In QA.** No must-fix from either reviewer.
+
+What held: the must-fix is taken (`givenBack` reads the newest event of any kind and answers only for a give-back; the Worker case was red before); the alarm is awaited and `alarm()` async, so a rejected `setAlarm` fails the handler and the runtime retries six times with backoff and then stops, and the passes stay idempotent through the unique index and the return by state, so a retry writes nothing twice; the wake pass runs only when no alarm is set, and a zone change moves the alarm (tested); a snooze puts off the question alone and a due nudge still goes out in the snoozed day; the holder is told of a return (`unanswered`), to the holder alone; a question answered or over is marked so on Home for its reader; the question stands apart on the accent tint; the stacked answers, the keyboard's landings, the refusal's next step and the components page's variant as the design asked. Earlier tests adjusted, not weakened.
+
+### Carried
+
+- Gate: a wake pass that throws inside the store's constructor (`blockConcurrencyWhile`) resets the object and blocks the chapter until it succeeds; make that pass fail soft, with a test. `over` adds three queries per quiet row and `told` three more per held task (one line for the gate's query count). `text.ts` still holds "You snoozed this once already." twice. `SnoozedLine` reads the clock at render alone. Holder-only (`askedOf`, `submitTask`) as a `can()` action or not. The first pass's gate list (the answered state of a question on Home for Epic 4's bell; the question's weight against the primary button; one keyboard rule for a group that leaves a sentence behind).
