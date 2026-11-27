@@ -4793,12 +4793,12 @@
       "story": "3.7",
       "title": "Get nudged about due and quiet tasks",
       "parent": "NA-3",
-      "status": "In Review",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-3-stories.md#story-37-get-nudged-about-due-and-quiet-tasks",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-27T20:44",
-      "updates": 4,
+      "updated": "2026-11-27T21:14",
+      "updates": 5,
       "comments": [
         {
           "at": "2026-11-27T19:42",
@@ -4823,6 +4823,12 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-27T21:14",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Review, first pass: returned. Code: one must-fix, a stale 'Given back by' line on a task returned by the nudge after an earlier give-back (tasks.ts givenBack reads the newest given-back event whatever came after). Design: approved with no must-fix. The to-do list is docs/reviews/na-34-review.md: the must-fix, four code should-fix (await setAlarm/deleteAlarm and an async alarm(); a snooze puts off the question alone, never the due nudges; the holder is told of a return; a pass on wake when no alarm is set and on a zone change) and five design should-fix (the question set apart as the send-back comment is; the stacked answers on a phone; the keyboard on the snoozed sentence; the refusal says what to do; Home's answered questions marked over). Answer A41 keeps the hour, the snooze and the place as built; the two choices the code reviewer flagged are decided by the orchestrator as minor: a snooze silences the question alone, and the holder is told of a return. The orchestrator's five checks on 4c45eea: typecheck pass, lint pass, pnpm test 1014 of 1014, pnpm e2e 250 of 250 (14.4 min), pnpm check pass (isolation 157 of 157, shell 161.7 KB of 180)."
         }
       ]
     },
