@@ -4005,12 +4005,12 @@
       "story": "3.3",
       "title": "Claim a task",
       "parent": "NA-3",
-      "status": "In Review",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-3-stories.md#story-33-claim-a-task",
       "criteria": 5,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-27T09:43",
-      "updates": 30,
+      "updated": "2026-11-27T09:46",
+      "updates": 31,
       "comments": [
         {
           "at": "2026-11-26T21:51",
@@ -4291,6 +4291,12 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-27T09:46",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Review, fourth pass: spec only. The diff d7ef807..329ab5c touches e2e/na-30.spec.ts alone (AC5's two claims from two pages, the loser's and the winner's sentences each a step); no product code, no reviewer asked again. The orchestrator confirmed typecheck pass, lint pass, the spec 9 of 9. To QA: record again; judge AC5 for the loser told on screen and the winner holding, whichever way; the other four as before."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-30/"

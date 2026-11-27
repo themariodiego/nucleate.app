@@ -54,3 +54,7 @@ What held: the keyboard's shared rule (`KeyboardPlace.elseTo`: the holder's line
 ## Third pass (27 November 2026)
 
 Range `86bfaad..44b7676`: one file, `e2e/na-30.spec.ts`, 19 lines in and 7 out, after QA returned criterion 3 for a film whose Board close-up held the card without its column heading. No product code changed, so no reviewer was asked again; the orchestrator confirmed the diff's one file, typecheck, lint and the story's spec (9 of 9). **In Review → In QA.**
+
+## Fourth pass (27 November 2026)
+
+Range `d7ef807..329ab5c`: `e2e/na-30.spec.ts` alone, after QA returned criterion 5 for a film that showed the loser of the race only when the filmed member lost. Both claims now come from pages, held at the browser's edge and let go in one order, so the loser's and the winner's sentences are each a step. No product code, so no reviewer was asked again; the orchestrator confirmed the diff's one file, typecheck, lint and the spec (9 of 9). A short pass beyond the two returns, on the product owner's precedent for film-only passes. **In Review → In QA.**
