@@ -49,3 +49,4 @@ What held: each of the eleven items has its test; criterion 4's comment is now a
 - Story 3.6: a sent-back comment should stay visible after a reassign, with the send-back history and a done task's submissions in the activity.
 - Gate: two components named `Bar` in `apps/web/src` (the phone's bottom bar in `shell/navigation.tsx`; rename it); `told`'s per-task queries; the in-review comparator; the redundant `from` check beside `canBecome`; a person's glance at forced colours.
 - Product owner: a correction for a wrong approval, which needs a ledger kind of its own; two reviewers can each earn 5 XP on one task (within A39).
+- Epic 4: the awards under "You have N XP." carry no time.

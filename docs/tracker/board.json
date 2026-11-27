@@ -4529,12 +4529,12 @@
       "story": "3.5",
       "title": "Review submitted work",
       "parent": "NA-3",
-      "status": "In Review",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-3-stories.md#story-35-review-submitted-work",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-27T15:37",
-      "updates": 7,
+      "updated": "2026-11-27T15:56",
+      "updates": 8,
       "comments": [
         {
           "at": "2026-11-27T13:27",
@@ -4577,6 +4577,12 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-27T15:56",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Review, second pass: approved. Range cc3f65b..fd27790 read by the same code reviewer (no must-fix: AC4's comment asserted at the top and apart; the reader's own awards filtered by the actor behind the door; Bar and NotLoaded moved verbatim into ui/; one text.when; the one earlier test adjusted not weakened) and looked at again by the same design reviewer (every should-fix taken; axe clean). The orchestrator's five checks on c7bfb4b: typecheck pass, lint pass, pnpm test 966 of 966, pnpm e2e 243 of 244 in 13.5 min with the one failure in the demo inbox test's setup (the known short-name 409; passed alone), pnpm check pass (isolation 134 of 134, shell 158.1 KB of 180). Carried in docs/reviews/na-32-review.md, second pass (3.6: the send-back history in the activity; gate: two components named Bar, told's queries, the comparator, the redundant from check, a glance at forced colours; product owner: a correction for a wrong approval). To QA: four criteria at e2e/na-32.spec.ts (AC1 to AC4 as the hand-over names them, lines may have moved); AC4's film must show the comment at the top of the holder's page, AC3's the XP with its reason."
         }
       ]
     },
