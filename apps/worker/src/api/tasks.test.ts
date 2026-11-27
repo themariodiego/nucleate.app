@@ -1012,7 +1012,8 @@ it('lets nobody but the holder hand a task in, 403 before anything is written; r
     { note: 'Done.', links: [] },
     { note: 'Done.', links: ['http://example.com/post'] },
     { note: 'Done.', links: ['example.com/post'] },
-    { note: 'Done.', links: Array<string>(6).fill(link) },
+    { note: 'Done.', links: Array.from({ length: 6 }, (_, at) => `${link}/${at}`) },
+    { note: 'Done.', links: [link, link] },
     { note: 'Done.', links: link },
   ]) {
     expect((await alma.submit('demo-task-1', body)).status, JSON.stringify(body)).toBe(400);
@@ -1219,6 +1220,10 @@ it('refuses, in the store itself, a tab of anybody who is not an active member, 
 });
 
 it('lists the tasks on the board by when each was published, not written, and the chapter’s first three as they were written', async () => {
+  // The demo data is published at the reset's moment, so the reset runs on this test's own clock
+  // and not the machine's: on the machine's, the days below would one day lie before it.
+  vi.spyOn(clock, 'now').mockReturnValue(new Date('2026-11-26T12:00:00Z'));
+  expect((await ask('/api/demo/reset', { method: 'POST', headers: seed })).status).toBe(204);
   const asta = await signedIn('alpha.lead');
   const draft = await written(
     await asta.write({ title: 'Written first, published last', state: 'draft' }),
