@@ -278,6 +278,15 @@ test('The home screen fits a phone and a desktop, keeps its place while it loads
   const me = '**/api/c/beta/me';
   const signedInAs = page.getByText('You are signed in as Bjarke Sample, a coordinator of Beta.');
   const waiting = page.locator('main[aria-busy="true"]');
+  // Home's cards ask for their own rows once the chapter has answered who the member is, and each
+  // waits as its own skeleton meanwhile. What is measured against the shell's skeleton is Home with
+  // every answer in, or the measure would be of the cards' own skeletons when it came first, and a
+  // skeleton short by a line would pass here and fall on a slower or a quicker machine (GitHub's
+  // run on d486ac7). The skeleton stands for Home's empty state (docs/DESIGN.md, section 4), which
+  // is what Beta's coordinator finds on the demo data: told nothing, in a chapter that has finished
+  // nothing. A reset keeps it so, and no spec writes tasks into a demo chapter (docs/TEST_STRATEGY.md,
+  // section 3), so the whole of Home is held, and not only the cards whose height the design fixes.
+  const anythingBusy = page.locator('[aria-busy="true"]');
 
   for (const { width, height } of windows) {
     await test.step(`In a window ${width} pixels wide the home screen fits, and stands where its skeleton stood`, async () => {
@@ -288,6 +297,7 @@ test('The home screen fits a phone and a desktop, keeps its place while it loads
       const skeleton = await placed(page);
       await answers.answer();
       await expect(signedInAs).toBeVisible();
+      await expect(anythingBusy).toHaveCount(0);
       expect(
         await placed(page),
         'The logo and the card, against where the skeleton had them',

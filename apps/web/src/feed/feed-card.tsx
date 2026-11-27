@@ -61,10 +61,11 @@ function Earned({ award }: { award: Award }) {
 
 /**
  * The card while the feed is on its way: its title and the member's XP in grey over the room of
- * the empty state, so that a chapter with nothing finished yet sees nothing move when the answer
- * comes. The chapter's shell draws the same shape, unseen, while it asks who the member is
- * (`feedWaitingShape`): that copy is not busy itself, since the shell's main content says so for
- * everything in it, and a screen's one busy card is the one that is really on its way.
+ * the empty state, with the line that parts the member's XP from the chapter's work, so that a
+ * chapter with nothing finished yet sees nothing move when the answer comes. The chapter's shell
+ * draws the same shape, unseen, while it asks who the member is (`feedWaitingShape`): that copy is
+ * not busy itself, since the shell's main content says so for everything in it, and a screen's one
+ * busy card is the one that is really on its way.
  */
 const waitingCard = (busy: boolean) => (
   <Card aria-busy={busy || undefined} className="grid grid-cols-1 gap-16">
@@ -74,7 +75,7 @@ const waitingCard = (busy: boolean) => (
     <p aria-hidden className="text-body-sm">
       <Bar>{words.yourXp(0)}</Bar>
     </p>
-    <p aria-hidden className="text-body-sm">
+    <p aria-hidden className="border-t border-line pt-16 text-body-sm">
       <Bar>{words.none}</Bar>
     </p>
     <p className="sr-only">{text.load.waiting}</p>
