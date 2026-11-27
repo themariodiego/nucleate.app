@@ -4005,12 +4005,12 @@
       "story": "3.3",
       "title": "Claim a task",
       "parent": "NA-3",
-      "status": "In QA",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-3-stories.md#story-33-claim-a-task",
       "criteria": 5,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-27T08:58",
-      "updates": 10,
+      "updated": "2026-11-27T09:07",
+      "updates": 17,
       "comments": [
         {
           "at": "2026-11-26T21:51",
@@ -4071,8 +4071,101 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In QA. Review, second pass: approved. Range 6992de6..45d5d56 read by the same code reviewer (no must-fix: A36 through can() and the one moves table, the reason in task_events, the former holder told and nobody else, 403 before the task is read; the holder through the one projection; KeyboardPlace.elseTo sound) and looked at again by the same design reviewer (both must-fix fixed, all should-fix fixed, A36 reads well; axe clean on 19 states). The orchestrator's five checks on c60cf53: typecheck pass, lint pass, pnpm test 939 of 939, pnpm e2e 234 of 235 in 13.4 min with the one failure in story 2.6's setup (a 409 starting a fresh chapter, a short-name collision seen before; passed alone), pnpm check pass (isolation 127 of 127, shell 154.4 KB of 180). Carried items in docs/reviews/na-30-review.md, second pass (3.4: a task in review and the count of three, the keyboard rule for Submit, the crowded block; 3.5: told's queries and three small ones; gate: the stale-cookie 401, the suite's known flaky starts). To QA: five criteria at e2e/na-30.spec.ts (AC1 to AC5 as the hand-over names them); AC5's film must make clear which of the two claims won and that the other was told it has gone; A36's take back and reassign should be seen in a film if a test shows it."
+        },
+        {
+          "at": "2026-11-27T09:06",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Open a task, read what done looks like, claim it: In progress under her name: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Open a task, read what done looks like, claim it: In progress under her name",
+              "path": "evidence/NA-30/ac1.webm",
+              "bytes": 2149413
+            }
+          ]
+        },
+        {
+          "at": "2026-11-27T09:06",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — A fourth claim is refused and says why: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "A fourth claim is refused and says why",
+              "path": "evidence/NA-30/ac2.webm",
+              "bytes": 1116822
+            }
+          ]
+        },
+        {
+          "at": "2026-11-27T09:06",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Give back with a reason; it returns to Open (Open not readable on a phone): fail",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "fail",
+              "label": "Give back with a reason; it returns to Open (Open not readable on a phone)",
+              "path": "evidence/NA-30/ac3.webm",
+              "bytes": 2358387
+            }
+          ]
+        },
+        {
+          "at": "2026-11-27T09:06",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC4 — A lead or coordinator assigns; a member cannot; the assignee is told on Home: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "A lead or coordinator assigns; a member cannot; the assignee is told on Home",
+              "path": "evidence/NA-30/ac4.webm",
+              "bytes": 2318436
+            }
+          ]
+        },
+        {
+          "at": "2026-11-27T09:06",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC5 — Two claims at one moment: one holds it, the other is told it has gone: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 5,
+              "result": "pass",
+              "label": "Two claims at one moment: one holds it, the other is told it has gone",
+              "path": "evidence/NA-30/ac5.webm",
+              "bytes": 854107
+            }
+          ]
+        },
+        {
+          "at": "2026-11-27T09:07",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence, story 3.3 (NA-30). Recorded once with `pnpm seed && pnpm e2e:evidence e2e/na-30.spec.ts` on `a75e695` (code head `45d5d56`): 9 of 9 tests passed in 4.6 min; `results.json` holds no `no close-up` note. Frames cut every two seconds (the last two at four a second, and AC3's Board step at five a second) into `evidence/NA-30/frames/`, looked at full size and at 390 wide.\n\n- **AC1: pass.** Nora opens \"Plan the first chapter meetup\", the close-up reads \"What done looks like\" and its text; after Claim task \"NE You hold this task.\" is readable for about 4 s; on Board the close-up reads \"In progress 1\", the row and \"NE Nora Example\" (4 s); Mine reads \"In progress 1 of 1\"; at 390 and 320 the page reads the same. Video: `test-results/na-30-AC1-I-open-a-task-re-e9a24-o-In-progress-under-my-name-evidence/video.mp4`\n- **AC2: pass.** Board reads \"In progress 3\"; on the fourth task, after Claim task, the close-up reads \"You hold three tasks already. Give one back to claim this one.\" in red under the button for about 4 s; Board still reads \"In progress 3\". (The last close-up cuts the Open column at the left edge, \"…he talk\"; the refusal is the proof.) Video: `test-results/na-30-AC2-I-can-hold-at-mo-f98c7-urth-claim-tells-me-why-not-evidence/video.mp4`\n- **AC3: fail, cannot be read on a phone.** The refusal \"Say why, in a few words.\" under the empty field and \"No time this week.\" in it are readable, and so is \"Given back by Nora Example: “No time this week.”\" (about 5 s). But the step \"On Board it stands under Open again\" never shows the word Open readably: the whole screen holds \"Open 3\" at about 5 pixels at 390 wide, and the close-up comes to rest on the card \"List three partners to contact · Example Medium\", the third in its column, with no column heading in it. \"Open 3\" above the card passes through one frame of the zoom (under half a second). \"It returns to Open\" is therefore not seen. Video: `test-results/na-30-AC3-I-give-a-task-ba-90a63-ason-and-it-returns-to-Open-evidence/video.mp4`\n- **AC4: pass.** Greta, a lead: \"Claim task\", \"Assign to\", \"Choose a member\", \"Assign\" readable; after Assign \"NE Held by Nora Example.\" (4 s); Carl, a coordinator: \"Assign to\" readable; Nora, a member: the close-up shows \"Claim task\" and the card's end, no Assign to; Nora's Home: \"Greta Example assigned you “Write a welcome post for new members”.\" (about 8 s, at 1280 and on a phone); the link leads to \"You hold this task.\"; Board reads \"In progress 1\" with \"NE Nora Example\". Video: `test-results/na-30-AC4-a-lead-or-coordi-fe5c9-task-to-someone-who-is-told-evidence/video.mp4`\n- **AC5: pass.** Carl won this recording. Nora's page reads \"It has gone. Somebody claimed it a moment ago.\" in the close-up for about 4 s; Board reads \"In progress 1\" with one card. Two things are seen only in the caption, not in the app's readable words: who won (\"Held by Carl Example.\" on Nora's page is only on the whole screen) and the holder's name on Board (the close-up's bottom edge cuts the \"CE Carl Example\" line off). The criterion (\"one gets it, the other is told it has gone\") is proven; the review's wish that the film make clear which claim won rests on the caption. Video: `test-results/na-30-AC5-if-two-people-cl-32fb4-e-other-is-told-it-has-gone-evidence/video.mp4`\n\n**Beyond the criteria: answer A36 (a lead takes a held task back or reassigns it).** Film: `test-results/na-30-A-lead-takes-a-held--05257--holder-is-told-answer-A36--evidence/video.mp4`, copied to `evidence/NA-30/a36.mp4`. Readable: \"Why you take it back\", \"Say why, in a few words.\" when Assign is pressed with no reason, \"Nora is away this week.\", \"CE Held by Carl Example.\", on Nora's Home \"Greta Example gave “Plan the first chapter meetup” to Carl Example.\", \"Given back by Greta Example: “Carl has three already.”\", on Carl's Home \"Greta Example took back “Plan the first chapter meetup”. It is open again.\", and a member's page with \"Held by Carl Example.\" and nothing to press. It reads well. The gallery shows only tests named for a criterion, so this film is not on it.\n\nGallery: https://nucleate-app-evidence.pages.dev/na-30/ . Note: the gallery page labels every criterion \"Passed\", AC3 included, because `pnpm evidence:publish` writes the test's status, not QA's verdict; the board's AC3 says fail.\n\nRecord again: `pnpm seed && pnpm e2e:evidence e2e/na-30.spec.ts && pnpm evidence:publish`"
+        },
+        {
+          "at": "2026-11-27T09:07",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Progress. QA: returned. One criterion failed on video; nothing was changed by QA.\n\n- **AC3 (give back with a reason; it returns to Open): fail, cannot be read on a phone.** Step \"On Board it stands under Open again\" (`e2e/na-30.spec.ts`, AC3 at line 154): the close-up rests on the card \"List three partners to contact\", the third card of its column, and leaves out the column's heading, so \"Open 3\" is readable only for one frame of the zoom (under half a second); on the whole screen it is about 5 pixels high at 390 wide. What was seen in its place: the card's title and \"Example Medium\" alone. The run noted no `no close-up` for it. To be seen, the step should name the Open column's heading with the card (as AC1's and AC4's Board steps name \"In progress 1\" with the row), or be two steps. The rest of AC3 is readable: \"Say why, in a few words.\", \"No time this week.\", \"Given back by Nora Example: “No time this week.”\".\n- **Worth taking in the same round (AC5 passed):** the Board close-up's bottom edge cuts the holder's line (\"CE Carl Example\") off, and \"Held by Carl Example.\" on the loser's page is only on the whole screen, so which claim won is said by the caption alone; the review asked the film to make it clear. AC2's last close-up cuts the Open column at the left edge (\"…he talk\").\n- Failed criterion's video: `evidence/NA-30/ac3.webm` (MP4 in the test's folder under `test-results/`); frames in `evidence/NA-30/frames/ac3/`."
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-30/"
     },
     {
       "key": "NA-31",
