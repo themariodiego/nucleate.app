@@ -33,3 +33,15 @@ Axe's "incomplete" on a phone sheet's button labels (the shared `Sheet` under th
 ### Size
 
 About 650 lines of product code against the aim of 400. Separable before the feature: the `AskSheet` extraction (about 115 lines), the skeleton pill, the `idIn` move; the three starting templates as a commit after the routes. Not split now; noted for the epic report.
+
+## Second pass (28 November 2026)
+
+Range `299574e..2d1be39` on `story/na-35`, the short pass. The same code reviewer read the diff from git; the same design reviewer looked again at 320, 390 and 1280 with axe clean; the orchestrator ran the five checks alone on `c7d56af`: typecheck pass, lint pass, 1031 tests, the browser suite 252 of 254 in 11.4 minutes with the two failures story 1.4's reads of GitHub, which cannot start runs while the account's billing stops them, `pnpm check` pass with isolation 160 of 160 and the shell at 163.1 KB of 180.
+
+**Verdict: approved, In Review → In QA.** No must-fix from either reviewer.
+
+What held: the three toasts are named for a close-up under a paused clock; `deleteAsk.confirm` serves both sheets and neither caller maps; a lead's 403 on delete shows the page for the role (red before, forced through the browser); "Save as template" reads the title alone, the comment's reason true; the Template group parted by a line; the skeleton's pills where the words are; "Delete this template" a dense secondary; "Keep as a template" on the task page; the ask sheet on the components page (red before). Nothing under the Worker or `shared` changed; no earlier spec changed.
+
+### Carried
+
+- Gate: the first pass's list (a chapter from before migration `0014` gets no templates, revisit before the first real chapter; the welcome playbook names the example tasks and not the templates; axe's "incomplete" on a phone sheet's labels under the bar; quiet buttons in forced colours unverified by eye); Q77 is answered as built for now (A42).
