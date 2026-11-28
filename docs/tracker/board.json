@@ -4917,12 +4917,12 @@
       "story": "3.8",
       "title": "Start from a template",
       "parent": "NA-3",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-3-stories.md#story-38-start-from-a-template",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-28T08:57",
-      "updates": 15,
+      "updated": "2026-11-28T09:02",
+      "updates": 19,
       "comments": [
         {
           "at": "2026-11-27T23:41",
@@ -5033,6 +5033,50 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In QA. Review, third pass: spec only. The diff 1c10fd5..4487195 touches e2e/na-35.spec.ts alone (AC2 chooses each starting template in turn in Gamma and Alpha with a close-up on the filled title and the chapter named; the clock installed once per test); no product code, no reviewer asked again. The orchestrator confirmed typecheck pass, lint pass, the spec 4 of 4. To QA: record again; judge AC2 for the three titles read on screen in both chapters, and AC1 as before."
+        },
+        {
+          "at": "2026-11-28T09:02",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Save a task as a template and create a task from one: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Save a task as a template and create a task from one",
+              "path": "evidence/NA-35/ac1.webm",
+              "bytes": 4797214
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T09:02",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — A new chapter starts with templates for common jobs: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "A new chapter starts with templates for common jobs",
+              "path": "evidence/NA-35/ac2.webm",
+              "bytes": 3417757
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T09:02",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence, second recording, story 3.8 (NA-35). Recorded on `e84b6d2` (code head `2d1be39`, unchanged; the spec alone changed) after `pnpm seed`, with one run of `pnpm e2e:evidence e2e/na-35.spec.ts`: 4 of 4 green in 3.4 minutes, and no `no close-up` note. I judged both criteria from their films: frames every two seconds and every second at 390 wide, the last two seconds at four a second, and five a second where a close-up was near two seconds. The frames are in `evidence/NA-35/frames/e84b6d2/`.\n\n- **AC1, I can save a task as a template and create a task from a template: pass.** `evidence/NA-35/ac1.webm` (MP4, 94.2 s).\n  - On the task's page, \"Keep as a template\" with \"Save as template\", then \"Saved as a template.\" in close-up for about five seconds.\n  - The template chosen on a new task, and each field read in close-up: \"Book the hall for the spring talk\", its why, its done, \"Events\", \"Large · 50 XP\". After publishing, the Board row \"Book the hall for the summer talk\" shows \"Events\" and \"Large\".\n  - \"Order catering for an event\" saved from the form, then \"This template exists already.\" for about three seconds.\n  - The sheet \"Delete this template?\" for about four seconds. \"Template deleted.\" in close-up for about 2.0 s (67.6 to 69.6 s, at the limit as before). The menu then reads \"No template\" with the words still in the form.\n  - Nora sees \"Suggest a task\" and no template menu. The film ends steady at 1280, 390 and 320.\n- **AC2, a new chapter starts with templates for common jobs such as booking a venue, writing an event post and thanking a speaker: pass.** `evidence/NA-35/ac2.webm` (MP4, 72.3 s). The gap from the first recording is closed. Each starting template is chosen in turn, with the chapter named in the caption, and its title is read in close-up at 390 wide for two seconds or more:\n  - In Gamma, a new chapter: \"Book a venue for an event\" (about 9 to 11 s), \"Write the post for an event\" (about 13 to 17 s), \"Thank a speaker\" (about 28 to 30 s).\n  - In Alpha, the demo chapter: \"Book a venue for an event\" (about 51 to 53 s), \"Write the post for an event\" (about 55 to 58 s), \"Thank a speaker\" (about 64.6 to 67 s).\n  - \"Thank a speaker\" in Gamma, read as a clear task: its why (\"A speaker who is thanked comes back, and tells others to come.\"), its done and \"Small · 10 XP\" are read in close-up. After publishing, the task's page shows the green \"What done looks like\" box with the template's words.\n  - The film ends steady at 320 on \"Book a venue for an event\".\n\nGallery: https://nucleate-app-evidence.pages.dev/na-35/\n\nRe-record with: `pnpm seed && pnpm e2e:evidence e2e/na-35.spec.ts`, then `pnpm evidence:publish`."
+        },
+        {
+          "at": "2026-11-28T09:02",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-35/"
