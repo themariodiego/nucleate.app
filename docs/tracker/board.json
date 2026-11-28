@@ -4917,12 +4917,12 @@
       "story": "3.8",
       "title": "Start from a template",
       "parent": "NA-3",
-      "status": "In Progress",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-3-stories.md#story-38-start-from-a-template",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-28T08:39",
-      "updates": 12,
+      "updated": "2026-11-28T08:55",
+      "updates": 14,
       "comments": [
         {
           "at": "2026-11-27T23:41",
@@ -5015,6 +5015,18 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Progress. In QA -> In Progress. QA on `6117a07` (code head `2d1be39`): AC1 passed, AC2 failed. Nothing was fixed in QA.\n\n**AC2, fail: the proof is not on screen** (`evidence/NA-35/ac2.webm`; the test was green, and its error line is none).\n- In the film, \"Write the post for an event\" is never seen, in Gamma or in Alpha.\n- \"Gamma is new: the form for a new task offers three templates\" and \"The demo chapter Alpha has the same three, as every chapter does\" each film the closed menu reading \"No template\". The three titles their captions claim are checked in the page, not shown. A closed menu draws none of its entries, as the hand-over says, so a viewer gets the caption's word and nothing more.\n- \"Book a venue for an event\" is seen only in the closing 320-wide shot, and nothing on screen says which chapter it belongs to.\n\nWhat is needed (the builder's choice how): each of the three starting titles readable at 390 wide for two seconds in a new chapter, and the demo chapter's offer shown, not only stated in a caption. For example, show each one chosen in turn in the title's field, or show the entries some other way that is filmed. \"Thank a speaker\", started and read as a clear task, already passes and can stay as it is.\n\nAC1 passed; nothing to do there. One close-up is at the limit: \"Template deleted.\" is read for about 2.0 s."
+        },
+        {
+          "at": "2026-11-28T08:55",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "Hand-over after QA's return, story 3.8 (NA-35). Started from `1c10fd5`; the spec's changes are `cf7ba25` (AC2) and `4487195` (AC1's clock), and the board's commit after them is the head on `story/na-35`, pushed. The local app is stopped. The to-do list was QA's comment: AC2's film must show the three starting templates in a new chapter and in the demo chapter, not a closed menu. Spec only; no product code changed.\n\n**What changed (`e2e/na-35.spec.ts`, AC2, `cf7ba25`)**\n- `offersTheThree(chapter, slug)`: opens the form, asserts the menu's entries in the page as before (\"No template\" and the three), and then, for \"Book a venue for an event\" and \"Write the post for an event\", chooses each in turn in a step of its own, \"In Gamma, Book a venue for an event fills the title\", whose close-up is the Title field holding that title; the chapter is named in the caption, since the shell shows no chapter name on a phone.\n- \"Thank a speaker\" is chosen the same way, in a step \"In Gamma, Thank a speaker fills the title\", and the steps that read its why, done and size and publish it stay as QA passed them.\n- Alpha: after `as('alpha.lead')`, the same helper (\"In Alpha, Book a venue for an event fills the title\", \"In Alpha, Write the post for an event fills the title\") and then \"In Alpha, Thank a speaker fills the title\".\n- The closing step at 1280 and 320 is as before. A closed menu is named for a close-up nowhere any more.\n\n**Also taken, `4487195` (AC1, spec only):** the first recording of this round failed AC1 at its second `page.clock.install()` (\"Cannot fast-forward to the past\"): a second install in one test re-bases the clock, so the pause after it could lie in its past, and it had passed in the recording before by timing alone. The clock is now installed once, before the first toast step, and only paused and resumed after; AC1 ran green fast and in the recording.\n\n**Checks on `4487195`**\n- `pnpm typecheck`: pass. `pnpm lint`: pass. The spec: AC2 green alone, then the whole spec in the recording.\n- `pnpm e2e:evidence e2e/na-35.spec.ts`, once on `4487195` after `pnpm seed`: 4 of 4 (3.4 minutes), and `results.json` holds no `no close-up` note.\n- Frames of AC2's film at 390 wide, one every two seconds: \"Book a venue for an event\", \"Write the post for an event\" and \"Thank a speaker\" each read in the Title field in close-up, under \"In Gamma, … fills the title\" (two to three frames each, about four to six seconds) and again under \"In Alpha, … fills the title\"; Thank a speaker's why, done, \"Small · 10 XP\" and the green box on the task's page as QA passed them; the closing shot at 320 shows \"Book a venue for an event\" chosen in Alpha.\n- The other three checks (`pnpm test`, `pnpm e2e`, `pnpm check`) ran green on `2d1be39`, the code head, which this change does not touch (the counts are in the hand-over before this one)."
+        },
+        {
+          "at": "2026-11-28T08:55",
+          "author": "Claude",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-35/"
