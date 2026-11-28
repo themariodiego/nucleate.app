@@ -4917,12 +4917,12 @@
       "story": "3.8",
       "title": "Start from a template",
       "parent": "NA-3",
-      "status": "In QA",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-3-stories.md#story-38-start-from-a-template",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-28T08:32",
-      "updates": 8,
+      "updated": "2026-11-28T08:39",
+      "updates": 12,
       "comments": [
         {
           "at": "2026-11-27T23:41",
@@ -4971,8 +4971,53 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In Review -> In QA. Review, second pass: approved. Range 299574e..2d1be39 read by the same code reviewer (no must-fix: each item has its test, the two behaviour changes red before; nothing under the Worker or shared changed) and looked at again by the same design reviewer (both should-fix met; the group parted by a line, the skeleton's pills where the words are, Delete this template a dense secondary, Keep as a template, the ask sheet on the components page, a lead's 403 on delete as the page for the role; axe clean). The orchestrator's five checks on c7d56af: typecheck pass, lint pass, pnpm test 1031 of 1031, pnpm e2e 252 of 254 in 11.4 min with the two failures story 1.4's GitHub reads while the account's billing stops its runs, pnpm check pass (isolation 160 of 160, shell 163.1 KB of 180). Carried in docs/reviews/na-35-review.md, second pass (gate: the keyboard on body after a 403 page takes the form's place, and the first pass's list). To QA: two criteria at e2e/na-35.spec.ts (AC1 line 46, AC2 line 233 as the hand-over names them); the three toasts are now framed."
+        },
+        {
+          "at": "2026-11-28T08:38",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Save a task as a template and create a task from one: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Save a task as a template and create a task from one",
+              "path": "evidence/NA-35/ac1.webm",
+              "bytes": 4823375
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T08:38",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — A new chapter starts with templates for common jobs: fail",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "fail",
+              "label": "A new chapter starts with templates for common jobs",
+              "path": "evidence/NA-35/ac2.webm",
+              "bytes": 2241245
+            }
+          ]
+        },
+        {
+          "at": "2026-11-28T08:39",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "QA evidence, story 3.8 (NA-35). Recorded on `6117a07` (code head `2d1be39`) after `pnpm seed`, with one run of `pnpm e2e:evidence e2e/na-35.spec.ts`: 4 of 4 green in 3.0 minutes, and no `no close-up` note in `results.json`. I judged each criterion from its film, not from the test's green: frames every two seconds at full size and at 390 wide, the last two seconds at four a second, and finer cuts where a close-up was near two seconds. The frames are in `evidence/NA-35/frames/`.\n\n- **AC1, I can save a task as a template and create a task from a template: pass.** `evidence/NA-35/ac1.webm` (MP4, 92.8 s). At 390 wide you can read \"Keep as a template\" with \"Save as template\" on the task's page, then \"Saved as a template.\" in close-up for about six seconds. Choosing the template fills the form, and each field is read in close-up: \"Book the hall for the spring talk\", its why, its done, \"Events\", \"Large · 50 XP\". After publishing, the Board's row \"Book the hall for the summer talk\" shows \"Events\" and \"Large\". \"Order catering for an event\" is saved from the form. \"This template exists already.\" is shown for about four seconds. The sheet \"Delete this template?\" with \"What it put in the form stays. Tasks made from it stay as they are.\" holds about 3.5 s (61.5 to 64.5 s). \"Template deleted.\" holds in close-up about 2.0 s (66.5 to 68.5 s, right at the limit). The menu then reads \"No template\" with the words still in the form. Nora sees \"Suggest a task\" and no template menu. The film ends steady at 1280, 390 and 320.\n- **AC2, a new chapter starts with templates for common jobs such as booking a venue, writing an event post and thanking a speaker: fail (the proof is not on screen).** `evidence/NA-35/ac2.webm` (MP4, 51.2 s). \"Thank a speaker\" is proved well. It is chosen in Gamma, its title, why (\"A speaker who is thanked comes back, and tells others to come.\"), done and \"Small · 10 XP\" are read in close-up, and after publishing, the task's page shows the green \"What done looks like\" box with the template's words. The other two templates, and the demo chapter, are not on screen:\n  - \"Write the post for an event\" does not appear in any frame. I checked one frame a second over the whole film.\n  - The step \"Gamma is new: the form for a new task offers three templates\" (about 6 to 12 s) and the step \"The demo chapter Alpha has the same three, as every chapter does\" (about 40 to 45 s) show the closed menu reading \"No template\" and nothing else. Their captions claim three templates, but the close-ups show none. The test checks the menu's options in the page, and a viewer cannot see them.\n  - \"Book a venue for an event\" appears only in the last step (\"At 1280 and 320 wide the templates read the same\"), in a menu and title field on a 320-wide screen. Nothing on screen says which chapter it is.\n  A person watching cannot see that a new chapter, or the demo chapter, starts with an event-post template.\n\nRe-record with: `pnpm seed && pnpm e2e:evidence e2e/na-35.spec.ts`, then `pnpm evidence:publish`.\n\nGallery: https://nucleate-app-evidence.pages.dev/na-35/ (both films, the AC2 film as the failed criterion's evidence).\n\nAlso seen: the two tests that are not criteria (a deletion refused by role shows the page for a role; the components page's ask sheet) were green. QA does not judge them."
+        },
+        {
+          "at": "2026-11-28T08:39",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In QA -> In Progress. In QA -> In Progress. QA on `6117a07` (code head `2d1be39`): AC1 passed, AC2 failed. Nothing was fixed in QA.\n\n**AC2, fail: the proof is not on screen** (`evidence/NA-35/ac2.webm`; the test was green, and its error line is none).\n- In the film, \"Write the post for an event\" is never seen, in Gamma or in Alpha.\n- \"Gamma is new: the form for a new task offers three templates\" and \"The demo chapter Alpha has the same three, as every chapter does\" each film the closed menu reading \"No template\". The three titles their captions claim are checked in the page, not shown. A closed menu draws none of its entries, as the hand-over says, so a viewer gets the caption's word and nothing more.\n- \"Book a venue for an event\" is seen only in the closing 320-wide shot, and nothing on screen says which chapter it belongs to.\n\nWhat is needed (the builder's choice how): each of the three starting titles readable at 390 wide for two seconds in a new chapter, and the demo chapter's offer shown, not only stated in a caption. For example, show each one chosen in turn in the title's field, or show the entries some other way that is filmed. \"Thank a speaker\", started and read as a clear task, already passes and can stay as it is.\n\nAC1 passed; nothing to do there. One close-up is at the limit: \"Template deleted.\" is read for about 2.0 s."
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-35/"
     },
     {
       "key": "NA-4",
