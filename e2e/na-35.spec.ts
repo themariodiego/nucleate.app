@@ -251,13 +251,27 @@ test('AC2: a new chapter starts with templates for common jobs: booking a venue,
     done: 'The speaker has had a note of thanks by name within three days, saying what the chapter took from the talk.',
   };
 
-  await test.step('Gamma is new: the form for a new task offers three templates', async () => {
-    await openNewTask(page, gamma.slug);
+  /**
+   * A closed menu draws none of its entries, and the browser's own menu cannot be filmed open: so
+   * each starting template is chosen in turn, and the step shows its title filled into the form,
+   * with the chapter named in the caption. The menu's three entries are asserted in the page too.
+   */
+  const offersTheThree = async (chapter: string, slug: string) => {
+    await openNewTask(page, slug);
     await expect(templates(page).getByRole('option')).toHaveText([
       'No template',
       ...startingTemplates,
     ]);
-    await expect(closeUp(templates(page))).toBeVisible();
+    for (const template of startingTemplates.slice(0, 2)) {
+      await test.step(`In ${chapter}, ${template} fills the title`, async () => {
+        await templates(page).selectOption({ label: template });
+        await expect(closeUp(field(page, 'Title'))).toHaveValue(template);
+      });
+    }
+  };
+
+  await test.step('Gamma is new: its form for a new task offers three templates', async () => {
+    await offersTheThree('Gamma', gamma.slug);
     await expectNoAccessibilityViolations(page);
   });
   await test.step('Each is written as a clear task: why it matters, what done looks like, a size', async () => {
@@ -270,7 +284,7 @@ test('AC2: a new chapter starts with templates for common jobs: booking a venue,
     }
     await caption(page, 'Each template says why it matters and what done looks like, with a size');
   });
-  await test.step('Greta chooses Thank a speaker: the title is filled in', async () => {
+  await test.step('In Gamma, Thank a speaker fills the title', async () => {
     await templates(page).selectOption({ label: 'Thank a speaker' });
     await expect(closeUp(field(page, 'Title'))).toHaveValue('Thank a speaker');
   });
@@ -298,12 +312,11 @@ test('AC2: a new chapter starts with templates for common jobs: booking a venue,
   });
   await test.step('The demo chapter Alpha has the same three, as every chapter does', async () => {
     await as('alpha.lead');
-    await openNewTask(page, 'alpha');
-    await expect(templates(page).getByRole('option')).toHaveText([
-      'No template',
-      ...startingTemplates,
-    ]);
-    await expect(closeUp(templates(page))).toBeVisible();
+    await offersTheThree('Alpha', 'alpha');
+  });
+  await test.step('In Alpha, Thank a speaker fills the title', async () => {
+    await templates(page).selectOption({ label: 'Thank a speaker' });
+    await expect(closeUp(field(page, 'Title'))).toHaveValue('Thank a speaker');
   });
   await test.step('On a computer and the narrowest phone the templates read the same, and nothing sticks out', async () => {
     for (const size of [desktop, narrowest]) {
