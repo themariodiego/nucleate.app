@@ -1,6 +1,7 @@
 import {
   isOffBoard,
   neededToPublish,
+  newTemplateSchema,
   taskLimits,
   taskSizes,
   timeZoneLabel,
@@ -8,6 +9,7 @@ import {
   type Task,
   type Tasks,
   type TaskSize,
+  type Template,
 } from '@nucleate/shared';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { useRef, useState, type KeyboardEvent, type SubmitEvent } from 'react';
@@ -17,11 +19,12 @@ import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { Choice } from '../ui/choice';
 import { Field, TextArea } from '../ui/field';
-import { giveKeyboardTo } from '../ui/keyboard';
+import { giveKeyboardTo, oncePerGesture } from '../ui/keyboard';
 import { useLeaveGuard } from '../ui/leave-guard';
 import { lacking, typedFrom, useSendTask, type Lacking } from './send-task';
 import { TaskButtons } from './task-buttons';
 import { standingOf } from './task-parts';
+import { StartFromTemplate, templateFromTyped, useSaveTemplate } from './templates';
 
 const words = text.tasks;
 
@@ -45,6 +48,9 @@ function sendOnEnter(event: KeyboardEvent<HTMLTextAreaElement>) {
  * A team or a playbook that is gone meanwhile takes only that choice with it. Cancel goes back to
  * the Board, and leaving with something typed and not written asks first (`useLeaveGuard`). The
  * card keeps a form's width wherever it stands: a task's address is a reading column (story 3.4).
+ * For a member who may publish (story 3.8), a new task starts from a template where they choose
+ * one (`StartFromTemplate`), which fills the form with its words, and what the form holds is kept
+ * as a template with "Save as template" (`useSaveTemplate`), a title being all it needs.
  */
 export function TaskForm({
   task,
@@ -60,7 +66,7 @@ export function TaskForm({
   mayPublish: boolean;
   /** Somebody else published or decided on the task meanwhile: it is shown as it is now. */
   onMoved: () => void;
-  /** A team or a playbook the task named is gone: the choices are asked for anew. */
+  /** A team or a playbook the task named is gone, or the templates changed: the choices are asked for anew. */
   onChoiceGone: () => void;
   /** The server says the member may not publish, whatever the page knew of their role. */
   onNotAllowed: () => void;
@@ -91,6 +97,30 @@ export function TaskForm({
     done: useRef<HTMLTextAreaElement>(null),
   };
   const title = useTitleTakesKeyboard();
+  const template = useSaveTemplate(onChoiceGone, onNotAllowed);
+  /**
+   * Keeps what the form holds as a template. The title is the one thing the shared schema can
+   * refuse here, since every other field is held to its length by its own control and the menus
+   * offer only what the chapter has: it is read on its own, and with none the title's field says so.
+   */
+  const saveAsTemplate = () => {
+    const title = newTemplateSchema.shape.title.safeParse(typed.title);
+    if (!title.success) {
+      setTries(tries + 1);
+      setWrong({ title: lacking.title });
+      fields.title.current?.focus();
+      return;
+    }
+    template.save({ ...templateFromTyped(typed), title: title.data });
+  };
+  /** Fills the form with a template's words: the due date is the task's own, and stays as typed. */
+  const startFrom = ({ title: name, why, done, size, teamId, playbookId }: Template) => {
+    setTyped((before) => ({
+      ...before,
+      ...{ title: name, why, done, size, teamId: teamId ?? '', playbookId: playbookId ?? '' },
+    }));
+    setWrong({});
+  };
   const { sending, send } = useSendTask(task, {
     // Every field that lacks something is told so at once; the keyboard goes to the first.
     lacking: (named) => {
@@ -161,6 +191,14 @@ export function TaskForm({
         }}
         className="grid grid-cols-1 gap-16"
       >
+        {task === undefined && mayPublish && (
+          <StartFromTemplate
+            templates={board.templates}
+            onChoose={startFrom}
+            onChanged={onChoiceGone}
+            notAllowed={onNotAllowed}
+          />
+        )}
         {/* One line of words, in a field that takes the lines a long title needs to be read whole.
             Its hint and its error are each one short line, so no room is kept for a second (story
             3.4: the two-line room under Title and Due date made the form's gaps uneven on phones). */}
@@ -217,6 +255,11 @@ export function TaskForm({
               send(state, typed);
             }}
           />
+          {mayPublish && (
+            <Button variant="quiet" loading={template.saving} {...oncePerGesture(saveAsTemplate)}>
+              {words.templates.saveAs}
+            </Button>
+          )}
           <Button variant="quiet" onClick={() => void cancel()}>
             {words.cancel}
           </Button>

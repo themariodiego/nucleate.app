@@ -14,12 +14,12 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { api, photoAt, refusalOf, useAnswer, wasAnswered } from '../api';
 import { useMe } from '../shell/chapter';
 import { text } from '../text';
+import { AskSheet } from '../ui/ask-sheet';
 import { Avatar } from '../ui/avatar';
 import { Button } from '../ui/button';
-import { giveKeyboardTo, oncePerGesture, restOfGestureGoesNowhere } from '../ui/keyboard';
+import { giveKeyboardTo, oncePerGesture } from '../ui/keyboard';
 import { KeyboardPlace } from '../ui/keyboard-place';
 import { NotLoaded } from '../ui/not-loaded';
-import { Sheet } from '../ui/sheet';
 import { Bar } from '../ui/skeleton';
 import { useToast } from '../ui/toast';
 import { bodyOf, CommentField, draftOf, emptyDraft, type Draft } from './comment-field';
@@ -335,50 +335,6 @@ function CommentRow({
   );
 }
 
-/**
- * The question before a comment goes: Delete, then Cancel last, at the bottom, where a second tap
- * on a phone lands once the sheet has risen under the finger, and with the keyboard (the one rule
- * for a sheet's buttons, `docs/DESIGN.md`).
- */
-function DeleteSheet({
-  open,
-  onCancel,
-  onDelete,
-}: {
-  open: boolean;
-  onCancel: () => void;
-  onDelete: () => void;
-}) {
-  const cancel = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (open) cancel.current?.focus();
-  }, [open]);
-  const asked = words.deleteAsk;
-  return (
-    <Sheet label={asked.title} open={open} onClose={onCancel}>
-      <div className="grid grid-cols-1 gap-24">
-        <div className="grid grid-cols-1 gap-8">
-          <h2 className="text-title-sm">{asked.title}</h2>
-          <p className="text-body-sm text-ink-soft">{asked.means}</p>
-        </div>
-        <div className="grid grid-cols-1 gap-12">
-          <Button
-            {...oncePerGesture(() => {
-              restOfGestureGoesNowhere();
-              onDelete();
-            })}
-          >
-            {asked.delete}
-          </Button>
-          <Button ref={cancel} variant="secondary" {...oncePerGesture(onCancel)}>
-            {asked.cancel}
-          </Button>
-        </div>
-      </div>
-    </Sheet>
-  );
-}
-
 /** The activity in grey while it is on its way: one row's room. */
 const waiting = (
   <p aria-busy className="text-body-sm">
@@ -463,12 +419,13 @@ export function Activity({ taskId, heard }: { taskId: string; heard: number }) {
           </ul>
         ))}
       <NewComment taskId={taskId} refresh={askAnew} />
-      <DeleteSheet
+      <AskSheet
         open={deleting !== undefined}
+        asked={words.deleteAsk}
         onCancel={() => {
           setDeleting(undefined);
         }}
-        onDelete={() => {
+        onConfirm={() => {
           if (deleting) remove(deleting);
         }}
       />

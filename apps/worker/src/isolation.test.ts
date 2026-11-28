@@ -105,6 +105,11 @@ const taken: Record<string, () => unknown> = {
   }),
   'POST /api/c/:chapter/tasks/:id/send-back': () => ({ comment: 'Add the photos.' }),
   'POST /api/c/:chapter/tasks/:id/comments': () => ({ body: 'Looks good to me.' }),
+  // A template of Beta's lead's words (story 3.8), kept for the next task like it.
+  'POST /api/c/:chapter/templates': () => ({
+    ...{ title: 'Order catering for an event', why: '', done: '', size: 'small' },
+    ...{ teamId: ofBeta.teams, playbookId: null },
+  }),
   'PUT /api/c/:chapter/tasks/:id/comments/:comment': () => ({ body: 'Looks good to me.' }),
   // Days pass in a chapter, for the local app's tests (story 3.7): behind the membership check.
   'POST /api/demo/c/:chapter/days-pass': () => ({ days: 1 }),
@@ -218,8 +223,8 @@ const reached = () =>
 beforeAll(async () => {
   expect((await ask('/api/demo/reset', { method: 'POST', headers: seedToken })).status).toBe(204);
   const [betasLead, birk] = [await signedInAs('beta.lead'), await signedInAs('beta.member1')];
-  // Birk has a photo, asks to join a team and comments on a task; Beta's lead invites a guest and
-  // keeps a draft.
+  // Birk has a photo, asks to join a team and comments on a task; Beta's lead invites a guest,
+  // keeps a draft and saves a template.
   const photo = await ask('/api/c/beta/me/photo', {
     method: 'PUT',
     headers: { ...birk, 'Content-Type': 'image/jpeg' },
@@ -239,10 +244,15 @@ beforeAll(async () => {
   const comment = await asked(birk, 'POST', '/api/c/beta/tasks/demo-task-1/comments', {
     body: 'Who takes this one?',
   });
-  expect([photo.status, request.status, invited.status, draft.status, comment.status]).toEqual([
-    ...[200, 200, 201, 201, 201],
+  const template = await asked(betasLead, 'POST', '/api/c/beta/templates', {
+    ...{ title: 'A template of Beta’s lead', why: '', done: '', size: 'small' },
+    ...{ teamId: ofBeta.teams, playbookId: null },
+  });
+  expect([photo, request, invited, draft, comment, template].map(({ status }) => status)).toEqual([
+    ...[200, 200, 201, 201, 201, 201],
   ]);
   ofBeta.comments = (await comment.json<{ id: string }>()).id;
+  ofBeta.templates = (await template.json<{ id: string }>()).id;
   expect((await approvedFor(birk, beta.slug)).status).toBe(200);
   ofBeta.photos = (await photo.json<{ photo: string }>()).photo;
   ofBeta.tasks = (await draft.json<{ id: string }>()).id;
@@ -370,6 +380,8 @@ it('asks the routes of every story so far, and a tool', () => {
       'GET /api/c/:chapter/notifications',
       'POST /api/c/:chapter/tasks/:id/still-on-it',
       'POST /api/c/:chapter/tasks/:id/snooze',
+      'POST /api/c/:chapter/templates',
+      'DELETE /api/c/:chapter/templates/:id',
       'POST /api/demo/c/:chapter/days-pass',
       'POST /api/c/:chapter/connector/consent',
       'POST /api/invitation',

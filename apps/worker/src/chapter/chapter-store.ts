@@ -13,6 +13,7 @@ import {
   type InviteRefused,
   type MemberChange,
   type NewTask,
+  type NewTemplate,
   type Submit,
   type Notifications,
   type OwnProfile,
@@ -62,10 +63,12 @@ import {
   tasks,
   teamMembers,
   teams,
+  templates,
   xpLedger,
 } from './schema';
 import { accentOf, changeSettings, nameKept, settingsWithHistory } from './settings';
 import { startingRows } from './starting-content';
+import { deleteTemplate, saveTemplate, type TemplateAnswer } from './templates';
 import { feedFor } from './xp';
 import {
   approveTask,
@@ -100,6 +103,7 @@ function writeStartingContent(tx: Transaction, rows: ReturnType<typeof startingR
   tx.insert(playbooks).values(rows.playbooks).run();
   tx.insert(onboardingSteps).values(rows.onboardingSteps).run();
   tx.insert(tasks).values(rows.tasks).run();
+  tx.insert(templates).values(rows.templates).run();
 }
 
 /** Whether a store has been started: it holds a playbook, a member or an invitation. */
@@ -118,10 +122,10 @@ const holdsTheDemoPlaybook = (tx: Transaction) =>
     .get() !== undefined;
 
 function empty(tx: Transaction): void {
-  // What names a task first, then a task, which names a team, a playbook and members; then a team
-  // and what names it, and the history: they point at its members.
+  // What names a task first, then a task and a template, which name a team, a playbook and
+  // members; then a team and what names it, and the history: they point at its members.
   const people = [auditLog, joinRequests, teamMembers, teams, photos, members, invitations];
-  const everything = [notifications, xpLedger, submissions, taskEvents, comments, tasks];
+  const everything = [notifications, xpLedger, submissions, taskEvents, comments, tasks, templates];
   for (const table of [...everything, ...people, settings, playbooks, onboardingSteps]) {
     tx.delete(table).run();
   }
@@ -789,6 +793,26 @@ export class ChapterStore extends DurableObject<Env> {
   #commented<Answer extends object | true | undefined>(answer: Answer): Answer {
     if (answer && (answer === true || !('refused' in answer))) this.broadcast(liveEvents.tasks);
     return answer;
+  }
+
+  /**
+   * Keeps a task's words as a template (`templates.ts`, story 3.8), in one transaction, for a
+   * member who may publish, and nothing for anybody else. No task changed, so the open tabs are
+   * told nothing: the form asks for the templates anew when it needs them.
+   */
+  saveTemplate(userId: string, asked: NewTemplate, now: Date): TemplateAnswer {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      return actor && saveTemplate(tx, actor, asked, now);
+    });
+  }
+
+  /** Deletes a template (`templates.ts`), for a member who may publish, and nothing for anybody else. The tasks made from it stand as they are. */
+  deleteTemplate(userId: string, id: string): true | { refused: 'noTemplate' } | undefined {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      return actor && deleteTemplate(tx, actor, id);
+    });
   }
 
   /** The chapter's finished work and the member's own XP (`xp.ts`), and nothing for anybody else. */

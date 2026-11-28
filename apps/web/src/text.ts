@@ -333,6 +333,33 @@ export const text = {
       kept: 'Noted. It stays yours.',
       snoozed: 'Snoozed for a day.',
     },
+    // Templates (story 3.8): a task's words kept for the next task like it, for whoever may
+    // publish. The menu on the form for a new task, the group on a task's page, the button on
+    // both, and the question before one goes.
+    templates: {
+      startFrom: 'Start from a template',
+      noTemplate: 'No template',
+      startHint: 'Fills the form with the template’s words.',
+      noneYet: 'No templates yet. Save a task as a template to start the next from it.',
+      group: 'Keep as a template',
+      keepsWords:
+        'Keeps its title, why it matters, what done looks like, size, team and playbook for the next task like it.',
+      saveAs: 'Save as template',
+      deleteIt: 'Delete this template',
+      deleteAsk: {
+        title: 'Delete this template?',
+        means: 'What it put in the form stays. Tasks made from it stay as they are.',
+        confirm: 'Delete',
+        cancel: 'Cancel',
+      },
+      // Toasts: one line, about thirty letters on the narrowest phone.
+      saved: 'Saved as a template.',
+      exists: 'This template exists already.',
+      deleted: 'Template deleted.',
+      gone: 'That template is gone.',
+      // No answer came: the server may have kept it, or deleted it, all the same.
+      noAnswer: 'No answer. Check the templates.',
+    },
     // The form a task is written in. Its titles: a new task, a member's suggestion, and a task
     // that is not on the board yet, opened by somebody who may publish it.
     titles: {
@@ -430,7 +457,7 @@ export const text = {
       deleteAsk: {
         title: 'Delete this comment?',
         means: 'It cannot be brought back.',
-        delete: 'Delete',
+        confirm: 'Delete',
         cancel: 'Cancel',
       },
       // Toasts: one line, about thirty letters on the narrowest phone.

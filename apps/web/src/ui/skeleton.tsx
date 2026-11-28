@@ -26,3 +26,10 @@ export const waitingLine = (said: string, type = 'text-body-sm') => (
 
 /** A control on its way: a grey block of its height and corners. */
 export const waitingBlock = (shape: string) => <div className={`${shape} bg-line`} />;
+
+/** A quiet button on its way: a grey pill of a button's height, as wide as its own words and in the middle, where a quiet button's words are. */
+export const waitingButton = (said: string) => (
+  <div className="inline-flex h-control items-center justify-self-center rounded-control bg-line px-24 text-body">
+    <span className="invisible">{said}</span>
+  </div>
+);

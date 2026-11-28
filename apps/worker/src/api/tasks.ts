@@ -2,7 +2,6 @@ import {
   assignSchema,
   commentSchema,
   giveBackSchema,
-  idInChapterSchema,
   newTaskSchema,
   sendBackSchema,
   submitSchema,
@@ -18,7 +17,7 @@ import { chapterStore } from '../chapter/doors';
 import type { TaskAnswer } from '../chapter/tasks';
 import { clock } from '../clock';
 import type { InChapter } from './api';
-import { bodyOf } from './body';
+import { bodyOf, idIn } from './body';
 
 /**
  * Answers as the chapter's store did: the task as it is now (`made` is 201 for a new one); 403
@@ -36,12 +35,6 @@ function answered(
   if (!('refused' in answer)) return c.json<Task | CommentEntry>(answer, made);
   return answer.refused === 'noTask' ? c.notFound() : c.json(answer, 409);
 }
-
-/** A task's id as it stands in an address, or that of a comment, or nothing for one that is no id of this chapter's shape. */
-const idIn = (c: Context<InChapter>, named = 'id') => {
-  const id = c.req.param(named);
-  return idInChapterSchema.safeParse(id).success ? id : undefined;
-};
 
 /**
  * A chapter's tasks (story 3.1), under `/api/c/:chapter/tasks`, behind the session and the

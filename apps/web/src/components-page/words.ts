@@ -156,6 +156,14 @@ export const words = {
     leave:
       'The question a form asks before its words are lost: Leave, then Stay, which has the keyboard',
     openLeave: 'Open the leave sheet',
+    ask: 'The question before something goes: the answer that does it, then Cancel, which has the keyboard',
+    openAsk: 'Open the ask sheet',
+    asked: {
+      title: 'Delete this thing?',
+      means: 'It cannot be brought back.',
+      confirm: 'Delete',
+      cancel: 'Cancel',
+    },
   },
   inputs: {
     title: 'Inputs',

@@ -34,7 +34,9 @@ export interface CommentSubject {
  * coordinator. `answer-join-requests` is accepting or declining a member who asked to join a team.
  * `change-settings` is reading the chapter's settings with their history, and changing them
  * (story 2.8). `publish-tasks` is writing a task as a draft, publishing one, and deciding on a
- * member's suggestion (story 3.1); suggesting one is every member's, and asks nothing here.
+ * member's suggestion (story 3.1), and (story 3.8) keeping a task's words as a template and
+ * deleting a template, since whoever may put a task on the board may keep its words for the next;
+ * suggesting one is every member's, and asks nothing here.
  * `assign-tasks` is giving an open task to a member to hold (story 3.3); claiming one and giving
  * it back are every member's, and ask nothing here either. `review-tasks` is approving work that
  * was handed in, or sending it back with a comment (story 3.5): for the task's named reviewer,

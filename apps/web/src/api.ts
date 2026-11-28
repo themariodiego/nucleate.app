@@ -20,6 +20,8 @@ import {
   taskRefusedSchema,
   taskSchema,
   tasksSchema,
+  templateRefusedSchema,
+  templateSchema,
   teamRefusedSchema,
   teamsSchema,
   type Assign,
@@ -28,6 +30,7 @@ import {
   type Invite,
   type NewTask,
   type NewTeam,
+  type NewTemplate,
   type MemberChange,
   type Profile,
   type SendBack,
@@ -184,6 +187,21 @@ async function writeComment(chapter: string, task: string, body: string, comment
 }
 
 /**
+ * Keeps a task's words as a template (story 3.8): the template as it is kept, or why it was not (a
+ * 409): its team or playbook is gone, or the chapter has a template of this title already. One the
+ * member may not save is `not-allowed`.
+ */
+async function saveTemplate(chapter: string, asked: NewTemplate) {
+  try {
+    const saved = await ask(`/api/c/${chapter}/templates`, 'POST', asked);
+    return templateSchema.parse(await saved.json());
+  } catch (error) {
+    if (!(error instanceof Refused) || error.said?.status !== 409) throw error;
+    return templateRefusedSchema.parse(await error.said.json());
+  }
+}
+
+/**
  * The one way the web app talks to its server. Each answer is checked against the schema in
  * `packages/shared` that its route is typed by, so the two cannot drift apart unseen.
  */
@@ -261,6 +279,11 @@ export const api = {
     tasksSchema.parse(await (await ask(`/api/c/${chapter}/tasks`)).json()),
   writeTask,
   moveTask,
+  saveTemplate,
+  /** Deletes a template (story 3.8). `not-found` is one that is gone already. */
+  deleteTemplate: async (chapter: string, id: string) => {
+    await ask(`/api/c/${chapter}/templates/${id}`, 'DELETE');
+  },
   /** A task's activity (story 3.6): what happened to it and the comments on it, oldest first. `not-found` is a task off the board. */
   activity: async (chapter: string, task: string) =>
     activitySchema.parse(await (await ask(`/api/c/${chapter}/tasks/${task}/activity`)).json())
