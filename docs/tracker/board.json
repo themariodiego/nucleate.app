@@ -4917,12 +4917,12 @@
       "story": "3.8",
       "title": "Start from a template",
       "parent": "NA-3",
-      "status": "In Review",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-3-stories.md#story-38-start-from-a-template",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-28T00:24",
-      "updates": 4,
+      "updated": "2026-11-28T07:50",
+      "updates": 5,
       "comments": [
         {
           "at": "2026-11-27T23:41",
@@ -4947,6 +4947,12 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-28T07:50",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Review, first pass: approved by both reviewers with no must-fix, and returned for one short pass before QA (as stories 3.2, 3.4 and 3.5). The to-do list is docs/reviews/na-35-review.md under 'Short pass (taken now)': code (the three toasts named for a close-up; the deleteAsk key as confirm so AskSheet takes the words whole; one way for a 403 on save and on delete; the template schema's refusal told truthfully) and design (the Template group set apart from the task's fields by a line or its own heading; the skeleton's pills where the buttons' words are; 'Delete this template' not indented or orphaned; 'Keep as a template' for the page's group heading; the shared ask sheet on the components page). Answer A42 keeps templates as built (Q77 closed). The orchestrator's five checks on ee0d25a: typecheck pass, lint pass, pnpm test 1031 of 1031, pnpm e2e 247 of 252 with every failure outside the story (story 1.4's two GitHub reads while the account's billing stops its runs; three demo-inbox tests on the cold app after a restart, 7 of 7 alone), pnpm check pass (isolation 160 of 160, shell 163.0 KB of 180)."
         }
       ]
     },
