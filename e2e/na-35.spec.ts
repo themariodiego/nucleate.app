@@ -68,9 +68,14 @@ test('AC1: I save a task as a template and create a task from a template', async
   await test.step('Greta, a lead, opens a published task: she can keep its words as a template', async () => {
     await page.goto(`/${gamma.slug}/task/${task.id}`);
     await expect(title(page, words.title)).toBeVisible();
-    await expect(await seen(page.getByRole('group', { name: 'Template' }))).toContainText(
+    const group = page.getByRole('group', { name: 'Template' });
+    await group.scrollIntoViewIfNeeded();
+    await expect(group).toContainText(
       'Keeps its title, why it matters, what done looks like, size, team and playbook',
     );
+    // The group's sentence is wider than a close-up at 1280: its heading and its button are named.
+    await expect(closeUp(group.getByRole('heading', { name: 'Template' }))).toBeVisible();
+    await expect(closeUp(saveAsTemplate(page))).toBeVisible();
     await expectNoAccessibilityViolations(page);
   });
   await test.step('Save as template: the template is kept, with the task’s words and no more', async () => {
@@ -156,7 +161,10 @@ test('AC1: I save a task as a template and create a task from a template', async
     await templates(page).selectOption({ label: catering.title });
     await page.getByRole('button', { name: 'Delete this template' }).click();
     const sheet = page.getByRole('dialog', { name: 'Delete this template?' });
-    await expect(closeUp(sheet)).toContainText('What it put in the form stays.');
+    await expect(
+      closeUp(sheet.getByRole('heading', { name: 'Delete this template?' })),
+    ).toBeVisible();
+    await expect(closeUp(sheet.getByText('What it put in the form stays.'))).toBeVisible();
     // Cancel stands last and has the keyboard: a second tap on a phone changes nothing.
     await expect(sheet.getByRole('button', { name: 'Cancel' })).toBeFocused();
     await expectNoAccessibilityViolations(page);
@@ -266,6 +274,8 @@ test('AC2: a new chapter starts with templates for common jobs: booking a venue,
     await expect(chosenIn(closeUp(field(page, 'Size')))).toHaveText('Small · 10 XP');
   });
   await test.step('She publishes it as any task: it is on the Board, with the template’s words', async () => {
+    // On a phone-sized window, where the task's reading column fits a close-up whole.
+    await page.setViewportSize(onPhone);
     await publish(page).click();
     await expect(page).toHaveURL(`/${gamma.slug}/board`);
     await rowOf(openTasks(page), 'Thank a speaker').getByRole('link').click();
