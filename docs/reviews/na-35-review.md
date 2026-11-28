@@ -45,3 +45,4 @@ What held: the three toasts are named for a close-up under a paused clock; `dele
 ### Carried
 
 - Gate: the first pass's list (a chapter from before migration `0014` gets no templates, revisit before the first real chapter; the welcome playbook names the example tasks and not the templates; axe's "incomplete" on a phone sheet's labels under the bar; quiet buttons in forced colours unverified by eye); Q77 is answered as built for now (A42).
+- Gate: after the 403 page takes the form's place (a save's or a delete's) the keyboard is on body, not the screen.
