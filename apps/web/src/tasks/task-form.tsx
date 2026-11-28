@@ -98,16 +98,20 @@ export function TaskForm({
   };
   const title = useTitleTakesKeyboard();
   const template = useSaveTemplate(onChoiceGone, onNotAllowed);
-  /** Keeps what the form holds as a template: with no title nothing is kept, and the title's field says so. */
+  /**
+   * Keeps what the form holds as a template. The title is the one thing the shared schema can
+   * refuse here, since every other field is held to its length by its own control and the menus
+   * offer only what the chapter has: it is read on its own, and with none the title's field says so.
+   */
   const saveAsTemplate = () => {
-    const read = newTemplateSchema.safeParse(templateFromTyped(typed));
-    if (!read.success) {
+    const title = newTemplateSchema.shape.title.safeParse(typed.title);
+    if (!title.success) {
       setTries(tries + 1);
       setWrong({ title: lacking.title });
       fields.title.current?.focus();
       return;
     }
-    template.save(read.data);
+    template.save({ ...templateFromTyped(typed), title: title.data });
   };
   /** Fills the form with a template's words: the due date is the task's own, and stays as typed. */
   const startFrom = ({ title: name, why, done, size, teamId, playbookId }: Template) => {
@@ -192,6 +196,7 @@ export function TaskForm({
             templates={board.templates}
             onChoose={startFrom}
             onChanged={onChoiceGone}
+            notAllowed={onNotAllowed}
           />
         )}
         {/* One line of words, in a field that takes the lines a long title needs to be read whole.

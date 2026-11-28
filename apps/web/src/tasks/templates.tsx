@@ -87,22 +87,28 @@ export function TemplateGroup({ task }: { task: Task }) {
 /**
  * On the form for a new task, for a member who may publish: the chapter's templates in a menu,
  * which fills the form with the chosen one's words (`onChoose`), and under it, while one is chosen,
- * the way to delete that template, which asks first in a sheet. A deleted template leaves the menu
- * and the chapter, and what it put into the form stays, since those words are the member's now;
- * the button that was pressed is gone with the choice, so the keyboard goes to the menu. A template
- * deleted elsewhere a moment ago is said so; either way the templates are asked for anew
- * (`onChanged`).
+ * the way to delete that template, a dense secondary button as Assign stands under its menu, which
+ * asks first in a sheet. A deleted template leaves the menu and the chapter, and what it put into
+ * the form stays, since those words are the member's now; the button that was pressed is gone with
+ * the choice, so the keyboard goes to the menu. A template deleted elsewhere a moment ago is said
+ * so; either way the templates are asked for anew (`onChanged`). A line under the group parts it
+ * from the task's fields, as a line parts the groups of controls on a task's page: it is a tool
+ * that fills the form, not the first thing a task says. The server saying that the member may not
+ * publish is `notAllowed`, as it is for a save.
  */
 export function StartFromTemplate({
   templates,
   onChoose,
   onChanged,
+  notAllowed,
 }: {
   templates: Template[];
   /** Fills the form with a template's words. */
   onChoose: (template: Template) => void;
   /** The templates changed on the server: they are to be asked for anew. */
   onChanged: () => void;
+  /** The server says the member may not publish, whatever the page knew of their role. */
+  notAllowed: () => void;
 }) {
   const { chapter } = useMe();
   const [chosen, setChosen] = useState('');
@@ -126,14 +132,9 @@ export function StartFromTemplate({
         },
         (error: unknown) => {
           const refusal = refusalOf(error);
-          showToast({
-            message:
-              refusal === 'not-found'
-                ? said.gone
-                : wasAnswered(error)
-                  ? words.notMoved
-                  : said.noAnswer,
-          });
+          if (refusal === 'not-allowed') notAllowed();
+          else if (refusal === 'not-found') showToast({ message: said.gone });
+          else showToast({ message: wasAnswered(error) ? words.notMoved : said.noAnswer });
         },
       )
       .finally(() => {
@@ -144,12 +145,13 @@ export function StartFromTemplate({
       });
   };
   return (
-    <div className="grid grid-cols-1 gap-8">
+    <div className="grid grid-cols-1 gap-8 border-b border-line pb-16">
+      {/* No room is kept for a second line of help: the hint changes only once the chapter's last
+          template is deleted, and the button under it is then gone too. */}
       <Choice
         ref={menu}
         label={said.startFrom}
         hint={templates.length > 0 ? said.startHint : said.noneYet}
-        steady
         name="template"
         value={chosen}
         options={byTitle}
@@ -162,7 +164,7 @@ export function StartFromTemplate({
       {chosen !== '' && (
         <div className="grid grid-cols-1 justify-items-start">
           <Button
-            variant="quiet"
+            variant="secondary"
             dense
             loading={deleting}
             onClick={() => {
@@ -175,7 +177,7 @@ export function StartFromTemplate({
       )}
       <AskSheet
         open={asking}
-        asked={{ ...said.deleteAsk, confirm: said.deleteAsk.delete }}
+        asked={said.deleteAsk}
         onCancel={() => {
           setAsking(false);
         }}

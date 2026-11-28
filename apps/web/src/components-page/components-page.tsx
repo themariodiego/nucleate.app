@@ -16,6 +16,7 @@ import { ColourChoice } from '../ui/colour-choice';
 import { ControlGroup } from '../ui/control-group';
 import { EmptyState } from '../ui/empty-state';
 import { Field, TextArea } from '../ui/field';
+import { AskSheet } from '../ui/ask-sheet';
 import { LeaveSheet } from '../ui/leave-guard';
 import { Logo } from '../ui/logo';
 import { Orb } from '../ui/orb';
@@ -134,6 +135,7 @@ export default function ComponentsPage() {
 
   const [sheet, setSheet] = useState(false);
   const [leaveSheet, setLeaveSheet] = useState(false);
+  const [askSheet, setAskSheet] = useState(false);
   const [zone, setZone] = useState<keyof typeof words.inputs.zones>('UTC');
   const [accent, setAccent] = useState<keyof typeof words.inputs.accents>('green');
   return (
@@ -445,6 +447,16 @@ export default function ComponentsPage() {
                   {words.sheet.openLeave}
                 </Button>
               </Row>
+              <Row label={words.sheet.ask}>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setAskSheet(true);
+                  }}
+                >
+                  {words.sheet.openAsk}
+                </Button>
+              </Row>
             </Block>
           </div>
 
@@ -613,6 +625,16 @@ export default function ComponentsPage() {
         }}
         onLeave={() => {
           setLeaveSheet(false);
+        }}
+      />
+      <AskSheet
+        open={askSheet}
+        asked={words.sheet.asked}
+        onCancel={() => {
+          setAskSheet(false);
+        }}
+        onConfirm={() => {
+          setAskSheet(false);
         }}
       />
     </>

@@ -68,19 +68,22 @@ test('AC1: I save a task as a template and create a task from a template', async
   await test.step('Greta, a lead, opens a published task: she can keep its words as a template', async () => {
     await page.goto(`/${gamma.slug}/task/${task.id}`);
     await expect(title(page, words.title)).toBeVisible();
-    const group = page.getByRole('group', { name: 'Template' });
+    const group = page.getByRole('group', { name: 'Keep as a template' });
     await group.scrollIntoViewIfNeeded();
     await expect(group).toContainText(
       'Keeps its title, why it matters, what done looks like, size, team and playbook',
     );
     // The group's sentence is wider than a close-up at 1280: its heading and its button are named.
-    await expect(closeUp(group.getByRole('heading', { name: 'Template' }))).toBeVisible();
+    await expect(closeUp(group.getByRole('heading', { name: 'Keep as a template' }))).toBeVisible();
     await expect(closeUp(saveAsTemplate(page))).toBeVisible();
     await expectNoAccessibilityViolations(page);
   });
+  // The toast leaves after four seconds: the page's clock stops for the step that shows it.
+  await page.clock.install();
+  await page.clock.pauseAt(Date.now());
   await test.step('Save as template: the template is kept, with the task’s words and no more', async () => {
     await saveAsTemplate(page).click();
-    await expect(page.getByText('Saved as a template.')).toBeVisible();
+    await expect(closeUp(page.getByText('Saved as a template.'))).toBeVisible();
     // The button stays, with the keyboard on it: nothing on the page moved.
     await expect(saveAsTemplate(page)).toBeFocused();
     const [template] = (await gamma.kept()).templates.filter(({ title: of }) => of === words.title);
@@ -93,6 +96,7 @@ test('AC1: I save a task as a template and create a task from a template', async
       'The template holds the words, size, team and playbook, and nothing of the task’s state',
     );
   });
+  await page.clock.resume();
   await test.step('A new task offers it under Start from a template', async () => {
     await openNewTask(page, gamma.slug);
     await expect(templates(page).getByRole('option')).toHaveText([
@@ -149,13 +153,15 @@ test('AC1: I save a task as a template and create a task from a template', async
     await expect(chosenIn(closeUp(templates(page)))).toHaveText('No template');
     expect(await kept()).toContain(catering.title);
   });
+  await page.clock.install();
+  await page.clock.pauseAt(Date.now());
   await test.step('A second template of the same name is refused', async () => {
     await saveAsTemplate(page).scrollIntoViewIfNeeded();
     await saveAsTemplate(page).click();
-    await expect(page.getByText('This template exists already.')).toBeVisible();
+    await expect(closeUp(page.getByText('This template exists already.'))).toBeVisible();
     expect((await kept()).filter((of) => of === catering.title)).toHaveLength(1);
-    await caption(page, 'A template of this name exists already: nothing is kept twice');
   });
+  await page.clock.resume();
   await test.step('A template she chose can be deleted: the form asks first', async () => {
     await templates(page).scrollIntoViewIfNeeded();
     await templates(page).selectOption({ label: catering.title });
@@ -169,9 +175,14 @@ test('AC1: I save a task as a template and create a task from a template', async
     await expect(sheet.getByRole('button', { name: 'Cancel' })).toBeFocused();
     await expectNoAccessibilityViolations(page);
   });
-  await test.step('Delete: it is gone from the menu, and what it put in the form stays', async () => {
+  await page.clock.install();
+  await page.clock.pauseAt(Date.now());
+  await test.step('Delete: the page says so', async () => {
     await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
-    await expect(page.getByText('Template deleted.')).toBeVisible();
+    await expect(closeUp(page.getByText('Template deleted.'))).toBeVisible();
+  });
+  await page.clock.resume();
+  await test.step('It is gone from the menu, and what it put in the form stays', async () => {
     await expect(templates(page).getByRole('option')).toHaveText([
       'No template',
       ...startingTemplates,
@@ -187,7 +198,7 @@ test('AC1: I save a task as a template and create a task from a template', async
     await page.goto(`/${gamma.slug}/task/${task.id}`);
     await expect(title(page, words.title)).toBeVisible();
     await expect(saveAsTemplate(page)).toHaveCount(0);
-    await expect(page.getByRole('group', { name: 'Template' })).toHaveCount(0);
+    await expect(page.getByRole('group', { name: 'Keep as a template' })).toHaveCount(0);
     await openNewTask(page, gamma.slug);
     await expect(title(page, 'Suggest a task')).toBeVisible();
     await expect(templates(page)).toHaveCount(0);
@@ -305,4 +316,36 @@ test('AC2: a new chapter starts with templates for common jobs: booking a venue,
     }
     await caption(page, 'At 1280 and 320 wide the templates read the same', 'bottom');
   });
+});
+
+test('A deletion the server refuses by role shows the page for a role, as a save does', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page);
+  await openNewTask(page, gamma.slug);
+  await templates(page).selectOption({ label: 'Thank a speaker' });
+  // Her role changed meanwhile, the server says: 403 on the delete.
+  await page.route(`**${gamma.at}/templates/*`, (route) => route.fulfill({ status: 403 }));
+  await page.getByRole('button', { name: 'Delete this template' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+
+  await expect(page.getByRole('heading', { level: 1, name: /^This page is for/ })).toBeVisible();
+  await expect(page.getByText('That did not work. Try again.')).toHaveCount(0);
+  await expectNoAccessibilityViolations(page);
+});
+
+test('The components page shows the sheet that asks before something goes: the answer, then Cancel with the keyboard', async ({
+  page,
+}) => {
+  await page.goto('/components');
+  await page.getByRole('button', { name: 'Open the ask sheet' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Delete this thing?' });
+
+  await expect(sheet.getByRole('heading', { name: 'Delete this thing?' })).toBeVisible();
+  await expect(sheet.getByText('It cannot be brought back.')).toBeVisible();
+  await expect(sheet.getByRole('button')).toHaveText(['Delete', 'Cancel']);
+  await expect(sheet.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await expectNoAccessibilityViolations(page);
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
 });

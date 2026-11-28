@@ -39,8 +39,11 @@ export function TaskFormWaiting({ mayPublish }: { mayPublish: boolean }) {
           {line(mayPublish ? words.whatFor : words.decides)}
         </div>
         <div className="grid grid-cols-1 gap-16">
-          {mayPublish &&
-            control(words.templates.startFrom, menu, steady(words.templates.startHint))}
+          {mayPublish && (
+            <div className="border-b border-line pb-16">
+              {control(words.templates.startFrom, menu, line(words.templates.startHint))}
+            </div>
+          )}
           {control(words.title, field, line(words.titleHint))}
           {control(words.why, lines, steady(words.whyHint))}
           {control(words.done, lines, steady(words.doneHint))}
@@ -51,7 +54,8 @@ export function TaskFormWaiting({ mayPublish }: { mayPublish: boolean }) {
           <div className="grid grid-cols-1 gap-8 pt-8">
             {button}
             {mayPublish && button}
-            {/* Save as template and Cancel, quiet buttons: each as wide as its own words. */}
+            {/* Save as template and Cancel, quiet buttons: each as wide as its own words, in the
+                middle, where the words will be. */}
             {mayPublish && quiet(words.templates.saveAs)}
             {quiet(words.cancel)}
           </div>

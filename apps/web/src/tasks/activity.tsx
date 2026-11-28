@@ -421,7 +421,7 @@ export function Activity({ taskId, heard }: { taskId: string; heard: number }) {
       <NewComment taskId={taskId} refresh={askAnew} />
       <AskSheet
         open={deleting !== undefined}
-        asked={{ ...words.deleteAsk, confirm: words.deleteAsk.delete }}
+        asked={words.deleteAsk}
         onCancel={() => {
           setDeleting(undefined);
         }}

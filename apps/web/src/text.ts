@@ -341,7 +341,7 @@ export const text = {
       noTemplate: 'No template',
       startHint: 'Fills the form with the template’s words.',
       noneYet: 'No templates yet. Save a task as a template to start the next from it.',
-      group: 'Template',
+      group: 'Keep as a template',
       keepsWords:
         'Keeps its title, why it matters, what done looks like, size, team and playbook for the next task like it.',
       saveAs: 'Save as template',
@@ -349,7 +349,7 @@ export const text = {
       deleteAsk: {
         title: 'Delete this template?',
         means: 'What it put in the form stays. Tasks made from it stay as they are.',
-        delete: 'Delete',
+        confirm: 'Delete',
         cancel: 'Cancel',
       },
       // Toasts: one line, about thirty letters on the narrowest phone.
@@ -457,7 +457,7 @@ export const text = {
       deleteAsk: {
         title: 'Delete this comment?',
         means: 'It cannot be brought back.',
-        delete: 'Delete',
+        confirm: 'Delete',
         cancel: 'Cancel',
       },
       // Toasts: one line, about thirty letters on the narrowest phone.
