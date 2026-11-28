@@ -2,11 +2,23 @@ import {
   accents,
   leaderboards,
   memberStatuses,
+  notificationKinds,
   roles,
+  taskEventKinds,
+  taskSizes,
+  taskStates,
   weekDays,
+  xpKinds,
   type SettingChanged,
 } from '@nucleate/shared';
-import { customType, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import {
+  customType,
+  integer,
+  primaryKey,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from 'drizzle-orm/sqlite-core';
 
 const id = text().primaryKey();
 const createdAt = integer({ mode: 'timestamp_ms' }).notNull();
@@ -68,8 +80,8 @@ export const invitations = sqliteTable('invitations', {
   createdAt,
 });
 
-// Playbooks, the onboarding checklist and tasks, as far as a new chapter's starting content needs
-// them (story 2.2). Epics 3 and 5 own them and add what a task and a playbook really hold.
+// Playbooks and the onboarding checklist, as far as a new chapter's starting content needs them
+// (story 2.2). Epic 5 owns them and adds what a playbook really holds.
 export const playbooks = sqliteTable('playbooks', {
   id,
   title: text().notNull(),
@@ -81,14 +93,6 @@ export const onboardingSteps = sqliteTable('onboarding_steps', {
   id,
   position: integer().notNull(),
   title: text().notNull(),
-  createdAt,
-});
-
-export const tasks = sqliteTable('tasks', {
-  id,
-  title: text().notNull(),
-  /** Marked as an example: there to show what a clear task looks like, and the chapter's to change or remove. */
-  example: integer({ mode: 'boolean' }).notNull().default(false),
   createdAt,
 });
 
@@ -107,6 +111,183 @@ export const teams = sqliteTable('teams', {
   createdAt,
   updatedAt: integer({ mode: 'timestamp_ms' }),
 });
+
+/**
+ * A task (story 3.1): what is to be done, why it matters and what done looks like, with the team
+ * whose work it is, its size, the last day to finish it, a day of the chapter's calendar, and a
+ * playbook that says how. `state` is where it stands: only an `open` task is on the board, and one
+ * says why it matters and what done looks like. `suggestedBy` is the member whose suggestion it
+ * was, `publishedBy` who put it on the board, and when, and `decidedBy` who decided against a
+ * suggestion, and when: a member's row is never deleted, so each keeps their name. `holderId` is
+ * the member who works on it while it is in progress, and `heldAt` since when (story 3.3); both
+ * are null while nobody holds it. `snoozedUntil` is until when its holder snoozed the nudges about
+ * it (story 3.7), once for each time it is held: null until they do, and null again when it leaves
+ * their hands. Nothing deletes a team or a playbook yet; the story that does
+ * decides what becomes of the tasks that name it. A row from before story 3.1 is a draft.
+ */
+export const tasks = sqliteTable('tasks', {
+  id,
+  title: text().notNull(),
+  /** Marked as an example: one of the tasks every chapter starts with, there to show what a clear task looks like. */
+  example: integer({ mode: 'boolean' }).notNull().default(false),
+  createdAt,
+  why: text().notNull().default(''),
+  done: text().notNull().default(''),
+  teamId: text().references(() => teams.id),
+  size: text({ enum: taskSizes }).notNull().default('medium'),
+  due: text(),
+  playbookId: text().references(() => playbooks.id),
+  state: text({ enum: taskStates }).notNull().default('draft'),
+  suggestedBy: text().references(() => members.id),
+  publishedBy: text().references(() => members.id),
+  publishedAt: integer({ mode: 'timestamp_ms' }),
+  updatedAt: integer({ mode: 'timestamp_ms' }),
+  decidedBy: text().references(() => members.id),
+  decidedAt: integer({ mode: 'timestamp_ms' }),
+  holderId: text().references(() => members.id),
+  heldAt: integer({ mode: 'timestamp_ms' }),
+  snoozedUntil: integer({ mode: 'timestamp_ms' }),
+});
+
+/**
+ * A template (story 3.8): a task's words kept for the next task like it, its title, why it
+ * matters, what done looks like, its size, and its team and playbook where it names one; nothing
+ * of a task's state, holder, due date or publisher. A chapter has one template of each title,
+ * which the unique index holds, so that a menu of them never offers one name twice. `createdBy` is
+ * the member who saved it, or nobody for the three every chapter starts with. A deleted template
+ * is deleted, and the tasks made from it stand as they are.
+ */
+export const templates = sqliteTable('templates', {
+  id,
+  title: text().notNull().unique(),
+  why: text().notNull().default(''),
+  done: text().notNull().default(''),
+  size: text({ enum: taskSizes }).notNull().default('medium'),
+  teamId: text().references(() => teams.id),
+  playbookId: text().references(() => playbooks.id),
+  createdBy: text().references(() => members.id),
+  createdAt,
+});
+
+/**
+ * What happened to a task on the board, in order (story 3.3): who claimed it, who assigned it and
+ * to whom, who gave it back and why, who handed it in for review (story 3.4), who approved it or
+ * sent it back and with what comment (story 3.5), and (story 3.7) that its holder said they were
+ * still on it, or did not answer and the store returned it to Open, both under the holder's name.
+ * `detail` is what the kind needs: the holder's id
+ * for an assignment, the reason for a task given back, the submission's id for one handed in or
+ * approved, the comment for one sent back, nothing for a claim. Who did it is a member's row,
+ * which is never deleted, so a name stays under what its owner did. The task's page reads the
+ * last reason a task was given back with, the comment it was last sent back with while its holder
+ * works on it again, and who approved it; the rest is its history, for the activity to come.
+ */
+export const taskEvents = sqliteTable('task_events', {
+  id,
+  taskId: text()
+    .notNull()
+    .references(() => tasks.id, { onDelete: 'cascade' }),
+  memberId: text()
+    .notNull()
+    .references(() => members.id),
+  kind: text({ enum: taskEventKinds }).notNull(),
+  detail: text().notNull().default(''),
+  createdAt,
+});
+
+/**
+ * A comment on a task (story 3.6): plain words, with each mention kept as the member's id in the
+ * form `mentionsIn` reads (`@[id]`), so that a name is looked up as it is now. `editedAt` is the one
+ * mark an edit leaves: no earlier wording is kept. A deleted comment is deleted. Who wrote it is a
+ * member's row, which is never deleted, so a name stays under what its owner wrote.
+ */
+export const comments = sqliteTable('comments', {
+  id,
+  taskId: text()
+    .notNull()
+    .references(() => tasks.id, { onDelete: 'cascade' }),
+  memberId: text()
+    .notNull()
+    .references(() => members.id),
+  body: text().notNull(),
+  createdAt,
+  editedAt: integer({ mode: 'timestamp_ms' }),
+});
+
+/**
+ * What a holder handed in for review (story 3.4): a note on what they did and the links that
+ * prove it, as they were given. One row for each time a task is sent for review; the newest is
+ * the task's submission while it is in review, and the rest its history, for a task sent back and
+ * handed in again (story 3.5). Who handed it in is a member's row, which is never deleted.
+ */
+export const submissions = sqliteTable('submissions', {
+  id,
+  taskId: text()
+    .notNull()
+    .references(() => tasks.id, { onDelete: 'cascade' }),
+  memberId: text()
+    .notNull()
+    .references(() => members.id),
+  note: text().notNull(),
+  links: text({ mode: 'json' }).$type<string[]>().notNull(),
+  createdAt,
+});
+
+/**
+ * XP, as an append-only ledger (story 3.5; `docs/GAMIFICATION.md`): one row for each award, to one
+ * member, with why (`kind`) and, for an award a task earned, which task. Nothing here is ever
+ * changed or deleted, and no total is kept: a member's XP is the sum of their rows, so it cannot
+ * drift from them. A task earns a member each kind once, which the unique index holds: a second
+ * award of the same kind for the same task writes nothing. `reason` is for the corrections the
+ * rules name, which no story has built yet, and empty until then.
+ */
+export const xpLedger = sqliteTable(
+  'xp_ledger',
+  {
+    id,
+    memberId: text()
+      .notNull()
+      .references(() => members.id),
+    amount: integer().notNull(),
+    kind: text({ enum: xpKinds }).notNull(),
+    taskId: text().references(() => tasks.id),
+    reason: text().notNull().default(''),
+    createdAt,
+  },
+  (row) => [uniqueIndex('xp_ledger_once').on(row.kind, row.taskId, row.memberId)],
+);
+
+/**
+ * What a member is told (story 3.3, answer A4): a task was assigned to them, a suggestion of
+ * theirs was published, (answer A36) a task they held was taken back or given to somebody else
+ * (`toId`, null for the other kinds), (story 3.5) their work was approved or sent back, or (story
+ * 3.7) a nudge: a task they hold is due, or has gone quiet, or, to its coordinator, went back to
+ * Open unanswered. Each row is one member's, read by them alone, and names the task and who did
+ * it; a nudge is nobody's doing and names its member as `byId`. `day` is the chapter's day a nudge
+ * is for, and null for everything a person did: with the unique index it is what makes a nudge
+ * once a day for its task and kind, so that a store that wakes twice writes nothing twice (the
+ * index leaves rows with no day alone, as SQLite holds nulls apart). The bell, emails and
+ * settings are story 4.4's.
+ */
+export const notifications = sqliteTable(
+  'notifications',
+  {
+    id,
+    memberId: text()
+      .notNull()
+      .references(() => members.id),
+    kind: text({ enum: notificationKinds }).notNull(),
+    taskId: text()
+      .notNull()
+      .references(() => tasks.id, { onDelete: 'cascade' }),
+    byId: text()
+      .notNull()
+      .references(() => members.id),
+    toId: text().references(() => members.id),
+    day: text(),
+    createdAt,
+  },
+  (row) => [uniqueIndex('notifications_once').on(row.kind, row.taskId, row.memberId, row.day)],
+);
 
 // A member on a team, and a member's request to join one, are each a pair and named by it: a
 // member is on a team once, and asks to join it once.
@@ -157,18 +338,24 @@ export const settings = sqliteTable('settings', {
   updatedAt: integer({ mode: 'timestamp_ms' }).notNull(),
 });
 
+/** What an entry of the history holds, by its kind: the setting with its value before and after, or whose comment on which task a lead deleted. */
+export type AuditDetail =
+  Pick<SettingChanged, 'setting' | 'from' | 'to'> | { taskId: string; authorId: string };
+
 /**
  * The chapter's history: who did what, and when, written in the transaction that does it. `kind`
- * says what sort of thing was done and `detail` what exactly, as that kind needs it. So far there
- * is one kind, a change of one setting, with the setting and its value before and after. Who did
- * it is a member's row, which is never deleted, so a name stays under what its owner did.
+ * says what sort of thing was done and `detail` what exactly, as that kind needs it. Two kinds so
+ * far: a change of one setting, with the setting and its value before and after (story 2.8), and a
+ * comment a lead deleted that was not their own, with the task and the author (story 3.6, answer
+ * A40). Who did it is a member's row, which is never deleted, so a name stays under what its owner
+ * did.
  */
 export const auditLog = sqliteTable('audit_log', {
   id,
   memberId: text()
     .notNull()
     .references(() => members.id),
-  kind: text({ enum: ['setting'] }).notNull(),
-  detail: text({ mode: 'json' }).$type<Pick<SettingChanged, 'setting' | 'from' | 'to'>>().notNull(),
+  kind: text({ enum: ['setting', 'comment-deleted'] }).notNull(),
+  detail: text({ mode: 'json' }).$type<AuditDetail>().notNull(),
   createdAt,
 });

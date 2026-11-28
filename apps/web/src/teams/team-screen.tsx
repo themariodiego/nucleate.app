@@ -1,7 +1,8 @@
 import { can, type Team, type TeamPerson } from '@nucleate/shared';
 import { useRef, type RefObject } from 'react';
 import { api } from '../api';
-import { Bar, CouldNotLoadNotice, Notice } from '../home-screen';
+import { CouldNotLoadNotice, Notice } from '../home-screen';
+import { Bar } from '../ui/skeleton';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
 import { Button } from '../ui/button';

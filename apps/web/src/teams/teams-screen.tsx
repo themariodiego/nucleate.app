@@ -10,21 +10,19 @@ import {
 import { Link } from '@tanstack/react-router';
 import { useRef, useState, type SubmitEvent } from 'react';
 import { api, wasAnswered } from '../api';
-import { Bar, NotLoaded } from '../home-screen';
+import { NotLoaded } from '../ui/not-loaded';
+import { Bar } from '../ui/skeleton';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { EmptyState } from '../ui/empty-state';
 import { Field } from '../ui/field';
+import { titleLink } from '../ui/title-link';
 import { useToast } from '../ui/toast';
 import { useTeams } from './use-teams';
 
 const words = text.teams;
-
-/** A link to a team, the size of a target: its name in the type of a small title. */
-export const teamLink =
-  'inline-flex min-h-control-dense w-fit max-w-full items-center text-title-sm wrap-anywhere underline underline-offset-4 hover:no-underline active:text-ink-soft';
 
 /**
  * Starts a team, for a lead: its name and one line on what it is for. Not shown at once, because a
@@ -129,7 +127,7 @@ function TeamRow({ team, people }: { team: Team; people: Teams['people'] }) {
       <Link
         to="/$chapter/teams/$team"
         params={{ chapter: chapter.slug, team: team.id }}
-        className={teamLink}
+        className={titleLink}
       >
         {team.name}
       </Link>

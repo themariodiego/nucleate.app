@@ -104,14 +104,16 @@ it('keeps the ids of what a demo chapter starts with through a reset', async () 
   const ids = async () => {
     await resetAndReadRosters();
     const everyId =
-      'SELECT id FROM playbooks UNION SELECT id FROM onboarding_steps UNION SELECT id FROM tasks';
+      'SELECT id FROM playbooks UNION SELECT id FROM onboarding_steps UNION SELECT id FROM tasks UNION SELECT id FROM templates';
     return runInDurableObject(env.CHAPTER.getByName('demo-alpha'), (_, { storage }) =>
       storage.sql.exec(everyId).toArray(),
     );
   };
   const first = await ids();
 
-  expect(first).toHaveLength(9);
+  // A playbook, five steps, three tasks and three templates, as every chapter starts, and the demo
+  // data's own task.
+  expect(first).toHaveLength(13);
   expect(await ids()).toEqual(first);
 });
 

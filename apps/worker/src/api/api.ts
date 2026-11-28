@@ -7,11 +7,16 @@ import { signIn } from '../auth/sign-in';
 import { chapterStore } from '../chapter/doors';
 import { consent } from '../connector/consent';
 import { chaptersOf, type OwnChapter } from '../directory/memberships';
+import { feed } from './feed';
 import { invitations } from './invitations';
+import { live } from './live';
+import { notifications } from './notifications';
 import { people } from './people';
 import { profiles } from './profiles';
 import { settings } from './settings';
+import { tasks } from './tasks';
 import { teams } from './teams';
+import { templates } from './templates';
 
 /** What a route under `/api/c/:chapter` is handed: who is signed in, and the chapter, confirmed as theirs. */
 export interface InChapter {
@@ -25,7 +30,7 @@ export interface InChapter {
  * that does not exist get the same 404, and a handler is only ever handed a chapter that the
  * directory has confirmed for this person: the one id it may open a store with.
  */
-const inChapter = createMiddleware<InChapter>(async (c, next) => {
+export const inChapter = createMiddleware<InChapter>(async (c, next) => {
   const mine = await chaptersOf(c.env, c.var.userId);
   const chapter = mine.find(({ slug }) => slug === c.req.param('chapter'));
   if (!chapter) return c.notFound();
@@ -35,7 +40,8 @@ const inChapter = createMiddleware<InChapter>(async (c, next) => {
 
 const chapter = new Hono<InChapter>()
   .use(signedIn, inChapter)
-  // What the chapter holds, until playbooks and tasks have routes of their own (Epics 3 and 5).
+  // What the chapter holds of playbooks and onboarding steps, until they have routes of their own
+  // (Epic 5), and the titles of its published tasks, which `/tasks` now tells in full.
   .get('/contents', async (c) => {
     const contents = await chapterStore(c.env, c.var.chapter).contentsFor(c.var.userId);
     return contents ? c.json<ChapterContents>(contents) : c.notFound();
@@ -43,9 +49,14 @@ const chapter = new Hono<InChapter>()
   .route('/', profiles)
   .route('/', people)
   .route('/connector', consent)
+  .route('/feed', feed)
   .route('/invitations', invitations)
+  .route('/live', live)
+  .route('/notifications', notifications)
   .route('/settings', settings)
-  .route('/teams', teams);
+  .route('/tasks', tasks)
+  .route('/teams', teams)
+  .route('/templates', templates);
 
 /** What a browser asks the app. Mounted at `/api`. */
 export const api = new Hono<{ Bindings: Env }>()

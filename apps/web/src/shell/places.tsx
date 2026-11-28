@@ -1,4 +1,4 @@
-import { whoMay, type Action, type Me, type TeamAction } from '@nucleate/shared';
+import { whoMay, type Action, type AuthorAction, type Me, type TeamAction } from '@nucleate/shared';
 import { useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { Notice } from '../home-screen';
@@ -8,6 +8,9 @@ import { Card } from '../ui/card';
 import { EmptyState } from '../ui/empty-state';
 import { useMe, useTitleTakesKeyboard } from './chapter';
 import type { Place } from './navigation';
+
+/** A place that has nothing of its own yet. Board has: the chapter's tasks (story 3.1). */
+type EmptyPlace = Exclude<Place, 'board'>;
 
 /**
  * A place's card while the place has nothing of its own yet: its name, what `children` add, what
@@ -20,7 +23,7 @@ export function PlaceCard({
   children,
   onFirstStep,
 }: {
-  place: Place;
+  place: EmptyPlace;
   /** The member has taken the first step before: it is offered as a change. */
   done?: boolean;
   children?: ReactNode;
@@ -51,9 +54,8 @@ export function PlaceCard({
 
 type Member = Me['member'];
 /** The part of the profile each place's first step leads to, and whether the member has filled it. */
-const firstSteps: Record<Place, [part: string, done: (member: Member) => boolean]> = {
+const firstSteps: Record<EmptyPlace, [part: string, done: (member: Member) => boolean]> = {
   home: ['line', ({ line }) => line !== ''],
-  board: ['skills', ({ skills }) => skills.length > 0],
   focus: ['timeZone', ({ timeZone }) => timeZone !== null],
   rank: ['photo', ({ photo }) => photo !== null],
   events: ['work', ({ work }) => work !== ''],
@@ -65,7 +67,7 @@ const firstSteps: Record<Place, [part: string, done: (member: Member) => boolean
  * A place of a chapter, for one of its members. Each first step today is a part of their profile,
  * which it opens with the keyboard on that part.
  */
-export function PlaceScreen({ place, children }: { place: Place; children?: ReactNode }) {
+export function PlaceScreen({ place, children }: { place: EmptyPlace; children?: ReactNode }) {
   const { chapter, member } = useMe();
   const navigate = useNavigate();
   const [part, done] = firstSteps[place];
@@ -104,9 +106,10 @@ export function NotForYourRole({
 }: {
   /**
    * Never an action asked of one team: a team's page is for everybody, and who may answer its
-   * requests is its team coordinator as well as a lead, which no role says.
+   * requests is its team coordinator as well as a lead, which no role says. Nor one asked of a
+   * comment, which is its author's whatever their role: no page is for that.
    */
-  action: Exclude<Action, TeamAction>;
+  action: Exclude<Action, TeamAction | AuthorAction>;
   /** The server refused what the shell let through: the role the shell knows is no longer true. */
   saidByTheServer?: boolean;
 }) {

@@ -29,16 +29,18 @@ What waits for you is the line in bold under its epic. Change the board with `no
 
 ## Epic 3: Task board (0/8 done)
 
+**Waiting for you: NA-28 ([watch](https://nucleate-app-evidence.pages.dev/na-28/)), NA-29 ([watch](https://nucleate-app-evidence.pages.dev/na-29/)), NA-30 ([watch](https://nucleate-app-evidence.pages.dev/na-30/)), NA-31 ([watch](https://nucleate-app-evidence.pages.dev/na-31/)), NA-32 ([watch](https://nucleate-app-evidence.pages.dev/na-32/)), NA-33 ([watch](https://nucleate-app-evidence.pages.dev/na-33/)), NA-34 ([watch](https://nucleate-app-evidence.pages.dev/na-34/)) and NA-35 ([watch](https://nucleate-app-evidence.pages.dev/na-35/)).** Merge this epic’s pull request to accept them, or comment `send back NA-28: your reason` on it to return one.
+
 | Key | Story | Status | Evidence |
 | --- | --- | --- | --- |
-| NA-28 | 3.1 Create a task with a clear finish line | New |  |
-| NA-29 | 3.2 See the board | New |  |
-| NA-30 | 3.3 Claim a task | New |  |
-| NA-31 | 3.4 Submit my work | New |  |
-| NA-32 | 3.5 Review submitted work | New |  |
-| NA-33 | 3.6 Discuss a task | New |  |
-| NA-34 | 3.7 Get nudged about due and quiet tasks | New |  |
-| NA-35 | 3.8 Start from a template | New |  |
+| NA-28 | 3.1 Create a task with a clear finish line | In Acceptance | 5/5 pass · [watch](https://nucleate-app-evidence.pages.dev/na-28/) |
+| NA-29 | 3.2 See the board | In Acceptance | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-29/) |
+| NA-30 | 3.3 Claim a task | In Acceptance | 5/5 pass · [watch](https://nucleate-app-evidence.pages.dev/na-30/) |
+| NA-31 | 3.4 Submit my work | In Acceptance | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-31/) |
+| NA-32 | 3.5 Review submitted work | In Acceptance | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-32/) |
+| NA-33 | 3.6 Discuss a task | In Acceptance | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-33/) |
+| NA-34 | 3.7 Get nudged about due and quiet tasks | In Acceptance | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-34/) |
+| NA-35 | 3.8 Start from a template | In Acceptance | 2/2 pass · [watch](https://nucleate-app-evidence.pages.dev/na-35/) |
 
 ## Epic 4: Home, feed and notifications (0/5 done)
 

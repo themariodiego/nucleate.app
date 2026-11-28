@@ -1,4 +1,5 @@
 import {
+  daysPassSchema,
   minutesPassSchema,
   signInRequestSchema,
   type ChapterList,
@@ -9,11 +10,12 @@ import {
 } from '@nucleate/shared';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
+import { inChapter, type InChapter } from '../api/api';
 import { holderOf } from '../auth/machine-token';
 import { fromOwnPage } from '../auth/own-page';
-import { startSession } from '../auth/session';
+import { signedIn, startSession } from '../auth/session';
 import { linkLifetime } from '../auth/sign-in';
-import { storeWithoutMembership } from '../chapter/doors';
+import { chapterStore, storeWithoutMembership } from '../chapter/doors';
 import { clock } from '../clock';
 import { openDirectory } from '../directory/directory';
 import {
@@ -88,7 +90,8 @@ export async function resetDemoData(env: Env, now: Date, forgetConnector = false
       role,
       createdAt: now,
     }));
-    const loaded = await storeWithoutMembership(env, chapter.id).loadDemo(rows, now, chapter.teams);
+    const store = storeWithoutMembership(env, chapter.id);
+    const loaded = await store.loadDemo(rows, now, chapter.teams, chapter.task);
     if (!loaded) throw new Error('A demo chapter’s store holds what is not demo data.');
   }
 }
@@ -120,6 +123,22 @@ interface Demo {
 }
 
 const withSeedToken = holderOf('SEED_TOKEN');
+
+/**
+ * Lets days pass in one chapter (story 3.7), for a browser test that cannot wait a week for a nudge:
+ * everything the chapter's store holds grows older by so many days, and the nudges due by now are
+ * written. Behind the one membership check and the members' door like every route of a chapter:
+ * the caller is signed in as a member of the chapter named, and the store opens for that chapter
+ * alone. And behind the local app's own door: it answers in the local app only, to the holder of
+ * the seed token, and the store refuses anywhere else whatever route led to it.
+ */
+const ofAChapter = new Hono<InChapter>().use(signedIn, inChapter).post('/days-pass', async (c) => {
+  const asked = daysPassSchema.safeParse(await c.req.json().catch(() => undefined));
+  if (!asked.success) return c.body(null, 400);
+  const store = chapterStore(c.env, c.var.chapter);
+  const passed = await store.daysPass(c.var.userId, asked.data.days, clock.now());
+  return passed ? c.body(null, 204) : c.body(null, 403);
+});
 
 /**
  * The one exception to "each chapter on its own" (docs/ARCHITECTURE.md, section 4; question Q26):
@@ -204,6 +223,8 @@ export const demo = new Hono<Demo>()
     ]);
     return c.body(null, 204);
   })
+  .use('/c/*', servedIn('local'), withSeedToken)
+  .route('/c/:chapter', ofAChapter)
   .get('/chapters', servedIn('local'), withSeedToken, async (c) =>
     c.json(await listChapters(c.env)),
   )

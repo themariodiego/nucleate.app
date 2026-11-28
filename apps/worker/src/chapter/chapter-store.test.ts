@@ -2,6 +2,7 @@ import { evictDurableObject, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { expect, it } from 'vitest';
 import { ChapterStore } from './chapter-store';
+import { askerHeader } from './doors';
 
 // Storage is shared by the tests of one file, so every test makes a chapter of its own.
 const newChapter = () => env.CHAPTER.getByName(crypto.randomUUID());
@@ -35,7 +36,10 @@ it('migrates when it wakes, and a second wake changes nothing', async () => {
   await chapter.loadDemo([member('Asta Example')], now);
   const first = await wake(chapter);
   expect(first.schema.map((entry) => entry.name)).toContain('members');
-  expect(first.applied).toHaveLength(6);
+  // One migration per story that changed the schema: story 3.3 has two, the ninth and the tenth,
+  // story 3.4 the eleventh, story 3.5 the twelfth, story 3.6 the thirteenth, story 3.7 the
+  // fourteenth and story 3.8 the fifteenth.
+  expect(first.applied).toHaveLength(15);
 
   await evictDurableObject(chapter);
   const second = await wake(chapter);
@@ -88,7 +92,13 @@ it('starts a chapter once: a welcome playbook, an onboarding checklist, three ex
     'Connect Claude',
   ]);
   expect(contents?.tasks.map(({ example }) => example)).toEqual([true, true, true]);
+  // Each of the three is on the board from the start, written as a clear task is (story 3.1).
+  const board = await chapter.tasksFor(lead.userId);
+  expect(board?.tasks.map(({ state, done }) => [state, done.length > 20])).toEqual(
+    Array.from({ length: 3 }, () => ['open', true]),
+  );
   expect(await chapter.contentsFor('user-other')).toBeUndefined();
+  expect(await chapter.tasksFor('user-other')).toBeUndefined();
 });
 
 /** How many rows a chapter's store holds, in every table of the app's own. */
@@ -117,8 +127,8 @@ it('takes a chapter back only for the start that made it, and only while nobody 
   expect([await rowsIn(unjoined), await rowsIn(joined)]).toEqual(before);
 
   expect(await unjoined.abandon(started ?? '')).toBe(true);
-  // Nothing in any table of the app's own: there are eleven since story 2.8.
-  expect(await rowsIn(unjoined)).toEqual(Array.from({ length: 11 }, () => 0));
+  // Nothing in any table of the app's own: there are seventeen since story 3.8.
+  expect(await rowsIn(unjoined)).toEqual(Array.from({ length: 17 }, () => 0));
   expect(await unjoined.join(lead, now)).toBe(false);
 });
 
@@ -245,9 +255,9 @@ it('has no way to swap a chapter’s people but the demo data’s, which never e
 
   for (const ENVIRONMENT of ['production', '', undefined]) {
     const elsewhere = { ...env, ENVIRONMENT } as Env;
-    const swapped = runInDurableObject(demo, (_: ChapterStore, state) => {
-      new ChapterStore(state, elsewhere).loadDemo([asta], now);
-    });
+    const swapped = runInDurableObject(demo, (_: ChapterStore, state) =>
+      new ChapterStore(state, elsewhere).loadDemo([asta], now),
+    );
     await expect(swapped, String(ENVIRONMENT)).rejects.toThrow('local app and the preview');
   }
   // A chapter that waits for its lead, and one whose lead has joined, are not the demo data's.
@@ -496,9 +506,13 @@ it('finds text with FTS5 in the chapter store', async () => {
   expect(titles).toEqual([{ title: 'Welcome' }]);
 });
 
-async function openSocket(chapter: DurableObjectStub<ChapterStore>): Promise<WebSocket> {
+/** Opens a tab's socket for a member, as the live route does: with the asker in its header (story 3.2). */
+async function openSocket(
+  chapter: DurableObjectStub<ChapterStore>,
+  asker: string,
+): Promise<WebSocket> {
   const { webSocket } = await chapter.fetch('https://chapter', {
-    headers: { Upgrade: 'websocket' },
+    headers: { Upgrade: 'websocket', [askerHeader]: asker },
   });
   if (!webSocket) throw new Error('The chapter store did not open a websocket.');
   webSocket.accept();
@@ -514,7 +528,9 @@ const nextMessage = (socket: WebSocket) =>
 
 it('broadcasts to every socket of a chapter, and answers a ping without waking', async () => {
   const chapter = newChapter();
-  const sockets = [await openSocket(chapter), await openSocket(chapter)];
+  const asta = { ...member('Asta Example'), role: 'lead' as const };
+  await chapter.loadDemo([asta], now);
+  const sockets = [await openSocket(chapter, asta.userId), await openSocket(chapter, asta.userId)];
 
   let received = Promise.all(sockets.map(nextMessage));
   await chapter.broadcast('members.changed');
@@ -531,29 +547,38 @@ it('broadcasts to every socket of a chapter, and answers a ping without waking',
   expect(await received).toEqual(['still here', 'still here']);
 });
 
-it('answers a stranger nothing through every method that takes an asker, and has nine that take none', async () => {
+it('answers a stranger nothing through every method that takes an asker, and has eleven that take none', async () => {
   const chapter = newChapter();
   await chapter.loadDemo([{ ...member('Asta Example'), role: 'lead' }], now);
   const everything = () =>
     runInDurableObject(chapter, (_: ChapterStore, { storage }) =>
-      ['members', 'teams', 'invitations', 'photos', 'settings', 'audit_log'].map((table) =>
-        storage.sql.exec(`SELECT * FROM ${table}`).toArray(),
-      ),
+      [
+        'members',
+        'teams',
+        'invitations',
+        'photos',
+        'settings',
+        'audit_log',
+        'tasks',
+        'templates',
+      ].map((table) => storage.sql.exec(`SELECT * FROM ${table}`).toArray()),
     );
   const before = await everything();
   // Each is bounded another way, which docs/ARCHITECTURE.md, section 4, says: by what the store
-  // holds (the five of the second door), by what it answers (a name, one word), or by having no
-  // caller yet (the two for open tabs).
+  // holds (the five of the second door), by what it answers (a name, one word), or, for the open
+  // tabs, by the asker in the request's header (`fetch`), by reaching this chapter's tabs alone
+  // (`broadcast`), or by being the runtime's own to call (`webSocketClose`, and `alarm`, which
+  // runs inside this store alone and which no stub can call).
   const takeNoAsker = [
     ...['start', 'abandon', 'join', 'loadDemo', 'listMembers'],
-    ...['nameKept', 'standingOf', 'fetch', 'broadcast'],
+    ...['nameKept', 'standingOf', 'fetch', 'broadcast', 'webSocketClose', 'alarm'],
   ];
   const methods = Object.getOwnPropertyNames(ChapterStore.prototype).filter(
     (name) => name !== 'constructor',
   );
   expect(methods).toEqual(expect.arrayContaining(takeNoAsker));
   const takeAnAsker = methods.filter((name) => !takeNoAsker.includes(name));
-  expect(takeAnAsker.length).toBeGreaterThanOrEqual(18);
+  expect(takeAnAsker.length).toBeGreaterThanOrEqual(21);
 
   // A lead elsewhere, asking for whatever a method of that name could be asked for.
   const asked = {

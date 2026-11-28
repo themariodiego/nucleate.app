@@ -112,11 +112,12 @@ async function expectRingOn(control: Locator) {
  * the screen.
  */
 const controls = (page: Page) =>
-  page
-    .locator('main')
-    .locator(
-      'button:not([disabled]), input:not([disabled]):not([type="radio"]:not(:checked)), select:not([disabled]), a[href]',
-    );
+  page.locator('main').locator(
+    // A field of several lines is among them since story 3.1 brought one to the page. Of a
+    // segmented control (story 3.2) Tab reaches the chosen tab, as of a group of radio buttons:
+    // the arrow keys move among the rest, which story 3.2's spec walks.
+    'button:not([disabled]):not([role="tab"]:not([aria-selected="true"])), input:not([disabled]):not([type="radio"]:not(:checked)), textarea:not([disabled]), select:not([disabled]), a[href]',
+  );
 
 /** The toast on screen, if there is one. */
 const liveToast = (page: Page) => page.getByRole('status');
@@ -148,8 +149,11 @@ test('AC1: the components page shows buttons, cards, chips, inputs, big numbers,
       'Orb',
       'Buttons',
       'Chips',
+      'Segmented control',
       'Tags',
       'Avatars',
+      'Rows',
+      'Task controls',
       'Sheet',
       'Inputs',
       'Big numbers',
@@ -912,7 +916,7 @@ test('AC5: the page looks right at 360, 768 and 1440 pixels wide', async ({ page
           return [{ borderRadius, paddingLeft, paddingTop, left, right }];
         }),
       );
-      expect(cards.length, 'A card in each of the twelve blocks').toBe(12);
+      expect(cards.length, 'A card in each of the fifteen blocks').toBe(15);
       for (const card of cards) {
         expect(card).toMatchObject({
           borderRadius: radius,
@@ -933,7 +937,12 @@ test('AC5: the page looks right at 360, 768 and 1440 pixels wide', async ({ page
         const box = await control.boundingBox();
         const name = (await control.getAttribute('aria-label')) ?? (await control.innerText());
         expect(box?.width, `Width of "${name}"`).toBeGreaterThanOrEqual(44);
-        expect([44, 52], `Height of "${name}"`).toContain(box?.height);
+        // A field of several lines is as high as its lines, and never lower than a field of one.
+        if (await control.evaluate((one) => one.tagName === 'TEXTAREA')) {
+          expect(box?.height, `Height of "${name}"`).toBeGreaterThanOrEqual(52);
+        } else {
+          expect([44, 52], `Height of "${name}"`).toContain(box?.height);
+        }
       }
 
       await expectNoAccessibilityViolations(page);
@@ -958,7 +967,7 @@ test('A white control changes its fill on a press, and a field with the keyboard
   // fill has to.
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(componentsPage);
-  for (const name of ['Give task back', 'Skip for now', 'Ask for changes', 'Events']) {
+  for (const name of ['Give task back', 'Skip for now', 'Save for later', 'Events']) {
     const control = page.getByRole('button', { name });
     const fill = () => control.evaluate((button) => getComputedStyle(button).backgroundColor);
     await control.focus();

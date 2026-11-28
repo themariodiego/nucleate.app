@@ -1,18 +1,10 @@
 import { accents, chapterNameMost, dayOf, timeOfDay, xpLimits } from '@nucleate/shared';
-import { Bar } from '../home-screen';
 import { text } from '../text';
+import { waitingBlock as block, waitingLine as line } from '../ui/skeleton';
 import { sizes } from './change';
 
 const words = text.settings;
 
-/** Words on their way: a grey bar along each line they will take, in their own type and room. */
-const line = (said: string, type = 'text-body-sm') => (
-  <p className={type}>
-    <Bar>{said}</Bar>
-  </p>
-);
-/** A control on its way: a grey block of its height and corners. */
-const block = (shape: string) => <div className={`${shape} bg-line`} />;
 /** A menu under its label, with its line of help. */
 const choice = (label: string, hint: string, room = '') => (
   <div className="grid grid-cols-1 gap-8">
@@ -84,7 +76,7 @@ export function HistoryWaiting() {
   return (
     <div aria-hidden className="grid grid-cols-1 gap-4">
       {line(change, 'text-body')}
-      {line(words.when(dayOf(now), timeOfDay(now)))}
+      {line(text.when(dayOf(now), timeOfDay(now)))}
     </div>
   );
 }

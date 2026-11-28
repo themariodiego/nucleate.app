@@ -1,16 +1,26 @@
 import { Archive, CalendarDays, Handshake, Palette, Pin, Sprout } from 'lucide-react';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { hasRoobert } from '../brand-font';
+import { ToldRow } from '../notifications/notifications-card';
+import { inSentence } from '../ui/title-link';
+import { ActivityRow } from '../tasks/activity';
+import { MentionChoices } from '../tasks/comment-field';
+import { NudgeQuestion, Refused } from '../tasks/task-actions';
+import { breakable, HolderLine } from '../tasks/task-parts';
 import { Avatar } from '../ui/avatar';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { Chip } from '../ui/chip';
 import { Choice } from '../ui/choice';
 import { ColourChoice } from '../ui/colour-choice';
+import { ControlGroup } from '../ui/control-group';
 import { EmptyState } from '../ui/empty-state';
-import { Field } from '../ui/field';
+import { Field, TextArea } from '../ui/field';
+import { AskSheet } from '../ui/ask-sheet';
+import { LeaveSheet } from '../ui/leave-guard';
 import { Logo } from '../ui/logo';
 import { Orb } from '../ui/orb';
+import { Segmented, tabId } from '../ui/segmented';
 import { Select } from '../ui/select';
 import { Sheet } from '../ui/sheet';
 import { Stat } from '../ui/stat';
@@ -89,6 +99,12 @@ const typeScale = [
   { name: words.type.caption13, size: 'text-caption' },
 ];
 
+type Segment = keyof typeof words.segmented.choices;
+const segments = (Object.keys(words.segmented.choices) as Segment[]).map((id) => ({
+  id,
+  name: words.segmented.choices[id],
+}));
+
 const filters = [
   { name: words.chips.design, icon: Palette },
   { name: words.chips.events, icon: CalendarDays },
@@ -99,6 +115,7 @@ const filters = [
 /** Shows the building blocks of the interface, each in all its states. Local app and preview only. */
 export default function ComponentsPage() {
   const [chosen, setChosen] = useState<readonly string[]>([words.chips.design]);
+  const [segment, setSegment] = useState<Segment>('open');
   const showToast = useToast();
   const undo = () => {
     showToast({ message: words.toast.undone });
@@ -117,6 +134,8 @@ export default function ComponentsPage() {
   }, [sending]);
 
   const [sheet, setSheet] = useState(false);
+  const [leaveSheet, setLeaveSheet] = useState(false);
+  const [askSheet, setAskSheet] = useState(false);
   const [zone, setZone] = useState<keyof typeof words.inputs.zones>('UTC');
   const [accent, setAccent] = useState<keyof typeof words.inputs.accents>('green');
   return (
@@ -213,6 +232,27 @@ export default function ComponentsPage() {
               </Row>
             </Block>
 
+            <Block title={words.segmented.title}>
+              <Row label={words.segmented.says}>
+                <div className="grid gap-16">
+                  <Segmented
+                    label={words.segmented.label}
+                    id="columns"
+                    choices={segments}
+                    chosen={segment}
+                    onChoose={setSegment}
+                  />
+                  <p
+                    role="tabpanel"
+                    aria-labelledby={tabId('columns', segment)}
+                    className="text-body-sm text-ink-soft"
+                  >
+                    {words.segmented.shows(words.segmented.choices[segment])}
+                  </p>
+                </div>
+              </Row>
+            </Block>
+
             <Block title={words.tags.title}>
               <Row label={words.tags.labels}>
                 <Tag>{words.tags.design}</Tag>
@@ -240,6 +280,149 @@ export default function ComponentsPage() {
               </Row>
             </Block>
 
+            <Block title={words.rows.title}>
+              <Row label={words.rows.boardCard}>
+                <ul className="grid w-full max-w-form grid-cols-1">
+                  <li className="grid grid-cols-1 gap-4">
+                    <p className="inline-flex min-h-control-dense w-fit items-center py-8 text-title-sm">
+                      {words.rows.task}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-x-8 gap-y-4 text-body-sm text-ink-soft">
+                      <Tag>{words.rows.team}</Tag>
+                      <span>{words.rows.facts}</span>
+                    </div>
+                    <HolderLine cut name={words.rows.holder} photo={undefined} />
+                  </li>
+                  <li className="grid grid-cols-1 gap-4 border-t border-line pt-16">
+                    <p className="inline-flex min-h-control-dense w-fit items-center py-8 text-title-sm">
+                      {words.rows.task}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-x-8 gap-y-4 text-body-sm text-ink-soft">
+                      <Tag>{words.rows.team}</Tag>
+                      <span>{words.rows.facts}</span>
+                    </div>
+                    <HolderLine cut name={words.rows.holder} photo={undefined} />
+                    <HolderLine
+                      cut
+                      name={words.rows.told.to}
+                      photo={undefined}
+                      says={words.rows.reviewer}
+                    />
+                  </li>
+                </ul>
+              </Row>
+              <Row label={words.rows.notification}>
+                <ul className="grid w-full max-w-form grid-cols-1">
+                  <ToldRow
+                    told={{ ...words.rows.told, at: words.rows.at }}
+                    zone={words.rows.zone}
+                    title={<span className={inSentence}>{words.rows.task}</span>}
+                  />
+                </ul>
+              </Row>
+              <Row label={words.rows.comment}>
+                <ul className="grid w-full max-w-form grid-cols-1 divide-y divide-line">
+                  <ActivityRow
+                    entry={{
+                      kind: 'sent-back',
+                      id: 'event',
+                      by: { id: 'greta', name: words.rows.told.by, photo: null },
+                      at: words.rows.at,
+                      detail: words.rows.sentBackWith,
+                    }}
+                    photo={undefined}
+                    zone={words.rows.zone}
+                  />
+                  <ActivityRow
+                    entry={{
+                      kind: 'comment',
+                      id: 'comment',
+                      by: { id: 'gudrun', name: words.rows.holder, photo: null },
+                      at: words.rows.at,
+                      body: words.rows.said,
+                      mentions: [...words.rows.mentions],
+                      editedAt: words.rows.editedAt,
+                    }}
+                    photo={undefined}
+                    zone={words.rows.zone}
+                  />
+                </ul>
+              </Row>
+            </Block>
+
+            <Block title={words.taskControls.title}>
+              <Row label={words.taskControls.group}>
+                <div className="grid w-full max-w-form grid-cols-1">
+                  <ControlGroup title={words.taskControls.groupTitle} level={3}>
+                    <div className="grid w-full grid-cols-1">
+                      <Field
+                        label={words.taskControls.reason}
+                        hint={words.taskControls.reasonHint}
+                        autoComplete="off"
+                      />
+                    </div>
+                    <Button variant="secondary">{words.taskControls.giveBack}</Button>
+                  </ControlGroup>
+                </div>
+              </Row>
+              <Row label={words.taskControls.locked}>
+                <div className="grid w-full max-w-form grid-cols-1">
+                  <p className="border-t border-line pt-24 text-body-sm leading-reading">
+                    {words.taskControls.lockedSays}
+                  </p>
+                </div>
+              </Row>
+              <Row label={words.taskControls.nudge}>
+                <div className="grid w-full max-w-form grid-cols-1 gap-16">
+                  <NudgeQuestion says={words.taskControls.nudgeSays} level={3}>
+                    <Button variant="secondary">{words.taskControls.yes}</Button>
+                    <Button variant="quiet">{words.taskControls.snooze}</Button>
+                  </NudgeQuestion>
+                  <Refused said={words.taskControls.nudgeRefused} />
+                </div>
+              </Row>
+              <Row label={words.taskControls.chooser}>
+                <div className="grid w-full max-w-form grid-cols-1 gap-16">
+                  <MentionChoices
+                    found={[...words.taskControls.people]}
+                    onChoose={() => undefined}
+                  />
+                  <MentionChoices found={[]} onChoose={() => undefined} />
+                </div>
+              </Row>
+              <Row label={words.taskControls.proof}>
+                <div className="grid w-full max-w-form grid-cols-1 gap-8">
+                  <p className="text-body-sm text-ink-soft">{words.taskControls.proofTitle}</p>
+                  <ul className="grid grid-cols-1 gap-8 text-body leading-reading">
+                    {words.taskControls.links.map((link) => (
+                      <li key={link} className="wrap-anywhere">
+                        <span className={inSentence}>{breakable(link)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </Row>
+              <Row label={words.taskControls.review}>
+                <div className="grid w-full max-w-form grid-cols-1 gap-24">
+                  <ControlGroup title={words.taskControls.reviewTitle} level={3}>
+                    <p className="text-body-sm leading-reading text-ink-soft">
+                      {words.taskControls.approveMeans}
+                    </p>
+                    <Button>{words.taskControls.approve}</Button>
+                  </ControlGroup>
+                  <ControlGroup title={words.taskControls.askForChanges} level={3}>
+                    <div className="grid w-full grid-cols-1">
+                      <TextArea
+                        label={words.taskControls.changes}
+                        hint={words.taskControls.changesHint}
+                      />
+                    </div>
+                    <Button variant="secondary">{words.taskControls.askForChanges}</Button>
+                  </ControlGroup>
+                </div>
+              </Row>
+            </Block>
+
             <Block title={words.sheet.title}>
               <Row label={words.sheet.symbol}>
                 <Symbol />
@@ -252,6 +435,26 @@ export default function ComponentsPage() {
                   }}
                 >
                   {words.sheet.open}
+                </Button>
+              </Row>
+              <Row label={words.sheet.leave}>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setLeaveSheet(true);
+                  }}
+                >
+                  {words.sheet.openLeave}
+                </Button>
+              </Row>
+              <Row label={words.sheet.ask}>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setAskSheet(true);
+                  }}
+                >
+                  {words.sheet.openAsk}
                 </Button>
               </Row>
             </Block>
@@ -273,6 +476,14 @@ export default function ComponentsPage() {
                   label={words.inputs.chapter}
                   defaultValue={words.inputs.chapterName}
                   disabled
+                />
+                <TextArea label={words.inputs.done} hint={words.inputs.doneHint} />
+                <TextArea label={words.inputs.why} error={words.inputs.whyError} steady />
+                <TextArea
+                  lines={1}
+                  label={words.inputs.longTitle}
+                  defaultValue={words.inputs.longTitleTyped}
+                  hint={words.inputs.longTitleHint}
                 />
                 <Row label={words.inputs.oneOfAFew}>
                   <Select label={words.inputs.role} options={words.inputs.roles} />
@@ -384,6 +595,10 @@ export default function ComponentsPage() {
                   <p className="text-caption text-ink-soft">{name}</p>
                 </div>
               ))}
+              <div className="grid gap-4">
+                <p className="max-w-form leading-reading">{words.type.readingSample}</p>
+                <p className="text-caption text-ink-soft">{words.type.reading}</p>
+              </div>
             </Block>
           </div>
         </div>
@@ -403,6 +618,25 @@ export default function ComponentsPage() {
           </a>
         </div>
       </Sheet>
+      <LeaveSheet
+        open={leaveSheet}
+        onStay={() => {
+          setLeaveSheet(false);
+        }}
+        onLeave={() => {
+          setLeaveSheet(false);
+        }}
+      />
+      <AskSheet
+        open={askSheet}
+        asked={words.sheet.asked}
+        onCancel={() => {
+          setAskSheet(false);
+        }}
+        onConfirm={() => {
+          setAskSheet(false);
+        }}
+      />
     </>
   );
 }

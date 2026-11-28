@@ -1,11 +1,15 @@
 import {
+  activitySchema,
   chapterSettingsSchema,
+  commentEntrySchema,
   consentAnswerSchema,
   consentSchema,
+  feedSchema,
   invitationOpenedSchema,
   inviteRefusedSchema,
   meSchema,
   memberChangeRefusedSchema,
+  notificationsSchema,
   ownProfileSchema,
   peopleSchema,
   pendingInvitationsSchema,
@@ -13,16 +17,30 @@ import {
   sessionSchema,
   settingsChangedSchema,
   settingsRefusedSchema,
+  taskRefusedSchema,
+  taskSchema,
+  tasksSchema,
+  templateRefusedSchema,
+  templateSchema,
   teamRefusedSchema,
   teamsSchema,
+  type Assign,
   type ConsentDecision,
+  type GiveBack,
   type Invite,
+  type NewTask,
   type NewTeam,
+  type NewTemplate,
   type MemberChange,
   type Profile,
+  type SendBack,
   type SettingsChange,
+  type TaskChange,
+  type Submit,
+  type TaskMove,
 } from '@nucleate/shared';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { keepLive, type LiveHandlers } from './live';
 
 /** Why the server did not give what was asked for: nobody is signed in (401), it is not for this person's role (403), it is not there for this person (404), what was sent cannot be used (400), or it could not be reached or failed. */
 export type Refusal = 'signed-out' | 'not-allowed' | 'not-found' | 'unusable' | 'failed';
@@ -114,6 +132,76 @@ async function changeMember(chapter: string, id: string, change: MemberChange) {
 }
 
 /**
+ * Writes a task: a new one, or, named by its `id`, a change to one that is not on the board. The
+ * task as it is now, or why it was not written (a 409): its team or playbook is gone, or the task
+ * was published or decided on meanwhile. A change the member may not make is `not-allowed`.
+ */
+async function writeTask(chapter: string, asked: NewTask | TaskChange, id?: string) {
+  try {
+    const at = `/api/c/${chapter}/tasks${id ? `/${id}` : ''}`;
+    return taskSchema.parse(await (await ask(at, id ? 'PUT' : 'POST', asked)).json());
+  } catch (error) {
+    if (!(error instanceof Refused) || error.said?.status !== 409) throw error;
+    return taskRefusedSchema.parse(await error.said.json());
+  }
+}
+
+/**
+ * Moves a task on the board (stories 3.3 to 3.5): claims it, gives it back with a reason, assigns
+ * it to a member, hands it in for review with a note and links, approves it, or sends it back
+ * with a comment. The task as it stands, or why it was not moved (a 409): it has gone to somebody
+ * else, whoever is to hold it holds three already, the member named is nobody here, or it moved
+ * meanwhile. A move the member may not make is `not-allowed`.
+ */
+async function moveTask(
+  chapter: string,
+  id: string,
+  move: TaskMove,
+  asked?: GiveBack | Assign | Submit | SendBack,
+) {
+  try {
+    const at = `/api/c/${chapter}/tasks/${id}/${move}`;
+    return taskSchema.parse(await (await ask(at, 'POST', asked)).json());
+  } catch (error) {
+    if (!(error instanceof Refused) || error.said?.status !== 409) throw error;
+    return taskRefusedSchema.parse(await error.said.json());
+  }
+}
+
+/**
+ * Writes a comment on a task (story 3.6): a new one, or, named by its `comment`, a change to one of
+ * the member's own. The comment as it is now, or why it was not written (a 409): somebody it
+ * mentions is no member here. One that is not the member's to change is `not-allowed`, and a
+ * comment or task that is gone `not-found`.
+ */
+async function writeComment(chapter: string, task: string, body: string, comment?: string) {
+  try {
+    const at = `/api/c/${chapter}/tasks/${task}/comments${comment ? `/${comment}` : ''}`;
+    return commentEntrySchema.parse(
+      await (await ask(at, comment ? 'PUT' : 'POST', { body })).json(),
+    );
+  } catch (error) {
+    if (!(error instanceof Refused) || error.said?.status !== 409) throw error;
+    return taskRefusedSchema.parse(await error.said.json());
+  }
+}
+
+/**
+ * Keeps a task's words as a template (story 3.8): the template as it is kept, or why it was not (a
+ * 409): its team or playbook is gone, or the chapter has a template of this title already. One the
+ * member may not save is `not-allowed`.
+ */
+async function saveTemplate(chapter: string, asked: NewTemplate) {
+  try {
+    const saved = await ask(`/api/c/${chapter}/templates`, 'POST', asked);
+    return templateSchema.parse(await saved.json());
+  } catch (error) {
+    if (!(error instanceof Refused) || error.said?.status !== 409) throw error;
+    return templateRefusedSchema.parse(await error.said.json());
+  }
+}
+
+/**
  * The one way the web app talks to its server. Each answer is checked against the schema in
  * `packages/shared` that its route is typed by, so the two cannot drift apart unseen.
  */
@@ -186,6 +274,32 @@ export const api = {
   askToJoin: (chapter: string, team: string) => changeTeams(chapter, `/${team}/requests`, 'POST'),
   answerRequest: (chapter: string, team: string, member: string, accept: boolean) =>
     changeTeams(chapter, `/${team}/requests/${member}`, 'POST', { accept }),
+  /** A chapter's tasks as the member may see them, with what a task is written with. */
+  tasks: async (chapter: string) =>
+    tasksSchema.parse(await (await ask(`/api/c/${chapter}/tasks`)).json()),
+  writeTask,
+  moveTask,
+  saveTemplate,
+  /** Deletes a template (story 3.8). `not-found` is one that is gone already. */
+  deleteTemplate: async (chapter: string, id: string) => {
+    await ask(`/api/c/${chapter}/templates/${id}`, 'DELETE');
+  },
+  /** A task's activity (story 3.6): what happened to it and the comments on it, oldest first. `not-found` is a task off the board. */
+  activity: async (chapter: string, task: string) =>
+    activitySchema.parse(await (await ask(`/api/c/${chapter}/tasks/${task}/activity`)).json())
+      .activity,
+  writeComment,
+  /** Deletes one of the member's own comments. */
+  deleteComment: async (chapter: string, task: string, comment: string) => {
+    await ask(`/api/c/${chapter}/tasks/${task}/comments/${comment}`, 'DELETE');
+  },
+  /** The chapter's finished work, newest first, and the signed-in member's own XP (story 3.5). */
+  feed: async (chapter: string) =>
+    feedSchema.parse(await (await ask(`/api/c/${chapter}/feed`)).json()),
+  /** What the signed-in member has been told in a chapter, newest first. */
+  notifications: async (chapter: string) =>
+    notificationsSchema.parse(await (await ask(`/api/c/${chapter}/notifications`)).json())
+      .notifications,
   /** A chapter's settings with the history of their changes. For a lead: `not-allowed` for anybody else. */
   settings: async (chapter: string) =>
     chapterSettingsSchema.parse(await (await ask(`/api/c/${chapter}/settings`)).json()),
@@ -223,11 +337,18 @@ export const photoAt = (chapter: string, photo: string | null) =>
 type Answer<T> =
   { state: 'loading' } | { state: 'ready'; data: T } | { state: 'refused'; refusal: Refusal };
 
-/** Asks the server when a screen opens, and again when `retry` is called. `question` is asked as it was first given. */
-export function useAnswer<T>(question: () => Promise<T>): Answer<T> & { retry: () => void } {
+/**
+ * Asks the server when a screen opens, and again when `retry` is called. `question` is asked as it
+ * was first given. `refresh` asks again too, but quietly, for a screen that was told something
+ * changed (`useLive`): what is shown stays until the new answer comes, and a refused refresh
+ * leaves it there, since the next change will ask again.
+ */
+export function useAnswer<T>(
+  question: () => Promise<T>,
+): Answer<T> & { retry: () => void; refresh: () => void } {
   const [ask] = useState(() => question);
   const [answer, setAnswer] = useState<Answer<T>>({ state: 'loading' });
-  const [attempt, setAttempt] = useState(0);
+  const [attempt, setAttempt] = useState({ count: 0, quiet: false });
   useEffect(() => {
     let wanted = true;
     ask().then(
@@ -235,7 +356,7 @@ export function useAnswer<T>(question: () => Promise<T>): Answer<T> & { retry: (
         if (wanted) setAnswer({ state: 'ready', data });
       },
       (error: unknown) => {
-        if (wanted) setAnswer({ state: 'refused', refusal: refusalOf(error) });
+        if (wanted && !attempt.quiet) setAnswer({ state: 'refused', refusal: refusalOf(error) });
       },
     );
     return () => {
@@ -244,7 +365,44 @@ export function useAnswer<T>(question: () => Promise<T>): Answer<T> & { retry: (
   }, [ask, attempt]);
   const retry = () => {
     setAnswer({ state: 'loading' });
-    setAttempt(attempt + 1);
+    setAttempt({ count: attempt.count + 1, quiet: false });
   };
-  return { ...answer, retry };
+  const refresh = () => {
+    setAttempt({ count: attempt.count + 1, quiet: true });
+  };
+  return { ...answer, retry, refresh };
+}
+
+/**
+ * Keeps a tab's socket into a chapter open while a screen stands (story 3.2, `keepLive` in
+ * `live.ts`), and hands each word the chapter's store sends to `onEvent`: that something changed,
+ * never what (`liveEvents`). The screen then asks for what it shows anew, through the routes; it
+ * asks anew as well whenever the socket comes back after it was lost (`onReopen`), since a change
+ * made meanwhile was never heard. The route checks membership before any socket is opened. When
+ * five opens in a row are refused, the tab asks `/me` whether it may still open the chapter: only
+ * an answer that says not (signed out, or no longer a member) ends the socket; no answer at all,
+ * as from a network that is down, lets it go on trying.
+ */
+export function useLive(chapter: string, handlers: Omit<LiveHandlers, 'stillAllowed'>): void {
+  const latest = useRef(handlers);
+  useEffect(() => {
+    latest.current = handlers;
+  });
+  useEffect(() => {
+    const at = new URL(`/api/c/${chapter}/live`, location.href);
+    at.protocol = at.protocol === 'https:' ? 'wss:' : 'ws:';
+    return keepLive(at.href, {
+      onEvent: (event) => {
+        latest.current.onEvent(event);
+      },
+      onReopen: () => {
+        latest.current.onReopen();
+      },
+      stillAllowed: () =>
+        api.me(chapter).then(
+          () => true,
+          (error: unknown) => refusalOf(error) === 'failed',
+        ),
+    });
+  }, [chapter]);
 }

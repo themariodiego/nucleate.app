@@ -28,6 +28,10 @@ export const words = {
     body17: 'Body, 17',
     body15: 'Body, 15',
     caption13: 'Caption, 13',
+    // The line height of long text, where short lines keep 1.2.
+    reading: 'Reading, 1.5',
+    readingSample:
+      'Long text is read at one and a half: what a task says, why it matters and what done looks like, on as many lines as it takes.',
   },
   buttons: {
     title: 'Buttons',
@@ -37,7 +41,7 @@ export const words = {
     skip: 'Skip for now',
     dense: 'In a dense row',
     claim: 'Claim task',
-    askForChanges: 'Ask for changes',
+    askForChanges: 'Save for later',
     off: 'Switched off',
     publish: 'Publish task',
     approve: 'Approve task',
@@ -64,6 +68,13 @@ export const words = {
     archive: 'Archive',
     pinned: 'Pinned',
   },
+  segmented: {
+    title: 'Segmented control',
+    label: 'Columns of a board',
+    says: 'A row of names, one chosen, that says which part of a screen is shown. The arrow keys move along it',
+    choices: { open: 'Open 4', progress: 'In progress 1', review: 'In review 0', done: 'Done 2' },
+    shows: (name: string) => `Shows the ${name} column.`,
+  },
   tags: {
     title: 'Tags',
     labels: 'Labels that cannot be pressed. One too long for its room is cut inside its own edges',
@@ -77,6 +88,64 @@ export const words = {
     name: 'Gudrun Example',
     photo: 'Photo of Gudrun Example',
   },
+  rows: {
+    title: 'Rows',
+    boardCard:
+      'A board card: the title (a link on the board), what the task is, and who holds it, on one line; under In review, who will review it too',
+    reviewer: 'Carl Example will review',
+    task: 'Plan the meetup',
+    team: 'Events',
+    facts: 'Large · Due Fri 18 Dec',
+    holder: 'Gudrun Example',
+    notification:
+      'A notification: a sentence with the task’s title in it (a link on Home), and when',
+    told: { kind: 'reassigned' as const, by: 'Greta Example', to: 'Carl Example', over: false },
+    at: '2026-12-01T09:00:00.000Z',
+    zone: 'Europe/Copenhagen',
+    comment:
+      'A row of a task’s activity (story 3.6): who, and in the same line what happened; a comment’s words with a mention as the member’s name; when, on the reader’s clock, marked Edited where it was changed',
+    said: 'Thanks @[carl], can you book the hall for the meetup?',
+    mentions: [{ id: 'carl', name: 'Carl Example' }],
+    editedAt: '2026-12-01T09:20:00.000Z',
+    sentBackWith: 'Add the photos from the evening, and say how many came.',
+  },
+  taskControls: {
+    title: 'Task controls',
+    group:
+      'A group of controls under a task: parted from what is above by a line, named by a small heading',
+    groupTitle: 'Give it back',
+    reason: 'Why you give it back',
+    reasonHint: 'A short line for whoever takes it next.',
+    giveBack: 'Give back',
+    locked:
+      'The sentence that stands in the controls’ place once the work is sent; it takes the keyboard when the form leaves',
+    lockedSays: 'You can change what you sent only if it is sent back.',
+    proof:
+      'Proof: a submission’s links, each its own address, breaking at its own marks. Drawn as text here, in the look of a link in a sentence, since this page measures every link as a control; on the task’s page each is a link',
+    proofTitle: 'Proof',
+    links: ['https://example.com/welcome-post', 'https://example.com/photos/welcome-evening-2026'],
+    review:
+      'A reviewer’s controls (story 3.5): what approving means over Approve, and apart from it the comment to ask for changes with',
+    reviewTitle: 'Review',
+    approveMeans: 'Approving marks it done and gives Nora Example 25 XP. This cannot be undone.',
+    approve: 'Approve',
+    askForChanges: 'Ask for changes',
+    changes: 'What to change',
+    changesHint: 'A few lines for whoever did the work: what is missing or wrong.',
+    nudge:
+      'The question under a task its holder has gone quiet on (story 3.7), set apart on the accent’s tint: what follows without an answer, then Yes, and Snooze, which is had once, one under the other on a phone; and under it a refused answer, said where it was pressed',
+    nudgeSays:
+      'Nothing has happened on this task for a week. Without an answer by Thu 4 Dec, 09:00 it goes back to Open.',
+    nudgeRefused: 'You snoozed this once already. Answer with Yes, still on it.',
+    yes: 'Yes, still on it',
+    snooze: 'Snooze for a day',
+    chooser:
+      'The people offered for a mention under a comment’s field (story 3.6): a dense button for each who matches what was typed after the @, or one line when nobody does',
+    people: [
+      { id: 'nora', name: 'Nora Example' },
+      { id: 'carl', name: 'Carl Example' },
+    ],
+  },
   sheet: {
     title: 'Sheet',
     symbol: 'The symbol, at the top of the rail, where no logotype is beside it',
@@ -84,6 +153,17 @@ export const words = {
     open: 'Open a sheet',
     inside: 'Escape, Close or a press on the dimmed page closes it.',
     link: 'A link in the sheet',
+    leave:
+      'The question a form asks before its words are lost: Leave, then Stay, which has the keyboard',
+    openLeave: 'Open the leave sheet',
+    ask: 'The question before something goes: the answer that does it, then Cancel, which has the keyboard',
+    openAsk: 'Open the ask sheet',
+    asked: {
+      title: 'Delete this thing?',
+      means: 'It cannot be brought back.',
+      confirm: 'Delete',
+      cancel: 'Cancel',
+    },
   },
   inputs: {
     title: 'Inputs',
@@ -94,6 +174,15 @@ export const words = {
     emailError: 'Enter the whole address, like sam@example.org.',
     chapter: 'Chapter',
     chapterName: 'Alpha',
+    // A field of several lines: at rest with its hint, with an error, and for one long line.
+    done: 'What done looks like',
+    doneHint: 'Needed to publish: so exact that nobody has to ask.',
+    why: 'Why it matters',
+    whyError: 'Say why it matters before you publish.',
+    longTitle: 'A long title',
+    longTitleTyped:
+      'Coordinate the interdisciplinary biotechnology entrepreneurship workshop series',
+    longTitleHint: 'One line of words, shown whole on the lines it needs.',
     firstStep: 'Add your skills',
     oneOfAFew: 'One of a few, in a row of a list; and a list that holds nothing yet',
     role: 'Role',

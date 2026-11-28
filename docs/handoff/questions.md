@@ -14,7 +14,7 @@ The product owner answers in this file or in the conversation. An answered quest
 **Meanwhile:** what was built or assumed, and how hard it is to change.
 -->
 
-These wait for the product owner. Asked and answered on 23 November 2026: Q11, Q18, Q20, Q22, Q33, Q37, Q49, Q52, Q53, Q54 and Q56 (answers A20 to A29); Q47, Q48, Q50, Q51, Q55, Q57 and Q59 were minor and are settled below. Q58 (renaming or deleting a team, withdrawing a request) would add a story, so it waits for the product owner. Q60, from the preview's move on 24 November 2026, asks how `dk.nucleate.app` reaches the production account of answer A24; it is needed before Epic 12. Q61 and Q62, from story 2.8 on 24 November 2026, ask what the chapter's history holds beside changes of settings (with an invited address or without), and three things a chapter's settings start with or allow; each is built one way meanwhile. Q63, from story 2.9 on 24 November 2026, asks whether the screen at another chapter's address should say "not found" in those words; it is minor and is built with the words the design guide has. Q19 needs an answer from HQ: who is responsible for members' data.
+These wait for the product owner. Asked and answered on 23 November 2026: Q11, Q18, Q20, Q22, Q33, Q37, Q49, Q52, Q53, Q54 and Q56 (answers A20 to A29); Q47, Q48, Q50, Q51, Q55, Q57 and Q59 were minor and are settled below. Q58 (renaming or deleting a team, withdrawing a request) would add a story, so it waits for the product owner. Q60, from the preview's move on 24 November 2026, asks how `dk.nucleate.app` reaches the production account of answer A24; it is needed before Epic 12. Q61 and Q62, from story 2.8 on 24 November 2026, ask what the chapter's history holds beside changes of settings (with an invited address or without), and three things a chapter's settings start with or allow; each is built one way meanwhile. Q63, from story 2.9 on 24 November 2026, asks whether the screen at another chapter's address should say "not found" in those words; it is minor and is built with the words the design guide has. Q19 needs an answer from HQ: who is responsible for members' data. Q64 to Q66, from story 3.1 on 26 November 2026, asked what a published task must have, what happens to a task after it is written, and who of a team may publish; answered the same day (A32 to A34). Q67, from the review of story 3.1, asks whether a reason is kept when a suggestion is decided against; it is minor and is settled below. Q68 and Q69, from story 3.2 on 26 November 2026 (a column's count under a filter; where a member's filter is kept), are minor and are settled below. Q70 and Q71, from story 3.3 (who may assign; whether a lead can take back or reassign a held task), were answered on 27 November 2026 (A35, A36), as was Q72 from story 3.4 (whether a task's reviewer is fixed when work is sent; A37, live as built), and Q73 and Q74 from story 3.5 (a lead beside the named reviewer; what a fast review is; A38, A39, both as built), and Q75 from story 3.6 (a lead deleting another's comment; A40, a lead may delete, listed in the history), and Q76 from story 3.7 (the nudges' hour, snooze and place; A41, as built), and Q77 from story 3.8 (changing a template in place; A42, as built for now). Q68 and Q69, from story 3.2 on 26 November 2026, ask what a column's count says under a filter, and whether a member's filter should follow them to another device; each is built one way meanwhile. Q70, from story 3.3 on 26 November 2026, asks whether a team coordinator who is a member may assign their own team's tasks; built the narrower way meanwhile. Q73 and Q74, from story 3.5 on 27 November 2026, ask whether a lead may review beside the named reviewer, and whether asking for changes earns the fast review's XP; each is built one way meanwhile. Q75, from story 3.6 on 27 November 2026, asks whether a lead may delete another member's comment on a task; built the narrower way meanwhile. Q76, from story 3.7 on 27 November 2026, asks whether the nudges' morning (nine by the chapter's clock), the snooze (a day, once) and where the question is answered (the task's page) stand; built so meanwhile. Q77, from story 3.8 on 28 November 2026, asks whether a template may be changed in place, or renamed, and whether the chapter's templates want a place of their own apart from the form's menu; built the smaller way meanwhile.
 
 ### Q63 · NA-27, the words of "not found" · 2026-11-24
 **Question:** Story 2.9 says: "Signed in to Alpha, when I change the address to a Beta page I see not found." The screen there, since stories 1.3 and 2.7, is one card that says "There is no chapter here for you", "Check the address, or go to the chapter you belong to." and offers "Go to your chapter" (`docs/DESIGN.md`, section 5). It never says the words "not found". Is that card what the criterion means?
@@ -35,6 +35,59 @@ These wait for the product owner. Asked and answered on 23 November 2026: Q11, Q
 **Meanwhile:** Nothing built yet. Needed in Epic 12.
 
 ## Answered
+
+### A42 · NA-35 (was Q77) · 2026-11-28
+**Question:** Story 3.8 says a task can be saved as a template and a task created from one. Should a template also be changed in place (its words corrected, or renamed), and should the chapter's templates have a place of their own where they are read and managed, apart from the menu on the form for a new task?
+**Why it matters:** A template that cannot be changed is replaced: a lead starts a task from it, changes the words, saves them as a new template under a new title, and deletes the old one, four steps for a typo. A place of its own would show every template whole before one is chosen, which the menu's titles alone do not; it would also be a screen more to design, build and keep.
+**Options:** A as built: a template is saved from a task or the form and deleted from the form's menu, and changed by saving anew and deleting the old / B a template can be opened into the form from the menu and saved over, under its own title, with "Save as template" replacing it / C a page of its own under the Board, "Templates", where each is read whole, renamed, changed and deleted.
+**Meanwhile:** A. The menu on the form for a new task fills the form with a template's words, "Delete this template" stands under it while one is chosen, and "Save as template" on the form and on a task's page keeps the words; a second template of a title the chapter has already is refused, so a correction is a new title or a deletion first. B is about a day's work on the form and one route; C a screen of its own.
+**Answer:** "As built, for now." A template is saved from a task or the form, started from and deleted through the menu on a new task's form; a correction is a new title and a deletion. Changing one in place, or a page of their own, waits until chapters have used templates.
+
+### A41 · NA-34 (was Q76) · 2026-11-27
+**Question:** Story 3.7 says two days before, a week quiet and three days to answer, and leaves three things open: the hour of the chapter's morning at which a due date's nudge goes out, how long a snooze lasts, and where the question "Are you still on it?" is answered. Built: nine by the chapter's own clock (UTC for a chapter that has saved no zone); a snooze of one day, once for each time a task is held; and the two answers on the task's page alone, where the notification's link leads, so that the list on Home stays a list.
+**Why it matters:** A chapter whose volunteers work in the evening may want its nudges there; a snooze of a day asks again tomorrow, where a week would let a task sit; buttons on Home's card would answer in one press but need the card to know whether a question still stands.
+**Options:** A (recommended) as built. / B Another hour, or one a lead sets with the chapter's settings (a setting and a field, half a day). / C A longer snooze, such as three days (one number in `packages/shared/src/nudges.ts`). / D The two answers on Home's card as well (the notifications route says whether each question stands, and the card gets two buttons; a day).
+**Meanwhile:** A. B is a constant today (`nudgeRules.morningHour`), C the same, D a story's worth.
+**Answer:** "As built." Nine in the chapter's morning (UTC for a chapter with no zone saved), a snooze of one day once per hold, the two answers on the task's page. Each stays a constant in `packages/shared/src/nudges.ts`.
+
+### A40 · NA-33 (was Q75) · 2026-11-27
+**Question:** Story 3.6 says "I can edit or delete my own comment". As built, a comment is edited or deleted by its author alone, through the one permissions function (`edit-comments`), and a lead has no way with another member's comment, not even to delete one that should not stand there. Should a lead be able to delete a comment that is not theirs?
+**Why it matters:** Without it, a hurtful or mistaken comment stays until its author takes it back, and a lead can only ask them to; with it, a lead can remove somebody's words, which `docs/SECURITY_PRIVACY.md` would then list among what leads can do and the chapter's history should record (answer A30). Editing another's words is not in question: a lead should never put words into a member's mouth.
+**Options:** A as built: the author alone edits and deletes / B a lead may delete, never edit, another's comment, with the deletion listed in the chapter's history as a role change or a removal will be (A30).
+**Meanwhile:** A. B is one mark in the permissions table for deleting apart from editing (two actions in place of one), the page offering Delete to a lead, and the history's entry: an afternoon.
+**Answer:** "Lead may delete, listed in history." A lead may delete, never edit, another member's comment, and the deletion is listed in the chapter's history as a role change or a removal will be (A30). Built in story 3.6's fix round: a second action for deleting apart from editing, Delete offered to a lead, the history's entry, and `docs/SECURITY_PRIVACY.md` lists it among what leads can do.
+
+### A38 · NA-32 (was Q73) · 2026-11-27
+**Question:** Answer A7 names one reviewer for a task: the team's coordinator, else the publisher, else any lead. Story 3.5 lets that person approve or send the work back, and lets any lead do so as well, named or not (never whoever did the work). Should a lead be able to review while somebody else is named, or only where the rule names nobody?
+**Why it matters:** As built, a lead can close a review that waits on a busy coordinator without first changing the team's coordinator. The other way, the named reviewer is the one reviewer, which is what A7's "every task shows one name" may mean, and a lead steps in only by changing who is named.
+**Options:** A as built: the named reviewer, or any lead / B the named reviewer alone, and a lead only where nobody is named.
+**Meanwhile:** A (`review-tasks` in `packages/shared/src/permissions.ts`, decision S33). B is one line of the table: the roles list becomes empty and the mark stays, so that where nobody is named the leads are offered by the rule itself (`reviewerOf` already names a lead where it can). The page shows the controls only to whoever `can`.
+**Answer:** "Named reviewer or any lead." As built (`review-tasks`, decision S33): the named reviewer whatever their role, or any lead; never whoever did the work.
+
+### A39 · NA-32 (was Q74) · 2026-11-27
+**Question:** `docs/GAMIFICATION.md` gives 5 XP for a "review done within 48 hours", to the reviewer. Story 3.5 counts both approving and asking for changes as the review, within 48 hours of the submission each answers, and credits it once for each task. Is asking for changes a review done, and is once per task right?
+**Why it matters:** The 5 XP rewards fast feedback; a send-back is feedback too, and the quickest. But a reviewer earns 5 for a send-back and nothing more for the approval that follows, where approving at once would also have earned 5: the rule is neutral between the two, which is the intent, and never pays twice for one task.
+**Options:** A as built: either review within 48 hours, once per task / B approvals alone / C each review within 48 hours, so a task sent back and then approved earns 10.
+**Meanwhile:** A (`isFastReview` and `fastReviewXp` in `packages/shared/src/xp.ts`, the unique index of `xp_ledger`, decision S34). B is one condition in `reviewTask`; C drops the index's `kind, task, member` uniqueness for the fast review, and both are an afternoon.
+**Answer:** "Either, once per task." As built (`isFastReview`, decision S34): approving or asking for changes within 48 hours of the submission earns the reviewer 5 XP, once per task.
+
+### A37 · NA-31 (was Q72) · 2026-11-27
+**Question:** Answer A7 names a task's reviewer: the team's coordinator, else the publisher, else any lead. Story 3.4 reads that rule each time a task is shown, so the name a holder sees can change while their work waits: a team that is given a coordinator, or whose coordinator is paused, moves the review to somebody else. Should the reviewer be fixed at the moment the work is handed in, so that the name the member saw is the one who reviews?
+**Why it matters:** Fixed, a paused or removed coordinator leaves a submission waiting for somebody who cannot review it until a lead steps in; live, a member may hand work to one person and have another approve it. Story 3.5, which gives the reviewer the approve and send-back buttons, is where either way is felt.
+**Options:** A live, as built: the rule is read as the chapter stands, and the page always names somebody who can review now / B fixed at submission: a `reviewer_id` kept with the submission, and a lead's way to hand a waiting review to somebody else when the named reviewer cannot.
+**Meanwhile:** A (`reviewerOf` in `packages/shared/src/tasks.ts`, `reviewerFor` in `apps/worker/src/chapter/tasks.ts`, decision S31). B is one nullable column on `submissions`, one read in `told`, and story 3.5's "hand on" control: a morning. Where the rule names nobody (the chapter's one lead holds a task they published themselves) the page says "Another lead will review it."; who may approve then is story 3.5's to decide.
+**Answer:** "Live, as built." The reviewer is the rule read as the chapter stands (`reviewerOf`, decision S31), so the page always names somebody who can review now; the name may change while work waits. No column is kept.
+
+### A35 · NA-30 (was Q70) · 2026-11-27
+**Question:** Story 3.3 says "a lead or coordinator can assign a task to someone". Answer A34 reads "coordinator" as the chapter's role for publishing, and answer A7 makes a team's coordinator the reviewer of its tasks. May a team coordinator who is a member assign the tasks of their own team, as they will review them?
+**Why it matters:** A team coordinator who cannot hand out their team's work asks a lead or a chapter coordinator to do it; one who can sees "Assign to" on their team's open tasks and nowhere else, and a member of another team never does. Widening is a permission given to more people; narrowing takes a control away from screens they have seen.
+**Options:** A the chapter's roles alone, lead and coordinator, as A34 reads the word for publishing / B those and the task's team coordinator, for that team's tasks alone, as `answer-join-requests` already lets a team coordinator act for their team.
+**Meanwhile:** A (`assign-tasks` in `packages/shared/src/permissions.ts`, asked with no team). B is one mark in the permissions table (`teamCoordinator: true`), the task's team handed to `can` in the store and on the page, and two tests: an afternoon. Story 3.5, which gives the team coordinator the review (A7), is the natural place to decide.
+**Answer:** "Chapter roles only." Leads and the chapter's coordinators assign, as built (`assign-tasks`). A team coordinator who is a member does not; story 3.5, which gives them the review (A7), is where to look again if it bites.
+
+### A36 · NA-30 (Q71, asked and answered the same day) · 2026-11-27
+**Question:** Only the holder can give a task back, and a lead can assign only an open task, so a lead cannot move a task away from somebody who is absent, nor correct a wrong assignment, without that person acting. What should a lead or coordinator be able to do?
+**Answer:** "Take back and reassign, with a reason." A lead or coordinator can give a held task back on the holder's behalf, or assign it to somebody else, with a short reason kept in the task's events and the former holder told. Built in story 3.3's fix round.
 
 ### A1 · Phase 0 · 2026-11-19
 **Question:** The repository had no `main`. Who creates it?
@@ -171,9 +224,48 @@ These wait for the product owner. Asked and answered on 23 November 2026: Q11, Q
 > 3. A member can take back their own request to join before anybody has answered it.
 > 4. A team coordinator and a member cannot rename or delete a team.
 
+### A32 · NA-28 (was Q64) · 2026-11-26
+**Question:** What must a published task have besides what done looks like: a team, a due date, a sentence on why it matters?
+**Answer:** "Also require 'why it matters'." A task is published only with a title, why it matters and what done looks like, as requirement R5 says a task says both. Team and due date stay optional, because a new chapter has no teams; "No team" and no date are allowed. Built in story 3.1's fix round: one rule in `packages/shared/src/tasks.ts`, asked by the page, the route and the tests.
+
+### A33 · NA-28 (was Q65) · 2026-11-26
+**Question:** No story says how a lead corrects a published task, removes one (the three example tasks among them), or clears old drafts and declined suggestions. Should Epic 3 get a small story for it?
+**Answer:** "Yes, a small story in Epic 3." The stories are the product owner's, so this is a suggestion for the product owner to put in `docs/stories/`, in their own words. The orchestrator builds it last in Epic 3 once it is on the board.
+
+> **Suggested story for Epic 3: Change or archive a task.** As a lead or coordinator, I want to correct a task after it is published and take off the board what should not be there, so that the board says what is true.
+> 1. A lead or coordinator can change a published task that nobody holds: its title, why it matters, what done looks like, team, size, due date and playbook; the same rules hold as for a new task.
+> 2. A lead or coordinator can archive any task that nobody holds, a draft, a suggestion or a declined one among them, after confirming; it leaves the board and the lists and is kept, not deleted.
+> 3. A task somebody holds cannot be changed or archived until it is given back or done; the page says why.
+> 4. A member cannot change or archive a task.
+
+### A34 · NA-28 (was Q66) · 2026-11-26
+**Question:** Is "lead or coordinator" the chapter's roles alone, or may a member who coordinates a team (story 2.6) publish tasks for their own team and decide on suggestions for it?
+**Answer:** "Chapter roles only." Leads and the chapter's coordinators publish and decide on suggestions, for any team and for none; a team's coordinator who is a member suggests like any member, and still reviews the team's work as answer A7 says. The PRD's role table says a coordinator "Leads a team" and may "Publish tasks for their team"; this answer reads the chapter role as the coordinator and does not narrow it to one team.
+
 ## Settled by the orchestrator
 
 Minor questions, settled under A8. Each keeps its full text, because the builders of later stories read it. The product owner reopens any of them by saying so.
+
+### Q68 · NA-29, a column's count under a filter · 2026-11-26
+**Question:** Story 3.2 says each column has a count. With a filter on (a team, a size, Mine), should a column's count be of the tasks it shows, or of all the tasks in that column?
+**Why it matters:** "Open 2" beside two rows reads as one thing; "Open 6" beside two rows says how much is hidden, which a coordinator looking for the whole picture may want. The two can be shown together ("2 of 6"), at the cost of a longer name in the row of columns on a phone.
+**Options:** A the count is of what is shown, so the count and the list always agree / B the count is of the whole column, whatever the filter / C both, "2 of 6", only while a filter is on.
+**Meanwhile:** A. One expression in `apps/web/src/tasks/board-screen.tsx` and one line of words; B or C is a small change at any time.
+**Settled:** A, by the orchestrator under A8 (a minor question): a column's count is of the tasks it shows, so the count and the list agree. The product owner can ask for C ("2 of 6" while a filter is on) at any time: one expression and one line of words.
+
+### Q69 · NA-29, where a member's filter is kept · 2026-11-26
+**Question:** The board's filter is kept in the browser, for this member in this chapter, so it is there when they come back on the same device. Should it follow them to another device instead, as part of their profile?
+**Why it matters:** A filter kept in the browser costs no route and tells the chapter nothing of how a member looks at its board; it is lost with the browser's data and does not travel. One kept with the profile travels and survives a cleared browser, and is one more thing a chapter's store keeps of a member.
+**Options:** A in the browser, as built / B with the member's profile in the chapter's store, saved as it changes.
+**Meanwhile:** A (`apps/web/src/tasks/board-filter.ts`). B is one column of `members`, one field of `PUT /me` and the same hook reading from the profile instead: an afternoon.
+**Settled:** A, by the orchestrator under A8 (a minor question): the filter is kept in the browser, per member per chapter, checked by its schema when read back. It tells the chapter nothing of how a member looks at the board. B, with the profile, is an afternoon if a member asks for it to travel.
+
+### Q67 · NA-28, a reason for deciding against a suggestion · 2026-11-26
+**Question:** When a lead or coordinator decides against a member's suggestion, the member sees "Not published. Ask a lead or coordinator why." Should the decider be asked for a reason, kept with the decision and shown to the member?
+**Why it matters:** A member who suggested something and is told only "not published" may stop suggesting. A reason is one more field on the decision, one more sentence on the member's Board, and one more thing in the chapter's history when it holds tasks (answer A30).
+**Options:** A no reason: the member asks in person, as today / B a short reason, optional, shown to the member under "Your suggestions" / C a reason is required to decide against.
+**Meanwhile:** A. The row keeps who decided and when (migration `0007_task_decision`) and nothing else. B is one nullable column, one field on the form and one sentence; easy at any time.
+**Settled:** A, by the orchestrator under A8 (a minor question): no reason is kept in Epic 3. Story 3.3's notification of a decision is the natural place to add one, if the product owner wants B.
 
 ### Q62 · NA-26, what a chapter starts with and what a lead may set · 2026-11-24
 **Question:** Three things about chapter settings that the story does not say. (1) Which time zone has a chapter before a lead chooses one? (2) May a lead set the XP so that a smaller task earns more than a larger one? (3) Should choosing an accent change how the chapter's screens look?

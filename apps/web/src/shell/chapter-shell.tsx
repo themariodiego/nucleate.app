@@ -3,7 +3,9 @@ import { Outlet, useLocation } from '@tanstack/react-router';
 import { Bar, MoreSheet, Rail, useWhere } from './navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { api, useAnswer } from '../api';
+import { feedWaitingShape } from '../feed/feed-card';
 import { CouldNotLoadNotice, NothingHere } from '../home-screen';
+import { notificationsWaiting } from '../notifications/notifications-card';
 import { FirstSignIn, nobodyHere } from '../profile/profile-screens';
 import { text } from '../text';
 import { Card } from '../ui/card';
@@ -12,15 +14,17 @@ import { KeepChapter, KeepMe, MeInChapter, TitleTakesKeyboard } from './chapter'
 import { PlaceCard } from './places';
 
 /**
- * While the chapter is asked who the member is, Home's card unseen: it takes the room Home will
- * take, the screen most often opened, so that nothing moves when the answer comes.
+ * While the chapter is asked who the member is, Home's three cards unseen: they take the room Home
+ * will take, the screen most often opened, so that nothing moves when the answer comes.
  */
 const waiting = (
   <>
-    <div aria-hidden className="invisible">
+    <div aria-hidden className="invisible grid grid-cols-1 gap-16">
       <PlaceCard place="home" onFirstStep={() => undefined}>
         <p className="min-h-two-lines text-body" />
       </PlaceCard>
+      {notificationsWaiting}
+      {feedWaitingShape}
     </div>
     <p className="sr-only">{text.load.waiting}</p>
   </>
@@ -45,7 +49,16 @@ const waiting = (
 export function ChapterShell({ chapter }: { chapter: string }) {
   const me = useAnswer(() => api.me(chapter));
   const pathname = useLocation({ select: (location) => location.pathname });
-  const { route } = useWhere();
+  const { route, place } = useWhere();
+  // Every screen stands in a form's column, but the board, which has four columns to hold, and a
+  // task's own page, which is read in a reading column (story 3.4); the form a task is written in
+  // keeps a form's width inside it, since the two share that address.
+  const width =
+    route === '/$chapter/$place' && place === 'board'
+      ? 'max-w-board'
+      : route === '/$chapter/task/$id'
+        ? 'max-w-reading'
+        : 'max-w-form';
   // What the member saved since the chapter answered, and where the name step was saved.
   const [kept, setKept] = useState<Partial<OwnProfile>>({});
   const [keptOfChapter, setKeptOfChapter] = useState<Partial<Me['chapter']>>({});
@@ -90,7 +103,7 @@ export function ChapterShell({ chapter }: { chapter: string }) {
         <div className="sm:hidden">
           <Logo />
         </div>
-        <div className="grid w-full max-w-form grid-cols-1 gap-16">
+        <div className={`grid w-full ${width} grid-cols-1 gap-16`}>
           {me.state === 'refused' && !signedOut ? (
             <Card>
               <CouldNotLoadNotice retry={me.retry} />

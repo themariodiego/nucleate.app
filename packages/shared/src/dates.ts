@@ -75,3 +75,74 @@ export function dayOf(moment: Date, timeZone = deviceTimeZone(), now = new Date(
   const year = said({ year: 'numeric' }, moment);
   return year === said({ year: 'numeric' }, now) ? day : `${day} ${year}`;
 }
+
+/**
+ * The calendar day a moment falls on in a time zone, as a date is kept: "2026-11-19". What a due
+ * date is: a day of its chapter's calendar, the same day for every reader, wherever they are.
+ */
+export function dateIn(moment: Date, timeZone: string): string {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(moment);
+  const part = (type: string) => parts.find((one) => one.type === type)?.value ?? '';
+  return `${part('year')}-${part('month')}-${part('day')}`;
+}
+
+/**
+ * A kept date as a person reads it: "Thu 19 Nov", with its year when that is not the year it is
+ * where the date's calendar is kept, in `timeZone`. A date is no moment, so it is told as it is
+ * kept, and only "this year" is asked of the zone.
+ */
+export function dayOfDate(date: string, timeZone: string, now = new Date()): string {
+  const noonOn = (day: string) => new Date(`${day}T12:00:00Z`);
+  return dayOf(noonOn(date), 'UTC', noonOn(dateIn(now, timeZone)));
+}
+
+/** A kept date some days on, or back: "2026-11-19" and 2 is "2026-11-21". The calendar's own arithmetic, with no zone in it. */
+export function addDays(date: string, days: number): string {
+  const moved = new Date(`${date}T12:00:00Z`);
+  moved.setUTCDate(moved.getUTCDate() + days);
+  return moved.toISOString().slice(0, 10);
+}
+
+/** How far a zone's clock stands from UTC at a moment, in minutes, summer time included. */
+function offsetAt(moment: Date, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: 'numeric',
+    second: 'numeric',
+  }).formatToParts(moment);
+  const part = (type: string) => Number(parts.find((one) => one.type === type)?.value ?? 0);
+  const wall = Date.UTC(
+    part('year'),
+    part('month') - 1,
+    part('day'),
+    part('hour'),
+    part('minute'),
+    part('second'),
+  );
+  return Math.round((wall - moment.getTime()) / 60_000);
+}
+
+/**
+ * The moment a kept date reaches an hour of the day in a zone: "2026-11-19" at 9 in Copenhagen is
+ * 08:00Z. Asked of the platform twice, so that a day on which the clocks change is read by the
+ * offset that holds at that hour and not at midnight.
+ */
+export function momentOf(date: string, hour: number, timeZone: string): Date {
+  const [year = 0, month = 1, day = 1] = date.split('-').map(Number);
+  const asUtc = Date.UTC(year, month - 1, day, hour);
+  let moment = new Date(asUtc);
+  for (let twice = 0; twice < 2; twice++) {
+    moment = new Date(asUtc - offsetAt(moment, timeZone) * 60_000);
+  }
+  return moment;
+}

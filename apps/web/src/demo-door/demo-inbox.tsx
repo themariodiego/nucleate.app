@@ -1,7 +1,7 @@
 import { demoInboxSchema, timeOfDay, type DemoInbox as Emails } from '@nucleate/shared';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { ask, refusalOf } from '../api';
-import { Bar } from '../home-screen';
+import { Bar } from '../ui/skeleton';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { EmptyState } from '../ui/empty-state';

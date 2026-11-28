@@ -135,7 +135,8 @@ export function ChooseMember({
   /** Who is chosen when it is drawn: nobody, or the team coordinator who is named already. */
   chosenFirst?: string;
   action: string;
-  onChoose: (id: string) => void;
+  /** Does something with the member chosen; `false` says it did not, and the choice stays. */
+  onChoose: (id: string) => unknown;
 }) {
   const [chosen, setChosen] = useState(chosenFirst);
   // The control stays where it is when who is chosen first changes, as when the team coordinator
@@ -177,7 +178,7 @@ export function ChooseMember({
               select.current?.focus();
               return;
             }
-            onChoose(chosen);
+            if (onChoose(chosen) === false) return;
             if (!chosenFirst) setChosen('');
           }}
         >

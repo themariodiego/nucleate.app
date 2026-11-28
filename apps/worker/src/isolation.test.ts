@@ -96,6 +96,23 @@ const taken: Record<string, () => unknown> = {
   'POST /api/c/:chapter/teams/:team/members': () => ({ members: [ofBeta.members] }),
   'PUT /api/c/:chapter/teams/:team/coordinator': () => ({ member: ofBeta.members }),
   'POST /api/c/:chapter/teams/:team/requests/:member': () => ({ accept: true }),
+  'PUT /api/c/:chapter/tasks/:id': () => ({ state: 'declined' }),
+  'POST /api/c/:chapter/tasks/:id/give-back': () => ({ reason: 'Somebody else took it on.' }),
+  'POST /api/c/:chapter/tasks/:id/assign': () => ({ member: ofBeta.members }),
+  'POST /api/c/:chapter/tasks/:id/submit': () => ({
+    note: 'Done, as asked.',
+    links: ['https://example.com/proof'],
+  }),
+  'POST /api/c/:chapter/tasks/:id/send-back': () => ({ comment: 'Add the photos.' }),
+  'POST /api/c/:chapter/tasks/:id/comments': () => ({ body: 'Looks good to me.' }),
+  // A template of Beta's lead's words (story 3.8), kept for the next task like it.
+  'POST /api/c/:chapter/templates': () => ({
+    ...{ title: 'Order catering for an event', why: '', done: '', size: 'small' },
+    ...{ teamId: ofBeta.teams, playbookId: null },
+  }),
+  'PUT /api/c/:chapter/tasks/:id/comments/:comment': () => ({ body: 'Looks good to me.' }),
+  // Days pass in a chapter, for the local app's tests (story 3.7): behind the membership check.
+  'POST /api/demo/c/:chapter/days-pass': () => ({ days: 1 }),
   // Outside a chapter, where Beta is named in the body beside these: a link for Alpha's own lead.
   'POST /api/sign-in/links': () => ({ email: alpha.people[0]?.email }),
 };
@@ -206,7 +223,8 @@ const reached = () =>
 beforeAll(async () => {
   expect((await ask('/api/demo/reset', { method: 'POST', headers: seedToken })).status).toBe(204);
   const [betasLead, birk] = [await signedInAs('beta.lead'), await signedInAs('beta.member1')];
-  // Birk has a photo and asks to join a team; Beta's lead invites a guest.
+  // Birk has a photo, asks to join a team and comments on a task; Beta's lead invites a guest,
+  // keeps a draft and saves a template.
   const photo = await ask('/api/c/beta/me/photo', {
     method: 'PUT',
     headers: { ...birk, 'Content-Type': 'image/jpeg' },
@@ -218,9 +236,26 @@ beforeAll(async () => {
     headers: { ...betasLead, ...json },
     body: JSON.stringify({ people: [{ email: guest, role: 'member' }] }),
   });
-  expect([photo.status, request.status, invited.status]).toEqual([200, 200, 201]);
+  const draft = await asked(betasLead, 'POST', '/api/c/beta/tasks', {
+    ...{ title: 'A draft of Beta’s lead', why: '', done: '', size: 'small', state: 'draft' },
+    ...{ teamId: ofBeta.teams, due: null, playbookId: null },
+  });
+  // On one of the tasks every chapter starts with, which is on Beta's board.
+  const comment = await asked(birk, 'POST', '/api/c/beta/tasks/demo-task-1/comments', {
+    body: 'Who takes this one?',
+  });
+  const template = await asked(betasLead, 'POST', '/api/c/beta/templates', {
+    ...{ title: 'A template of Beta’s lead', why: '', done: '', size: 'small' },
+    ...{ teamId: ofBeta.teams, playbookId: null },
+  });
+  expect([photo, request, invited, draft, comment, template].map(({ status }) => status)).toEqual([
+    ...[200, 200, 201, 201, 201, 201],
+  ]);
+  ofBeta.comments = (await comment.json<{ id: string }>()).id;
+  ofBeta.templates = (await template.json<{ id: string }>()).id;
   expect((await approvedFor(birk, beta.slug)).status).toBe(200);
   ofBeta.photos = (await photo.json<{ photo: string }>()).photo;
+  ofBeta.tasks = (await draft.json<{ id: string }>()).id;
   ofBeta.invitations =
     (await invited.json<{ invitations: { id: string }[] }>()).invitations[0]?.id ?? '';
   before = await allOfBeta();
@@ -324,7 +359,7 @@ it('fills every shape of a name’s place in an address: one straight after anot
   );
   expect(addressOf('/api/c/:chapter/files/*', 'beta')).toBe('/api/c/beta/files/anything');
   // A kind of thing the suite has nothing of Beta's for is not asked with a made-up word.
-  expect(() => addressOf('/api/c/:chapter/tasks/:id', 'beta')).toThrow(/“tasks”/);
+  expect(() => addressOf('/api/c/:chapter/events/:id', 'beta')).toThrow(/“events”/);
 });
 
 it('asks the routes of every story so far, and a tool', () => {
@@ -337,6 +372,17 @@ it('asks the routes of every story so far, and a tool', () => {
       'PATCH /api/c/:chapter/people/:id',
       'POST /api/c/:chapter/teams/:team/requests/:member',
       'PATCH /api/c/:chapter/settings',
+      'POST /api/c/:chapter/tasks',
+      'PUT /api/c/:chapter/tasks/:id',
+      'POST /api/c/:chapter/tasks/:id/claim',
+      'POST /api/c/:chapter/tasks/:id/assign',
+      'POST /api/c/:chapter/tasks/:id/submit',
+      'GET /api/c/:chapter/notifications',
+      'POST /api/c/:chapter/tasks/:id/still-on-it',
+      'POST /api/c/:chapter/tasks/:id/snooze',
+      'POST /api/c/:chapter/templates',
+      'DELETE /api/c/:chapter/templates/:id',
+      'POST /api/demo/c/:chapter/days-pass',
       'POST /api/c/:chapter/connector/consent',
       'POST /api/invitation',
       'POST /api/operator/chapters',

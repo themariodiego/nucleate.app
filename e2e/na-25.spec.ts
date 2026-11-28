@@ -1,6 +1,6 @@
-import { randomBytes } from 'node:crypto';
 import { meSchema, outboxSchema } from '@nucleate/shared';
 import { expect, type Page, type Route } from '@playwright/test';
+import { freshMark } from '../scripts/lib/fresh-mark.mjs';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { phone } from '../scripts/lib/screens.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
@@ -8,20 +8,12 @@ import { caption, closeUp, test } from './support/evidence';
 import { misfits } from './support/measure';
 
 const places = ['Home', 'Board', 'Focus', 'Rank', 'Events', 'Playbooks', 'Growth'] as const;
-// What each place says will appear there, and the first step it offers.
 // What each place says will appear there, the first step it offers to a member who has not taken
-// it, and the part of her profile the step opens with the keyboard on it.
-const emptyStates: Record<(typeof places)[number], [string, string, string]> = {
-  Home: [
-    'Your tasks, your week and the feed will be here.',
-    'Fill in your profile',
-    'A line about you',
-  ],
-  Board: [
-    'The chapter’s tasks will be here, from open to done.',
-    'Add your skills',
-    'Skills you have',
-  ],
+// it, and the part of her profile the step opens with the keyboard on it. Board is not among them
+// since story 3.1: it has content of its own, the chapter's tasks, and a first step of its own.
+type EmptyPlace = Exclude<(typeof places)[number], 'Board'>;
+const emptyStates: Record<EmptyPlace, [string, string, string]> = {
+  Home: ['Your tasks and your week will be here.', 'Fill in your profile', 'A line about you'],
   Focus: [
     'Your focus sessions will be here, with who is working now.',
     'Set your time zone',
@@ -204,7 +196,8 @@ test('AC3: every place says what will appear there and what I can do first', asy
 }) => {
   await as('alpha.member2');
   await page.goto('/alpha/home');
-  for (const place of places) {
+  const emptyPlaces = Object.keys(emptyStates) as EmptyPlace[];
+  for (const place of emptyPlaces) {
     await test.step(`${place}: what will appear, and a first step`, async () => {
       await rail(page).getByRole('link', { name: place }).click();
       await expect(title(page, place)).toBeVisible();
@@ -214,7 +207,15 @@ test('AC3: every place says what will appear there and what I can do first', asy
       await expectNoAccessibilityViolations(page);
     });
   }
-  for (const place of places) {
+  await test.step('Board has content since story 3.1: its tasks, and a first step of its own', async () => {
+    await rail(page).getByRole('link', { name: 'Board' }).click();
+    await expect(title(page, 'Board')).toBeVisible();
+    await expect(closeUp(page.getByRole('button', { name: 'Suggest a task' }))).toBeVisible();
+    const open = page.getByRole('list', { name: 'Open tasks' });
+    await expect(open.getByRole('link').first()).toBeVisible();
+    await expectNoAccessibilityViolations(page);
+  });
+  for (const place of emptyPlaces) {
     await test.step(`${place}’s first step: her profile, at what it names`, async () => {
       await page.goto(`/alpha/${place.toLowerCase()}`);
       const [, firstStep, part] = emptyStates[place];
@@ -384,7 +385,7 @@ const longName = 'Maximiliane Alexandra Konstantinopoulou-Wolfeschlegelsteiner';
 
 /** Starts a chapter and opens its lead's invitation: she stands at its name step. */
 async function ownChapter(page: Page, name = 'Gamma') {
-  const mark = randomBytes(3).toString('hex');
+  const mark = freshMark();
   const [slug, lead] = [`gamma-${mark}`, `lead.${mark}@nucleate.test`];
   const started = await page.request.post('/api/operator/chapters', {
     headers: { Authorization: `Bearer ${OPERATOR_TOKEN}` },
@@ -466,9 +467,8 @@ test('What she saves is what she finds: her profile, Home, the sheet and the rai
   await sheet(page).getByRole('link', { name: 'Your profile', exact: true }).click();
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Gudrun Sample');
   await expect(page.getByLabel('Skills you have', { exact: true })).toHaveValue('Writing');
-  // Each place's first step now offers a change of what she added.
-  await rail(page).getByRole('link', { name: 'Board' }).click();
-  await expect(page.getByRole('button', { name: 'Change your skills', exact: true })).toBeVisible();
+  // A place's first step now offers a change of what she added. (Board offered her skills until
+  // story 3.1 gave it content of its own.)
   await rail(page).getByRole('link', { name: 'Rank' }).click();
   await expect(page.getByRole('button', { name: 'Change your photo', exact: true })).toBeVisible();
   // Only the saves were sent: the chapter was not asked who she is again.

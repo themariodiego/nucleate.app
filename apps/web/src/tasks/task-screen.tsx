@@ -1,0 +1,274 @@
+import { can, isOffBoard, isOnBoard, liveEvents, type Task, type Tasks } from '@nucleate/shared';
+import { useLocation } from '@tanstack/react-router';
+import { useContext, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { api, photoAt, useAnswer, useLive } from '../api';
+import { CouldNotLoadNotice, Notice } from '../home-screen';
+import { Bar } from '../ui/skeleton';
+import { TitleTakesKeyboard, useMe, useTitleTakesKeyboard } from '../shell/chapter';
+import { NotForYourRole } from '../shell/places';
+import { text } from '../text';
+import { Card } from '../ui/card';
+import { inSentence } from '../ui/title-link';
+import { Activity } from './activity';
+import { TaskActions } from './task-actions';
+import { TaskForm } from './task-form';
+import { breakable, HolderLine, standingOf, TaskFacts } from './task-parts';
+import { TaskFormWaiting } from './task-waiting';
+import { TemplateGroup } from './templates';
+
+const words = text.tasks;
+
+/**
+ * One part of what a task says, under a heading of its own; what done looks like is set apart on
+ * a tint, and so is the comment a task was sent back with, since it is the holder's next thing. Words are shown as they were written; anything else, such as the list of a submission's
+ * links, is drawn as given.
+ */
+function Part({
+  title,
+  apart = false,
+  children,
+}: {
+  title: string;
+  apart?: boolean;
+  children: ReactNode;
+}) {
+  const id = useId();
+  return (
+    <section
+      aria-labelledby={id}
+      // Set apart by its tint, and by an edge in the tint's own colour, which is not seen: a
+      // contrast theme takes the tint away and draws that edge in a colour of its own.
+      className={`grid grid-cols-1 gap-8 ${apart ? 'rounded-field bg-accent-tint p-16 outline-1 -outline-offset-1 outline-accent-tint outline-solid' : ''}`}
+    >
+      <h2 id={id} className={`text-body-sm ${apart ? 'text-accent-ink' : 'text-ink-soft'}`}>
+        {title}
+      </h2>
+      {/* As it was written, line by line; a word longer than the card breaks inside it. */}
+      {typeof children === 'string' ? (
+        <p className="text-body leading-reading wrap-anywhere whitespace-pre-line">{children}</p>
+      ) : (
+        children
+      )}
+    </section>
+  );
+}
+
+/**
+ * Where a task stands, under its facts: a member's own suggestion, which is not on the board; who
+ * holds it, sent it for review or finished it, and whether that is the reader (`holderLine`,
+ * where the keyboard goes when the controls under the task leave), and under them who will review
+ * it (answer A7) or, once it is done, who approved it and what it earned (story 3.5); or, open
+ * again, who last gave it back and why.
+ */
+function Standing({
+  task,
+  holderLine,
+}: {
+  task: Task;
+  holderLine: RefObject<HTMLDivElement | null>;
+}) {
+  const { chapter, member } = useMe();
+  if (isOffBoard(task.state)) {
+    return <p className="text-body-sm">{standingOf({ ...task, state: task.state }, false)}</p>;
+  }
+  if (task.holder) {
+    const mine = task.holder.id === member.id;
+    const { name } = task.holder;
+    const says = {
+      done: mine ? words.finishedByYou : words.finishedBy(name),
+      'in review': mine ? words.sentByYou : words.sentBy(name),
+      'in progress': mine ? words.heldByYou : words.heldBy(name),
+    }[task.state === 'done' || task.state === 'in review' ? task.state : 'in progress'];
+    return (
+      <>
+        <HolderLine
+          ref={holderLine}
+          name={name}
+          photo={photoAt(chapter.slug, task.holder.photo)}
+          says={says}
+        />
+        {task.approved ? (
+          <HolderLine
+            name={task.approved.by.name}
+            photo={photoAt(chapter.slug, task.approved.by.photo)}
+            says={words.approvedBy(task.approved.by.name, task.approved.xp)}
+          />
+        ) : task.state === 'done' ? null : task.reviewer ? (
+          <HolderLine
+            name={task.reviewer.name}
+            photo={photoAt(chapter.slug, task.reviewer.photo)}
+            says={words.willReview(task.reviewer.name)}
+          />
+        ) : (
+          <p className="text-body-sm">{words.anotherLeadReviews}</p>
+        )}
+      </>
+    );
+  }
+  if (task.givenBack) {
+    const { by, reason } = task.givenBack;
+    return <p className="text-body-sm wrap-anywhere">{words.givenBackBy(by, reason)}</p>;
+  }
+  return null;
+}
+
+/**
+ * A task to read: its title, what it is and where it stands, the comment it was sent back with
+ * while its holder works on it again (story 3.5, at the top and set apart, since it is what to
+ * do next), why it matters, what done looks like, the playbook that says how, while it is in
+ * review and once it is done what was handed in (story 3.4: the note, and the links as they were
+ * given, each opening apart from the app and telling the site nothing of where it was pressed;
+ * the evidence stays with a done task), and what the member can do with it
+ * (`TaskActions`, stories 3.3 to 3.5).
+ * The page hears from the chapter's store when a task on the board was moved, and asks anew,
+ * quietly, so that a task somebody else claims shows its holder while the page stands; the form
+ * does not listen, so that nothing typed into it is taken away. Under the controls, for a task on
+ * the board, its activity (story 3.6): what happened to it and the comments on it, which hears
+ * the same word and asks anew as well (`heard`). Between the controls and the activity, for a
+ * member who may publish (story 3.8), the way to keep the task's words as a template.
+ */
+function TaskRead({ task, board, onChanged }: { task: Task; board: Tasks; onChanged: () => void }) {
+  const { chapter, member } = useMe();
+  const [heard, setHeard] = useState(0);
+  const changed = () => {
+    onChanged();
+    setHeard((times) => times + 1);
+  };
+  useLive(chapter.slug, {
+    onEvent: (event) => {
+      if (event === liveEvents.tasks) changed();
+    },
+    onReopen: changed,
+  });
+  const playbook = board.playbooks.find(({ id }) => id === task.playbookId);
+  const holderLine = useRef<HTMLDivElement>(null);
+  return (
+    <Card className="grid grid-cols-1 gap-24">
+      <div className="grid grid-cols-1 gap-12">
+        <h1 {...useTitleTakesKeyboard()} className="text-title wrap-anywhere sm:text-title-lg">
+          {task.title}
+        </h1>
+        <div role="group" aria-label={words.about} className="grid grid-cols-1 gap-12">
+          <TaskFacts task={task} board={board} full />
+          <Standing task={task} holderLine={holderLine} />
+        </div>
+      </div>
+      {task.sentBack && (
+        <Part title={words.changesAskedBy(task.sentBack.by)} apart>
+          {task.sentBack.comment}
+        </Part>
+      )}
+      {task.why && <Part title={words.why}>{task.why}</Part>}
+      {task.done && (
+        <Part title={words.done} apart>
+          {task.done}
+        </Part>
+      )}
+      {playbook && <Part title={words.playbook}>{playbook.title}</Part>}
+      {task.submission && (
+        <>
+          <Part title={words.whatWasDone}>{task.submission.note}</Part>
+          <Part title={words.proof}>
+            <ul
+              aria-label={words.proof}
+              className="grid grid-cols-1 gap-8 text-body leading-reading"
+            >
+              {task.submission.links.map((link, at) => (
+                <li key={`${at}-${link}`} className="wrap-anywhere">
+                  <a href={link} target="_blank" rel="noopener noreferrer" className={inSentence}>
+                    {breakable(link)}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </Part>
+        </>
+      )}
+      <TaskActions task={task} xp={board.xp[task.size]} onChanged={onChanged} elseTo={holderLine} />
+      {isOnBoard(task.state) && can(member, 'publish-tasks') && <TemplateGroup task={task} />}
+      {isOnBoard(task.state) && <Activity taskId={task.id} heard={heard} />}
+    </Card>
+  );
+}
+
+/** A task in grey while it is on its way: a title, a line of facts and a few lines of what it says. */
+const waiting = (
+  <Card aria-busy className="grid grid-cols-1 gap-24">
+    <div aria-hidden className="grid grid-cols-1 gap-12">
+      <p className="text-title sm:text-title-lg">
+        <Bar>{words.titles.suggested}</Bar>
+      </p>
+      <p className="text-body-sm">
+        <Bar>{words.waiting}</Bar>
+      </p>
+      <p className="text-body leading-reading">
+        <Bar>{words.whatFor}</Bar>
+      </p>
+    </div>
+    <p className="sr-only">{text.load.waiting}</p>
+  </Card>
+);
+
+/**
+ * `/<chapter>/task/<id>` and `/<chapter>/task/new`: one task. A new one is the form, for a member
+ * who may publish and for a member who suggests. A task that is not on the board is the form
+ * again for a member who may publish it, and a page to read for the member who suggested it; a
+ * published task is a page to read for everybody. A task the member is not told of is no task
+ * here: a draft's address says as little to a member as an address of nothing.
+ */
+export function TaskScreen({ id }: { id?: string }) {
+  const pressed = useLocation({ select: ({ state }) => 'pressed' in state });
+  const afterTheStep = useContext(TitleTakesKeyboard);
+  return (
+    <TitleTakesKeyboard value={afterTheStep || pressed}>
+      <OneTask id={id} />
+    </TitleTakesKeyboard>
+  );
+}
+
+/** The task itself, once it is known whether it is to be read or written. */
+function OneTask({ id }: { id: string | undefined }) {
+  const { chapter, member } = useMe();
+  const loaded = useAnswer(() => api.tasks(chapter.slug));
+  const [refused, setRefused] = useState(false);
+  if (refused) return <NotForYourRole action="publish-tasks" saidByTheServer />;
+  const mayPublish = can(member, 'publish-tasks');
+  // A new task is always the form, so it waits in the form's shape; a task by its id may be the
+  // form or a page to read, which is not known before the answer.
+  if (loaded.state === 'loading') {
+    return id === undefined ? <TaskFormWaiting mayPublish={mayPublish} /> : waiting;
+  }
+  if (loaded.state === 'refused') {
+    return (
+      <Card>
+        <CouldNotLoadNotice retry={loaded.retry} />
+      </Card>
+    );
+  }
+  const board = loaded.data;
+  const task = board.tasks.find((one) => one.id === id);
+  if (id !== undefined && !task) {
+    return (
+      <Card>
+        <Notice title={words.noTask}>
+          <p className="text-body-sm text-ink-soft">{text.shell.choosePlace}</p>
+        </Notice>
+      </Card>
+    );
+  }
+  if (task && !(isOffBoard(task.state) && mayPublish))
+    return <TaskRead task={task} board={board} onChanged={loaded.refresh} />;
+  return (
+    <TaskForm
+      task={task}
+      board={board}
+      mayPublish={mayPublish}
+      onMoved={loaded.retry}
+      // The menus are asked for anew; what was typed stays, since the form stands where it is.
+      onChoiceGone={loaded.refresh}
+      onNotAllowed={() => {
+        setRefused(true);
+      }}
+    />
+  );
+}

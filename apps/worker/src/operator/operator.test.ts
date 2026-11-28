@@ -155,6 +155,23 @@ it('says why it starts no chapter, and leaves nothing half-made', async () => {
   expect([await written(), await storesInUse()]).toEqual(before);
 });
 
+it('starts every chapter when twelve commands ask at once, each for a short name of its own', async () => {
+  // The suite starts chapters from parallel workers; none is refused for another's being started.
+  const before = await storesInUse();
+  const asked = Array.from({ length: 12 }, (_, at) => ({
+    name: `Chapter ${at}`,
+    slug: `chapter-${at}`,
+    lead: `lead.${at}@nucleate.test`,
+  }));
+  const answers = await Promise.all(asked.map(async (chapter) => start(chapter)));
+  expect(answers.map(({ status }) => status)).toEqual(Array<number>(12).fill(201));
+  expect((await rows('chapters')).map(({ slug }) => slug).sort()).toEqual(
+    asked.map(({ slug }) => slug).sort(),
+  );
+  expect(await written()).toEqual([12, 12, 12, 0, 0]);
+  expect(await storesInUse()).toBe(before + 12);
+});
+
 it('starts one chapter when two commands ask for one short name at once', async () => {
   const before = await storesInUse();
   const delta = { ...gamma, name: 'Delta', lead: 'delta.lead@nucleate.test' };
