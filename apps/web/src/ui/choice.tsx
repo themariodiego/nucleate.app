@@ -1,18 +1,21 @@
-import { useId } from 'react';
+import { useId, type Ref } from 'react';
 import { Select } from './select';
 
 /**
  * A choice from the browser's own menu, with its label above it and a line of help under it,
- * where there is something to say that the label does not.
+ * where there is something to say that the label does not. `ref` is the menu itself, for a form
+ * that puts the keyboard on it when a control beside it leaves (story 3.8).
  */
 export function Choice<Value extends string>({
   label,
   hint,
   steady = false,
+  ref,
   ...rest
 }: {
   label: string;
   hint?: string;
+  ref?: Ref<HTMLSelectElement>;
   /**
    * Keeps the room of two lines under the menu on a phone, as a field does: nothing under it moves
    * when one sentence of help takes another's place.
@@ -30,6 +33,7 @@ export function Choice<Value extends string>({
         {label}
       </label>
       <Select
+        ref={ref}
         id={id}
         label={label}
         aria-describedby={hint ? note : undefined}

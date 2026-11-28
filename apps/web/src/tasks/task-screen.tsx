@@ -14,6 +14,7 @@ import { TaskActions } from './task-actions';
 import { TaskForm } from './task-form';
 import { breakable, HolderLine, standingOf, TaskFacts } from './task-parts';
 import { TaskFormWaiting } from './task-waiting';
+import { TemplateGroup } from './templates';
 
 const words = text.tasks;
 
@@ -123,10 +124,11 @@ function Standing({
  * quietly, so that a task somebody else claims shows its holder while the page stands; the form
  * does not listen, so that nothing typed into it is taken away. Under the controls, for a task on
  * the board, its activity (story 3.6): what happened to it and the comments on it, which hears
- * the same word and asks anew as well (`heard`).
+ * the same word and asks anew as well (`heard`). Between the controls and the activity, for a
+ * member who may publish (story 3.8), the way to keep the task's words as a template.
  */
 function TaskRead({ task, board, onChanged }: { task: Task; board: Tasks; onChanged: () => void }) {
-  const { chapter } = useMe();
+  const { chapter, member } = useMe();
   const [heard, setHeard] = useState(0);
   const changed = () => {
     onChanged();
@@ -183,6 +185,7 @@ function TaskRead({ task, board, onChanged }: { task: Task; board: Tasks; onChan
         </>
       )}
       <TaskActions task={task} xp={board.xp[task.size]} onChanged={onChanged} elseTo={holderLine} />
+      {isOnBoard(task.state) && can(member, 'publish-tasks') && <TemplateGroup task={task} />}
       {isOnBoard(task.state) && <Activity taskId={task.id} heard={heard} />}
     </Card>
   );

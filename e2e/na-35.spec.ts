@@ -25,7 +25,11 @@ const publish = (page: Page) => page.getByRole('button', { name: 'Publish task' 
  * The templates every chapter starts with (story 3.8), by title, as the form offers them: the
  * common jobs of a chapter, each written as a clear task.
  */
-const startingTemplates = ['Book a venue for an event', 'Write the post for an event', 'Thank a speaker'];
+const startingTemplates = [
+  'Book a venue for an event',
+  'Write the post for an event',
+  'Thank a speaker',
+];
 
 /** Brings a thing into the window, as a person scrolling to it would, and names it for the film. */
 async function seen(thing: Locator) {
@@ -79,7 +83,10 @@ test('AC1: I save a task as a template and create a task from a template', async
     expect(template).not.toHaveProperty('state');
     expect(template).not.toHaveProperty('due');
     expect(template).not.toHaveProperty('holder');
-    await caption(page, 'The template holds the words, size, team and playbook, and nothing of the task’s state');
+    await caption(
+      page,
+      'The template holds the words, size, team and playbook, and nothing of the task’s state',
+    );
   });
   await test.step('A new task offers it under Start from a template', async () => {
     await openNewTask(page, gamma.slug);

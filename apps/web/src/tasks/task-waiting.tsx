@@ -2,7 +2,7 @@ import { startingSettings, timeZoneLabel } from '@nucleate/shared';
 import type { ReactNode } from 'react';
 import { text } from '../text';
 import { Card } from '../ui/card';
-import { waitingBlock as block, waitingLine as line } from '../ui/skeleton';
+import { waitingBlock as block, waitingButton as quiet, waitingLine as line } from '../ui/skeleton';
 
 const words = text.tasks;
 
@@ -39,6 +39,8 @@ export function TaskFormWaiting({ mayPublish }: { mayPublish: boolean }) {
           {line(mayPublish ? words.whatFor : words.decides)}
         </div>
         <div className="grid grid-cols-1 gap-16">
+          {mayPublish &&
+            control(words.templates.startFrom, menu, steady(words.templates.startHint))}
           {control(words.title, field, line(words.titleHint))}
           {control(words.why, lines, steady(words.whyHint))}
           {control(words.done, lines, steady(words.doneHint))}
@@ -49,8 +51,9 @@ export function TaskFormWaiting({ mayPublish }: { mayPublish: boolean }) {
           <div className="grid grid-cols-1 gap-8 pt-8">
             {button}
             {mayPublish && button}
-            {/* Cancel, a quiet button: the room of a control, as wide as its word. */}
-            {block('h-control w-96 rounded-control')}
+            {/* Save as template and Cancel, quiet buttons: each as wide as its own words. */}
+            {mayPublish && quiet(words.templates.saveAs)}
+            {quiet(words.cancel)}
           </div>
         </div>
       </div>
