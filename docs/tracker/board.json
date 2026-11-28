@@ -3697,12 +3697,12 @@
       "story": "3.1",
       "title": "Create a task with a clear finish line",
       "parent": "NA-3",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-3-stories.md#story-31-create-a-task-with-a-clear-finish-line",
       "criteria": 5,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-26T18:50",
-      "updates": 16,
+      "updated": "2026-11-28T14:58",
+      "updates": 17,
       "comments": [
         {
           "at": "2026-11-26T14:59",
@@ -3849,6 +3849,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance. QA evidence: 5 of 5 criteria pass on 3a9a573 (code 5b023e3). Videos: https://nucleate-app-evidence.pages.dev/na-28/"
+        },
+        {
+          "at": "2026-11-28T14:58",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 3."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-28/"
@@ -3859,12 +3865,12 @@
       "story": "3.2",
       "title": "See the board",
       "parent": "NA-3",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-3-stories.md#story-32-see-the-board",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-26T21:41",
-      "updates": 15,
+      "updated": "2026-11-28T14:58",
+      "updates": 16,
       "comments": [
         {
           "at": "2026-11-26T18:57",
@@ -3995,6 +4001,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-11-28T14:58",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 3."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-29/"
@@ -4005,12 +4017,12 @@
       "story": "3.3",
       "title": "Claim a task",
       "parent": "NA-3",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-3-stories.md#story-33-claim-a-task",
       "criteria": 5,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-27T09:53",
-      "updates": 39,
+      "updated": "2026-11-28T14:58",
+      "updates": 40,
       "comments": [
         {
           "at": "2026-11-26T21:51",
@@ -4395,6 +4407,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "Correction to the summary above: the third recording was made on 4aab91d, whose code head is 329ab5c."
+        },
+        {
+          "at": "2026-11-28T14:58",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 3."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-30/"
@@ -4405,12 +4423,12 @@
       "story": "3.4",
       "title": "Submit my work",
       "parent": "NA-3",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-3-stories.md#story-34-submit-my-work",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-27T13:18",
-      "updates": 13,
+      "updated": "2026-11-28T14:58",
+      "updates": 14,
       "comments": [
         {
           "at": "2026-11-27T10:06",
@@ -4519,6 +4537,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-11-28T14:58",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 3."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-31/"
@@ -4529,12 +4553,12 @@
       "story": "3.5",
       "title": "Review submitted work",
       "parent": "NA-3",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-3-stories.md#story-35-review-submitted-work",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-27T16:04",
-      "updates": 14,
+      "updated": "2026-11-28T14:58",
+      "updates": 15,
       "comments": [
         {
           "at": "2026-11-27T13:27",
@@ -4659,6 +4683,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-11-28T14:58",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 3."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-32/"
@@ -4669,12 +4699,12 @@
       "story": "3.6",
       "title": "Discuss a task",
       "parent": "NA-3",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-3-stories.md#story-36-discuss-a-task",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-27T19:28",
-      "updates": 13,
+      "updated": "2026-11-28T14:58",
+      "updates": 14,
       "comments": [
         {
           "at": "2026-11-27T16:13",
@@ -4783,6 +4813,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-11-28T14:58",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 3."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-33/"
@@ -4793,12 +4829,12 @@
       "story": "3.7",
       "title": "Get nudged about due and quiet tasks",
       "parent": "NA-3",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-3-stories.md#story-37-get-nudged-about-due-and-quiet-tasks",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-27T23:34",
-      "updates": 13,
+      "updated": "2026-11-28T14:58",
+      "updates": 14,
       "comments": [
         {
           "at": "2026-11-27T19:42",
@@ -4907,6 +4943,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-11-28T14:58",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 3."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-34/"
@@ -4917,12 +4959,12 @@
       "story": "3.8",
       "title": "Start from a template",
       "parent": "NA-3",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-3-stories.md#story-38-start-from-a-template",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-28T09:02",
-      "updates": 19,
+      "updated": "2026-11-28T14:58",
+      "updates": 20,
       "comments": [
         {
           "at": "2026-11-27T23:41",
@@ -5077,6 +5119,12 @@
           "author": "Claude",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-11-28T14:58",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 3."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-35/"
