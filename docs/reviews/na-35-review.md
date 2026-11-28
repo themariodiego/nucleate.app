@@ -46,3 +46,7 @@ What held: the three toasts are named for a close-up under a paused clock; `dele
 
 - Gate: the first pass's list (a chapter from before migration `0014` gets no templates, revisit before the first real chapter; the welcome playbook names the example tasks and not the templates; axe's "incomplete" on a phone sheet's labels under the bar; quiet buttons in forced colours unverified by eye); Q77 is answered as built for now (A42).
 - Gate: after the 403 page takes the form's place (a save's or a delete's) the keyboard is on body, not the screen.
+
+## Third pass (28 November 2026)
+
+Range `1c10fd5..4487195`: `e2e/na-35.spec.ts` alone, after QA returned criterion 2 for a film that showed a closed menu where the three starting templates should be seen (a native menu cannot be filmed open). Each template is now chosen in turn in both chapters with a close-up on the filled title and the chapter named; the clock is installed once per test. No product code, so no reviewer was asked again; the orchestrator confirmed the diff's one file, typecheck, lint and the spec (4 of 4). **In Review → In QA.**

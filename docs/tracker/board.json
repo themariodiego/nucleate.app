@@ -4917,12 +4917,12 @@
       "story": "3.8",
       "title": "Start from a template",
       "parent": "NA-3",
-      "status": "In Review",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-3-stories.md#story-38-start-from-a-template",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-28T08:55",
-      "updates": 14,
+      "updated": "2026-11-28T08:57",
+      "updates": 15,
       "comments": [
         {
           "at": "2026-11-27T23:41",
@@ -5027,6 +5027,12 @@
           "author": "Claude",
           "role": "AI Dev",
           "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-28T08:57",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Review, third pass: spec only. The diff 1c10fd5..4487195 touches e2e/na-35.spec.ts alone (AC2 chooses each starting template in turn in Gamma and Alpha with a close-up on the filled title and the chapter named; the clock installed once per test); no product code, no reviewer asked again. The orchestrator confirmed typecheck pass, lint pass, the spec 4 of 4. To QA: record again; judge AC2 for the three titles read on screen in both chapters, and AC1 as before."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-35/"
