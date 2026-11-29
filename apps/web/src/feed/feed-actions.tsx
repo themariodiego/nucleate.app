@@ -1,4 +1,4 @@
-import { taskLimits, type FeedItem } from '@nucleate/shared';
+import { taskLimits, type CommentDraft, type FeedItem } from '@nucleate/shared';
 import { Heart, MessageCircle } from 'lucide-react';
 import {
   useEffect,
@@ -31,22 +31,24 @@ function including(entries: Discussion, pending?: Discussion[number]) {
     : entries;
 }
 
-type PostState = 'idle' | 'saving' | 'failed';
+type KeptDraft = ReturnType<typeof useKeptDraft>;
 const discussionLayout = 'grid grid-cols-1 gap-12 border-l border-line pl-12 text-body-sm';
 
 function Comments({
   item,
   onCount,
   keptDraft: [draft, change, clearSubmitted],
-  status,
-  onStatus,
+  submission: [submitted, remember, forget],
+  saving,
+  onSaving,
   toggle,
 }: {
   item: string;
   onCount: (n: number) => void;
-  keptDraft: ReturnType<typeof useKeptDraft>;
-  status: PostState;
-  onStatus: (status: PostState) => void;
+  keptDraft: KeptDraft;
+  submission: KeptDraft;
+  saving: boolean;
+  onSaving: (value: boolean) => void;
   toggle: RefObject<HTMLButtonElement | null>;
 }) {
   const { chapter, member } = useMe();
@@ -64,13 +66,26 @@ function Comments({
   useEffect(() => {
     if (entries) onCount(entries.length);
   }, [entries, onCount]);
-  const post = async () => {
-    if (!entries || pending || !draft?.text.trim()) return;
-    const id = draft.submissionId ?? crypto.randomUUID();
-    if (!draft.submissionId) change({ ...draft, submissionId: id });
-    const entry = { id: `${member.id}:${id}`, by: member.name, body: draft.text.trim() };
+  // A reload can outlive the response. A fresh read containing the same server ID also
+  // acknowledges the submission, including when a retry was never needed.
+  useEffect(() => {
+    const id = submitted?.submissionId;
+    if (!saving && id && entries?.some((entry) => entry.id === `${member.id}:${id}`)) {
+      forget(id);
+      clearSubmitted(id);
+    }
+  }, [entries, saving, submitted, member.id, forget, clearSubmitted]);
+  const post = async (original: CommentDraft | undefined) => {
+    if (!entries || saving || !original?.text.trim()) return;
+    const id = original.submissionId ?? crypto.randomUUID();
+    const submission = { ...original, submissionId: id };
+    // Keep an independent copy before issuing the write. Typing the next comment may
+    // replace the composer at any time, even before this request leaves the browser.
+    remember(submission);
+    if (!original.submissionId) change(submission);
+    const entry = { id: `${member.id}:${id}`, by: member.name, body: original.text.trim() };
     setPending(entry);
-    onStatus('saving');
+    onSaving(true);
     onCount(including(entries, entry).length);
     field.current?.focus();
     try {
@@ -78,12 +93,12 @@ function Comments({
       setPosted(saved);
       onCount(saved.length);
       clearSubmitted(id);
-      onStatus('idle');
+      forget(id);
     } catch {
       onCount(entries.length);
-      onStatus('failed');
     } finally {
       setPending(undefined);
+      onSaving(false);
     }
   };
   if (loaded.state === 'loading')
@@ -114,7 +129,8 @@ function Comments({
       />
     );
   const comments = including(entries ?? loaded.data, pending);
-  // Keep the submitted draft on disk until acknowledged. A new edit gets its own submission ID.
+  const unconfirmed = !saving && submitted;
+  const separate = unconfirmed && unconfirmed.submissionId !== draft?.submissionId;
   const writing = pending?.id === `${member.id}:${draft?.submissionId}` ? '' : (draft?.text ?? '');
   return (
     <div className={discussionLayout}>
@@ -125,12 +141,25 @@ function Comments({
           <p className="whitespace-pre-wrap leading-reading">{body}</p>
         </div>
       ))}
+      {separate && (
+        <div className="grid justify-items-start gap-8">
+          <p role="alert" className="text-body-sm text-red-ink">
+            {words.postFailed}
+          </p>
+          <blockquote className="leading-reading wrap-anywhere whitespace-pre-wrap">
+            {submitted.text}
+          </blockquote>
+          <Button variant="secondary" dense {...oncePerGesture(() => void post(submitted))}>
+            {text.load.retry}
+          </Button>
+        </div>
+      )}
       <TextArea
         ref={field}
         label={words.addComment}
         value={writing}
         maxLength={taskLimits.text}
-        error={status === 'failed' ? words.postFailed : undefined}
+        error={unconfirmed && !separate ? words.postFailed : undefined}
         onChange={(e) => {
           change({ text: e.target.value, mentions: [], submissionId: crypto.randomUUID() });
         }}
@@ -139,9 +168,9 @@ function Comments({
         <Button
           variant="secondary"
           dense
-          loading={status === 'saving'}
-          disabled={status !== 'saving' && !writing.trim()}
-          onClick={() => void post()}
+          loading={saving}
+          disabled={Boolean(separate) || (!saving && !writing.trim())}
+          {...oncePerGesture(() => void post(draft))}
         >
           {words.post}
         </Button>
@@ -152,11 +181,13 @@ function Comments({
 
 export function FeedActions({ item }: { item: FeedItem }) {
   const { chapter, member } = useMe();
-  const keptDraft = useKeptDraft(`feed-comment:${chapter.slug}:${member.id}:${item.id}`);
+  const key = `feed-comment:${chapter.slug}:${member.id}:${item.id}`;
+  const keptDraft = useKeptDraft(key);
+  const submission = useKeptDraft(`${key}:submitted`);
   const [cheer, setCheer] = useState(item.feedback ?? { cheers: 0, cheered: false });
   const [count, setCount] = useState(item.feedback?.comments ?? 0);
   const [open, setOpen] = useState(false);
-  const [postState, setPostState] = useState<PostState>('idle');
+  const [posting, setPosting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const [touched, setTouched] = useState(false);
@@ -219,19 +250,20 @@ export function FeedActions({ item }: { item: FeedItem }) {
           {words.cheerFailed}
         </p>
       )}
-      {!open && postState === 'failed' && (
+      {!open && !posting && submission[0] && (
         <p role="alert" className="text-body-sm text-red-ink">
           {words.postFailed}
         </p>
       )}
       <div id={id} hidden={!open} onKeyDown={dismiss}>
-        {(open || postState === 'saving') && (
+        {(open || posting) && (
           <Comments
             item={item.id}
             onCount={setCount}
             keptDraft={keptDraft}
-            status={postState}
-            onStatus={setPostState}
+            submission={submission}
+            saving={posting}
+            onSaving={setPosting}
             toggle={toggle}
           />
         )}

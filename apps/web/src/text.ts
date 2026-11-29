@@ -533,7 +533,7 @@ export const text = {
     comments: (count: number) => `Comments · ${count}`,
     addComment: 'Add a comment',
     post: 'Post comment',
-    postFailed: 'Your comment could not be posted. Try again.',
+    postFailed: 'Posting hasn’t been confirmed. Try again.',
     noComments: 'No comments yet.',
     commentsFailed: 'The comments could not be loaded.',
     cheerFailed: 'Your cheer could not be updated. Try again.',

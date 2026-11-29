@@ -217,29 +217,6 @@ test('AC2: post a comment that another member can read @phone', async ({ page })
     await expect(await seen(row.getByText(newer, { exact: true }))).toBeVisible();
     await expect(field).toHaveValue('Share the final headcount.');
   });
-  // Leave the page during a retry. The next page must still recover both texts.
-  let drop!: () => void;
-  const left = new Promise<void>((resolve) => {
-    drop = resolve;
-  });
-  await page.route(
-    '**/feed/*/comments',
-    async (route) => {
-      await left;
-      await route.abort();
-    },
-    { times: 1 },
-  );
-  const outgoing = page.waitForRequest(
-    (r) => r.method() === 'PUT' && r.url().endsWith('/comments'),
-  );
-  await tryAgain.press('Enter');
-  await outgoing;
-  await page.reload();
-  drop();
-  await comments.press('Enter');
-  await expect(tryAgain).toBeVisible();
-  await expect(field).toHaveValue('Share the final headcount.');
   // Lose the answer to a committed write. Retrying its original ID must be harmless.
   await page.route(
     '**/feed/*/comments',
@@ -262,7 +239,7 @@ test('AC2: post a comment that another member can read @phone', async ({ page })
     await expect(await seen(entry(newer))).toHaveCount(1);
     await expect(comments).toHaveText('Comments · 4');
     expect(writes[0]).toEqual({ id: expect.any(String), body: newer });
-    expect(writes).toEqual(Array(4).fill(writes[0]));
+    expect(writes).toEqual(Array(3).fill(writes[0]));
   });
   await page.reload();
   await comments.press('Enter');
@@ -271,6 +248,41 @@ test('AC2: post a comment that another member can read @phone', async ({ page })
     await expect(await seen(field)).toHaveValue(latest);
     await expect(post).toBeEnabled();
   });
+  // A new submission also survives leaving before its very first response.
+  let drop!: () => void;
+  const left = new Promise<void>((resolve) => {
+    drop = resolve;
+  });
+  await page.route(
+    '**/feed/*/comments',
+    async (route) => {
+      await left;
+      await route.abort();
+    },
+    { times: 1 },
+  );
+  const outgoing = page.waitForRequest(
+    (r) => r.method() === 'PUT' && r.url().endsWith('/comments'),
+  );
+  await post.press('Enter');
+  const inFlight = await outgoing;
+  const afterReload = 'I’ll check the room capacity.';
+  await field.fill(afterReload);
+  await page.reload();
+  drop();
+  await comments.press('Enter');
+  await expect(tryAgain).toBeVisible();
+  await expect(row.getByText(latest, { exact: true })).toBeVisible();
+  await expect(field).toHaveValue(afterReload);
+  // The server eventually commits that original request. The next read acknowledges
+  // the saved ID, even though the original page cannot receive its response.
+  await gamma.send('PUT', inFlight.url(), inFlight.postDataJSON());
+  await field.press('Escape');
+  await comments.press('Enter');
+  await expect(tryAgain).toHaveCount(0);
+  await expect(entry(latest)).toHaveCount(1);
+  await expect(field).toHaveValue(afterReload);
+
   await gamma.signInAs('nora');
   await home(page, gamma.slug, names.nora);
   await comments.press('Enter');
@@ -282,7 +294,8 @@ test('AC2: post a comment that another member can read @phone', async ({ page })
     await expect(await seen(entry(body).locator('..'))).toContainText(names.greta);
     await expect(entry(next)).toBeVisible();
     await expect(entry(newer)).toHaveCount(1);
-    await expect(entry(latest)).toHaveCount(0);
+    await expect(entry(latest)).toHaveCount(1);
+    await expect(entry(afterReload)).toHaveCount(0);
   });
   await expectNoAccessibilityViolations(page);
 });
@@ -338,10 +351,15 @@ test('AC3: the author gets one notification for each feed item @phone', async ({
     [room, '2 cheers'],
     [tags, '1 cheer'],
   ] as const) {
+    const label = `${cheers} on “${task.title}”.`;
+    const notice = notices.filter({ hasText: label });
+    const link = notice.getByRole('link');
     await test.step(`${cheers} for “${task.title}”`, async () => {
-      const link = notices.getByRole('link', { name: task.title, exact: true });
+      await expect(link).toHaveAccessibleName(
+        `${label} ${await notice.locator('time').innerText()}`,
+      );
       await expect(link).toHaveAttribute('href', `/${gamma.slug}/task/${task.id}`);
-      const sentence = notices.getByText(`${cheers} on “${task.title}”.`, { exact: true });
+      const sentence = notice.getByText(label, { exact: true });
       await expect(await seen(sentence)).toBeVisible();
       await link.focus();
       await expect(link).toBeFocused();
@@ -361,17 +379,20 @@ test('AC3: the author gets one notification for each feed item @phone', async ({
       expect(point.height).toBeGreaterThanOrEqual(44);
       expect(point.cornersHit).toBe(true);
     });
-    const link = notices.getByRole('link', { name: task.title, exact: true });
     const bounds = await link.boundingBox();
     if (!bounds) throw new Error('The notification link is missing.');
-    await page.mouse.click(
-      bounds.x + bounds.width / 2,
-      bounds.y + bounds.height / 2 + (task === room ? -21 : 21),
-    );
+    const x = bounds.x + bounds.width / 2;
+    const y = bounds.y + bounds.height / 2 + (task === room ? -21 : 21);
+    if (test.info().project.use.hasTouch) await page.touchscreen.tap(x, y);
+    else await page.mouse.click(x, y);
     await expect(page).toHaveURL(new RegExp(`/task/${task.id}$`));
     await page.goBack();
   }
-  const keyboardLink = notices.getByRole('link', { name: room.title, exact: true });
-  await keyboardLink.press('Enter');
-  await expect(page).toHaveURL(new RegExp(`/task/${room.id}$`));
+  const links = notices.getByRole('link');
+  await links.first().focus();
+  await page.keyboard.press('Tab');
+  await expect(links.nth(1)).toBeFocused();
+  const destination = await links.nth(1).getAttribute('href');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL((url) => url.pathname === destination);
 });
