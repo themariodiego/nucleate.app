@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, useAnswer } from '../api';
 import { feedWaitingShape } from '../feed/feed-card';
 import { CouldNotLoadNotice, NothingHere } from '../home-screen';
+import { NotificationBell } from '../notifications/notifications-screen';
 import { notificationsWaiting } from '../notifications/notifications-card';
 import { FirstSignIn, nobodyHere } from '../profile/profile-screens';
 import { text } from '../text';
@@ -101,8 +102,9 @@ export function ChapterShell({ chapter }: { chapter: string }) {
         className="flex min-h-dvh flex-col items-center gap-16 px-16 pb-toast sm:ml-96 sm:pt-32"
       >
         {/* On a phone the logotype heads every screen; on a computer the rail carries the symbol. */}
-        <div className="sm:hidden">
-          <Logo />
+        <div className="relative flex w-full items-center justify-center sm:justify-end sm:max-w-form sm:h-0">
+          <div className="sm:hidden"><Logo /></div>
+          {ready && <NotificationBell key={chapter} chapter={chapter} />}
         </div>
         <div className={`grid w-full ${width} grid-cols-1 gap-16`}>
           {me.state === 'refused' && !signedOut ? (

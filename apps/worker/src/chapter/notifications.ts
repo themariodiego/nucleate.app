@@ -1,5 +1,5 @@
 import type { Notifications, notificationKinds } from '@nucleate/shared';
-import { desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
 import { questionOf } from './quiet';
 import { members, notifications, tasks } from './schema';
@@ -60,7 +60,7 @@ const most = 100;
  * longer stands: answered, or the task gone from their hands; it stays listed, and still leads to
  * the task.
  */
-export function notificationsFor(tx: Transaction, actor: Member): Notifications {
+export function notificationsFor(tx: Transaction, actor: Member, unread = false): Notifications {
   const rows = tx
     .select({
       id: notifications.id,
@@ -73,7 +73,7 @@ export function notificationsFor(tx: Transaction, actor: Member): Notifications 
     .from(notifications)
     .innerJoin(tasks, eq(tasks.id, notifications.taskId))
     .innerJoin(members, eq(members.id, notifications.byId))
-    .where(eq(notifications.memberId, actor.id))
+    .where(and(eq(notifications.memberId, actor.id), unread ? eq(notifications.read, false) : undefined))
     .orderBy(desc(notifications.createdAt), desc(sql`${notifications}.rowid`))
     .limit(most)
     .all();

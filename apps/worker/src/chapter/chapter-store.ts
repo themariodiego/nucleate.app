@@ -33,7 +33,7 @@ import {
   type WhoAmI,
 } from '@nucleate/shared';
 import { DurableObject } from 'cloudflare:workers';
-import { and, desc, eq, isNotNull, ne, notInArray } from 'drizzle-orm';
+import { and, count, desc, eq, isNotNull, ne, notInArray } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/durable-sqlite';
 import { migrate } from 'drizzle-orm/durable-sqlite/migrator';
 import migrations from '../../migrations/chapter/migrations';
@@ -849,10 +849,29 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /** What a member has been told (`notifications.ts`): their own, newest first, and nothing for anybody else. */
-  notificationsFor(userId: string): Notifications | undefined {
+  notificationsFor(userId: string, unread = false): Notifications | undefined {
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
-      return actor && notificationsFor(tx, actor);
+      return actor && notificationsFor(tx, actor, unread);
+    });
+  }
+
+  unreadCount(userId: string): number | undefined {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      return tx.select({ n: count() }).from(notifications)
+        .where(and(eq(notifications.memberId, actor.id), eq(notifications.read, false))).get()?.n ?? 0;
+    });
+  }
+
+  openNotification(userId: string, id: string): string | undefined {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      return tx.update(notifications).set({ read: true })
+        .where(and(eq(notifications.memberId, actor.id), eq(notifications.id, id)))
+        .returning({ task: notifications.taskId }).get()?.task;
     });
   }
 

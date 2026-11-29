@@ -475,6 +475,10 @@ export const text = {
   // What a member is told (story 3.3): a plain list on Home, until story 4.4 adds the bell and the emails.
   notifications: {
     title: 'Notifications',
+    unread: 'Unread',
+    caughtUp: 'You’re all caught up.',
+    count: (n: number) => `Notifications, ${n} unread`,
+    opening: 'Opening notification…',
     // One line: what will be listed here.
     none: 'Nothing yet. Tasks given to you are listed here.',
     notLoaded: 'The notifications could not be loaded.',

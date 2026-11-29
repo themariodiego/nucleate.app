@@ -307,8 +307,16 @@ export const api = {
       await (await ask(`/api/c/${chapter}/feed/publications/${encodeURIComponent(id)}`)).json(),
     ),
   /** What the signed-in member has been told in a chapter, newest first. */
-  notifications: async (chapter: string) =>
-    notificationsSchema.parse(await (await ask(`/api/c/${chapter}/notifications`)).json())
+  unreadCount: async (chapter: string) => {
+    const { count } = await (await ask(`/api/c/${chapter}/notifications/count`)).json() as { count: number };
+    return count;
+  },
+  openNotification: async (chapter: string, id: string) => {
+    const { task } = await (await ask(`/api/c/${chapter}/notifications/${id}/read`, 'POST')).json() as { task: string };
+    return task;
+  },
+  notifications: async (chapter: string, unread = false) =>
+    notificationsSchema.parse(await (await ask(`/api/c/${chapter}/notifications${unread ? '?unread=1' : ''}`)).json())
       .notifications,
   /** A chapter's settings with the history of their changes. For a lead: `not-allowed` for anybody else. */
   settings: async (chapter: string) =>

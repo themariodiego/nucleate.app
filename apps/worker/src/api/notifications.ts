@@ -9,6 +9,14 @@ import type { InChapter } from './api';
  * the asker's own notifications and nobody else's.
  */
 export const notifications = new Hono<InChapter>().get('/', async (c) => {
-  const answer = await chapterStore(c.env, c.var.chapter).notificationsFor(c.var.userId);
+  const answer = await chapterStore(c.env, c.var.chapter).notificationsFor(c.var.userId, c.req.query('unread') === '1');
   return answer ? c.json<Notifications>(answer) : c.notFound();
+})
+.get('/count', async (c) => {
+  const count = await chapterStore(c.env, c.var.chapter).unreadCount(c.var.userId);
+  return count === undefined ? c.notFound() : c.json({ count });
+})
+.post('/:id/read', async (c) => {
+  const task = await chapterStore(c.env, c.var.chapter).openNotification(c.var.userId, c.req.param('id'));
+  return task ? c.json({ task }) : c.notFound();
 });

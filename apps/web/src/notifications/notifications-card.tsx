@@ -41,7 +41,7 @@ export function ToldRow({
 }
 
 /** One thing the member was told, with the task's title leading to the task. */
-function Told({ told, zone }: { told: Notification; zone: string }) {
+export function Told({ told, zone }: { told: Notification; zone: string }) {
   const { chapter } = useMe();
   return (
     <ToldRow
@@ -49,8 +49,8 @@ function Told({ told, zone }: { told: Notification; zone: string }) {
       zone={zone}
       title={
         <Link
-          to="/$chapter/task/$id"
-          params={{ chapter: chapter.slug, id: told.task.id }}
+          to="/$chapter/notifications/$id"
+          params={{ chapter: chapter.slug, id: told.id }}
           state={{ pressed: true }}
           className={inSentence}
         >

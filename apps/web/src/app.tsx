@@ -12,6 +12,7 @@ import { api, useAnswer } from './api';
 import { ConsentScreen } from './connector/consent-screen';
 import { requestKept } from './connector/pending';
 import { CouldNotLoad, HomeScreen, Notice, SignOut } from './home-screen';
+import { NotificationsScreen, OpenNotification } from './notifications/notifications-screen';
 import { InvitationScreen, invitedTo } from './invitation-screen';
 import { PublicationScreen } from './feed/publication-screen';
 import { InvitationsScreen } from './invitations/invitations-screen';
@@ -153,6 +154,11 @@ const chapterHome = createRoute({
     });
   },
 });
+const notificationList = createRoute({ getParentRoute: () => chapter, path: 'notifications', component: NotificationsScreen });
+const notification = createRoute({ getParentRoute: () => chapter, path: 'notifications/$id', component: () => {
+  const { id } = getRouteApi('/$chapter/notifications/$id').useParams();
+  return <OpenNotification key={id} id={id} />;
+}});
 const profile = createRoute({
   getParentRoute: () => chapter,
   path: 'profile',
@@ -198,6 +204,8 @@ const routes = root.addChildren([
   invitation,
   chapter.addChildren([
     chapterHome,
+    notificationList,
+    notification,
     place,
     profile,
     invitations,

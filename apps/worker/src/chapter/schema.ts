@@ -295,6 +295,7 @@ export const notifications = sqliteTable(
       .notNull()
       .references(() => members.id),
     toId: text().references(() => members.id),
+    read: integer({ mode: 'boolean' }).notNull().default(false),
     day: text(),
     createdAt,
   },
