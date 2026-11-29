@@ -258,7 +258,8 @@ async function homePlacement(page: Page) {
   await expect(cards).toHaveCount(3);
   const feed = await cards.nth(2).boundingBox();
   return {
-    logo: await main.locator('> :first-child').boundingBox(),
+    header: await page.getByRole('banner').boundingBox(),
+    logo: await page.getByRole('banner').getByAltText('Nucleate', { exact: true }).boundingBox(),
     home: await cards.nth(0).boundingBox(),
     notifications: await cards.nth(1).boundingBox(),
     feed: feed && { x: feed.x, y: feed.y, width: feed.width },
