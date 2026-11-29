@@ -1,11 +1,11 @@
 import { taskLimits, type FeedItem } from '@nucleate/shared';
 import { Heart, MessageCircle } from 'lucide-react';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { api, useAnswer } from '../api';
 import { useMe } from '../shell/chapter';
 import { text } from '../text';
 import { Button } from '../ui/button';
-import { Chip } from '../ui/chip';
+import { Chip, chipLook } from '../ui/chip';
 import { TextArea } from '../ui/field';
 import { Icon } from '../ui/icon';
 import { NotLoaded } from '../ui/not-loaded';
@@ -19,6 +19,10 @@ function Comments({ item, onCount }: { item: string; onCount: (n: number) => voi
   const { chapter, member } = useMe();
   const loaded = useAnswer(() => api.feedComments(chapter.slug, item));
   const [posted, setPosted] = useState<Discussion>();
+  const entries = posted ?? (loaded.state === 'ready' ? loaded.data : undefined);
+  useEffect(() => {
+    if (entries) onCount(entries.length);
+  }, [entries, onCount]);
   const [draft, change] = useKeptDraft(`feed-comment:${chapter.slug}:${member.id}:${item}`);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -35,7 +39,6 @@ function Comments({ item, onCount }: { item: string; onCount: (n: number) => voi
       });
       if (!field.current) return;
       setPosted(entries);
-      onCount(entries.length);
       change(undefined);
       if (document.activeElement === submit.current) field.current.focus();
     } catch {
@@ -52,11 +55,11 @@ function Comments({ item, onCount }: { item: string; onCount: (n: number) => voi
     );
   if (loaded.state === 'refused')
     return <NotLoaded says={words.commentsFailed} retry={loaded.retry} />;
-  const entries = posted ?? loaded.data;
+  const comments = posted ?? loaded.data;
   return (
     <div className="grid grid-cols-1 gap-12 border-l border-line pl-12 text-body-sm">
-      {entries.length === 0 && <p className="text-ink-soft">{words.noComments}</p>}
-      {entries.map(({ id, by, body }) => (
+      {comments.length === 0 && <p className="text-ink-soft">{words.noComments}</p>}
+      {comments.map(({ id, by, body }) => (
         <div key={id} className="grid gap-4 wrap-anywhere">
           <p className="text-ink-soft">{by}</p>
           <p className="whitespace-pre-wrap">{body}</p>
@@ -129,10 +132,10 @@ export function FeedActions({ item }: { item: FeedItem }) {
         >
           {words.cheer(cheer.cheers)}
         </Chip>
-        <Button
+        <button
           ref={toggle}
-          variant="quiet"
-          dense
+          type="button"
+          className={chipLook(open)}
           aria-expanded={open}
           aria-controls={id}
           onClick={() => {
@@ -141,7 +144,7 @@ export function FeedActions({ item }: { item: FeedItem }) {
         >
           <Icon icon={MessageCircle} />
           {words.comments(count)}
-        </Button>
+        </button>
       </div>
       {failed && (
         <p role="alert" className="text-body-sm text-red-ink">
