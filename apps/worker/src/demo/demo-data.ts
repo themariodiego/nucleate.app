@@ -53,6 +53,57 @@ function demoChapter(
   };
 }
 
+/** The read-only slices of events and sessions until their creation stories (answer A4). */
+export function demoPublications(slug: string, now: Date) {
+  const alpha = slug === 'alpha';
+  const row = (
+    id: string,
+    kind: 'event' | 'session',
+    title: string,
+    body: string,
+    days: number | null,
+  ) => ({
+    id: slug + '-' + id,
+    kind,
+    title,
+    body,
+    memberId: `member-demo-${slug}.${kind === 'event' ? 'lead' : 'member1'}`,
+    publishedAt: days === null ? null : new Date(now.getTime() - days * 86_400_000),
+  });
+  return [
+    row(
+      'welcome',
+      'event',
+      alpha ? 'Winter welcome evening' : 'Spring open house',
+      'Meet the team and find a first task together.',
+      1,
+    ),
+    row(
+      'outline',
+      'session',
+      alpha ? 'Outline the welcome talk' : 'Prepare the open house',
+      'Drafted the introduction and collected questions for the team.',
+      2,
+    ),
+    row(
+      'social',
+      'event',
+      alpha ? 'Team coffee morning' : 'Meet the outreach team',
+      'An informal morning for members to meet.',
+      10,
+    ),
+    row(
+      'autumn',
+      'session',
+      alpha ? 'Plan the autumn workshop' : 'Review the spring programme',
+      'Wrote a first agenda for the chapter to discuss.',
+      12,
+    ),
+    row('private', 'session', 'Private planning notes', 'For the session owner.', null),
+    row('draft', 'event', 'Draft event proposal', 'Still being planned.', null),
+  ];
+}
+
 /**
  * Invented people on a reserved test domain. Tests sign in as `alpha.lead`, `beta.member2` and so on.
  * Each chapter has two teams: one coordinated by the chapter's coordinator, one by a member, so that

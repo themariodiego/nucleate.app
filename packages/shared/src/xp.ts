@@ -25,19 +25,29 @@ export const isFastReview = (submittedAt: Date, reviewedAt: Date): boolean =>
 export const xpKinds = ['task-approved', 'fast-review'] as const;
 export type XpKind = (typeof xpKinds)[number];
 
-/**
- * One piece of finished work in the feed (story 3.5, answer A4): who finished which task, for how
- * much XP, and when it was approved. Epic 4's feed takes this place.
- */
-export const feedItemSchema = z.object({
-  id: z.string(),
-  by: shownMemberSchema,
-  task: z.object({ id: z.string(), title: z.string() }),
-  xp: z.number().int(),
-  at: z.iso.datetime(),
-});
+const subject = z.object({ id: z.string(), title: z.string() });
+const entry = z.object({ id: z.string(), by: shownMemberSchema, at: z.iso.datetime() });
+
+/** A chapter's public activity, with its actor, time and the subject its link opens. */
+export const feedItemSchema = z.discriminatedUnion('kind', [
+  entry.extend({ kind: z.literal('task'), task: subject, xp: z.number().int() }),
+  entry.extend({ kind: z.enum(['session', 'event', 'member']), subject }),
+]);
 export type FeedItem = z.infer<typeof feedItemSchema>;
 
+/** The chapter-visible detail of a published event or shared session. */
+export const publicationSchema = entry.extend({
+  kind: z.enum(['session', 'event']),
+  title: z.string(),
+  body: z.string(),
+});
+export type Publication = z.infer<typeof publicationSchema>;
+
+/** The last row's timestamp and stable ID form an exclusive paging boundary. */
+export const feedCursorSchema = z
+  .string()
+  .max(200)
+  .regex(/^\d{1,15}\|[a-zA-Z0-9.-]+$/);
 /**
  * One award of the reader's own, with what earned it: XP is never shown without its reason
  * (`docs/GAMIFICATION.md`), so the reader is told each entry of their ledger by its kind and task.
@@ -54,11 +64,12 @@ export type Award = z.infer<typeof awardSchema>;
 /**
  * What Home shows of the chapter's finished work and the reader's XP: the reader's XP so far, the
  * sum of their ledger; their own awards, newest first, each with what earned it (`mine`); and the
- * chapter's approvals, newest first; each list at most the newest hundred.
+ * chapter’s activity in pages, newest first.
  */
 export const feedSchema = z.object({
   xp: z.number().int(),
   mine: z.array(awardSchema),
   items: z.array(feedItemSchema),
+  next: feedCursorSchema.nullable(),
 });
 export type Feed = z.infer<typeof feedSchema>;

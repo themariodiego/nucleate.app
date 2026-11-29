@@ -10,6 +10,7 @@ import {
   type ChapterContents,
   type ChapterSettings,
   type Feed,
+  type Publication,
   type InviteRefused,
   type MemberChange,
   type NewTask,
@@ -57,6 +58,7 @@ import {
   onboardingSteps,
   photos,
   playbooks,
+  publications,
   settings,
   submissions,
   taskEvents,
@@ -69,7 +71,7 @@ import {
 import { accentOf, changeSettings, nameKept, settingsWithHistory } from './settings';
 import { startingRows } from './starting-content';
 import { deleteTemplate, saveTemplate, type TemplateAnswer } from './templates';
-import { feedFor } from './xp';
+import { feedFor, publicationFor } from './feed';
 import {
   approveTask,
   assignTask,
@@ -125,7 +127,16 @@ function empty(tx: Transaction): void {
   // What names a task first, then a task and a template, which name a team, a playbook and
   // members; then a team and what names it, and the history: they point at its members.
   const people = [auditLog, joinRequests, teamMembers, teams, photos, members, invitations];
-  const everything = [notifications, xpLedger, submissions, taskEvents, comments, tasks, templates];
+  const everything = [
+    publications,
+    notifications,
+    xpLedger,
+    submissions,
+    taskEvents,
+    comments,
+    tasks,
+    templates,
+  ];
   for (const table of [...everything, ...people, settings, playbooks, onboardingSteps]) {
     tx.delete(table).run();
   }
@@ -319,6 +330,7 @@ export class ChapterStore extends DurableObject<Env> {
     now: Date,
     demoTeams: DemoTeam[] = [],
     demoTask?: DemoTask,
+    news: (typeof publications.$inferInsert)[] = [],
   ): Promise<boolean> {
     if (!['local', 'preview'].includes(this.env.ENVIRONMENT ?? '')) {
       throw new Error('Demo data is for the local app and the preview only.');
@@ -335,6 +347,7 @@ export class ChapterStore extends DurableObject<Env> {
       writeStartingContent(tx, startingRows(now, demoId));
       if (people.length > 0) tx.insert(members).values(people).run();
       writeDemoTeams(tx, demoTeams, now);
+      if (news.length) tx.insert(publications).values(news).run();
       if (demoTask) writeDemoTask(tx, demoTask, now);
       return true;
     });
@@ -816,11 +829,15 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /** The chapter's finished work and the member's own XP (`xp.ts`), and nothing for anybody else. */
-  feedFor(userId: string): Feed | undefined {
+  feedFor(userId: string, before?: string): Feed | undefined {
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
-      return actor && feedFor(tx, actor);
+      return actor && feedFor(tx, actor.id, before);
     });
+  }
+
+  publicationFor(userId: string, id: string): Publication | undefined {
+    return this.#db.transaction((tx) => this.#actor(tx, userId) && publicationFor(tx, id));
   }
 
   /** What a member has been told (`notifications.ts`): their own, newest first, and nothing for anybody else. */

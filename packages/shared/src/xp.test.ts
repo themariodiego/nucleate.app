@@ -17,6 +17,7 @@ it('knows two kinds of award, and reads the feed by its schema', () => {
   expect(xpKinds).toEqual(['task-approved', 'fast-review']);
   const feed = {
     xp: 30,
+    next: null,
     mine: [
       {
         id: 'x2',
@@ -29,6 +30,7 @@ it('knows two kinds of award, and reads the feed by its schema', () => {
     items: [
       {
         id: 'x1',
+        kind: 'task',
         by: { id: 'm1', name: 'Nora Example', photo: null },
         task: { id: 't1', title: 'Book a room' },
         xp: 25,

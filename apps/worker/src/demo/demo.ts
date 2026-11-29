@@ -29,7 +29,7 @@ import {
   users,
 } from '../directory/schema';
 import { servedIn } from '../environment';
-import { demoChapters } from './demo-data';
+import { demoPublications, demoChapters } from './demo-data';
 import { takeTheCode, typedTheCode } from './door-code';
 import { readInbox } from './inbox';
 
@@ -88,10 +88,16 @@ export async function resetDemoData(env: Env, now: Date, forgetConnector = false
       name,
       email,
       role,
-      createdAt: now,
+      createdAt: new Date(now.getTime() - 7 * 86_400_000),
     }));
     const store = storeWithoutMembership(env, chapter.id);
-    const loaded = await store.loadDemo(rows, now, chapter.teams, chapter.task);
+    const loaded = await store.loadDemo(
+      rows,
+      now,
+      chapter.teams,
+      chapter.task,
+      demoPublications(chapter.slug, now),
+    );
     if (!loaded) throw new Error('A demo chapter’s store holds what is not demo data.');
   }
 }

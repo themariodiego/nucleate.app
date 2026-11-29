@@ -256,6 +256,18 @@ export const xpLedger = sqliteTable(
   (row) => [uniqueIndex('xp_ledger_once').on(row.kind, row.taskId, row.memberId)],
 );
 
+/** Only a published event or an explicitly shared session has a publication time. */
+export const publications = sqliteTable('publications', {
+  id,
+  kind: text({ enum: ['event', 'session'] }).notNull(),
+  memberId: text()
+    .notNull()
+    .references(() => members.id),
+  title: text().notNull(),
+  body: text().notNull(),
+  publishedAt: integer({ mode: 'timestamp_ms' }),
+});
+
 /**
  * What a member is told (story 3.3, answer A4): a task was assigned to them, a suggestion of
  * theirs was published, (answer A36) a task they held was taken back or given to somebody else

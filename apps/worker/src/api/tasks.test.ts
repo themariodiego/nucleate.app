@@ -73,7 +73,22 @@ async function signedIn(person: string, chapter = person.split('.')[0]) {
     feed: async () => {
       const answer = await ask(`/api/c/${chapter}/feed`, { headers });
       expect(answer.status).toBe(200);
-      return feedSchema.parse(await answer.json());
+      const first = feedSchema.parse(await answer.json());
+      const items = [...first.items];
+      let next = first.next;
+      while (next) {
+        const older = await ask(`/api/c/${chapter}/feed?before=${encodeURIComponent(next)}`, {
+          headers,
+        });
+        const page = feedSchema.parse(await older.json());
+        items.push(...page.items);
+        next = page.next;
+      }
+      return {
+        xp: first.xp,
+        mine: first.mine,
+        items: items.filter((item) => item.kind === 'task'),
+      };
     },
     /** What this person has been told, newest first. */
     told: async () => {
@@ -1311,6 +1326,7 @@ it('lets the reviewer approve work that was handed in (story 3.5): the task is d
   expect((await asta.told()).map(({ kind }) => kind)).toEqual(['submitted']);
   // The feed: every member reads who finished what, for how much, and their own XP alone.
   const entry = {
+    kind: 'task',
     id: expect.any(String) as string,
     by: { id: alpha.member1, name: 'Alma Example', photo: null },
     task: { id: 'demo-task-1', title: startingTasks[0] },
@@ -1528,4 +1544,36 @@ it('lists the tasks in review in the order they were handed in, the oldest first
     `${startingTasks[1]} (in progress)`,
     `${demoTask} (open)`,
   ]);
+});
+
+it('pages chapter news through tied join times and never returns an unpublished event or private session', async () => {
+  const { headers } = await signedIn('alpha.member1');
+  // Cut the page in the middle of a timestamp shared by members and publications.
+  await runInDurableObject(env.CHAPTER.getByName('demo-alpha'), (_, { storage }) => {
+    storage.sql.exec(
+      'UPDATE publications SET published_at = (SELECT MAX(created_at) FROM members) WHERE published_at IS NOT NULL',
+    );
+  });
+  const at = '/api/c/alpha/feed';
+  const page = async (cursor = '') =>
+    feedSchema.parse(await (await ask(at + cursor, { headers })).json());
+  const first = await page();
+  expect(first.next).toBeTruthy();
+  const second = await page('?before=' + encodeURIComponent(first.next ?? ''));
+  const all = [...first.items, ...second.items];
+  expect(second.next).toBeNull();
+  expect(new Set(all.map((item) => item.id)).size).toBe(all.length);
+  expect(all.filter((item) => item.kind === 'member')).toHaveLength(5);
+  expect(all.filter((item) => item.kind === 'event' || item.kind === 'session')).toHaveLength(4);
+  expect(all.map((item) => item.at)).toEqual(
+    all
+      .map((item) => item.at)
+      .sort()
+      .reverse(),
+  );
+  expect((await ask(at + '?before=unknown', { headers })).status).toBe(400);
+  for (const id of ['alpha-private', 'alpha-draft', 'beta-welcome']) {
+    expect((await ask(at + '/publications/' + id, { headers })).status).toBe(404);
+    expect(all.map((item) => item.id)).not.toContain('publication-' + id);
+  }
 });
