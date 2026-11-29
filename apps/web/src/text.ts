@@ -529,7 +529,7 @@ export const text = {
     } satisfies Record<XpKind, (xp: number) => string>,
     // One line: what will be listed here.
     none: 'Your chapter’s finished work and news will appear here.',
-    more: 'Load more',
+    more: 'Older entries',
     olderFailed: 'Older entries could not be loaded.',
     joined: ' joined the chapter.',
     shared: (by: string) => `${by} shared a session`,

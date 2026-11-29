@@ -251,6 +251,20 @@ const placed = (page: Page) =>
     ].map((part) => part.boundingBox()),
   );
 
+/** Home's feed can grow down the page. Its top and width, and both cards above it, stay put. */
+async function homePlacement(page: Page) {
+  const main = page.getByRole('main');
+  const cards = main.locator('.rounded-card');
+  await expect(cards).toHaveCount(3);
+  const feed = await cards.nth(2).boundingBox();
+  return {
+    logo: await main.locator('> :first-child').boundingBox(),
+    home: await cards.nth(0).boundingBox(),
+    notifications: await cards.nth(1).boundingBox(),
+    feed: feed && { x: feed.x, y: feed.y, width: feed.width },
+  };
+}
+
 /**
  * Keeps the answers to a request back, so that a screen stays as it is while it waits. `answer`
  * lets them through and `fail` loses them, as a dropped connection would.
@@ -294,13 +308,13 @@ test('The home screen fits a phone and a desktop, keeps its place while it loads
       const answers = await holdBack(page, me);
       await page.goto('/beta/home');
       await expect(waiting).toBeVisible();
-      const skeleton = await placed(page);
+      const skeleton = await homePlacement(page);
       await answers.answer();
       await expect(signedInAs).toBeVisible();
       await expect(anythingBusy).toHaveCount(0);
       expect(
-        await placed(page),
-        'The logo and the card, against where the skeleton had them',
+        await homePlacement(page),
+        'The logo, Home, notifications and the start of the feed remain in place',
       ).toEqual(skeleton);
       expect(await misfits(page), 'Nothing sticks out sideways or is cut off').toEqual([]);
       await expectNoAccessibilityViolations(page);
