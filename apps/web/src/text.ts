@@ -529,6 +529,20 @@ export const text = {
     } satisfies Record<XpKind, (xp: number) => string>,
     // One line: what will be listed here.
     none: 'Your chapter’s finished work and news will appear here.',
+    cheer: (count: number) => `Cheer · ${count}`,
+    comments: (count: number) => `Comments · ${count}`,
+    addComment: 'Add a comment',
+    post: 'Post comment',
+    noComments: 'No comments yet.',
+    commentsFailed: 'The comments could not be loaded.',
+    cheerFailed: 'Your cheer could not be updated. Try again.',
+    activityOn: (cheers: number, comments: number) =>
+      [
+        cheers && `${cheers} ${cheers === 1 ? 'cheer' : 'cheers'}`,
+        comments && `${comments} ${comments === 1 ? 'comment' : 'comments'}`,
+      ]
+        .filter(Boolean)
+        .join(' and ') + ' on',
     more: 'Older entries',
     olderFailed: 'Older entries could not be loaded.',
     joined: ' joined the chapter.',

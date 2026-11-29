@@ -256,6 +256,21 @@ export const xpLedger = sqliteTable(
   (row) => [uniqueIndex('xp_ledger_once').on(row.kind, row.taskId, row.memberId)],
 );
 
+/** One cheer per reader and item (the key "cheer"), or an independently keyed written comment. */
+export const feedFeedback = sqliteTable(
+  'feed_feedback',
+  {
+    itemId: text().notNull(),
+    memberId: text()
+      .notNull()
+      .references(() => members.id),
+    key: text().notNull(),
+    body: text(),
+    createdAt,
+  },
+  (row) => [primaryKey({ columns: [row.itemId, row.memberId, row.key] })],
+);
+
 /** Only a published event or an explicitly shared session has a publication time. */
 export const publications = sqliteTable('publications', {
   id,

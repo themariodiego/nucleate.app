@@ -461,5 +461,23 @@ export const notificationSchema = z.object({
 export type Notification = z.infer<typeof notificationSchema>;
 
 /** A member's notifications, newest first, and at most the newest hundred. */
-export const notificationsSchema = z.object({ notifications: z.array(notificationSchema) });
+export const notificationsSchema = z.object({
+  notifications: z.array(
+    z.union([
+      notificationSchema,
+      z.object({
+        id: z.string(),
+        kind: z.literal('feed'),
+        at: z.iso.datetime(),
+        subject: z.object({
+          kind: z.enum(['task', 'session', 'event', 'member']),
+          id: z.string(),
+          title: z.string(),
+        }),
+        cheers: z.number().int().nonnegative(),
+        comments: z.number().int().nonnegative(),
+      }),
+    ]),
+  ),
+});
 export type Notifications = z.infer<typeof notificationsSchema>;

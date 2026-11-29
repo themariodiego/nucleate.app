@@ -1,3 +1,4 @@
+import { commentSchema } from './comments';
 import { shownMemberSchema } from './tasks';
 import { z } from './zod';
 
@@ -28,10 +29,21 @@ export type XpKind = (typeof xpKinds)[number];
 const subject = z.object({ id: z.string(), title: z.string() });
 const entry = z.object({ id: z.string(), by: shownMemberSchema, at: z.iso.datetime() });
 
+export const cheerSchema = z.object({ on: z.boolean() });
+export const feedCommentSchema = commentSchema.extend({ id: z.uuid() });
+export const feedCommentsSchema = z.array(
+  z.object({ id: z.string(), body: z.string(), by: z.string() }),
+);
+export const cheersSchema = z.object({
+  cheers: z.number().int().nonnegative(),
+  cheered: z.boolean(),
+});
+const feedback = cheersSchema.extend({ comments: z.number().int().nonnegative() }).optional();
+
 /** A chapter's public activity, with its actor, time and the subject its link opens. */
 export const feedItemSchema = z.discriminatedUnion('kind', [
-  entry.extend({ kind: z.literal('task'), task: subject, xp: z.number().int() }),
-  entry.extend({ kind: z.enum(['session', 'event', 'member']), subject }),
+  entry.extend({ feedback, kind: z.literal('task'), task: subject, xp: z.number().int() }),
+  entry.extend({ feedback, kind: z.enum(['session', 'event', 'member']), subject }),
 ]);
 export type FeedItem = z.infer<typeof feedItemSchema>;
 

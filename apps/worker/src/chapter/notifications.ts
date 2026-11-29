@@ -1,6 +1,7 @@
 import type { Notifications, notificationKinds } from '@nucleate/shared';
 import { desc, eq, sql } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
+import { feedbackNotices } from './feedback';
 import { questionOf } from './quiet';
 import { members, notifications, tasks } from './schema';
 
@@ -86,15 +87,18 @@ export function notificationsFor(tx: Transaction, actor: Member): Notifications 
     (task.state !== 'in progress' ||
       task.holderId !== actor.id ||
       questionOf(tx, task)?.getTime() !== at.getTime());
+  const taskNotices = rows.map(({ id, kind, task, by, toId, at }) => ({
+    id,
+    kind,
+    task: { id: task.id, title: task.title },
+    by,
+    to: toId ? nameOf(toId) : null,
+    at: at.toISOString(),
+    over: over(kind, task, at),
+  }));
   return {
-    notifications: rows.map(({ id, kind, task, by, toId, at }) => ({
-      id,
-      kind,
-      task: { id: task.id, title: task.title },
-      by,
-      to: toId ? nameOf(toId) : null,
-      at: at.toISOString(),
-      over: over(kind, task, at),
-    })),
+    notifications: [...taskNotices, ...feedbackNotices(tx, actor.id, most)]
+      .sort((a, b) => b.at.localeCompare(a.at))
+      .slice(0, most),
   };
 }

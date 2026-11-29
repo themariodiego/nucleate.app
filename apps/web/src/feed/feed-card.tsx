@@ -8,6 +8,7 @@ import {
 } from '@nucleate/shared';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation } from '@tanstack/react-router';
+import { FeedActions } from './feed-actions';
 import { api, photoAt, useAnswer } from '../api';
 import { useMe } from '../shell/chapter';
 import { text } from '../text';
@@ -74,13 +75,14 @@ function Finished({ item, zone }: { item: FeedItem; zone: string }) {
   return (
     <li className="flex gap-8 py-16 first:pt-0 last:pb-0">
       <Avatar size="small" name={item.by.name} src={photoAt(chapter.slug, item.by.photo)} alt="" />
-      <div className="grid min-w-0 grid-cols-1 gap-4 self-center">
+      <div className="grid min-w-0 flex-1 grid-cols-1 gap-4 self-center">
         <p className="leading-reading wrap-anywhere">
           <News item={item} />
         </p>
         <p className="text-body-sm text-ink-soft">
           <time dateTime={item.at}>{text.when(dayOf(at, zone), timeOfDay(at, zone))}</time>
         </p>
+        <FeedActions item={item} />
       </div>
     </li>
   );
