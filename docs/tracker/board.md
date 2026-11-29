@@ -44,7 +44,7 @@ What waits for you is the line in bold under its epic. Change the board with `no
 
 | Key | Story | Status | Evidence |
 | --- | --- | --- | --- |
-| NA-36 | 4.1 See what the chapter got done | In Review |  |
+| NA-36 | 4.1 See what the chapter got done | In QA |  |
 | NA-37 | 4.2 Cheer and comment | New |  |
 | NA-38 | 4.3 See my Home at a glance | New |  |
 | NA-39 | 4.4 Get notifications in the app and by email | New |  |

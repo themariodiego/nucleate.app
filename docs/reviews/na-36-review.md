@@ -1,5 +1,22 @@
 # NA-36 · See what the chapter got done
 
+**Verdict — approved for QA.** Fresh code and design reviewers approved `447761a..d140b83` after two returns. All four acceptance criteria have browser coverage.
+
+| Criterion | Proof accepted |
+| --- | --- |
+| AC1 | The feed includes all four kinds in chronological order across pages. Private sessions and draft events stay out. |
+| AC2 | Each item identifies the actor, subject and time. Enter opens its record and focuses its heading. |
+| AC3 | Scrolling appends the next page in order. The keyboard and retry paths keep the reader’s place. |
+| AC4 | Both chapters’ complete feeds contain only their own fixtures. Cross-chapter requests are refused. |
+
+The design reviewer checked both chapter feeds, all four destinations, loading, empty, error, retry and unavailable states at 390 × 844 and 1440 × 900. The delayed return and failed-publication tests now check focused headings, scroll position, the next Tab stop and recovery. No must-fix findings remain.
+
+Three nonblocking findings remain. Browser Back from an older item reloads the first page and loses the reader’s prior position. If every remaining item disappears during keyboard paging, focus can fall to the document. The time assertion could compare the displayed value with the reader’s formatted timestamp.
+
+The orchestrator independently ran all five required commands at `d140b83`. Type checking and lint passed. All 1,035 unit and worker tests and 261 browser tests passed (16.1 minutes). The repository checks passed with 162 isolation checks, migrations and build budgets. The shell measured 164.7 KB of 180 KB.
+
+## Second review
+
 **Verdict — send back, second review.** At `2da2ac1`, fresh code review approved all four criteria. Fresh design review confirmed the original keyboard and overflow fixes. It found two reproducible keyboard failures on the recovery paths.
 
 | Criterion | Second review |
