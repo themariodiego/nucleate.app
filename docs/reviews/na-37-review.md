@@ -1,5 +1,16 @@
 # NA-37 · Cheer and comment
 
+**Verdict — send back, second review.** At `a76feae`, independent code and design reviewers verified all three criteria and the earlier focus fixes. Two issues still need correction.
+
+- `apps/web/src/feed/feed-actions.tsx:86` loses the submitted comment when a member types a second draft before the first request fails. The newer text survives, but Try again would send the newer text. Preserve the failed comment under its submission ID and keep the new draft editable. Verify that after reload the member can retry the failed comment once and keep typing the new one.
+- The subject link in the new grouped author notification is 109.6 × 19 CSS pixels within a 48-pixel row. A tap 12 pixels above or below the center misses. Extend the link’s hit area to the intended row height and verify it meets the 44 × 44 minimum on both screen sizes. Screenshot in `test-results/design/na-37/r2/phone-one-cheer-notice.png`.
+
+The reviewers checked immediate cheer/take-back, saved comments and the separate linked counts on two items. Design also inspected loading, empty, filled, pending, error, retry and keyboard states on the feed, notifications and task comment form at 390 × 844 and 1440 × 900. No should-fix findings remain on this pass.
+
+Type checking, lint, all 1,042 unit and worker tests, migrations, isolation, builds and the 166.5 KB shell budget passed independently at the review head. The builder passed 265/265 browser tests. These two must-fix findings preceded the approval run.
+
+## First review
+
 **Verdict — send back.** Independent code and design reviewers checked `c65b2f5..5043f01`. The cheer and saved comment work. Posting during a slow request and recovering the keyboard position need changes. The notification test also needs a second item owned by the same person.
 
 | Criterion | Test and finding |
