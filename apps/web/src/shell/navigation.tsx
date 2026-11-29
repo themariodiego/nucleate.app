@@ -70,7 +70,10 @@ function PlaceLink({
   const Glyph = icons[place];
   // A task is a part of Board: Board is marked while one is open, as More is for what is behind it.
   const { route } = useWhere();
-  const within = place === 'board' && (route?.startsWith('/$chapter/task/') ?? false);
+  const within =
+    (place === 'board' && route === '/$chapter/task/$id') ||
+    (place === 'board' && route === '/$chapter/task/new') ||
+    (place === 'home' && route === '/$chapter/publications/$id');
   return (
     <Link
       to="/$chapter/$place"
