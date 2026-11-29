@@ -122,7 +122,6 @@ test('AC3: scrolling loads older entries and keeps the ones already shown', asyn
   });
   const initial = await rows(page).locator('a').allTextContents();
   await test.step('Scroll to the older workshop', async () => {
-    await page.getByRole('button', { name: 'Older entries' }).scrollIntoViewIfNeeded();
     await expect(await findRow(page, rows(page).filter({ hasText: older }))).toBeVisible();
     expect((await rows(page).locator('a').allTextContents()).slice(0, initial.length)).toEqual(
       initial,
