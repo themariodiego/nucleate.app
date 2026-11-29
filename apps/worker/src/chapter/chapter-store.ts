@@ -49,6 +49,7 @@ import {
 } from './comments';
 import { changed, isActive, seen, seenColumns } from './members';
 import { preferences, setPreference, deliver, pendingMail } from './mail';
+import { scheduleDigests } from './digest';
 import { notificationsFor } from './notifications';
 import { daysPass, nudgePass, snoozeTask, stillOnIt, type Nudged } from './nudges';
 import {
@@ -645,7 +646,12 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   #pass(tx: Transaction, now: Date): Nudged {
-    return nudgePass(tx, now);
+    const nudge = nudgePass(tx, now);
+    const digest = scheduleDigests(tx, now);
+    return {
+      moved: nudge.moved,
+      wake: digest && (!nudge.wake || digest < nudge.wake) ? digest : nudge.wake,
+    };
   }
 
   async #woken({ wake, moved }: Nudged, retryAt = clock.now()): Promise<void> {

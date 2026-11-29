@@ -125,6 +125,12 @@ beforeEach(async () => {
   await env.DIRECTORY.exec('DELETE FROM sessions');
   vi.spyOn(clock, 'now').mockReturnValue(new Date('2026-12-01T06:00:00Z'));
   expect((await ask('/api/demo/reset', { method: 'POST', headers: seed })).status).toBe(204);
+  // These tests assert the exact wake for task nudges. Members who opt out of the weekly
+  // digest have no competing Monday alarm. The mail suite exercises both together.
+  const chapter = env.CHAPTER.getByName('demo-alpha');
+  for (const person of await chapter.listMembers()) {
+    await chapter.changeMailPreference(person.userId, 'digest', false);
+  }
 });
 afterEach(() => {
   vi.restoreAllMocks();
