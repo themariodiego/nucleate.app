@@ -5312,12 +5312,12 @@
       "story": "4.2",
       "title": "Cheer and comment",
       "parent": "NA-4",
-      "status": "In Progress",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-4-stories.md#story-42-cheer-and-comment",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-29T21:15",
-      "updates": 5,
+      "updated": "2026-11-29T21:48",
+      "updates": 7,
       "comments": [
         {
           "at": "2026-11-29T20:41",
@@ -5348,6 +5348,18 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In Progress. Review return 1. Prove one notice per item on two items owned by the same author, with independent links and counts. Show the pending comment/count immediately, reconcile after closing the discussion, retain only the matching failed draft and preserve newer edits. Cover the delayed response, close/reopen and rollback. Escape on the Comments toggle must close its discussion. A successful load retry must keep focus at the composer. See docs/reviews/na-37-review.md for screenshots and remaining feedback."
+        },
+        {
+          "at": "2026-11-29T21:48",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-29T21:48",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "NA-37 review return 1. Original base c65b2f5. Commit 4771406 adds return coverage. Commit f821305 reconciles comments and updates the evidence.\n\nOn a slow write, the pending text, author and count appear together. The composer stays available for the next draft. The browser keeps the submitted draft until the write is acknowledged. A matching success clears only that submission, including when its discussion is closed. Failure removes the pending entry, restores the count and reports the error. When a newer draft exists, it survives either outcome. A closed discussion retains keyboard focus at its toggle. Retry moves focus to the composer when the reader has stayed there through the load. Held Enter and the second click of one gesture do one cheer. The loading state holds composer space, Post comment is disabled for a blank draft, and comments use the reading line height.\n\nAll browser writes use independent Gamma chapters. One delayed write receives a count changed by another member's real post while the discussion is closed. The tests also close and reopen before the reply, preserve a newer draft across failed/successful writes and reload, and show the saved text and author to the other member. Two tasks completed by Nora through claim, submission and approval receive cheers from Greta and Carl. The test checks exactly two feedback notices, the correct task link for each, and the distinct counts of two and one. The worker already grouped these correctly. The previous NA-30 empty-state check still asserts the precise wording under the updated copy.\n\nThe web changes are in feed/feed-actions.tsx, use-comment-draft.ts, ui/not-loaded.tsx, notifications/notifications-card.tsx and text.ts. The tests are e2e/na-37.spec.ts and e2e/na-30.spec.ts. docs/DESIGN.md describes the draft and notification wording.\n\nFactory loop\n\n1. The new tests failed on the repeated cheer and Escape against the returned build. The two-task notification test passed against that build. Types passed on the fix. Lint caught an optional-chain expression.\n2. Types and lint passed, and all 489 related tests passed. The keyboard-retry fixture initially refused only the first of React Strict Mode’s two development reads. Holding the failed read until the retry button appeared reproduced the real error on both viewports. All four browser cases and all three early recordings passed. At 390px both notification sentences showed their exact counts and titles. Added captions for the repeated gesture and the newer-draft cases after examining the frames.\n3. Types, lint, all 489 related tests, four story browser cases, all 1,042 unit and worker tests, and all 265 browser cases passed. The full browser run took 16.9 minutes. The backlog check, migrations on an empty database, 168 isolation tests, preview and production build checks, and shell budget passed. The shell measured 166.5 KB of 180 KB.\n\nSigned-in Home screenshots are in look/. Additional loading and retry screenshots in look/na-37-return-* show the discussion at 360, 390, 768 and 1440 pixels. On all four widths the retry focused the composer, the blank button was disabled, and Escape returned to Comments.\n\nAll three final recordings passed, with a close-up for each named step. At 390 pixels, the final frames show the failed cheer and recovered count, both the pending comment and its count, the retained newer draft and error, and both notification titles and counts. QA can record and publish its own evidence after review."
         }
       ]
     },
