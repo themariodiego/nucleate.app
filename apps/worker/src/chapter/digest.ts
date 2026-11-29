@@ -37,7 +37,7 @@ function fromBoard(tx: Transaction, week: string, zone: string): MailMessage {
   const following = addDays(week, 7);
   return {
     kind: 'digest',
-    summary: 'Week of ' + week,
+    summary: `Week of ${week} · 09:00 ${zone}`,
     sections: [
       { heading: 'Done', lines: done.map((t) => t.title + ' — ' + t.name) },
       { heading: 'Open', lines: board.filter((t) => t.state === 'open').map((t) => t.title) },

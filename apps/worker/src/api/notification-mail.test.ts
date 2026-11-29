@@ -114,3 +114,18 @@ it('an idle chapter wakes without a visit on Monday and never sends a digest to 
   expect(await runDurableObjectAlarm(alpha())).toBe(true);
   expect(await delivered()).toBe(count);
 });
+
+it('a local seed can replay a demo Monday without an old inbox row blocking delivery', async () => {
+  vi.mocked(clock.now).mockReturnValue(monday);
+  await runDurableObjectAlarm(alpha());
+  expect(await mail()).toHaveLength(1);
+  vi.mocked(clock.now).mockReturnValue(sunday);
+  await resetDemoData(env, sunday);
+  vi.mocked(clock.now).mockReturnValue(monday);
+  await runDurableObjectAlarm(alpha());
+  const receipts = await env.DIRECTORY.prepare('SELECT id FROM mail_receipts WHERE user_id = ?')
+    .bind(recipient)
+    .all();
+  expect(receipts.results).toHaveLength(1);
+  expect(await mail()).toHaveLength(1);
+});

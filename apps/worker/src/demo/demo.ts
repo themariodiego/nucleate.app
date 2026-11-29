@@ -67,6 +67,19 @@ export async function resetDemoData(env: Env, now: Date, forgetConnector = false
     // people can point at rows that are deleted and written again on the way.
     directory.run(sql`PRAGMA defer_foreign_keys = on`),
     ...(ofTheDemo([]) ?? everything),
+    // A local reset keeps authentication mail and other chapters' mail. Old demo deliveries
+    // must leave together with their receipts so replaying the same demo week has a clean id.
+    directory
+      .delete(outbox)
+      .where(
+        inArray(
+          outbox.id,
+          directory
+            .select({ id: mailReceipts.id })
+            .from(mailReceipts)
+            .where(inArray(mailReceipts.chapterId, demoIds)),
+        ),
+      ),
     directory.delete(mailReceipts).where(ofTheDemo(inArray(mailReceipts.chapterId, demoIds))),
     ...(forgetConnector ? [directory.delete(connectorRecords)] : []),
     directory.delete(invitations).where(ofTheDemo(inArray(invitations.chapterId, demoIds))),

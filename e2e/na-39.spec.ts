@@ -151,7 +151,9 @@ test('AC3: my Monday morning digest reports finished work, people, open and due 
   const current = digest.filter({ hasText: day });
   await test.step('Monday at nine in Kathmandu: one digest', async () => {
     await expect(current).toHaveCount(1);
-    await expect(await seen(current.getByText('Weekly digest', { exact: true }))).toBeVisible();
+    await expect(
+      await seen(current.getByText(`Week of ${day} · 09:00 ${zone}`, { exact: true })),
+    ).toBeVisible();
     await expect(current.getByRole('link', { name: 'Stop these emails' })).toBeVisible();
     await expect(current).not.toContainText('Private draft');
   });
