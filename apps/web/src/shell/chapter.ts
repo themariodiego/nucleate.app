@@ -28,14 +28,14 @@ export const KeepMe = createContext<(saved: Partial<OwnProfile>) => void>(() => 
 export const KeepChapter = createContext<(saved: Partial<Me['chapter']>) => void>(() => undefined);
 
 /**
- * Whether the screen that is drawn now takes the keyboard on its title: the name step stood in its
- * place a moment ago, and the step and its keyboard are gone.
+ * Whether the screen that is drawn now takes the keyboard on its title: a link led to this record,
+ * or the name step stood in its place a moment ago.
  */
 export const TitleTakesKeyboard = createContext(false);
 
 /**
- * What a screen of a chapter gives its title, so that the title takes the keyboard when the name
- * step stood in front of the screen a moment ago, and not otherwise.
+ * What a screen of a chapter gives its title, so that the title takes the keyboard on arrival from a
+ * link that requests it or after the name step.
  */
 export function useTitleTakesKeyboard() {
   const takes = useContext(TitleTakesKeyboard);

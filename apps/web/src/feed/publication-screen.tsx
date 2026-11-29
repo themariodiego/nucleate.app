@@ -1,10 +1,12 @@
 import { dayOf, timeOfDay, timeZoneOrDevice } from '@nucleate/shared';
+import { Link } from '@tanstack/react-router';
 import { api, useAnswer } from '../api';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
 import { Card } from '../ui/card';
 import { NotLoaded } from '../ui/not-loaded';
-import { Bar } from '../ui/skeleton';
+import { waitingLine } from '../ui/skeleton';
+import { titleLink } from '../ui/title-link';
 
 export function PublicationScreen({ id }: { id: string }) {
   const { chapter, member } = useMe();
@@ -13,17 +15,32 @@ export function PublicationScreen({ id }: { id: string }) {
   const words = text.feed;
   if (result.state === 'loading')
     return (
-      <Card aria-busy>
-        <Bar>{text.load.waiting}</Bar>
+      <Card aria-busy className="grid grid-cols-1 gap-16">
+        <div aria-hidden className="grid grid-cols-1 gap-16">
+          {waitingLine(words.publicationMissing, 'text-title sm:text-title-lg')}
+          {waitingLine(words.published(text.home.title), 'text-body-sm max-sm:min-h-two-lines')}
+          {waitingLine(text.home.checkAddress, 'leading-reading max-sm:min-h-two-lines')}
+        </div>
+        <p className="sr-only">{text.load.waiting}</p>
       </Card>
     );
   if (result.state === 'refused')
     return (
       <Card>
         {result.refusal === 'not-found' ? (
-          <h1 {...heading} className="text-title">
-            {words.publicationMissing}
-          </h1>
+          <div className="grid grid-cols-1 gap-16">
+            <h1 {...heading} className="text-title">
+              {words.publicationMissing}
+            </h1>
+            <Link
+              to="/$chapter/$place"
+              params={{ chapter: chapter.slug, place: 'home' }}
+              hash="feed"
+              className={titleLink}
+            >
+              {words.backToFeed}
+            </Link>
+          </div>
         ) : (
           <NotLoaded says={words.publicationFailed} retry={result.retry} />
         )}
@@ -37,7 +54,7 @@ export function PublicationScreen({ id }: { id: string }) {
       <h1 {...heading} className="text-title wrap-anywhere sm:text-title-lg">
         {title}
       </h1>
-      <p className="text-body-sm text-ink-soft">
+      <p className="text-body-sm wrap-anywhere text-ink-soft">
         {(kind === 'event' ? words.published : words.shared)(by.name)} ·{' '}
         <time dateTime={at}>{text.when(dayOf(moment, zone), timeOfDay(moment, zone))}</time>
       </p>

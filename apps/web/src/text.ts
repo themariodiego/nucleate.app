@@ -534,6 +534,7 @@ export const text = {
     joined: ' joined the chapter.',
     shared: (by: string) => `${by} shared a session`,
     published: (by: string) => `${by} published an event`,
+    backToFeed: 'Back to feed',
     publicationMissing: 'This item is unavailable.',
     publicationFailed: 'This item could not be loaded.',
     notLoaded: 'The feed could not be loaded.',

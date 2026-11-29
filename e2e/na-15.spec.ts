@@ -296,10 +296,8 @@ test('The home screen fits a phone and a desktop, keeps its place while it loads
   // waits as its own skeleton meanwhile. What is measured against the shell's skeleton is Home with
   // every answer in, or the measure would be of the cards' own skeletons when it came first, and a
   // skeleton short by a line would pass here and fall on a slower or a quicker machine (GitHub's
-  // run on d486ac7). The skeleton stands for Home's empty state (docs/DESIGN.md, section 4), which
-  // is what Beta's coordinator finds on the demo data: told nothing, in a chapter that has finished
-  // nothing. A reset keeps it so, and no spec writes tasks into a demo chapter (docs/TEST_STRATEGY.md,
-  // section 3), so the whole of Home is held, and not only the cards whose height the design fixes.
+  // run on d486ac7). Beta's coordinator has no notifications. The feed has multiple pages, so
+  // compare its width and starting position alongside the full cards and logo above it.
   const anythingBusy = page.locator('[aria-busy="true"]');
 
   for (const { width, height } of windows) {
