@@ -5149,12 +5149,12 @@
       "story": "4.1",
       "title": "See what the chapter got done",
       "parent": "NA-4",
-      "status": "In Progress",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-4-stories.md#story-41-see-what-the-chapter-got-done",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-29T17:12",
-      "updates": 2,
+      "updated": "2026-11-29T18:33",
+      "updates": 4,
       "comments": [
         {
           "at": "2026-11-29T17:12",
@@ -5167,6 +5167,18 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "Started from 447761a."
+        },
+        {
+          "at": "2026-11-29T18:33",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-29T18:33",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 447761a. Implementation b06c757 on story/na-36.\n\nHome shows approvals from the XP ledger, named active chapter members from their join records, and shared sessions and published events from a chapter-local publication table. Each row opens the underlying task, member profile or read-only publication. Times use the reader’s profile zone or the device zone. Own XP and its reasons remain visible. Scrolling or activating Older entries appends the next eight items. An exclusive (timestamp, source-prefixed ID) cursor preserves the order through tied times and new arrivals. Drafts, private sessions and publications from another chapter return no detail by direct address.\n\nDecisions. Per Q8/A4, Alpha and Beta have real read-only demo session/event rows. Their creation flows belong to Epics 7 and 6. An explicitly published timestamp is required for both the list and a detail page. A member appears after choosing a name, while their profile is visible to the chapter. The existing member record supplies their first join date, so a re-invitation does not announce them twice. A page has eight rows. The Older entries control is both the scroll target and a keyboard alternative. A failed page leaves loaded news visible and offers Try again.\n\nFiles. Application changes are in the shared XP/feed schema and exports, the chapter schema, migration 0015, feed and XP queries, chapter store, demo data and routes, the web API, Home feed, publication screen, route tree, navigation, and text. The architecture, design and testing guides describe them. The new e2e/na-36.spec.ts covers all four criteria. Worker tests cover tied cursors, visibility, migration/empty rollback and chapter isolation. NA-32 now checks approval rows specifically, including the absence of an approval on send-back. NA-15 checks the logo and both preceding cards in full, plus the position and width where the growing feed starts. Neither former assertion could continue to describe a mixed, paginated feed as an empty fixed-height list.\n\nTwo isolated harness fixes. Commit 2cdc46c makes FFmpeg’s color range explicit so the four MP4s are truly yuv420p on FFmpeg 7. Commit 47b74f0 recovers only the exact job’s complete root log from GitHub’s archive for the same run attempt when the per-job log host is unreachable. Duplicate names, ambiguous entries and glob patterns are refused. NA-16 AC2 read failed run 62’s real log, and run 70’s job log confirmed that GitHub opened the same artifact’s screenshot and trace. The local proxy still refuses a direct read of that Azure Blob artifact. This follows the criterion’s existing independent-proof path.\n\nVerification history. Four story tests were red before implementation for missing publication rows and pagination.\nR1 typecheck failed on the spec’s DOM typing.\nR2 typecheck passed, lint failed on the added code.\nR3 types and lint passed, 457/459 related checks passed; the migration count and table count needed updating.\nR4 types, lint, related, story and unit checks passed; the full browser run exposed ambiguous More controls and the old whole-feed height assertion.\nR5 types, lint, related, story and units passed; full browser 253/258 (phone encoding, GitHub log transport and three UTC fixture cases). The complete pnpm check passed.\nR6 local types, lint, related, story, units and four affected regressions passed; the film exposed that repeated real approvals pushed a member onto a later page. The spec now scrolls through actual older pages. The fixture browser uses UTC to match CI.\nR7 types, lint, related 524/524, story 4/4, units 1035/1035, isolation 162/162, backlog, migrations and build budgets passed. Shell 164.3 KB of 180 KB. The 258-test browser pass had one localhost socket hang-up on NA-33 AC1's read of task activity, diagnosed from the trace. That case passed its standalone rerun.\nThe clean confirmation at the same revision passed all 258/258 browser tests in 15.9 minutes. No test was skipped or retried by the runner. The GitHub archive proof passed in the complete runs. All local factory checks are green.\n\nVisual inspection covered Home and both kinds of publication at 390 and 1440 pixels. The four evidence recordings passed on the latest spec. Each MP4 is 1280×720, H.264, yuv420p, TV range according to ffprobe. Phone-width frames from all four show the named proof and caption legibly. For acceptance, follow a task, event, session and member off Home, then scroll to an older page. Publishing sessions and creating events are the later epics’ work by decision A4."
         }
       ]
     },
