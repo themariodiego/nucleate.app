@@ -1,5 +1,5 @@
 import { commentDraftSchema, type CommentDraft as Draft } from '@nucleate/shared';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 /**
  * A comment being written, new or an edit of one's own, survives a reload and a visit elsewhere
@@ -17,7 +17,9 @@ export function useKeptDraft(key: string) {
       return undefined;
     }
   });
+  const current = useRef(draft);
   const change = (next: Draft | undefined) => {
+    current.current = next;
     setDraft(next);
     try {
       if (next === undefined || next.text === '') localStorage.removeItem(key);
@@ -26,5 +28,17 @@ export function useKeptDraft(key: string) {
       // Kept until the page is left, and no longer.
     }
   };
-  return [draft, change] as const;
+  // A response may arrive after the writer started another comment, here or in another tab.
+  const clearSubmitted = (id: string) => {
+    if (current.current?.submissionId !== id) return;
+    current.current = undefined;
+    setDraft(undefined);
+    try {
+      const kept = commentDraftSchema.safeParse(JSON.parse(localStorage.getItem(key) ?? 'null'));
+      if (kept.success && kept.data.submissionId === id) localStorage.removeItem(key);
+    } catch {
+      // The in-memory draft was cleared even if the browser cannot read its storage.
+    }
+  };
+  return [draft, change, clearSubmitted] as const;
 }

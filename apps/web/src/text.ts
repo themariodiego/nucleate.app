@@ -476,7 +476,7 @@ export const text = {
   notifications: {
     title: 'Notifications',
     // One line: what will be listed here.
-    none: 'Nothing yet. Tasks given to you are listed here.',
+    none: 'Task updates, cheers and comments on your work will appear here.',
     notLoaded: 'The notifications could not be loaded.',
     // Each sentence has the task's title after it, in quotes, as a link, and `after` ends it: for
     // a task given to somebody else, with their name.
@@ -533,6 +533,7 @@ export const text = {
     comments: (count: number) => `Comments · ${count}`,
     addComment: 'Add a comment',
     post: 'Post comment',
+    postFailed: 'Your comment could not be posted. Try again.',
     noComments: 'No comments yet.',
     commentsFailed: 'The comments could not be loaded.',
     cheerFailed: 'Your cheer could not be updated. Try again.',

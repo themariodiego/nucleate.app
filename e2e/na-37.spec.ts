@@ -89,16 +89,18 @@ test('AC1: cheer once and take it back before the server answers', async ({ page
     await expect(cheer).toHaveAttribute('aria-pressed', String(on));
     await expect(cheer).toContainText(String(count));
   }
-  const saved = page.waitForResponse((r) => r.url().endsWith('/cheer') && r.ok());
-  await cheer.focus();
-  await page.keyboard.down('Enter');
-  await saved;
-  await expect(cheer).toBeEnabled();
-  await page.keyboard.down('Enter');
-  await page.keyboard.up('Enter');
-  await expect(cheer).toHaveAttribute('aria-pressed', 'true');
-  await cheer.dispatchEvent('click', { detail: 2 });
-  await expect(cheer).toHaveAttribute('aria-pressed', 'true');
+  await test.step('One gesture counts once', async () => {
+    const saved = page.waitForResponse((r) => r.url().endsWith('/cheer') && r.ok());
+    await cheer.focus();
+    await page.keyboard.down('Enter');
+    await saved;
+    await expect(cheer).toBeEnabled();
+    await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    await expect(await seen(cheer)).toHaveAttribute('aria-pressed', 'true');
+    await cheer.dispatchEvent('click', { detail: 2 });
+    await expect(cheer).toHaveAttribute('aria-pressed', 'true');
+  });
 });
 
 test('AC2: post a comment that another member can read @phone', async ({ page }) => {
@@ -114,11 +116,12 @@ test('AC2: post a comment that another member can read @phone', async ({ page })
   await page.keyboard.press('Escape');
   await expect(field).toBeHidden();
   await expect(comments).toBeFocused();
-  await page.route('**/feed/*/comments', (route) => route.abort(), { times: 1 });
+  await page.route('**/feed/*/comments', (route) => route.abort());
   await comments.press('Enter');
   await expect(row.getByRole('button', { name: 'Try again' })).toBeVisible();
   await page.keyboard.press('Tab');
   await expect(row.getByRole('button', { name: 'Try again' })).toBeFocused();
+  await page.unroute('**/feed/*/comments');
   await page.keyboard.press('Enter');
   await expect(field).toBeFocused();
   await expect(post).toHaveJSProperty('disabled', true);
@@ -132,7 +135,7 @@ test('AC2: post a comment that another member can read @phone', async ({ page })
   const refuse = await holdComment(page);
   await test.step('The comment appears straight away', async () => {
     await post.press('Enter');
-    await expect(comments).toHaveText('Comments · 1');
+    await expect(closeUp(comments)).toHaveText('Comments · 1');
     await expect(await seen(entry(body))).toBeVisible();
   });
   await test.step('A failed post keeps the draft', async () => {
@@ -143,44 +146,61 @@ test('AC2: post a comment that another member can read @phone', async ({ page })
     await expect(await seen(field)).toHaveValue(body);
   });
   const retry = await holdComment(page);
+  const submitting = page.waitForRequest(
+    (r) => r.method() === 'PUT' && r.url().endsWith('/comments'),
+  );
   await post.press('Enter');
   await field.press('Escape');
   await expect(field).toBeHidden();
+  // Nora posts from another session while Greta's write is still on its way.
+  await gamma.signInAs('nora');
+  await gamma.send('PUT', (await submitting).url(), {
+    id: crypto.randomUUID(),
+    body: 'See you there!',
+  });
+  await gamma.signInAs('greta');
   await retry(true);
   await expect(comments).toBeFocused();
-  await expect(comments).toHaveText('Comments · 1');
+  await expect(comments).toHaveText('Comments · 2');
   await test.step('Reopen the saved discussion', async () => {
     await comments.press('Enter');
+    await expect(post).toHaveJSProperty('disabled', true);
     await expect(field).toBeEmpty();
     await expect(await seen(entry(body))).toBeVisible();
   });
   const next = 'I can bring the name tags.';
   const newer = 'I can also bring pens.';
-  await field.fill(next);
   const save = await holdComment(page);
-  await post.press('Enter');
-  await comments.press('Enter');
-  await expect(field).toBeHidden();
-  await comments.press('Enter');
-  await expect(comments).toHaveText('Comments · 2');
-  await expect(entry(next)).toBeVisible();
-  await field.fill(newer);
-  await save(true);
-  await expect(post).toBeEnabled();
-  await expect(field).toHaveValue(newer);
-  await expect(entry(next)).toHaveCount(1);
-  const fail = await holdComment(page);
-  await post.press('Enter');
-  await expect(comments).toHaveText('Comments · 3');
-  await expect(entry(newer)).toBeVisible();
-  await field.fill('Share the final headcount.');
-  await field.press('Escape');
-  await fail(false);
-  await expect(comments).toHaveText('Comments · 2');
-  await comments.press('Enter');
-  await expect(row.getByRole('alert')).toContainText('Try again');
-  await expect(entry(newer)).toHaveCount(0);
-  await expect(field).toHaveValue('Share the final headcount.');
+  await test.step('Reopen while the post is pending', async () => {
+    await field.fill(next);
+    await post.press('Enter');
+    await comments.press('Enter');
+    await expect(field).toBeHidden();
+    await comments.press('Enter');
+    await expect(comments).toHaveText('Comments · 3');
+    await expect(await seen(entry(next))).toBeVisible();
+  });
+  await test.step('A newer draft survives the save', async () => {
+    await field.fill(newer);
+    await save(true);
+    await expect(post).toBeEnabled();
+    await expect(entry(next)).toHaveCount(1);
+    await expect(await seen(field)).toHaveValue(newer);
+  });
+  await test.step('A newer draft survives a failed post', async () => {
+    const fail = await holdComment(page);
+    await post.press('Enter');
+    await expect(comments).toHaveText('Comments · 4');
+    await expect(entry(newer)).toBeVisible();
+    await field.fill('Share the final headcount.');
+    await field.press('Escape');
+    await fail(false);
+    await expect(comments).toHaveText('Comments · 3');
+    await comments.press('Enter');
+    await expect(row.getByRole('alert')).toContainText('Try again');
+    await expect(entry(newer)).toHaveCount(0);
+    await expect(await seen(field)).toHaveValue('Share the final headcount.');
+  });
   await page.reload();
   await comments.press('Enter');
   await expect(field).toHaveValue('Share the final headcount.');

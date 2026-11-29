@@ -358,7 +358,9 @@ test('The task page hears when somebody else claims the task, and a member who h
   await page.setViewportSize(desktop);
   await page.goto(`/${gamma.slug}/home`);
   await expect(page.getByRole('heading', { level: 2, name: 'Notifications' })).toBeVisible();
-  await expect(page.getByText('Task updates, cheers and comments on your work will appear here.')).toBeVisible();
+  await expect(
+    page.getByText('Task updates, cheers and comments on your work will appear here.'),
+  ).toBeVisible();
   await expectNoAccessibilityViolations(page);
 
   await openTask(page, gamma.slug, id, partners);

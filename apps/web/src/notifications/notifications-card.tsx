@@ -37,7 +37,7 @@ export function ToldRow({
   const at = new Date(told.at);
   return (
     <li className="grid grid-cols-1 gap-4 py-16 first:pt-0 last:pb-0">
-      <p className="leading-reading wrap-anywhere">
+      <p className="justify-self-start leading-reading wrap-anywhere">
         {told.kind === 'feed'
           ? text.feed.activityOn(told.cheers, told.comments)
           : words.told[told.kind](told.by)}{' '}
