@@ -5407,12 +5407,12 @@
       "story": "4.4",
       "title": "Get notifications in the app and by email",
       "parent": "NA-4",
-      "status": "In Progress",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-4-stories.md#story-44-get-notifications-in-the-app-and-by-email",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-29T22:34",
-      "updates": 2,
+      "updated": "2026-11-29T23:51",
+      "updates": 4,
       "comments": [
         {
           "at": "2026-11-29T22:34",
@@ -5425,6 +5425,18 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "Started from df256c7."
+        },
+        {
+          "at": "2026-11-29T23:51",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-29T23:51",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Built on df256c7 in the ordered slices requested in Q1. The bell lists the member’s unread notifications across the chapter, opens the original task and remembers the read. The chapter produces mention and review-result mail from task actions and the Monday digest from its board. Each member can change three independent preferences in Notifications or stop that category signed out from any matching email.\n\nDecisions for the product owner\n• Weekly means Monday at 09:00 in the saved profile zone, falling back to the chapter’s zone. Done lists approvals and their credited members since the preceding local Monday at nine. Open lists tasks available to claim. Due includes overdue work and unfinished tasks due through Sunday. A missed wake catches up with the most recent due week.\n• Existing notifications start unread. The bell counts all unread and shows the newest 100 at a time. Home keeps the prior chronological history.\n• Subscriptions start on and belong to the member in this chapter. Review-result mail includes approvals and requests for changes. The three notification emails have one-click links. Sign-in and invitation messages retain their transactional behavior.\n• Email uses the project’s local outbox and preview demo inbox per A20. This story exercised local demo addresses. A production mail provider remains an Epic 12 dependency. The one-click token is stored as a scoped hash and outlives the inbox’s 15-minute listing.\n• The alarm schedules the earliest digest, nudge or pending send. Delivery rechecks membership. Disabling a category, pausing or removing a member cancels waiting mail. A receipt makes a retry safe even if the original inbox row has expired.\n\nChanged the web shell, notifications screens, API client, text and demo inbox, the Worker’s chapter store, notifications routes, mail queue, digest and unsubscribe link, two chapter migrations and one directory migration, shared mail contracts, isolation and integration tests, the architecture notes and the board. Scope measured against df256c7 excluding generated migrations and board files is 1,332 added and 90 removed lines, including tests and documentation.\n\nVerification included all four acceptance tests and recordings, 390- and 1440-wide screenshots, axe on the mobile unread screen and phone-sized frames from the digest video. The Worker tests exercise spring/fall DST and a quarter-hour zone, idle chapters, duplicate wakes, transport outage, eviction, a lost acknowledgement, expiry, per-kind opt-outs, paused members, demo reset and cross-chapter isolation. The shell measures 166.1 KB against 180 KB. No email was sent outside the demo transport.\n\nThe pre-build spec failed all four criteria after a fixture correction. Round 1 caught the preferences checkbox lag and migration table count. Round 2 had all four browser journeys passing and lint corrections outstanding. Round 3 found the original board socket tests saw a new event and a bell caption overlapped its subject. Round 4 verified the separate bell subscription and recording, then added a regression for resetting a previously delivered demo week. Round 5 found that the Worker normalizes Asia/Kathmandu to Asia/Katmandu and a concurrent browser run timed out during sign-in. The trace showed the successful session and Home requests. The digest test now reads the profile’s saved zone. The earlier nudge unit tests opt their members out of digests to isolate their exact nudge alarm. The migration test counts the three new chapter tables. Round 6 passed 261 of 265 browser regressions. The remaining settings and nudge checks led to a real header landmark outside main and the original direct task href on Home. Round 7 found the Home layout test had used the first child of main as a proxy for the logo. It now directly measures the header and logo as well as the original cards. The layout and all three settings keyboard widths were also checked individually.\nRound 8 on 18883a1 passed typecheck, lint, 504 related tests, four NA-39 browser tests, 1,050 unit and Worker tests, all 265 browser regressions and pnpm check. The final acceptance recordings passed all four criteria."
         }
       ]
     },
