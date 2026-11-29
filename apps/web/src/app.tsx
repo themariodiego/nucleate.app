@@ -6,6 +6,7 @@ import {
   redirect,
   RouterProvider,
   useNavigate,
+  useLocation,
 } from '@tanstack/react-router';
 import { useEffect, type ReactNode } from 'react';
 import { api, useAnswer } from './api';
@@ -109,6 +110,8 @@ function Place(): ReactNode {
 }
 function Task(): ReactNode {
   const { id } = getRouteApi('/$chapter/task/$id').useParams();
+  const notice = useLocation({ select: ({ state }) => state.notification });
+  if (notice) return <OpenNotification key={notice} id={notice} />;
   return <TaskScreen key={id} id={id} />;
 }
 function Publication(): ReactNode {
@@ -245,6 +248,7 @@ declare module '@tanstack/react-router' {
   /** What a step in the history may carry beside its address: that a press on a row led to it (`tasks/board-columns.tsx`). */
   interface HistoryState {
     pressed?: boolean;
+    notification?: string;
   }
 }
 

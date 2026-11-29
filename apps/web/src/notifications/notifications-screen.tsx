@@ -72,7 +72,7 @@ export function NotificationsScreen() {
           (rows.data.length ? (
             <ul aria-label={words.unread} className="divide-y divide-line">
               {rows.data.map((told) => (
-                <Told key={told.id} told={told} zone={timeZoneOrDevice(member.timeZone)} />
+                <Told fromBell key={told.id} told={told} zone={timeZoneOrDevice(member.timeZone)} />
               ))}
             </ul>
           ) : (
