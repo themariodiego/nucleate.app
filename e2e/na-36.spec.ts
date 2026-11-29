@@ -14,6 +14,20 @@ async function see(row: Locator) {
   return closeUp(row);
 }
 
+/** Older demo entries can move beyond page one as other tests finish real tasks. */
+async function findRow(page: Page, row: Locator) {
+  const more = page.getByRole('button', { name: 'Older entries' });
+  await expect(rows(page).first()).toBeAttached();
+  while ((await row.count()) === 0 && (await more.count()) > 0) {
+    const count = await rows(page).count();
+    await more.scrollIntoViewIfNeeded();
+    await expect
+      .poll(async () => (await rows(page).count()) > count || (await more.count()) === 0)
+      .toBe(true);
+  }
+  return see(row.first());
+}
+
 async function home(page: Page, chapter = 'alpha') {
   await page.setViewportSize({ width: 390, height: 750 });
   await page.goto(`/${chapter}/home`);
@@ -58,7 +72,7 @@ test('AC1: Home lists four kinds of chapter news, newest first', async ({ page, 
     ['New member', joined],
   ] as const) {
     await test.step(label, async () => {
-      await expect(await see(rows(page).filter({ hasText: words }).first())).toContainText(words);
+      await expect(await findRow(page, rows(page).filter({ hasText: words }))).toContainText(words);
     });
   }
   const times = await rows(page)
@@ -82,7 +96,7 @@ test('AC2: every entry names who, what and when and opens its subject', async ({
       .filter({ has: page.getByRole('link', { name, exact: true }) })
       .first();
     await test.step(`Who, what and when: ${name}`, async () => {
-      await expect(await see(row)).toContainText(who);
+      await expect(await findRow(page, row)).toContainText(who);
       await expect(row.locator('time')).toHaveText(/\d{2}:\d{2}/);
     });
     await test.step(`Open ${name}`, async () => {
@@ -109,7 +123,7 @@ test('AC3: scrolling loads older entries and keeps the ones already shown', asyn
   const initial = await rows(page).locator('a').allTextContents();
   await test.step('Scroll to the older workshop', async () => {
     await page.getByRole('button', { name: 'Older entries' }).scrollIntoViewIfNeeded();
-    await expect(await see(rows(page).filter({ hasText: older }))).toBeVisible();
+    await expect(await findRow(page, rows(page).filter({ hasText: older }))).toBeVisible();
     expect((await rows(page).locator('a').allTextContents()).slice(0, initial.length)).toEqual(
       initial,
     );
@@ -124,7 +138,7 @@ test('AC4: members see only their own chapter’s activity', async ({ page, as }
     await as(`${chapter}.member1`);
     await home(page, chapter);
     await test.step(`${chapter === 'alpha' ? 'Alpha' : 'Beta'} sees its own published event`, async () => {
-      await expect(await see(rows(page).filter({ hasText: own }))).toBeVisible();
+      await expect(await findRow(page, rows(page).filter({ hasText: own }))).toBeVisible();
       await expect(rows(page).filter({ hasText: other })).toHaveCount(0);
       expect(
         (await page.request.get(`/api/c/${chapter === 'alpha' ? 'beta' : 'alpha'}/feed`)).status(),
