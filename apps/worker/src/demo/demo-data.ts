@@ -42,6 +42,12 @@ function demoChapter(
       teamId: `demo-${slug}-team-1`,
       publishedBy: memberId('lead'),
     },
+    finished: {
+      id: `demo-${slug}-finished`,
+      title: slug === 'alpha' ? 'Finish the welcome guide' : 'Finish the open house guide',
+      publishedBy: memberId('lead'),
+      holderId: memberId('member2'),
+    },
     people: people.map(([key, role, fullName]) => ({
       // The name a demo person is signed in by: `alpha.lead`.
       person: `${slug}.${key}`,
@@ -108,7 +114,7 @@ export function demoPublications(slug: string, now: Date) {
  * Invented people on a reserved test domain. Tests sign in as `alpha.lead`, `beta.member2` and so on.
  * Each chapter has two teams: one coordinated by the chapter's coordinator, one by a member, so that
  * the chapter's role and the team's are seen apart. Nobody is on a team as `member1`, who is the
- * person most specs change. Each chapter has one task of its own on its board, with a team and a
+ * person most specs change. Each chapter has one finished task and one open task with a team and a
  * due date, so that a board shows what a task with both looks like.
  */
 export const demoChapters = [

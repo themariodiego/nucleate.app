@@ -5,6 +5,7 @@ import {
   consentAnswerSchema,
   consentSchema,
   feedSchema,
+  feedPageSchema,
   publicationSchema,
   invitationOpenedSchema,
   inviteRefusedSchema,
@@ -295,11 +296,11 @@ export const api = {
     await ask(`/api/c/${chapter}/tasks/${task}/comments/${comment}`, 'DELETE');
   },
   /** The chapter's finished work, newest first, and the signed-in member's own XP (story 3.5). */
-  feed: async (chapter: string, before?: string) =>
-    feedSchema.parse(
-      await (
-        await ask(`/api/c/${chapter}/feed${before ? '?before=' + encodeURIComponent(before) : ''}`)
-      ).json(),
+  feed: async (chapter: string) =>
+    feedSchema.parse(await (await ask(`/api/c/${chapter}/feed`)).json()),
+  olderFeed: async (chapter: string, before: string) =>
+    feedPageSchema.parse(
+      await (await ask(`/api/c/${chapter}/feed?before=${encodeURIComponent(before)}`)).json(),
     ),
   publication: async (chapter: string, id: string) =>
     publicationSchema.parse(

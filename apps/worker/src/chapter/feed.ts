@@ -1,9 +1,8 @@
-import type { Feed, FeedItem, Publication } from '@nucleate/shared';
+import type { FeedPage, FeedItem, Publication } from '@nucleate/shared';
 import { and, eq, isNotNull, sql } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
 import { shownMember, shownMembers } from './members';
 import { publications } from './schema';
-import { awardsFor } from './xp';
 
 const pageSize = 8;
 
@@ -18,7 +17,7 @@ interface Row {
 }
 
 /** The source tables stay authoritative, including for approvals and joins that predate the feed. */
-export function feedFor(tx: Transaction, actor: string, before?: string): Feed {
+export function feedFor(tx: Transaction, before?: string): FeedPage {
   const [time, key] = before?.split('|') ?? [];
   const boundary = before ? sql`WHERE (at, id) < (${Number(time)}, ${key})` : sql``;
   const rows = tx.all<Row>(sql`
@@ -51,7 +50,6 @@ export function feedFor(tx: Transaction, actor: string, before?: string): Feed {
   });
   const last = visible.at(-1);
   return {
-    ...awardsFor(tx, actor),
     items,
     next: rows.length > pageSize && last ? `${last.at}|${last.id}` : null,
   };

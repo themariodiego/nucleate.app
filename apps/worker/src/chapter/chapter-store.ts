@@ -10,6 +10,7 @@ import {
   type ChapterContents,
   type ChapterSettings,
   type Feed,
+  type FeedPage,
   type Publication,
   type InviteRefused,
   type MemberChange,
@@ -71,6 +72,7 @@ import {
 import { accentOf, changeSettings, nameKept, settingsWithHistory } from './settings';
 import { startingRows } from './starting-content';
 import { deleteTemplate, saveTemplate, type TemplateAnswer } from './templates';
+import { awardsFor } from './xp';
 import { feedFor, publicationFor } from './feed';
 import {
   approveTask,
@@ -83,6 +85,8 @@ import {
   submitTask,
   tasksFor,
   writeDemoTask,
+  writeFinishedDemoTask,
+  type FinishedDemoTask,
   type DemoTask,
   type TaskAnswer,
 } from './tasks';
@@ -317,7 +321,7 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /**
-   * Swaps in a demo chapter in one step: its people, its teams, its one task, and what every
+   * Swaps in a demo chapter in one step: its people, teams, tasks, publications, and what every
    * chapter starts with, under ids that every reset gives again. This is the demo data's alone. Anywhere but in the local
    * app and the preview it refuses. And it swaps only a store that is a demo chapter's by its own
    * mark: one that holds nothing yet, one of these people, or the demo playbook. Whatever a lead
@@ -331,6 +335,7 @@ export class ChapterStore extends DurableObject<Env> {
     demoTeams: DemoTeam[] = [],
     demoTask?: DemoTask,
     news: (typeof publications.$inferInsert)[] = [],
+    finished?: FinishedDemoTask,
   ): Promise<boolean> {
     if (!['local', 'preview'].includes(this.env.ENVIRONMENT ?? '')) {
       throw new Error('Demo data is for the local app and the preview only.');
@@ -348,6 +353,7 @@ export class ChapterStore extends DurableObject<Env> {
       if (people.length > 0) tx.insert(members).values(people).run();
       writeDemoTeams(tx, demoTeams, now);
       if (news.length) tx.insert(publications).values(news).run();
+      if (finished) writeFinishedDemoTask(tx, finished, now);
       if (demoTask) writeDemoTask(tx, demoTask, now);
       return true;
     });
@@ -829,10 +835,12 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /** The chapter's finished work and the member's own XP (`xp.ts`), and nothing for anybody else. */
-  feedFor(userId: string, before?: string): Feed | undefined {
+  feedFor(userId: string, before?: string): Feed | FeedPage | undefined {
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
-      return actor && feedFor(tx, actor.id, before);
+      if (!actor) return undefined;
+      const page = feedFor(tx, before);
+      return before ? page : { ...page, ...awardsFor(tx, actor.id) };
     });
   }
 

@@ -97,6 +97,7 @@ export async function resetDemoData(env: Env, now: Date, forgetConnector = false
       chapter.teams,
       chapter.task,
       demoPublications(chapter.slug, now),
+      chapter.finished,
     );
     if (!loaded) throw new Error('A demo chapter’s store holds what is not demo data.');
   }

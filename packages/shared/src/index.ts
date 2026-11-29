@@ -202,10 +202,12 @@ export {
   publicationSchema,
   type Publication,
   feedSchema,
+  feedPageSchema,
   isFastReview,
   xpKinds,
   type Award,
   type Feed,
+  type FeedPage,
   type FeedItem,
   type XpKind,
 } from './xp';

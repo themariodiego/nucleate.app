@@ -6,7 +6,7 @@ import {
   type Feed,
   type FeedItem,
 } from '@nucleate/shared';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { api, photoAt, useAnswer } from '../api';
 import { useMe } from '../shell/chapter';
@@ -48,6 +48,7 @@ function News({ item }: { item: FeedItem }) {
     <Link
       to={person ? '/$chapter/people/$id' : '/$chapter/publications/$id'}
       params={{ chapter: chapter.slug, id: item.subject.id }}
+      state={{ pressed: true }}
       className={inSentence}
     >
       {item.subject.title}
@@ -125,6 +126,13 @@ function FeedList({ first, zone }: { first: Feed; zone: string }) {
   const [items, setItems] = useState(first.items);
   const [next, setNext] = useState(first.next);
   const [status, setStatus] = useState<'ready' | 'loading' | 'failed'>('ready');
+  const list = useRef<HTMLUListElement>(null);
+  const focusAt = useRef<number | undefined>(undefined);
+  useLayoutEffect(() => {
+    if (focusAt.current === undefined) return;
+    list.current?.children[focusAt.current]?.querySelector('a')?.focus();
+    focusAt.current = undefined;
+  }, [items]);
   const button = useRef<HTMLButtonElement>(null);
   const requested = useRef<string | null>(null);
   const load = useCallback(async () => {
@@ -132,7 +140,11 @@ function FeedList({ first, zone }: { first: Feed; zone: string }) {
     requested.current = next;
     setStatus('loading');
     try {
-      const older = await api.feed(chapter.slug, next);
+      const older = await api.olderFeed(chapter.slug, next);
+      // Check focus when the answer arrives. A reader who moved on during a request keeps their place.
+      if (button.current && document.activeElement === button.current && older.items.length) {
+        focusAt.current = list.current?.childElementCount;
+      }
       setItems((shown) => [...shown, ...older.items]);
       setNext(older.next);
       setStatus('ready');
@@ -156,6 +168,7 @@ function FeedList({ first, zone }: { first: Feed; zone: string }) {
   return (
     <>
       <ul
+        ref={list}
         aria-label={words.title}
         className="grid grid-cols-1 divide-y divide-line border-t border-line pt-16"
       >
@@ -192,7 +205,9 @@ export function FeedCard() {
   if (loaded.state === 'loading') return feedWaiting;
   return (
     <Card className="grid grid-cols-1 gap-16">
-      <h2 className="text-title-sm">{words.title}</h2>
+      <h2 id="feed" tabIndex={-1} className="text-title-sm">
+        {words.title}
+      </h2>
       {loaded.state === 'refused' && <NotLoaded says={words.notLoaded} retry={loaded.retry} />}
       {loaded.state === 'ready' && (
         <>

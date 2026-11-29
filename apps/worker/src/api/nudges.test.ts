@@ -1,4 +1,9 @@
-import { notificationsSchema, tasksSchema, type NewTask } from '@nucleate/shared';
+import {
+  publicationSchema,
+  notificationsSchema,
+  tasksSchema,
+  type NewTask,
+} from '@nucleate/shared';
 import { evictDurableObject, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -411,6 +416,13 @@ it('lets days pass in a chapter for the local app’s tests, as one of its membe
   vi.spyOn(clock, 'now').mockReturnValue(new Date('2026-12-01T09:00:00Z'));
   expect((await alma.claim('demo-alpha-task-1')).status).toBe(200);
   const before = await alma.task('demo-alpha-task-1');
+  const publicationTime = async () =>
+    publicationSchema.parse(
+      await (
+        await ask('/api/c/alpha/feed/publications/alpha-welcome', { headers: alma.headers })
+      ).json(),
+    ).at;
+  const published = Date.parse(await publicationTime());
   // Not without the token, not for a chapter one is not in, and not with words that are no days.
   expect((await alma.daysPass(7, {})).status).toBe(401);
   expect((await birk.daysPass(7, seed, 'alpha')).status).toBe(404);
@@ -419,6 +431,7 @@ it('lets days pass in a chapter for the local app’s tests, as one of its membe
   expect(await alma.told()).toEqual([]);
 
   expect((await alma.daysPass(7)).status).toBe(204);
+  expect(Date.parse(await publicationTime())).toBe(published - 7 * 86_400_000);
   expect(await alma.told()).toEqual(['quiet demo-alpha-task-1']);
   // The due date moved with the rest: three weeks from the reset, less seven days.
   expect((await alma.task('demo-alpha-task-1'))?.due).toBe('2026-12-15');

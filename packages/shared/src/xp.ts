@@ -61,15 +61,15 @@ export const awardSchema = z.object({
 });
 export type Award = z.infer<typeof awardSchema>;
 
-/**
- * What Home shows of the chapter's finished work and the reader's XP: the reader's XP so far, the
- * sum of their ledger; their own awards, newest first, each with what earned it (`mine`); and the
- * chapter’s activity in pages, newest first.
- */
-export const feedSchema = z.object({
-  xp: z.number().int(),
-  mine: z.array(awardSchema),
+/** Each page carries the chapter’s visible activity and its next cursor. */
+export const feedPageSchema = z.object({
   items: z.array(feedItemSchema),
   next: feedCursorSchema.nullable(),
+});
+export type FeedPage = z.infer<typeof feedPageSchema>;
+/** The first page also carries the reader’s XP and the awards that earned it. */
+export const feedSchema = feedPageSchema.extend({
+  xp: z.number().int(),
+  mine: z.array(awardSchema),
 });
 export type Feed = z.infer<typeof feedSchema>;
