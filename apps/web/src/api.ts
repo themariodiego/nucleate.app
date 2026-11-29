@@ -419,13 +419,18 @@ export function useAnswer<T>(
  * an answer that says not (signed out, or no longer a member) ends the socket; no answer at all,
  * as from a network that is down, lets it go on trying.
  */
-export function useLive(chapter: string, handlers: Omit<LiveHandlers, 'stillAllowed'>): void {
+export function useLive(
+  chapter: string,
+  handlers: Omit<LiveHandlers, 'stillAllowed'>,
+  notifications = false,
+): void {
   const latest = useRef(handlers);
   useEffect(() => {
     latest.current = handlers;
   });
   useEffect(() => {
     const at = new URL(`/api/c/${chapter}/live`, location.href);
+    if (notifications) at.searchParams.set('notifications', '1');
     at.protocol = at.protocol === 'https:' ? 'wss:' : 'ws:';
     return keepLive(at.href, {
       onEvent: (event) => {
@@ -440,5 +445,5 @@ export function useLive(chapter: string, handlers: Omit<LiveHandlers, 'stillAllo
           (error: unknown) => refusalOf(error) === 'failed',
         ),
     });
-  }, [chapter]);
+  }, [chapter, notifications]);
 }

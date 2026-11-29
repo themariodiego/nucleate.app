@@ -642,7 +642,8 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   #notifyTabs(id: string) {
-    for (const socket of this.ctx.getWebSockets(id)) socket.send('notifications.changed');
+    for (const socket of this.ctx.getWebSockets('bell:' + id))
+      socket.send(liveEvents.notifications);
   }
 
   #pass(tx: Transaction, now: Date): Nudged {
@@ -1080,7 +1081,10 @@ export class ChapterStore extends DurableObject<Env> {
     const here = member.get();
     if (!here) return new Response(null, { status: 403 });
     const { 0: client, 1: server } = new WebSocketPair();
-    this.ctx.acceptWebSocket(server, [here.id]);
+    const tags = [here.id];
+    if (new URL(request.url).searchParams.get('notifications') === '1')
+      tags.push('bell:' + here.id);
+    this.ctx.acceptWebSocket(server, tags);
     return new Response(null, { status: 101, webSocket: client });
   }
 

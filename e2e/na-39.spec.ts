@@ -2,7 +2,7 @@ import { addDays, dateIn, momentOf } from '@nucleate/shared';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
-import { closeUp, test } from './support/evidence';
+import { caption, closeUp, test } from './support/evidence';
 import { gammaWith, names, ownPage } from './support/gamma';
 
 type Gamma = Awaited<ReturnType<typeof gammaWith>>;
@@ -66,6 +66,7 @@ test('AC1: the bell opens my unread notification and remembers that I read it', 
   await page.goto('/' + gamma.slug + '/board');
   await test.step('One unread notification on the bell', async () => {
     await expect(await seen(bell(page, 1))).toBeVisible();
+    await caption(page, 'One unread notification on the bell', 'bottom');
   });
   await test.step('The bell lists the mention', async () => {
     await bell(page, 1).click();

@@ -369,7 +369,10 @@ export type Tasks = z.infer<typeof tasksSchema>;
  * nothing of the change itself. A tab asks for what it shows anew, through the routes, which tell
  * each member only what they may see.
  */
-export const liveEvents = { tasks: 'tasks.changed' } as const;
+export const liveEvents = {
+  tasks: 'tasks.changed',
+  notifications: 'notifications.changed',
+} as const;
 
 /**
  * What a member narrows the board by (story 3.2): one team or any, one size or any, and whether

@@ -1,4 +1,4 @@
-import { timeZoneOrDevice } from '@nucleate/shared';
+import { liveEvents, timeZoneOrDevice } from '@nucleate/shared';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Bell } from 'lucide-react';
 import { useEffect } from 'react';
@@ -14,12 +14,16 @@ const words = text.notifications;
 const read = 'notification-read';
 export function NotificationBell({ chapter }: { chapter: string }) {
   const count = useAnswer(() => api.unreadCount(chapter));
-  useLive(chapter, {
-    onEvent: (event) => {
-      if (event === 'notifications.changed') count.refresh();
+  useLive(
+    chapter,
+    {
+      onEvent: (event) => {
+        if (event === liveEvents.notifications) count.refresh();
+      },
+      onReopen: count.refresh,
     },
-    onReopen: count.refresh,
-  });
+    true,
+  );
   useEffect(() => {
     window.addEventListener(read, count.refresh);
     return () => {
@@ -44,12 +48,16 @@ export function NotificationBell({ chapter }: { chapter: string }) {
 export function NotificationsScreen() {
   const { chapter, member } = useMe();
   const rows = useAnswer(() => api.notifications(chapter.slug, true));
-  useLive(chapter.slug, {
-    onEvent: (event) => {
-      if (event === 'notifications.changed') rows.refresh();
+  useLive(
+    chapter.slug,
+    {
+      onEvent: (event) => {
+        if (event === liveEvents.notifications) rows.refresh();
+      },
+      onReopen: rows.refresh,
     },
-    onReopen: rows.refresh,
-  });
+    true,
+  );
   const keyboard = useTitleTakesKeyboard();
   return (
     <>

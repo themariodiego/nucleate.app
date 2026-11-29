@@ -48,7 +48,12 @@ export function queueNotice(
   const { kind, memberId, byId, taskId, createdAt, id } = notice;
   if (kind !== 'mentioned' && kind !== 'approved' && kind !== 'sent-back') return;
   const category = kind === 'mentioned' ? 'mention' : 'review';
-  if (!preferences(tx, memberId)[category]) return;
+  const active = tx
+    .select({ id: members.id })
+    .from(members)
+    .where(and(eq(members.id, memberId), eq(members.status, 'active')))
+    .get();
+  if (!active || !preferences(tx, memberId)[category]) return;
   const task = tx.select({ title: tasks.title }).from(tasks).where(eq(tasks.id, taskId)).get();
   const by = tx.select({ name: members.name }).from(members).where(eq(members.id, byId)).get();
   if (!task || !by) return;
@@ -107,14 +112,12 @@ export async function deliver(
     directory
       .insert(mailReceipts)
       .values({ id: job.id, chapterId, userId, kind: job.kind, stopHash: await hashOf(token) }),
-    directory
-      .insert(outbox)
-      .values({
-        id: job.id,
-        to: email,
-        link: '/' + chapter.slug + job.path,
-        message: { ...job.message, stop: '/unsubscribe#' + token },
-        createdAt: now,
-      }),
+    directory.insert(outbox).values({
+      id: job.id,
+      to: email,
+      link: '/' + chapter.slug + job.path,
+      message: { ...job.message, stop: '/unsubscribe#' + token },
+      createdAt: now,
+    }),
   ]);
 }
