@@ -40,8 +40,8 @@ export function approvedXpOf(tx: Transaction, taskId: string): number {
   return award?.amount ?? 0;
 }
 
-/** How many pieces of finished work the feed tells: the newest hundred. */
-const most = 100;
+/** The first feed response includes up to 100 of the reader's own awards. */
+const personalAwardLimit = 100;
 
 /** The newest of a ledger's rows first: by when, then by the order written. */
 const newestFirst = [desc(xpLedger.createdAt), desc(sql`${xpLedger}.rowid`)];
@@ -61,7 +61,7 @@ export function awardsFor(tx: Transaction, memberId: string): Pick<Feed, 'xp' | 
     .innerJoin(tasks, eq(tasks.id, xpLedger.taskId))
     .where(eq(xpLedger.memberId, memberId))
     .orderBy(...newestFirst)
-    .limit(most)
+    .limit(personalAwardLimit)
     .all();
   return {
     xp: xpOf(tx, memberId),

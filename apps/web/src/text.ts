@@ -535,8 +535,8 @@ export const text = {
     shared: (by: string) => `${by} shared a session`,
     published: (by: string) => `${by} published an event`,
     backToFeed: 'Back to feed',
-    publicationMissing: 'This item is unavailable.',
-    publicationFailed: 'This item could not be loaded.',
+    publicationMissing: 'This item is unavailable',
+    publicationFailed: 'This item could not be loaded',
     notLoaded: 'The feed could not be loaded.',
     // Each sentence has the task's title after it, in quotes, as a link, and `after` ends it.
     finished: (by: string) => `${by} finished`,

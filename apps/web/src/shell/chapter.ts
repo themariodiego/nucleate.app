@@ -35,10 +35,11 @@ export const TitleTakesKeyboard = createContext(false);
 
 /**
  * What a screen of a chapter gives its title, so that the title takes the keyboard on arrival from a
- * link that requests it or after the name step.
+ * link that requests it, after the name step, or when the screen explicitly takes it for recovery.
  */
-export function useTitleTakesKeyboard() {
-  const takes = useContext(TitleTakesKeyboard);
+export function useTitleTakesKeyboard(forRecovery = false) {
+  const fromLink = useContext(TitleTakesKeyboard);
+  const takes = fromLink || forRecovery;
   const ref = useCallback(
     (title: HTMLHeadingElement | null) => {
       if (takes) title?.focus();

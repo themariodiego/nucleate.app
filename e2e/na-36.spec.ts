@@ -1,6 +1,9 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import { publicationSchema } from '@nucleate/shared';
 import { expect, type Locator, type Page } from '@playwright/test';
-import { closeUp, test } from './support/evidence';
+import { desktop, phone } from '../scripts/lib/screens.mjs';
+import { expectNoAccessibilityViolations } from './support/accessibility';
+import { caption, closeUp, test } from './support/evidence';
 
 const fixtures = {
   alpha: {
@@ -175,4 +178,96 @@ test('Publication details fit a long byline on a phone', async ({ page, as }) =>
   await page.goto('/alpha/publications/alpha-welcome');
   await expect(page.getByText(longName, { exact: false })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
+
+test('Back to feed takes the keyboard to the news after a delayed response', async ({
+  page,
+  as,
+}) => {
+  // This reader has a personal award with a task link of its own.
+  await as('alpha.member2');
+  let fail = false;
+  await page.route('**/api/c/alpha/feed', async (route) => {
+    await delay(450);
+    if (fail) await route.fulfill({ status: 503 });
+    else await route.continue();
+  });
+  const feed = page.getByRole('heading', { name: 'Feed', exact: true });
+  for (const viewport of [phone.viewport, desktop.viewport]) {
+    await page.setViewportSize(viewport);
+    for (const retry of [false, true]) {
+      fail = retry;
+      await page.goto('/alpha/publications/alpha-private');
+      await expect(
+        page.getByRole('heading', { name: 'This item is unavailable', exact: true, level: 1 }),
+      ).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(page.getByRole('link', { name: 'Back to feed' })).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL('/alpha/home#feed');
+      await expect(feed).toBeFocused();
+      if (retry) {
+        await page.keyboard.press('Tab');
+        await expect(page.getByRole('button', { name: 'Try again' })).toBeFocused();
+        fail = false;
+        await page.keyboard.press('Enter');
+      }
+      await expect(rows(page).first()).toBeVisible();
+      await expect(feed).toBeFocused();
+      await expect(feed).toBeInViewport({ ratio: 1 });
+      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+      await expect(
+        page.getByRole('list', { name: 'Your XP' }).getByRole('link').first(),
+      ).toBeVisible();
+      const step = retry
+        ? 'After retry, Tab reaches the first entry'
+        : 'Tab reaches the first entry';
+      await test.step(step, async () => {
+        await page.keyboard.press('Tab');
+        await expect(closeUp(rows(page).first().getByRole('link'))).toBeFocused();
+        await caption(page, step, 'bottom');
+      });
+    }
+  }
+});
+
+test('A failed publication gives the keyboard to the error, retry and recovered title', async ({
+  page,
+  as,
+}) => {
+  await as('alpha.member1');
+  let fail = true;
+  await page.route('**/feed/publications/alpha-welcome', async (route) => {
+    await delay(450);
+    if (fail) await route.fulfill({ status: 503 });
+    else await route.continue();
+  });
+  for (const viewport of [phone.viewport, desktop.viewport]) {
+    await page.setViewportSize(viewport);
+    fail = true;
+    await page.goto('/alpha/home');
+    await rows(page).getByRole('link', { name: fixtures.alpha.event }).press('Enter');
+    await expect(page).toHaveURL('/alpha/publications/alpha-welcome');
+    const error = page.getByRole('heading', { level: 1, name: 'This item could not be loaded' });
+    await test.step('The error heading receives focus', async () => {
+      await expect(closeUp(error)).toBeFocused();
+      await expect(error).toBeInViewport({ ratio: 1 });
+      await expectNoAccessibilityViolations(page);
+      await caption(page, 'The error heading receives focus', 'bottom');
+    });
+    await test.step('Tab from the error heading to Try again', async () => {
+      await page.keyboard.press('Tab');
+      await expect(closeUp(page.getByRole('button', { name: 'Try again' }))).toBeFocused();
+      await caption(page, 'Tab from the error heading to Try again', 'bottom');
+    });
+    await test.step('Retry opens the publication at its title', async () => {
+      fail = false;
+      await page.keyboard.press('Enter');
+      const title = page.getByRole('heading', { level: 1, name: fixtures.alpha.event });
+      await expect(closeUp(title)).toBeFocused();
+      await expect(title).toBeInViewport({ ratio: 1 });
+      await expectNoAccessibilityViolations(page);
+      await caption(page, 'Retry opens the publication at its title', 'bottom');
+    });
+  }
 });

@@ -1,17 +1,20 @@
 import { dayOf, timeOfDay, timeZoneOrDevice } from '@nucleate/shared';
 import { Link } from '@tanstack/react-router';
+import { useState } from 'react';
 import { api, useAnswer } from '../api';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
+import { Button } from '../ui/button';
 import { Card } from '../ui/card';
-import { NotLoaded } from '../ui/not-loaded';
+import { giveKeyboardTo } from '../ui/keyboard';
 import { waitingLine } from '../ui/skeleton';
 import { titleLink } from '../ui/title-link';
 
 export function PublicationScreen({ id }: { id: string }) {
   const { chapter, member } = useMe();
   const result = useAnswer(() => api.publication(chapter.slug, id));
-  const heading = useTitleTakesKeyboard();
+  const [retried, setRetried] = useState(false);
+  const heading = useTitleTakesKeyboard(retried || result.state === 'refused');
   const words = text.feed;
   if (result.state === 'loading')
     return (
@@ -24,28 +27,37 @@ export function PublicationScreen({ id }: { id: string }) {
         <p className="sr-only">{text.load.waiting}</p>
       </Card>
     );
-  if (result.state === 'refused')
+  if (result.state === 'refused') {
+    const missing = result.refusal === 'not-found';
     return (
-      <Card>
-        {result.refusal === 'not-found' ? (
-          <div className="grid grid-cols-1 gap-16">
-            <h1 {...heading} className="text-title">
-              {words.publicationMissing}
-            </h1>
-            <Link
-              to="/$chapter/$place"
-              params={{ chapter: chapter.slug, place: 'home' }}
-              hash="feed"
-              className={titleLink}
-            >
-              {words.backToFeed}
-            </Link>
-          </div>
+      <Card className="grid grid-cols-1 justify-items-start gap-16">
+        <h1 {...heading} className="text-title sm:text-title-lg">
+          {missing ? words.publicationMissing : words.publicationFailed}
+        </h1>
+        {missing ? (
+          <Link
+            to="/$chapter/$place"
+            params={{ chapter: chapter.slug, place: 'home' }}
+            hash="feed"
+            className={titleLink}
+          >
+            {words.backToFeed}
+          </Link>
         ) : (
-          <NotLoaded says={words.publicationFailed} retry={result.retry} />
+          <Button
+            variant="secondary"
+            onClick={() => {
+              giveKeyboardTo(null);
+              setRetried(true);
+              result.retry();
+            }}
+          >
+            {text.load.retry}
+          </Button>
         )}
       </Card>
     );
+  }
   const { title, body, by, at, kind } = result.data;
   const moment = new Date(at);
   const zone = timeZoneOrDevice(member.timeZone);

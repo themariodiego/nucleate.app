@@ -7,7 +7,7 @@ import {
   type FeedItem,
 } from '@nucleate/shared';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Link } from '@tanstack/react-router';
+import { Link, useLocation } from '@tanstack/react-router';
 import { api, photoAt, useAnswer } from '../api';
 import { useMe } from '../shell/chapter';
 import { text } from '../text';
@@ -106,13 +106,13 @@ function Earned({ award }: { award: Award }) {
  */
 const waitingCard = (busy: boolean) => (
   <Card aria-busy={busy || undefined} className="grid grid-cols-1 gap-16">
+    <p aria-hidden className="border-b border-line pb-16 text-body-sm">
+      <Bar>{words.yourXp(0)}</Bar>
+    </p>
     <p aria-hidden className="text-title-sm">
       <Bar>{words.title}</Bar>
     </p>
     <p aria-hidden className="text-body-sm">
-      <Bar>{words.yourXp(0)}</Bar>
-    </p>
-    <p aria-hidden className="border-t border-line pt-16 text-body-sm">
       <Bar>{words.none}</Bar>
     </p>
     <p className="sr-only">{text.load.waiting}</p>
@@ -163,15 +163,10 @@ function FeedList({ first, zone }: { first: Feed; zone: string }) {
       observer.disconnect();
     };
   }, [load, status, next]);
-  if (!items.length)
-    return <p className="border-t border-line pt-16 text-body-sm text-ink-soft">{words.none}</p>;
+  if (!items.length) return <p className="text-body-sm text-ink-soft">{words.none}</p>;
   return (
     <>
-      <ul
-        ref={list}
-        aria-label={words.title}
-        className="grid grid-cols-1 divide-y divide-line border-t border-line pt-16"
-      >
+      <ul ref={list} aria-label={words.title} className="grid grid-cols-1 divide-y divide-line">
         {items.map((item) => (
           <Finished key={item.id} item={item} zone={zone} />
         ))}
@@ -202,27 +197,37 @@ export function FeedCard() {
   const { chapter, member } = useMe();
   const loaded = useAnswer(() => api.feed(chapter.slug));
   const zone = timeZoneOrDevice(member.timeZone);
+  const returning = useLocation({ select: ({ hash }) => hash === 'feed' });
+  const onHeading = useCallback(
+    (title: HTMLHeadingElement | null) => {
+      if (!returning || !title) return;
+      title.focus({ preventScroll: true });
+      title.scrollIntoView({ block: 'start' });
+    },
+    [returning],
+  );
   if (loaded.state === 'loading') return feedWaiting;
   return (
     <Card className="grid grid-cols-1 gap-16">
-      <h2 id="feed" tabIndex={-1} className="text-title-sm">
+      {loaded.state === 'ready' && (
+        <div className="grid grid-cols-1 gap-8 border-b border-line pb-16">
+          <p className="text-body-sm">{words.yourXp(loaded.data.xp)}</p>
+          {loaded.data.mine.length > 0 && (
+            <ul aria-label={words.yourAwards} className="grid grid-cols-1 gap-4">
+              {loaded.data.mine.map((award) => (
+                <Earned key={award.id} award={award} />
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      <h2 id="feed" ref={onHeading} tabIndex={-1} className="justify-self-start text-title-sm">
         {words.title}
       </h2>
-      {loaded.state === 'refused' && <NotLoaded says={words.notLoaded} retry={loaded.retry} />}
-      {loaded.state === 'ready' && (
-        <>
-          <div className="grid grid-cols-1 gap-8">
-            <p className="text-body-sm">{words.yourXp(loaded.data.xp)}</p>
-            {loaded.data.mine.length > 0 && (
-              <ul aria-label={words.yourAwards} className="grid grid-cols-1 gap-4">
-                {loaded.data.mine.map((award) => (
-                  <Earned key={award.id} award={award} />
-                ))}
-              </ul>
-            )}
-          </div>
-          <FeedList first={loaded.data} zone={zone} />
-        </>
+      {loaded.state === 'refused' ? (
+        <NotLoaded says={words.notLoaded} retry={loaded.retry} />
+      ) : (
+        <FeedList first={loaded.data} zone={zone} />
       )}
     </Card>
   );
