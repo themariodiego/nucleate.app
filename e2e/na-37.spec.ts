@@ -25,6 +25,14 @@ test('AC1: cheer once and take it back before the server answers', async ({ page
   const row = await home(page, gamma.slug, names.nora);
   await expect(row).toBeVisible();
   const cheer = row.getByRole('button', { name: /cheer/i });
+  await test.step('A failed cheer restores the count', async () => {
+    await page.route('**/feed/*/cheer', (route) => route.abort(), { times: 1 });
+    await cheer.press('Enter');
+    await expect(row.getByRole('alert')).toContainText('Try again');
+    await expect(cheer).toHaveAttribute('aria-pressed', 'false');
+    await expect(await seen(cheer)).toContainText('0');
+    await expect(cheer).toBeFocused();
+  });
   for (const [on, count] of [
     [true, 1],
     [false, 0],
@@ -57,12 +65,6 @@ test('AC1: cheer once and take it back before the server answers', async ({ page
     await expect(cheer).toHaveAttribute('aria-pressed', String(on));
     await expect(cheer).toContainText(String(count));
   }
-  await page.route('**/feed/*/cheer', (route) => route.abort(), { times: 1 });
-  await cheer.press('Enter');
-  await expect(row.getByRole('alert')).toContainText('Try again');
-  await expect(cheer).toHaveAttribute('aria-pressed', 'false');
-  await expect(cheer).toContainText('0');
-  await expect(cheer).toBeFocused();
 });
 
 test('AC2: post a comment that another member can read @phone', async ({ page }) => {
@@ -79,10 +81,12 @@ test('AC2: post a comment that another member can read @phone', async ({ page })
   await page.reload();
   await comments.press('Enter');
   await expect(field).toHaveValue(body);
-  await page.route('**/feed/*/comments', (route) => route.abort(), { times: 1 });
-  await row.getByRole('button', { name: 'Post comment' }).press('Enter');
-  await expect(row.getByRole('alert')).toContainText('Try again');
-  await expect(field).toHaveValue(body);
+  await test.step('A failed post keeps the draft', async () => {
+    await page.route('**/feed/*/comments', (route) => route.abort(), { times: 1 });
+    await row.getByRole('button', { name: 'Post comment' }).press('Enter');
+    await expect(row.getByRole('alert')).toContainText('Try again');
+    await expect(await seen(field)).toHaveValue(body);
+  });
   await test.step('Post the comment', async () => {
     await row.getByRole('button', { name: 'Post comment' }).press('Enter');
     await expect(await seen(row.getByText(body, { exact: true }))).toBeVisible();
@@ -90,15 +94,16 @@ test('AC2: post a comment that another member can read @phone', async ({ page })
   });
   await gamma.signInAs('nora');
   await home(page, gamma.slug, names.nora);
+  await comments.press('Enter');
+  await field.press('Escape');
+  await expect(comments).toBeFocused();
+  await expect(field).toBeHidden();
   await test.step('Nora reads Greta’s comment', async () => {
     await comments.press('Enter');
     const entry = row.getByText(body, { exact: true }).locator('..');
     await expect(await seen(entry)).toContainText(names.greta);
   });
   await expectNoAccessibilityViolations(page);
-  await field.press('Escape');
-  await expect(comments).toBeFocused();
-  await expect(field).toBeHidden();
 });
 
 test('AC3: the author gets one notification for each feed item', async ({ page }) => {
