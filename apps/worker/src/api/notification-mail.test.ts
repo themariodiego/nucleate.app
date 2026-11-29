@@ -1,3 +1,5 @@
+import type { MailKind } from '@nucleate/shared';
+import worker from '../index';
 import { evictDurableObject, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -128,4 +130,48 @@ it('a local seed can replay a demo Monday without an old inbox row blocking deli
     .all();
   expect(receipts.results).toHaveLength(1);
   expect(await mail()).toHaveLength(1);
+});
+
+it('each emitted stop link grants only its recipient’s category even after the visible email expires', async () => {
+  await mention();
+  await alpha().claimTask(recipient, task, sunday);
+  await alpha().submitTask(
+    recipient,
+    task,
+    { note: 'The hall is ready.', links: ['https://example.com/receipt'] },
+    sunday,
+  );
+  await alpha().approveTask(lead, task, sunday);
+  vi.mocked(clock.now).mockReturnValue(monday);
+  await runDurableObjectAlarm(alpha());
+  const messages = (await mail()).map(
+    ({ message }) => JSON.parse(message) as { kind: MailKind; stop: string },
+  );
+  expect(messages.map((m) => m.kind).sort()).toEqual(['digest', 'mention', 'review']);
+  await env.DIRECTORY.exec('DELETE FROM outbox');
+  const prefs = { mention: true, review: true, digest: true };
+  for (const { kind, stop } of messages) {
+    const url = new URL(stop, 'https://nucleate.test');
+    const result = await worker.fetch(
+      new Request(url.origin + '/api/unsubscribe', {
+        method: 'POST',
+        headers: { Origin: url.origin, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          token: url.hash.slice(1),
+          kind: 'invented',
+          userId: lead,
+          chapterId: 'demo-beta',
+        }),
+      }),
+      env,
+    );
+    expect(result.status).toBe(204);
+    prefs[kind] = false;
+    expect(await alpha().mailPreferences(recipient)).toEqual(prefs);
+    expect(await alpha().mailPreferences(lead)).toEqual({
+      mention: true,
+      review: true,
+      digest: true,
+    });
+  }
 });
