@@ -5407,13 +5407,26 @@
       "story": "4.4",
       "title": "Get notifications in the app and by email",
       "parent": "NA-4",
-      "status": "New",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-4-stories.md#story-44-get-notifications-in-the-app-and-by-email",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-11-29T22:34",
+      "updates": 2,
+      "comments": [
+        {
+          "at": "2026-11-29T22:34",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-11-29T22:34",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from df256c7."
+        }
+      ]
     },
     {
       "key": "NA-40",
