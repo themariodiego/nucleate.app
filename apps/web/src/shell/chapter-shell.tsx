@@ -97,18 +97,18 @@ export function ChapterShell({ chapter }: { chapter: string }) {
   return (
     <div data-accent={ready?.chapter.accent} className="contents">
       <Rail me={ready} />
-      <main
-        aria-busy={me.state === 'loading' || signedOut || undefined}
-        className="flex min-h-dvh flex-col items-center gap-16 px-16 pb-toast sm:ml-96 sm:pt-32"
-      >
+      <div className="flex min-h-dvh flex-col items-center gap-16 px-16 pb-toast sm:ml-96 sm:pt-32">
         {/* On a phone the logotype heads every screen; on a computer the rail carries the symbol. */}
-        <div className="relative flex w-full max-w-form items-center justify-between sm:justify-end sm:h-control">
+        <header className="relative flex w-full max-w-form items-center justify-between sm:justify-end sm:h-control">
           <div className="sm:hidden">
             <Logo compact />
           </div>
           {ready && <NotificationBell key={chapter} chapter={chapter} />}
-        </div>
-        <div className={`grid w-full ${width} grid-cols-1 gap-16`}>
+        </header>
+        <main
+          aria-busy={me.state === 'loading' || signedOut || undefined}
+          className={`grid w-full ${width} grid-cols-1 gap-16`}
+        >
           {me.state === 'refused' && !signedOut ? (
             <Card>
               <CouldNotLoadNotice retry={me.retry} />
@@ -126,8 +126,8 @@ export function ChapterShell({ chapter }: { chapter: string }) {
           ) : (
             waiting
           )}
-        </div>
-      </main>
+        </main>
+      </div>
       <Bar me={ready} />
       {ready && <MoreSheet me={ready} />}
     </div>
