@@ -81,6 +81,7 @@ const asked = (as: Record<string, string>, method: string, path: string, body: u
  */
 const ofBeta: Record<string, string> = {
   people: 'member-demo-beta.member1',
+  publications: 'beta-welcome',
   members: 'member-demo-beta.member1',
   requests: 'member-demo-beta.member1',
   teams: beta.teams[1]?.id ?? '',
@@ -378,6 +379,8 @@ it('asks the routes of every story so far, and a tool', () => {
       'POST /api/c/:chapter/tasks/:id/assign',
       'POST /api/c/:chapter/tasks/:id/submit',
       'GET /api/c/:chapter/notifications',
+      'GET /api/c/:chapter/feed',
+      'GET /api/c/:chapter/feed/publications/:id',
       'POST /api/c/:chapter/tasks/:id/still-on-it',
       'POST /api/c/:chapter/tasks/:id/snooze',
       'POST /api/c/:chapter/templates',

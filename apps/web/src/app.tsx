@@ -13,6 +13,7 @@ import { ConsentScreen } from './connector/consent-screen';
 import { requestKept } from './connector/pending';
 import { CouldNotLoad, HomeScreen, Notice, SignOut } from './home-screen';
 import { InvitationScreen, invitedTo } from './invitation-screen';
+import { PublicationScreen } from './feed/publication-screen';
 import { InvitationsScreen } from './invitations/invitations-screen';
 import { PersonScreen, ProfileScreen } from './profile/profile-screens';
 import { SettingsScreen } from './settings/settings-screen';
@@ -108,6 +109,10 @@ function Task(): ReactNode {
   const { id } = getRouteApi('/$chapter/task/$id').useParams();
   return <TaskScreen key={id} id={id} />;
 }
+function Publication(): ReactNode {
+  const { id } = getRouteApi('/$chapter/publications/$id').useParams();
+  return <PublicationScreen key={id} id={id} />;
+}
 function Team(): ReactNode {
   const { team: id } = getRouteApi('/$chapter/teams/$team').useParams();
   return <TeamScreen key={id} id={id} />;
@@ -176,6 +181,11 @@ const newTask = createRoute({
   component: () => <TaskScreen />,
 });
 const task = createRoute({ getParentRoute: () => chapter, path: 'task/$id', component: Task });
+const publication = createRoute({
+  getParentRoute: () => chapter,
+  path: 'publications/$id',
+  component: Publication,
+});
 const peopleOfChapter = createRoute({
   getParentRoute: () => chapter,
   path: 'people',
@@ -196,6 +206,7 @@ const routes = root.addChildren([
     team,
     newTask,
     task,
+    publication,
     peopleOfChapter,
     person,
   ]),

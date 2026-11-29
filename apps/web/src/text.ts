@@ -516,8 +516,7 @@ export const text = {
     // holder's hands. It stays listed, and still leads to the task.
     over: 'No longer asked',
   },
-  // The chapter's finished work and the member's XP, on Home (story 3.5, answer A4): the small
-  // real feed that stands in for Epic 4's.
+  // Chapter news and the reader's own awards on Home.
   feed: {
     title: 'Feed',
     yourXp: (xp: number) => `You have ${xp} XP.`,
@@ -529,7 +528,15 @@ export const text = {
       'fast-review': (xp: number) => `${xp} XP for a fast review of`,
     } satisfies Record<XpKind, (xp: number) => string>,
     // One line: what will be listed here.
-    none: 'Nothing yet. Approved work is listed here.',
+    none: 'Your chapter’s finished work and news will appear here.',
+    more: 'Older entries',
+    olderFailed: 'Older entries could not be loaded.',
+    joined: ' joined the chapter.',
+    shared: (by: string) => `${by} shared a session`,
+    published: (by: string) => `${by} published an event`,
+    backToFeed: 'Back to feed',
+    publicationMissing: 'This item is unavailable',
+    publicationFailed: 'This item could not be loaded',
     notLoaded: 'The feed could not be loaded.',
     // Each sentence has the task's title after it, in quotes, as a link, and `after` ends it.
     finished: (by: string) => `${by} finished`,

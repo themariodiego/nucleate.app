@@ -5149,13 +5149,162 @@
       "story": "4.1",
       "title": "See what the chapter got done",
       "parent": "NA-4",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-4-stories.md#story-41-see-what-the-chapter-got-done",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-11-29T20:39",
+      "updates": 18,
+      "comments": [
+        {
+          "at": "2026-11-29T17:12",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-11-29T17:12",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 447761a."
+        },
+        {
+          "at": "2026-11-29T18:33",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-29T18:33",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 447761a. Implementation b06c757 on story/na-36.\n\nHome shows approvals from the XP ledger, named active chapter members from their join records, and shared sessions and published events from a chapter-local publication table. Each row opens the underlying task, member profile or read-only publication. Times use the reader’s profile zone or the device zone. Own XP and its reasons remain visible. Scrolling or activating Older entries appends the next eight items. An exclusive (timestamp, source-prefixed ID) cursor preserves the order through tied times and new arrivals. Drafts, private sessions and publications from another chapter return no detail by direct address.\n\nDecisions. Per Q8/A4, Alpha and Beta have real read-only demo session/event rows. Their creation flows belong to Epics 7 and 6. An explicitly published timestamp is required for both the list and a detail page. A member appears after choosing a name, while their profile is visible to the chapter. The existing member record supplies their first join date, so a re-invitation does not announce them twice. A page has eight rows. The Older entries control is both the scroll target and a keyboard alternative. A failed page leaves loaded news visible and offers Try again.\n\nFiles. Application changes are in the shared XP/feed schema and exports, the chapter schema, migration 0015, feed and XP queries, chapter store, demo data and routes, the web API, Home feed, publication screen, route tree, navigation, and text. The architecture, design and testing guides describe them. The new e2e/na-36.spec.ts covers all four criteria. Worker tests cover tied cursors, visibility, migration/empty rollback and chapter isolation. NA-32 now checks approval rows specifically, including the absence of an approval on send-back. NA-15 checks the logo and both preceding cards in full, plus the position and width where the growing feed starts. Neither former assertion could continue to describe a mixed, paginated feed as an empty fixed-height list.\n\nTwo isolated harness fixes. Commit 2cdc46c makes FFmpeg’s color range explicit so the four MP4s are truly yuv420p on FFmpeg 7. Commit 47b74f0 recovers only the exact job’s complete root log from GitHub’s archive for the same run attempt when the per-job log host is unreachable. Duplicate names, ambiguous entries and glob patterns are refused. NA-16 AC2 read failed run 62’s real log, and run 70’s job log confirmed that GitHub opened the same artifact’s screenshot and trace. The local proxy still refuses a direct read of that Azure Blob artifact. This follows the criterion’s existing independent-proof path.\n\nVerification history. Four story tests were red before implementation for missing publication rows and pagination.\nR1 typecheck failed on the spec’s DOM typing.\nR2 typecheck passed, lint failed on the added code.\nR3 types and lint passed, 457/459 related checks passed; the migration count and table count needed updating.\nR4 types, lint, related, story and unit checks passed; the full browser run exposed ambiguous More controls and the old whole-feed height assertion.\nR5 types, lint, related, story and units passed; full browser 253/258 (phone encoding, GitHub log transport and three UTC fixture cases). The complete pnpm check passed.\nR6 local types, lint, related, story, units and four affected regressions passed; the film exposed that repeated real approvals pushed a member onto a later page. The spec now scrolls through actual older pages. The fixture browser uses UTC to match CI.\nR7 types, lint, related 524/524, story 4/4, units 1035/1035, isolation 162/162, backlog, migrations and build budgets passed. Shell 164.3 KB of 180 KB. The 258-test browser pass had one localhost socket hang-up on NA-33 AC1's read of task activity, diagnosed from the trace. That case passed its standalone rerun.\nThe clean confirmation at the same revision passed all 258/258 browser tests in 15.9 minutes. No test was skipped or retried by the runner. The GitHub archive proof passed in the complete runs. All local factory checks are green.\n\nVisual inspection covered Home and both kinds of publication at 390 and 1440 pixels. The four evidence recordings passed on the latest spec. Each MP4 is 1280×720, H.264, yuv420p, TV range according to ffprobe. Phone-width frames from all four show the named proof and caption legibly. For acceptance, follow a task, event, session and member off Home, then scroll to an older page. Publishing sessions and creating events are the later epics’ work by decision A4."
+        },
+        {
+          "at": "2026-11-29T18:38",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Independent review, return 1. Seed deterministic approvals or isolate test mutations. For AC1 and AC4 traverse all pages and prove draft/private exclusions and chapter-specific fixtures for all four kinds in both chapters. Preserve keyboard focus at the first appended link after manual paging/retry; focus headings when opening sessions, events and members. Wrap long publication author names on phones. See docs/reviews/na-36-review.md for screenshots and should-fix items."
+        },
+        {
+          "at": "2026-11-29T19:12",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-29T19:12",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "First review return, implemented at b0d2538. The review base remains 447761a.\n\nAlpha and Beta now each have one stable, chapter-specific completed task, including its holder, submission, approval and XP award. The story tests read both chapters without writing to either. AC1 walks the entire feed and checks both hidden fixture titles and the full newest-first order. AC4 walks both chapters, checks all four kinds, compares the complete set of destination IDs, and verifies the cross-chapter request is refused. The worker test checks that the private session and draft event actually exist.\n\nWith the paging or retry control focused, loading older entries moves focus to the first appended link. Scrolling with a different item focused keeps the reader’s place. All four links now put focus on the destination heading. Publication bylines wrap on phones, and the loading card reserves room for the title, byline and body. An unavailable item has a Back to feed link that returns to Home at the feed heading. The first feed response supplies XP and awards. Continuations read and send just news and its cursor. The demo clock ages publication dates with the other chapter records.\n\nDecisions and files. Used real seeded records with stable IDs for both chapters. Previous task, contents and demo-reset tests now expect the additional historical record and still assert exact membership, publication order, ledger totals and per-person awards. A 60-letter author layout regression uses a modified byline on a real publication response so the shared author stays untouched. Changed shared feed schemas and exports, the worker feed/store/demo/nudges and their tests, the web API, feed and publication screens, shell and task focus, and the text catalogue. Updated the architecture, design and testing guides and corrected the NA-15 layout comment.\n\nTest-first reproduction. All five browser cases failed on the previous behavior or absent stable fixture. Enter lost focus on three headings, manual paging and retry lost focus, and the publication exceeded the phone width. Worker tests first failed on the unchanged publication date and the extra XP and awards in a continuation.\nR1 typecheck passed. Lint found a fixture type declaration.\nR2 typecheck and lint passed. Of the 459 related tests, 458 passed. The contents test still expected four tasks in the demo chapter. Its exact count now includes the historical approval.\nR3 typecheck and lint passed, 459/459 related, 5/5 story and layout, 1,035/1,035 unit and worker, 259/259 whole browser suite in 16.2 minutes, and pnpm check passed. Isolation 162/162, backlog and migrations passed. Shell 164.6 KB of 180 KB. No browser retry or skip.\n\nInspected Home, the four record destinations and the unavailable page at 390 and 1440 pixels. Also inspected keyboard arrivals, the first appended link, a 60-letter byline and the skeleton at both widths. On the phone the skeleton and the sample event both measure 185 pixels tall. Back to feed reaches /alpha/home#feed.\nAll five recordings passed. The four acceptance videos show the proving rows or destination headings with their captions. Inspected phone-width frames from every criterion, including the focus ring after retry. The layout regression records the whole phone. All five MP4s are 1280 × 720 H.264, yuv420p, TV range.\n\nFor acceptance, open any of the four kinds with Enter and continue through older entries with the keyboard. Session and event creation remain scheduled for their own epics under decision A4."
+        },
+        {
+          "at": "2026-11-29T19:16",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Independent review, return 2. With delayed feed loading, Back to feed must focus/scroll to the feed and next Tab must reach its first entry. On failed detail navigation, focus an error heading; next Tab must reach Try again. Add regression tests for keyboard response timing and check accessibility in loaded/error states. All original fixes and four criteria passed inspection. See the second review in docs/reviews/na-36-review.md."
+        },
+        {
+          "at": "2026-11-29T20:12",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-29T20:13",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Second review return, implemented at 444bd0b. The original review base is 447761a.\n\nBack to feed now waits for the Feed heading to mount, focuses it and scrolls it into view. The next Tab reaches the first news item. Personal XP and its task links sit immediately above the Feed heading so they stay reachable in document order. If the feed request fails, the heading leads to Try again. A successful retry restores the same heading and first entry.\n\nA failed publication request now puts focus on the level-one heading “This item could not be loaded”. Tab reaches Try again. The retry hands focus to main while it waits, then to the publication title. An unavailable item likewise has a focused heading and Back to feed next. Both headings use sentence case without a full stop. The worker comment and constant clarify that the first response includes up to 100 personal awards.\n\nChanged apps/web/src/feed/feed-card.tsx, feed/publication-screen.tsx, shell/chapter.ts and text.ts, apps/worker/src/chapter/xp.ts, docs/DESIGN.md and e2e/na-36.spec.ts. Home focuses its news heading when the address includes #feed. The two new regressions use a 450 ms response delay and both review widths. One signs in as a reader with a real personal award. The error and recovered publication passed the WCAG 2.2 A/AA axe checks at both widths, with zero violations and zero incomplete results.\n\nAt 145c94f the five existing tests passed. The two added regressions failed on an unfocused feed heading and an absent error heading.\nRound 1 passed type checking and lint. All 442 related tests, 7/7 story tests, 1,035/1,035 unit and worker tests, and 261/261 whole-suite browser tests passed. The whole browser run took 15.7 minutes with zero retries or skips. The repository checks covered 30/30 must-have requirements. Migrations from empty matched the schema. All 162 isolation checks passed. The shell measured 164.7 KB against its 180 KB budget.\n\nInspection of the first recording found a stale Try again caption over the recovered title. The final spec gives the error heading, retry button and recovered title their own camera positions and captions. Round 2 passed type checking, lint, 442 related tests, all 7 story tests, 1,035 unit and worker tests, all 261 browser tests in 17.1 minutes with zero retries or skips, and the repository checks.\n\nAt 390 × 844 and 1440 × 900, inspected Home, the unavailable item, the failed request and its recovery. The returned news heading sits 32 pixels from the top at both widths. The visible focus ring moves from it to the first news link. Also inspected the publication error heading, its next button and the recovered title. Local screenshots are in look/na-36-return2/.\n\nAll seven recordings passed. The four criteria, phone layout and two keyboard recovery tests are recorded in 1280 × 720 H.264 with yuv420p and TV range. Inspected phone-width frames from each recording, including the visible retry and the full recovered title under its own caption.\n\nFor acceptance, return from an unavailable item, Tab to the first news item, then use Enter to open it. The regression recordings also show the retry paths at both screen sizes."
+        },
+        {
+          "at": "2026-11-29T20:33",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In QA."
+        },
+        {
+          "at": "2026-11-29T20:33",
+          "author": "Codex",
+          "role": "AI Review",
+          "body": "Approved after two returns. All four criteria mapped to passing tests; fresh code and design sign-off, types, lint, 1035 unit/worker tests, 261 browsers, 162 isolation checks, migrations and budgets passed. Carry: restore older pages/focus on browser Back, preserve focus when a final page vanishes, and strengthen clock formatting assertions. See docs/reviews/na-36-review.md."
+        },
+        {
+          "at": "2026-11-29T20:39",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC1 — Four kinds of news appear newest first: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Four kinds of news appear newest first",
+              "path": "evidence/NA-36/ac1.webm",
+              "bytes": 1671198
+            }
+          ]
+        },
+        {
+          "at": "2026-11-29T20:39",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC2 — Who, what and when lead to the right record: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Who, what and when lead to the right record",
+              "path": "evidence/NA-36/ac2.webm",
+              "bytes": 2895338
+            }
+          ]
+        },
+        {
+          "at": "2026-11-29T20:39",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC3 — Scrolling reveals older entries: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Scrolling reveals older entries",
+              "path": "evidence/NA-36/ac3.webm",
+              "bytes": 1753265
+            }
+          ]
+        },
+        {
+          "at": "2026-11-29T20:39",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC4 — Each chapter sees its own news: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "Each chapter sees its own news",
+              "path": "evidence/NA-36/ac4.webm",
+              "bytes": 4166447
+            }
+          ]
+        },
+        {
+          "at": "2026-11-29T20:39",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "Independent QA on 54b8b28. All four story criteria passed on freshly seeded Alpha and Beta data.\n\nAC1 passed. On Home, the published event on 28 November, shared session on 27 November, approved task on 26 November and member who joined on 22 November appear newest first. Video at evidence/NA-36/ac1.mp4.\nAC2 passed. Each of the four rows shows a person, action and timestamp, and opening it puts keyboard focus on the corresponding event, session, member or task title. Video at evidence/NA-36/ac2.mp4.\nAC3 passed. Scrolling from Winter welcome evening reveals Plan the autumn workshop, and keyboard paging and retry put focus on the first added entry, Team coffee morning. Video at evidence/NA-36/ac3.mp4.\nAC4 passed. Alpha and Beta each show their own task, event, session and joining member through the oldest page. The test checked every destination in both feeds and received HTTP 404 for both requests to the other chapter. Video at evidence/NA-36/ac4.mp4.\n\nI inspected the videos at 1280 × 720 and 390 pixels wide. The 26 labeled close-ups hold their subjects for at least two seconds. All seven tests passed on the one recording run, including three additional layout and keyboard regressions.\n\nThe gallery upload stopped before a story URL was issued. Cloudflare reported “Asking for the gallery’s bucket failed with status 400: Authentication failed (status: 400) (9106).” The MP4s above are the original recordings. Frame samples are in evidence/NA-36/frames/.\n\nTo record again, run pnpm seed && pnpm e2e:evidence e2e/na-36.spec.ts."
+        },
+        {
+          "at": "2026-11-29T20:39",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
+        }
+      ]
     },
     {
       "key": "NA-37",

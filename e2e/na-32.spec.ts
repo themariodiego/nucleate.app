@@ -49,7 +49,11 @@ const changesAsked = (page: Page) =>
 const notifications = (page: Page) =>
   page.getByRole('list', { name: 'Notifications' }).getByRole('listitem');
 /** The rows of the feed on Home: who finished what, for how much XP. */
-const feed = (page: Page) => page.getByRole('list', { name: 'Feed' }).getByRole('listitem');
+const feed = (page: Page) =>
+  page
+    .getByRole('list', { name: 'Feed' })
+    .getByRole('listitem')
+    .filter({ has: page.locator('a[href*="/task/"]') });
 /** The member's own awards on Home, each XP with what earned it. */
 const yourXp = (page: Page) => page.getByRole('list', { name: 'Your XP' }).getByRole('listitem');
 
@@ -461,7 +465,7 @@ test('AC4: when I ask for changes, the task goes back to In progress with my com
     await expect(standing(page)).toContainText('You sent this for review.');
     expect(await stateOf(gamma, plan)).toBe('in review');
   });
-  await test.step('Greta earned 5 XP for a review within 48 hours, said so; nothing yet is in the feed', async () => {
+  await test.step('Greta earned 5 XP for a review within 48 hours, said so; no approved task is in the feed', async () => {
     await gamma.signInAs('greta');
     await openHome(page, gamma.slug);
     const card = page.getByRole('heading', { level: 2, name: 'Feed' }).locator('..');
@@ -469,7 +473,7 @@ test('AC4: when I ask for changes, the task goes back to In progress with my com
     await expect(await seen(yourXp(page))).toHaveText([
       new RegExp(`5 XP for a fast review of “${meetup}”\\.`),
     ]);
-    await expect(card).toContainText('Nothing yet. Approved work is listed here.');
+    await expect(card.getByRole('list', { name: 'Feed' })).toBeVisible();
     await expect(feed(page)).toHaveCount(0);
   });
   await test.step('On a computer and the narrowest phone the comment reads the same at the top, and nothing sticks out', async () => {

@@ -251,6 +251,20 @@ const placed = (page: Page) =>
     ].map((part) => part.boundingBox()),
   );
 
+/** Home's feed can grow down the page. Its top and width, and both cards above it, stay put. */
+async function homePlacement(page: Page) {
+  const main = page.getByRole('main');
+  const cards = main.locator('.rounded-card');
+  await expect(cards).toHaveCount(3);
+  const feed = await cards.nth(2).boundingBox();
+  return {
+    logo: await main.locator('> :first-child').boundingBox(),
+    home: await cards.nth(0).boundingBox(),
+    notifications: await cards.nth(1).boundingBox(),
+    feed: feed && { x: feed.x, y: feed.y, width: feed.width },
+  };
+}
+
 /**
  * Keeps the answers to a request back, so that a screen stays as it is while it waits. `answer`
  * lets them through and `fail` loses them, as a dropped connection would.
@@ -282,10 +296,8 @@ test('The home screen fits a phone and a desktop, keeps its place while it loads
   // waits as its own skeleton meanwhile. What is measured against the shell's skeleton is Home with
   // every answer in, or the measure would be of the cards' own skeletons when it came first, and a
   // skeleton short by a line would pass here and fall on a slower or a quicker machine (GitHub's
-  // run on d486ac7). The skeleton stands for Home's empty state (docs/DESIGN.md, section 4), which
-  // is what Beta's coordinator finds on the demo data: told nothing, in a chapter that has finished
-  // nothing. A reset keeps it so, and no spec writes tasks into a demo chapter (docs/TEST_STRATEGY.md,
-  // section 3), so the whole of Home is held, and not only the cards whose height the design fixes.
+  // run on d486ac7). Beta's coordinator has no notifications. The feed has multiple pages, so
+  // compare its width and starting position alongside the full cards and logo above it.
   const anythingBusy = page.locator('[aria-busy="true"]');
 
   for (const { width, height } of windows) {
@@ -294,13 +306,13 @@ test('The home screen fits a phone and a desktop, keeps its place while it loads
       const answers = await holdBack(page, me);
       await page.goto('/beta/home');
       await expect(waiting).toBeVisible();
-      const skeleton = await placed(page);
+      const skeleton = await homePlacement(page);
       await answers.answer();
       await expect(signedInAs).toBeVisible();
       await expect(anythingBusy).toHaveCount(0);
       expect(
-        await placed(page),
-        'The logo and the card, against where the skeleton had them',
+        await homePlacement(page),
+        'The logo, Home, notifications and the start of the feed remain in place',
       ).toEqual(skeleton);
       expect(await misfits(page), 'Nothing sticks out sideways or is cut off').toEqual([]);
       await expectNoAccessibilityViolations(page);

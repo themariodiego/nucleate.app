@@ -42,9 +42,11 @@ What waits for you is the line in bold under its epic. Change the board with `no
 
 ## Epic 4: Home, feed and notifications (0/5 done)
 
+**Waiting for you: NA-36.** Merge this epic’s pull request to accept it, or comment `send back NA-36: your reason` on it to return it.
+
 | Key | Story | Status | Evidence |
 | --- | --- | --- | --- |
-| NA-36 | 4.1 See what the chapter got done | New |  |
+| NA-36 | 4.1 See what the chapter got done | In Acceptance | 4/4 pass |
 | NA-37 | 4.2 Cheer and comment | New |  |
 | NA-38 | 4.3 See my Home at a glance | New |  |
 | NA-39 | 4.4 Get notifications in the app and by email | New |  |

@@ -5,6 +5,8 @@ import {
   consentAnswerSchema,
   consentSchema,
   feedSchema,
+  feedPageSchema,
+  publicationSchema,
   invitationOpenedSchema,
   inviteRefusedSchema,
   meSchema,
@@ -296,6 +298,14 @@ export const api = {
   /** The chapter's finished work, newest first, and the signed-in member's own XP (story 3.5). */
   feed: async (chapter: string) =>
     feedSchema.parse(await (await ask(`/api/c/${chapter}/feed`)).json()),
+  olderFeed: async (chapter: string, before: string) =>
+    feedPageSchema.parse(
+      await (await ask(`/api/c/${chapter}/feed?before=${encodeURIComponent(before)}`)).json(),
+    ),
+  publication: async (chapter: string, id: string) =>
+    publicationSchema.parse(
+      await (await ask(`/api/c/${chapter}/feed/publications/${encodeURIComponent(id)}`)).json(),
+    ),
   /** What the signed-in member has been told in a chapter, newest first. */
   notifications: async (chapter: string) =>
     notificationsSchema.parse(await (await ask(`/api/c/${chapter}/notifications`)).json())

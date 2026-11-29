@@ -1,9 +1,18 @@
-import { dayOf, timeOfDay, timeZoneOrDevice, type Award, type FeedItem } from '@nucleate/shared';
-import { Link } from '@tanstack/react-router';
+import {
+  dayOf,
+  timeOfDay,
+  timeZoneOrDevice,
+  type Award,
+  type Feed,
+  type FeedItem,
+} from '@nucleate/shared';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Link, useLocation } from '@tanstack/react-router';
 import { api, photoAt, useAnswer } from '../api';
 import { useMe } from '../shell/chapter';
 import { text } from '../text';
 import { Avatar } from '../ui/avatar';
+import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { NotLoaded } from '../ui/not-loaded';
 import { Bar } from '../ui/skeleton';
@@ -26,11 +35,39 @@ function TaskLink({ task }: { task: { id: string; title: string } }) {
   );
 }
 
-/**
- * One piece of finished work, as a row of the feed: the avatar of whoever did it, 32 pixels, and
- * beside it a sentence with the task's title in it as a link and what it earned, and under the
- * sentence when it was approved, on the reader's own clock.
- */
+function News({ item }: { item: FeedItem }) {
+  const { chapter } = useMe();
+  if (item.kind === 'task')
+    return (
+      <>
+        {words.finished(item.by.name)} “<TaskLink task={item.task} />”{words.after(item.xp)}
+      </>
+    );
+  const person = item.kind === 'member';
+  const link = (
+    <Link
+      to={person ? '/$chapter/people/$id' : '/$chapter/publications/$id'}
+      params={{ chapter: chapter.slug, id: item.subject.id }}
+      state={{ pressed: true }}
+      className={inSentence}
+    >
+      {item.subject.title}
+    </Link>
+  );
+  if (person)
+    return (
+      <>
+        {link}
+        {words.joined}
+      </>
+    );
+  return (
+    <>
+      {(item.kind === 'event' ? words.published : words.shared)(item.by.name)} “{link}”.
+    </>
+  );
+}
+
 function Finished({ item, zone }: { item: FeedItem; zone: string }) {
   const { chapter } = useMe();
   const at = new Date(item.at);
@@ -39,7 +76,7 @@ function Finished({ item, zone }: { item: FeedItem; zone: string }) {
       <Avatar size="small" name={item.by.name} src={photoAt(chapter.slug, item.by.photo)} alt="" />
       <div className="grid min-w-0 grid-cols-1 gap-4 self-center">
         <p className="leading-reading wrap-anywhere">
-          {words.finished(item.by.name)} “<TaskLink task={item.task} />”{words.after(item.xp)}
+          <News item={item} />
         </p>
         <p className="text-body-sm text-ink-soft">
           <time dateTime={item.at}>{text.when(dayOf(at, zone), timeOfDay(at, zone))}</time>
@@ -69,13 +106,13 @@ function Earned({ award }: { award: Award }) {
  */
 const waitingCard = (busy: boolean) => (
   <Card aria-busy={busy || undefined} className="grid grid-cols-1 gap-16">
+    <p aria-hidden className="border-b border-line pb-16 text-body-sm">
+      <Bar>{words.yourXp(0)}</Bar>
+    </p>
     <p aria-hidden className="text-title-sm">
       <Bar>{words.title}</Bar>
     </p>
     <p aria-hidden className="text-body-sm">
-      <Bar>{words.yourXp(0)}</Bar>
-    </p>
-    <p aria-hidden className="border-t border-line pt-16 text-body-sm">
       <Bar>{words.none}</Bar>
     </p>
     <p className="sr-only">{text.load.waiting}</p>
@@ -84,47 +121,113 @@ const waitingCard = (busy: boolean) => (
 export const feedWaiting = waitingCard(true);
 export const feedWaitingShape = waitingCard(false);
 
-/**
- * The chapter's finished work, on Home (story 3.5, answer A4): the member's own XP so far, which is
- * the sum of their ledger, with each of their awards under it and what earned it, so that no XP
- * of theirs is shown without its reason; and under a line who finished what, for how much XP,
- * newest first, each leading to the task. The small real feed that stands in for Epic 4's, which
- * adds its other kinds.
- */
+function FeedList({ first, zone }: { first: Feed; zone: string }) {
+  const { chapter } = useMe();
+  const [items, setItems] = useState(first.items);
+  const [next, setNext] = useState(first.next);
+  const [status, setStatus] = useState<'ready' | 'loading' | 'failed'>('ready');
+  const list = useRef<HTMLUListElement>(null);
+  const focusAt = useRef<number | undefined>(undefined);
+  useLayoutEffect(() => {
+    if (focusAt.current === undefined) return;
+    list.current?.children[focusAt.current]?.querySelector('a')?.focus();
+    focusAt.current = undefined;
+  }, [items]);
+  const button = useRef<HTMLButtonElement>(null);
+  const requested = useRef<string | null>(null);
+  const load = useCallback(async () => {
+    if (!next || requested.current === next) return;
+    requested.current = next;
+    setStatus('loading');
+    try {
+      const older = await api.olderFeed(chapter.slug, next);
+      // Check focus when the answer arrives. A reader who moved on during a request keeps their place.
+      if (button.current && document.activeElement === button.current && older.items.length) {
+        focusAt.current = list.current?.childElementCount;
+      }
+      setItems((shown) => [...shown, ...older.items]);
+      setNext(older.next);
+      setStatus('ready');
+    } catch {
+      requested.current = null;
+      setStatus('failed');
+    }
+  }, [next, chapter.slug]);
+  useEffect(() => {
+    if (!button.current || status !== 'ready' || !next) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry?.isIntersecting) void load();
+    });
+    observer.observe(button.current);
+    return () => {
+      observer.disconnect();
+    };
+  }, [load, status, next]);
+  if (!items.length) return <p className="text-body-sm text-ink-soft">{words.none}</p>;
+  return (
+    <>
+      <ul ref={list} aria-label={words.title} className="grid grid-cols-1 divide-y divide-line">
+        {items.map((item) => (
+          <Finished key={item.id} item={item} zone={zone} />
+        ))}
+      </ul>
+      {next && (
+        <div className="grid justify-items-start gap-8">
+          {status === 'failed' && (
+            <p role="status" className="text-body-sm text-ink-soft">
+              {words.olderFailed}
+            </p>
+          )}
+          <Button
+            variant="quiet"
+            dense
+            ref={button}
+            loading={status === 'loading'}
+            onClick={() => void load()}
+          >
+            {status === 'failed' ? text.load.retry : words.more}
+          </Button>
+        </div>
+      )}
+    </>
+  );
+}
+
 export function FeedCard() {
   const { chapter, member } = useMe();
   const loaded = useAnswer(() => api.feed(chapter.slug));
   const zone = timeZoneOrDevice(member.timeZone);
+  const returning = useLocation({ select: ({ hash }) => hash === 'feed' });
+  const onHeading = useCallback(
+    (title: HTMLHeadingElement | null) => {
+      if (!returning || !title) return;
+      title.focus({ preventScroll: true });
+      title.scrollIntoView({ block: 'start' });
+    },
+    [returning],
+  );
   if (loaded.state === 'loading') return feedWaiting;
   return (
     <Card className="grid grid-cols-1 gap-16">
-      <h2 className="text-title-sm">{words.title}</h2>
-      {loaded.state === 'refused' && <NotLoaded says={words.notLoaded} retry={loaded.retry} />}
       {loaded.state === 'ready' && (
-        <>
-          <div className="grid grid-cols-1 gap-8">
-            <p className="text-body-sm">{words.yourXp(loaded.data.xp)}</p>
-            {loaded.data.mine.length > 0 && (
-              <ul aria-label={words.yourAwards} className="grid grid-cols-1 gap-4">
-                {loaded.data.mine.map((award) => (
-                  <Earned key={award.id} award={award} />
-                ))}
-              </ul>
-            )}
-          </div>
-          {loaded.data.items.length === 0 ? (
-            <p className="border-t border-line pt-16 text-body-sm text-ink-soft">{words.none}</p>
-          ) : (
-            <ul
-              aria-label={words.title}
-              className="grid grid-cols-1 divide-y divide-line border-t border-line pt-16"
-            >
-              {loaded.data.items.map((item) => (
-                <Finished key={item.id} item={item} zone={zone} />
+        <div className="grid grid-cols-1 gap-8 border-b border-line pb-16">
+          <p className="text-body-sm">{words.yourXp(loaded.data.xp)}</p>
+          {loaded.data.mine.length > 0 && (
+            <ul aria-label={words.yourAwards} className="grid grid-cols-1 gap-4">
+              {loaded.data.mine.map((award) => (
+                <Earned key={award.id} award={award} />
               ))}
             </ul>
           )}
-        </>
+        </div>
+      )}
+      <h2 id="feed" ref={onHeading} tabIndex={-1} className="justify-self-start text-title-sm">
+        {words.title}
+      </h2>
+      {loaded.state === 'refused' ? (
+        <NotLoaded says={words.notLoaded} retry={loaded.retry} />
+      ) : (
+        <FeedList first={loaded.data} zone={zone} />
       )}
     </Card>
   );

@@ -85,8 +85,8 @@ it('shows a member what their own chapter holds, and of another chapter nothing'
 
   const own = await ask('/api/c/alpha/contents', { headers });
   const { playbooks, onboardingSteps, tasks } = chapterContentsSchema.parse(await own.json());
-  // The three tasks every chapter starts with, and the demo data's own (story 3.1).
-  expect([playbooks.length, onboardingSteps.length, tasks.length]).toEqual([1, 5, 4]);
+  // Three starter tasks, the chapter's open task, and its historical approval.
+  expect([playbooks.length, onboardingSteps.length, tasks.length]).toEqual([1, 5, 5]);
   const [beta, nowhere] = [
     await ask('/api/c/beta/contents', { headers }),
     await ask('/api/c/gamma/contents', { headers }),
