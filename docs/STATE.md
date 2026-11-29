@@ -2,10 +2,10 @@
 
 The orchestrator keeps this page true. It is the first thing a new session reads, so keep the top short.
 
-**Updated:** 2026-11-29 by the orchestrator
+**Updated:** 2026-11-30 by the orchestrator
 **Phase:** 3. Epics 1–3 are accepted. The eight Task board stories reached Done on main in [#8](https://github.com/themariodiego/nucleate.app/pull/8).
 **Current epic:** 4, Home, feed and notifications. The epic branch starts at `03d0980`. [Draft PR #9](https://github.com/themariodiego/nucleate.app/pull/9)
-**Current stories:** NA-36 (chapter feed) is In Acceptance and merged into the epic. NA-37 is In Progress on its story branch after two review returns. NA-39 is proceeding from the accepted feed and the existing chapter notification service. Under decision S3, NA-38 (Home summary) follows Epic 8 and NA-40 (search) follows Epic 6.
+**Current stories:** NA-36 (chapter feed) is In Acceptance and is the feature merged into the epic branch. NA-37 (cheers and comments) and NA-39 (notifications and email) are In Progress on their respective story branches. The workflow paused after keyboard focus fell to the document during asynchronous updates in all three stories. See Q78 and Q79. Decision S3 holds NA-38 (Home summary) until after Epic 8 and NA-40 (search) until after Epic 6.
 **Waiting for acceptance:** None.
 **Models:** the builder, the code reviewer, the design reviewer and the security reviewer run on Fable again, as `.claude/agents/` pins them: the product owner said on 23 November 2026 that the account's limit, reached on 22 November, is reset, so no override is needed. **QA runs on Opus at high effort, by the product owner's instruction of 22 November 2026**, in place of the Sonnet its file names: start it with the model `opus` and the effort `high`.
 
@@ -13,6 +13,7 @@ The orchestrator keeps this page true. It is the first thing a new session reads
 
 Things only a person can do. Newest first. Remove a line when it is done.
 
+- [ ] Epic 4 paused under the three-story repeat rule. Confirm the shared keyboard regression check and NA-39 corrections before resuming. The outstanding product risk is an existing chapter’s nudge alarm hiding an earlier Monday digest. [Review](reviews/na-39-review.md)
 - [ ] NA-37 needs a decision on one extra return. When a failed comment has been edited, the member must be able to discard the outstanding text and post the correction. See Q78 in `docs/handoff/questions.md` and [the review](reviews/na-37-review.md).
 - [ ] Restore the Cloudflare token in GitHub’s `preview` environment. Actions is running again, but the Epic 4 preview deployment received a 401 from Cloudflare. The setup is in `docs/PREVIEW.md`. [Failed preview run](https://github.com/themariodiego/nucleate.app/actions/runs/46288154428)
 - [ ] From the gate's design pass: every Alpha person is "… Example", so every avatar reads "AE". Say whether the ten demo people get distinct names (new films for the stories whose films show them).
@@ -55,6 +56,7 @@ One line per story or event, newest first: date, key, what happened, rounds, sen
 
 | Date | Key | What happened | Rounds | Send-backs |
 | --- | --- | --- | --- | --- |
+| 2026-11-30 | NA-39 | Bell, immediate demo emails, digest and email preferences built on `story/na-39`. Builder passed 265 browser tests and all four recordings. The first independent review returned the story for upgrade scheduling, delivery and isolation tests, and keyboard and phone layout fixes. The repeated keyboard issue pauses the epic. QA has not started. [Review](reviews/na-39-review.md) | 8 | 1 return requested |
 | 2026-11-29 | NA-37 | Three criteria verified by builder and code review. The feature is on `story/na-37`. Design approved after two returns. Code review identified one remaining recovery issue. The ticket stays In Progress pending Q78. QA has not started. | 3 + 3 + 3 | 2 |
 | 2026-11-29 | NA-36 | Chapter feed merged after code and design review and independent QA. Four criteria passed, including all four destinations, scroll pagination and chapter isolation. Types, lint, 1,035 units, 261 browser tests and 162 isolation checks passed. Shell 164.7 KB. QA verified the original MP4s in `evidence/NA-36/`; Cloudflare refused gallery publication (9106). [Review](reviews/na-36-review.md) | 7 + 3 + 2 | 2 |
 | 2026-11-28 | Epic 3 | The gate. From a clean install on `d87bcb9`: typecheck, lint, 1031 tests, 252 of 254 browser tests (the two are story 1.4's reads of GitHub, stopped by the account's billing), `pnpm check` (isolation 160 of 160, both builds, shell 163.1 KB). Security review: no high, no medium, three low (`docs/reviews/epic-3-security-review.md`). Design pass: approved as one product, one thing the owner will notice in the demo data (every Alpha avatar reads "AE"), should-fix carried (`docs/reviews/epic-3-design-review.md`). Gallery: eight pages, 29 films, served. Preview and GitHub: red for the account's billing, not the code; the preview answers at story 3.6's deploy. Report `docs/gates/epic-3.md`; pull request #7 readied | | |
