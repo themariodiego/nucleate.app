@@ -24,7 +24,7 @@ async function setup(page: Page) {
   const me = (await (await gamma.send('GET', gamma.at + '/me')).json()) as {
     member: { id: string; email: string };
   };
-  await gamma.send('PUT', gamma.at + '/me', {
+  const saved = await gamma.send('PUT', gamma.at + '/me', {
     name: names.nora,
     line: '',
     work: '',
@@ -33,6 +33,7 @@ async function setup(page: Page) {
     timeZone: zone,
     showEmail: false,
   });
+  const { timeZone: savedZone } = (await saved.json()) as { timeZone: string };
   const base = gamma.at + '/tasks/' + task.id;
   const mention = async () => {
     await gamma.signInAs('greta');
@@ -48,7 +49,7 @@ async function setup(page: Page) {
       .getByRole('listitem')
       .filter({ has: page.getByText(me.member.email, { exact: true }) })
       .filter({ has: page.getByText(kind, { exact: true }) });
-  return { gamma, base, mention, submit, message, task };
+  return { gamma, base, mention, submit, message, task, savedZone };
 }
 async function seen(locator: Locator) {
   await locator.scrollIntoViewIfNeeded();
@@ -124,7 +125,7 @@ async function wake(page: Page, gamma: Gamma, at: Date) {
 test('AC3: my Monday morning digest reports finished work, people, open and due tasks', async ({
   page,
 }) => {
-  const { gamma, base, submit, message } = await setup(page);
+  const { gamma, base, submit, message, savedZone } = await setup(page);
   await gamma.send('POST', base + '/claim');
   await submit();
   await gamma.send('POST', base + '/approve');
@@ -152,7 +153,7 @@ test('AC3: my Monday morning digest reports finished work, people, open and due 
   await test.step('Monday at nine in Kathmandu: one digest', async () => {
     await expect(current).toHaveCount(1);
     await expect(
-      await seen(current.getByText(`Week of ${day} · 09:00 ${zone}`, { exact: true })),
+      await seen(current.getByText(`Week of ${day} · 09:00 ${savedZone}`, { exact: true })),
     ).toBeVisible();
     await expect(current.getByRole('link', { name: 'Stop these emails' })).toBeVisible();
     await expect(current).not.toContainText('Private draft');
