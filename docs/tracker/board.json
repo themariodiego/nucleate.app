@@ -5149,12 +5149,12 @@
       "story": "4.1",
       "title": "See what the chapter got done",
       "parent": "NA-4",
-      "status": "In Progress",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-4-stories.md#story-41-see-what-the-chapter-got-done",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-29T18:38",
-      "updates": 5,
+      "updated": "2026-11-29T19:12",
+      "updates": 7,
       "comments": [
         {
           "at": "2026-11-29T17:12",
@@ -5185,6 +5185,18 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In Progress. Independent review, return 1. Seed deterministic approvals or isolate test mutations. For AC1 and AC4 traverse all pages and prove draft/private exclusions and chapter-specific fixtures for all four kinds in both chapters. Preserve keyboard focus at the first appended link after manual paging/retry; focus headings when opening sessions, events and members. Wrap long publication author names on phones. See docs/reviews/na-36-review.md for screenshots and should-fix items."
+        },
+        {
+          "at": "2026-11-29T19:12",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-29T19:12",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "First review return, implemented at b0d2538. The review base remains 447761a.\n\nAlpha and Beta now each have one stable, chapter-specific completed task, including its holder, submission, approval and XP award. The story tests read both chapters without writing to either. AC1 walks the entire feed and checks both hidden fixture titles and the full newest-first order. AC4 walks both chapters, checks all four kinds, compares the complete set of destination IDs, and verifies the cross-chapter request is refused. The worker test checks that the private session and draft event actually exist.\n\nWith the paging or retry control focused, loading older entries moves focus to the first appended link. Scrolling with a different item focused keeps the reader’s place. All four links now put focus on the destination heading. Publication bylines wrap on phones, and the loading card reserves room for the title, byline and body. An unavailable item has a Back to feed link that returns to Home at the feed heading. The first feed response supplies XP and awards. Continuations read and send just news and its cursor. The demo clock ages publication dates with the other chapter records.\n\nDecisions and files. Used real seeded records with stable IDs for both chapters. Previous task, contents and demo-reset tests now expect the additional historical record and still assert exact membership, publication order, ledger totals and per-person awards. A 60-letter author layout regression uses a modified byline on a real publication response so the shared author stays untouched. Changed shared feed schemas and exports, the worker feed/store/demo/nudges and their tests, the web API, feed and publication screens, shell and task focus, and the text catalogue. Updated the architecture, design and testing guides and corrected the NA-15 layout comment.\n\nTest-first reproduction. All five browser cases failed on the previous behavior or absent stable fixture. Enter lost focus on three headings, manual paging and retry lost focus, and the publication exceeded the phone width. Worker tests first failed on the unchanged publication date and the extra XP and awards in a continuation.\nR1 typecheck passed. Lint found a fixture type declaration.\nR2 typecheck and lint passed. Of the 459 related tests, 458 passed. The contents test still expected four tasks in the demo chapter. Its exact count now includes the historical approval.\nR3 typecheck and lint passed, 459/459 related, 5/5 story and layout, 1,035/1,035 unit and worker, 259/259 whole browser suite in 16.2 minutes, and pnpm check passed. Isolation 162/162, backlog and migrations passed. Shell 164.6 KB of 180 KB. No browser retry or skip.\n\nInspected Home, the four record destinations and the unavailable page at 390 and 1440 pixels. Also inspected keyboard arrivals, the first appended link, a 60-letter byline and the skeleton at both widths. On the phone the skeleton and the sample event both measure 185 pixels tall. Back to feed reaches /alpha/home#feed.\nAll five recordings passed. The four acceptance videos show the proving rows or destination headings with their captions. Inspected phone-width frames from every criterion, including the focus ring after retry. The layout regression records the whole phone. All five MP4s are 1280 × 720 H.264, yuv420p, TV range.\n\nFor acceptance, open any of the four kinds with Enter and continue through older entries with the keyboard. Session and event creation remain scheduled for their own epics under decision A4."
         }
       ]
     },
