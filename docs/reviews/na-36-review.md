@@ -1,5 +1,25 @@
 # NA-36 · See what the chapter got done
 
+**Verdict — send back, second review.** At `2da2ac1`, fresh code review approved all four criteria. Fresh design review confirmed the original keyboard and overflow fixes. It found two reproducible keyboard failures on the recovery paths.
+
+| Criterion | Second review |
+| --- | --- |
+| AC1 | All four kinds, chronology and draft/private exclusions across pages are covered. |
+| AC2 | All four destinations show the expected actor, subject, time and focused heading on success. |
+| AC3 | Automatic paging, preserved entries, retry and keyboard paging pass. |
+| AC4 | The tests walk both chapters’ feeds and verify the other chapter’s route returns 404. |
+
+## Second return
+
+- `apps/web/src/feed/publication-screen.tsx:38` links to a heading that mounts after an asynchronous response. With a 450 ms response, Back to feed leaves the reader at the top of Home and the next Tab goes to Fill in your profile. Focus and scroll to the feed when the target becomes available. Verify the next Tab reaches the first entry. Screenshot in `test-results/design/na-36/review2/back-to-feed-tab.phone.png`.
+- `apps/web/src/feed/publication-screen.tsx:45` leaves focus on the document when the detail request fails. Give the error a focusable heading that announces the failure, with Try again next in the tab order. Verify keyboard entry and retry with a failed response. Screenshot in `test-results/design/na-36/review2/publication-failed.desktop.png`.
+
+Both failures reproduce at 390 × 844 and 1440 × 900. Check accessibility in the ready and error states. Remove the full stop from the unavailable heading and clarify the personal-awards limit in `apps/worker/src/chapter/xp.ts:43`. The log/archive and video tooling fixes have separate commits.
+
+At the independent review head, types, lint and all 1,035 unit and worker tests passed. The builder’s run passed all 259 browser tests and the repository checks. The second return precedes the full approval run.
+
+## First review
+
 **Verdict — send back.** Fresh code and design reviewers assessed `447761a..64a4dbb`. Publication details overflow on a phone, keyboard users lose their place, and the browser tests leave gaps in the visibility and chapter-isolation criteria.
 
 | Criterion | Browser proof | Review |
