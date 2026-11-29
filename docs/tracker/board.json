@@ -5312,12 +5312,12 @@
       "story": "4.2",
       "title": "Cheer and comment",
       "parent": "NA-4",
-      "status": "In Review",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-4-stories.md#story-42-cheer-and-comment",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-29T22:28",
-      "updates": 10,
+      "updated": "2026-11-29T22:33",
+      "updates": 11,
       "comments": [
         {
           "at": "2026-11-29T20:41",
@@ -5378,6 +5378,12 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "NA-37 review return 2. Original base c65b2f5. The two focused regression tests are in f7074d8. The implementation and completed interaction checks are in d34dad6.\n\nFeed comments keep the submitted text and its original UUID before dispatching the PUT. The independent composer keeps a newer draft across a failed request, closing the discussion or reloading. An unconfirmed submission shows its own text and Try again when the composer has changed. The composer remains editable. Its Post comment waits for the earlier submission to resolve. This keeps one unresolved submission per member and feed item. Repeated submissions reuse the same body and ID. A successful PUT or a fresh discussion containing that member and ID retires the recovery copy and clears only a matching composer. Earlier saved drafts use their existing browser key. The worker’s existing idempotent write required no change.\n\nThe notification sentence and time now form one native anchor covering the whole notification row, with the subject underlined. The entire visible text is the accessible name. The test now checks that exact name, including the count, exact title and displayed time, as well as the same exact subject href. Both sizes check the real anchor bounds, hits at four corners of a 44-pixel square, and activation near the upper and lower edges. The phone uses a touch event and the desktop a mouse click. Tab and Enter reach the two separate subjects.\n\nChanged apps/web/src/feed/feed-actions.tsx, apps/web/src/notifications/notifications-card.tsx, apps/web/src/text.ts, e2e/na-37.spec.ts and docs/DESIGN.md.\n\nRed checks on the returned head: AC2 failed with no retry after reload. AC3 measured a 19-pixel-high subject link.\nRound 1: types, lint and 449 related tests passed. Three of five story browser cases passed. Axe caught a full-row link whose shortened label omitted visible text.\nRound 2: types, lint and 449 related tests passed. Three of five story browser cases passed. Axe could not determine text contrast under the stretched overlay. A focused browser check confirmed that moving the overlay behind the text was still ambiguous. The final native anchor has no overlay or label override.\nRound 3: types and lint passed, all 449 related tests passed, all five story cases passed, and all 1,042 unit and worker tests passed. All 266 browser regression cases passed in 16.5 minutes. The backlog, empty-database migrations, all 168 isolation tests, preview and production build checks, and the 166.7 KB shell under the 180 KB budget passed.\n\nThe tests exercise a refused request, a PUT that the worker committed before the browser lost the response, editing during the idempotent retry, and reloading during the very first request. They compare actual request bodies and IDs. Another chapter member sees each saved entry exactly once and cannot see the unposted draft.\n\nAll three early and all three final evidence recordings passed. Every named step received its close-up. The 390-pixel frames show the original unsent words and Try again, the single posted entry with the next draft still in the composer, and each grouped notice’s exact count and title. The final MP4 and WebM recordings are under /tmp/na37-r2-final-recording. Signed-in Home screenshots and focused recovery/notification screenshots at 390 and 1440 pixels are under look/. The one-notice link measured 318 × 47.5 CSS pixels on the phone and 376 × 47.5 on desktop. The local demo is running for independent review."
+        },
+        {
+          "at": "2026-11-29T22:33",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Needs a person. Two review returns used. Design approves and all three ACs have passing tests. The failed-comment recovery forces retry of the original text before the user can post a correction. Authorize one extra cycle to support discarding an unconfirmed submission and posting its edited draft, with a test proving only the correction is published after a failed write. See Q78 and docs/reviews/na-37-review.md."
         }
       ]
     },

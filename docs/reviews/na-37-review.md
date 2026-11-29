@@ -1,5 +1,17 @@
 # NA-37 · Cheer and comment
 
+**Verdict — needs a person after two returns.** At `928bb21`, both fresh reviewers found the three acceptance tests sufficient, and design approved. One code finding blocks QA.
+
+## Remaining finding
+
+At `apps/web/src/feed/feed-actions.tsx:172`, after a post fails, editing the restored text disables Post comment. The member can retry the original text but cannot discard it and send the correction. Provide a deliberate way to discard the unconfirmed submission and post the edited draft. Verify that a write known to have failed publishes only the correction, and distinguish it from a lost acknowledgement of a write the server already accepted.
+
+Design verified the full-row notification link, saved drafts, grouped notices, loading, failure, retry and keyboard states at 390 × 844 and 1440 × 900. The notification link occupies the 47.5-pixel row. Two nonblocking notes remain. The closed discussion’s error could say “Open Comments to try again”. Separating the longer recovery scenarios from AC2 would make future failures easier to locate.
+
+All 1,042 unit and worker tests, lint, types, full repository checks and the 166.7 KB budget passed independently. The builder passed 266/266 browser tests and recorded all three criteria. QA has not started. [Story branch](https://github.com/themariodiego/nucleate.app/tree/story/na-37)
+
+## Second review
+
 **Verdict — send back, second review.** At `a76feae`, independent code and design reviewers verified all three criteria and the earlier focus fixes. Two issues still need correction.
 
 - `apps/web/src/feed/feed-actions.tsx:86` loses the submitted comment when a member types a second draft before the first request fails. The newer text survives, but Try again would send the newer text. Preserve the failed comment under its submission ID and keep the new draft editable. Verify that after reload the member can retry the failed comment once and keep typing the new one.
