@@ -1635,3 +1635,48 @@ it('pages chapter news through tied join times and never returns an unpublished 
     expect(all.map((item) => item.id)).not.toContain('publication-' + id);
   }
 });
+
+it('keeps cheers unique and comments on visible feed items, and groups only other members’ feedback for each author', async () => {
+  const reader = await signedIn('alpha.coordinator');
+  const byId = crypto.randomUUID();
+  for (const [id, owner] of [
+    [seededEntry.id, 'alpha.member2'],
+    ['publication-alpha-outline', 'alpha.member1'],
+    ['publication-alpha-welcome', 'alpha.lead'],
+    ['member-' + alpha.member3, 'alpha.member3'],
+  ] as const) {
+    const at = '/api/c/alpha/feed/' + id;
+    const author = await signedIn(owner);
+    const submit = (headers: typeof reader.headers, suffix: string, body: unknown) =>
+      ask(at + suffix, { method: 'PUT', headers, body: JSON.stringify(body) });
+    for (const who of [author, reader, reader]) {
+      expect((await submit(who.headers, '/cheer', { on: true })).status).toBe(200);
+    }
+    const comment = { id: byId, body: 'Good work.' };
+    for (const write of [comment, comment]) {
+      expect((await submit(reader.headers, '/comments', write)).status).toBe(200);
+    }
+    expect((await (await ask(at + '/comments', { headers: author.headers })).json())).toMatchObject([
+      { body: comment.body, by: 'Arne Example' },
+    ]);
+    const notes = (await author.told()).filter((n) => n.kind === 'feed');
+    expect(notes).toMatchObject([{ id: 'feed:' + id, cheers: 1, comments: 1 }]);
+    for (const on of [false, false]) {
+      expect((await submit(reader.headers, '/cheer', { on })).status).toBe(200);
+    }
+    expect((await author.told()).filter((n) => n.kind === 'feed')).toMatchObject([
+      { id: 'feed:' + id, cheers: 0, comments: 1 },
+    ]);
+    expect(await reader.told()).toEqual([]);
+  }
+  for (const id of ['publication-alpha-private', 'publication-alpha-draft', 'publication-beta-welcome', 'task-demo-task-1']) {
+    const at = '/api/c/alpha/feed/' + id;
+    for (const [path, method, body] of [
+      ['/comments', 'GET', undefined],
+      ['/comments', 'PUT', JSON.stringify({ id: byId, body: 'Private.' })],
+      ['/cheer', 'PUT', JSON.stringify({ on: true })],
+    ] as const) {
+      expect((await ask(at + path, { headers: reader.headers, method, ...(body && { body }) })).status).toBe(404);
+    }
+  }
+});
