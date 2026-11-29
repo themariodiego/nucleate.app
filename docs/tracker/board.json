@@ -5149,12 +5149,12 @@
       "story": "4.1",
       "title": "See what the chapter got done",
       "parent": "NA-4",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-4-stories.md#story-41-see-what-the-chapter-got-done",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-29T20:33",
-      "updates": 12,
+      "updated": "2026-11-29T20:39",
+      "updates": 18,
       "comments": [
         {
           "at": "2026-11-29T17:12",
@@ -5227,6 +5227,82 @@
           "author": "Codex",
           "role": "AI Review",
           "body": "Approved after two returns. All four criteria mapped to passing tests; fresh code and design sign-off, types, lint, 1035 unit/worker tests, 261 browsers, 162 isolation checks, migrations and budgets passed. Carry: restore older pages/focus on browser Back, preserve focus when a final page vanishes, and strengthen clock formatting assertions. See docs/reviews/na-36-review.md."
+        },
+        {
+          "at": "2026-11-29T20:39",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC1 — Four kinds of news appear newest first: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Four kinds of news appear newest first",
+              "path": "evidence/NA-36/ac1.webm",
+              "bytes": 1671198
+            }
+          ]
+        },
+        {
+          "at": "2026-11-29T20:39",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC2 — Who, what and when lead to the right record: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Who, what and when lead to the right record",
+              "path": "evidence/NA-36/ac2.webm",
+              "bytes": 2895338
+            }
+          ]
+        },
+        {
+          "at": "2026-11-29T20:39",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC3 — Scrolling reveals older entries: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Scrolling reveals older entries",
+              "path": "evidence/NA-36/ac3.webm",
+              "bytes": 1753265
+            }
+          ]
+        },
+        {
+          "at": "2026-11-29T20:39",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC4 — Each chapter sees its own news: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "Each chapter sees its own news",
+              "path": "evidence/NA-36/ac4.webm",
+              "bytes": 4166447
+            }
+          ]
+        },
+        {
+          "at": "2026-11-29T20:39",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "Independent QA on 54b8b28. All four story criteria passed on freshly seeded Alpha and Beta data.\n\nAC1 passed. On Home, the published event on 28 November, shared session on 27 November, approved task on 26 November and member who joined on 22 November appear newest first. Video at evidence/NA-36/ac1.mp4.\nAC2 passed. Each of the four rows shows a person, action and timestamp, and opening it puts keyboard focus on the corresponding event, session, member or task title. Video at evidence/NA-36/ac2.mp4.\nAC3 passed. Scrolling from Winter welcome evening reveals Plan the autumn workshop, and keyboard paging and retry put focus on the first added entry, Team coffee morning. Video at evidence/NA-36/ac3.mp4.\nAC4 passed. Alpha and Beta each show their own task, event, session and joining member through the oldest page. The test checked every destination in both feeds and received HTTP 404 for both requests to the other chapter. Video at evidence/NA-36/ac4.mp4.\n\nI inspected the videos at 1280 × 720 and 390 pixels wide. The 26 labeled close-ups hold their subjects for at least two seconds. All seven tests passed on the one recording run, including three additional layout and keyboard regressions.\n\nThe gallery upload stopped before a story URL was issued. Cloudflare reported “Asking for the gallery’s bucket failed with status 400: Authentication failed (status: 400) (9106).” The MP4s above are the original recordings. Frame samples are in evidence/NA-36/frames/.\n\nTo record again, run pnpm seed && pnpm e2e:evidence e2e/na-36.spec.ts."
+        },
+        {
+          "at": "2026-11-29T20:39",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
         }
       ]
     },
