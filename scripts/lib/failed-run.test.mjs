@@ -6,6 +6,7 @@ import {
   traceAndScreenshot,
   verdictOn,
 } from './failed-run.mjs';
+import { jobLogEntry } from './job-log.mjs';
 import { GitHubNotReached } from './github.mjs';
 
 /**
@@ -217,6 +218,14 @@ describe('the trace of a failed test and the screenshot beside it', () => {
     expect(traceAndScreenshot(traceAlone)).toBeUndefined();
     expect(traceAndScreenshot(onlyTheReport)).toBeUndefined();
   });
+});
+
+it('selects only one complete root log matching the job name exactly', () => {
+  const entries = ['0_Checks.txt', '1_Other Checks.txt', 'Checks/2_Checks.txt'];
+  expect(jobLogEntry(entries, 'Checks')).toBe('0_Checks.txt');
+  expect(jobLogEntry([...entries, '3_Checks.txt'], 'Checks')).toBeUndefined();
+  expect(jobLogEntry(entries, 'Check*')).toBeUndefined();
+  expect(jobLogEntry(['Checks/2_Checks.txt'], 'Checks')).toBeUndefined();
 });
 
 describe('which failed run is opened', () => {

@@ -10,6 +10,7 @@
 import { dirname } from 'node:path';
 import { listIn, runsPath } from './checks-runs.mjs';
 import { artifactName, browserTests } from './checks-workflow.mjs';
+import { jobLog } from './job-log.mjs';
 import { GitHubNotReached, refusal } from './github.mjs';
 
 /**
@@ -121,7 +122,7 @@ async function failedTestOf(read, run) {
   );
   if (!job) return undefined;
 
-  const log = await read(`/actions/jobs/${job.id}/logs`);
+  const log = await jobLog(read, run, job, jobs);
   if (log.status !== 200 || typeof log.body !== 'string') {
     return `${it}: ${refusal('its log', log)}`;
   }
@@ -160,8 +161,9 @@ async function reportedByARun(read, failedRun, artifact) {
     const jobs = /** @type {Job[] | undefined} */ (
       listIn(await read(`/actions/runs/${run.id}/jobs`), 'jobs')
     );
-    for (const job of jobs ?? []) {
-      const log = await read(`/actions/jobs/${job.id}/logs`);
+    if (!jobs) continue;
+    for (const job of jobs) {
+      const log = await jobLog(read, run, job, jobs);
       if (log.status !== 200 || typeof log.body !== 'string') continue;
       const [, wrote = ''] = log.body.split(says, 2);
       const holds = traceAndScreenshot((wrote.split('\n', 1)[0] ?? '').trim().split(' and '));
