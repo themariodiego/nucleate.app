@@ -12,6 +12,8 @@ import {
   meSchema,
   memberChangeRefusedSchema,
   notificationsSchema,
+  mailPreferencesSchema,
+  type MailKind,
   ownProfileSchema,
   peopleSchema,
   pendingInvitationsSchema,
@@ -307,17 +309,33 @@ export const api = {
       await (await ask(`/api/c/${chapter}/feed/publications/${encodeURIComponent(id)}`)).json(),
     ),
   /** What the signed-in member has been told in a chapter, newest first. */
+  mailPreferences: async (chapter: string) =>
+    mailPreferencesSchema.parse(
+      await (await ask(`/api/c/${chapter}/notifications/preferences`)).json(),
+    ),
+  changeMailPreference: async (chapter: string, kind: MailKind, enabled: boolean) =>
+    mailPreferencesSchema.parse(
+      await (
+        await ask(`/api/c/${chapter}/notifications/preferences`, 'PUT', { kind, enabled })
+      ).json(),
+    ),
+  stopMail: (token: string) => ask('/api/unsubscribe', 'POST', { token }),
   unreadCount: async (chapter: string) => {
-    const { count } = await (await ask(`/api/c/${chapter}/notifications/count`)).json() as { count: number };
+    const { count } = (await (await ask(`/api/c/${chapter}/notifications/count`)).json()) as {
+      count: number;
+    };
     return count;
   },
   openNotification: async (chapter: string, id: string) => {
-    const { task } = await (await ask(`/api/c/${chapter}/notifications/${id}/read`, 'POST')).json() as { task: string };
+    const { task } = (await (
+      await ask(`/api/c/${chapter}/notifications/${id}/read`, 'POST')
+    ).json()) as { task: string };
     return task;
   },
   notifications: async (chapter: string, unread = false) =>
-    notificationsSchema.parse(await (await ask(`/api/c/${chapter}/notifications${unread ? '?unread=1' : ''}`)).json())
-      .notifications,
+    notificationsSchema.parse(
+      await (await ask(`/api/c/${chapter}/notifications${unread ? '?unread=1' : ''}`)).json(),
+    ).notifications,
   /** A chapter's settings with the history of their changes. For a lead: `not-allowed` for anybody else. */
   settings: async (chapter: string) =>
     chapterSettingsSchema.parse(await (await ask(`/api/c/${chapter}/settings`)).json()),

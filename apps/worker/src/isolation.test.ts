@@ -252,10 +252,13 @@ beforeAll(async () => {
   expect([photo, request, invited, draft, comment, template].map(({ status }) => status)).toEqual([
     ...[200, 200, 201, 201, 201, 201],
   ]);
-  const mention = await asked(betasLead, 'POST', '/api/c/beta/tasks/demo-beta-task-1/comments', { body: 'Thanks @[member-demo-beta.member1]' });
+  const mention = await asked(betasLead, 'POST', '/api/c/beta/tasks/demo-beta-task-1/comments', {
+    body: 'Thanks @[member-demo-beta.member1]',
+  });
   expect(mention.status).toBe(201);
   const told = await asked(birk, 'GET', '/api/c/beta/notifications');
-  ofBeta.notifications = (await told.json<{notifications: {id: string}[]}>()).notifications[0]?.id ?? '';
+  ofBeta.notifications =
+    (await told.json<{ notifications: { id: string }[] }>()).notifications[0]?.id ?? '';
   ofBeta.comments = (await comment.json<{ id: string }>()).id;
   ofBeta.templates = (await template.json<{ id: string }>()).id;
   expect((await approvedFor(birk, beta.slug)).status).toBe(200);

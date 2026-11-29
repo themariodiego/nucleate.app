@@ -1,0 +1,25 @@
+import { z } from './zod';
+
+export const mailKinds = ['mention', 'review', 'digest'] as const;
+export const mailKindSchema = z.enum(mailKinds);
+export type MailKind = (typeof mailKinds)[number];
+export const mailPreferenceSchema = z.object({ kind: mailKindSchema, enabled: z.boolean() });
+export const mailPreferencesSchema = z.object({
+  mention: z.boolean(),
+  review: z.boolean(),
+  digest: z.boolean(),
+});
+export type MailPreferences = z.infer<typeof mailPreferencesSchema>;
+export const messageSchema = z.object({
+  kind: mailKindSchema,
+  summary: z.string(),
+  sections: z.array(z.object({ heading: z.string(), lines: z.array(z.string()) })),
+});
+export type MailMessage = z.infer<typeof messageSchema>;
+export const notificationEmailSchema = messageSchema.extend({
+  link: z.string().regex(/^\/[a-z0-9-]+\/(board|task\/[\w-]+)$/),
+  stop: z.string().regex(/^\/unsubscribe#[0-9a-f]{64}$/),
+  sentAt: z.iso.datetime(),
+  to: z.string(),
+  id: z.string(),
+});

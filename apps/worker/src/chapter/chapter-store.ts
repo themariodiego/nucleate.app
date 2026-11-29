@@ -18,6 +18,7 @@ import {
   type NewTemplate,
   type Submit,
   type Notifications,
+  type MailKind,
   type OwnProfile,
   type Person,
   type Profile,
@@ -33,7 +34,7 @@ import {
   type WhoAmI,
 } from '@nucleate/shared';
 import { DurableObject } from 'cloudflare:workers';
-import { and, count, desc, eq, isNotNull, ne, notInArray } from 'drizzle-orm';
+import { and, count, desc, eq, sql, isNotNull, ne, notInArray } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/durable-sqlite';
 import { migrate } from 'drizzle-orm/durable-sqlite/migrator';
 import migrations from '../../migrations/chapter/migrations';
@@ -47,6 +48,7 @@ import {
   type CommentAnswer,
 } from './comments';
 import { changed, isActive, seen, seenColumns } from './members';
+import { preferences, setPreference, deliver, pendingMail } from './mail';
 import { notificationsFor } from './notifications';
 import { daysPass, nudgePass, snoozeTask, stillOnIt, type Nudged } from './nudges';
 import {
@@ -56,6 +58,9 @@ import {
   joinRequests,
   members,
   notifications,
+  mailQueue,
+  mailOff,
+  digestSchedule,
   onboardingSteps,
   photos,
   playbooks,
@@ -133,6 +138,9 @@ function empty(tx: Transaction): void {
   const people = [auditLog, joinRequests, teamMembers, teams, photos, members, invitations];
   const everything = [
     publications,
+    mailQueue,
+    mailOff,
+    digestSchedule,
     notifications,
     xpLedger,
     submissions,
@@ -161,8 +169,11 @@ export class ChapterStore extends DurableObject<Env> {
     // here would write over the moment the last pass asked for.
     void ctx.blockConcurrencyWhile(async () => {
       await migrate(this.#db, migrations);
-      if ((await ctx.storage.getAlarm()) === null && this.#holdsTasks()) {
-        await this.#woken(this.#db.transaction((tx) => nudgePass(tx, clock.now())));
+      if (
+        (await ctx.storage.getAlarm()) === null &&
+        (this.#holdsTasks() || this.#db.select({ id: members.id }).from(members).get())
+      ) {
+        await this.#woken(this.#db.transaction((tx) => this.#pass(tx, clock.now())));
       }
     });
   }
@@ -216,11 +227,11 @@ export class ChapterStore extends DurableObject<Env> {
    * again comes back under the same row, with their name and the role of the new invitation. A
    * paused member does not: they join nothing, and their invitation stays where it was.
    */
-  join(
+  async join(
     { userId, email, invitationId }: { userId: string; email: string; invitationId: string | null },
     now: Date,
-  ): boolean {
-    return this.#db.transaction((tx) => {
+  ): Promise<boolean> {
+    const joined = this.#db.transaction((tx) => {
       const before = tx.select().from(members).where(eq(members.userId, userId)).get();
       if (before?.status === 'active') return true;
       // A paused member comes back when a lead resumes them, and by no invitation.
@@ -240,6 +251,8 @@ export class ChapterStore extends DurableObject<Env> {
         .run();
       return true;
     });
+    if (joined) await this.#woken(this.#db.transaction((tx) => this.#pass(tx, now)));
+    return joined;
   }
 
   /** Whether this user is a member here who may do the thing asked: the one permissions function decides. */
@@ -358,7 +371,7 @@ export class ChapterStore extends DurableObject<Env> {
       return true;
     });
     // Nobody holds anything now: whatever the store was to wake for went with the rest.
-    if (loaded) await this.#woken({ wake: undefined, moved: false });
+    if (loaded) await this.#woken(this.#db.transaction((tx) => this.#pass(tx, now)));
     return loaded;
   }
 
@@ -417,12 +430,14 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /** Keeps what a member says of themselves here, whole, and answers it as it is kept now. */
-  saveProfile(userId: string, profile: Profile, now: Date): OwnProfile | undefined {
-    this.#db
-      .update(members)
-      .set({ ...profile, updatedAt: now })
-      .where(activeMember(userId))
-      .run();
+  async saveProfile(userId: string, profile: Profile, now: Date): Promise<OwnProfile | undefined> {
+    await this.#write(userId, now, (tx, actor) =>
+      tx
+        .update(members)
+        .set({ ...profile, updatedAt: now })
+        .where(eq(members.id, actor.id))
+        .run(),
+    );
     return this.profileOf(userId);
   }
 
@@ -503,12 +518,12 @@ export class ChapterStore extends DurableObject<Env> {
    * first time did, so that the directory's part, which may have failed then, can be done again.
    * Answers whose membership changed, for the directory's part.
    */
-  changeMember(
+  async changeMember(
     actor: string,
     memberId: string,
     change: MemberChange,
     now: Date,
-  ): { userId: string; person: Person } | { refused: 'gone' | 'lastLead' } | undefined {
+  ): Promise<{ userId: string; person: Person } | { refused: 'gone' | 'lastLead' } | undefined> {
     type Answer = { userId: string; person: Person } | { refused: 'gone' | 'lastLead' } | undefined;
     const answer = this.#db.transaction((tx): Answer => {
       if (!this.#may(tx, actor, 'manage-members')) return undefined;
@@ -520,6 +535,10 @@ export class ChapterStore extends DurableObject<Env> {
       if (!member || (member.status === 'removed' && !again)) return { refused: 'gone' };
       if (leavesNoLead(everybody, member, change)) return { refused: 'lastLead' };
       tx.update(members).set(changed(change, now)).where(eq(members.id, memberId)).run();
+      if ('status' in change && change.status !== 'active') {
+        tx.delete(mailQueue).where(eq(mailQueue.memberId, memberId)).run();
+        tx.delete(digestSchedule).where(eq(digestSchedule.memberId, memberId)).run();
+      }
       if ('status' in change && change.status === 'removed') {
         // Off every team, with their requests, and coordinating none: in the same transaction.
         for (const table of [photos, teamMembers, joinRequests]) {
@@ -534,6 +553,9 @@ export class ChapterStore extends DurableObject<Env> {
       if (!person) throw new Error('A member who was just changed is not there.');
       return { userId: member.userId, person };
     });
+    if (answer && 'person' in answer && 'status' in change) {
+      await this.#woken(this.#db.transaction((tx) => this.#pass(tx, now)));
+    }
     // Somebody who can open the chapter no longer hears nothing more of it, from this moment.
     if (answer && 'person' in answer && 'status' in change && change.status !== 'active') {
       this.#closeTabsOf(memberId);
@@ -590,22 +612,45 @@ export class ChapterStore extends DurableObject<Env> {
     now: Date,
     change: (tx: Transaction, actor: typeof members.$inferSelect) => Answer,
   ): Promise<Answer | undefined> {
-    const [answer, nudged] = this.#db.transaction((tx) => {
+    const [answer, nudged] = this.#withNotices((tx) => {
       const actor = this.#actor(tx, userId);
       if (!actor) return [undefined, undefined] as const;
-      return [change(tx, actor), nudgePass(tx, now)] as const;
+      return [change(tx, actor), this.#pass(tx, now)] as const;
     });
     if (nudged) await this.#woken(nudged);
     return answer;
   }
 
-  /**
-   * What a pass of the nudges leaves the store with: its one alarm set to the next moment anything
-   * is due, or none, and the open tabs told where a task was returned to Open. Cloudflare's alarm
-   * API gives a store one alarm, which `setAlarm` replaces, so every pass sets it anew; both are
-   * awaited, so that a refusal reaches the caller, and the runtime runs an alarm again.
-   */
-  async #woken({ wake, moved }: Nudged): Promise<void> {
+  /** Only tabs belonging to newly notified members learn that their unread list changed. */
+  #withNotices<Answer>(change: (tx: Transaction) => Answer): Answer {
+    const listening = this.ctx.getWebSockets().length > 0;
+    const { answer, recipients } = this.#db.transaction((tx) => {
+      const last = listening
+        ? tx.get<{ n: number }>(sql`SELECT coalesce(max(rowid), 0) AS n FROM notifications`).n
+        : 0;
+      const answer = change(tx);
+      const recipients = listening
+        ? tx.all<{ id: string }>(
+            sql`SELECT DISTINCT member_id AS id FROM notifications WHERE rowid > ${last}`,
+          )
+        : [];
+      return { answer, recipients };
+    });
+    for (const { id } of recipients) this.#notifyTabs(id);
+    return answer;
+  }
+
+  #notifyTabs(id: string) {
+    for (const socket of this.ctx.getWebSockets(id)) socket.send('notifications.changed');
+  }
+
+  #pass(tx: Transaction, now: Date): Nudged {
+    return nudgePass(tx, now);
+  }
+
+  async #woken({ wake, moved }: Nudged, retryAt = clock.now()): Promise<void> {
+    if (this.#db.select({ id: mailQueue.id }).from(mailQueue).get() && (!wake || retryAt < wake))
+      wake = retryAt;
     if (moved) this.broadcast(liveEvents.tasks);
     if (wake) await this.ctx.storage.setAlarm(wake.getTime());
     else await this.ctx.storage.deleteAlarm();
@@ -618,7 +663,34 @@ export class ChapterStore extends DurableObject<Env> {
    * writes nothing twice.
    */
   override async alarm(): Promise<void> {
-    await this.#woken(this.#db.transaction((tx) => nudgePass(tx, clock.now())));
+    await this.#deliverAt(clock.now());
+  }
+
+  // Keep subscription changes and removals ordered with the final membership check and handoff.
+  // Only an alarm waits for the demo transport. A failed job stays queued for another wake.
+  async #deliverAt(now: Date): Promise<void> {
+    await this.ctx.blockConcurrencyWhile(async () => {
+      const state = this.#withNotices((tx) => this.#pass(tx, now));
+      let retry = clock.now();
+      for (const row of this.#db.transaction(pendingMail)) {
+        try {
+          const chapterId = this.ctx.id.name;
+          if (!chapterId) throw new Error('Missing chapter identity');
+          await deliver(this.env, chapterId, row, clock.now());
+          this.#db.delete(mailQueue).where(eq(mailQueue.id, row.job.id)).run();
+        } catch {
+          retry = new Date(clock.now().getTime() + 60_000);
+          break;
+        }
+      }
+      await this.#woken(state, retry);
+    });
+  }
+
+  async mailAt(userId: string, at: Date): Promise<boolean> {
+    if (this.env.ENVIRONMENT !== 'local' || !this.profileOf(userId)) return false;
+    await this.#deliverAt(at);
+    return true;
   }
 
   /**
@@ -856,23 +928,47 @@ export class ChapterStore extends DurableObject<Env> {
     });
   }
 
+  mailPreferences(userId: string) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      return actor && preferences(tx, actor.id);
+    });
+  }
+
+  async changeMailPreference(userId: string, kind: MailKind, enabled: boolean) {
+    return this.#write(userId, clock.now(), (tx, actor) => {
+      setPreference(tx, actor.id, kind, enabled);
+      return preferences(tx, actor.id);
+    });
+  }
+
   unreadCount(userId: string): number | undefined {
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
       if (!actor) return undefined;
-      return tx.select({ n: count() }).from(notifications)
-        .where(and(eq(notifications.memberId, actor.id), eq(notifications.read, false))).get()?.n ?? 0;
+      return (
+        tx
+          .select({ n: count() })
+          .from(notifications)
+          .where(and(eq(notifications.memberId, actor.id), eq(notifications.read, false)))
+          .get()?.n ?? 0
+      );
     });
   }
 
   openNotification(userId: string, id: string): string | undefined {
-    return this.#db.transaction((tx) => {
+    const found = this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
       if (!actor) return undefined;
-      return tx.update(notifications).set({ read: true })
+      return tx
+        .update(notifications)
+        .set({ read: true })
         .where(and(eq(notifications.memberId, actor.id), eq(notifications.id, id)))
-        .returning({ task: notifications.taskId }).get()?.task;
+        .returning({ task: notifications.taskId, recipient: notifications.memberId })
+        .get();
     });
+    if (found) this.#notifyTabs(found.recipient);
+    return found?.task;
   }
 
   /**

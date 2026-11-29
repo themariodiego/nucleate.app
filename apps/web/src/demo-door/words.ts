@@ -32,7 +32,7 @@ export const words = {
       'No email leaves this preview. What it would have sent to addresses that end in @nucleate.test is listed here for 15 minutes, newest first.',
     // What a press on a link does: in a lead's browser an invitation's link signs the lead out.
     opening:
-      'Opening a link signs this browser in as that person, in place of whoever is signed in. A link works once.',
+      'Sign-in and invitation links work once. Notification links open the chapter or stop one kind of email.',
     again: 'Check again',
     back: 'Back to the demo people',
     emails: 'Emails',
@@ -45,8 +45,22 @@ export const words = {
     empty:
       'No emails in the last 15 minutes. Ask for a sign-in link or send an invitation. “Send again” on Invitations lists an older invitation anew.',
     notLoaded: 'The inbox could not be loaded. Check again in a moment.',
-    kind: { 'sign-in': 'Sign-in link', invitation: 'Invitation' },
-    open: { 'sign-in': 'Open sign-in link', invitation: 'Open invitation' },
+    kind: {
+      'sign-in': 'Sign-in link',
+      invitation: 'Invitation',
+      mention: 'Mentions',
+      review: 'Review results',
+      digest: 'Weekly digest',
+    },
+    open: {
+      'sign-in': 'Open sign-in link',
+      invitation: 'Open invitation',
+      mention: 'Open task',
+      review: 'Open task',
+      digest: 'Open board',
+    },
+    stop: 'Stop these emails',
+    none: 'None this week.',
     // Read out after a link's words, and not drawn: whose email it is, which the row shows above.
     to: (email: string) => ` to ${email}`,
     // Under the product's own words, wherever those promise an email.

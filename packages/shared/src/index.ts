@@ -323,12 +323,17 @@ export type Outbox = z.infer<typeof outboxSchema>;
  * the emails the preview would have sent to demo addresses in the last fifteen minutes, newest
  * first. A link is an address inside the app, token and all, and never one of another site.
  */
+export * from './mail';
+import { notificationEmailSchema } from './mail';
 export const demoInboxSchema = z.array(
-  z.object({
-    to: z.string(),
-    kind: z.enum(['sign-in', 'invitation']),
-    link: z.string().regex(/^\/(sign-in|invitation)#[0-9a-f]{64}$/),
-    sentAt: z.iso.datetime(),
-  }),
+  z.union([
+    notificationEmailSchema,
+    z.object({
+      to: z.string(),
+      kind: z.enum(['sign-in', 'invitation']),
+      link: z.string().regex(/^\/(sign-in|invitation)#[0-9a-f]{64}$/),
+      sentAt: z.iso.datetime(),
+    }),
+  ]),
 );
 export type DemoInbox = z.infer<typeof demoInboxSchema>;

@@ -14,13 +14,24 @@ const links = ['https://example.com/receipt'];
 
 async function setup(page: Page) {
   const gamma = await gammaWith(page, { nora: 'member' });
-  const task = await gamma.task({ title, why: 'Bring the team together.', done: 'The hall is booked.', state: 'open' });
+  const task = await gamma.task({
+    title,
+    why: 'Bring the team together.',
+    done: 'The hall is booked.',
+    state: 'open',
+  });
   await gamma.signInAs('nora');
   const me = (await (await gamma.send('GET', gamma.at + '/me')).json()) as {
     member: { id: string; email: string };
   };
   await gamma.send('PUT', gamma.at + '/me', {
-    name: names.nora, line: '', work: '', skills: [], wants: [], timeZone: zone, showEmail: false,
+    name: names.nora,
+    line: '',
+    work: '',
+    skills: [],
+    wants: [],
+    timeZone: zone,
+    showEmail: false,
   });
   const base = gamma.at + '/tasks/' + task.id;
   const mention = async () => {
@@ -32,17 +43,22 @@ async function setup(page: Page) {
     await gamma.send('POST', base + '/submit', { note: 'The hall is booked.', links });
     await gamma.signInAs('greta');
   };
-  const message = (kind: string) => page.getByRole('listitem')
-    .filter({ has: page.getByText(me.member.email, { exact: true }) })
-    .filter({ has: page.getByText(kind, { exact: true }) });
+  const message = (kind: string) =>
+    page
+      .getByRole('listitem')
+      .filter({ has: page.getByText(me.member.email, { exact: true }) })
+      .filter({ has: page.getByText(kind, { exact: true }) });
   return { gamma, base, mention, submit, message, task };
 }
 async function seen(locator: Locator) {
   await locator.scrollIntoViewIfNeeded();
   return closeUp(locator);
 }
-const bell = (page: Page, count: number) => page.getByRole('link', { name: 'Notifications, ' + count + ' unread', exact: true });
-test('AC1: the bell opens my unread notification and remembers that I read it', async ({ page }) => {
+const bell = (page: Page, count: number) =>
+  page.getByRole('link', { name: `Notifications, ${count} unread`, exact: true });
+test('AC1: the bell opens my unread notification and remembers that I read it', async ({
+  page,
+}) => {
   const { gamma, task, mention } = await setup(page);
   await mention();
   await gamma.signInAs('nora');
@@ -53,7 +69,9 @@ test('AC1: the bell opens my unread notification and remembers that I read it', 
   });
   await test.step('The bell lists the mention', async () => {
     await bell(page, 1).click();
-    await expect(await seen(page.getByRole('listitem').filter({ hasText: 'mentioned you' }))).toContainText(title);
+    await expect(
+      await seen(page.getByRole('listitem').filter({ hasText: 'mentioned you' })),
+    ).toContainText(title);
     await expectNoAccessibilityViolations(page);
   });
   await test.step('The mention opens the task', async () => {
@@ -69,7 +87,7 @@ test('AC1: the bell opens my unread notification and remembers that I read it', 
 });
 
 test('AC2: mentions and both review results arrive straight away', async ({ page }) => {
-  const { gamma, base, mention, submit, message } = await setup(page);
+  const { gamma, base, mention, submit, message, task } = await setup(page);
   await mention();
   await gamma.signInAs('nora');
   await gamma.send('POST', base + '/claim');
@@ -78,11 +96,18 @@ test('AC2: mentions and both review results arrive straight away', async ({ page
   await submit();
   await gamma.send('POST', base + '/approve');
   await page.goto('/demo/inbox');
-  for (const [kind, words] of [['Mentions', 'mentioned you'], ['Review results', 'asked for changes'], ['Review results', 'approved']] as const) {
+  for (const [kind, words] of [
+    ['Mentions', 'mentioned you'],
+    ['Review results', 'asked for changes'],
+    ['Review results', 'approved'],
+  ] as const) {
     await test.step('Email from Greta: ' + words, async () => {
       const email = message(kind).filter({ hasText: words });
       await expect(await seen(email.getByText(new RegExp(words)))).toContainText(title);
-      await expect(email.getByRole('link', { name: 'Open task' })).toHaveAttribute('href', '/' + gamma.slug + '/task/' + base.split('/').pop());
+      await expect(email.getByRole('link', { name: 'Open task' })).toHaveAttribute(
+        'href',
+        '/' + gamma.slug + '/task/' + task.id,
+      );
       await expect(email.getByRole('link', { name: 'Stop these emails' })).toBeVisible();
     });
   }
@@ -90,21 +115,30 @@ test('AC2: mentions and both review results arrive straight away', async ({ page
 
 async function wake(page: Page, gamma: Gamma, at: Date) {
   const result = await page.request.post('/api/demo/c/' + gamma.slug + '/mail-at', {
-    headers: { ...ownPage(), Authorization: 'Bearer ' + readSettings().SEED_TOKEN },
+    headers: { ...ownPage(), Authorization: 'Bearer ' + (readSettings().SEED_TOKEN ?? '') },
     data: { at: at.toISOString() },
   });
   expect(result.status()).toBe(204);
 }
-test('AC3: my Monday morning digest reports finished work, people, open and due tasks', async ({ page }) => {
+test('AC3: my Monday morning digest reports finished work, people, open and due tasks', async ({
+  page,
+}) => {
   const { gamma, base, submit, message } = await setup(page);
   await gamma.send('POST', base + '/claim');
   await submit();
   await gamma.send('POST', base + '/approve');
   const now = new Date();
   let day = dateIn(now, zone);
-  while (new Date(day + 'T12:00:00Z').getUTCDay() !== 1 || momentOf(day, 9, zone) <= now) day = addDays(day, 1);
+  while (new Date(day + 'T12:00:00Z').getUTCDay() !== 1 || momentOf(day, 9, zone) <= now)
+    day = addDays(day, 1);
   const morning = momentOf(day, 9, zone);
-  await gamma.task({ title: open, why: 'Prepare the hall.', done: 'A checklist is ready.', state: 'open', due: day });
+  await gamma.task({
+    title: open,
+    why: 'Prepare the hall.',
+    done: 'A checklist is ready.',
+    state: 'open',
+    due: day,
+  });
   await gamma.task({ title: 'Private draft', state: 'draft' });
   await wake(page, gamma, new Date(morning.getTime() - 1));
   await page.goto('/demo/inbox');
@@ -120,7 +154,11 @@ test('AC3: my Monday morning digest reports finished work, people, open and due 
     await expect(current.getByRole('link', { name: 'Stop these emails' })).toBeVisible();
     await expect(current).not.toContainText('Private draft');
   });
-  for (const [section, proof] of [['Done', title + ' — ' + names.nora], ['Open', open], ['Due', day + ' — ' + open]] as const) {
+  for (const [section, proof] of [
+    ['Done', title + ' — ' + names.nora],
+    ['Open', open],
+    ['Due', day + ' — ' + open],
+  ] as const) {
     await test.step(section + ' on the board', async () => {
       const sectionOfMail = current.getByRole('group', { name: section, exact: true });
       await expect(await seen(sectionOfMail.getByText(proof, { exact: true }))).toBeVisible();
@@ -144,7 +182,8 @@ test('AC4: I can switch each email kind off and stop one kind from its email', a
   await test.step('Only mention emails are off', async () => {
     await expect(await seen(page.getByRole('group', { name: 'Email preferences' }))).toBeVisible();
     await expect(page.getByLabel('Mentions', { exact: true })).not.toBeChecked();
-    for (const kind of kinds.slice(1)) await expect(page.getByLabel(kind, { exact: true })).toBeChecked();
+    for (const kind of kinds.slice(1))
+      await expect(page.getByLabel(kind, { exact: true })).toBeChecked();
   });
   for (const kind of kinds) {
     await test.step('Change ' + kind.toLowerCase() + ' and reopen preferences', async () => {

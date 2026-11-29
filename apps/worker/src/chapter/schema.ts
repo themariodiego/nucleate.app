@@ -2,6 +2,8 @@ import {
   accents,
   leaderboards,
   memberStatuses,
+  mailKinds,
+  type MailMessage,
   notificationKinds,
   roles,
   taskEventKinds,
@@ -301,6 +303,37 @@ export const notifications = sqliteTable(
   },
   (row) => [uniqueIndex('notifications_once').on(row.kind, row.taskId, row.memberId, row.day)],
 );
+
+export const mailOff = sqliteTable(
+  'mail_off',
+  {
+    memberId: text()
+      .notNull()
+      .references(() => members.id),
+    kind: text({ enum: mailKinds }).notNull(),
+  },
+  (row) => [primaryKey({ columns: [row.memberId, row.kind] })],
+);
+
+export const mailQueue = sqliteTable('mail_queue', {
+  id,
+  memberId: text()
+    .notNull()
+    .references(() => members.id),
+  kind: text({ enum: mailKinds }).notNull(),
+  path: text().notNull(),
+  message: text({ mode: 'json' }).$type<MailMessage>().notNull(),
+  createdAt,
+});
+
+export const digestSchedule = sqliteTable('digest_schedule', {
+  memberId: text()
+    .primaryKey()
+    .references(() => members.id),
+  zone: text().notNull(),
+  dueAt: integer({ mode: 'timestamp_ms' }).notNull(),
+  lastWeek: text(),
+});
 
 // A member on a team, and a member's request to join one, are each a pair and named by it: a
 // member is on a team once, and asks to join it once.

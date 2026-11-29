@@ -1,6 +1,7 @@
 import type { Notifications, notificationKinds } from '@nucleate/shared';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
+import { queueNotice } from './mail';
 import { questionOf } from './quiet';
 import { members, notifications, tasks } from './schema';
 
@@ -22,6 +23,7 @@ export function tell(
 ): void {
   const row = { id: crypto.randomUUID(), memberId, kind, taskId, byId, toId, createdAt: now };
   tx.insert(notifications).values(row).run();
+  queueNotice(tx, row);
 }
 
 /**
@@ -73,7 +75,9 @@ export function notificationsFor(tx: Transaction, actor: Member, unread = false)
     .from(notifications)
     .innerJoin(tasks, eq(tasks.id, notifications.taskId))
     .innerJoin(members, eq(members.id, notifications.byId))
-    .where(and(eq(notifications.memberId, actor.id), unread ? eq(notifications.read, false) : undefined))
+    .where(
+      and(eq(notifications.memberId, actor.id), unread ? eq(notifications.read, false) : undefined),
+    )
     .orderBy(desc(notifications.createdAt), desc(sql`${notifications}.rowid`))
     .limit(most)
     .all();

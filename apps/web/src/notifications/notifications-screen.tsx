@@ -7,40 +7,73 @@ import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
 import { Card } from '../ui/card';
 import { NotLoaded } from '../ui/not-loaded';
+import { MailPreferencesCard } from './mail-preferences';
 import { notificationsWaiting, Told } from './notifications-card';
 
 const words = text.notifications;
 const read = 'notification-read';
 export function NotificationBell({ chapter }: { chapter: string }) {
   const count = useAnswer(() => api.unreadCount(chapter));
-  useLive(chapter, { onEvent: count.refresh, onReopen: count.refresh });
+  useLive(chapter, {
+    onEvent: (event) => {
+      if (event === 'notifications.changed') count.refresh();
+    },
+    onReopen: count.refresh,
+  });
   useEffect(() => {
     window.addEventListener(read, count.refresh);
-    return () => window.removeEventListener(read, count.refresh);
+    return () => {
+      window.removeEventListener(read, count.refresh);
+    };
   }, [count.refresh]);
-  return <Link to="/$chapter/notifications" params={{ chapter }}
-    aria-label={count.state === 'ready' ? words.count(count.data) : words.title}
-    className="absolute right-0 inline-flex min-h-control min-w-control items-center justify-center gap-4 rounded-control bg-surface px-8 hover:bg-line sm:bottom-0">
-    <Bell size={20} aria-hidden />
-    {count.state === 'ready' && count.data > 0 && <span className="text-body-sm">{count.data}</span>}
-  </Link>;
+  return (
+    <Link
+      to="/$chapter/notifications"
+      params={{ chapter }}
+      aria-label={count.state === 'ready' ? words.count(count.data) : words.title}
+      className="inline-flex min-h-control min-w-control items-center justify-center gap-4 rounded-control bg-surface px-8 hover:bg-line"
+    >
+      <Bell className="size-24" strokeWidth={1.5} aria-hidden />
+      {count.state === 'ready' && count.data > 0 && (
+        <span className="text-body-sm">{count.data}</span>
+      )}
+    </Link>
+  );
 }
 
 export function NotificationsScreen() {
   const { chapter, member } = useMe();
   const rows = useAnswer(() => api.notifications(chapter.slug, true));
-  useLive(chapter.slug, { onEvent: rows.refresh, onReopen: rows.refresh });
+  useLive(chapter.slug, {
+    onEvent: (event) => {
+      if (event === 'notifications.changed') rows.refresh();
+    },
+    onReopen: rows.refresh,
+  });
   const keyboard = useTitleTakesKeyboard();
-  return <><Card className="grid gap-16">
-    <h1 {...keyboard} className="text-title sm:text-title-lg">{words.title}</h1>
-    <h2 className="text-title-sm">{words.unread}</h2>
-    {rows.state === 'loading' && <p role="status">{text.load.waiting}</p>}
-    {rows.state === 'refused' && <NotLoaded says={words.notLoaded} retry={rows.retry}/>}
-    {rows.state === 'ready' && (rows.data.length
-      ? <ul aria-label={words.unread} className="divide-y divide-line">{rows.data.map(told =>
-        <Told key={told.id} told={told} zone={timeZoneOrDevice(member.timeZone)}/>)}</ul>
-      : <p>{words.caughtUp}</p>)}
-  </Card></>;
+  return (
+    <>
+      <Card className="grid gap-16">
+        <h1 {...keyboard} className="text-title sm:text-title-lg">
+          {words.title}
+        </h1>
+        <h2 className="text-title-sm">{words.unread}</h2>
+        {rows.state === 'loading' && <p role="status">{text.load.waiting}</p>}
+        {rows.state === 'refused' && <NotLoaded says={words.notLoaded} retry={rows.retry} />}
+        {rows.state === 'ready' &&
+          (rows.data.length ? (
+            <ul aria-label={words.unread} className="divide-y divide-line">
+              {rows.data.map((told) => (
+                <Told key={told.id} told={told} zone={timeZoneOrDevice(member.timeZone)} />
+              ))}
+            </ul>
+          ) : (
+            <p>{words.caughtUp}</p>
+          ))}
+      </Card>
+      <MailPreferencesCard />
+    </>
+  );
 }
 
 export function OpenNotification({ id }: { id: string }) {
@@ -51,7 +84,18 @@ export function OpenNotification({ id }: { id: string }) {
   useEffect(() => {
     if (!target) return;
     window.dispatchEvent(new Event(read));
-    void navigate({ to: '/$chapter/task/$id', params: { chapter: chapter.slug, id: target }, replace: true, state: { pressed: true } });
+    void navigate({
+      to: '/$chapter/task/$id',
+      params: { chapter: chapter.slug, id: target },
+      replace: true,
+      state: { pressed: true },
+    });
   }, [target, navigate, chapter.slug]);
-  return answer.state === 'refused' ? <Card><NotLoaded says={words.notLoaded} retry={answer.retry}/></Card> : notificationsWaiting;
+  return answer.state === 'refused' ? (
+    <Card>
+      <NotLoaded says={words.notLoaded} retry={answer.retry} />
+    </Card>
+  ) : (
+    notificationsWaiting
+  );
 }

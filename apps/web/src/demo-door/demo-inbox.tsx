@@ -13,17 +13,35 @@ const said = words.inbox;
 const inbox = async () => demoInboxSchema.parse(await (await ask('/api/demo/inbox')).json());
 
 /** One email: to whom, what it is and when, and its link, whose name says whose it is. */
-function Email({ email: { to, kind, link, sentAt } }: { email: Emails[number] }) {
+function Email({ email }: { email: Emails[number] }) {
+  const { to, kind, link, sentAt } = email;
   return (
     <li className="grid grid-cols-1 gap-4 py-16 first:pt-0 last:pb-0">
       <span className="break-words">{to}</span>
       <span className="text-body-sm text-ink-soft">
-        {said.kind[kind]} · <time dateTime={sentAt}>{timeOfDay(new Date(sentAt))}</time>
+        <span>{said.kind[kind]}</span> ·{' '}
+        <time dateTime={sentAt}>{timeOfDay(new Date(sentAt))}</time>
       </span>
+      {'summary' in email && (
+        <>
+          <p className="w-fit wrap-anywhere">{email.summary}</p>
+          {email.sections.map(({ heading, lines }) => (
+            <div key={heading} role="group" aria-label={heading} className="grid gap-4">
+              <h3 className="text-body">{heading}</h3>
+              {(lines.length ? lines : [said.none]).map((line, at) => (
+                <p key={at} className="text-body-sm w-fit wrap-anywhere">
+                  {line}
+                </p>
+              ))}
+            </div>
+          ))}
+        </>
+      )}
       <LineLink href={link}>
         {said.open[kind]}
-        <span className="sr-only">{said.to(to)}</span>
+        {!('summary' in email) && <span className="sr-only">{said.to(to)}</span>}
       </LineLink>
+      {'stop' in email && <LineLink href={email.stop}>{said.stop}</LineLink>}
     </li>
   );
 }
@@ -140,7 +158,7 @@ export function DemoInbox({ onShut }: { onShut: () => void }) {
           {emails && emails.length > 0 && (
             <ul aria-labelledby={heading} className="grid grid-cols-1 divide-y divide-line">
               {emails.map((email) => (
-                <Email key={email.link} email={email} />
+                <Email key={'id' in email ? email.id : email.link} email={email} />
               ))}
             </ul>
           )}

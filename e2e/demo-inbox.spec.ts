@@ -385,7 +385,7 @@ test('The demo inbox on a phone and a desktop: it waits without moving, says whe
     // What a press on a link does, said before anybody presses one.
     await expect(
       page.getByText(
-        'Opening a link signs this browser in as that person, in place of whoever is signed in. A link works once.',
+        'Sign-in and invitation links work once. Notification links open the chapter or stop one kind of email.',
       ),
     ).toBeVisible();
     await expectNoAccessibilityViolations(page);

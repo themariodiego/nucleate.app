@@ -102,8 +102,10 @@ export function ChapterShell({ chapter }: { chapter: string }) {
         className="flex min-h-dvh flex-col items-center gap-16 px-16 pb-toast sm:ml-96 sm:pt-32"
       >
         {/* On a phone the logotype heads every screen; on a computer the rail carries the symbol. */}
-        <div className="relative flex w-full items-center justify-center sm:justify-end sm:max-w-form sm:h-0">
-          <div className="sm:hidden"><Logo /></div>
+        <div className="relative flex w-full max-w-form items-center justify-between sm:justify-end sm:h-control">
+          <div className="sm:hidden">
+            <Logo compact />
+          </div>
           {ready && <NotificationBell key={chapter} chapter={chapter} />}
         </div>
         <div className={`grid w-full ${width} grid-cols-1 gap-16`}>
