@@ -5312,12 +5312,12 @@
       "story": "4.2",
       "title": "Cheer and comment",
       "parent": "NA-4",
-      "status": "In Review",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-4-stories.md#story-42-cheer-and-comment",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-29T21:12",
-      "updates": 4,
+      "updated": "2026-11-29T21:15",
+      "updates": 5,
       "comments": [
         {
           "at": "2026-11-29T20:41",
@@ -5342,6 +5342,12 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "NA-37 builder handover. Base c65b2f5. The test-first commit is bccdf37. The implementation is c040a17, followed by e584413 for the phone controls and 1244b7c for the evidence captions.\n\nThe three criteria failed against the base on the missing cheer and comment controls. The AC3 fixture initially supplied an empty proof list. Giving its real task a valid proof link let it reach the intended missing-cheer failure. All browser writes use separately created chapters and local demo people. Worker coverage includes approved tasks, shared sessions, published events and named joins, self-feedback, repeat requests, unpublished and other-chapter subjects. The isolation suite uses a real published Beta event.\n\nThe existing feed and notifications APIs still return the original task and XP shapes for previous stories. Feedback has one store key per chapter item, member and submission. Repeated requests set a cheer to the desired state, so retries never add a second cheer. Comment IDs survive reload in the member’s draft. Comments appear in posting order with the author’s current name. The tests hold the real network request while checking the count and keyboard focus, reload to confirm both changes persisted, and exercise rollback and a comment retry.\n\nEvery visible kind accepts feedback, including new members. A member may respond to their own item. Only feedback from other members appears in the author’s group. Its timestamp is the latest remaining contribution, and removing the final cheer removes an otherwise empty group. The group has a stable ID for the bell in NA-39 and links to the subject (task, publication or member). Comments here are plain text on the feed item, separate from task activity. No email is sent by this story.\n\nThe store and route changes are in apps/worker/src/chapter/{feed,feedback,notifications,schema,chapter-store,nudges}.ts and apps/worker/src/api/feed.ts, with generated migration 0016 and the shared contracts in packages/shared/src/{xp,tasks,comments,index}.ts. Web changes are in apps/web/src/{api,text,use-comment-draft}.ts, feed/{feed-actions,feed-card}.tsx, notifications/notifications-card.tsx, tasks/activity.tsx and styles.css. Acceptance and worker proofs are in e2e/na-37.spec.ts, apps/worker/src/api/{tasks,comments,nudges}.test.ts, chapter/chapter-store.test.ts and isolation.test.ts. ARCHITECTURE and DESIGN cover the new behavior. The task comment draft hook moved without changing its keys. Previous worker tests still assert the precise contents of task notifications, with type narrowing for the new feed variant and updated exact migration/table counts. The two logical review sections are chapter data/notification aggregation and accessible feedback controls, with the acceptance spec written first.\n\nFactory loop\n\n1. Types and lint failed on the new notification union and callbacks. Related tests identified two migration/table-count assertions to update. The browser found the running Vite process still served the previous migration. Restarting the local dev server applied 0016.\n2. Types, lint and 489 related tests passed. All three early evidence recordings passed. The phone screenshot showed the actions wrapping at 390px, so the expandable Comments control adopted the shared chip spacing. Added the recovery-path checks and their captions before final regression.\n3. Types and lint passed, 489 related tests passed, all four story browser cases passed, all 1,042 unit and worker tests passed, and all 265 browser cases passed in 16.2 minutes. The backlog, migrations, 168 isolation tests, preview and production build checks and bundle budget passed. Shell size was 166.0 KB of 180 KB.\n\nAll three final evidence videos passed with close-ups. The 390-pixel frames show the cheer changing from zero to one and back, the failed post keeping the draft before Nora reads the comment, and one grouped notification for two members’ cheers. Final signed-in Home screenshots at 390px and 1440px are in look/. Both actions fit side by side at 390px. The demo-only local app is running for review. The evidence captures and publication to the gallery belong to QA."
+        },
+        {
+          "at": "2026-11-29T21:15",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Review return 1. Prove one notice per item on two items owned by the same author, with independent links and counts. Show the pending comment/count immediately, reconcile after closing the discussion, retain only the matching failed draft and preserve newer edits. Cover the delayed response, close/reopen and rollback. Escape on the Comments toggle must close its discussion. A successful load retry must keep focus at the composer. See docs/reviews/na-37-review.md for screenshots and remaining feedback."
         }
       ]
     },
