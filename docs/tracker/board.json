@@ -5149,12 +5149,12 @@
       "story": "4.1",
       "title": "See what the chapter got done",
       "parent": "NA-4",
-      "status": "In Progress",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-4-stories.md#story-41-see-what-the-chapter-got-done",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-29T19:16",
-      "updates": 8,
+      "updated": "2026-11-29T20:13",
+      "updates": 10,
       "comments": [
         {
           "at": "2026-11-29T17:12",
@@ -5203,6 +5203,18 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In Progress. Independent review, return 2. With delayed feed loading, Back to feed must focus/scroll to the feed and next Tab must reach its first entry. On failed detail navigation, focus an error heading; next Tab must reach Try again. Add regression tests for keyboard response timing and check accessibility in loaded/error states. All original fixes and four criteria passed inspection. See the second review in docs/reviews/na-36-review.md."
+        },
+        {
+          "at": "2026-11-29T20:12",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-29T20:13",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Second review return, implemented at 444bd0b. The original review base is 447761a.\n\nBack to feed now waits for the Feed heading to mount, focuses it and scrolls it into view. The next Tab reaches the first news item. Personal XP and its task links sit immediately above the Feed heading so they stay reachable in document order. If the feed request fails, the heading leads to Try again. A successful retry restores the same heading and first entry.\n\nA failed publication request now puts focus on the level-one heading “This item could not be loaded”. Tab reaches Try again. The retry hands focus to main while it waits, then to the publication title. An unavailable item likewise has a focused heading and Back to feed next. Both headings use sentence case without a full stop. The worker comment and constant clarify that the first response includes up to 100 personal awards.\n\nChanged apps/web/src/feed/feed-card.tsx, feed/publication-screen.tsx, shell/chapter.ts and text.ts, apps/worker/src/chapter/xp.ts, docs/DESIGN.md and e2e/na-36.spec.ts. Home focuses its news heading when the address includes #feed. The two new regressions use a 450 ms response delay and both review widths. One signs in as a reader with a real personal award. The error and recovered publication passed the WCAG 2.2 A/AA axe checks at both widths, with zero violations and zero incomplete results.\n\nAt 145c94f the five existing tests passed. The two added regressions failed on an unfocused feed heading and an absent error heading.\nRound 1 passed type checking and lint. All 442 related tests, 7/7 story tests, 1,035/1,035 unit and worker tests, and 261/261 whole-suite browser tests passed. The whole browser run took 15.7 minutes with zero retries or skips. The repository checks covered 30/30 must-have requirements. Migrations from empty matched the schema. All 162 isolation checks passed. The shell measured 164.7 KB against its 180 KB budget.\n\nInspection of the first recording found a stale Try again caption over the recovered title. The final spec gives the error heading, retry button and recovered title their own camera positions and captions. Round 2 passed type checking, lint, 442 related tests, all 7 story tests, 1,035 unit and worker tests, all 261 browser tests in 17.1 minutes with zero retries or skips, and the repository checks.\n\nAt 390 × 844 and 1440 × 900, inspected Home, the unavailable item, the failed request and its recovery. The returned news heading sits 32 pixels from the top at both widths. The visible focus ring moves from it to the first news link. Also inspected the publication error heading, its next button and the recovered title. Local screenshots are in look/na-36-return2/.\n\nAll seven recordings passed. The four criteria, phone layout and two keyboard recovery tests are recorded in 1280 × 720 H.264 with yuv420p and TV range. Inspected phone-width frames from each recording, including the visible retry and the full recovered title under its own caption.\n\nFor acceptance, return from an unavailable item, Tab to the first news item, then use Enter to open it. The regression recordings also show the retry paths at both screen sizes."
         }
       ]
     },
