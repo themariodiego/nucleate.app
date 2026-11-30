@@ -12,6 +12,7 @@ import {
   type Feed,
   type FeedPage,
   type Publication,
+  type Playbook,
   type InviteRefused,
   type MemberChange,
   type NewTask,
@@ -165,7 +166,7 @@ function empty(tx: Transaction): void {
     tasks,
     templates,
   ];
-  for (const table of [...everything, ...people, settings, playbooks, onboardingSteps]) {
+  for (const table of [...everything, playbooks, ...people, settings, onboardingSteps]) {
     tx.delete(table).run();
   }
 }
@@ -367,6 +368,7 @@ export class ChapterStore extends DurableObject<Env> {
     demoTask?: DemoTask,
     news: (typeof publications.$inferInsert)[] = [],
     finished?: FinishedDemoTask,
+    demoPlaybook?: typeof playbooks.$inferInsert,
   ): Promise<boolean> {
     if (!['local', 'preview'].includes(this.env.ENVIRONMENT ?? '')) {
       throw new Error('Demo data is for the local app and the preview only.');
@@ -383,6 +385,7 @@ export class ChapterStore extends DurableObject<Env> {
       writeStartingContent(tx, startingRows(now, demoId));
       if (people.length > 0) tx.insert(members).values(people).run();
       writeDemoTeams(tx, demoTeams, now);
+      if (demoPlaybook) tx.insert(playbooks).values(demoPlaybook).run();
       if (news.length) tx.insert(publications).values(news).run();
       if (finished) writeFinishedDemoTask(tx, finished, now);
       if (demoTask) writeDemoTask(tx, demoTask, now);
@@ -1138,6 +1141,19 @@ export class ChapterStore extends DurableObject<Env> {
       .innerJoin(members, eq(members.id, photos.memberId))
       .where(owned);
     return kept.get()?.jpeg;
+  }
+
+  /** Published guides belong to this store. Only an active member may read them. */
+  playbooksFor(userId: string): Playbook[] | undefined {
+    if (!this.memberOf(userId)) return undefined;
+    const { id, title, category, purpose, reviewedAt, body } = playbooks;
+    return this.#db
+      .select({ id, title, category, purpose, body, reviewedAt, owner: members.name })
+      .from(playbooks)
+      .leftJoin(members, eq(playbooks.ownerId, members.id))
+      .orderBy(title)
+      .all()
+      .map((guide) => ({ ...guide, reviewedAt: guide.reviewedAt?.toISOString() ?? null }));
   }
 
   /**

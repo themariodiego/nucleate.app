@@ -6,7 +6,9 @@ describe('playbook sections', () => {
     expect(sectionsOf('A guide from before headings.')).toEqual([
       { heading: null, body: 'A guide from before headings.' },
     ]);
-    expect(sectionsOf('First.\r\n\r\n## Set up\r\nOne.\r\n\r\nTwo.\r\n## Set up\r\nThree.')).toEqual([
+    expect(
+      sectionsOf('First.\r\n\r\n## Set up\r\nOne.\r\n\r\nTwo.\r\n## Set up\r\nThree.'),
+    ).toEqual([
       { heading: null, body: 'First.' },
       { heading: 'Set up', body: 'One.\n\nTwo.' },
       { heading: 'Set up', body: 'Three.' },

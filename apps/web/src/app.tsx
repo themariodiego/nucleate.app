@@ -30,6 +30,7 @@ import { BoardScreen } from './tasks/board-screen';
 import { TaskScreen } from './tasks/task-screen';
 import { text } from './text';
 import { Centred } from './ui/centred';
+import { PlaybookScreen } from './playbooks/playbook-screens';
 import { PeopleScreen } from './people/people-screen';
 import { TeamScreen } from './teams/team-screen';
 import { TeamsScreen } from './teams/teams-screen';
@@ -106,6 +107,7 @@ function Chapter(): ReactNode {
 function Place(): ReactNode {
   const { place: name } = getRouteApi('/$chapter/$place').useParams();
   if (!isPlace(name)) return <NoPageHere />;
+  if (name === 'playbooks') return <PlaybookScreen />;
   if (name === 'board') return <BoardScreen />;
   return name === 'home' ? <HomeScreen /> : <PlaceScreen key={name} place={name} />;
 }
@@ -221,6 +223,14 @@ const newTask = createRoute({
   component: () => <TaskScreen />,
 });
 const task = createRoute({ getParentRoute: () => chapter, path: 'task/$id', component: Task });
+const playbook = createRoute({
+  getParentRoute: () => chapter,
+  path: 'playbooks/$id',
+  component: () => {
+    const { id } = getRouteApi('/$chapter/playbooks/$id').useParams();
+    return <PlaybookScreen key={id} id={id} />;
+  },
+});
 const publication = createRoute({
   getParentRoute: () => chapter,
   path: 'publications/$id',
@@ -250,6 +260,7 @@ const routes = root.addChildren([
     newTask,
     task,
     publication,
+    playbook,
     peopleOfChapter,
     person,
   ]),

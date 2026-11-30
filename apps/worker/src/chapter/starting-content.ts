@@ -20,8 +20,8 @@ export const startingContent = {
   playbook: {
     title: 'Welcome to your chapter workspace',
     body:
-      'This is where your chapter’s team works: clear tasks, a feed of finished work, playbooks ' +
-      'like this one, events and focus sessions. Start with the onboarding checklist. The three ' +
+      '## Meet your team\nThis is where your chapter’s team works: clear tasks, a feed of finished work, playbooks ' +
+      'like this one, events and focus sessions.\n\n## Take your first step\nStart with the onboarding checklist. The three ' +
       'example tasks show what a clear task looks like: change them or remove them.',
   },
   onboardingSteps: [

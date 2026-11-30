@@ -1,4 +1,5 @@
 import { can, isOffBoard, isOnBoard, liveEvents, type Task, type Tasks } from '@nucleate/shared';
+import { Link } from '@tanstack/react-router';
 import { useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { api, photoAt, useAnswer, useLive } from '../api';
 import { CouldNotLoadNotice, Notice } from '../home-screen';
@@ -163,7 +164,18 @@ function TaskRead({ task, board, onChanged }: { task: Task; board: Tasks; onChan
           {task.done}
         </Part>
       )}
-      {playbook && <Part title={words.playbook}>{playbook.title}</Part>}
+      {playbook && (
+        <Part title={words.playbook}>
+          <Link
+            to="/$chapter/playbooks/$id"
+            params={{ chapter: chapter.slug, id: playbook.id }}
+            state={{ pressed: true }}
+            className={inSentence}
+          >
+            {playbook.title}
+          </Link>
+        </Part>
+      )}
       {task.submission && (
         <>
           <Part title={words.whatWasDone}>{task.submission.note}</Part>

@@ -82,12 +82,15 @@ export const invitations = sqliteTable('invitations', {
   createdAt,
 });
 
-// Playbooks and the onboarding checklist, as far as a new chapter's starting content needs them
-// (story 2.2). Epic 5 owns them and adds what a playbook really holds.
+// The welcome guide starts before anyone joins. Its owner is the chapter’s leads until assigned.
 export const playbooks = sqliteTable('playbooks', {
   id,
   title: text().notNull(),
   body: text().notNull(),
+  category: text().notNull().default('Getting started'),
+  purpose: text().notNull().default('Find your first steps in the chapter.'),
+  ownerId: text().references(() => members.id),
+  reviewedAt: integer({ mode: 'timestamp_ms' }),
   createdAt,
 });
 

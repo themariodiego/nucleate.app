@@ -73,6 +73,7 @@ function PlaceLink({
   const within =
     (place === 'board' && route === '/$chapter/task/$id') ||
     (place === 'board' && route === '/$chapter/task/new') ||
+    (place === 'playbooks' && route === '/$chapter/playbooks/$id') ||
     (place === 'home' && route === '/$chapter/publications/$id');
   return (
     <Link
@@ -124,7 +125,7 @@ export function useMoreSheet() {
 export function useWhere() {
   const { chapter = '', place } = useParams({ strict: false });
   const route = useMatches({ select: (matches) => matches.at(-1)?.routeId });
-  return { chapter, place, route };
+  return { chapter, place: route === '/$chapter/playbooks/$id' ? 'playbooks' : place, route };
 }
 type Where = ReturnType<typeof useWhere>;
 

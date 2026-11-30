@@ -19,6 +19,7 @@ import {
   type MailKind,
   ownProfileSchema,
   peopleSchema,
+  playbooksSchema,
   pendingInvitationsSchema,
   personSchema,
   sessionSchema,
@@ -353,6 +354,8 @@ export const api = {
       ).json(),
     ).subject;
   },
+  playbooks: async (chapter: string) =>
+    playbooksSchema.parse(await (await ask(`/api/c/${chapter}/playbooks`)).json()),
   notifications: async (chapter: string, unread = false) =>
     notificationsSchema.parse(
       await (await ask(`/api/c/${chapter}/notifications${unread ? '?unread=1' : ''}`)).json(),

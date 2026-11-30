@@ -9,8 +9,8 @@ import { misfits } from './support/measure';
 
 const places = ['Home', 'Board', 'Focus', 'Rank', 'Events', 'Playbooks', 'Growth'] as const;
 // What each place says will appear there, the first step it offers to a member who has not taken
-// it, and the part of her profile the step opens with the keyboard on it. Board is not among them
-// since story 3.1: it has content of its own, the chapter's tasks, and a first step of its own.
+// it, and the part of her profile the step opens with the keyboard on it. Board and Playbooks have
+// chapter content and first steps of their own.
 type EmptyPlace = Exclude<(typeof places)[number], 'Board' | 'Playbooks'>;
 const emptyStates: Record<EmptyPlace, [string, string, string]> = {
   Home: ['Your tasks and your week will be here.', 'Fill in your profile', 'A line about you'],

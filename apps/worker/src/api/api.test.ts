@@ -101,12 +101,18 @@ it('reads guide text and its own chapter’s owner without exposing profile fiel
   const response = await ask('/api/c/alpha/playbooks', { headers });
   expect(response.status).toBe(200);
   const guides = await response.json<{ id: string; owner: string | null; body: string }[]>();
-  expect(guides.find(({ id }) => id === 'demo-alpha-meetup')).toMatchObject({
-    title: 'Prepare a meetup room', owner: 'Aksel Example', category: 'Events',
-    reviewedAt: '2026-10-12T12:00:00.000Z', body: expect.stringContaining('projector'),
+  const meetup = guides.find(({ id }) => id === 'demo-alpha-meetup');
+  expect(meetup?.body).toContain('projector');
+  expect(meetup).toMatchObject({
+    title: 'Prepare a meetup room',
+    owner: 'Aksel Example',
+    category: 'Events',
+    reviewedAt: '2026-10-12T12:00:00.000Z',
   });
   expect(guides.find(({ id }) => id === 'demo-playbook-1')).toMatchObject({
-    owner: null, category: 'Getting started', reviewedAt: null,
+    owner: null,
+    category: 'Getting started',
+    reviewedAt: null,
   });
   expect(JSON.stringify(guides)).not.toMatch(/@nucleate.test|beta/i);
 });
