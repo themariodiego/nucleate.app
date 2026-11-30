@@ -131,7 +131,10 @@ for (const [place, path] of [
   ['the library', '/alpha/playbooks'],
   ['a linked task', '/alpha/task/demo-task-1'],
 ] as const) {
-  test(`A short playbook title opens from its full touch target in ${place}`, async ({ page, as }) => {
+  test(`A short playbook title opens from its full touch target in ${place}`, async ({
+    page,
+    as,
+  }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await as('alpha.member1');
     // Give the room guide a short title in this browser's library and link it to a demo task.
