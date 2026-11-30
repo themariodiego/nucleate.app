@@ -99,6 +99,23 @@ export async function deliver(
   const chapter = (await chaptersOf(env, userId)).find((c) => c.id === chapterId);
   if (!chapter) return;
   const directory = openDirectory(env);
+  // Resume may have restored membership while its chapter write is still pending or retrying.
+  // The durable receipt intent suppresses handoff throughout that reconciliation window.
+  if (
+    await directory
+      .select({ id: mailReceipts.id })
+      .from(mailReceipts)
+      .where(
+        and(
+          eq(mailReceipts.chapterId, chapterId),
+          eq(mailReceipts.userId, userId),
+          eq(mailReceipts.kind, job.kind),
+          eq(mailReceipts.stopPending, true),
+        ),
+      )
+      .get()
+  )
+    return;
   if (
     await directory
       .select({ id: mailReceipts.id })

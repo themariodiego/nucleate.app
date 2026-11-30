@@ -1,0 +1,1 @@
+CREATE INDEX `mail_receipts_stops` ON `mail_receipts` (`chapter_id`,`user_id`,`stop_pending`,`kind`);

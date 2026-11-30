@@ -96,13 +96,18 @@ export const outbox = sqliteTable('outbox', {
 
 // Survives the demo inbox's fifteen-minute window: a signed-out link can still stop its own
 // category. The delivery id also acknowledges retries after the chapter lost the first reply.
-export const mailReceipts = sqliteTable('mail_receipts', {
-  id: text().primaryKey(),
-  stopHash: text().notNull().unique(),
-  chapterId: text().notNull(),
-  userId: text().notNull(),
-  kind: text({ enum: mailKinds }).notNull(),
-});
+export const mailReceipts = sqliteTable(
+  'mail_receipts',
+  {
+    id: text().primaryKey(),
+    stopHash: text().notNull().unique(),
+    chapterId: text().notNull(),
+    userId: text().notNull(),
+    kind: text({ enum: mailKinds }).notNull(),
+    stopPending: integer({ mode: 'boolean' }).notNull().default(false),
+  },
+  (row) => [index('mail_receipts_stops').on(row.chapterId, row.userId, row.stopPending, row.kind)],
+);
 
 /**
  * What the connector's OAuth library keeps: the clients that registered, each member's approval,

@@ -1,6 +1,7 @@
 import { mailPreferenceSchema, type Notifications } from '@nucleate/shared';
 import { Hono } from 'hono';
 import { chapterStore } from '../chapter/doors';
+import { applyPendingMailStops } from '../auth/mail-stops';
 import type { InChapter } from './api';
 
 /**
@@ -17,12 +18,14 @@ export const notifications = new Hono<InChapter>()
     return answer ? c.json<Notifications>(answer) : c.notFound();
   })
   .get('/preferences', async (c) => {
+    await applyPendingMailStops(c.env, c.var.chapter, c.var.userId);
     const prefs = await chapterStore(c.env, c.var.chapter).mailPreferences(c.var.userId);
     return prefs ? c.json(prefs) : c.notFound();
   })
   .put('/preferences', async (c) => {
     const value = mailPreferenceSchema.safeParse(await c.req.json().catch(() => null));
     if (!value.success) return c.body(null, 400);
+    await applyPendingMailStops(c.env, c.var.chapter, c.var.userId);
     const { kind, enabled } = value.data;
     const prefs = await chapterStore(c.env, c.var.chapter).changeMailPreference(
       c.var.userId,

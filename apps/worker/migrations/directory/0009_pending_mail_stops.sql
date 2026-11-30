@@ -1,0 +1,1 @@
+ALTER TABLE `mail_receipts` ADD `stop_pending` integer DEFAULT false NOT NULL;
