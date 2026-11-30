@@ -14,30 +14,50 @@ test('AC1: browse by category and search within a guide’s text', async ({ page
   const eventLink = page.getByRole('link', { name: eventGuide });
   const category = page.getByRole('combobox', { name: 'Category' });
   const search = page.getByRole('searchbox', { name: 'Search playbooks' });
+  const status = page.getByRole('main').getByRole('status');
   await test.step('Two chapter guides in the library', async () => {
     await expect(closeUp(welcomeLink)).toBeVisible();
     await expect(closeUp(eventLink)).toBeVisible();
+    await expect(status).toHaveText('2 playbooks match.');
+    await expect(status).not.toHaveAttribute('aria-live', /off|assertive/);
   });
+  const originalStatus = await status.evaluateHandle((element) => element);
   await test.step('Events shows the room guide alone', async () => {
     await category.selectOption({ label: 'Events' });
     await expect(welcomeLink).toHaveCount(0);
     await expect(closeUp(eventLink)).toBeVisible();
+    await expect(status).toHaveText('1 playbook matches.');
   });
   await test.step('Find a word inside the guide', async () => {
     await category.selectOption({ label: 'All categories' });
     await search.fill('PROJECTOR');
     await expect(closeUp(eventLink)).toBeVisible();
     await expect(welcomeLink).toHaveCount(0);
+    await expect(status).toHaveText('1 playbook matches.');
+    await expect(search).toBeFocused();
   });
   await test.step('Combine a category with the search', async () => {
     await category.selectOption({ label: 'Getting started' });
     await expect(eventLink).toHaveCount(0);
-    await expect(closeUp(page.getByText('No playbooks match.'))).toBeVisible();
+    await expect(status).toHaveText('No playbooks match.');
+    await search.fill('');
+    await expect(status).toHaveText('1 playbook matches.');
+    await search.fill('projector');
+    await expect(
+      closeUp(page.getByRole('paragraph').filter({ hasText: 'No playbooks match.' })),
+    ).toBeVisible();
+    await expect(status).toHaveText('No playbooks match.');
+    await expect(search).toBeFocused();
+    expect(await status.evaluate((element, original) => element === original, originalStatus)).toBe(
+      true,
+    );
   });
   await test.step('Clear both filters to browse again', async () => {
     await page.getByRole('button', { name: 'Clear filters' }).click();
     await expect(closeUp(welcomeLink)).toBeVisible();
     await expect(closeUp(eventLink)).toBeVisible();
+    await expect(status).toHaveText('2 playbooks match.');
+    await expect(search).toBeFocused();
     await expectNoAccessibilityViolations(page);
   });
 });

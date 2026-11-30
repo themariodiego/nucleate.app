@@ -331,9 +331,14 @@ test('AC4: I link a playbook to the task', async ({ page }) => {
   });
   await test.step('Nora, a member, is told the same playbook', async () => {
     await gamma.signInAs('nora');
+    await page.setViewportSize(onPhone);
     await page.reload();
     await expect(title(page, task)).toBeVisible();
     await expect(closeUp(playbook())).toContainText(welcomePlaybook);
+    const link = playbook().getByRole('link', { name: welcomePlaybook });
+    expect(
+      await link.evaluate((element) => element.getBoundingClientRect().height),
+    ).toBeGreaterThanOrEqual(44);
   });
   await test.step('A task with no playbook names none', async () => {
     await openBoard(page, gamma.slug);
