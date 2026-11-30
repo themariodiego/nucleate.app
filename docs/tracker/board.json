@@ -5316,8 +5316,8 @@
       "source": "docs/stories/nucleate-app-epic-4-stories.md#story-42-cheer-and-comment",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-29T22:33",
-      "updates": 11,
+      "updated": "2026-11-30T07:18",
+      "updates": 20,
       "comments": [
         {
           "at": "2026-11-29T20:41",
@@ -5384,6 +5384,60 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In Progress. Needs a person. Two review returns used. Design approves and all three ACs have passing tests. The failed-comment recovery forces retry of the original text before the user can post a correction. Authorize one extra cycle to support discarding an unconfirmed submission and posting its edited draft, with a test proving only the correction is published after a failed write. See Q78 and docs/reviews/na-37-review.md."
+        },
+        {
+          "at": "2026-11-30T05:25",
+          "author": "Codex",
+          "role": "Developer",
+          "body": "The product owner authorized the additional return in A43 and the shared keyboard check in A44. Resolve the failed original independently of the edited draft, and verify focus and the next Tab on the feed and discussion through delayed success, failure and retry."
+        },
+        {
+          "at": "2026-11-30T05:26",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from a54f322."
+        },
+        {
+          "at": "2026-11-30T06:13",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-30T06:13",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Authorized NA-37 return, A43 and A44. Build base a54f322. Test-first commit 7d9ca38 reproduced a missing Discard retry action, a missing focus destination while returning to a loading feed, and a publication response that stole focus after the member moved. The pre-existing discussion retry passed a gate that held every read on mount. 9b3f435 implements comment recovery, 5dd11f5 keeps focus through feed reads and 599f6d2 waits for the next control to render before checking keyboard order.\n\nThe member can retry the original submission ID or discard the outstanding retry. Discard clears the matching recovery copy, clears a composer only if it still represents that exact submission, then reads the discussion again. An independently edited composer keeps its own ID and text. A lost acknowledgement can mean the server accepted the original, so the screen explains that any posted comment stays. Refreshing shows that entry immediately. The correction is a separate, deliberate Post comment. Two-member browser tests compare the payloads and persisted comments for a known rejection and a committed write whose acknowledgement was lost. Retry, close, interrupted requests, reload and new text during a retry retain their earlier coverage. No worker, route or storage migration was needed.\n\nThe shared holdAnswers and expectFocusThenTab helpers in e2e/support/keyboard.ts can be used on email preferences in NA-39. The tests assert the actual active element, press a native Tab and assert its destination. The feed heading stands during loading, failure and retry. When a reader moves to a different control before the answer, the feed and publication respect that choice. Discussion tests hold initial reads and repeated failed/successful retries, and check focus in and outside the composer. The story film now includes correction. The longer idempotence and in-flight reload checks have their own regression case.\n\nFiles changed: apps/web/src/feed/{feed-actions,feed-card,publication-screen}.tsx, apps/web/src/ui/keyboard.ts, apps/web/src/text.ts, e2e/{na-36,na-37}.spec.ts, e2e/support/keyboard.ts, docs/{DESIGN,TEST_STRATEGY}.md and the tracker.\n\nRound 1: types passed. Lint caught an unvalidated Playwright request payload. The test now parses the payload with the existing feed-comment schema.\nRound 2: types, lint and 449 related tests passed. 21 of 22 NA-36/37 browser cases passed. Returning to a formerly absent heading now happens before Try again is rendered. The shared assertion waits for its intended destination before checking the active element and pressing Tab.\nRound 3: types, lint, 449 related tests, all 22 focused browser cases and 1,042 unit and worker tests passed. The full browser run was interrupted after NA-16 showed it must use the exact CI artifact folder, test-results/. Running that case with the repository default passed. No assertion, product code or CI setting changed.\nRound 4: types and lint passed, 449 related tests passed, all 22 focused browser cases passed, all 1,042 unit and worker tests passed, and the complete 276-case browser suite passed in 17.0 minutes. Backlog, empty-database migrations, 168 isolation checks, production and preview build checks and the 166.9 KB shell under its 180 KB budget all passed. Full results and logs are preserved under /tmp/na37-authorized-r4-*.\n\nSigned-in Home and both publication states were inspected at 390 and 1440 pixels. The recovery screenshots at /tmp/na37-authorized-{phone,desktop}-{discard,corrected-draft}.png show the earlier wording, discard control and retained correction with visible focus. Seven recordings passed in /tmp/na37-authorized-recording, including all three criteria with no missed close-ups. Frames inspected at 390 pixels show the 0 → 1 → 0 cheer count, the original wording and discard choice, the retained corrected draft and published correction, and the independent two-cheer and one-cheer notifications. The reviewer can start from the corrected comment and the keyboard return path on Home."
+        },
+        {
+          "at": "2026-11-30T06:18",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. A43 recovery is covered and design approved. Complete the A44 keyboard fix: Tab from the composer to Post comment during a held save; success currently disables the focused control and can drop focus to the body. Add a regression for the pending and settled Tab sequence and respect deliberate movement. The error and button should name the retry action consistently."
+        },
+        {
+          "at": "2026-11-30T06:19",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 3717a58."
+        },
+        {
+          "at": "2026-11-30T07:11",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-30T07:11",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "A44 pending comment write. Base 3717a58. Test-first commit c12063a reproduced the failure at 1440×900 and in touch Chromium at 390×844. Tab reached the busy Post comment button while the actual PUT was held. Releasing the request successfully disabled that button and left the composer inactive. Both runs failed at the settled-focus assertion. The traces, screenshots and error contexts are in /tmp/na37-shared-red.\n\n04c9027 checks who owns focus as the response arrives. If the focused Post button then becomes natively disabled, the discussion restores focus to Add a comment before paint. The native next Tab reaches the next feed item. A button that remains usable keeps focus. A reader who moved on keeps both the current control and the next Tab stop. The failed submission's action is called Try again in both the alert and the button, whether the composer still holds the original or now holds a separate draft. Only the original's retry label changed. The busy and ordinary Post comment labels and the separate Discard retry action retain their meanings.\n\nThe browser regression holds the write and uses real Tab presses. It covers successful submission, retry after rejection, moving past a pending retry before success, a failed submission with a different draft typed during the save, a successful retry with that draft still ready to post, and moving on before failure. The tests match the retry button's updated accessible name. No worker, schema or persistence changes.\n\nFiles changed: apps/web/src/feed/feed-actions.tsx, e2e/na-37.spec.ts, docs/DESIGN.md and the tracker.\n\nRound 1 passed types, lint, all 447 related tests, 14/14 story browser cases and all 1,042 unit and worker tests. The full browser run passed 276/278 in 17 minutes. NA-30 AC5 and NA-34 AC3 failed. In the claim trace, Carl's POST returned 200, Nora's returned 409, and the live GET already named Carl as holder. The losing tab started its follow-up GET during Playwright's removal of the last interception. The trace shows no send or response for that request. The test now removes its interception after the existing assertions finish. In the snooze trace, clock.pauseAt(Date.now()) failed before the press because the requested instant had passed in the browser. Both toast checks in the spec now pause on a future tick of the browser's own clock as in NA-32. Additional files changed: e2e/na-30.spec.ts and e2e/na-34.spec.ts. The original assertions and the task product code are unchanged. Round 1 traces and screenshots are in /tmp/na37-shared-r1-full-artifacts.\n\n37524fd contains the test timing fixes. The two previously failing tests each passed six repetitions (12/12). Round 2 passed types, lint, 447 related tests, all 14 NA-37 browser cases, all 1,042 unit and worker tests and the complete 278-case browser suite in 17.0 minutes, using the default test-results directory. The backlog, eight empty-database migrations, 168 chapter-isolation checks, production and preview builds and the 167.0 KB shell under its 180 KB budget passed. Results are preserved in /tmp/na37-shared-r2-full-artifacts.\n\nSigned-in Home and the discussion's pending, refused and saved states were checked at 390×844 and 1440×900. The focus ring stays on the busy button, the error and its focused action both say Try again, and a successful retry leaves a visible ring around the composer. Screenshots are in /tmp/na37-shared-{phone,desktop}-{pending,failed,saved}.png. For review, start on the busy Post comment button and release the response, then Tab through to the next feed item.\n\nAll eight evidence recordings passed, including the three acceptance criteria and the new keyboard regression, with no missed close-ups. At 390 pixels the sampled frames show the count going from zero to one and back, the failed draft with Try again, Greta's posted correction, and the separately linked notifications for two cheers and one cheer. The films are in /tmp/na37-shared-recording and the inspected frames in /tmp/na37-shared-frames-ac{1,2,3}.jpg."
+        },
+        {
+          "at": "2026-11-30T07:18",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. The shared keyboard fix passed independent design review. Code review requires AC1 to show an ordinary member cheering and withdrawing the cheer, and AC2 to show an ordinary member posting through the composer with a second member verifying the author and words. Keep all pending, retry and reload assertions. The permitted extra product/keyboard return is complete; the orchestrator requested an evidence-only return."
         }
       ]
     },
