@@ -5153,8 +5153,8 @@
       "source": "docs/stories/nucleate-app-epic-4-stories.md#story-41-see-what-the-chapter-got-done",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-29T20:39",
-      "updates": 18,
+      "updated": "2026-11-30T08:40",
+      "updates": 19,
       "comments": [
         {
           "at": "2026-11-29T17:12",
@@ -5303,8 +5303,15 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-11-30T08:40",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "Verified public gallery playback at phone width. The four originals match the QA MP4 files byte for byte. AC1 plays and seeks (21 s), AC2 (42 s), AC3 (24 s) and AC4 (45 s). https://nucleate-app-evidence.pages.dev/na-36/"
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-36/"
     },
     {
       "key": "NA-37",
@@ -5316,8 +5323,8 @@
       "source": "docs/stories/nucleate-app-epic-4-stories.md#story-42-cheer-and-comment",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-30T07:18",
-      "updates": 20,
+      "updated": "2026-11-30T08:44",
+      "updates": 21,
       "comments": [
         {
           "at": "2026-11-29T20:41",
@@ -5438,6 +5445,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In Progress. The shared keyboard fix passed independent design review. Code review requires AC1 to show an ordinary member cheering and withdrawing the cheer, and AC2 to show an ordinary member posting through the composer with a second member verifying the author and words. Keep all pending, retry and reload assertions. The permitted extra product/keyboard return is complete; the orchestrator requested an evidence-only return."
+        },
+        {
+          "at": "2026-11-30T08:44",
+          "author": "Codex",
+          "role": "Developer",
+          "body": "A45: after the explicit request for the evidence-only return, the product owner asked the team to continue Epic 4 and offered NA-37/39 evidence handoffs. Proceed with ordinary-member AC1/AC2 recordings and preserve all assertions. QA makes and judges the final recordings independently."
         }
       ]
     },

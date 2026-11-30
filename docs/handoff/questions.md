@@ -36,6 +36,13 @@ These wait for the product owner. Asked and answered on 23 November 2026: Q11, Q
 
 ## Answered
 
+### A45 (was Q80) · NA-37, ordinary-member QA evidence · 2026-11-30
+
+**Question:** Authorize an evidence-only return so AC1 shows an ordinary member cheering and withdrawing the cheer, and AC2 shows an ordinary member posting through the composer with a second member verifying the result?
+**Why it matters:** The story names a member. These two recordings use the chapter lead for the actions, as the independent reviewer found at `8f2b89b`. The shared keyboard correction passed design review on both screen sizes.
+**Meanwhile:** NA-37 is In Progress. The review and all implementation commits are on its story branch.
+**Answer:** After the evidence-only return was raised, the product owner asked the team to continue Epic 4 and specifically offered a handoff for the NA-37 and NA-39 evidence. The orchestrator took this as approval to correct the two member-role fixtures and record them independently.
+
 ### A44 (was Q79) · Epic 4, repeated loss of keyboard focus · 2026-11-30
 
 **Question:** Resume the epic with a shared regression check for keyboard focus through asynchronous success, failure and retry, and correct the remaining NA-39 findings?
