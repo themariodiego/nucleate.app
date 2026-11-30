@@ -16,18 +16,6 @@ The product owner answers in this file or in the conversation. An answered quest
 
 These wait for the product owner. Asked and answered on 23 November 2026: Q11, Q18, Q20, Q22, Q33, Q37, Q49, Q52, Q53, Q54 and Q56 (answers A20 to A29); Q47, Q48, Q50, Q51, Q55, Q57 and Q59 were minor and are settled below. Q58 (renaming or deleting a team, withdrawing a request) would add a story, so it waits for the product owner. Q60, from the preview's move on 24 November 2026, asks how `dk.nucleate.app` reaches the production account of answer A24; it is needed before Epic 12. Q61 and Q62, from story 2.8 on 24 November 2026, ask what the chapter's history holds beside changes of settings (with an invited address or without), and three things a chapter's settings start with or allow; each is built one way meanwhile. Q63, from story 2.9 on 24 November 2026, asks whether the screen at another chapter's address should say "not found" in those words; it is minor and is built with the words the design guide has. Q19 needs an answer from HQ: who is responsible for members' data. Q64 to Q66, from story 3.1 on 26 November 2026, asked what a published task must have, what happens to a task after it is written, and who of a team may publish; answered the same day (A32 to A34). Q67, from the review of story 3.1, asks whether a reason is kept when a suggestion is decided against; it is minor and is settled below. Q68 and Q69, from story 3.2 on 26 November 2026 (a column's count under a filter; where a member's filter is kept), are minor and are settled below. Q70 and Q71, from story 3.3 (who may assign; whether a lead can take back or reassign a held task), were answered on 27 November 2026 (A35, A36), as was Q72 from story 3.4 (whether a task's reviewer is fixed when work is sent; A37, live as built), and Q73 and Q74 from story 3.5 (a lead beside the named reviewer; what a fast review is; A38, A39, both as built), and Q75 from story 3.6 (a lead deleting another's comment; A40, a lead may delete, listed in the history), and Q76 from story 3.7 (the nudges' hour, snooze and place; A41, as built), and Q77 from story 3.8 (changing a template in place; A42, as built for now). Q68 and Q69, from story 3.2 on 26 November 2026, ask what a column's count says under a filter, and whether a member's filter should follow them to another device; each is built one way meanwhile. Q70, from story 3.3 on 26 November 2026, asks whether a team coordinator who is a member may assign their own team's tasks; built the narrower way meanwhile. Q73 and Q74, from story 3.5 on 27 November 2026, ask whether a lead may review beside the named reviewer, and whether asking for changes earns the fast review's XP; each is built one way meanwhile. Q75, from story 3.6 on 27 November 2026, asks whether a lead may delete another member's comment on a task; built the narrower way meanwhile. Q76, from story 3.7 on 27 November 2026, asks whether the nudges' morning (nine by the chapter's clock), the snooze (a day, once) and where the question is answered (the task's page) stand; built so meanwhile. Q77, from story 3.8 on 28 November 2026, asks whether a template may be changed in place, or renamed, and whether the chapter's templates want a place of their own apart from the form's menu; built the smaller way meanwhile.
 
-### Q79 · Epic 4, repeated loss of keyboard focus · 2026-11-30
-
-**Question:** Resume the epic with a shared regression check for keyboard focus through asynchronous success, failure and retry, and correct the remaining NA-39 findings?
-**Why it matters:** The feed, discussion and email-preference screens each dropped keyboard focus to the document. The implement workflow stops when the same failure appears in three stories.
-**Meanwhile:** NA-36 is In Acceptance. NA-37 and NA-39 stay In Progress on their pushed story branches. Q78 covers the additional return NA-37 needs.
-
-### Q78 · NA-37, correcting a failed comment · 2026-11-29
-
-**Question:** May the builder take one additional return to let a member discard an unconfirmed comment and publish an edited draft?
-**Why it matters:** The current screen preserves both the prior submission and a newer draft across reload. The only way to resolve the first is to retry its original wording. The member may want to correct it before publishing. The two ordinary review returns have been used.
-**Meanwhile:** NA-37 stays In Progress on its story branch. NA-39 can use the task notifications already on the epic branch.
-
 ### Q63 · NA-27, the words of "not found" · 2026-11-24
 **Question:** Story 2.9 says: "Signed in to Alpha, when I change the address to a Beta page I see not found." The screen there, since stories 1.3 and 2.7, is one card that says "There is no chapter here for you", "Check the address, or go to the chapter you belong to." and offers "Go to your chapter" (`docs/DESIGN.md`, section 5). It never says the words "not found". Is that card what the criterion means?
 **Why it matters:** The words are the design guide's and are the same for a chapter one is not in and for an address that no chapter has, so that nothing tells the two apart. Other wording would change that card everywhere it shows, and the tests of four earlier stories that read it.
@@ -47,6 +35,20 @@ These wait for the product owner. Asked and answered on 23 November 2026: Q11, Q
 **Meanwhile:** Nothing built yet. Needed in Epic 12.
 
 ## Answered
+
+### A44 (was Q79) · Epic 4, repeated loss of keyboard focus · 2026-11-30
+
+**Question:** Resume the epic with a shared regression check for keyboard focus through asynchronous success, failure and retry, and correct the remaining NA-39 findings?
+**Why it matters:** The feed, discussion and email-preference screens each dropped keyboard focus to the document. The implement workflow stops when the same failure appears in three stories.
+**Meanwhile:** NA-36 is In Acceptance. NA-37 and NA-39 stay In Progress on their pushed story branches. Q78 covers the additional return NA-37 needs.
+**Answer:** On 30 November the product owner said, “Fix the shared keyboard regression, allow the extra NA-37 cycle, and resume epic 4 through QA.” Cover the chapter feed, discussion and email preferences, then complete the NA-39 review corrections and QA.
+
+### A43 (was Q78) · NA-37, correcting a failed comment · 2026-11-30
+
+**Question:** May the builder take one additional return to let a member discard an unconfirmed comment and publish an edited draft?
+**Why it matters:** The current screen preserves both the prior submission and a newer draft across reload. The only way to resolve the first is to retry its original wording. The member may want to correct it before publishing. The two ordinary review returns have been used.
+**Meanwhile:** NA-37 stays In Progress on its story branch. NA-39 can use the task notifications already on the epic branch.
+**Answer:** The product owner authorized an additional NA-37 return on 30 November. Members can discard an outstanding submission and publish the correction. Preserve a separate draft and keep retries of the original idempotent.
 
 ### A42 · NA-35 (was Q77) · 2026-11-28
 **Question:** Story 3.8 says a task can be saved as a template and a task created from one. Should a template also be changed in place (its words corrected, or renamed), and should the chapter's templates have a place of their own where they are read and managed, apart from the menu on the form for a new task?

@@ -5,7 +5,7 @@ The orchestrator keeps this page true. It is the first thing a new session reads
 **Updated:** 2026-11-30 by the orchestrator
 **Phase:** 3. Epics 1–3 are accepted. The eight Task board stories reached Done on main in [#8](https://github.com/themariodiego/nucleate.app/pull/8).
 **Current epic:** 4, Home, feed and notifications. The epic branch starts at `03d0980`. [Draft PR #9](https://github.com/themariodiego/nucleate.app/pull/9)
-**Current stories:** NA-36 (chapter feed) is In Acceptance and is the feature merged into the epic branch. NA-37 (cheers and comments) and NA-39 (notifications and email) are In Progress on their respective story branches. The workflow paused after keyboard focus fell to the document during asynchronous updates in all three stories. See Q78 and Q79. Decision S3 holds NA-38 (Home summary) until after Epic 8 and NA-40 (search) until after Epic 6.
+**Current stories:** NA-36 (chapter feed) is In Acceptance and is the feature merged into the epic branch. NA-37 (cheers and comments) and NA-39 (notifications and email) are In Progress on their respective story branches. On 30 November the product owner authorized the extra NA-37 return, the shared keyboard regression fix and resumption through QA (A43 and A44). Decision S3 holds NA-38 (Home summary) until after Epic 8 and NA-40 (search) until after Epic 6.
 **Waiting for acceptance:** None.
 **Models:** the builder, the code reviewer, the design reviewer and the security reviewer run on Fable again, as `.claude/agents/` pins them: the product owner said on 23 November 2026 that the account's limit, reached on 22 November, is reset, so no override is needed. **QA runs on Opus at high effort, by the product owner's instruction of 22 November 2026**, in place of the Sonnet its file names: start it with the model `opus` and the effort `high`.
 
@@ -13,8 +13,6 @@ The orchestrator keeps this page true. It is the first thing a new session reads
 
 Things only a person can do. Newest first. Remove a line when it is done.
 
-- [ ] Epic 4 paused under the three-story repeat rule. Confirm the shared keyboard regression check and NA-39 corrections before resuming. The outstanding product risk is an existing chapter’s nudge alarm hiding an earlier Monday digest. [Review](reviews/na-39-review.md)
-- [ ] NA-37 needs a decision on one extra return. When a failed comment has been edited, the member must be able to discard the outstanding text and post the correction. See Q78 in `docs/handoff/questions.md` and [the review](reviews/na-37-review.md).
 - [ ] Restore the Cloudflare token in GitHub’s `preview` environment. Actions is running again, but the Epic 4 preview deployment received a 401 from Cloudflare. The setup is in `docs/PREVIEW.md`. [Failed preview run](https://github.com/themariodiego/nucleate.app/actions/runs/46288154428)
 - [ ] From the gate's design pass: every Alpha person is "… Example", so every avatar reads "AE". Say whether the ten demo people get distinct names (new films for the stories whose films show them).
 - [ ] Provide the build session with access to the evidence gallery’s R2 bucket. Its read of `gallery.json` returned Cloudflare error 9106 on 29 November. The gallery and preview use separate credentials.
