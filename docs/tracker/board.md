@@ -47,7 +47,7 @@ What waits for you is the line in bold under its epic. Change the board with `no
 | Key | Story | Status | Evidence |
 | --- | --- | --- | --- |
 | NA-36 | 4.1 See what the chapter got done | In Acceptance | 4/4 pass · [watch](https://nucleate-app-evidence.pages.dev/na-36/) |
-| NA-37 | 4.2 Cheer and comment | In Review | 2/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-37/) |
+| NA-37 | 4.2 Cheer and comment | In QA | 2/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-37/) |
 | NA-38 | 4.3 See my Home at a glance | New |  |
 | NA-39 | 4.4 Get notifications in the app and by email | In Progress |  |
 | NA-40 | 4.5 Find anything | New |  |
