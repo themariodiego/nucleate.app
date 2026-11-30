@@ -1,7 +1,7 @@
 import { feedCommentSchema } from '@nucleate/shared';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { closeUp, test } from './support/evidence';
-import { desktop } from '../scripts/lib/screens.mjs';
+import { desktop, phone } from '../scripts/lib/screens.mjs';
 import { gammaWith, names } from './support/gamma';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import { expectFocusThenTab, holdAnswers } from './support/keyboard';
@@ -346,13 +346,19 @@ test('AC3: the author gets one notification for each feed item @phone', async ({
     await expect(page).toHaveURL(new RegExp(`/task/${task.id}$`));
     await page.goBack();
   }
-  const links = notices.getByRole('link');
-  await links.first().focus();
-  await page.keyboard.press('Tab');
-  await expect(links.nth(1)).toBeFocused();
-  const destination = await links.nth(1).getAttribute('href');
-  await page.keyboard.press('Enter');
-  await expect(page).toHaveURL((url) => url.pathname === destination);
+  await test.step('Nora opens “Book the room” by keyboard', async () => {
+    const links = notices.getByRole('link');
+    await links.first().focus();
+    await page.keyboard.press('Tab');
+    await expect(links.nth(1)).toBeFocused();
+    const destination = await links.nth(1).getAttribute('href');
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL((url) => url.pathname === destination);
+    await page.setViewportSize(phone.viewport);
+    await expect(
+      await seen(page.getByRole('heading', { level: 1, name: room.title, exact: true })),
+    ).toBeVisible();
+  });
 });
 
 test('Tab through a pending comment, its answer and its retry @phone', async ({ page }) => {
