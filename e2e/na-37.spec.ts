@@ -54,6 +54,7 @@ async function memberOnHome(page: Page, name: string) {
 async function carlOpensNorasWork(page: Page) {
   const gamma = await gammaWith(page, { nora: 'member', carl: 'member' });
   const task = await finishedByNora(gamma, 'Book the room');
+  await gamma.signInAs('carl');
   const row = await home(page, gamma.slug, task.title);
   await test.step('Carl opens Home as a member', () => memberOnHome(page, names.carl));
   await test.step('Nora finished “Book the room”', async () => {
