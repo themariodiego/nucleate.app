@@ -2,6 +2,8 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 /** Assert both the active element and where the browser's next real Tab lands. */
 export async function expectFocusThenTab(current: Locator, next: Locator) {
+  // The current control may span the loading and settled states. Wait for the destination.
+  await expect(next).toBeVisible();
   await expect(current).toBeFocused();
   await current.page().keyboard.press('Tab');
   await expect(next).toBeFocused();
