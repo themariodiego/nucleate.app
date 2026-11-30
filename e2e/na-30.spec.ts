@@ -305,7 +305,6 @@ test('AC5: if two people claim at the same moment, one gets it and the other is 
     const carlsAnswer = await his.answer;
     await hers.letGo();
     const norasAnswer = await hers.answer;
-    await Promise.all([page.unroute(`**${claimAt}`), carlsPage.unroute(`**${claimAt}`)]);
     return [carlsAnswer, norasAnswer];
   });
   expect([carls.status(), noras.status()].sort()).toEqual([200, 409]);
@@ -338,6 +337,8 @@ test('AC5: if two people claim at the same moment, one gets it and the other is 
   await test.step('The card under In progress says who: Carl', async () => {
     await expect(await seen(rowOf(page, 'In progress', meetup))).toContainText(names.carl);
   });
+  // Let the post-claim reads finish before Playwright switches off request interception.
+  await Promise.all([page.unroute(`**${claimAt}`), carlsPage.unroute(`**${claimAt}`)]);
   await carlsBrowser.close();
 });
 

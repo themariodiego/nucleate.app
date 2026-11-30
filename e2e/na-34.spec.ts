@@ -225,7 +225,7 @@ test('AC2: a quiet task asks me whether I am still on it, and goes back to Open 
   });
   // The toast leaves after four seconds: the page's clock stops for the step that shows it.
   await page.clock.install();
-  await page.clock.pauseAt(Date.now());
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
   await test.step('Yes, still on it: the page says so', async () => {
     await stillOnIt(page).click();
     await expect(closeUp(page.getByText('Noted. It stays yours.'))).toBeVisible();
@@ -332,7 +332,7 @@ test('AC3: I can snooze a nudge once', async ({ page }) => {
   await stale.setViewportSize(onPhone);
   await openTask(stale, gamma.slug, id, partners);
   await page.clock.install();
-  await page.clock.pauseAt(Date.now());
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
   await test.step('Snooze: the page says so', async () => {
     await snooze(page).click();
     await expect(closeUp(page.getByText('Snoozed for a day.'))).toBeVisible();
