@@ -57,7 +57,16 @@ function Comments({
   const entries = posted ?? (loaded.state === 'ready' ? loaded.data : undefined);
   const [pending, setPending] = useState<Discussion[number]>();
   const field = useRef<HTMLTextAreaElement>(null);
+  const postButton = useRef<HTMLButtonElement>(null);
+  const settledOnPost = useRef(false);
   const retrying = useRef(false);
+  useLayoutEffect(() => {
+    if (saving || !settledOnPost.current) return;
+    settledOnPost.current = false;
+    const button = postButton.current;
+    const active = document.activeElement;
+    if (button?.disabled && (active === document.body || active === button)) field.current?.focus();
+  }, [saving]);
   useLayoutEffect(() => {
     if (!retrying.current || loaded.state === 'loading') return;
     retrying.current = false;
@@ -97,6 +106,9 @@ function Comments({
     } catch {
       onCount(entries.length);
     } finally {
+      // A reader can Tab to or past Post while waiting. Remember who has focus before
+      // the settled render can disable the button and move the keyboard to the body.
+      settledOnPost.current = postButton.current === document.activeElement;
       setPending(undefined);
       onSaving(false);
     }
@@ -189,13 +201,14 @@ function Comments({
       />
       <div>
         <Button
+          ref={postButton}
           variant="secondary"
           dense
           loading={saving}
           disabled={Boolean(separate) || (!saving && !writing.trim())}
           {...oncePerGesture(() => void post(draft))}
         >
-          {words.post}
+          {unconfirmed && !separate ? text.load.retry : words.post}
         </Button>
       </div>
     </div>

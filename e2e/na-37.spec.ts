@@ -356,7 +356,7 @@ test('Tab through a pending comment, its answer and its retry @phone', async ({ 
     const save = await startWrite(post);
     await save(true);
     await expect(post).toHaveJSProperty('disabled', true);
-    await expectFocusThenTab(field, nextLink);
+    await expectFocusThenTab(field, await seen(nextLink));
   });
 
   await test.step('A failed post keeps its retry under the keyboard', async () => {
@@ -364,7 +364,7 @@ test('Tab through a pending comment, its answer and its retry @phone', async ({ 
     const fail = await startWrite(post);
     await fail(false);
     await expect(row.getByRole('alert')).toContainText('Try again');
-    await expectFocusThenTab(retry, nextLink);
+    await expectFocusThenTab(retry, await seen(nextLink));
   });
 
   await test.step('Moving to another item during a retry keeps that place', async () => {
@@ -372,7 +372,7 @@ test('Tab through a pending comment, its answer and its retry @phone', async ({ 
     await expectFocusThenTab(post, nextLink);
     await save(true);
     await expect(post).toHaveJSProperty('disabled', true);
-    await expectFocusThenTab(nextLink, nextCheer);
+    await expectFocusThenTab(nextLink, await seen(nextCheer));
   });
 
   await test.step('A separate draft survives a failed post and retry', async () => {
@@ -386,7 +386,7 @@ test('Tab through a pending comment, its answer and its retry @phone', async ({ 
     await save(true);
     await expect(field).toHaveValue(nextDraft);
     await expect(post).toBeEnabled();
-    await expectFocusThenTab(post, nextLink);
+    await expectFocusThenTab(post, await seen(nextLink));
   });
 
   await test.step('Moving to another item before a failure keeps that place', async () => {
@@ -394,7 +394,7 @@ test('Tab through a pending comment, its answer and its retry @phone', async ({ 
     await expectFocusThenTab(post, nextLink);
     await fail(false);
     await expect(retry).toBeEnabled();
-    await expectFocusThenTab(nextLink, nextCheer);
+    await expectFocusThenTab(nextLink, await seen(nextCheer));
   });
 });
 
