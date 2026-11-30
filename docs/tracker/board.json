@@ -5149,12 +5149,12 @@
       "story": "4.1",
       "title": "See what the chapter got done",
       "parent": "NA-4",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-4-stories.md#story-41-see-what-the-chapter-got-done",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-30T08:40",
-      "updates": 19,
+      "updated": "2026-11-30T15:04",
+      "updates": 20,
       "comments": [
         {
           "at": "2026-11-29T17:12",
@@ -5309,6 +5309,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "Verified public gallery playback at phone width. The four originals match the QA MP4 files byte for byte. AC1 plays and seeks (21 s), AC2 (42 s), AC3 (24 s) and AC4 (45 s). https://nucleate-app-evidence.pages.dev/na-36/"
+        },
+        {
+          "at": "2026-11-30T15:04",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 4."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-36/"
@@ -5319,12 +5325,12 @@
       "story": "4.2",
       "title": "Cheer and comment",
       "parent": "NA-4",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-4-stories.md#story-42-cheer-and-comment",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-30T12:18",
-      "updates": 43,
+      "updated": "2026-11-30T15:04",
+      "updates": 44,
       "comments": [
         {
           "at": "2026-11-29T20:41",
@@ -5646,6 +5652,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "Verified the replacement QA originals on the public gallery at phone width. All three play and seek and match the independently approved MP4 bytes exactly. AC1 is 39.20 seconds, AC2 is 61.84 seconds and AC3 is 34.28 seconds, including the corrected Book the room ending. https://nucleate-app-evidence.pages.dev/na-37/"
+        },
+        {
+          "at": "2026-11-30T15:04",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 4."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-37/"
@@ -5670,12 +5682,12 @@
       "story": "4.4",
       "title": "Get notifications in the app and by email",
       "parent": "NA-4",
-      "status": "In Acceptance",
+      "status": "Done",
       "source": "docs/stories/nucleate-app-epic-4-stories.md#story-44-get-notifications-in-the-app-and-by-email",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-30T14:03",
-      "updates": 37,
+      "updated": "2026-11-30T15:04",
+      "updates": 38,
       "comments": [
         {
           "at": "2026-11-29T22:34",
@@ -5938,6 +5950,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "Verified all four public MP4s against the independent QA originals by exact byte comparison. Each video plays and seeks at phone width. The bell/read, mention/review emails, member-local digest and category/stop-link films are all published at https://nucleate-app-evidence.pages.dev/na-39/. The temporary publication branch was removed after verification."
+        },
+        {
+          "at": "2026-11-30T15:04",
+          "author": "themariodiego",
+          "role": "PO",
+          "body": "In Acceptance -> Done. Accepted with the merge of Epic 4."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-39/"
