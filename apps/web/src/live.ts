@@ -2,6 +2,8 @@
 export interface LiveHandlers {
   /** One word the store sent: that something changed, never what (`liveEvents`). */
   onEvent: (event: string) => void;
+  /** Catch a change between the initial HTTP read and the first subscription. */
+  onFirstOpen?: () => void;
   /** The socket was opened again after it was lost: what changed meanwhile was not heard. */
   onReopen: () => void;
   /**
@@ -51,14 +53,16 @@ export function keepLive(
     const made = make(url);
     socket = made;
     made.addEventListener('open', () => {
+      if (!wanted) return;
       opened = true;
       refusals = 0;
       wait = liveTiming.firstWait;
       if (openedOnce) handlers.onReopen();
+      else handlers.onFirstOpen?.();
       openedOnce = true;
     });
     made.addEventListener('message', (event) => {
-      handlers.onEvent(String(event.data));
+      if (wanted) handlers.onEvent(String(event.data));
     });
     made.addEventListener('close', (event) => {
       if (!wanted) return;

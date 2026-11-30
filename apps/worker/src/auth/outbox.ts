@@ -21,4 +21,6 @@ export const mayHaveEmailWritten = __LOCAL_OR_PREVIEW__ ? typedTheCode : servedI
 
 /** Whether an email to this address is written here (`inboxTakes`): to none without the demo module. */
 export const outboxTakes = (env: Env, email: string): boolean =>
-  __LOCAL_OR_PREVIEW__ && inboxTakes(env, email);
+  __LOCAL_OR_PREVIEW__ &&
+  ['local', 'preview'].includes(env.ENVIRONMENT ?? '') &&
+  inboxTakes(env, email);

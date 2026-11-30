@@ -475,8 +475,22 @@ export const text = {
   // What a member is told (story 3.3): a plain list on Home, until story 4.4 adds the bell and the emails.
   notifications: {
     title: 'Notifications',
+    unread: 'Unread',
+    caughtUp: 'You’re all caught up.',
+    count: (n: number) => `Notifications, ${n} unread`,
+    preferences: 'Email preferences',
+    kinds: { mention: 'Mentions', review: 'Review results', digest: 'Weekly digest' },
+    preferenceFailed: 'Your email settings could not be saved. Try again.',
+    preferencesFailed: 'Your email settings could not be loaded.',
+    stopped: 'These emails are turned off',
+    stopFailed: 'Email preferences could not be updated. Try again.',
+    stopInvalid: 'This email link is invalid',
+    stopAdvice: 'Open Notifications in your chapter to change your email preferences.',
+    opening: 'Opening notification…',
+    openFailed: 'This notification could not be opened',
+    stopping: 'Updating email preferences…',
     // One line: what will be listed here.
-    none: 'Nothing yet. Tasks given to you are listed here.',
+    none: 'Task updates, cheers and comments on your work will appear here.',
     notLoaded: 'The notifications could not be loaded.',
     // Each sentence has the task's title after it, in quotes, as a link, and `after` ends it: for
     // a task given to somebody else, with their name.
@@ -516,8 +530,7 @@ export const text = {
     // holder's hands. It stays listed, and still leads to the task.
     over: 'No longer asked',
   },
-  // The chapter's finished work and the member's XP, on Home (story 3.5, answer A4): the small
-  // real feed that stands in for Epic 4's.
+  // Chapter news and the reader's own awards on Home.
   feed: {
     title: 'Feed',
     yourXp: (xp: number) => `You have ${xp} XP.`,
@@ -529,7 +542,33 @@ export const text = {
       'fast-review': (xp: number) => `${xp} XP for a fast review of`,
     } satisfies Record<XpKind, (xp: number) => string>,
     // One line: what will be listed here.
-    none: 'Nothing yet. Approved work is listed here.',
+    none: 'Your chapter’s finished work and news will appear here.',
+    cheer: (count: number) => `Cheer · ${count}`,
+    comments: (count: number) => `Comments · ${count}`,
+    addComment: 'Add a comment',
+    post: 'Post comment',
+    postFailed: 'Posting hasn’t been confirmed. Try again.',
+    closedPostFailed: 'Posting hasn’t been confirmed. Open Comments to try again.',
+    discardRetry: 'Discard retry',
+    discardHint: 'A comment that already posted will stay.',
+    noComments: 'No comments yet.',
+    commentsFailed: 'The comments could not be loaded.',
+    cheerFailed: 'Your cheer could not be updated. Try again.',
+    activityOn: (cheers: number, comments: number) =>
+      [
+        cheers && `${cheers} ${cheers === 1 ? 'cheer' : 'cheers'}`,
+        comments && `${comments} ${comments === 1 ? 'comment' : 'comments'}`,
+      ]
+        .filter(Boolean)
+        .join(' and ') + ' on',
+    more: 'Older entries',
+    olderFailed: 'Older entries could not be loaded.',
+    joined: ' joined the chapter.',
+    shared: (by: string) => `${by} shared a session`,
+    published: (by: string) => `${by} published an event`,
+    backToFeed: 'Back to feed',
+    publicationMissing: 'This item is unavailable',
+    publicationFailed: 'This item could not be loaded',
     notLoaded: 'The feed could not be loaded.',
     // Each sentence has the task's title after it, in quotes, as a link, and `after` ends it.
     finished: (by: string) => `${by} finished`,

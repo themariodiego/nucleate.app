@@ -1,7 +1,9 @@
 import {
   chapterContentsSchema,
   feedSchema,
+  feedPageSchema,
   notificationsSchema,
+  notificationSchema,
   taskSchema,
   tasksSchema,
   type NewTask,
@@ -53,9 +55,15 @@ async function signedIn(person: string, chapter = person.split('.')[0]) {
   const send = (path: string, method: string, body: unknown) =>
     ask(at + path, { method, headers, body: JSON.stringify(body) });
   const tasks = async () => tasksSchema.parse(await (await ask(at, { headers })).json());
+  const allNotices = async () =>
+    notificationsSchema.parse(
+      await (await ask(`/api/c/${chapter}/notifications`, { headers })).json(),
+    ).notifications;
   return {
+    allNotices,
     headers,
     tasks,
+    task: async (id: string) => (await tasks()).tasks.find((row) => row.id === id),
     titles: async () => (await tasks()).tasks.map(({ title, state }) => `${title} (${state})`),
     write: (task: Partial<NewTask> = {}) => send('', 'POST', { ...clear, ...task }),
     change: (id: string, change: TaskChange | Record<string, unknown>) =>
@@ -73,13 +81,25 @@ async function signedIn(person: string, chapter = person.split('.')[0]) {
     feed: async () => {
       const answer = await ask(`/api/c/${chapter}/feed`, { headers });
       expect(answer.status).toBe(200);
-      return feedSchema.parse(await answer.json());
+      const first = feedSchema.parse(await answer.json());
+      const items = [...first.items];
+      let next = first.next;
+      while (next) {
+        const older = await ask(`/api/c/${chapter}/feed?before=${encodeURIComponent(next)}`, {
+          headers,
+        });
+        const page = feedPageSchema.parse(await older.json());
+        items.push(...page.items);
+        next = page.next;
+      }
+      return {
+        xp: first.xp,
+        mine: first.mine,
+        items: items.filter((item) => item.kind === 'task'),
+      };
     },
     /** What this person has been told, newest first. */
-    told: async () => {
-      const answer = await ask(`/api/c/${chapter}/notifications`, { headers });
-      return notificationsSchema.parse(await answer.json()).notifications;
-    },
+    told: async () => (await allNotices()).map((n) => notificationSchema.parse(n)),
   };
 }
 /** Alpha's people by the id of their row in the chapter. */
@@ -131,7 +151,32 @@ const eventsOf = async (taskId: string) =>
 const written = async (answer: Response) => taskSchema.parse(await answer.json());
 // The demo data's own task in Alpha, beside the three every chapter starts with.
 const demoTask = 'Book a room for the winter meetup';
-const open = [...startingTasks, demoTask].map((title) => `${title} (open)`);
+const finished = { id: 'demo-alpha-finished', title: 'Finish the welcome guide' };
+const seededLedger = {
+  member_id: alpha.member2,
+  amount: 25,
+  kind: 'task-approved',
+  task_id: finished.id,
+};
+const seededAward = {
+  id: finished.id + '-award',
+  task: finished,
+  kind: 'task-approved',
+  xp: 25,
+  at: '2026-11-28T09:00:00.000Z',
+};
+const seededEntry = {
+  id: 'task-' + seededAward.id,
+  kind: 'task',
+  task: finished,
+  by: { id: alpha.member2, name: 'Anton Example', photo: null },
+  xp: 25,
+  at: seededAward.at,
+};
+const initialBoard = [
+  `${finished.title} (done)`,
+  ...[...startingTasks, demoTask].map((title) => `${title} (open)`),
+];
 
 /** What Alpha's store keeps of its tasks, read from its own table. */
 const rows = () =>
@@ -142,6 +187,7 @@ const rows = () =>
   );
 
 beforeEach(async () => {
+  vi.spyOn(clock, 'now').mockReturnValue(new Date('2026-12-01T09:00:00Z'));
   await env.DIRECTORY.exec('DELETE FROM sessions');
   expect((await ask('/api/demo/reset', { method: 'POST', headers: seed })).status).toBe(204);
 });
@@ -152,8 +198,10 @@ afterEach(() => {
 it('tells every member the tasks a chapter starts with, each a clear task on the board, and what a task is written with', async () => {
   for (const person of ['alpha.lead', 'alpha.coordinator', 'alpha.member1']) {
     const { tasks, teams, playbooks, xp, timeZone } = await (await signedIn(person)).tasks();
-    expect(tasks.map(({ title }) => title)).toEqual([...startingTasks, demoTask]);
-    for (const task of tasks.slice(0, 3)) {
+    expect(tasks.map(({ title }) => title)).toEqual([finished.title, ...startingTasks, demoTask]);
+    const examples = tasks.filter((task) => task.example);
+    expect(examples.map(({ title }) => title)).toEqual(startingTasks);
+    for (const task of examples) {
       expect(task).toMatchObject({ state: 'open', example: true, suggestedBy: null });
       expect([task.why, task.done].every((words) => words.length > 20)).toBe(true);
     }
@@ -224,7 +272,7 @@ it('lets a lead and a coordinator publish a task, with all it says, and says who
   }
   // Every member finds both on the board, after the three it started with.
   expect(await (await signedIn('alpha.member2')).titles()).toEqual([
-    ...open,
+    ...initialBoard,
     'By alpha.lead (open)',
     'By alpha.coordinator (open)',
   ]);
@@ -268,7 +316,7 @@ it('gives a member who coordinates a team nothing a member lacks, also for that 
   expect((await agnes.write({ ...forHerTeam, title: 'Hers', state: 'suggested' })).status).toBe(
     201,
   );
-  expect(await agnes.titles()).toEqual([...open, 'Hers (suggested)']);
+  expect(await agnes.titles()).toEqual([...initialBoard, 'Hers (suggested)']);
 });
 
 it('publishes no task that does not say why it matters and what done looks like: 400, new or kept as a draft, and nothing is kept', async () => {
@@ -300,12 +348,14 @@ it('keeps a draft for those who may publish, and off the board for everybody els
   expect(draft).toMatchObject({ state: 'draft', done: '' });
 
   // A draft is every publisher's, and no member's: not among the tasks, and not at `/contents`.
-  expect(await asta.titles()).toEqual([...open, 'A draft (draft)']);
-  expect(await aksel.titles()).toEqual([...open, 'A draft (draft)']);
-  expect(await alma.titles()).toEqual(open);
+  expect(await asta.titles()).toEqual([...initialBoard, 'A draft (draft)']);
+  expect(await aksel.titles()).toEqual([...initialBoard, 'A draft (draft)']);
+  expect(await alma.titles()).toEqual(initialBoard);
   const contents = await ask('/api/c/alpha/contents', { headers: alma.headers });
   const listed = chapterContentsSchema.parse(await contents.json()).tasks;
-  expect(listed.map(({ title }) => title).sort()).toEqual([...startingTasks, demoTask].sort());
+  expect(listed.map(({ title }) => title).sort()).toEqual(
+    [finished.title, ...startingTasks, demoTask].sort(),
+  );
   expect((await rows()).at(-1)).toMatchObject({ published_by: null, published_at: null });
 
   // Saved again as a draft, with other words; then published, by the coordinator, a day later.
@@ -322,7 +372,7 @@ it('keeps a draft for those who may publish, and off the board for everybody els
     published_by: 'member-demo-alpha.coordinator',
     published_at: Date.parse('2026-12-02T09:00:00Z'),
   });
-  expect(await alma.titles()).toEqual([...open, 'Published (open)']);
+  expect(await alma.titles()).toEqual([...initialBoard, 'Published (open)']);
 });
 
 it('writes over no task that is on the board: publishing twice, or by two at once, publishes once', async () => {
@@ -365,9 +415,9 @@ it('lets every member suggest a task, shows it to its member and to those who ma
     published_by: null,
   });
 
-  expect(await alma.titles()).toEqual([...open, 'A quiz night (suggested)']);
-  expect(await aksel.titles()).toEqual([...open, 'A quiz night (suggested)']);
-  expect(await anton.titles()).toEqual(open);
+  expect(await alma.titles()).toEqual([...initialBoard, 'A quiz night (suggested)']);
+  expect(await aksel.titles()).toEqual([...initialBoard, 'A quiz night (suggested)']);
+  expect(await anton.titles()).toEqual(initialBoard);
   // A lead's own suggestion is one like any other.
   expect((await (await signedIn('alpha.lead')).write({ state: 'suggested' })).status).toBe(201);
 });
@@ -420,7 +470,11 @@ it('lets a lead or coordinator decide on a suggestion: published with their chan
   const asDecided = { ...stickers, state: 'declined', yours: false };
   expect(await written(declined)).toEqual(asDecided);
   expect([again.status, await written(again)]).toEqual([200, asDecided]);
-  expect(await alma.titles()).toEqual([...open, 'A quiz night (open)', 'Stickers (declined)']);
+  expect(await alma.titles()).toEqual([
+    ...initialBoard,
+    'A quiz night (open)',
+    'Stickers (declined)',
+  ]);
   // A suggestion is no draft: it is published or declined, not kept as somebody else's draft.
   const asDraft = await asta.change(stickers.id, { ...clear, state: 'draft' });
   expect([asDraft.status, await asDraft.json()]).toEqual([409, { refused: 'moved' }]);
@@ -558,7 +612,7 @@ it('reads a task from before story 3.1 as a draft: a title alone, for those who 
   });
   const old = (await (await signedIn('alpha.lead')).tasks()).tasks.find(({ id }) => id === 'old');
   expect(old).toMatchObject({ state: 'draft', why: '', done: '', size: 'medium', due: null });
-  expect(await (await signedIn('alpha.member1')).titles()).toEqual(open);
+  expect(await (await signedIn('alpha.member1')).titles()).toEqual(initialBoard);
 });
 
 it('loads the demo data again over tasks that name a team, a playbook and the member who suggested them', async () => {
@@ -568,7 +622,7 @@ it('loads the demo data again over tasks that name a team, a playbook and the me
 
   expect((await ask('/api/demo/reset', { method: 'POST', headers: seed })).status).toBe(204);
 
-  expect(await asta.titles()).toEqual(open);
+  expect(await asta.titles()).toEqual(initialBoard);
 });
 
 /** What a tab's socket is answered next: a message, or the close that ended it. */
@@ -584,7 +638,7 @@ const next = (socket: WebSocket) =>
 it('lets any member claim an open task: it is in progress under their name, with their photo, and a member who holds nothing is told so', async () => {
   vi.spyOn(clock, 'now').mockReturnValue(new Date('2026-12-01T09:00:00Z'));
   const [alma, anton] = [await signedIn('alpha.member1'), await signedIn('alpha.member2')];
-  const before = (await alma.tasks()).tasks[0];
+  const before = await alma.task('demo-task-1');
   expect(before).toMatchObject({ state: 'open', holder: null, givenBack: null });
   const claimed = await alma.claim('demo-task-1');
   expect(claimed.status).toBe(200);
@@ -602,10 +656,11 @@ it('lets any member claim an open task: it is in progress under their name, with
     { member_id: alpha.member1, kind: 'claimed', detail: '' },
   ]);
   // Every member sees who holds it; a lead and a coordinator claim like anybody.
-  expect((await anton.tasks()).tasks[0]?.holder?.name).toBe('Alma Example');
+  expect((await anton.task('demo-task-1'))?.holder?.name).toBe('Alma Example');
   expect((await (await signedIn('alpha.lead')).claim('demo-task-2')).status).toBe(200);
   expect((await (await signedIn('alpha.coordinator')).claim('demo-task-3')).status).toBe(200);
   expect(await anton.titles()).toEqual([
+    `${finished.title} (done)`,
     ...startingTasks.map((title) => `${title} (in progress)`),
     `${demoTask} (open)`,
   ]);
@@ -834,7 +889,7 @@ it('names a paused holder’s photo to nobody: the holder is told through the on
   expect(photo.status).toBe(200);
   const { photo: named } = await photo.json<{ photo: string }>();
   expect((await alma.claim('demo-task-1')).status).toBe(200);
-  expect((await anton.tasks()).tasks[0]?.holder).toEqual({
+  expect((await anton.task('demo-task-1'))?.holder).toEqual({
     id: alpha.member1,
     name: 'Alma Example',
     photo: named,
@@ -847,7 +902,7 @@ it('names a paused holder’s photo to nobody: the holder is told through the on
   expect(paused.status).toBe(200);
   // Still the holder, by name; the photo is served to nobody (story 2.5), so it is named to nobody.
   for (const who of [anton, asta]) {
-    expect((await who.tasks()).tasks[0]?.holder).toEqual({
+    expect((await who.task('demo-task-1'))?.holder).toEqual({
       id: alpha.member1,
       name: 'Alma Example',
       photo: null,
@@ -894,7 +949,10 @@ it('of two who claim one task at the same moment, gives it to one and tells the 
   expect(both.map(({ status }) => status).sort()).toEqual([200, 409]);
   const lost = both.find(({ status }) => status === 409);
   expect(await lost?.json()).toEqual({ refused: 'gone' });
-  const holders = (await rows()).filter(({ holder_id }) => holder_id !== null);
+  const holders = (await rows()).filter(
+    ({ holder_id, state }) => holder_id !== null && state !== 'done',
+  );
+  expect((await rows()).find((row) => row.id === finished.id)?.holder_id).toBe(alpha.member2);
   expect(holders).toHaveLength(1);
   expect([alpha.member1, alpha.member2]).toContain(holders[0]?.holder_id);
   // Claimed again by anybody, it has gone; a task in review or done would be no different.
@@ -961,7 +1019,7 @@ it('lets the holder hand a task in with a note and at least one link (story 3.4)
   ];
   expect((await alma.claim('demo-task-1')).status).toBe(200);
   // Held and not yet handed in: the task names who will review it, and no submission.
-  expect((await alma.tasks()).tasks[0]).toMatchObject({
+  expect(await alma.task('demo-task-1')).toMatchObject({
     reviewer: { id: alpha.lead, name: 'Asta Example', photo: null },
     submission: null,
   });
@@ -995,7 +1053,7 @@ it('lets the holder hand a task in with a note and at least one link (story 3.4)
     { member_id: alpha.member1, kind: 'submitted', detail: submission?.id },
   ]);
   // Every member reads what was handed in; the reviewer is told that work waits, nobody else is.
-  expect((await anton.tasks()).tasks[0]?.submission?.links).toHaveLength(2);
+  expect((await anton.task('demo-task-1'))?.submission?.links).toHaveLength(2);
   expect(await asta.told()).toEqual([
     {
       id: expect.any(String) as string,
@@ -1258,7 +1316,7 @@ it('lists the tasks on the board by when each was published, not written, and th
   expect((await asta.change(draft.id, published)).status).toBe(200);
 
   expect(await asta.titles()).toEqual([
-    ...open,
+    ...initialBoard,
     'Written second, published first (open)',
     'Written first, published last (open)',
   ]);
@@ -1300,6 +1358,7 @@ it('lets the reviewer approve work that was handed in (story 3.5): the task is d
   // One entry for each award, and never a total: the task's size's XP to whoever did the work (a
   // small task, 10 as every chapter starts), and the fast review's to the reviewer.
   expect(await ledger()).toEqual([
+    seededLedger,
     { member_id: alpha.member1, amount: 10, kind: 'task-approved', task_id: 'demo-task-1' },
     { member_id: alpha.lead, amount: 5, kind: 'fast-review', task_id: 'demo-task-1' },
   ]);
@@ -1311,6 +1370,7 @@ it('lets the reviewer approve work that was handed in (story 3.5): the task is d
   expect((await asta.told()).map(({ kind }) => kind)).toEqual(['submitted']);
   // The feed: every member reads who finished what, for how much, and their own XP alone.
   const entry = {
+    kind: 'task',
     id: expect.any(String) as string,
     by: { id: alpha.member1, name: 'Alma Example', photo: null },
     task: { id: 'demo-task-1', title: startingTasks[0] },
@@ -1328,16 +1388,20 @@ it('lets the reviewer approve work that was handed in (story 3.5): the task is d
   expect(await alma.feed()).toEqual({
     xp: 10,
     mine: [award('task-approved', 10)],
-    items: [entry],
+    items: [entry, seededEntry],
   });
-  expect(await asta.feed()).toEqual({ xp: 5, mine: [award('fast-review', 5)], items: [entry] });
-  expect(await anton.feed()).toEqual({ xp: 0, mine: [], items: [entry] });
+  expect(await asta.feed()).toEqual({
+    xp: 5,
+    mine: [award('fast-review', 5)],
+    items: [entry, seededEntry],
+  });
+  expect(await anton.feed()).toEqual({ xp: 25, mine: [seededAward], items: [entry, seededEntry] });
   // Done is the end of it: approved again, or sent back, it is moved, and nothing more is written.
   const again = await asta.approve('demo-task-1');
   expect([again.status, await again.json()]).toEqual([409, { refused: 'moved' }]);
   const back = await asta.sendBack('demo-task-1');
   expect([back.status, await back.json()]).toEqual([409, { refused: 'moved' }]);
-  expect(await ledger()).toHaveLength(2);
+  expect(await ledger()).toHaveLength(3);
   expect(await alma.told()).toHaveLength(1);
 });
 
@@ -1371,10 +1435,11 @@ it('lets the reviewer send work back with a comment (story 3.5): the task is in 
     ['sent-back', 'Asta Example'],
   ]);
   expect(await ledger()).toEqual([
+    seededLedger,
     { member_id: alpha.lead, amount: 5, kind: 'fast-review', task_id: 'demo-task-1' },
   ]);
-  // Nothing is in the feed yet: nothing is finished; the reviewer's own award says what it is for.
-  expect(await alma.feed()).toEqual({ xp: 0, mine: [], items: [] });
+  // Sending work back leaves the feed as seeded. The reviewer still sees their own award.
+  expect(await alma.feed()).toEqual({ xp: 0, mine: [], items: [seededEntry] });
   expect((await asta.feed()).mine.map(({ kind, xp }) => [kind, xp])).toEqual([['fast-review', 5]]);
   // The holder hands it in again: the newest submission is the task's, and the comment is history.
   vi.spyOn(clock, 'now').mockReturnValue(new Date('2026-12-01T11:00:00Z'));
@@ -1388,6 +1453,7 @@ it('lets the reviewer send work back with a comment (story 3.5): the task is in 
   // Approved then: the holder's XP once, and the reviewer's fast review not a second time.
   expect((await asta.approve('demo-task-1')).status).toBe(200);
   expect(await ledger()).toEqual([
+    seededLedger,
     { member_id: alpha.lead, amount: 5, kind: 'fast-review', task_id: 'demo-task-1' },
     { member_id: alpha.member1, amount: 10, kind: 'task-approved', task_id: 'demo-task-1' },
   ]);
@@ -1496,6 +1562,7 @@ it('credits the fast review only within 48 hours of the submission it answers, a
   vi.spyOn(clock, 'now').mockReturnValue(new Date('2026-12-03T09:00:01Z'));
   expect((await asta.approve('demo-task-2')).status).toBe(200);
   expect(await ledger()).toEqual([
+    seededLedger,
     { member_id: alpha.member1, amount: 12, kind: 'task-approved', task_id: 'demo-task-1' },
     { member_id: alpha.lead, amount: 5, kind: 'fast-review', task_id: 'demo-task-1' },
     { member_id: alpha.member1, amount: 60, kind: 'task-approved', task_id: 'demo-task-2' },
@@ -1506,6 +1573,7 @@ it('credits the fast review only within 48 hours of the submission it answers, a
   expect((await alma.feed()).items.map(({ task, xp }) => [task.id, xp])).toEqual([
     ['demo-task-2', 60],
     ['demo-task-1', 12],
+    [finished.id, 25],
   ]);
 });
 
@@ -1525,7 +1593,100 @@ it('lists the tasks in review in the order they were handed in, the oldest first
   expect(inReview).toEqual(['demo-task-3', 'demo-task-1']);
   // The rest of the board keeps its order: by when each was published.
   expect((await alma.titles()).filter((title) => !title.endsWith('(in review)'))).toEqual([
+    `${finished.title} (done)`,
     `${startingTasks[1]} (in progress)`,
     `${demoTask} (open)`,
   ]);
+});
+
+it('pages chapter news through tied join times and never returns an unpublished event or private session', async () => {
+  const { headers } = await signedIn('alpha.member1');
+  // Cut the page in the middle of a timestamp shared by members and publications.
+  await runInDurableObject(env.CHAPTER.getByName('demo-alpha'), (_, { storage }) => {
+    expect(
+      storage.sql
+        .exec('SELECT id, kind, title FROM publications WHERE published_at IS NULL ORDER BY id')
+        .toArray(),
+    ).toEqual([
+      { id: 'alpha-draft', kind: 'event', title: 'Draft event proposal' },
+      { id: 'alpha-private', kind: 'session', title: 'Private planning notes' },
+    ]);
+    storage.sql.exec(
+      'UPDATE publications SET published_at = (SELECT MAX(created_at) FROM members) WHERE published_at IS NOT NULL',
+    );
+  });
+  const at = '/api/c/alpha/feed';
+  const first = feedSchema.parse(await (await ask(at, { headers })).json());
+  expect(first.next).toBeTruthy();
+  const response = await ask(at + '?before=' + encodeURIComponent(first.next ?? ''), { headers });
+  const body: unknown = await response.json();
+  const second = feedPageSchema.strict().parse(body);
+  const all = [...first.items, ...second.items];
+  expect(second.next).toBeNull();
+  expect(new Set(all.map((item) => item.id)).size).toBe(all.length);
+  expect(all.filter((item) => item.kind === 'member')).toHaveLength(5);
+  expect(all.filter((item) => item.kind === 'event' || item.kind === 'session')).toHaveLength(4);
+  expect(all.map((item) => item.at)).toEqual(
+    all
+      .map((item) => item.at)
+      .sort()
+      .reverse(),
+  );
+  expect((await ask(at + '?before=unknown', { headers })).status).toBe(400);
+  for (const id of ['alpha-private', 'alpha-draft', 'beta-welcome']) {
+    expect((await ask(at + '/publications/' + id, { headers })).status).toBe(404);
+    expect(all.map((item) => item.id)).not.toContain('publication-' + id);
+  }
+});
+
+it('keeps cheers unique and comments on visible feed items, and groups only other members’ feedback for each author', async () => {
+  const reader = await signedIn('alpha.coordinator');
+  const byId = crypto.randomUUID();
+  for (const [id, owner] of [
+    [seededEntry.id, 'alpha.member2'],
+    ['publication-alpha-outline', 'alpha.member1'],
+    ['publication-alpha-welcome', 'alpha.lead'],
+    ['member-' + alpha.member3, 'alpha.member3'],
+  ] as const) {
+    const at = '/api/c/alpha/feed/' + id;
+    const author = await signedIn(owner);
+    const submit = (headers: typeof reader.headers, suffix: string, body: unknown) =>
+      ask(at + suffix, { method: 'PUT', headers, body: JSON.stringify(body) });
+    for (const who of [author, reader, reader]) {
+      expect((await submit(who.headers, '/cheer', { on: true })).status).toBe(200);
+    }
+    const comment = { id: byId, body: 'Good work.' };
+    for (const write of [comment, comment]) {
+      expect((await submit(reader.headers, '/comments', write)).status).toBe(200);
+    }
+    expect(await (await ask(at + '/comments', { headers: author.headers })).json()).toMatchObject([
+      { body: comment.body, by: 'Aksel Example' },
+    ]);
+    const notes = (await author.allNotices()).filter((n) => n.kind === 'feed');
+    expect(notes).toMatchObject([{ id: 'feed:' + id, cheers: 1, comments: 1 }]);
+    for (const on of [false, false]) {
+      expect((await submit(reader.headers, '/cheer', { on })).status).toBe(200);
+    }
+    expect((await author.allNotices()).filter((n) => n.kind === 'feed')).toMatchObject([
+      { id: 'feed:' + id, cheers: 0, comments: 1 },
+    ]);
+    expect(await reader.told()).toEqual([]);
+  }
+  for (const id of [
+    'publication-alpha-private',
+    'publication-alpha-draft',
+    'publication-beta-welcome',
+    'task-demo-task-1',
+  ]) {
+    const at = '/api/c/alpha/feed/' + id;
+    for (const [path, method, body] of [
+      ['/comments', 'GET', undefined],
+      ['/comments', 'PUT', JSON.stringify({ id: byId, body: 'Private.' })],
+      ['/cheer', 'PUT', JSON.stringify({ on: true })],
+    ] as const) {
+      expect(
+        (await ask(at + path, { headers: reader.headers, method, ...(body && { body }) })).status,
+      ).toBe(404);
+    }
+  }
 });

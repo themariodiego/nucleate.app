@@ -23,7 +23,16 @@ import type { Transaction } from './chapter-store';
 import { isActive, shownMember } from './members';
 import { tell } from './notifications';
 import { questionOf } from './quiet';
-import { members, playbooks, submissions, taskEvents, tasks, teamMembers, teams } from './schema';
+import {
+  members,
+  playbooks,
+  submissions,
+  taskEvents,
+  tasks,
+  teamMembers,
+  teams,
+  xpLedger,
+} from './schema';
 import { settingsForTasks } from './settings';
 import { templatesFor } from './templates';
 import { approvedXpOf, credit } from './xp';
@@ -591,5 +600,75 @@ export function writeDemoTask(tx: Transaction, task: DemoTask, now: Date): void 
   const due = dateIn(inThreeWeeks, settingsForTasks(tx).timeZone);
   tx.insert(tasks)
     .values({ ...task, due, state: 'open', createdAt: now, publishedAt: now })
+    .run();
+}
+
+export type FinishedDemoTask = Pick<Row, 'id' | 'title'> & {
+  publishedBy: string;
+  holderId: string;
+};
+
+/** A past approval, including its work, history and award. Every reset restores the same links and cursor IDs. */
+export function writeFinishedDemoTask(
+  tx: Transaction,
+  finished: FinishedDemoTask,
+  now: Date,
+): void {
+  const { id, publishedBy, holderId } = finished;
+  const started = new Date(now.getTime() - 6 * 86_400_000);
+  const approved = new Date(now.getTime() - 3 * 86_400_000);
+  const submission = `${id}-submission`;
+  tx.insert(tasks)
+    .values({
+      ...finished,
+      why: 'Help visitors find their first task.',
+      done: 'The guide is ready to share.',
+      state: 'done',
+      createdAt: started,
+      publishedAt: started,
+      heldAt: started,
+      updatedAt: approved,
+    })
+    .run();
+  tx.insert(submissions)
+    .values({
+      id: submission,
+      taskId: id,
+      memberId: holderId,
+      note: 'The guide is ready to share.',
+      links: ['https://example.test/guide'],
+      createdAt: started,
+    })
+    .run();
+  tx.insert(taskEvents)
+    .values([
+      { id: id + '-claimed', taskId: id, memberId: holderId, kind: 'claimed', createdAt: started },
+      {
+        id: id + '-submitted',
+        taskId: id,
+        memberId: holderId,
+        kind: 'submitted',
+        detail: submission,
+        createdAt: started,
+      },
+      {
+        id: id + '-approved',
+        taskId: id,
+        memberId: publishedBy,
+        kind: 'approved',
+        detail: submission,
+        createdAt: approved,
+      },
+    ])
+    .run();
+  tx.insert(xpLedger)
+    .values({
+      id: id + '-award',
+      taskId: id,
+      memberId: holderId,
+      kind: 'task-approved',
+      amount: 25,
+      createdAt: approved,
+    })
     .run();
 }

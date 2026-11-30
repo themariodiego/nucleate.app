@@ -1,4 +1,9 @@
-import { notificationsSchema, tasksSchema, type NewTask } from '@nucleate/shared';
+import {
+  publicationSchema,
+  notificationsSchema,
+  tasksSchema,
+  type NewTask,
+} from '@nucleate/shared';
 import { evictDurableObject, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -67,7 +72,9 @@ async function signedIn(person: string, chapter = person.split('.')[0]) {
       const answer = await ask(`${at}/notifications`, { headers });
       return notificationsSchema
         .parse(await answer.json())
-        .notifications.map(({ kind, task, over }) => `${kind} ${task.id}${over ? ' over' : ''}`);
+        .notifications.map((n) =>
+          n.kind === 'feed' ? n.kind : `${n.kind} ${n.task.id}${n.over ? ' over' : ''}`,
+        );
     },
     /** Days pass in the chapter, as the local app's tests ask it, with the seed token. */
     daysPass: (days: unknown, token: Record<string, string> = seed, where = chapter) =>
@@ -120,6 +127,12 @@ beforeEach(async () => {
   await env.DIRECTORY.exec('DELETE FROM sessions');
   vi.spyOn(clock, 'now').mockReturnValue(new Date('2026-12-01T06:00:00Z'));
   expect((await ask('/api/demo/reset', { method: 'POST', headers: seed })).status).toBe(204);
+  // These tests assert the exact wake for task nudges. Members who opt out of the weekly
+  // digest have no competing Monday alarm. The mail suite exercises both together.
+  const chapter = env.CHAPTER.getByName('demo-alpha');
+  for (const person of await chapter.listMembers()) {
+    await chapter.changeMailPreference(person.userId, 'digest', false);
+  }
 });
 afterEach(() => {
   vi.restoreAllMocks();
@@ -387,6 +400,37 @@ it('shows no "given back by" on a task returned to Open after somebody else gave
   expect(await alma.task('demo-task-1')).toMatchObject({ state: 'open', givenBack: null });
 });
 
+it('a membership change that writes a due nudge refreshes the holder’s connected bell', async () => {
+  vi.mocked(clock.now).mockReturnValue(new Date('2099-03-21T12:00:00Z'));
+  const [asta, alma] = [await signedIn('alpha.lead'), await signedIn('alpha.member1')];
+  const task = await asta.write({ due: '2099-03-24' });
+  expect((await alma.claim(task)).status).toBe(200);
+  const tab = await ask('/api/c/alpha/live?notifications=1', {
+    headers: { ...alma.headers, Upgrade: 'websocket' },
+  });
+  const socket = tab.webSocket;
+  if (!socket) throw new Error('The bell did not connect.');
+  socket.accept();
+  const events: string[] = [];
+  socket.addEventListener('message', (event) => {
+    events.push(String(event.data));
+  });
+  try {
+    const now = new Date('2099-03-22T09:00:00Z');
+    vi.mocked(clock.now).mockReturnValue(now);
+    await store().changeMember(
+      'demo-alpha.lead',
+      'member-demo-alpha.coordinator',
+      { status: 'paused' },
+      now,
+    );
+    expect(await alma.told()).toEqual([`due-soon ${task}`]);
+    await expect.poll(() => events).toContain('notifications.changed');
+  } finally {
+    socket.close();
+  }
+});
+
 it('wakes a store that holds tasks and has no alarm with one pass, and moves the alarm when the chapter’s zone changes', async () => {
   const [asta, alma] = [await signedIn('alpha.lead'), await signedIn('alpha.member1')];
   vi.spyOn(clock, 'now').mockReturnValue(new Date('2026-12-01T06:00:00Z'));
@@ -411,6 +455,13 @@ it('lets days pass in a chapter for the local app’s tests, as one of its membe
   vi.spyOn(clock, 'now').mockReturnValue(new Date('2026-12-01T09:00:00Z'));
   expect((await alma.claim('demo-alpha-task-1')).status).toBe(200);
   const before = await alma.task('demo-alpha-task-1');
+  const publicationTime = async () =>
+    publicationSchema.parse(
+      await (
+        await ask('/api/c/alpha/feed/publications/alpha-welcome', { headers: alma.headers })
+      ).json(),
+    ).at;
+  const published = Date.parse(await publicationTime());
   // Not without the token, not for a chapter one is not in, and not with words that are no days.
   expect((await alma.daysPass(7, {})).status).toBe(401);
   expect((await birk.daysPass(7, seed, 'alpha')).status).toBe(404);
@@ -419,6 +470,7 @@ it('lets days pass in a chapter for the local app’s tests, as one of its membe
   expect(await alma.told()).toEqual([]);
 
   expect((await alma.daysPass(7)).status).toBe(204);
+  expect(Date.parse(await publicationTime())).toBe(published - 7 * 86_400_000);
   expect(await alma.told()).toEqual(['quiet demo-alpha-task-1']);
   // The due date moved with the rest: three weeks from the reset, less seven days.
   expect((await alma.task('demo-alpha-task-1'))?.due).toBe('2026-12-15');

@@ -2,6 +2,8 @@ import {
   accents,
   leaderboards,
   memberStatuses,
+  mailKinds,
+  type MailMessage,
   notificationKinds,
   roles,
   taskEventKinds,
@@ -256,6 +258,34 @@ export const xpLedger = sqliteTable(
   (row) => [uniqueIndex('xp_ledger_once').on(row.kind, row.taskId, row.memberId)],
 );
 
+/** One cheer per reader and item (the key "cheer"), or an independently keyed written comment. */
+export const feedFeedback = sqliteTable(
+  'feed_feedback',
+  {
+    itemId: text().notNull(),
+    memberId: text()
+      .notNull()
+      .references(() => members.id),
+    key: text().notNull(),
+    body: text(),
+    read: integer({ mode: 'boolean' }).notNull().default(false),
+    createdAt,
+  },
+  (row) => [primaryKey({ columns: [row.itemId, row.memberId, row.key] })],
+);
+
+/** Only a published event or an explicitly shared session has a publication time. */
+export const publications = sqliteTable('publications', {
+  id,
+  kind: text({ enum: ['event', 'session'] }).notNull(),
+  memberId: text()
+    .notNull()
+    .references(() => members.id),
+  title: text().notNull(),
+  body: text().notNull(),
+  publishedAt: integer({ mode: 'timestamp_ms' }),
+});
+
 /**
  * What a member is told (story 3.3, answer A4): a task was assigned to them, a suggestion of
  * theirs was published, (answer A36) a task they held was taken back or given to somebody else
@@ -283,11 +313,56 @@ export const notifications = sqliteTable(
       .notNull()
       .references(() => members.id),
     toId: text().references(() => members.id),
+    read: integer({ mode: 'boolean' }).notNull().default(false),
     day: text(),
     createdAt,
   },
   (row) => [uniqueIndex('notifications_once').on(row.kind, row.taskId, row.memberId, row.day)],
 );
+
+export const mailPreferenceRevisions = sqliteTable(
+  'mail_preference_revisions',
+  {
+    memberId: text()
+      .notNull()
+      .references(() => members.id),
+    kind: text({ enum: mailKinds }).notNull(),
+    generation: integer().notNull(),
+  },
+  (row) => [primaryKey({ columns: [row.memberId, row.kind] })],
+);
+
+export const mailOff = sqliteTable(
+  'mail_off',
+  {
+    memberId: text()
+      .notNull()
+      .references(() => members.id),
+    kind: text({ enum: mailKinds }).notNull(),
+  },
+  (row) => [primaryKey({ columns: [row.memberId, row.kind] })],
+);
+
+export const mailQueue = sqliteTable('mail_queue', {
+  id,
+  memberId: text()
+    .notNull()
+    .references(() => members.id),
+  kind: text({ enum: mailKinds }).notNull(),
+  path: text().notNull(),
+  message: text({ mode: 'json' }).$type<MailMessage>().notNull(),
+  createdAt,
+  retryAt: integer({ mode: 'timestamp_ms' }),
+});
+
+export const digestSchedule = sqliteTable('digest_schedule', {
+  memberId: text()
+    .primaryKey()
+    .references(() => members.id),
+  zone: text().notNull(),
+  dueAt: integer({ mode: 'timestamp_ms' }).notNull(),
+  lastWeek: text(),
+});
 
 // A member on a team, and a member's request to join one, are each a pair and named by it: a
 // member is on a team once, and asks to join it once.

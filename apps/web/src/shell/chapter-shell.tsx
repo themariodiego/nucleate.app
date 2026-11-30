@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, useAnswer } from '../api';
 import { feedWaitingShape } from '../feed/feed-card';
 import { CouldNotLoadNotice, NothingHere } from '../home-screen';
+import { NotificationBell } from '../notifications/notifications-screen';
 import { notificationsWaiting } from '../notifications/notifications-card';
 import { FirstSignIn, nobodyHere } from '../profile/profile-screens';
 import { text } from '../text';
@@ -49,6 +50,7 @@ const waiting = (
 export function ChapterShell({ chapter }: { chapter: string }) {
   const me = useAnswer(() => api.me(chapter));
   const pathname = useLocation({ select: (location) => location.pathname });
+  const pressed = useLocation({ select: ({ state }) => state.pressed ?? false });
   const { route, place } = useWhere();
   // Every screen stands in a form's column, but the board, which has four columns to hold, and a
   // task's own page, which is read in a reading column (story 3.4); the form a task is written in
@@ -95,15 +97,22 @@ export function ChapterShell({ chapter }: { chapter: string }) {
   return (
     <div data-accent={ready?.chapter.accent} className="contents">
       <Rail me={ready} />
-      <main
-        aria-busy={me.state === 'loading' || signedOut || undefined}
-        className="flex min-h-dvh flex-col items-center gap-16 px-16 pb-toast sm:ml-96 sm:pt-32"
-      >
+      <div className="flex min-h-dvh flex-col items-center gap-16 px-16 pb-toast sm:ml-96 sm:pt-32">
         {/* On a phone the logotype heads every screen; on a computer the rail carries the symbol. */}
-        <div className="sm:hidden">
-          <Logo />
-        </div>
-        <div className={`grid w-full ${width} grid-cols-1 gap-16`}>
+        <header className="chapter-header relative flex w-full max-w-form flex-col items-center sm:h-control sm:flex-row sm:justify-end">
+          <div className="sm:hidden">
+            <Logo />
+          </div>
+          {ready ? (
+            <NotificationBell key={chapter} chapter={chapter} />
+          ) : (
+            <span aria-hidden className="h-control-dense sm:hidden" />
+          )}
+        </header>
+        <main
+          aria-busy={me.state === 'loading' || signedOut || undefined}
+          className={`grid w-full ${width} grid-cols-1 gap-16`}
+        >
           {me.state === 'refused' && !signedOut ? (
             <Card>
               <CouldNotLoadNotice retry={me.retry} />
@@ -112,7 +121,7 @@ export function ChapterShell({ chapter }: { chapter: string }) {
             <MeInChapter value={ready}>
               <KeepMe value={keep}>
                 <KeepChapter value={keepChapter}>
-                  <TitleTakesKeyboard value={namedAt === pathname}>
+                  <TitleTakesKeyboard value={namedAt === pathname || pressed}>
                     <Outlet />
                   </TitleTakesKeyboard>
                 </KeepChapter>
@@ -121,8 +130,8 @@ export function ChapterShell({ chapter }: { chapter: string }) {
           ) : (
             waiting
           )}
-        </div>
-      </main>
+        </main>
+      </div>
       <Bar me={ready} />
       {ready && <MoreSheet me={ready} />}
     </div>

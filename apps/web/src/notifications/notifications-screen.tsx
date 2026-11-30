@@ -1,0 +1,127 @@
+import { liveEvents, timeZoneOrDevice } from '@nucleate/shared';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { Bell } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
+import { api, useAnswer, useLive } from '../api';
+import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
+import { text } from '../text';
+import { Card } from '../ui/card';
+import { NotLoaded } from '../ui/not-loaded';
+import { MailPreferencesCard } from './mail-preferences';
+import { Button } from '../ui/button';
+import { Told } from './notifications-card';
+
+const words = text.notifications;
+const read = 'notification-read';
+function useUnread<T>(chapter: string, question: () => Promise<T>) {
+  const answer = useAnswer(question);
+  useLive(
+    chapter,
+    {
+      onEvent: (event) => {
+        if (event === liveEvents.notifications) answer.refresh();
+      },
+      onFirstOpen: answer.refresh,
+      onReopen: answer.refresh,
+    },
+    true,
+  );
+  return answer;
+}
+
+export function NotificationBell({ chapter }: { chapter: string }) {
+  const count = useUnread(chapter, () => api.unreadCount(chapter));
+  useEffect(() => {
+    window.addEventListener(read, count.refresh);
+    return () => {
+      window.removeEventListener(read, count.refresh);
+    };
+  }, [count.refresh]);
+  return (
+    <Link
+      to="/$chapter/notifications"
+      params={{ chapter }}
+      state={{ pressed: true }}
+      aria-label={count.state === 'ready' ? words.count(count.data) : words.title}
+      className="inline-flex min-h-control-dense min-w-control-dense flex-col items-center justify-center self-end rounded-control bg-surface hover:bg-line sm:min-h-control sm:min-w-control sm:flex-row sm:gap-4 sm:px-8"
+    >
+      <Bell className="size-24" strokeWidth={1.5} aria-hidden />
+      {count.state === 'ready' && count.data > 0 && (
+        <span className="text-body-sm">{count.data > 99 ? '99+' : count.data}</span>
+      )}
+    </Link>
+  );
+}
+
+export function NotificationsScreen() {
+  const { chapter, member } = useMe();
+  const rows = useUnread(chapter.slug, () => api.notifications(chapter.slug, true));
+  const keyboard = useTitleTakesKeyboard();
+  return (
+    <>
+      <Card className="grid gap-16">
+        <h1 {...keyboard} className="text-title sm:text-title-lg">
+          {words.title}
+        </h1>
+        <h2 className="text-title-sm">{words.unread}</h2>
+        {rows.state === 'loading' && <p role="status">{text.load.waiting}</p>}
+        {rows.state === 'refused' && <NotLoaded says={words.notLoaded} retry={rows.retry} />}
+        {rows.state === 'ready' &&
+          (rows.data.length ? (
+            <ul aria-label={words.unread} className="divide-y divide-line">
+              {rows.data.map((told) => (
+                <Told fromBell key={told.id} told={told} zone={timeZoneOrDevice(member.timeZone)} />
+              ))}
+            </ul>
+          ) : (
+            <p>{words.caughtUp}</p>
+          ))}
+      </Card>
+      <MailPreferencesCard />
+    </>
+  );
+}
+
+export function OpenNotification({ id }: { id: string }) {
+  const { chapter } = useMe();
+  const answer = useAnswer(() => api.openNotification(chapter.slug, id));
+  const target = answer.state === 'ready' ? answer.data : undefined;
+  const navigate = useNavigate();
+  const heading = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    if (document.activeElement === document.body) heading.current?.focus();
+  }, []);
+  useEffect(() => {
+    if (!target) return;
+    window.dispatchEvent(new Event(read));
+    void navigate({
+      to:
+        target.kind === 'task'
+          ? '/$chapter/task/$id'
+          : target.kind === 'member'
+            ? '/$chapter/people/$id'
+            : '/$chapter/publications/$id',
+      params: { chapter: chapter.slug, id: target.id },
+      replace: true,
+      state: document.activeElement === heading.current ? { pressed: 'ifUnclaimed' } : {},
+    });
+  }, [target, navigate, chapter.slug]);
+  return (
+    <Card className="grid justify-items-start gap-16">
+      <h1 ref={heading} tabIndex={-1} aria-live="polite" className="text-title-sm">
+        {answer.state === 'refused' ? words.openFailed : words.opening}
+      </h1>
+      {answer.state === 'refused' && (
+        <Button
+          variant="secondary"
+          onClick={() => {
+            heading.current?.focus();
+            answer.retry();
+          }}
+        >
+          {text.load.retry}
+        </Button>
+      )}
+    </Card>
+  );
+}

@@ -8,6 +8,7 @@
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import {
   createExecutionContext,
+  runDurableObjectAlarm,
   runInDurableObject,
   waitOnExecutionContext,
 } from 'cloudflare:test';
@@ -18,6 +19,7 @@ import * as storeSchema from './chapter/schema';
 import type { Approval } from './connector/connector';
 import { connectorServer } from './connector/tools';
 import { demoChapters } from './demo/demo-data';
+import { requestMailPreference } from './directory/mail-preference-intents';
 import worker from './index';
 
 const origin = 'https://nucleate.test';
@@ -81,6 +83,8 @@ const asked = (as: Record<string, string>, method: string, path: string, body: u
  */
 const ofBeta: Record<string, string> = {
   people: 'member-demo-beta.member1',
+  publications: 'beta-welcome',
+  feed: 'publication-beta-welcome',
   members: 'member-demo-beta.member1',
   requests: 'member-demo-beta.member1',
   teams: beta.teams[1]?.id ?? '',
@@ -104,6 +108,8 @@ const taken: Record<string, () => unknown> = {
     links: ['https://example.com/proof'],
   }),
   'POST /api/c/:chapter/tasks/:id/send-back': () => ({ comment: 'Add the photos.' }),
+  'PUT /api/c/:chapter/feed/:id/cheer': () => ({ on: true }),
+  'PUT /api/c/:chapter/feed/:id/comments': () => ({ id: crypto.randomUUID(), body: 'Well done.' }),
   'POST /api/c/:chapter/tasks/:id/comments': () => ({ body: 'Looks good to me.' }),
   // A template of Beta's lead's words (story 3.8), kept for the next task like it.
   'POST /api/c/:chapter/templates': () => ({
@@ -151,6 +157,8 @@ async function allOfBeta() {
     sessions: await rows('sessions', 'user_id', people),
     // What the connector keeps of a member is under a key that names them: `grant:<user>:…`.
     approvals: kept.results.filter(({ key }) => people.includes(String(key).split(':')[1] ?? '')),
+    mailReceipts: await rows('mail_receipts', 'chapter_id', [beta.id]),
+    mailPreferenceIntents: await rows('mail_preference_intents', 'chapter_id', [beta.id]),
     outbox: await rows('outbox', 'to', [guest, ...beta.people.map(({ email }) => email)]),
   };
   return { store, directory };
@@ -251,6 +259,13 @@ beforeAll(async () => {
   expect([photo, request, invited, draft, comment, template].map(({ status }) => status)).toEqual([
     ...[200, 200, 201, 201, 201, 201],
   ]);
+  const mention = await asked(betasLead, 'POST', '/api/c/beta/tasks/demo-beta-task-1/comments', {
+    body: 'Thanks @[member-demo-beta.member1]',
+  });
+  expect(mention.status).toBe(201);
+  const told = await asked(birk, 'GET', '/api/c/beta/notifications');
+  ofBeta.notifications =
+    (await told.json<{ notifications: { id: string }[] }>()).notifications[0]?.id ?? '';
   ofBeta.comments = (await comment.json<{ id: string }>()).id;
   ofBeta.templates = (await template.json<{ id: string }>()).id;
   expect((await approvedFor(birk, beta.slug)).status).toBe(200);
@@ -258,7 +273,24 @@ beforeAll(async () => {
   ofBeta.tasks = (await draft.json<{ id: string }>()).id;
   ofBeta.invitations =
     (await invited.json<{ invitations: { id: string }[] }>()).invitations[0]?.id ?? '';
+  await runDurableObjectAlarm(env.CHAPTER.getByName(beta.id));
+  await requestMailPreference(env, beta.id, 'demo-beta.member1', 'mention', false);
   before = await allOfBeta();
+  expect(before.directory.mailReceipts).toContainEqual(
+    expect.objectContaining({
+      chapter_id: beta.id,
+      user_id: 'demo-beta.member1',
+      kind: 'mention',
+    }),
+  );
+  expect(before.directory.mailPreferenceIntents).toContainEqual(
+    expect.objectContaining({
+      chapter_id: beta.id,
+      user_id: 'demo-beta.member1',
+      kind: 'mention',
+      enabled: 0,
+    }),
+  );
 });
 beforeEach(async () => {
   // A session of its own for each ask: one of the routes ends the session it is asked with.
@@ -378,6 +410,11 @@ it('asks the routes of every story so far, and a tool', () => {
       'POST /api/c/:chapter/tasks/:id/assign',
       'POST /api/c/:chapter/tasks/:id/submit',
       'GET /api/c/:chapter/notifications',
+      'GET /api/c/:chapter/feed',
+      'PUT /api/c/:chapter/feed/:id/cheer',
+      'GET /api/c/:chapter/feed/:id/comments',
+      'PUT /api/c/:chapter/feed/:id/comments',
+      'GET /api/c/:chapter/feed/publications/:id',
       'POST /api/c/:chapter/tasks/:id/still-on-it',
       'POST /api/c/:chapter/tasks/:id/snooze',
       'POST /api/c/:chapter/templates',
@@ -576,7 +613,15 @@ it('would see a change: the picture of Beta holds every table of a chapter’s s
     users: beta.people.map(() => ({})),
     sessions: [{ user_id: 'demo-beta.lead' }, { user_id: 'demo-beta.member1' }],
     approvals: [{ key: expect.stringMatching(/^grant:demo-beta\.member1:/) as string }],
-    outbox: [{ to: guest }],
+    mailReceipts: [
+      {
+        id: ofBeta.notifications,
+        chapter_id: beta.id,
+        user_id: 'demo-beta.member1',
+        kind: 'mention',
+      },
+    ],
+    outbox: [{ to: 'beta.member1@nucleate.test', id: ofBeta.notifications }, { to: guest }],
   });
 
   const betasLead = await signedInAs('beta.lead');

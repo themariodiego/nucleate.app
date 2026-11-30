@@ -1,5 +1,11 @@
 import type { KeyboardEvent, MouseEvent } from 'react';
 
+/** An activating control has left the page, or handed focus to main while its answer is pending. */
+export function keyboardIsOnPage() {
+  const active = document.activeElement;
+  return active === document.body || active?.tagName === 'MAIN';
+}
+
 /**
  * Puts the keyboard on `place`. When that place has left the page, or can no longer take the
  * keyboard, it goes to the screen's main content instead: a place with a name, from where Tab goes

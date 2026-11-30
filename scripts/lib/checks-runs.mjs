@@ -9,9 +9,9 @@ import { refusal } from './github.mjs';
  * @typedef {{ status: number, body: unknown }} Answer
  * @typedef {(path: string, options?: { saveTo?: string, within?: number }) => Promise<Answer>} Read
  *   asks GitHub for one thing about the repository, as `readGitHub` does
- * @typedef {{ id: number, run_number: number, name: string, path: string, event: string, conclusion: string | null, head_branch: string | null }} Run
+ * @typedef {{ id: number, run_number: number, run_attempt?: number, name: string, path: string, event: string, conclusion: string | null, head_branch: string | null }} Run
  * @typedef {{ name: string, status: string, conclusion: string | null }} Step
- * @typedef {{ id: number, html_url: string, steps?: Step[] }} Job
+ * @typedef {{ id: number, name?: string, html_url: string, steps?: Step[] }} Job
  * @typedef {{ id: number, name: string, size_in_bytes: number, expired: boolean, expires_at: string | null }} Artifact
  */
 

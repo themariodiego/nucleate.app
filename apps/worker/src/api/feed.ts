@@ -1,15 +1,49 @@
-import type { Feed } from '@nucleate/shared';
+import { cheerSchema, feedCommentSchema, feedCursorSchema } from '@nucleate/shared';
 import { Hono } from 'hono';
 import { chapterStore } from '../chapter/doors';
+import { bodyOf } from './body';
 import type { InChapter } from './api';
 
-/**
- * The chapter's finished work and the member's own XP (story 3.5, answer A4: the small real feed
- * that stands in for Epic 4's), under `/api/c/:chapter/feed`, behind the session and the
- * membership check like every route of a chapter. The store answers the chapter's approvals, which
- * every member may see, and the asker's own XP.
- */
-export const feed = new Hono<InChapter>().get('/', async (c) => {
-  const answer = await chapterStore(c.env, c.var.chapter).feedFor(c.var.userId);
-  return answer ? c.json<Feed>(answer) : c.notFound();
-});
+/** Home's news and its publication detail share the chapter session and membership checks. */
+export const feed = new Hono<InChapter>()
+  .get('/', async (c) => {
+    const before = feedCursorSchema.optional().safeParse(c.req.query('before'));
+    if (!before.success) return c.body(null, 400);
+    const answer = await chapterStore(c.env, c.var.chapter).feedFor(c.var.userId, before.data);
+    return answer ? c.json(answer) : c.notFound();
+  })
+  .put('/:id/cheer', async (c) => {
+    const asked = await bodyOf(c, cheerSchema);
+    if (!asked) return c.body(null, 400);
+    const answer = await chapterStore(c.env, c.var.chapter).feedbackFor(
+      c.var.userId,
+      c.req.param('id'),
+      asked,
+    );
+    return answer ? c.json(answer) : c.notFound();
+  })
+  .get('/:id/comments', async (c) => {
+    const answer = await chapterStore(c.env, c.var.chapter).feedbackFor(
+      c.var.userId,
+      c.req.param('id'),
+      'read',
+    );
+    return answer ? c.json(answer) : c.notFound();
+  })
+  .put('/:id/comments', async (c) => {
+    const asked = await bodyOf(c, feedCommentSchema);
+    if (!asked) return c.body(null, 400);
+    const answer = await chapterStore(c.env, c.var.chapter).feedbackFor(
+      c.var.userId,
+      c.req.param('id'),
+      asked,
+    );
+    return answer ? c.json(answer) : c.notFound();
+  })
+  .get('/publications/:id', async (c) => {
+    const answer = await chapterStore(c.env, c.var.chapter).publicationFor(
+      c.var.userId,
+      c.req.param('id'),
+    );
+    return answer ? c.json(answer) : c.notFound();
+  });

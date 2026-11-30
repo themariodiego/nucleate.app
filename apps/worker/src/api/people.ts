@@ -10,6 +10,7 @@ import { chapterStore } from '../chapter/doors';
 import { clock } from '../clock';
 import type { Approval } from '../connector/connector';
 import { endApprovals } from '../connector/consent';
+import { applyPendingMailStops } from '../auth/mail-stops';
 import { openDirectory } from '../directory/directory';
 import { memberships } from '../directory/schema';
 import type { InChapter } from './api';
@@ -29,6 +30,7 @@ async function settle(
   origin: string,
   theirs: Approval,
   standing: () => Promise<Standing | undefined>,
+  onActive: () => Promise<void>,
 ) {
   const directory = openDirectory(env);
   const { userId, chapterId } = theirs;
@@ -43,6 +45,7 @@ async function settle(
         .insert(memberships)
         .values({ ...theirs, createdAt: clock.now() })
         .onConflictDoNothing();
+      await onActive();
     } else {
       await directory.delete(memberships).where(theirRow);
       await endApprovals(env, origin, theirs);
@@ -84,7 +87,9 @@ export const people = new Hono<InChapter>()
       // made a member a moment ago, still has the directory say what the store says.
       const standing = () => store.standingOf(id);
       const theirs = { userId: answer.userId, chapterId: chapter.id };
-      await settle(c.env, new URL(c.req.url).origin, theirs, standing);
+      await settle(c.env, new URL(c.req.url).origin, theirs, standing, () =>
+        applyPendingMailStops(c.env, chapter, answer.userId),
+      );
     }
     return c.json<Person>(answer.person);
   });

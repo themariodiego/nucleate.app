@@ -305,7 +305,6 @@ test('AC5: if two people claim at the same moment, one gets it and the other is 
     const carlsAnswer = await his.answer;
     await hers.letGo();
     const norasAnswer = await hers.answer;
-    await Promise.all([page.unroute(`**${claimAt}`), carlsPage.unroute(`**${claimAt}`)]);
     return [carlsAnswer, norasAnswer];
   });
   expect([carls.status(), noras.status()].sort()).toEqual([200, 409]);
@@ -338,6 +337,8 @@ test('AC5: if two people claim at the same moment, one gets it and the other is 
   await test.step('The card under In progress says who: Carl', async () => {
     await expect(await seen(rowOf(page, 'In progress', meetup))).toContainText(names.carl);
   });
+  // Let the post-claim reads finish before Playwright switches off request interception.
+  await Promise.all([page.unroute(`**${claimAt}`), carlsPage.unroute(`**${claimAt}`)]);
   await carlsBrowser.close();
 });
 
@@ -358,7 +359,9 @@ test('The task page hears when somebody else claims the task, and a member who h
   await page.setViewportSize(desktop);
   await page.goto(`/${gamma.slug}/home`);
   await expect(page.getByRole('heading', { level: 2, name: 'Notifications' })).toBeVisible();
-  await expect(page.getByText('Nothing yet. Tasks given to you are listed here.')).toBeVisible();
+  await expect(
+    page.getByText('Task updates, cheers and comments on your work will appear here.'),
+  ).toBeVisible();
   await expectNoAccessibilityViolations(page);
 
   await openTask(page, gamma.slug, id, partners);

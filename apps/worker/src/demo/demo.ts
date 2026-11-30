@@ -25,11 +25,13 @@ import {
   loginTokens,
   memberships,
   outbox,
+  mailReceipts,
+  mailPreferenceIntents,
   sessions,
   users,
 } from '../directory/schema';
 import { servedIn } from '../environment';
-import { demoChapters } from './demo-data';
+import { demoPublications, demoChapters } from './demo-data';
 import { takeTheCode, typedTheCode } from './door-code';
 import { readInbox } from './inbox';
 
@@ -66,6 +68,23 @@ export async function resetDemoData(env: Env, now: Date, forgetConnector = false
     // people can point at rows that are deleted and written again on the way.
     directory.run(sql`PRAGMA defer_foreign_keys = on`),
     ...(ofTheDemo([]) ?? everything),
+    // A local reset keeps authentication mail and other chapters' mail. Old demo deliveries
+    // must leave together with their receipts so replaying the same demo week has a clean id.
+    directory
+      .delete(outbox)
+      .where(
+        inArray(
+          outbox.id,
+          directory
+            .select({ id: mailReceipts.id })
+            .from(mailReceipts)
+            .where(inArray(mailReceipts.chapterId, demoIds)),
+        ),
+      ),
+    directory.delete(mailReceipts).where(ofTheDemo(inArray(mailReceipts.chapterId, demoIds))),
+    directory
+      .delete(mailPreferenceIntents)
+      .where(ofTheDemo(inArray(mailPreferenceIntents.chapterId, demoIds))),
     ...(forgetConnector ? [directory.delete(connectorRecords)] : []),
     directory.delete(invitations).where(ofTheDemo(inArray(invitations.chapterId, demoIds))),
     directory.delete(memberships).where(ofTheDemo(inArray(memberships.chapterId, demoIds))),
@@ -88,10 +107,17 @@ export async function resetDemoData(env: Env, now: Date, forgetConnector = false
       name,
       email,
       role,
-      createdAt: now,
+      createdAt: new Date(now.getTime() - 7 * 86_400_000),
     }));
     const store = storeWithoutMembership(env, chapter.id);
-    const loaded = await store.loadDemo(rows, now, chapter.teams, chapter.task);
+    const loaded = await store.loadDemo(
+      rows,
+      now,
+      chapter.teams,
+      chapter.task,
+      demoPublications(chapter.slug, now),
+      chapter.finished,
+    );
     if (!loaded) throw new Error('A demo chapter’s store holds what is not demo data.');
   }
 }
@@ -132,13 +158,24 @@ const withSeedToken = holderOf('SEED_TOKEN');
  * alone. And behind the local app's own door: it answers in the local app only, to the holder of
  * the seed token, and the store refuses anywhere else whatever route led to it.
  */
-const ofAChapter = new Hono<InChapter>().use(signedIn, inChapter).post('/days-pass', async (c) => {
-  const asked = daysPassSchema.safeParse(await c.req.json().catch(() => undefined));
-  if (!asked.success) return c.body(null, 400);
-  const store = chapterStore(c.env, c.var.chapter);
-  const passed = await store.daysPass(c.var.userId, asked.data.days, clock.now());
-  return passed ? c.body(null, 204) : c.body(null, 403);
-});
+const ofAChapter = new Hono<InChapter>()
+  .use(signedIn, inChapter)
+  .post('/days-pass', async (c) => {
+    const asked = daysPassSchema.safeParse(await c.req.json().catch(() => undefined));
+    if (!asked.success) return c.body(null, 400);
+    const store = chapterStore(c.env, c.var.chapter);
+    const passed = await store.daysPass(c.var.userId, asked.data.days, clock.now());
+    return passed ? c.body(null, 204) : c.body(null, 403);
+  })
+  .post('/mail-at', async (c) => {
+    const body: unknown = await c.req.json().catch(() => null);
+    if (!body || typeof body !== 'object' || !('at' in body) || typeof body.at !== 'string')
+      return c.body(null, 400);
+    const at = new Date(body.at);
+    if (!Number.isFinite(at.getTime())) return c.body(null, 400);
+    const ran = await chapterStore(c.env, c.var.chapter).mailAt(c.var.userId, at);
+    return c.body(null, ran ? 204 : 403);
+  });
 
 /**
  * The one exception to "each chapter on its own" (docs/ARCHITECTURE.md, section 4; question Q26):

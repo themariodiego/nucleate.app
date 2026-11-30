@@ -36,6 +36,27 @@ These wait for the product owner. Asked and answered on 23 November 2026: Q11, Q
 
 ## Answered
 
+### A45 (was Q80) · NA-37, ordinary-member QA evidence · 2026-11-30
+
+**Question:** Authorize an evidence-only return so AC1 shows an ordinary member cheering and withdrawing the cheer, and AC2 shows an ordinary member posting through the composer with a second member verifying the result?
+**Why it matters:** The story names a member. These two recordings use the chapter lead for the actions, as the independent reviewer found at `8f2b89b`. The shared keyboard correction passed design review on both screen sizes.
+**Meanwhile:** NA-37 is In Progress. The review and all implementation commits are on its story branch.
+**Answer:** After the evidence-only return was raised, the product owner asked the team to continue Epic 4 and specifically offered a handoff for the NA-37 and NA-39 evidence. The orchestrator took this as approval to correct the two member-role fixtures and record them independently.
+
+### A44 (was Q79) · Epic 4, repeated loss of keyboard focus · 2026-11-30
+
+**Question:** Resume the epic with a shared regression check for keyboard focus through asynchronous success, failure and retry, and correct the remaining NA-39 findings?
+**Why it matters:** The feed, discussion and email-preference screens each dropped keyboard focus to the document. The implement workflow stops when the same failure appears in three stories.
+**Meanwhile:** NA-36 is In Acceptance. NA-37 and NA-39 stay In Progress on their pushed story branches. Q78 covers the additional return NA-37 needs.
+**Answer:** On 30 November the product owner said, “Fix the shared keyboard regression, allow the extra NA-37 cycle, and resume epic 4 through QA.” Cover the chapter feed, discussion and email preferences, then complete the NA-39 review corrections and QA.
+
+### A43 (was Q78) · NA-37, correcting a failed comment · 2026-11-30
+
+**Question:** May the builder take one additional return to let a member discard an unconfirmed comment and publish an edited draft?
+**Why it matters:** The current screen preserves both the prior submission and a newer draft across reload. The only way to resolve the first is to retry its original wording. The member may want to correct it before publishing. The two ordinary review returns have been used.
+**Meanwhile:** NA-37 stays In Progress on its story branch. NA-39 can use the task notifications already on the epic branch.
+**Answer:** The product owner authorized an additional NA-37 return on 30 November. Members can discard an outstanding submission and publish the correction. Preserve a separate draft and keep retries of the original idempotent.
+
 ### A42 · NA-35 (was Q77) · 2026-11-28
 **Question:** Story 3.8 says a task can be saved as a template and a task created from one. Should a template also be changed in place (its words corrected, or renamed), and should the chapter's templates have a place of their own where they are read and managed, apart from the menu on the form for a new task?
 **Why it matters:** A template that cannot be changed is replaced: a lead starts a task from it, changes the words, saves them as a new template under a new title, and deletes the old one, four steps for a typo. A place of its own would show every template whole before one is chosen, which the menu's titles alone do not; it would also be a screen more to design, build and keep.

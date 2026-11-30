@@ -461,7 +461,9 @@ export class Film {
       `[0]fps=${perSecond},${fitted}${closeUps}[pictures];[1]fps=${perSecond}[words];` +
         '[pictures][words]overlay=shortest=1[film];' +
         // The title card lies over everything until it has been read, and then is gone.
-        '[film][2]overlay=eof_action=pass,format=yuv420p,split[phones][browsers]',
+        // Chromium sends full-range pictures. Convert their levels as well as their pixel layout:
+        // FFmpeg 7 otherwise carries that range into H.264 as yuvj420p.
+        '[film][2]overlay=eof_action=pass,scale=out_range=tv,format=yuv420p,split[phones][browsers]',
       ...['-map', '[phones]', ...forPhones, `${output}.mp4`],
       ...['-map', '[browsers]', ...forBrowsers, `${output}.webm`],
     ]);
