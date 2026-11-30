@@ -5465,8 +5465,8 @@
       "source": "docs/stories/nucleate-app-epic-4-stories.md#story-44-get-notifications-in-the-app-and-by-email",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-30T07:20",
-      "updates": 6,
+      "updated": "2026-11-30T07:24",
+      "updates": 7,
       "comments": [
         {
           "at": "2026-11-29T22:34",
@@ -5503,6 +5503,12 @@
           "author": "Codex",
           "role": "Developer",
           "body": "A44 authorizes the return for digest scheduling on upgrade, delivery and chapter isolation evidence, bell and mobile layout, and the shared email-preference keyboard regression. Use the shared keyboard helper from NA-37. The separate NA-37 evidence decision does not block these fixes."
+        },
+        {
+          "at": "2026-11-30T07:24",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started the A44 review return from f22ec7b. The original feature base remains df256c7."
         }
       ]
     },
