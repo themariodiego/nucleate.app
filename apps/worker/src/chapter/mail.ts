@@ -116,7 +116,7 @@ export async function deliver(
       id: job.id,
       to: email,
       link: '/' + chapter.slug + job.path,
-      message: { ...job.message, stop: '/unsubscribe#' + token },
+      message: { ...job.message, stop: '/settings/unsubscribe#' + token },
       createdAt: now,
     }),
   ]);

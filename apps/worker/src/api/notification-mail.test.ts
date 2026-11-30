@@ -153,7 +153,7 @@ it('on upgrade schedules existing members before a later nudge and keeps an earl
   vi.mocked(clock.now).mockReturnValue(new Date(morning));
   await runDurableObjectAlarm(alpha());
   expect((await mail()).map(({ message }) => JSON.parse(message) as unknown)).toMatchObject([
-    { kind: 'digest', summary: 'Week of 2099-03-23 · 09:00 Asia/Kathmandu' },
+    { kind: 'digest', summary: 'Week of Mon 23 Mar · 09:00 Asia/Kathmandu' },
   ]);
 });
 
@@ -208,6 +208,7 @@ it('each emitted stop link grants only its recipient’s category even after the
   const prefs = { mention: true, review: true, digest: true };
   for (const { kind, stop } of messages) {
     const url = new URL(stop, 'https://nucleate.test');
+    expect(url.pathname).toBe('/settings/unsubscribe');
     const result = await worker.fetch(
       new Request(url.origin + '/api/unsubscribe', {
         method: 'POST',

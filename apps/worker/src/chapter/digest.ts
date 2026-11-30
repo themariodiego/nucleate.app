@@ -1,4 +1,4 @@
-import { addDays, dateIn, momentOf, type MailMessage } from '@nucleate/shared';
+import { addDays, dateIn, dayOfDate, momentOf, type MailMessage } from '@nucleate/shared';
 import { and, eq, gte, inArray, isNotNull, isNull, lt } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
 import { digestSchedule, mailOff, mailQueue, members, tasks, xpLedger } from './schema';
@@ -13,7 +13,7 @@ export function digestMonday(now: Date, zone: string) {
   return { next: morning > now ? morning : momentOf(addDays(monday, 7), 9, zone) };
 }
 
-function fromBoard(tx: Transaction, week: string, zone: string): MailMessage {
+function fromBoard(tx: Transaction, week: string, zone: string, now: Date): MailMessage {
   const done = tx
     .select({ title: tasks.title, name: members.name })
     .from(xpLedger)
@@ -37,13 +37,15 @@ function fromBoard(tx: Transaction, week: string, zone: string): MailMessage {
   const following = addDays(week, 7);
   return {
     kind: 'digest',
-    summary: `Week of ${week} · 09:00 ${zone}`,
+    summary: `Week of ${dayOfDate(week, zone, now)} · 09:00 ${zone}`,
     sections: [
       { heading: 'Done', lines: done.map((t) => t.title + ' — ' + t.name) },
       { heading: 'Open', lines: board.filter((t) => t.state === 'open').map((t) => t.title) },
       {
         heading: 'Due',
-        lines: board.flatMap((t) => (t.due && t.due < following ? [t.due + ' — ' + t.title] : [])),
+        lines: board.flatMap((t) =>
+          t.due && t.due < following ? [dayOfDate(t.due, zone, now) + ' — ' + t.title] : [],
+        ),
       },
     ],
   };
@@ -86,7 +88,7 @@ export function scheduleDigests(tx: Transaction, now: Date): Date | undefined {
         const week = addDays(dateIn(next, zone), -7);
         if (!lastWeek || week > lastWeek) {
           const key = zone + '/' + week;
-          const message = summaries.get(key) ?? fromBoard(tx, week, zone);
+          const message = summaries.get(key) ?? fromBoard(tx, week, zone, now);
           summaries.set(key, message);
           tx.insert(mailQueue)
             .values({

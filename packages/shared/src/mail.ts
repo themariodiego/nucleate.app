@@ -18,7 +18,7 @@ export const messageSchema = z.object({
 export type MailMessage = z.infer<typeof messageSchema>;
 export const notificationEmailSchema = messageSchema.extend({
   link: z.string().regex(/^\/[a-z0-9-]+\/(board|task\/[\w-]+)$/),
-  stop: z.string().regex(/^\/unsubscribe#[0-9a-f]{64}$/),
+  stop: z.string().regex(/^\/(?:settings\/)?unsubscribe#[0-9a-f]{64}$/),
   sentAt: z.iso.datetime(),
   to: z.string(),
   id: z.string(),
