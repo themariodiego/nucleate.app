@@ -49,16 +49,29 @@ function fromBoard(tx: Transaction, week: string, zone: string): MailMessage {
   };
 }
 
-// The next date survives eviction. Its move and the email it becomes are one transaction.
-// If the Worker was unavailable for several weeks, report the most recent due week once.
-export function scheduleDigests(tx: Transaction, now: Date): Date | undefined {
-  const active = tx
+function subscriptions(tx: Transaction, missingOnly = false) {
+  return tx
     .select({ id: members.id, zone: members.timeZone, schedule: digestSchedule })
     .from(members)
     .leftJoin(digestSchedule, eq(digestSchedule.memberId, members.id))
     .leftJoin(mailOff, and(eq(mailOff.memberId, members.id), eq(mailOff.kind, 'digest')))
-    .where(and(eq(members.status, 'active'), isNotNull(members.email), isNull(mailOff.memberId)))
-    .all();
+    .where(
+      and(
+        eq(members.status, 'active'),
+        isNotNull(members.email),
+        isNull(mailOff.memberId),
+        missingOnly ? isNull(digestSchedule.memberId) : undefined,
+      ),
+    );
+}
+
+export const needsDigestSchedule = (tx: Transaction) =>
+  Boolean(subscriptions(tx, true).limit(1).get());
+
+// The next date survives eviction. Its move and the email it becomes are one transaction.
+// If the Worker was unavailable for several weeks, report the most recent due week once.
+export function scheduleDigests(tx: Transaction, now: Date): Date | undefined {
+  const active = subscriptions(tx).all();
   const fallback = settingsForTasks(tx).timeZone;
   const summaries = new Map<string, MailMessage>();
   let first: Date | undefined;

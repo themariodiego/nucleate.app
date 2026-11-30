@@ -49,7 +49,7 @@ import {
 } from './comments';
 import { changed, isActive, seen, seenColumns } from './members';
 import { preferences, setPreference, deliver, pendingMail } from './mail';
-import { scheduleDigests } from './digest';
+import { needsDigestSchedule, scheduleDigests } from './digest';
 import { notificationsFor } from './notifications';
 import { daysPass, nudgePass, snoozeTask, stillOnIt, type Nudged } from './nudges';
 import {
@@ -164,17 +164,19 @@ export class ChapterStore extends DurableObject<Env> {
     this.#db = open(ctx.storage);
     // The runtime answers heartbeats itself, so they never wake a sleeping chapter.
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
-    // Nothing is served until the schema is current, and until a store that holds tasks and has no
-    // alarm (one from before the nudges, or one whose alarm the runtime gave up on) has run one
-    // pass of the nudges and set it (story 3.7). A store with an alarm is left to it: setting one
-    // here would write over the moment the last pass asked for.
     void ctx.blockConcurrencyWhile(async () => {
       await migrate(this.#db, migrations);
-      if (
-        (await ctx.storage.getAlarm()) === null &&
-        (this.#holdsTasks() || this.#db.select({ id: members.id }).from(members).get())
-      ) {
-        await this.#woken(this.#db.transaction((tx) => this.#pass(tx, clock.now())));
+      const alarm = await ctx.storage.getAlarm();
+      const now = clock.now();
+      if (alarm !== null) {
+        if (!this.#db.transaction(needsDigestSchedule)) return;
+        // A chapter upgraded from task nudges can already have an alarm but no weekly schedules.
+        // Preserve an earlier outstanding wake, including a retry of a delivery already queued.
+        const digest = this.#db.transaction((tx) => scheduleDigests(tx, now));
+        const wake = this.#nextWake(digest, now);
+        if (wake && wake.getTime() < alarm) await ctx.storage.setAlarm(wake);
+      } else if (this.#holdsTasks() || this.#db.select({ id: members.id }).from(members).get()) {
+        await this.#woken(this.#withNotices((tx) => this.#pass(tx, now)));
       }
     });
   }
@@ -252,7 +254,7 @@ export class ChapterStore extends DurableObject<Env> {
         .run();
       return true;
     });
-    if (joined) await this.#woken(this.#db.transaction((tx) => this.#pass(tx, now)));
+    if (joined) await this.#woken(this.#withNotices((tx) => this.#pass(tx, now)));
     return joined;
   }
 
@@ -372,7 +374,7 @@ export class ChapterStore extends DurableObject<Env> {
       return true;
     });
     // Nobody holds anything now: whatever the store was to wake for went with the rest.
-    if (loaded) await this.#woken(this.#db.transaction((tx) => this.#pass(tx, now)));
+    if (loaded) await this.#woken(this.#withNotices((tx) => this.#pass(tx, now)));
     return loaded;
   }
 
@@ -555,7 +557,7 @@ export class ChapterStore extends DurableObject<Env> {
       return { userId: member.userId, person };
     });
     if (answer && 'person' in answer && 'status' in change) {
-      await this.#woken(this.#db.transaction((tx) => this.#pass(tx, now)));
+      await this.#woken(this.#withNotices((tx) => this.#pass(tx, now)));
     }
     // Somebody who can open the chapter no longer hears nothing more of it, from this moment.
     if (answer && 'person' in answer && 'status' in change && change.status !== 'active') {
@@ -655,9 +657,15 @@ export class ChapterStore extends DurableObject<Env> {
     };
   }
 
-  async #woken({ wake, moved }: Nudged, retryAt = clock.now()): Promise<void> {
-    if (this.#db.select({ id: mailQueue.id }).from(mailQueue).get() && (!wake || retryAt < wake))
-      wake = retryAt;
+  #nextWake(wake: Date | undefined, retryAt: Date) {
+    return this.#db.select({ id: mailQueue.id }).from(mailQueue).get() && (!wake || retryAt < wake)
+      ? retryAt
+      : wake;
+  }
+
+  async #woken(state: Nudged, retryAt = clock.now()): Promise<void> {
+    const { moved } = state;
+    const wake = this.#nextWake(state.wake, retryAt);
     if (moved) this.broadcast(liveEvents.tasks);
     if (wake) await this.ctx.storage.setAlarm(wake.getTime());
     else await this.ctx.storage.deleteAlarm();
@@ -673,25 +681,36 @@ export class ChapterStore extends DurableObject<Env> {
     await this.#deliverAt(clock.now());
   }
 
-  // Keep subscription changes and removals ordered with the final membership check and handoff.
-  // Only an alarm waits for the demo transport. A failed job stays queued for another wake.
+  // Only the final membership check and handoff of one email need to be ordered with a
+  // change of preferences or a removal. Take the next job afresh after releasing that gate.
   async #deliverAt(now: Date): Promise<void> {
-    await this.ctx.blockConcurrencyWhile(async () => {
-      const state = this.#withNotices((tx) => this.#pass(tx, now));
-      let retry = clock.now();
-      for (const row of this.#db.transaction(pendingMail)) {
+    const pass = () => this.#withNotices((tx) => this.#pass(tx, now));
+    const state = pass();
+    if (!this.#db.select({ id: mailQueue.id }).from(mailQueue).get()) {
+      await this.#woken(state);
+      return;
+    }
+    if (state.moved) this.broadcast(liveEvents.tasks);
+    let retry = clock.now();
+    for (let sent = 0; sent < 25; sent++) {
+      const result = await this.ctx.blockConcurrencyWhile(async () => {
+        const row = this.#db.transaction(pendingMail);
+        if (!row) return 'empty';
         try {
           const chapterId = this.ctx.id.name;
           if (!chapterId) throw new Error('Missing chapter identity');
           await deliver(this.env, chapterId, row, clock.now());
           this.#db.delete(mailQueue).where(eq(mailQueue.id, row.job.id)).run();
+          return 'sent';
         } catch {
-          retry = new Date(clock.now().getTime() + 60_000);
-          break;
+          return 'retry';
         }
-      }
-      await this.#woken(state, retry);
-    });
+      });
+      if (result === 'retry') retry = new Date(clock.now().getTime() + 60_000);
+      if (result !== 'sent') break;
+    }
+    // A task or membership may have changed between handoffs; compute the current wake.
+    await this.#woken(pass(), retry);
   }
 
   async mailAt(userId: string, at: Date): Promise<boolean> {

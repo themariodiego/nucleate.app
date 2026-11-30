@@ -398,6 +398,37 @@ it('shows no "given back by" on a task returned to Open after somebody else gave
   expect(await alma.task('demo-task-1')).toMatchObject({ state: 'open', givenBack: null });
 });
 
+it('a membership change that writes a due nudge refreshes the holder’s connected bell', async () => {
+  vi.mocked(clock.now).mockReturnValue(new Date('2099-03-21T12:00:00Z'));
+  const [asta, alma] = [await signedIn('alpha.lead'), await signedIn('alpha.member1')];
+  const task = await asta.write({ due: '2099-03-24' });
+  expect((await alma.claim(task)).status).toBe(200);
+  const tab = await ask('/api/c/alpha/live?notifications=1', {
+    headers: { ...alma.headers, Upgrade: 'websocket' },
+  });
+  const socket = tab.webSocket;
+  if (!socket) throw new Error('The bell did not connect.');
+  socket.accept();
+  const events: string[] = [];
+  socket.addEventListener('message', (event) => {
+    events.push(String(event.data));
+  });
+  try {
+    const now = new Date('2099-03-22T09:00:00Z');
+    vi.mocked(clock.now).mockReturnValue(now);
+    await store().changeMember(
+      'demo-alpha.lead',
+      'member-demo-alpha.coordinator',
+      { status: 'paused' },
+      now,
+    );
+    expect(await alma.told()).toEqual([`due-soon ${task}`]);
+    await expect.poll(() => events).toContain('notifications.changed');
+  } finally {
+    socket.close();
+  }
+});
+
 it('wakes a store that holds tasks and has no alarm with one pass, and moves the alarm when the chapter’s zone changes', async () => {
   const [asta, alma] = [await signedIn('alpha.lead'), await signedIn('alpha.member1')];
   vi.spyOn(clock, 'now').mockReturnValue(new Date('2026-12-01T06:00:00Z'));

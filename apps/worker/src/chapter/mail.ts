@@ -83,15 +83,15 @@ export const pendingMail = (tx: Transaction) =>
     .from(mailQueue)
     .innerJoin(members, eq(mailQueue.memberId, members.id))
     .orderBy(mailQueue.createdAt, mailQueue.id)
-    .limit(25)
-    .all();
+    .limit(1)
+    .get();
 
 // The directory accepts the email and its receipt in the same transaction. Losing that reply or
 // waking twice cannot publish the email again, even after the demo inbox has expired its row.
 export async function deliver(
   env: Env,
   chapterId: string,
-  row: ReturnType<typeof pendingMail>[number],
+  row: NonNullable<ReturnType<typeof pendingMail>>,
   now: Date,
 ) {
   const { job, email, userId, status } = row;

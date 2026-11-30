@@ -8,6 +8,7 @@
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import {
   createExecutionContext,
+  runDurableObjectAlarm,
   runInDurableObject,
   waitOnExecutionContext,
 } from 'cloudflare:test';
@@ -152,6 +153,7 @@ async function allOfBeta() {
     sessions: await rows('sessions', 'user_id', people),
     // What the connector keeps of a member is under a key that names them: `grant:<user>:…`.
     approvals: kept.results.filter(({ key }) => people.includes(String(key).split(':')[1] ?? '')),
+    mailReceipts: await rows('mail_receipts', 'chapter_id', [beta.id]),
     outbox: await rows('outbox', 'to', [guest, ...beta.people.map(({ email }) => email)]),
   };
   return { store, directory };
@@ -266,7 +268,15 @@ beforeAll(async () => {
   ofBeta.tasks = (await draft.json<{ id: string }>()).id;
   ofBeta.invitations =
     (await invited.json<{ invitations: { id: string }[] }>()).invitations[0]?.id ?? '';
+  await runDurableObjectAlarm(env.CHAPTER.getByName(beta.id));
   before = await allOfBeta();
+  expect(before.directory.mailReceipts).toContainEqual(
+    expect.objectContaining({
+      chapter_id: beta.id,
+      user_id: 'demo-beta.member1',
+      kind: 'mention',
+    }),
+  );
 });
 beforeEach(async () => {
   // A session of its own for each ask: one of the routes ends the session it is asked with.
@@ -586,7 +596,15 @@ it('would see a change: the picture of Beta holds every table of a chapter’s s
     users: beta.people.map(() => ({})),
     sessions: [{ user_id: 'demo-beta.lead' }, { user_id: 'demo-beta.member1' }],
     approvals: [{ key: expect.stringMatching(/^grant:demo-beta\.member1:/) as string }],
-    outbox: [{ to: guest }],
+    mailReceipts: [
+      {
+        id: ofBeta.notifications,
+        chapter_id: beta.id,
+        user_id: 'demo-beta.member1',
+        kind: 'mention',
+      },
+    ],
+    outbox: [{ to: 'beta.member1@nucleate.test', id: ofBeta.notifications }, { to: guest }],
   });
 
   const betasLead = await signedInAs('beta.lead');

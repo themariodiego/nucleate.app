@@ -101,6 +101,62 @@ it('drops pending mail when a member unsubscribes or is paused, even if they lat
   expect(await alpha().unreadCount(recipient)).toBe(2);
 });
 
+it('on upgrade schedules existing members before a later nudge and keeps an earlier outstanding wake', async () => {
+  const profile = await alpha().profileOf(recipient);
+  if (!profile) throw new Error('Missing demo member');
+  await alpha().saveProfile(recipient, { ...profile, timeZone: 'Asia/Kathmandu' }, sunday);
+  // Recreate the previous version's single alarm from an actual held task. The Thursday
+  // deadline makes its first nudge due on Tuesday; the member's digest is due on Monday.
+  for (const person of await alpha().listMembers()) {
+    await alpha().changeMailPreference(person.userId, 'digest', false);
+  }
+  const held = await alpha().startTask(
+    lead,
+    {
+      title: 'Prepare the demo hall',
+      why: 'Welcome the chapter.',
+      done: 'The hall is ready.',
+      state: 'open',
+      size: 'small',
+      due: '2099-03-26',
+      teamId: null,
+      playbookId: null,
+    },
+    sunday,
+  );
+  if (!held || 'refused' in held) throw new Error('Missing task for the nudge');
+  await alpha().claimTask(recipient, held.id, sunday);
+  const tuesday = Date.parse('2099-03-24T09:00:00Z');
+  await runInDurableObject(alpha(), async (_: ChapterStore, { storage }) => {
+    expect(await storage.getAlarm()).toBe(tuesday);
+    storage.sql.exec("DELETE FROM mail_off WHERE kind = 'digest'");
+  });
+  const morning = Date.parse('2099-03-23T03:15:00Z');
+  for (const previous of [tuesday, morning - 60_000]) {
+    await runInDurableObject(alpha(), async (_: ChapterStore, { storage }) => {
+      storage.sql.exec('DELETE FROM digest_schedule');
+      await storage.setAlarm(previous);
+    });
+    await evictDurableObject(alpha());
+    await runInDurableObject(alpha(), async (_: ChapterStore, { storage }) => {
+      expect(
+        storage.sql
+          .exec('SELECT due_at FROM digest_schedule WHERE member_id = ?', member)
+          .toArray(),
+      ).toEqual([{ due_at: morning }]);
+      expect(await storage.getAlarm()).toBe(Math.min(morning, previous));
+    });
+  }
+  vi.mocked(clock.now).mockReturnValue(new Date(morning - 1));
+  await runDurableObjectAlarm(alpha());
+  expect(await mail()).toHaveLength(0);
+  vi.mocked(clock.now).mockReturnValue(new Date(morning));
+  await runDurableObjectAlarm(alpha());
+  expect((await mail()).map(({ message }) => JSON.parse(message) as unknown)).toMatchObject([
+    { kind: 'digest', summary: 'Week of 2099-03-23 · 09:00 Asia/Kathmandu' },
+  ]);
+});
+
 it('an idle chapter wakes without a visit on Monday and never sends a digest to an opted-out member', async () => {
   await alpha().changeMailPreference(recipient, 'digest', false);
   await evictDurableObject(alpha());
