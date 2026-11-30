@@ -1,5 +1,21 @@
 # NA-37 · Cheer and comment
 
+**Verdict — send back for the shared keyboard regression.** Two fresh reviewers assessed `60f49ff`. The failed-comment correction authorized in A43 is covered. A pending save still allows focus to land on a button that becomes disabled when the response arrives. This is part of the keyboard fix authorized in A44.
+
+| Criterion | Independent code review |
+| --- | --- |
+| AC1 · Cheer and undo | Covered by the test that holds the server response while toggling the cheer. |
+| AC2 · Post a comment | Covered by the two-member comment test. The declined write, lost acknowledgement and separate edited draft have browser coverage. |
+| AC3 · Group activity notifications | Covered by the test of one notification for each feed item. |
+
+**Must fix.** At `apps/web/src/feed/feed-actions.tsx:195`, tabbing from the composer to Post comment while the write is pending puts focus on a button that becomes disabled on success. Keep a usable focus target before and after the response. Add a held-response test that presses Tab during the save and verifies the next Tab stop after completion.
+
+**Design approved.** The reviewer inspected the feed, discussion, grouped notifications, publication and return navigation at 390 × 844 and 1440 × 900. The reviewer recommends naming the retry action consistently in the error message and on its button. See `test-results/design/NA-37/independent-60f49ff/phone-discussion-post-error.png`.
+
+The builder passed all 276 browser and 1,042 unit and worker tests. Independent review returned the story before the approval checks or QA recordings.
+
+## Prior reviews
+
 **Verdict — needs a person after two returns.** At `928bb21`, both fresh reviewers found the three acceptance tests sufficient, and design approved. One code finding blocks QA.
 
 ## Remaining finding

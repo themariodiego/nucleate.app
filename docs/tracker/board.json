@@ -5312,12 +5312,12 @@
       "story": "4.2",
       "title": "Cheer and comment",
       "parent": "NA-4",
-      "status": "In Review",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-4-stories.md#story-42-cheer-and-comment",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-30T06:13",
-      "updates": 15,
+      "updated": "2026-11-30T06:18",
+      "updates": 16,
       "comments": [
         {
           "at": "2026-11-29T20:41",
@@ -5408,6 +5408,12 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "Authorized NA-37 return, A43 and A44. Build base a54f322. Test-first commit 7d9ca38 reproduced a missing Discard retry action, a missing focus destination while returning to a loading feed, and a publication response that stole focus after the member moved. The pre-existing discussion retry passed a gate that held every read on mount. 9b3f435 implements comment recovery, 5dd11f5 keeps focus through feed reads and 599f6d2 waits for the next control to render before checking keyboard order.\n\nThe member can retry the original submission ID or discard the outstanding retry. Discard clears the matching recovery copy, clears a composer only if it still represents that exact submission, then reads the discussion again. An independently edited composer keeps its own ID and text. A lost acknowledgement can mean the server accepted the original, so the screen explains that any posted comment stays. Refreshing shows that entry immediately. The correction is a separate, deliberate Post comment. Two-member browser tests compare the payloads and persisted comments for a known rejection and a committed write whose acknowledgement was lost. Retry, close, interrupted requests, reload and new text during a retry retain their earlier coverage. No worker, route or storage migration was needed.\n\nThe shared holdAnswers and expectFocusThenTab helpers in e2e/support/keyboard.ts can be used on email preferences in NA-39. The tests assert the actual active element, press a native Tab and assert its destination. The feed heading stands during loading, failure and retry. When a reader moves to a different control before the answer, the feed and publication respect that choice. Discussion tests hold initial reads and repeated failed/successful retries, and check focus in and outside the composer. The story film now includes correction. The longer idempotence and in-flight reload checks have their own regression case.\n\nFiles changed: apps/web/src/feed/{feed-actions,feed-card,publication-screen}.tsx, apps/web/src/ui/keyboard.ts, apps/web/src/text.ts, e2e/{na-36,na-37}.spec.ts, e2e/support/keyboard.ts, docs/{DESIGN,TEST_STRATEGY}.md and the tracker.\n\nRound 1: types passed. Lint caught an unvalidated Playwright request payload. The test now parses the payload with the existing feed-comment schema.\nRound 2: types, lint and 449 related tests passed. 21 of 22 NA-36/37 browser cases passed. Returning to a formerly absent heading now happens before Try again is rendered. The shared assertion waits for its intended destination before checking the active element and pressing Tab.\nRound 3: types, lint, 449 related tests, all 22 focused browser cases and 1,042 unit and worker tests passed. The full browser run was interrupted after NA-16 showed it must use the exact CI artifact folder, test-results/. Running that case with the repository default passed. No assertion, product code or CI setting changed.\nRound 4: types and lint passed, 449 related tests passed, all 22 focused browser cases passed, all 1,042 unit and worker tests passed, and the complete 276-case browser suite passed in 17.0 minutes. Backlog, empty-database migrations, 168 isolation checks, production and preview build checks and the 166.9 KB shell under its 180 KB budget all passed. Full results and logs are preserved under /tmp/na37-authorized-r4-*.\n\nSigned-in Home and both publication states were inspected at 390 and 1440 pixels. The recovery screenshots at /tmp/na37-authorized-{phone,desktop}-{discard,corrected-draft}.png show the earlier wording, discard control and retained correction with visible focus. Seven recordings passed in /tmp/na37-authorized-recording, including all three criteria with no missed close-ups. Frames inspected at 390 pixels show the 0 → 1 → 0 cheer count, the original wording and discard choice, the retained corrected draft and published correction, and the independent two-cheer and one-cheer notifications. The reviewer can start from the corrected comment and the keyboard return path on Home."
+        },
+        {
+          "at": "2026-11-30T06:18",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. A43 recovery is covered and design approved. Complete the A44 keyboard fix: Tab from the composer to Post comment during a held save; success currently disables the focused control and can drop focus to the body. Add a regression for the pending and settled Tab sequence and respect deliberate movement. The error and button should name the retry action consistently."
         }
       ]
     },
