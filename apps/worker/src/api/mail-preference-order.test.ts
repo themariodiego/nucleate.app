@@ -1,6 +1,7 @@
 import { runDurableObjectAlarm } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import orderedMigration from '../../migrations/directory/0011_ordered_mail_preferences.sql';
 import { clock } from '../clock';
 import { resetDemoData } from '../demo/demo';
 import {
@@ -244,4 +245,35 @@ it('blocks a newly queued delivery after a stop intent is accepted but before ch
   }
   expect((await stopping).status).toBe(204);
   expect((await alpha().mailPreferences(recipient))?.mention).toBe(false);
+});
+
+it('upgrades a populated pending-stop receipt and applies the preserved choice on resume', async () => {
+  const { change } = await pausedRecipient();
+  // Restore the preceding directory schema with a real emitted receipt and accepted paused stop.
+  await env.DIRECTORY.batch([
+    env.DIRECTORY.prepare('DROP TABLE mail_preference_intents'),
+    env.DIRECTORY.prepare(
+      'ALTER TABLE mail_receipts ADD stop_pending integer NOT NULL DEFAULT false',
+    ),
+    env.DIRECTORY.prepare(
+      'CREATE INDEX mail_receipts_stops ON mail_receipts (chapter_id, user_id, stop_pending, kind)',
+    ),
+    env.DIRECTORY.prepare('UPDATE mail_receipts SET stop_pending = true WHERE user_id = ?').bind(
+      recipient,
+    ),
+  ]);
+  await env.DIRECTORY.batch(
+    orderedMigration
+      .split('--> statement-breakpoint')
+      .map((statement) => env.DIRECTORY.prepare(statement.trim())),
+  );
+  expect(await latestMailPreference(env, 'demo-alpha', recipient, 'mention')).toMatchObject({
+    enabled: false,
+  });
+  expect((await change(env, 'active')).status).toBe(200);
+  expect((await alpha().mailPreferences(recipient))?.mention).toBe(false);
+  await env.DIRECTORY.exec('DELETE FROM outbox');
+  await mention();
+  await runDurableObjectAlarm(alpha());
+  expect(await inbox()).toHaveLength(0);
 });
