@@ -5674,8 +5674,8 @@
       "source": "docs/stories/nucleate-app-epic-4-stories.md#story-44-get-notifications-in-the-app-and-by-email",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-30T12:31",
-      "updates": 20,
+      "updated": "2026-11-30T12:35",
+      "updates": 22,
       "comments": [
         {
           "at": "2026-11-29T22:34",
@@ -5796,6 +5796,18 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In Progress. Fresh code review confirms all four criterion tests, but mail.ts:109 acknowledges mail when an active chapter member is temporarily missing directory membership during resume. chapter-store.ts:718 then deletes it. Retain and retry through that gap. Add a regression that holds actual resume reconciliation while creating a mention and running its alarm, then prove one eventual delivery after reconciliation."
+        },
+        {
+          "at": "2026-11-30T12:32",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started the delivery-resilience review return from 949dfb6. Reproducing the actual PATCH-resume directory gap with a held reconciliation and real mention/alarm, preserving intentional paused, removed and opted-out cancellation. Worker checks run independently while design inspects :5273; no app reset or browser run yet."
+        },
+        {
+          "at": "2026-11-30T12:35",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "The new deterministic HTTP regression reproduced the review race at 949dfb6: holding the actual resume reconciliation left the chapter member active and the directory row absent, and the first alarm erased the queued mention. Delivery now explicitly answers complete or retry. Missing directory membership for an active chapter member retains the same job and schedules the existing one-minute retry; intentional suppression and durable receipt acknowledgement still complete it. All 17 targeted mail/resume/paused-stop/preference-order tests pass, including two held-gap alarms, no handoff before the membership gate, eventual exactly-once mail and receipt, and actual PATCH pause/removal cancellation. Types and lint pass. Broader related and full factory checks follow; no app data reset or browser run has interrupted the independent design review."
         }
       ]
     },

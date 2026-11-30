@@ -102,16 +102,18 @@ export async function deliver(
   chapterId: string,
   row: NonNullable<ReturnType<typeof pendingMail>>,
   now: Date,
-) {
+): Promise<'complete' | 'retry'> {
   const { job, email, userId, status } = row;
-  if (status !== 'active' || !email || !outboxTakes(env, email)) return;
+  if (status !== 'active' || !email || !outboxTakes(env, email)) return 'complete';
   const chapter = (await chaptersOf(env, userId)).find((c) => c.id === chapterId);
-  if (!chapter) return;
+  // Resume changes the chapter first. Until its directory row is restored, keep the active
+  // member's job for a later alarm without handing mail to somebody outside the membership gate.
+  if (!chapter) return 'retry';
   const directory = openDirectory(env);
   // Resume may have restored membership while its chapter write is still pending or retrying.
   // The durable receipt intent suppresses handoff throughout that reconciliation window.
   const pending = await latestMailPreference(env, chapterId, userId, job.kind);
-  if (pending && pending.id > row.preferenceRevision && !pending.enabled) return;
+  if (pending && pending.id > row.preferenceRevision && !pending.enabled) return 'complete';
   if (
     await directory
       .select({ id: mailReceipts.id })
@@ -119,7 +121,7 @@ export async function deliver(
       .where(eq(mailReceipts.id, job.id))
       .get()
   )
-    return;
+    return 'complete';
   const token = newId();
   await directory.batch([
     directory
@@ -133,4 +135,5 @@ export async function deliver(
       createdAt: now,
     }),
   ]);
+  return 'complete';
 }

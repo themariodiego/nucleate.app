@@ -714,7 +714,7 @@ export class ChapterStore extends DurableObject<Env> {
         try {
           const chapterId = this.ctx.id.name;
           if (!chapterId) throw new Error('Missing chapter identity');
-          await deliver(this.env, chapterId, row, clock.now());
+          if ((await deliver(this.env, chapterId, row, clock.now())) === 'retry') return 'retry';
           this.#db.delete(mailQueue).where(eq(mailQueue.id, row.job.id)).run();
           return 'sent';
         } catch {
