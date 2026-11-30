@@ -1,12 +1,12 @@
 import { dayOf, timeOfDay, timeZoneOrDevice } from '@nucleate/shared';
 import { Link } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { api, useAnswer } from '../api';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
-import { giveKeyboardTo } from '../ui/keyboard';
+import { giveKeyboardTo, keyboardIsOnPage } from '../ui/keyboard';
 import { waitingLine } from '../ui/skeleton';
 import { titleLink } from '../ui/title-link';
 
@@ -14,7 +14,15 @@ export function PublicationScreen({ id }: { id: string }) {
   const { chapter, member } = useMe();
   const result = useAnswer(() => api.publication(chapter.slug, id));
   const [retried, setRetried] = useState(false);
-  const heading = useTitleTakesKeyboard(retried || result.state === 'refused');
+  const { ref: takeKeyboard, tabIndex } = useTitleTakesKeyboard(
+    retried || result.state === 'refused',
+  );
+  const onTitle = useCallback(
+    (title: HTMLHeadingElement | null) => {
+      if (keyboardIsOnPage()) takeKeyboard(title);
+    },
+    [takeKeyboard],
+  );
   const words = text.feed;
   if (result.state === 'loading')
     return (
@@ -31,7 +39,7 @@ export function PublicationScreen({ id }: { id: string }) {
     const missing = result.refusal === 'not-found';
     return (
       <Card className="grid grid-cols-1 justify-items-start gap-16">
-        <h1 {...heading} className="text-title sm:text-title-lg">
+        <h1 ref={onTitle} tabIndex={tabIndex} className="text-title sm:text-title-lg">
           {missing ? words.publicationMissing : words.publicationFailed}
         </h1>
         {missing ? (
@@ -63,7 +71,7 @@ export function PublicationScreen({ id }: { id: string }) {
   const zone = timeZoneOrDevice(member.timeZone);
   return (
     <Card className="grid grid-cols-1 gap-16">
-      <h1 {...heading} className="text-title wrap-anywhere sm:text-title-lg">
+      <h1 ref={onTitle} tabIndex={tabIndex} className="text-title wrap-anywhere sm:text-title-lg">
         {title}
       </h1>
       <p className="text-body-sm wrap-anywhere text-ink-soft">

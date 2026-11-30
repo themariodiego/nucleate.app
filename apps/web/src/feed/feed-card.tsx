@@ -15,6 +15,7 @@ import { text } from '../text';
 import { Avatar } from '../ui/avatar';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
+import { keyboardIsOnPage } from '../ui/keyboard';
 import { NotLoaded } from '../ui/not-loaded';
 import { Bar } from '../ui/skeleton';
 import { inSentence } from '../ui/title-link';
@@ -98,30 +99,27 @@ function Earned({ award }: { award: Award }) {
   );
 }
 
-/**
- * The card while the feed is on its way: its title and the member's XP in grey over the room of
- * the empty state, with the line that parts the member's XP from the chapter's work, so that a
- * chapter with nothing finished yet sees nothing move when the answer comes. The chapter's shell
- * draws the same shape, unseen, while it asks who the member is (`feedWaitingShape`): that copy is
- * not busy itself, since the shell's main content says so for everything in it, and a screen's one
- * busy card is the one that is really on its way.
- */
-const waitingCard = (busy: boolean) => (
-  <Card aria-busy={busy || undefined} className="grid grid-cols-1 gap-16">
-    <p aria-hidden className="border-b border-line pb-16 text-body-sm">
-      <Bar>{words.yourXp(0)}</Bar>
-    </p>
+const waitingXp = (
+  <p aria-hidden className="border-b border-line pb-16 text-body-sm">
+    <Bar>{words.yourXp(0)}</Bar>
+  </p>
+);
+const waitingNews = (
+  <p aria-hidden className="text-body-sm">
+    <Bar>{words.none}</Bar>
+  </p>
+);
+
+/** The chapter shell reserves the feed's room while it checks the membership. */
+export const feedWaitingShape = (
+  <Card className="grid grid-cols-1 gap-16">
+    {waitingXp}
     <p aria-hidden className="text-title-sm">
       <Bar>{words.title}</Bar>
     </p>
-    <p aria-hidden className="text-body-sm">
-      <Bar>{words.none}</Bar>
-    </p>
-    <p className="sr-only">{text.load.waiting}</p>
+    {waitingNews}
   </Card>
 );
-export const feedWaiting = waitingCard(true);
-export const feedWaitingShape = waitingCard(false);
 
 function FeedList({ first, zone }: { first: Feed; zone: string }) {
   const { chapter } = useMe();
@@ -200,17 +198,18 @@ export function FeedCard() {
   const loaded = useAnswer(() => api.feed(chapter.slug));
   const zone = timeZoneOrDevice(member.timeZone);
   const returning = useLocation({ select: ({ hash }) => hash === 'feed' });
-  const onHeading = useCallback(
-    (title: HTMLHeadingElement | null) => {
-      if (!returning || !title) return;
-      title.focus({ preventScroll: true });
-      title.scrollIntoView({ block: 'start' });
-    },
-    [returning],
-  );
-  if (loaded.state === 'loading') return feedWaiting;
+  const heading = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    if (returning && keyboardIsOnPage()) heading.current?.focus({ preventScroll: true });
+  }, [returning]);
+  useLayoutEffect(() => {
+    if (returning && document.activeElement === heading.current) {
+      heading.current?.scrollIntoView({ block: 'start' });
+    }
+  }, [returning, loaded.state]);
   return (
-    <Card className="grid grid-cols-1 gap-16">
+    <Card className="grid grid-cols-1 gap-16" aria-busy={loaded.state === 'loading' || undefined}>
+      {loaded.state === 'loading' && waitingXp}
       {loaded.state === 'ready' && (
         <div className="grid grid-cols-1 gap-8 border-b border-line pb-16">
           <p className="text-body-sm">{words.yourXp(loaded.data.xp)}</p>
@@ -223,14 +222,19 @@ export function FeedCard() {
           )}
         </div>
       )}
-      <h2 id="feed" ref={onHeading} tabIndex={-1} className="justify-self-start text-title-sm">
+      <h2 id="feed" ref={heading} tabIndex={-1} className="justify-self-start text-title-sm">
         {words.title}
       </h2>
-      {loaded.state === 'refused' ? (
-        <NotLoaded says={words.notLoaded} retry={loaded.retry} />
-      ) : (
-        <FeedList first={loaded.data} zone={zone} />
+      {loaded.state === 'loading' && (
+        <>
+          {waitingNews}
+          <p className="sr-only">{text.load.waiting}</p>
+        </>
       )}
+      {loaded.state === 'refused' && (
+        <NotLoaded says={words.notLoaded} retry={loaded.retry} returnFocus={heading} />
+      )}
+      {loaded.state === 'ready' && <FeedList first={loaded.data} zone={zone} />}
     </Card>
   );
 }
