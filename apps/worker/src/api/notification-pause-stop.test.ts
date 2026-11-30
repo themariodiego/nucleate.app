@@ -144,11 +144,11 @@ it.each(['active', 'paused'] as const)(
           : await ask('/api/unsubscribe', 'POST', { token });
       expect(failed.status).toBe(500);
       const pending = await env.DIRECTORY.prepare(
-        'SELECT stop_pending FROM mail_receipts WHERE user_id = ?',
+        'SELECT count(*) AS pending FROM mail_preference_intents WHERE user_id = ?',
       )
         .bind(recipient)
-        .first<{ stop_pending: number }>();
-      expect(pending?.stop_pending).toBe(1);
+        .first<{ pending: number }>();
+      expect(pending?.pending).toBe(1);
       // Even though resume already restored directory membership, handoff must honor the intent.
       await env.DIRECTORY.exec('DELETE FROM outbox');
       await mention();
@@ -164,10 +164,12 @@ it.each(['active', 'paused'] as const)(
     expect((await alpha().mailPreferences(recipient))?.mention).toBe(false);
     expect(
       (
-        await env.DIRECTORY.prepare('SELECT stop_pending FROM mail_receipts WHERE user_id = ?')
+        await env.DIRECTORY.prepare(
+          'SELECT count(*) AS pending FROM mail_preference_intents WHERE user_id = ?',
+        )
           .bind(recipient)
-          .first<{ stop_pending: number }>()
-      )?.stop_pending,
+          .first<{ pending: number }>()
+      )?.pending,
     ).toBe(0);
     await mention();
     await runDurableObjectAlarm(alpha());

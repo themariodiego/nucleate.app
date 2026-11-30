@@ -19,6 +19,7 @@ import * as storeSchema from './chapter/schema';
 import type { Approval } from './connector/connector';
 import { connectorServer } from './connector/tools';
 import { demoChapters } from './demo/demo-data';
+import { requestMailPreference } from './directory/mail-preference-intents';
 import worker from './index';
 
 const origin = 'https://nucleate.test';
@@ -157,6 +158,7 @@ async function allOfBeta() {
     // What the connector keeps of a member is under a key that names them: `grant:<user>:…`.
     approvals: kept.results.filter(({ key }) => people.includes(String(key).split(':')[1] ?? '')),
     mailReceipts: await rows('mail_receipts', 'chapter_id', [beta.id]),
+    mailPreferenceIntents: await rows('mail_preference_intents', 'chapter_id', [beta.id]),
     outbox: await rows('outbox', 'to', [guest, ...beta.people.map(({ email }) => email)]),
   };
   return { store, directory };
@@ -272,12 +274,21 @@ beforeAll(async () => {
   ofBeta.invitations =
     (await invited.json<{ invitations: { id: string }[] }>()).invitations[0]?.id ?? '';
   await runDurableObjectAlarm(env.CHAPTER.getByName(beta.id));
+  await requestMailPreference(env, beta.id, 'demo-beta.member1', 'mention', false);
   before = await allOfBeta();
   expect(before.directory.mailReceipts).toContainEqual(
     expect.objectContaining({
       chapter_id: beta.id,
       user_id: 'demo-beta.member1',
       kind: 'mention',
+    }),
+  );
+  expect(before.directory.mailPreferenceIntents).toContainEqual(
+    expect.objectContaining({
+      chapter_id: beta.id,
+      user_id: 'demo-beta.member1',
+      kind: 'mention',
+      enabled: 0,
     }),
   );
 });

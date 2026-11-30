@@ -320,6 +320,18 @@ export const notifications = sqliteTable(
   (row) => [uniqueIndex('notifications_once').on(row.kind, row.taskId, row.memberId, row.day)],
 );
 
+export const mailPreferenceRevisions = sqliteTable(
+  'mail_preference_revisions',
+  {
+    memberId: text()
+      .notNull()
+      .references(() => members.id),
+    kind: text({ enum: mailKinds }).notNull(),
+    generation: integer().notNull(),
+  },
+  (row) => [primaryKey({ columns: [row.memberId, row.kind] })],
+);
+
 export const mailOff = sqliteTable(
   'mail_off',
   {

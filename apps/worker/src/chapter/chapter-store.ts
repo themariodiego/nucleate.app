@@ -39,6 +39,10 @@ import { drizzle } from 'drizzle-orm/durable-sqlite';
 import { migrate } from 'drizzle-orm/durable-sqlite/migrator';
 import migrations from '../../migrations/chapter/migrations';
 import { clock } from '../clock';
+import {
+  acknowledgeMailPreference,
+  requestMailPreference,
+} from '../directory/mail-preference-intents';
 import { askerHeader } from './doors';
 import {
   activityFor,
@@ -62,6 +66,7 @@ import {
   notifications,
   mailQueue,
   mailOff,
+  mailPreferenceRevisions,
   digestSchedule,
   onboardingSteps,
   photos,
@@ -150,6 +155,7 @@ function empty(tx: Transaction): void {
     publications,
     mailQueue,
     mailOff,
+    mailPreferenceRevisions,
     digestSchedule,
     notifications,
     xpLedger,
@@ -985,8 +991,37 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   async changeMailPreference(userId: string, kind: MailKind, enabled: boolean) {
+    if (!this.memberOf(userId)) return undefined;
+    const chapterId = this.ctx.id.name;
+    if (!chapterId) throw new Error('Missing chapter identity');
+    const intent = await requestMailPreference(this.env, chapterId, userId, kind, enabled);
+    const saved = await this.applyMailPreference(userId, kind, enabled, intent.id);
+    if (saved) await acknowledgeMailPreference(this.env, intent);
+    return saved;
+  }
+
+  async applyMailPreference(userId: string, kind: MailKind, enabled: boolean, generation: number) {
     return this.#write(userId, clock.now(), (tx, actor) => {
-      setPreference(tx, actor.id, kind, enabled);
+      const previous = tx
+        .select()
+        .from(mailPreferenceRevisions)
+        .where(
+          and(
+            eq(mailPreferenceRevisions.memberId, actor.id),
+            eq(mailPreferenceRevisions.kind, kind),
+          ),
+        )
+        .get();
+      if (generation > (previous?.generation ?? 0)) {
+        setPreference(tx, actor.id, kind, enabled);
+        tx.insert(mailPreferenceRevisions)
+          .values({ memberId: actor.id, kind, generation })
+          .onConflictDoUpdate({
+            target: [mailPreferenceRevisions.memberId, mailPreferenceRevisions.kind],
+            set: { generation },
+          })
+          .run();
+      }
       return preferences(tx, actor.id);
     });
   }

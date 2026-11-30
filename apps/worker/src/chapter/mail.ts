@@ -4,14 +4,22 @@ import {
   type MailMessage,
   type NotificationKind,
 } from '@nucleate/shared';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { hashOf, newId } from '../auth/session';
 import { outboxTakes } from '../auth/outbox';
 import { openDirectory } from '../directory/directory';
 import { chaptersOf } from '../directory/memberships';
 import { mailReceipts, outbox } from '../directory/schema';
+import { latestMailPreference } from '../directory/mail-preference-intents';
 import type { Transaction } from './chapter-store';
-import { digestSchedule, mailOff, mailQueue, members, tasks } from './schema';
+import {
+  digestSchedule,
+  mailOff,
+  mailQueue,
+  mailPreferenceRevisions,
+  members,
+  tasks,
+} from './schema';
 
 export function preferences(tx: Transaction, memberId: string): MailPreferences {
   const result = { mention: true, review: true, digest: true };
@@ -79,6 +87,7 @@ export const pendingMail = (tx: Transaction) =>
       userId: members.userId,
       email: members.email,
       status: members.status,
+      preferenceRevision: sql<number>`coalesce((SELECT generation FROM ${mailPreferenceRevisions} WHERE member_id = ${members.id} AND kind = ${mailQueue.kind}), 0)`,
     })
     .from(mailQueue)
     .innerJoin(members, eq(mailQueue.memberId, members.id))
@@ -101,21 +110,8 @@ export async function deliver(
   const directory = openDirectory(env);
   // Resume may have restored membership while its chapter write is still pending or retrying.
   // The durable receipt intent suppresses handoff throughout that reconciliation window.
-  if (
-    await directory
-      .select({ id: mailReceipts.id })
-      .from(mailReceipts)
-      .where(
-        and(
-          eq(mailReceipts.chapterId, chapterId),
-          eq(mailReceipts.userId, userId),
-          eq(mailReceipts.kind, job.kind),
-          eq(mailReceipts.stopPending, true),
-        ),
-      )
-      .get()
-  )
-    return;
+  const pending = await latestMailPreference(env, chapterId, userId, job.kind);
+  if (pending && pending.id > row.preferenceRevision && !pending.enabled) return;
   if (
     await directory
       .select({ id: mailReceipts.id })

@@ -96,17 +96,25 @@ export const outbox = sqliteTable('outbox', {
 
 // Survives the demo inbox's fifteen-minute window: a signed-out link can still stop its own
 // category. The delivery id also acknowledges retries after the chapter lost the first reply.
-export const mailReceipts = sqliteTable(
-  'mail_receipts',
+export const mailReceipts = sqliteTable('mail_receipts', {
+  id: text().primaryKey(),
+  stopHash: text().notNull().unique(),
+  chapterId: text().notNull(),
+  userId: text().notNull(),
+  kind: text({ enum: mailKinds }).notNull(),
+});
+
+/** Only unapplied choices remain; AUTOINCREMENT never reuses an acknowledged generation. */
+export const mailPreferenceIntents = sqliteTable(
+  'mail_preference_intents',
   {
-    id: text().primaryKey(),
-    stopHash: text().notNull().unique(),
+    id: integer().primaryKey({ autoIncrement: true }),
     chapterId: text().notNull(),
     userId: text().notNull(),
     kind: text({ enum: mailKinds }).notNull(),
-    stopPending: integer({ mode: 'boolean' }).notNull().default(false),
+    enabled: integer({ mode: 'boolean' }).notNull(),
   },
-  (row) => [index('mail_receipts_stops').on(row.chapterId, row.userId, row.stopPending, row.kind)],
+  (row) => [index('mail_preference_intents_scope').on(row.chapterId, row.userId, row.kind)],
 );
 
 /**
