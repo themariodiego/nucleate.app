@@ -4,6 +4,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { desktop, phone } from '../scripts/lib/screens.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import { caption, closeUp, test } from './support/evidence';
+import { expectFocusThenTab, holdAnswers } from './support/keyboard';
 
 const fixtures = {
   alpha: {
@@ -118,16 +119,32 @@ test('AC3: scrolling loads older entries and keeps the ones already shown', asyn
   });
   for (const retry of [false, true]) {
     await home(page);
-    if (retry) await page.route('**/feed?before=*', (route) => route.abort(), { times: 1 });
+    const paging = await holdAnswers(page, '**/feed?before=*');
     const count = await rows(page).count();
     await test.step(
       retry ? 'Retry and read the first older entry' : 'Read older entries with the keyboard',
       async () => {
         await more(page).press('Enter');
-        if (retry) await page.getByRole('button', { name: 'Try again' }).press('Enter');
+        await paging.requested;
+        await expect(more(page)).toBeFocused();
+        paging.answer(!retry);
+        if (retry) {
+          const again = page.getByRole('button', { name: 'Try again' });
+          await expectFocusThenTab(again, page.getByRole('link', { name: 'Home', exact: true }));
+          await page.keyboard.press('Shift+Tab');
+          await expect(again).toBeFocused();
+          const recovery = await holdAnswers(page, '**/feed?before=*');
+          await page.keyboard.press('Enter');
+          await recovery.requested;
+          await expect(more(page)).toBeFocused();
+          recovery.answer(true);
+        }
         const added = rows(page).nth(count).getByRole('link');
         await expect(await see(added)).toBeVisible();
-        await expect(added).toBeFocused();
+        await expectFocusThenTab(
+          added,
+          rows(page).nth(count).getByRole('button', { name: /Cheer/ }),
+        );
       },
     );
   }
@@ -207,8 +224,7 @@ test('Back to feed takes the keyboard to the news after a delayed response', asy
       await expect(page).toHaveURL('/alpha/home#feed');
       await expect(feed).toBeFocused();
       if (retry) {
-        await page.keyboard.press('Tab');
-        await expect(page.getByRole('button', { name: 'Try again' })).toBeFocused();
+        await expectFocusThenTab(feed, page.getByRole('button', { name: 'Try again' }));
         fail = false;
         await page.keyboard.press('Enter');
       }
@@ -223,8 +239,7 @@ test('Back to feed takes the keyboard to the news after a delayed response', asy
         ? 'After retry, Tab reaches the first entry'
         : 'Tab reaches the first entry';
       await test.step(step, async () => {
-        await page.keyboard.press('Tab');
-        await expect(closeUp(rows(page).first().getByRole('link'))).toBeFocused();
+        await expectFocusThenTab(feed, closeUp(rows(page).first().getByRole('link')));
         await caption(page, step, 'bottom');
       });
     }
@@ -256,8 +271,7 @@ test('A failed publication gives the keyboard to the error, retry and recovered 
       await caption(page, 'The error heading receives focus', 'bottom');
     });
     await test.step('Tab from the error heading to Try again', async () => {
-      await page.keyboard.press('Tab');
-      await expect(closeUp(page.getByRole('button', { name: 'Try again' }))).toBeFocused();
+      await expectFocusThenTab(error, closeUp(page.getByRole('button', { name: 'Try again' })));
       await caption(page, 'Tab from the error heading to Try again', 'bottom');
     });
     await test.step('Retry opens the publication at its title', async () => {
@@ -270,4 +284,74 @@ test('A failed publication gives the keyboard to the error, retry and recovered 
       await caption(page, 'Retry opens the publication at its title', 'bottom');
     });
   }
+});
+
+test('Returning to the feed respects a reader who moves during loading or retry', async ({
+  page,
+  as,
+}) => {
+  await as('alpha.member2');
+  await page.setViewportSize(phone.viewport);
+  const feed = page.getByRole('heading', { name: 'Feed', exact: true });
+  const homeLink = page.getByRole('link', { name: 'Home', exact: true });
+  const board = page.getByRole('link', { name: 'Board', exact: true });
+  for (const retry of [false, true]) {
+    await page.goto('/alpha/publications/alpha-private');
+    const initial = await holdAnswers(page, '**/api/c/alpha/feed');
+    await page.getByRole('link', { name: 'Back to feed' }).press('Enter');
+    await initial.requested;
+    await expect(feed).toBeFocused();
+    let pending = initial;
+    if (retry) {
+      initial.answer(false);
+      await expectFocusThenTab(feed, page.getByRole('button', { name: 'Try again' }));
+      pending = await holdAnswers(page, '**/api/c/alpha/feed');
+      await page.keyboard.press('Enter');
+      await pending.requested;
+    }
+    // No feed links are loaded yet. The next keyboard stop after the heading is the phone bar.
+    await expectFocusThenTab(feed, homeLink);
+    pending.answer(true);
+    await expect(rows(page).first()).toBeVisible();
+    await expectFocusThenTab(homeLink, board);
+  }
+});
+
+test('Paging keeps a reader who moved back into the feed', async ({ page, as }) => {
+  await as('alpha.member1');
+  await home(page);
+  const count = await rows(page).count();
+  const last = rows(page).nth(count - 1);
+  const pending = await holdAnswers(page, '**/feed?before=*');
+  await more(page).press('Enter');
+  await pending.requested;
+  await page.keyboard.press('Shift+Tab');
+  await expect(last.getByRole('button', { name: /Comments/ })).toBeFocused();
+  pending.answer(true);
+  const added = rows(page).nth(count).getByRole('link');
+  await expect(added).toBeVisible();
+  await expectFocusThenTab(last.getByRole('button', { name: /Comments/ }), added);
+});
+
+test('A delayed publication retry leaves the keyboard on the navigation when the reader moved', async ({
+  page,
+  as,
+}) => {
+  await as('alpha.member1');
+  await page.setViewportSize(phone.viewport);
+  const url = '**/feed/publications/alpha-welcome';
+  const failed = await holdAnswers(page, url);
+  await page.goto('/alpha/publications/alpha-welcome');
+  await failed.requested;
+  failed.answer(false);
+  const error = page.getByRole('heading', { name: 'This item could not be loaded' });
+  await expectFocusThenTab(error, page.getByRole('button', { name: 'Try again' }));
+  const recovery = await holdAnswers(page, url);
+  await page.keyboard.press('Enter');
+  await recovery.requested;
+  const nav = page.getByRole('link', { name: 'Home', exact: true });
+  await expectFocusThenTab(page.getByRole('main'), nav);
+  recovery.answer(true);
+  await expect(page.getByRole('heading', { name: fixtures.alpha.event })).toBeVisible();
+  await expectFocusThenTab(nav, page.getByRole('link', { name: 'Board', exact: true }));
 });

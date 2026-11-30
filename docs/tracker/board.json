@@ -5319,12 +5319,12 @@
       "story": "4.2",
       "title": "Cheer and comment",
       "parent": "NA-4",
-      "status": "In Progress",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-4-stories.md#story-42-cheer-and-comment",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-30T10:48",
-      "updates": 31,
+      "updated": "2026-11-30T11:56",
+      "updates": 42,
       "comments": [
         {
           "at": "2026-11-29T20:41",
@@ -5544,6 +5544,102 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In QA -> In Progress. AC3 evidence failed at about 29 s. The final keyboard activation opens Book the room while the close-up retains the caption for Print the tags. End on the two notification rows or show the final destination with its own matching caption and frame."
+        },
+        {
+          "at": "2026-11-30T10:50",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started targeted AC3 film correction from f776fe7. Latest QA return is limited to the final keyboard activation caption and crop; the product source and all existing assertions will be retained."
+        },
+        {
+          "at": "2026-11-30T11:36",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-30T11:36",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "NA-37 targeted AC3 evidence return from f776fe7.\n\nThe latest QA comment asked for the final keyboard activation to match its caption and frame. The change in e2e/na-37.spec.ts wraps the existing focus, Tab, Enter and URL assertions in a separate step, “Nora opens ‘Book the room’ by keyboard”. After those assertions, the step switches to the standard phone viewport and names the destination’s exact level-one heading for the film’s close-up. The desktop reading column is wider than a close-up; the phone view makes its heading readable. Every original action and assertion remains at its original viewport. No application, Worker, data or shared evidence-support code changed.\n\nDecision made unattended: retain the real final keyboard navigation and show its destination, rather than ending before the activation. This uses the existing step caption, reading pace and close-up support. No new lower-level tests are needed for this presentation-only correction. QA’s AC1/AC2 passes, AC3 failure, attachments and full comments are preserved on the board; no new QA result or gallery publication was made by the builder.\n\nFactory round 1: types PASS; lint PASS; 447 related tests PASS; 14/14 focused desktop/phone browser cases PASS; 1,042 unit and Worker tests PASS. The full browser run was deliberately interrupted (exit 130), before a framing check, when source inspection showed that the desktop heading would be too wide for a close-up. Its report and files are kept in /tmp/na37-film-r1-interrupted-full. This is not claimed as a passing full run.\n\nBefore round 2, an AC3 recording of the exact final code passed with no missed close-ups. The 36.00-second MP4 and report are in /tmp/na37-film-final-probe. Frames in /tmp/na37-film-final-probe-frames show both grouped rows at 28–31 seconds, then the matching Book the room caption and heading. The last two seconds and exact last frame were inspected at 390 pixels wide. The failed published QA original is preserved in /tmp/na37-film-qa-original-ac3.mp4.\n\nFactory round 2: types PASS; lint PASS; 447 related tests PASS; 14/14 focused desktop/phone browser cases PASS; 1,042 unit and Worker tests PASS; 278/278 browser cases PASS in 20.3 minutes; pnpm check PASS. The full report records zero skips, unexpected results, flakes or runner errors, and its output directory is the default test-results. The backlog, eight migrations on an empty database, 168 isolation cases, production and preview builds, and the 167.0 KB shell under its 180 KB limit all passed. Full results are in /tmp/na37-film-r2-full-artifacts; command logs are /tmp/na37-film-r2-*.log.\n\nAfter the checks, Home was inspected with pnpm look at 390 × 844 and 1440 × 900. Its member identity, notification card and feed controls fit. Pictures are /tmp/na37-film-home-phone.png and /tmp/na37-film-home-desktop.png.\n\nThe required fresh-seed full-spec builder recording passed all eight tests in 4.8 minutes, with zero skips, unexpected results, flakes, runner errors or missed close-ups. Original MP4s, WebMs and the report are in /tmp/na37-film-builder-recording. The final AC3 MP4 is 34.12 seconds. At 25 and 28 seconds both item-linked counts are readable. From about 30 seconds its caption names the keyboard activation of Book the room, and the exact last two seconds and last frame show the matching Book the room heading. These were inspected at 390 pixels wide, including /tmp/na37-film-frames/ac3-exact-last-eight-seconds.jpg and ac3-exact-last-frame-390.png. No source changed after the preflight framing check.\n\nFiles changed: e2e/na-37.spec.ts and the board’s docs/tracker/board.json and board.md. Application and Worker sources match f776fe7. The story is handed back In Review for review and independent QA; the builder has posted no QA result and published no evidence."
+        },
+        {
+          "at": "2026-11-30T11:45",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In QA."
+        },
+        {
+          "at": "2026-11-30T11:45",
+          "author": "Codex",
+          "role": "AI Review",
+          "body": "Fresh code and design reviews approved6b80d15 with no findings. Each criterion has adequate ordinary-member proof, and the final AC3 keyboard step asserts and films the actual Book the room heading. Verified reports on the reviewed source:278 full browser,1042 unit/Worker,447 related,14 focused,168 isolation, migrations/builds and167.0/180KB budget pass; eight builder recordings pass with no missed close-ups. Only spec and tracker changed since preceding review. Proceed with independent fresh-seed QA and frame inspection."
+        },
+        {
+          "at": "2026-11-30T11:55",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC1 — Cheer once, withdraw, and update immediately: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Cheer once, withdraw, and update immediately",
+              "path": "evidence/NA-37/ac1.webm",
+              "bytes": 2481792
+            }
+          ]
+        },
+        {
+          "at": "2026-11-30T11:55",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC2 — Post a comment another member can read: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Post a comment another member can read",
+              "path": "evidence/NA-37/ac2.webm",
+              "bytes": 3768612
+            }
+          ]
+        },
+        {
+          "at": "2026-11-30T11:55",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC3 — One notification per item and matching keyboard destination: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "One notification per item and matching keyboard destination",
+              "path": "evidence/NA-37/ac3.webm",
+              "bytes": 1668942
+            }
+          ]
+        },
+        {
+          "at": "2026-11-30T11:55",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "Independent unattended QA from a41e28f, freshly reset demo data. Ran `pnpm seed` and the full `pnpm e2e:evidence e2e/na-37.spec.ts` exactly once. All eight recording cases passed in 4.8 minutes, with zero skipped, unexpected, flaky or runner errors and no `no close-up` annotations. No product, test or evidence-support code was changed by QA.\n\nAC1 PASS — Carl's ordinary-member identity and Nora's finished work are filmed; the readable Cheer control changes immediately from zero to one and back to zero while the requests are held, and both states survive reload. The close-ups at about 19.25–21.25 and 28.25–30.25 seconds remain readable at 390 px for at least two seconds.\nAC2 PASS — Carl composes “Thanks for booking the room, Nora!” and Nora's ordinary-member session reads his name and saved words together, readable at 390 px around 53.75–55.75 seconds. The recording also shows the retained failed draft, independent correction and the posted “I’ll bring the blue pens.” with Carl's author name.\nAC3 PASS — Nora sees exactly two separate item-linked feedback rows: two cheers on “Book the room” and one cheer on “Print the tags”, readable at 390 px around 23.25–25.25 and 27.25–29.25 seconds. The final keyboard step has its own matching “Nora opens ‘Book the room’ by keyboard” caption. All last-two-second samples at quarter-second spacing and the exact final frame show the matching Book the room heading, without the prior stale Print the tags caption.\n\nThe actual original MP4s were inspected at full size and scaled to 390 pixels wide, sampling every two seconds and the endings more finely; each criterion's proving words are readable for at least two seconds. Frames are in evidence/NA-37/frames/. Canonical reviewed originals are evidence/NA-37/ac1.mp4, ac2.mp4 and ac3.mp4 (39.20 s, 61.84 s and 34.28 s). Board attachments were made from these original MP4s. The untouched recording output, its original results.json and all eight MP4/WebM pairs are preserved in /tmp/qa37-corrected-final-results/ before other tests can clear test-results/.\n\nPublication remains pending. `E2E_OUTPUT=../../tmp/qa37-corrected-final-results pnpm evidence:publish` reached Cloudflare and exited 1 with: `Error: Asking for the gallery’s bucket failed with status 400: Authentication failed (status: 400) (9106).` The full log is /tmp/qa37-corrected-final-publish.log. The existing https://nucleate-app-evidence.pages.dev/na-37/ link is from the previous QA recording and is not claimed to contain these new passing originals. Local reviewed videos are in evidence/NA-37/ pending publication and product-owner review; earlier QA results and comments are retained.\n\nTo make a new recording: `pnpm seed && pnpm e2e:evidence e2e/na-37.spec.ts`. To publish these preserved originals after gallery authentication is available: `E2E_OUTPUT=../../tmp/qa37-corrected-final-results pnpm evidence:publish`."
+        },
+        {
+          "at": "2026-11-30T11:55",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-11-30T11:56",
+          "author": "Codex",
+          "role": "Developer",
+          "body": "Merged the passing independent QA story into Epic 4 with a merge commit. The three original replacement films are preserved with verified SHA-256 sums on handoff/na-37-evidence at 9ddafb27513b68386c2ddd9c43e4cec309d9797b. The working publishing environment can upload them without re-recording. The public gallery still needs to be verified against these replacements."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-37/"

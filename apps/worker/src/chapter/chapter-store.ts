@@ -51,6 +51,7 @@ import { notificationsFor } from './notifications';
 import { daysPass, nudgePass, snoozeTask, stillOnIt, type Nudged } from './nudges';
 import {
   auditLog,
+  feedFeedback,
   comments,
   invitations,
   joinRequests,
@@ -73,6 +74,7 @@ import { accentOf, changeSettings, nameKept, settingsWithHistory } from './setti
 import { startingRows } from './starting-content';
 import { deleteTemplate, saveTemplate, type TemplateAnswer } from './templates';
 import { awardsFor } from './xp';
+import { feedbackFor, type FeedbackAction } from './feedback';
 import { feedFor, publicationFor } from './feed';
 import {
   approveTask,
@@ -132,6 +134,7 @@ function empty(tx: Transaction): void {
   // members; then a team and what names it, and the history: they point at its members.
   const people = [auditLog, joinRequests, teamMembers, teams, photos, members, invitations];
   const everything = [
+    feedFeedback,
     publications,
     notifications,
     xpLedger,
@@ -839,8 +842,15 @@ export class ChapterStore extends DurableObject<Env> {
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
       if (!actor) return undefined;
-      const page = feedFor(tx, before);
+      const page = feedFor(tx, actor.id, before);
       return before ? page : { ...page, ...awardsFor(tx, actor.id) };
+    });
+  }
+
+  feedbackFor(userId: string, id: string, action: FeedbackAction) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      return actor && feedbackFor(tx, actor.id, id, action, clock.now());
     });
   }
 

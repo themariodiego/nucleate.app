@@ -1,5 +1,22 @@
 # NA-37 · Cheer and comment
 
+**Verdict — approve for independent QA.** Fresh code and design reviews assessed the film correction at `6b80d15`.
+
+| Criterion | Independent code review |
+| --- | --- |
+| AC1 · Cheer once and take it back immediately | Covered by immediate counts, persistence, reversal and duplicate-gesture prevention by an ordinary member. |
+| AC2 · Comment on someone’s work | Covered by posting, recovery and another ordinary member reading the author and words. |
+| AC3 · One notification for the author per item | Covered by grouped notifications for two items. The final keyboard step asserts and close-ups the actual Book the room destination heading. |
+
+Code review found no must-fix, should-fix or nit. The application source matches the preceding reviewed build. The correction changes the last recording step, preserves its keyboard assertions and gives the destination heading a matching caption and readable phone-width frame.
+
+**Checks on the reviewed source.** Typecheck, lint, 447 related tests, 14 focused browser cases, all 1,042 unit and Worker tests, and all 278 full browser cases passed. The full run reported zero skipped, unexpected or flaky cases. Migrations, 168 isolation checks, both builds and the 167.0 KB shell budget passed. All eight builder recordings passed with no missed close-ups. These passing checks were verified from the reports for the reviewed source; the review added documentation and tracker metadata.
+
+
+**Independent design approved with no findings.** The reviewer inspected Home/feed and notifications, cheer states, discussion loading/empty/filled/saving/read and post errors/retry/discard, publication loading/filled/error/retry/unavailable, and task Activity at 390 × 844 and 1440 × 900 as a member. Screenshots are archived at `/tmp/na-37-independent-design/`.
+
+## Prior reviews
+
 **Verdict — approve for independent QA.** At `2f6942d`, AC1 and AC2 demonstrate actions by ordinary members on another member’s work. The previously approved application and Worker sources at `8f2b89b` are byte-identical at this review head. The remaining changes cover evidence setup and the test clock.
 
 | Criterion | Result and proof |

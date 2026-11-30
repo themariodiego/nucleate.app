@@ -36,6 +36,7 @@ export function piecesOf(body: string): ({ words: string } | { mention: string }
  */
 export const commentDraftSchema = z.object({
   text: z.string(),
+  submissionId: z.uuid().optional(),
   mentions: z.array(z.object({ id: z.string(), name: z.string() })),
 });
 export type CommentDraft = z.infer<typeof commentDraftSchema>;

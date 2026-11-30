@@ -76,7 +76,9 @@ async function signedIn(person: string, chapter = person.split('.')[0]) {
       const answer = await ask(`/api/c/${chapter}/notifications`, { headers });
       return notificationsSchema
         .parse(await answer.json())
-        .notifications.map(({ kind, by, task: { id } }) => [kind, by, id])
+        .notifications.map((n) =>
+          n.kind === 'feed' ? [n.kind, n.subject.id] : [n.kind, n.by, n.task.id],
+        )
         .reverse();
     },
     move: (way: string, body: unknown = {}) => send(`/${way}`, 'POST', body),

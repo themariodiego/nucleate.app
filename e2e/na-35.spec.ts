@@ -82,7 +82,7 @@ test('AC1: I save a task as a template and create a task from a template', async
   // is installed once: a second install in one test re-bases the clock, and the next pause can
   // then lie in its past.
   await page.clock.install();
-  await page.clock.pauseAt(Date.now());
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
   await test.step('Save as template: the template is kept, with the task’s words and no more', async () => {
     await saveAsTemplate(page).click();
     await expect(closeUp(page.getByText('Saved as a template.'))).toBeVisible();
@@ -155,7 +155,7 @@ test('AC1: I save a task as a template and create a task from a template', async
     await expect(chosenIn(closeUp(templates(page)))).toHaveText('No template');
     expect(await kept()).toContain(catering.title);
   });
-  await page.clock.pauseAt(Date.now());
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
   await test.step('A second template of the same name is refused', async () => {
     await saveAsTemplate(page).scrollIntoViewIfNeeded();
     await saveAsTemplate(page).click();
@@ -176,7 +176,7 @@ test('AC1: I save a task as a template and create a task from a template', async
     await expect(sheet.getByRole('button', { name: 'Cancel' })).toBeFocused();
     await expectNoAccessibilityViolations(page);
   });
-  await page.clock.pauseAt(Date.now());
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
   await test.step('Delete: the page says so', async () => {
     await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
     await expect(closeUp(page.getByText('Template deleted.'))).toBeVisible();

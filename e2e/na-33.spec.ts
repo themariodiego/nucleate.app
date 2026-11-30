@@ -116,7 +116,7 @@ test('AC1: I can comment on a task and mention someone with @; they are notified
   });
   // The toast leaves after four seconds: the page's clock stops for the step that shows it.
   await page.clock.install();
-  await page.clock.pauseAt(Date.now());
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
   await test.step('She finishes the sentence and adds the comment: the page says so', async () => {
     await commentField(page).fill(said);
     await addComment(page).click();
@@ -240,7 +240,7 @@ test('AC2: I can edit or delete my own comment, and an edited comment is marked'
     await expect(closeUp(editField(page))).toHaveValue(corrected);
   });
   await page.clock.install();
-  await page.clock.pauseAt(Date.now());
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
   await test.step('Save: the page says so', async () => {
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(closeUp(page.getByText('Comment saved.'))).toBeVisible();
@@ -274,8 +274,7 @@ test('AC2: I can edit or delete my own comment, and an edited comment is marked'
     await expect(closeUp(sheet.getByRole('heading'))).toHaveText('Delete this comment?');
     await expect(sheet.getByRole('button', { name: 'Cancel' })).toBeFocused();
   });
-  await page.clock.install();
-  await page.clock.pauseAt(Date.now());
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
   await test.step('Delete, for good: the page says so', async () => {
     await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
     await expect(closeUp(page.getByText('Comment deleted.'))).toBeVisible();
@@ -309,8 +308,7 @@ test('AC2: I can edit or delete my own comment, and an edited comment is marked'
     await expect(closeUp(sheet.getByRole('heading'))).toHaveText('Delete this comment?');
     await expectNoAccessibilityViolations(page);
   });
-  await page.clock.install();
-  await page.clock.pauseAt(Date.now());
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
   await test.step('Deleted by a lead: the page says so, and Nora’s comment is gone', async () => {
     await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
     await expect(closeUp(page.getByText('Comment deleted.'))).toBeVisible();

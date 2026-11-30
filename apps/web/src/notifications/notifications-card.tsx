@@ -1,4 +1,10 @@
-import { dayOf, timeOfDay, timeZoneOrDevice, type Notification } from '@nucleate/shared';
+import {
+  dayOf,
+  timeOfDay,
+  timeZoneOrDevice,
+  type Notification,
+  type Notifications,
+} from '@nucleate/shared';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { api, useAnswer } from '../api';
@@ -10,53 +16,68 @@ import { Card } from '../ui/card';
 import { inSentence } from '../ui/title-link';
 
 const words = text.notifications;
+type Notice = Notifications['notifications'][number];
+type FeedNotice = Extract<Notice, { kind: 'feed' }>;
 
-/**
- * One thing a member was told, as a row of the list: a sentence with the task's title in it as a
- * link (`title`), on the sentence's own line, and under it when, on the member's own clock, with
- * "No longer asked" beside it for a question that no longer stands (story 3.7). The row is the
- * target, not the link alone, and the row keeps the target's height.
- */
+/** The notification sentence and local time form one link on Home. The gallery shows the same row without a destination. */
 export function ToldRow({
   told,
   title,
   zone,
+  link,
 }: {
-  told: Omit<Notification, 'id' | 'task'>;
+  told: Omit<Notification, 'id' | 'task'> | FeedNotice;
   title: ReactNode;
   zone: string;
+  link?: (contents: ReactNode) => ReactNode;
 }) {
   const at = new Date(told.at);
-  return (
-    <li className="grid grid-cols-1 gap-4 py-16 first:pt-0 last:pb-0">
-      <p className="leading-reading wrap-anywhere">
-        {words.told[told.kind](told.by)} “{title}”{words.after(told.kind, told.to)}
+  const contents = (
+    <div className="grid min-h-control-dense grid-cols-1 gap-4 py-16 group-first/notice:pt-0 group-last/notice:pb-0">
+      <p className="justify-self-start leading-reading wrap-anywhere">
+        {told.kind === 'feed'
+          ? text.feed.activityOn(told.cheers, told.comments)
+          : words.told[told.kind](told.by)}{' '}
+        “{title}”{told.kind === 'feed' ? '.' : words.after(told.kind, told.to)}
       </p>
       <p className="text-body-sm text-ink-soft">
         <time dateTime={told.at}>{text.when(dayOf(at, zone), timeOfDay(at, zone))}</time>
-        {told.over && ` · ${words.over}`}
+        {told.kind !== 'feed' && told.over && ` · ${words.over}`}
       </p>
-    </li>
+    </div>
   );
+  return <li className="group/notice">{link ? link(contents) : contents}</li>;
 }
 
 /** One thing the member was told, with the task's title leading to the task. */
-function Told({ told, zone }: { told: Notification; zone: string }) {
+function Told({ told, zone }: { told: Notice; zone: string }) {
   const { chapter } = useMe();
+  const subject = told.kind === 'feed' ? told.subject : { ...told.task, kind: 'task' };
+  const to =
+    subject.kind === 'task'
+      ? '/$chapter/task/$id'
+      : subject.kind === 'member'
+        ? '/$chapter/people/$id'
+        : '/$chapter/publications/$id';
   return (
     <ToldRow
       told={told}
       zone={zone}
       title={
-        <Link
-          to="/$chapter/task/$id"
-          params={{ chapter: chapter.slug, id: told.task.id }}
-          state={{ pressed: true }}
-          className={inSentence}
-        >
-          {told.task.title}
-        </Link>
+        <span className={`${inSentence} group-hover:no-underline group-active:text-ink-soft`}>
+          {subject.title}
+        </span>
       }
+      link={(contents) => (
+        <Link
+          to={to}
+          params={{ chapter: chapter.slug, id: subject.id }}
+          state={{ pressed: true }}
+          className="group block active:text-ink-soft"
+        >
+          {contents}
+        </Link>
+      )}
     />
   );
 }
