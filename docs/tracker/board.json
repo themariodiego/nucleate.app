@@ -5319,12 +5319,12 @@
       "story": "4.2",
       "title": "Cheer and comment",
       "parent": "NA-4",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-4-stories.md#story-42-cheer-and-comment",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-30T11:45",
-      "updates": 36,
+      "updated": "2026-11-30T11:55",
+      "updates": 41,
       "comments": [
         {
           "at": "2026-11-29T20:41",
@@ -5574,6 +5574,66 @@
           "author": "Codex",
           "role": "AI Review",
           "body": "Fresh code and design reviews approved6b80d15 with no findings. Each criterion has adequate ordinary-member proof, and the final AC3 keyboard step asserts and films the actual Book the room heading. Verified reports on the reviewed source:278 full browser,1042 unit/Worker,447 related,14 focused,168 isolation, migrations/builds and167.0/180KB budget pass; eight builder recordings pass with no missed close-ups. Only spec and tracker changed since preceding review. Proceed with independent fresh-seed QA and frame inspection."
+        },
+        {
+          "at": "2026-11-30T11:55",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC1 — Cheer once, withdraw, and update immediately: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Cheer once, withdraw, and update immediately",
+              "path": "evidence/NA-37/ac1.webm",
+              "bytes": 2481792
+            }
+          ]
+        },
+        {
+          "at": "2026-11-30T11:55",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC2 — Post a comment another member can read: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Post a comment another member can read",
+              "path": "evidence/NA-37/ac2.webm",
+              "bytes": 3768612
+            }
+          ]
+        },
+        {
+          "at": "2026-11-30T11:55",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC3 — One notification per item and matching keyboard destination: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "One notification per item and matching keyboard destination",
+              "path": "evidence/NA-37/ac3.webm",
+              "bytes": 1668942
+            }
+          ]
+        },
+        {
+          "at": "2026-11-30T11:55",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "Independent unattended QA from a41e28f, freshly reset demo data. Ran `pnpm seed` and the full `pnpm e2e:evidence e2e/na-37.spec.ts` exactly once. All eight recording cases passed in 4.8 minutes, with zero skipped, unexpected, flaky or runner errors and no `no close-up` annotations. No product, test or evidence-support code was changed by QA.\n\nAC1 PASS — Carl's ordinary-member identity and Nora's finished work are filmed; the readable Cheer control changes immediately from zero to one and back to zero while the requests are held, and both states survive reload. The close-ups at about 19.25–21.25 and 28.25–30.25 seconds remain readable at 390 px for at least two seconds.\nAC2 PASS — Carl composes “Thanks for booking the room, Nora!” and Nora's ordinary-member session reads his name and saved words together, readable at 390 px around 53.75–55.75 seconds. The recording also shows the retained failed draft, independent correction and the posted “I’ll bring the blue pens.” with Carl's author name.\nAC3 PASS — Nora sees exactly two separate item-linked feedback rows: two cheers on “Book the room” and one cheer on “Print the tags”, readable at 390 px around 23.25–25.25 and 27.25–29.25 seconds. The final keyboard step has its own matching “Nora opens ‘Book the room’ by keyboard” caption. All last-two-second samples at quarter-second spacing and the exact final frame show the matching Book the room heading, without the prior stale Print the tags caption.\n\nThe actual original MP4s were inspected at full size and scaled to 390 pixels wide, sampling every two seconds and the endings more finely; each criterion's proving words are readable for at least two seconds. Frames are in evidence/NA-37/frames/. Canonical reviewed originals are evidence/NA-37/ac1.mp4, ac2.mp4 and ac3.mp4 (39.20 s, 61.84 s and 34.28 s). Board attachments were made from these original MP4s. The untouched recording output, its original results.json and all eight MP4/WebM pairs are preserved in /tmp/qa37-corrected-final-results/ before other tests can clear test-results/.\n\nPublication remains pending. `E2E_OUTPUT=../../tmp/qa37-corrected-final-results pnpm evidence:publish` reached Cloudflare and exited 1 with: `Error: Asking for the gallery’s bucket failed with status 400: Authentication failed (status: 400) (9106).` The full log is /tmp/qa37-corrected-final-publish.log. The existing https://nucleate-app-evidence.pages.dev/na-37/ link is from the previous QA recording and is not claimed to contain these new passing originals. Local reviewed videos are in evidence/NA-37/ pending publication and product-owner review; earlier QA results and comments are retained.\n\nTo make a new recording: `pnpm seed && pnpm e2e:evidence e2e/na-37.spec.ts`. To publish these preserved originals after gallery authentication is available: `E2E_OUTPUT=../../tmp/qa37-corrected-final-results pnpm evidence:publish`."
+        },
+        {
+          "at": "2026-11-30T11:55",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-37/"
