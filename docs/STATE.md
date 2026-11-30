@@ -3,10 +3,10 @@
 The orchestrator keeps this page true. It is the first thing a new session reads, so keep the top short.
 
 **Updated:** 2026-11-30 by the orchestrator
-**Phase:** 3. Epics 1–3 are accepted. The eight Task board stories reached Done on main in [#8](https://github.com/themariodiego/nucleate.app/pull/8).
-**Current epic:** 4, Home, feed and notifications. The epic branch starts at `03d0980`. [Draft PR #9](https://github.com/themariodiego/nucleate.app/pull/9)
-**Current stories:** NA-36, NA-37 and NA-39 are In Acceptance and merged into the epic. Independent QA passed all eleven criteria. All eleven public QA videos are verified by exact byte comparison, phone-width playback and seeking. The gate requires final broad GitHub Checks and public playback before PR #9 is made ready. Decision S3 schedules NA-38 after Epic 8 and NA-40 after Epic 6.
-**Waiting for acceptance:** Epic 4. [PR #9](https://github.com/themariodiego/nucleate.app/pull/9) opens after the final checks and evidence verification. [Gate report](gates/epic-4.md)
+**Phase:** 3. Epics 1–4 have been accepted. Epic 4's three scheduled stories reached Done on main in [#10](https://github.com/themariodiego/nucleate.app/pull/10). Decision S3 schedules NA-38 after Epic 8 and NA-40 after Epic 6.
+**Current epic:** 5, Playbooks and onboarding, starts from accepted main at `c63d96c` on `epic/5-playbooks-and-onboarding`.
+**Current stories:** NA-41 through NA-44 are New. NA-41, Read playbooks, is first.
+**Waiting for acceptance:** None.
 **Models:** This Codex Plus continuation uses Codex stage agents and high-effort independent QA.
 
 ## Needs a human
@@ -53,6 +53,7 @@ One line per story or event, newest first: date, key, what happened, rounds, sen
 
 | Date | Key | What happened | Rounds | Send-backs |
 | --- | --- | --- | --- | --- |
+| 2026-11-30 | Epic 5 | Preflight passed on accepted main at `c63d96c`. All 72 stories are linked, all 30 Must Have requirements have coverage, and there are no backlog warnings. App doctor passed and the local app opened in Chromium. | | |
 | 2026-11-30 | NA-39 | In Review after the delivery resilience return from `949dfb6`. Active-member mail survives directory reconciliation; durable per-job backoff and eligibility order keep blocked recipients from starving others, with a 25-attempt budget. Exact final source `89644a9` has code/security approval and passes types, lint, 479 related tests, 1,078 unit/Worker tests, 18 affected browser flows, migrations/builds, 175 isolation cases and four recordings. The broad 296-case local run passed at `e3be4a6` before the final one-line order correction; the orchestrator requires final broad epic CI before the PR becomes ready. Web/shared trees match the prior two-width inspection, eight clean accessibility scans and independent design approval. Current phone-width film frames were inspected. | 4 delivery-return rounds | 3rd review return |
 | 2026-11-30 | NA-39 | In Review after integrating the approved feed and discussion code, preserving the installed NA-37 migration and adding shared bell/read behavior. Paused unsubscribe and concurrent preference changes now retain the latest accepted choice; independent security approved exact product `8eafb33`. The final source at `68304ac` passed types, lint, 524 related checks, 42 focused browser checks, 1,071 unit and Worker tests, 296 browser regressions and `pnpm check` (175 isolation; 169.1/180 KB shell). Screenshots at 390/1440, eight clean accessibility scans and four local builder recordings were inspected. NA-37’s completed QA metadata is synchronized from `dae79c9`. Fresh independent review and QA follow. | 4 integration rounds | 2 prior review returns |
 | 2026-11-30 | NA-39 | In Acceptance after independent code, design, security and QA. All four criteria passed. Final source passed 1,078 unit/Worker tests, 18 affected browser flows, 175 isolation checks and the bundle budget. The broad local run passed 296 cases at e3be4a6; the later retry-order correction is separately verified and final broad epic CI is required. All four exact QA originals are published and verified. | 4 delivery-return rounds | 3 formal returns |
