@@ -23,6 +23,45 @@ async function seen(part: Locator) {
   return closeUp(part);
 }
 
+// Greta approves work that Nora has actually claimed and submitted.
+async function finishedByNora(gamma: Awaited<ReturnType<typeof gammaWith>>, title: string) {
+  await gamma.signInAs('greta');
+  const task = await gamma.task({
+    title,
+    why: 'Prepare the workshop.',
+    done: 'Ready for the workshop.',
+    state: 'open',
+  });
+  const at = `${gamma.at}/tasks/${task.id}`;
+  await gamma.signInAs('nora');
+  await gamma.send('POST', at + '/claim');
+  await gamma.send('POST', at + '/submit', {
+    note: 'Ready for the workshop.',
+    links: ['https://example.com/workshop'],
+  });
+  await gamma.signInAs('greta');
+  await gamma.send('POST', at + '/approve');
+  return task;
+}
+
+async function memberOnHome(page: Page, name: string) {
+  const identity = page.getByText(`You are signed in as ${name}, a member of Gamma.`, {
+    exact: true,
+  });
+  await expect(closeUp(identity)).toBeVisible();
+}
+
+async function carlOpensNorasWork(page: Page) {
+  const gamma = await gammaWith(page, { nora: 'member', carl: 'member' });
+  const task = await finishedByNora(gamma, 'Book the room');
+  const row = await home(page, gamma.slug, task.title);
+  await test.step('Carl opens Home as a member', () => memberOnHome(page, names.carl));
+  await test.step('Nora finished “Book the room”', async () => {
+    await expect(await seen(row.getByText(/Nora Example finished/))).toBeVisible();
+  });
+  return { gamma, task, row };
+}
+
 // Hold the browser's write so every pending assertion happens before the server can answer.
 async function holdComment(page: Page) {
   let release!: (save: boolean) => void;
@@ -48,10 +87,11 @@ async function holdComment(page: Page) {
 }
 
 test('AC1: cheer once and take it back before the server answers', async ({ page }) => {
-  const gamma = await gammaWith(page, { nora: 'member' });
-  const row = await home(page, gamma.slug, names.nora);
+  const { row } = await carlOpensNorasWork(page);
   await expect(row).toBeVisible();
   const cheer = row.getByRole('button', { name: /cheer/i });
+  await expect(cheer).toHaveText('Cheer · 0');
+  await expect(cheer).toHaveAttribute('aria-pressed', 'false');
   await test.step('A failed cheer restores the count', async () => {
     await page.route('**/feed/*/cheer', (route) => route.abort(), { times: 1 });
     await cheer.press('Enter');
@@ -78,9 +118,9 @@ test('AC1: cheer once and take it back before the server answers', async ({ page
     );
     const saved = page.waitForResponse((r) => r.url().endsWith('/cheer') && r.ok());
     try {
-      await test.step(on ? 'One cheer, straight away' : 'Take the cheer back', async () => {
+      await test.step(on ? 'Carl cheers once' : 'Carl takes his cheer back', async () => {
         await cheer.press('Enter');
-        await expect(await seen(cheer)).toHaveText(new RegExp(String(count)));
+        await expect(await seen(cheer)).toHaveText(`Cheer · ${count}`);
         await expect(cheer).toHaveAttribute('aria-pressed', String(on));
         await expect(cheer).toBeFocused();
       });
@@ -89,8 +129,13 @@ test('AC1: cheer once and take it back before the server answers', async ({ page
     }
     await saved;
     await page.reload();
-    await expect(cheer).toHaveAttribute('aria-pressed', String(on));
-    await expect(cheer).toContainText(String(count));
+    await test.step(
+      on ? 'The cheer survives a reload' : 'The count stays at zero after reload',
+      async () => {
+        await expect(cheer).toHaveAttribute('aria-pressed', String(on));
+        await expect(await seen(cheer)).toHaveText(`Cheer · ${count}`);
+      },
+    );
   }
   await test.step('One gesture counts once', async () => {
     const saved = page.waitForResponse((r) => r.url().endsWith('/cheer') && r.ok());
@@ -107,11 +152,10 @@ test('AC1: cheer once and take it back before the server answers', async ({ page
 });
 
 test('AC2: post a comment that another member can read @phone', async ({ page }) => {
-  const gamma = await gammaWith(page, { nora: 'member' });
-  const row = await home(page, gamma.slug, names.nora);
+  const { gamma, task, row } = await carlOpensNorasWork(page);
   const comments = row.getByRole('button', { name: /Comments/ });
   const field = row.getByRole('textbox', { name: 'Add a comment' });
-  const body = 'Welcome, Nora. See you at the meetup!';
+  const body = 'Thanks for booking the room, Nora!';
   const post = row.getByRole('button', { name: 'Post comment' });
   const entry = (body: string) => row.getByText(body, { exact: true }).and(row.locator('p'));
   await comments.press('Enter');
@@ -128,7 +172,7 @@ test('AC2: post a comment that another member can read @phone', async ({ page })
   await page.keyboard.press('Enter');
   await expect(field).toBeFocused();
   await expect(post).toHaveJSProperty('disabled', true);
-  await test.step('Write a welcome for Nora', async () => {
+  await test.step('Carl thanks Nora for booking the room', async () => {
     await field.fill(body);
     await expect(await seen(field)).toHaveValue(body);
   });
@@ -136,7 +180,7 @@ test('AC2: post a comment that another member can read @phone', async ({ page })
   await comments.press('Enter');
   await expect(field).toHaveValue(body);
   const refuse = await holdComment(page);
-  await test.step('The comment appears straight away', async () => {
+  await test.step('Carl’s comment appears straight away', async () => {
     await post.press('Enter');
     await expect(closeUp(comments)).toHaveText('Comments · 1');
     await expect(await seen(entry(body))).toBeVisible();
@@ -155,13 +199,13 @@ test('AC2: post a comment that another member can read @phone', async ({ page })
   await row.getByRole('button', { name: 'Try again' }).press('Enter');
   await field.press('Escape');
   await expect(field).toBeHidden();
-  // Nora posts from another session while Greta's write is still on its way.
+  // Nora posts from another session while Carl's write is still on its way.
   await gamma.signInAs('nora');
   await gamma.send('PUT', (await submitting).url(), {
     id: crypto.randomUUID(),
     body: 'See you there!',
   });
-  await gamma.signInAs('greta');
+  await gamma.signInAs('carl');
   await retry(true);
   await expect(comments).toBeFocused();
   await expect(comments).toHaveText('Comments · 2');
@@ -208,18 +252,25 @@ test('AC2: post a comment that another member can read @phone', async ({ page })
   await expect(field).toBeEmpty();
   await expect(comments).toHaveText('Comments · 4');
   await gamma.signInAs('nora');
-  await home(page, gamma.slug, names.nora);
+  await home(page, gamma.slug, task.title);
+  await test.step('Nora opens Home as a member', () => memberOnHome(page, names.nora));
   await comments.press('Enter');
   await field.press('Escape');
   await expect(comments).toBeFocused();
   await expect(field).toBeHidden();
-  await test.step('Nora reads Greta’s comment', async () => {
+  await test.step('Nora reads Carl’s comment on her work', async () => {
     await comments.press('Enter');
-    await expect(await seen(entry(body).locator('..'))).toContainText(names.greta);
+    const comment = entry(body).locator('..');
+    await expect(await seen(comment)).toBeVisible();
+    await expect(comment.getByText(names.carl, { exact: true })).toBeVisible();
+    await expect(entry(body)).toHaveCount(1);
     await expect(entry(next)).toBeVisible();
   });
-  await test.step('Only the correction was posted', async () => {
-    await expect(await seen(entry(correction))).toHaveCount(1);
+  await test.step('Nora sees only Carl’s posted correction', async () => {
+    const comment = entry(correction).locator('..');
+    await expect(await seen(comment)).toBeVisible();
+    await expect(comment.getByText(names.carl, { exact: true })).toBeVisible();
+    await expect(entry(correction)).toHaveCount(1);
     await expect(entry(newer)).toHaveCount(0);
   });
   await expectNoAccessibilityViolations(page);
@@ -228,27 +279,8 @@ test('AC2: post a comment that another member can read @phone', async ({ page })
 test('AC3: the author gets one notification for each feed item @phone', async ({ page }) => {
   if (test.info().project.name === 'verify') await page.setViewportSize(desktop.viewport);
   const gamma = await gammaWith(page, { nora: 'member', carl: 'member' });
-  async function finished(title: string) {
-    await gamma.signInAs('greta');
-    const task = await gamma.task({
-      title,
-      why: 'Prepare the workshop.',
-      done: 'Ready for the workshop.',
-      state: 'open',
-    });
-    const at = `${gamma.at}/tasks/${task.id}`;
-    await gamma.signInAs('nora');
-    await gamma.send('POST', at + '/claim');
-    await gamma.send('POST', at + '/submit', {
-      note: 'Ready for the workshop.',
-      links: ['https://example.com/workshop'],
-    });
-    await gamma.signInAs('greta');
-    await gamma.send('POST', at + '/approve');
-    return task;
-  }
-  const room = await finished('Book the room');
-  const tags = await finished('Print the tags');
+  const room = await finishedByNora(gamma, 'Book the room');
+  const tags = await finishedByNora(gamma, 'Print the tags');
   for (const [actor, task, count] of [
     ['greta', room, 1],
     ['carl', room, 2],
