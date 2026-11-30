@@ -5465,8 +5465,8 @@
       "source": "docs/stories/nucleate-app-epic-4-stories.md#story-44-get-notifications-in-the-app-and-by-email",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-30T08:11",
-      "updates": 10,
+      "updated": "2026-11-30T08:49",
+      "updates": 12,
       "comments": [
         {
           "at": "2026-11-29T22:34",
@@ -5527,6 +5527,18 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In Progress. Second return. Preserve the valid /unsubscribe chapter home while supporting stop links. Refresh the unread count and list after the initial socket subscription, with a race test. Opening an unread row that fails must keep keyboard users oriented with an announced error heading, a next-Tab retry, and guarded focus through retry/success/failure. See the independent review for additional design findings."
+        },
+        {
+          "at": "2026-11-30T08:13",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from fc3907c for the second review return."
+        },
+        {
+          "at": "2026-11-30T08:49",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Second review return checkpoint from fc3907c, held In Progress for integration with NA-37.\n\nAt b316792 round 3 passed types, lint, 488 related tests, all 16 focused browser checks, the 1,052-test unit and Worker suite, all 277 browser regressions and pnpm check. The combined check passed backlog, migrations, 169 isolation checks, preview and production builds and the 166.7 KB shell against a 180 KB budget. Round 1 had lint and browser failures. Round 2 passed browsers and found a type narrowing error, corrected in b316792.\n\nThe builder's visual walk-through found that pasting another stop URL into a tab already showing a confirmation changed only the fragment and left the old answer on screen. A new browser assertion failed at b316792. At c327fd6 the route keys each stop action to its current fragment. The legacy token-bearing address, valid bare chapter and same-tab fragment tests now pass. Round 4 passed types, lint, 488 related tests and all 16 focused browser checks at this checkpoint.\n\nThe first-subscription browser test holds the actual sockets while Greta mentions Nora, verifies her unread count and list without a reload or a second event, and releases older HTTP answers after later notifications to check that both remain current. Desktop and phone keyboard tests cover read, failure, retry, task arrival, navigation away and moving focus during either request. For review, cba0690 has the Worker and shared message changes. eda4354 has the router, live refresh, UI and regressions. b316792 verifies Nora reads her own emails and Greta wrote them. c327fd6 adds the same-tab correction.\n\nThe resumed NA-37 member evidence comes first. After integrating its QA-approved branch, the builder will run the complete factory again, finish the two-width design inspection, record the four builder videos and hand NA-39 to independent review. No QA evidence has been published."
         }
       ]
     },
