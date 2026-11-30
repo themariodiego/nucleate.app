@@ -1,5 +1,21 @@
 # NA-37 · Cheer and comment
 
+**Verdict — send back for ordinary-member acceptance evidence.** At `8f2b89b`, the independent design reviewer approved the shared keyboard fix. Code review found two gaps in the actors used by the acceptance tests.
+
+| Criterion | Independent code review |
+| --- | --- |
+| AC1 · Cheer and undo | Weak. The lead performs the two transitions. AC3 shows a member cheering, but never taking the cheer back. |
+| AC2 · Post a comment | Weak. The lead posts through the composer. The ordinary member's write in this test uses the API. |
+| AC3 · Group activity notifications | Covered. Two people cheering one item produce one notice, and the second item has its own notice. |
+
+**Must fix.** At `e2e/na-37.spec.ts:51` and `:110`, sign in an ordinary member for the cheer/undo and composer steps. Have a second member reopen the discussion and verify both the author and the comment. Retain the pre-response assertions, reload and retry coverage.
+
+**Design approved.** At 390 × 844 and 1440 × 900, focus held during loading, posting, failure, retry and recovery. The controls measured at least 44 pixels high and axe found no WCAG AA violations in the open discussion. Screenshots were saved to `test-results/design/NA-37/independent-keyboard/`. Code review also suggested guarding repeated Enter on the Comments disclosure, a nonblocking follow-up at `apps/web/src/feed/feed-actions.tsx:277`.
+
+The builder passed all 278 browser and 1,042 unit and worker tests. Independent approval checks and QA follow correction of the evidence.
+
+## Prior reviews
+
 **Verdict — send back for the shared keyboard regression.** Two fresh reviewers assessed `60f49ff`. The failed-comment correction authorized in A43 is covered. A pending save still allows focus to land on a button that becomes disabled when the response arrives. This is part of the keyboard fix authorized in A44.
 
 | Criterion | Independent code review |
