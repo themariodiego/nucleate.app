@@ -1,5 +1,28 @@
 # NA-39 · Get notifications in the app and by email
 
+**Verdict — send back.** Independent code and design reviewers assessed `63c89c3`. All four criteria have sufficient browser coverage. Three additional failures block QA.
+
+| Criterion | Independent code review |
+| --- | --- |
+| AC1 · Bell, task destination and persisted read state | Covered by opening a member's mention and reloading the unread list. |
+| AC2 · Immediate emails | Covered by reading the mention, changes-requested and approval emails in the recipient's inbox. |
+| AC3 · Weekly digest | Covered on both sides of Monday 09:00 in the member's local zone, including the content and absence of duplicates. |
+| AC4 · Preferences and unsubscribe | Covered by signed-out unsubscribe, persisted category preferences and actual subsequent events that exercise the three delivery paths. |
+
+## Must fix
+
+- `apps/web/src/app.tsx:140` assigns `/unsubscribe` to the stop page even though an existing chapter can use the slug `unsubscribe`. Preserve the bare chapter path. Generate stop links under a reserved prefix and test the two destinations, including issued links when applicable.
+- `apps/web/src/notifications/notifications-screen.tsx:23` fetches the count and list before the initial socket subscription is guaranteed. If a notice arrives in that gap, it can stay invisible. Refresh after subscribing and cover the race without a reload.
+- Opening a notification by keyboard removes its focused row. When the request fails, focus falls to the body and the error is unannounced. Route focus to an accessible error heading with the retry action next. Cover pending, failure and retry at phone and desktop sizes. Screenshot: `test-results/design/NA-39/independent-return/desktop-open-error.png`.
+
+## Other findings
+
+Design observed the bell, unread list, preferences, task, demo emails and unsubscribe at 390 × 844 and 1440 × 900. Move keyboard focus to the Notifications heading when opening the bell. Give readers of an invalid unsubscribe link a route to their preferences. Include the email kind and recipient in the accessible name of each stop link in the demo inbox. Use the human-readable date style in the weekly digest. Code review recommends sharing the token body validator with sign-in links.
+
+The builder passed 270 browser tests, 1,052 unit and worker tests and 169 isolation checks. Independent approval checks and QA follow the corrections.
+
+## Prior review
+
 **Verdict — send back.** Independent code and design reviews of `df256c7..683f37e` found a missed digest scheduling case on upgrade, incomplete delivery and isolation tests, and three UI issues. The story stays In Progress. The product change is on [story/na-39](https://github.com/themariodiego/nucleate.app/tree/story/na-39).
 
 | Criterion | Code review |
