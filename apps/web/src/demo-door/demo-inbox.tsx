@@ -43,7 +43,7 @@ function Email({ email }: { email: Emails[number] }) {
       </LineLink>
       {'stop' in email && (
         <LineLink href={email.stop}>
-          {said.stop[kind]}
+          {said.stop[email.kind]}
           <span className="sr-only">{said.to(to)}</span>
         </LineLink>
       )}

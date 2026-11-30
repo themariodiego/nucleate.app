@@ -129,6 +129,7 @@ test('AC2: mentions and both review results arrive straight away', async ({ page
   await gamma.send('POST', base + '/send-back', { comment: 'Add the booking time.' });
   await submit();
   await gamma.send('POST', base + '/approve');
+  await gamma.signInAs('nora');
   await page.goto('/demo/inbox');
   await waitForMail(page, message('Review results').filter({ hasText: 'approved' }));
   for (const [kind, words, stop] of [
@@ -138,7 +139,8 @@ test('AC2: mentions and both review results arrive straight away', async ({ page
   ] as const) {
     await test.step('Email from Greta: ' + words, async () => {
       const email = message(kind).filter({ hasText: words });
-      await expect(await seen(email.getByText(new RegExp(words)))).toContainText(title);
+      const summary = email.getByText(new RegExp(names.greta + ' ' + words));
+      await expect(await seen(summary)).toContainText(title);
       await expect(email.getByRole('link', { name: 'Open task' })).toHaveAttribute(
         'href',
         '/' + gamma.slug + '/task/' + task.id,
@@ -177,6 +179,7 @@ test('AC3: my Monday morning digest reports finished work, people, open and due 
   });
   await gamma.task({ title: 'Private draft', state: 'draft' });
   await wake(page, gamma, new Date(morning.getTime() - 1));
+  await gamma.signInAs('nora');
   await page.goto('/demo/inbox');
   const digest = message('Weekly digest');
   await test.step('Just before nine, only the review email has arrived', async () => {
@@ -221,6 +224,7 @@ test('AC4: I can switch each email kind off and stop one kind from its email', a
   await gamma.send('POST', base + '/send-back', { comment: 'Add the booking time.' });
   await mention();
   await wake(page, gamma, morning);
+  await gamma.signInAs('nora');
   await page.goto('/demo/inbox');
   await expect(message('Review results').filter({ hasText: 'asked for changes' })).toBeVisible();
   await expect(
@@ -268,6 +272,7 @@ test('AC4: I can switch each email kind off and stop one kind from its email', a
   };
   const nextWeek = addDays(dateIn(morning, savedZone), 7);
   await wake(page, gamma, momentOf(nextWeek, 12, 'Europe/Copenhagen'));
+  await gamma.signInAs('nora');
   await page.goto('/demo/inbox');
   await test.step('The next digest reaches a subscribed chapter member', async () => {
     const control = message('Weekly digest', greta.member.email).getByText(
