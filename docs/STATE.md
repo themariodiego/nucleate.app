@@ -4,14 +4,16 @@ The orchestrator keeps this page true. It is the first thing a new session reads
 
 **Updated:** 2026-11-30 by the orchestrator
 **Phase:** 3. Epics 1–4 have been accepted. Epic 4's three scheduled stories reached Done on main in [#10](https://github.com/themariodiego/nucleate.app/pull/10). Decision S3 schedules NA-38 after Epic 8 and NA-40 after Epic 6.
-**Current epic:** 5, Playbooks and onboarding, starts from accepted main at `c63d96c` on `epic/5-playbooks-and-onboarding`.
-**Current stories:** NA-41 through NA-44 are New. NA-41, Read playbooks, is first.
+**Current epic:** 5, Playbooks and onboarding, starts from accepted main at `c63d96c` on `epic/5-playbooks-and-onboarding`. [Draft PR #11](https://github.com/themariodiego/nucleate.app/pull/11)
+**Current stories:** NA-41 (Read playbooks) is In Progress on `story/na-41` after two review returns. Its [review](reviews/na-41-review.md) records the remaining short-title touch target. NA-42 needs the reader for revising a guide and suggesting changes. NA-43 needs the welcome reader for automatic completion. NA-44 needs the resulting onboarding progress. All three are New.
 **Waiting for acceptance:** None.
 **Models:** This Codex Plus continuation uses Codex stage agents and high-effort independent QA.
 
 ## Needs a human
 
 Things only a person can do. Newest first. Remove a line when it is done.
+
+- [ ] **NA-41 reached the two-return limit.** A guide titled “FAQ” still has a 40.02 × 44 pixel link in library results and task detail. The required minimum is 44 × 44. The story branch contains the reader and both previous fixes. Authorize one additional build and review cycle, or provide the correction on that branch. Independent QA and the epic gate are pending.
 
 
 - [ ] From the gate's design pass: every Alpha person is "… Example", so every avatar reads "AE". Say whether the ten demo people get distinct names (new films for the stories whose films show them).
@@ -53,6 +55,7 @@ One line per story or event, newest first: date, key, what happened, rounds, sen
 
 | Date | Key | What happened | Rounds | Send-backs |
 | --- | --- | --- | --- | --- |
+| 2026-11-30 | NA-41 | In Progress. Independent code review approved the three criteria. Design confirmed that the task link has its minimum height, search announces results and a two-letter contents link has the full 44 × 44 target. A short guide title still falls below the minimum width in two places. See the [review](reviews/na-41-review.md). | 3 + 1 + 2 | 2 |
 | 2026-11-30 | Epic 5 | Preflight passed on accepted main at `c63d96c`. All 72 stories are linked, all 30 Must Have requirements have coverage, and there are no backlog warnings. App doctor passed and the local app opened in Chromium. | | |
 | 2026-11-30 | NA-39 | In Review after the delivery resilience return from `949dfb6`. Active-member mail survives directory reconciliation; durable per-job backoff and eligibility order keep blocked recipients from starving others, with a 25-attempt budget. Exact final source `89644a9` has code/security approval and passes types, lint, 479 related tests, 1,078 unit/Worker tests, 18 affected browser flows, migrations/builds, 175 isolation cases and four recordings. The broad 296-case local run passed at `e3be4a6` before the final one-line order correction; the orchestrator requires final broad epic CI before the PR becomes ready. Web/shared trees match the prior two-width inspection, eight clean accessibility scans and independent design approval. Current phone-width film frames were inspected. | 4 delivery-return rounds | 3rd review return |
 | 2026-11-30 | NA-39 | In Review after integrating the approved feed and discussion code, preserving the installed NA-37 migration and adding shared bell/read behavior. Paused unsubscribe and concurrent preference changes now retain the latest accepted choice; independent security approved exact product `8eafb33`. The final source at `68304ac` passed types, lint, 524 related checks, 42 focused browser checks, 1,071 unit and Worker tests, 296 browser regressions and `pnpm check` (175 isolation; 169.1/180 KB shell). Screenshots at 390/1440, eight clean accessibility scans and four local builder recordings were inspected. NA-37’s completed QA metadata is synchronized from `dae79c9`. Fresh independent review and QA follow. | 4 integration rounds | 2 prior review returns |

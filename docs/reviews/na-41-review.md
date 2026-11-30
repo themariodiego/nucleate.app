@@ -1,6 +1,6 @@
 # NA-41 — Read playbooks
 
-**Verdict — Send back, second review.** A short section heading still has an undersized touch target.
+**Verdict — Needs a person.** After two build returns, the third code review approved NA-41 and the third design review still found a short-title touch target below the project minimum. NA-41 is In Progress.
 
 ## First review
 
@@ -36,3 +36,14 @@ Two fresh reviewers inspected `bd827d1...619d01c`. Code review approved AC1 thro
 **Should fix.** When a bookmarked heading loads slowly, the reader may have tabbed into the chapter navigation before the response moves focus. Preserve that intentional focus in `apps/web/src/playbooks/playbook-screens.tsx`, line 116. Both reviewers also flagged the generic loading skeleton described in the first review.
 
 Code and design reported no nits. The independent regression run is due once the reviewers approve.
+
+
+## Third review
+
+Two fresh reviewers assessed `bd827d1...e0646cd`. The code reviewer approved all three criteria. Search announces its results with focus in Search, and the “AV” contents link now measures 44 × 44 pixels at 390 × 844 and 1440 × 900. Activating its empty padding focuses the correct heading.
+
+**Must fix.** A guide titled “FAQ” has a 40.02 × 44 pixel standalone link in both library results and task detail. The project requires at least 44 × 44 pixels. Both sites use `titleLink` from `apps/web/src/ui/title-link.ts`. Reserve the minimum width in both places and cover a short guide title in both views. The design screenshots are `test-results/design/na-41/third/phone-library-short-title.png` and `phone-task-short-title.png` in the same folder.
+
+The remaining suggestions are route-specific loading skeletons, preserving intentional focus when a bookmarked guide finishes loading, and restoring filters on browser Back. A comment in `apps/worker/src/api/api.ts` still describes the playbook route as future work.
+
+The most recent builder verification on `afd715c` passed the three story tests, all 1,081 unit and Worker tests, the isolation and bundle checks, and all three builder recordings. The full browser run passed 298 of 299 cases. The older NA-37 phone notification case passed on isolated replay and in five repetitions on accepted main. The design finding prevented independent review approval and QA handoff.

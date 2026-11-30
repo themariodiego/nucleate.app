@@ -5994,12 +5994,12 @@
       "story": "5.1",
       "title": "Read playbooks",
       "parent": "NA-5",
-      "status": "In Review",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-5-stories.md#story-51-read-playbooks",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-30T19:06",
-      "updates": 12,
+      "updated": "2026-11-30T19:12",
+      "updates": 13,
       "comments": [
         {
           "at": "2026-11-30T16:10",
@@ -6072,6 +6072,12 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "Return 2 from 33b3fa4. Every link in the reader’s “On this page” menu now has a minimum 44 × 44 CSS-pixel target. At 390 and 1440 pixels wide, “AV” measured 44 × 44. A press 40 pixels from the left edge, beside the letters, followed #section-3 and focused AV.\n\nTests first. In a7871bd the new AC3 assertion failed on the old reader with a width of 21.421875 pixels. Product commit afd715c adds the existing control-size token in apps/web/src/playbooks/playbook-screens.tsx. The only test change is in e2e/na-41.spec.ts. AC3 appends a valid “## AV” section to the demo room guide’s real response inside that browser. Its existing checks still run, and the chapter seed stays available to other stories.\n\nFactory results on afd715c, UTC, one browser worker.\n1. Types and lint passed, 478 related tests passed, all 3 story tests passed, and 1,081 unit and Worker tests passed. I chose a separate output directory to preserve earlier evidence. NA-16 AC2 correctly rejected it because the workflow names test-results/. I stopped that run with 57 passed, 1 failed, 1 interrupted and 240 unrun. I archived the evidence and restored the standard output path.\n2. On the same source the full browser command completed all 299 cases in 34.2 minutes. 298 passed and 1 failed. All three NA-41 cases, NA-16 AC2 and the fresh-clone case passed. The separate backlog, migration, 176 chapter-isolation checks, builds and bundle checks all passed. The shell was 170.3 KB of 180 KB.\n\nThe one broad-run failure was NA-37 AC3 on a phone. After the second notification tap, Back reached Home while the notification read was finishing. The next frame was back on “Print the tags”, so the subsequent keyboard step timed out waiting for Home’s links. The desktop case passed. A standalone replay on afd715c passed in 7.6 seconds. All five unmodified phone runs on accepted main c63d96c passed. The NA-37 test and the notification read-and-navigate implementation are identical on that base. Its successful traces showed the same overlapping read and Back, but did not reproduce the failing transition. The broad report retains its failure; the isolated runs are separate evidence.\n\nInspected the reader and short-heading jump at 390 and 1440 pixels. All three builder recordings passed. Phone-width film frames show the no-match words, purpose, owner, review date and both heading destinations. This checkout keeps the screenshots, films, red proof, broad report, NA-37 failure trace, and replay reports under look/na41-return2/ so a later Playwright run can still inspect them. For the returned finding, open measured/phone-short-link.png and measured/phone-short-jump.png or watch AC3’s final step."
+        },
+        {
+          "at": "2026-11-30T19:12",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Needs a person. Both allowed send-back cycles have run. The third design review verified the AV contents-link fix. A guide called FAQ still has a 40.02 × 44 px standalone title link in library results and task detail; each needs the 44 × 44 minimum. Code review approved all three criteria. QA and the dependent stories await this correction."
         }
       ]
     },
