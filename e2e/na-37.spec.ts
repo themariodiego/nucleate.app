@@ -152,7 +152,7 @@ test('AC2: post a comment that another member can read @phone', async ({ page })
   const submitting = page.waitForRequest(
     (r) => r.method() === 'PUT' && r.url().endsWith('/comments'),
   );
-  await post.press('Enter');
+  await row.getByRole('button', { name: 'Try again' }).press('Enter');
   await field.press('Escape');
   await expect(field).toBeHidden();
   // Nora posts from another session while Greta's write is still on its way.
@@ -320,6 +320,82 @@ test('AC3: the author gets one notification for each feed item @phone', async ({
   const destination = await links.nth(1).getAttribute('href');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL((url) => url.pathname === destination);
+});
+
+test('Tab through a pending comment, its answer and its retry @phone', async ({ page }) => {
+  if (test.info().project.name === 'verify') await page.setViewportSize(desktop.viewport);
+  const gamma = await gammaWith(page, { nora: 'member' });
+  const row = await home(page, gamma.slug, names.nora);
+  const toggle = row.getByRole('button', { name: /Comments/ });
+  const field = row.getByRole('textbox', { name: 'Add a comment' });
+  const post = row.getByRole('button', { name: 'Post comment' });
+  const retry = row.getByRole('button', { name: 'Try again' });
+  const nextRow = page.getByRole('listitem').filter({
+    has: page.getByRole('link', { name: names.greta, exact: true }),
+  });
+  const nextLink = nextRow.getByRole('link');
+  const nextCheer = nextRow.getByRole('button', { name: /Cheer/ });
+  await toggle.press('Enter');
+
+  async function startWrite(action: Locator, nextDraft?: string) {
+    const answer = await holdComment(page);
+    const requested = page.waitForRequest(
+      (r) => r.method() === 'PUT' && r.url().endsWith('/comments'),
+    );
+    await action.press('Enter');
+    await requested;
+    await expect(field).toBeFocused();
+    if (nextDraft) await field.fill(nextDraft);
+    await expectFocusThenTab(field, post);
+    await expect(post).toHaveAttribute('aria-busy', 'true');
+    return answer;
+  }
+
+  await test.step('Tab while posting and after the comment arrives', async () => {
+    await field.fill('I can set up the room.');
+    const save = await startWrite(post);
+    await save(true);
+    await expect(post).toHaveJSProperty('disabled', true);
+    await expectFocusThenTab(field, nextLink);
+  });
+
+  await test.step('A failed post keeps its retry under the keyboard', async () => {
+    await field.fill('I can bring pens.');
+    const fail = await startWrite(post);
+    await fail(false);
+    await expect(row.getByRole('alert')).toContainText('Try again');
+    await expectFocusThenTab(retry, nextLink);
+  });
+
+  await test.step('Moving to another item during a retry keeps that place', async () => {
+    const save = await startWrite(retry);
+    await expectFocusThenTab(post, nextLink);
+    await save(true);
+    await expect(post).toHaveJSProperty('disabled', true);
+    await expectFocusThenTab(nextLink, nextCheer);
+  });
+
+  await test.step('A separate draft survives a failed post and retry', async () => {
+    await field.fill('I can check the projector.');
+    const nextDraft = 'The slides are ready.';
+    const fail = await startWrite(post, nextDraft);
+    await fail(false);
+    await expect(post).toHaveJSProperty('disabled', true);
+    await expectFocusThenTab(field, nextLink);
+    const save = await startWrite(retry);
+    await save(true);
+    await expect(field).toHaveValue(nextDraft);
+    await expect(post).toBeEnabled();
+    await expectFocusThenTab(post, nextLink);
+  });
+
+  await test.step('Moving to another item before a failure keeps that place', async () => {
+    const fail = await startWrite(post);
+    await expectFocusThenTab(post, nextLink);
+    await fail(false);
+    await expect(retry).toBeEnabled();
+    await expectFocusThenTab(nextLink, nextCheer);
+  });
 });
 
 test('Discussion keeps the keyboard through delayed reads, failures and retries', async ({

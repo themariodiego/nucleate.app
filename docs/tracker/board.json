@@ -5316,8 +5316,8 @@
       "source": "docs/stories/nucleate-app-epic-4-stories.md#story-42-cheer-and-comment",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-30T06:18",
-      "updates": 16,
+      "updated": "2026-11-30T06:19",
+      "updates": 17,
       "comments": [
         {
           "at": "2026-11-29T20:41",
@@ -5414,6 +5414,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In Progress. A43 recovery is covered and design approved. Complete the A44 keyboard fix: Tab from the composer to Post comment during a held save; success currently disables the focused control and can drop focus to the body. Add a regression for the pending and settled Tab sequence and respect deliberate movement. The error and button should name the retry action consistently."
+        },
+        {
+          "at": "2026-11-30T06:19",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 3717a58."
         }
       ]
     },
