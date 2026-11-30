@@ -5994,12 +5994,12 @@
       "story": "5.1",
       "title": "Read playbooks",
       "parent": "NA-5",
-      "status": "In Review",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-5-stories.md#story-51-read-playbooks",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-30T18:00",
-      "updates": 8,
+      "updated": "2026-11-30T18:04",
+      "updates": 9,
       "comments": [
         {
           "at": "2026-11-30T16:10",
@@ -6048,6 +6048,12 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "Return 1, built from 7ff4fac. The task’s playbook title now uses the library’s title link. Its target measures 44 px high at both 390 and 1440 px wide. Search and category changes update one persistent polite status with the result count or “No playbooks match.” Typing and clearing the filters leave the keyboard in Search.\n\nRed tests first (2537ed2). NA-28 AC4 measured 20.39 px on the linked task. NA-41 AC1 found no results status. Both failed against the returned code.\n\nFactory round 1 on df0005f — types passed, lint passed, 480 related tests passed, all 3 story tests and the task-link regression passed, 1,081 unit/Worker tests passed, and all 299 browser cases passed. The four focused cases and the remaining 295 ran with one worker and TZ=UTC. The fresh-clone test passed in 3.2 minutes. The backlog, migrations, 176 isolation checks, build checks and bundle budget passed (170.3 KB of 180 KB for the shell).\n\nInspected the library, the no-match state and the task link at 390 and 1440 px. The task screenshot used a linked guide in the browser’s demo response. The regression measured the link on a task actually published through the app. All three story recordings passed, with phone-width frames showing the no-match words, owner, review date and target heading.\n\nFiles and decisions — apps/web/src/tasks/task-screen.tsx reuses the shared titleLink. apps/web/src/playbooks/playbook-screens.tsx follows the People search status pattern. apps/web/src/text.ts holds the singular and plural counts. e2e/na-41.spec.ts tests the region’s identity, messages and focus. e2e/na-28.spec.ts measures the link in its existing task-publishing flow.\n\nFor acceptance, keep the keyboard in Search and type “projector”, then a word with no matches. On a linked task, the playbook title now has the same target height as a library title."
+        },
+        {
+          "at": "2026-11-30T18:04",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Review return 2. On a phone a valid two-letter heading such as AV yields a contents link only 21.4 × 44 CSS pixels. Give every contents link a minimum 44 × 44 target, and verify the size and working jump for a short title. The original task-link and search-announcement findings are resolved."
         }
       ]
     },

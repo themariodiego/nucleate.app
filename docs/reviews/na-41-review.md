@@ -1,6 +1,10 @@
 # NA-41 — Read playbooks
 
-**Verdict — Send back, first review.** Code review approved the three criteria. Design review found two accessibility issues on the phone and desktop.
+**Verdict — Send back, second review.** A short section heading still has an undersized touch target.
+
+## First review
+
+Code review approved the three criteria. Design review found two accessibility issues on the phone and desktop.
 
 Reviewed `bd827d1...f1e51da` on `story/na-41`. The reviewers worked independently. Design inspected the library, both seeded guides, search and category filters, empty and missing states, loading, retry, heading navigation and the task link at 390 × 844 and 1440 × 900. Browser fixtures supplied the task link, empty library and network states.
 
@@ -21,3 +25,14 @@ Reviewed `bd827d1...f1e51da` on `story/na-41`. The reviewers worked independentl
 - The library and reader both show a single-field skeleton. At phone width its 186 px card grows to 499 px for the library and 681 px for the meetup guide. Use the controls and rows or reading sections appropriate for each route. See `test-results/design/NA-41/library-loading.phone.png` and `reader-loading.phone.png`.
 
 There were no nits. The review regression run is due after both reviewers approve.
+
+
+## Second review
+
+Two fresh reviewers inspected `bd827d1...619d01c`. Code review approved AC1 through AC3 against the same tests listed above. The task link now has its minimum target height and the library announces search results while keeping focus in Search.
+
+**Must fix.** At 390 × 844 a valid two-letter section heading, “AV”, gives its contents link a target of 21.4 × 44 CSS pixels. Give every contents link a minimum width and height of 44 pixels and verify a short heading can be followed. Screenshot in `test-results/design/na-41/second/phone-short-heading.png`.
+
+**Should fix.** When a bookmarked heading loads slowly, the reader may have tabbed into the chapter navigation before the response moves focus. Preserve that intentional focus in `apps/web/src/playbooks/playbook-screens.tsx`, line 116. Both reviewers also flagged the generic loading skeleton described in the first review.
+
+Code and design reported no nits. The independent regression run is due once the reviewers approve.
