@@ -5153,8 +5153,8 @@
       "source": "docs/stories/nucleate-app-epic-4-stories.md#story-41-see-what-the-chapter-got-done",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-29T20:39",
-      "updates": 18,
+      "updated": "2026-11-30T08:40",
+      "updates": 19,
       "comments": [
         {
           "at": "2026-11-29T17:12",
@@ -5303,8 +5303,15 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-11-30T08:40",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "Verified public gallery playback at phone width. The four originals match the QA MP4 files byte for byte. AC1 plays and seeks (21 s), AC2 (42 s), AC3 (24 s) and AC4 (45 s). https://nucleate-app-evidence.pages.dev/na-36/"
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-36/"
     },
     {
       "key": "NA-37",
