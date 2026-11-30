@@ -1,0 +1,86 @@
+import { expect } from '@playwright/test';
+import { expectNoAccessibilityViolations } from './support/accessibility';
+import { caption, closeUp, test } from './support/evidence';
+import { misfits } from './support/measure';
+
+const welcome = 'Welcome to your chapter workspace';
+const eventGuide = 'Prepare a meetup room';
+const reader = '/alpha/playbooks/demo-alpha-meetup';
+
+test('AC1: browse by category and search within a guide’s text', async ({ page, as }) => {
+  await as('alpha.member1');
+  await page.goto('/alpha/playbooks');
+  const welcomeLink = page.getByRole('link', { name: welcome });
+  const eventLink = page.getByRole('link', { name: eventGuide });
+  const category = page.getByRole('combobox', { name: 'Category' });
+  const search = page.getByRole('searchbox', { name: 'Search playbooks' });
+  await test.step('Two chapter guides in the library', async () => {
+    await expect(closeUp(welcomeLink)).toBeVisible();
+    await expect(closeUp(eventLink)).toBeVisible();
+  });
+  await test.step('Events shows the room guide alone', async () => {
+    await category.selectOption({ label: 'Events' });
+    await expect(welcomeLink).toHaveCount(0);
+    await expect(closeUp(eventLink)).toBeVisible();
+  });
+  await test.step('Find a word inside the guide', async () => {
+    await category.selectOption({ label: 'All categories' });
+    await search.fill('PROJECTOR');
+    await expect(closeUp(eventLink)).toBeVisible();
+    await expect(welcomeLink).toHaveCount(0);
+  });
+  await test.step('Combine a category with the search', async () => {
+    await category.selectOption({ label: 'Getting started' });
+    await expect(eventLink).toHaveCount(0);
+    await expect(closeUp(page.getByText('No playbooks match.'))).toBeVisible();
+  });
+  await test.step('Clear both filters to browse again', async () => {
+    await page.getByRole('button', { name: 'Clear filters' }).click();
+    await expect(closeUp(welcomeLink)).toBeVisible();
+    await expect(closeUp(eventLink)).toBeVisible();
+    await expectNoAccessibilityViolations(page);
+  });
+});
+
+test('AC2: a guide shows its purpose, owner and last review', async ({ page, as }) => {
+  await as('alpha.member1');
+  await page.goto('/alpha/playbooks');
+  await test.step('Open the room guide to see what it is for', async () => {
+    await page.getByRole('link', { name: eventGuide }).click();
+    await expect(page).toHaveURL(reader);
+    await expect(closeUp(page.getByText('Set up a room before members arrive.'))).toBeVisible();
+  });
+  await test.step('See who owns it and when they last reviewed it', async () => {
+    await expect(closeUp(page.getByText('Owner: Aksel Example'))).toBeVisible();
+    const review = page.getByText(/^Last reviewed: /);
+    await expect(closeUp(review)).toContainText(/12 Oct/);
+    await expect(review.locator('time')).toHaveAttribute('datetime', '2026-10-12T12:00:00.000Z');
+  });
+});
+
+test('AC3: read on a phone and jump to a heading', async ({ page, as }) => {
+  await as('alpha.member1');
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.goto(reader);
+  const jump = page.getByRole('navigation', { name: 'On this page' });
+  await test.step('A phone-sized page with links to its headings', async () => {
+    await expect(closeUp(jump.getByRole('link', { name: 'Before the meetup' }))).toBeVisible();
+    await expect(closeUp(jump.getByRole('link', { name: 'Open the doors' }))).toBeVisible();
+    expect(await misfits(page)).toEqual([]);
+    await expectNoAccessibilityViolations(page);
+  });
+  await test.step('Jump to the opening checklist', async () => {
+    await jump.getByRole('link', { name: 'Open the doors' }).click();
+    const target = page.getByRole('heading', { name: 'Open the doors' });
+    await expect(target).toBeInViewport();
+    await expect(closeUp(target)).toBeFocused();
+    const paragraph = page.getByText('Put a welcome sign at the entrance.');
+    await expect(paragraph).toBeInViewport();
+    const reading = await paragraph.evaluate((el) => {
+      const { fontSize, lineHeight } = getComputedStyle(el);
+      return parseFloat(lineHeight) / parseFloat(fontSize);
+    });
+    expect(reading).toBeGreaterThanOrEqual(1.5);
+    await caption(page, 'Jump to the opening checklist', 'bottom');
+  });
+});

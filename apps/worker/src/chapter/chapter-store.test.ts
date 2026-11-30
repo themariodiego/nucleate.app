@@ -423,7 +423,8 @@ it.each(['paused', 'removed'] as const)(
       await chapter.peopleFor(anton.userId),
       await chapter.photoFor(anton.userId, photo ?? ''),
       await chapter.contentsFor(anton.userId),
-    ]).toEqual(Array.from({ length: 8 }, () => undefined));
+      await chapter.playbooksFor(anton.userId),
+    ]).toEqual(Array.from({ length: 9 }, () => undefined));
     expect(await chapter.removePhoto(anton.userId)).toBe(false);
     expect((await chapter.personFor(asta.userId, anton.id))?.name).toBe('Anton Example');
 

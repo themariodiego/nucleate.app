@@ -84,6 +84,7 @@ const asked = (as: Record<string, string>, method: string, path: string, body: u
 const ofBeta: Record<string, string> = {
   people: 'member-demo-beta.member1',
   publications: 'beta-welcome',
+  playbooks: 'demo-beta-meetup',
   feed: 'publication-beta-welcome',
   members: 'member-demo-beta.member1',
   requests: 'member-demo-beta.member1',

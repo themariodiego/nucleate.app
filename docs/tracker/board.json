@@ -5994,13 +5994,26 @@
       "story": "5.1",
       "title": "Read playbooks",
       "parent": "NA-5",
-      "status": "New",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-5-stories.md#story-51-read-playbooks",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-11-30T16:10",
+      "updates": 2,
+      "comments": [
+        {
+          "at": "2026-11-30T16:10",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-11-30T16:10",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from bd827d1."
+        }
+      ]
     },
     {
       "key": "NA-42",

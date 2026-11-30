@@ -11,7 +11,7 @@ const places = ['Home', 'Board', 'Focus', 'Rank', 'Events', 'Playbooks', 'Growth
 // What each place says will appear there, the first step it offers to a member who has not taken
 // it, and the part of her profile the step opens with the keyboard on it. Board is not among them
 // since story 3.1: it has content of its own, the chapter's tasks, and a first step of its own.
-type EmptyPlace = Exclude<(typeof places)[number], 'Board'>;
+type EmptyPlace = Exclude<(typeof places)[number], 'Board' | 'Playbooks'>;
 const emptyStates: Record<EmptyPlace, [string, string, string]> = {
   Home: ['Your tasks and your week will be here.', 'Fill in your profile', 'A line about you'],
   Focus: [
@@ -28,11 +28,6 @@ const emptyStates: Record<EmptyPlace, [string, string, string]> = {
     'Your chapter’s events will be here, to join or to propose.',
     'Say what you study',
     'What you study or work on',
-  ],
-  Playbooks: [
-    'How your chapter does things will be here, step by step.',
-    'Add skills to build',
-    'Skills you want to build',
   ],
   Growth: [
     'Your record, your goals and new opportunities will be here.',
@@ -207,6 +202,13 @@ test('AC3: every place says what will appear there and what I can do first', asy
       await expectNoAccessibilityViolations(page);
     });
   }
+  await test.step('Playbooks offers chapter guides and a search', async () => {
+    await rail(page).getByRole('link', { name: 'Playbooks' }).click();
+    await expect(title(page, 'Playbooks')).toBeVisible();
+    await expect(page.getByRole('searchbox', { name: 'Search playbooks' })).toBeVisible();
+    await expect(closeUp(page.getByRole('link', { name: 'Prepare a meetup room' }))).toBeVisible();
+    await expectNoAccessibilityViolations(page);
+  });
   await test.step('Board has content since story 3.1: its tasks, and a first step of its own', async () => {
     await rail(page).getByRole('link', { name: 'Board' }).click();
     await expect(title(page, 'Board')).toBeVisible();

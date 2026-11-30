@@ -112,8 +112,8 @@ it('keeps the ids of what a demo chapter starts with through a reset', async () 
   const first = await ids();
 
   // A playbook, five steps, three tasks and three templates, as every chapter starts, and the demo
-  // chapter's open and finished tasks.
-  expect(first).toHaveLength(14);
+  // chapter's event playbook and open and finished tasks.
+  expect(first).toHaveLength(15);
   expect(await ids()).toEqual(first);
 });
 

@@ -40,6 +40,7 @@ it('answers 401 without a session, and reaches no chapter’s store', async () =
     '/api/c/alpha/me',
     '/api/c/gamma/me',
     '/api/c/alpha/contents',
+    '/api/c/alpha/playbooks',
     '/api/c/alpha/settings',
   ]) {
     expect((await ask(path)).status, path).toBe(401);
@@ -86,13 +87,28 @@ it('shows a member what their own chapter holds, and of another chapter nothing'
   const own = await ask('/api/c/alpha/contents', { headers });
   const { playbooks, onboardingSteps, tasks } = chapterContentsSchema.parse(await own.json());
   // Three starter tasks, the chapter's open task, and its historical approval.
-  expect([playbooks.length, onboardingSteps.length, tasks.length]).toEqual([1, 5, 5]);
+  expect([playbooks.length, onboardingSteps.length, tasks.length]).toEqual([2, 5, 5]);
   const [beta, nowhere] = [
     await ask('/api/c/beta/contents', { headers }),
     await ask('/api/c/gamma/contents', { headers }),
   ];
   expect([beta.status, await beta.text()]).toEqual([404, await nowhere.text()]);
   expect(reached.mock.calls).toEqual([['demo-alpha']]);
+});
+
+it('reads guide text and its own chapter’s owner without exposing profile fields', async () => {
+  const { headers } = await signIn('alpha.member1');
+  const response = await ask('/api/c/alpha/playbooks', { headers });
+  expect(response.status).toBe(200);
+  const guides = await response.json<{ id: string; owner: string | null; body: string }[]>();
+  expect(guides.find(({ id }) => id === 'demo-alpha-meetup')).toMatchObject({
+    title: 'Prepare a meetup room', owner: 'Aksel Example', category: 'Events',
+    reviewedAt: '2026-10-12T12:00:00.000Z', body: expect.stringContaining('projector'),
+  });
+  expect(guides.find(({ id }) => id === 'demo-playbook-1')).toMatchObject({
+    owner: null, category: 'Getting started', reviewedAt: null,
+  });
+  expect(JSON.stringify(guides)).not.toMatch(/@nucleate.test|beta/i);
 });
 
 it('keeps the session in a cookie that scripts cannot read, and stores only its hash', async () => {
