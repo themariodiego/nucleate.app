@@ -5461,12 +5461,12 @@
       "story": "4.4",
       "title": "Get notifications in the app and by email",
       "parent": "NA-4",
-      "status": "In Progress",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-4-stories.md#story-44-get-notifications-in-the-app-and-by-email",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-30T07:24",
-      "updates": 7,
+      "updated": "2026-11-30T08:02",
+      "updates": 9,
       "comments": [
         {
           "at": "2026-11-29T22:34",
@@ -5509,6 +5509,18 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "Started the A44 review return from f22ec7b. The original feature base remains df256c7."
+        },
+        {
+          "at": "2026-11-30T08:02",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-30T08:02",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "A44 review return from f22ec7b. Product and browser checks ran at 6d6562e on the separate NA-39 branch. The original feature base was df256c7.\n\nThe Worker now reconciles missing member digest schedules on upgrade with the chapter’s existing alarm. A held task due Thursday produces a Tuesday nudge alarm. The upgrade test starts with that alarm and no digest schedules, then checks that the next wake is Monday 03:15 UTC for a member in Kathmandu, that an even earlier existing wake survives eviction, and that the recipient gets no digest one millisecond before nine and exactly one at nine. Membership-triggered nudges now refresh a connected recipient’s bell. Each transport handoff holds one concurrency block and selects its job afresh. Between handoffs the chapter can accept other requests. The final pass computes the current earliest wake. The isolation suite sends a real Beta mention, records its directory receipt, and checks all of Beta’s rows after each cross-chapter request.\n\nThe unread destination is a native link that fills its row. The phone wordmark is centred at 32px with its own-height clearance. The bell sits alongside it at 390px and below it on narrower phones. The visual unread count caps at 99+ and its accessible name gives the exact count. Email preferences reserve space while loading. A checkbox stays mounted through a held write, a readback and a retry. A confirmed save takes effect even if its acknowledgement was lost. The exact NA-37 keyboard helper tests the active element, next Tab, deliberate movement and repeated Space on phone and desktop. Invalid unsubscribe links have their own message. Transient failures offer retry, and a successful stop offers the recipient chapter’s preferences link. The demo inbox explains that opening an invitation or sign-in link signs this browser in as its recipient.\n\nThe story browser tests now wait for a known review email before checking the absence of a digest. They verify actual Monday delivery with an independently calculated UTC instant, show the original subscribed mention, review and digest, disable the three preferences, trigger a second mention, approval and following Monday run, observe another subscriber’s digest, and count the original recipient’s one message per category. Kathmandu is the usual test zone. During the five minutes before Kathmandu’s Monday morning, the test uses Tokyo to keep a real alarm from crossing the boundary during setup. The demo inbox “Check again” retries are bounded. Its existing sign-in test now explicitly waits for the authenticated session read after the one-use token exchange.\n\nReview in slices. b1124ff contains the chapter scheduler, transport handoff, Worker and isolation tests and architecture notes. dcbc099 contains the web shell, screens, API, unsubscribe response header, demo inbox wording and shared keyboard regressions. 61da07a contains the strengthened story journeys. 6d6562e contains the authenticated session wait.\n\nPre-fix checks reproduced the missing schedule, missing bell notification, short row, keyboard focus loss on both widths, and unsubscribe states.\nRound 1. Types passed, lint found two findings, 461 related tests and 15 browser checks passed.\nRound 2. Types, lint and 461 related tests passed. Fifteen of 16 browser checks passed. The sign-in trace showed successful token exchange, authenticated session and Alpha requests straddling an assertion’s five-second window while other checks ran. The stronger authenticated-session wait is described above.\nRound 3. Types, lint, 461 related tests, 16 focused browser checks, all 1,052 unit and Worker tests and all 270 full browser regressions passed. pnpm check passed backlog, both migration checks, 169 isolation checks, preview and production build checks and the shell budget of 166.4 KB against 180 KB. All four local builder recordings passed. Phone and desktop screenshots and 390px video samples were inspected, including the bell count, focused row, saved preference, valid and invalid unsubscribe screens, and the digest’s week, credit, open and due work. The builder kept the recordings locally for the independent review and QA stages."
         }
       ]
     },
