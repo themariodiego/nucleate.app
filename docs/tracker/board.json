@@ -5994,12 +5994,12 @@
       "story": "5.1",
       "title": "Read playbooks",
       "parent": "NA-5",
-      "status": "In Review",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-5-stories.md#story-51-read-playbooks",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-30T17:12",
-      "updates": 4,
+      "updated": "2026-11-30T17:16",
+      "updates": 5,
       "comments": [
         {
           "at": "2026-11-30T16:10",
@@ -6024,6 +6024,12 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "Built from bd827d1. The Playbooks place now lists the chapter’s guides, filters by category and searches titles, purpose and body text. Each guide has its own address, owner, review status and heading links that take keyboard focus. The task’s linked playbook opens the same reader.\n\nFactory loop\n1. Three red-first browser tests failed on the missing library links or heading menu. After implementation, types and 3/3 story tests passed. Lint and related tests failed. Fixed the typed code and brought the historical migration fixtures up to date.\n2. Types, lint, 510 related tests, 3/3 story tests and 1,081 unit/Worker tests passed. Stopped the two-worker browser run after NA-13 AC4 exhausted its four-minute timeout in fresh-clone lint while another worker was building font variants.\n3. Types, lint, 510 related tests, 3/3 story tests and 1,081 unit/Worker tests passed. The serial fresh-clone case passed in 3.1 minutes. Of the other 298 browser cases, 295 passed on this machine’s Europe/Copenhagen default. The three NA-26 settings cases that assume UTC all passed together with TZ=UTC and one worker. All 299 browser cases passed across those invocations. Backlog, database migrations, chapter isolation and bundle checks passed. The shell was 170.3 KB of 180 KB. Use TZ=UTC and one worker to reproduce the CI timezone locally.\nThe recording first showed the purpose and owner lines on the whole desktop. Reframed AC2 at 390 pixels without changing its assertions. All three story tests and all three recordings passed again with no missing close-ups. Checked both screens at 390 and 1440 and inspected 390-pixel frames showing the purpose, owner, review date and jumped-to heading.\n\nFiles and decisions\n• packages/shared/src/playbooks.ts and its test define the read contract and preserve unheaded guide text. Section headings use “## ” on their own line; links use section position so repeated titles remain distinct.\n• The chapter schema, generated 0021 migration, store, API and starter/demo data persist a guide’s category, purpose, owner and review time. Chapter leads own the starter guide. A guide with no recorded review says so. Existing starter paragraphs survive the migration. Only demo chapters get the additional Events guide. The active-member check runs inside the chapter store. A single read of these short guides supports immediate case- and accent-insensitive text search.\n• The web client, route, shell, text catalogue, playbook screens and task link deliver browsing and reading, including loading, empty, retry and missing-guide states. docs/ARCHITECTURE.md and docs/DESIGN.md describe them.\n• e2e/na-41.spec.ts covers all three criteria. NA-25 now checks the library’s real content and first action. Worker tests update the expected demo inventory and historical upgrade fixtures, exercise active and inactive membership, and add the Beta-specific guide to the isolation checks.\n\nFor acceptance, search “projector”, open “Prepare a meetup room”, and jump to “Open the doors” on a phone. The welcome guide shows how a chapter-owned guide with no review record reads."
+        },
+        {
+          "at": "2026-11-30T17:16",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Review return 1. Give the standalone playbook link on task detail a 44 px minimum touch target. Announce changing filter results, including “No playbooks match”, via a persistent polite status region with focus remaining in Search. Add focused regression coverage for both. Details in docs/reviews/na-41-review.md."
         }
       ]
     },

@@ -1,0 +1,23 @@
+# NA-41 — Read playbooks
+
+**Verdict — Send back, first review.** Code review approved the three criteria. Design review found two accessibility issues on the phone and desktop.
+
+Reviewed `bd827d1...f1e51da` on `story/na-41`. The reviewers worked independently. Design inspected the library, both seeded guides, search and category filters, empty and missing states, loading, retry, heading navigation and the task link at 390 × 844 and 1440 × 900. Browser fixtures supplied the task link, empty library and network states.
+
+| Criterion | Browser test | Result |
+| --- | --- | --- |
+| Browse by category and search within playbook text | AC1 checks a body-only match, combined filters and clearing the filters. | Covered |
+| Show purpose, owner and last review | AC2 checks the visible values and review timestamp. | Covered |
+| Read on a phone and jump to headings | AC3 checks the layout, line height, focus and visibility of the destination. | Covered |
+
+## Must fix
+
+- The standalone linked playbook in a task has a 20.4 px touch target at phone width. Give it the library title link's 44 px minimum target height. Screenshot in `test-results/design/NA-41/task-link.phone.png`.
+- With focus in Search, the page shows “No playbooks match” without announcing the result. Use a persistent polite status region for the filter results. Screenshot in `test-results/design/NA-41/no-matches.phone.png`.
+
+## Should fix
+
+- Returning from a guide clears the category and text query. Restore them for the library history entry. See `apps/web/src/playbooks/playbook-screens.tsx`, line 21.
+- The library and reader both show a single-field skeleton. At phone width its 186 px card grows to 499 px for the library and 681 px for the meetup guide. Use the controls and rows or reading sections appropriate for each route. See `test-results/design/NA-41/library-loading.phone.png` and `reader-loading.phone.png`.
+
+There were no nits. The review regression run is due after both reviewers approve.
