@@ -49,7 +49,7 @@ What waits for you is the line in bold under its epic. Change the board with `no
 | NA-36 | 4.1 See what the chapter got done | In Acceptance | 4/4 pass |
 | NA-37 | 4.2 Cheer and comment | In Progress |  |
 | NA-38 | 4.3 See my Home at a glance | New |  |
-| NA-39 | 4.4 Get notifications in the app and by email | New |  |
+| NA-39 | 4.4 Get notifications in the app and by email | In Progress |  |
 | NA-40 | 4.5 Find anything | New |  |
 
 ## Epic 5: Playbooks and onboarding (0/4 done)
