@@ -1,5 +1,23 @@
 # NA-37 · Cheer and comment
 
+**Verdict — approve for independent QA.** At `2f6942d`, AC1 and AC2 demonstrate actions by ordinary members on another member’s work. The previously approved application and Worker sources at `8f2b89b` are byte-identical at this review head. The remaining changes cover evidence setup and the test clock.
+
+| Criterion | Result and proof |
+| --- | --- |
+| AC1 · Cheer once and take it back immediately | Covered. The test identifies Carl as a member and Nora as the person who finished the task. Carl cheers and withdraws the cheer while each request is held. The test checks the count and pressed state before the response and after reload. A failed write restores the count. |
+| AC2 · Comment on someone’s work | Covered. Carl posts through the composer. Nora signs in separately as an ordinary member, reopens the discussion and reads Carl’s name and exact words. The test also distinguishes retrying a lost acknowledgement from discarding a failed original and posting a correction. |
+| AC3 · One notification for the author per item | Covered. Two people cheer Nora’s first task and another cheer goes to her second task. Nora sees exactly two notices, with the right counts and distinct destinations. |
+
+The changed test clocks use time from the page under test. All existing action and outcome assertions remain. Membership is checked in the chapter transaction before feedback is read or written. The composite primary key preserves idempotence, and the grouped notification query uses the item and its author.
+
+At 390 × 844 and 1440 × 900 the reviewer replayed a declined post, edited its replacement, discarded the old retry and checked that the composer kept focus and Tab reached Post comment. The reviewer inspected the resulting screenshots and phone-width recording frames. The earlier independent design pass covered the rest of the same application build, including the published item, grouped notifications, loading, empty and error states. No blocking findings remain. Guarding repeated Enter on the discussion disclosure remains an optional follow-up.
+
+**Review provenance.** This return used the orchestrator fallback in the review-pr skill. Fresh reviewer launches were rejected by the model provider, and the local Codex runner could not refresh its session. This final check of the changed evidence was not a fresh-eyes review. Independent code and design reviews of the unchanged application are retained below.
+
+**Review checks on this head.** Typecheck and lint passed. All 1,042 unit and worker tests and 278 desktop and phone browser cases passed (18.8 minutes). The backlog, migrations, 168 isolation checks and both builds passed. The shell was 167.0 KB against a 180 KB budget.
+
+## Prior reviews
+
 **Verdict — send back for ordinary-member acceptance evidence.** At `8f2b89b`, the independent design reviewer approved the shared keyboard fix. Code review found two gaps in the actors used by the acceptance tests.
 
 | Criterion | Independent code review |
