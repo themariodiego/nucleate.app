@@ -32,7 +32,7 @@ export const words = {
       'No email leaves this preview. What it would have sent to addresses that end in @nucleate.test is listed here for 15 minutes, newest first.',
     // What a press on a link does: in a lead's browser an invitation's link signs the lead out.
     opening:
-      'Sign-in and invitation links work once. Notification links open the chapter or stop one kind of email.',
+      'Opening a sign-in or invitation link signs this browser in as the recipient. Each link works once. Notification links open the chapter or stop one kind of email.',
     again: 'Check again',
     back: 'Back to the demo people',
     emails: 'Emails',

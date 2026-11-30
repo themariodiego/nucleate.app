@@ -1,5 +1,7 @@
 import { mailKinds, type MailKind, type MailPreferences } from '@nucleate/shared';
 import { useState } from 'react';
+import { Link } from '@tanstack/react-router';
+import { Bar } from '../ui/skeleton';
 import { api, useAnswer } from '../api';
 import { useMe } from '../shell/chapter';
 import { text } from '../text';
@@ -16,25 +18,39 @@ export function MailPreferencesCard() {
   const [failed, setFailed] = useState(false);
   const values = saved ?? (answer.state === 'ready' ? answer.data : undefined);
   const change = async (kind: MailKind, enabled: boolean) => {
-    if (!values) return;
+    if (!values || pending) return;
     setSaved({ ...values, [kind]: enabled });
     setPending(true);
     setFailed(false);
     try {
       setSaved(await api.changeMailPreference(chapter.slug, kind, enabled));
     } catch {
-      setSaved(undefined);
-      setFailed(true);
-      answer.retry();
+      setSaved(values);
+      // A lost reply may still have committed. Reconcile without unmounting the checkboxes.
+      const confirmed = await api.mailPreferences(chapter.slug).catch(() => values);
+      setSaved(confirmed);
+      setFailed(confirmed[kind] !== enabled);
     } finally {
       setPending(false);
     }
   };
   return (
     <Card>
-      <fieldset disabled={pending} className="grid gap-8">
+      <fieldset aria-busy={pending || undefined} className="grid gap-8">
         <legend className="mb-8 text-title-sm">{words.preferences}</legend>
-        {answer.state === 'loading' && <p role="status">{text.load.waiting}</p>}
+        {answer.state === 'loading' && (
+          <>
+            <p role="status" className="sr-only">
+              {text.load.waiting}
+            </p>
+            {mailKinds.map((kind) => (
+              <div key={kind} aria-hidden className="flex min-h-control items-center gap-12">
+                <span className="size-16 rounded-field bg-line" />
+                <Bar>{words.kinds[kind]}</Bar>
+              </div>
+            ))}
+          </>
+        )}
         {answer.state === 'refused' && (
           <NotLoaded says={words.preferencesFailed} retry={answer.retry} />
         )}
@@ -44,6 +60,7 @@ export function MailPreferencesCard() {
               <input
                 type="checkbox"
                 checked={values[kind]}
+                aria-disabled={pending || undefined}
                 onChange={(e) => void change(kind, e.currentTarget.checked)}
                 className="size-16 accent-ink"
               />
@@ -60,12 +77,25 @@ export function Unsubscribe() {
   const answer = useAnswer(() => api.stopMail(token));
   return (
     <Centred>
-      {answer.state === 'refused' ? (
-        <NotLoaded says={words.stopFailed} retry={answer.retry} />
-      ) : (
+      {answer.state === 'refused' &&
+        (answer.refusal === 'not-found' ? (
+          <h1 className="text-title-sm">{words.stopInvalid}</h1>
+        ) : (
+          <NotLoaded says={words.stopFailed} retry={answer.retry} />
+        ))}
+      {answer.state !== 'refused' && (
         <h1 role="status" className="text-title-sm">
           {answer.state === 'ready' ? words.stopped : words.stopping}
         </h1>
+      )}
+      {answer.state === 'ready' && answer.data && (
+        <Link
+          to="/$chapter/notifications"
+          params={{ chapter: answer.data }}
+          className="inline-flex min-h-control-dense items-center underline underline-offset-4"
+        >
+          {words.preferences}
+        </Link>
       )}
     </Centred>
   );

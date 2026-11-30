@@ -11,24 +11,17 @@ import { inSentence } from '../ui/title-link';
 
 const words = text.notifications;
 
-/**
- * One thing a member was told, as a row of the list: a sentence with the task's title in it as a
- * link (`title`), on the sentence's own line, and under it when, on the member's own clock, with
- * "No longer asked" beside it for a question that no longer stands (story 3.7). The row is the
- * target, not the link alone, and the row keeps the target's height.
- */
-export function ToldRow({
-  told,
-  title,
-  zone,
-}: {
+interface RowDetails {
   told: Omit<Notification, 'id' | 'task'>;
   title: ReactNode;
   zone: string;
-}) {
+}
+
+/** The notification's sentence and time, shared by the Home history and the bell's full-row link. */
+function ToldDetails({ told, title, zone }: RowDetails) {
   const at = new Date(told.at);
   return (
-    <li className="grid grid-cols-1 gap-4 py-16 first:pt-0 last:pb-0">
+    <>
       <p className="leading-reading wrap-anywhere">
         {words.told[told.kind](told.by)} “{title}”{words.after(told.kind, told.to)}
       </p>
@@ -36,6 +29,14 @@ export function ToldRow({
         <time dateTime={told.at}>{text.when(dayOf(at, zone), timeOfDay(at, zone))}</time>
         {told.over && ` · ${words.over}`}
       </p>
+    </>
+  );
+}
+
+export function ToldRow(details: RowDetails) {
+  return (
+    <li className="grid grid-cols-1 gap-4 py-16 first:pt-0 last:pb-0">
+      <ToldDetails {...details} />
     </li>
   );
 }
@@ -51,15 +52,36 @@ export function Told({
   fromBell?: boolean;
 }) {
   const { chapter } = useMe();
+  if (fromBell)
+    return (
+      <li>
+        <Link
+          to="/$chapter/notifications/$id"
+          params={{ chapter: chapter.slug, id: told.id }}
+          state={{ pressed: true }}
+          className="group grid min-h-control-dense grid-cols-1 gap-4 py-8"
+        >
+          <ToldDetails
+            told={told}
+            zone={zone}
+            title={
+              <span className="underline underline-offset-4 group-hover:no-underline">
+                {told.task.title}
+              </span>
+            }
+          />
+        </Link>
+      </li>
+    );
   return (
     <ToldRow
       told={told}
       zone={zone}
       title={
         <Link
-          to={fromBell ? '/$chapter/notifications/$id' : '/$chapter/task/$id'}
-          params={{ chapter: chapter.slug, id: fromBell ? told.id : told.task.id }}
-          state={fromBell ? { pressed: true } : { pressed: true, notification: told.id }}
+          to="/$chapter/task/$id"
+          params={{ chapter: chapter.slug, id: told.task.id }}
+          state={{ pressed: true, notification: told.id }}
           className={inSentence}
         >
           {told.task.title}

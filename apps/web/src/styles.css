@@ -132,6 +132,18 @@
   }
 }
 
+/* At 390px the centred 228px wordmark, its 32px clear space, and a 44px bell fit
+ * on one line. On smaller phones the bell takes the next line below the clear space. */
+@media (390px <= width < 480px) {
+  .chapter-header > :last-child {
+    position: absolute;
+    inset-inline-end: calc(-1 * var(--spacing-12));
+    top: 50%;
+    transform: translateY(-50%);
+    width: var(--spacing-control-dense);
+  }
+}
+
 /* While the keyboard is in use: something on the page shows a focus ring. */
 @custom-variant keyboard (:root:has(:focus-visible) &);
 

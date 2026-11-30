@@ -35,11 +35,11 @@ export function NotificationBell({ chapter }: { chapter: string }) {
       to="/$chapter/notifications"
       params={{ chapter }}
       aria-label={count.state === 'ready' ? words.count(count.data) : words.title}
-      className="inline-flex min-h-control min-w-control items-center justify-center gap-4 rounded-control bg-surface px-8 hover:bg-line"
+      className="inline-flex min-h-control-dense min-w-control-dense flex-col items-center justify-center self-end rounded-control bg-surface hover:bg-line sm:min-h-control sm:min-w-control sm:flex-row sm:gap-4 sm:px-8"
     >
       <Bell className="size-24" strokeWidth={1.5} aria-hidden />
       {count.state === 'ready' && count.data > 0 && (
-        <span className="text-body-sm">{count.data}</span>
+        <span className="text-body-sm">{count.data > 99 ? '99+' : count.data}</span>
       )}
     </Link>
   );

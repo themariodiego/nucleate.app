@@ -17,16 +17,16 @@ import { text } from '../text';
  * every side as the brand asks, so nothing can be set closer to it than that. Its width and height
  * here are the file's own, 870 by 122: they give the box its proportions, and the class its size.
  */
-export function Logo({ compact = false }: { compact?: boolean }) {
+export function Logo() {
   return (
-    <div className={compact ? 'p-24' : 'p-32'}>
+    <div className="p-32">
       <img
         src={logotype}
         alt={text.logo}
         width={870}
         height={122}
         decoding="sync" // drawn in the same frame as what is around it, not when the browser gets round to it
-        className={compact ? 'h-24 w-auto max-w-none' : 'h-32 w-auto max-w-none'}
+        className="h-32 w-auto max-w-none"
       />
     </div>
   );

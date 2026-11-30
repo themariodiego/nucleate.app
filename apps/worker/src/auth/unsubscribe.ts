@@ -28,7 +28,9 @@ export const unsubscribe = new Hono<{ Bindings: Env }>().post('/', whereEmailIsK
   const chapter = (await chaptersOf(c.env, receipt.userId)).find(
     ({ id }) => id === receipt.chapterId,
   );
-  if (chapter)
+  if (chapter) {
     await chapterStore(c.env, chapter).changeMailPreference(receipt.userId, receipt.kind, false);
+    c.header('X-Chapter-Slug', chapter.slug);
+  }
   return c.body(null, 204);
 });

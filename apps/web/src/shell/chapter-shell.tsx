@@ -99,11 +99,15 @@ export function ChapterShell({ chapter }: { chapter: string }) {
       <Rail me={ready} />
       <div className="flex min-h-dvh flex-col items-center gap-16 px-16 pb-toast sm:ml-96 sm:pt-32">
         {/* On a phone the logotype heads every screen; on a computer the rail carries the symbol. */}
-        <header className="relative flex w-full max-w-form items-center justify-between sm:justify-end sm:h-control">
+        <header className="chapter-header relative flex w-full max-w-form flex-col items-center sm:h-control sm:flex-row sm:justify-end">
           <div className="sm:hidden">
-            <Logo compact />
+            <Logo />
           </div>
-          {ready && <NotificationBell key={chapter} chapter={chapter} />}
+          {ready ? (
+            <NotificationBell key={chapter} chapter={chapter} />
+          ) : (
+            <span aria-hidden className="h-control-dense sm:hidden" />
+          )}
         </header>
         <main
           aria-busy={me.state === 'loading' || signedOut || undefined}

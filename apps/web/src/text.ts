@@ -483,7 +483,8 @@ export const text = {
     preferenceFailed: 'Your email settings could not be saved. Try again.',
     preferencesFailed: 'Your email settings could not be loaded.',
     stopped: 'These emails are turned off.',
-    stopFailed: 'This email link could not be opened.',
+    stopFailed: 'Email preferences could not be updated. Try again.',
+    stopInvalid: 'This email link is invalid.',
     stopping: 'Updating email preferences…',
     // One line: what will be listed here.
     none: 'Nothing yet. Tasks given to you are listed here.',

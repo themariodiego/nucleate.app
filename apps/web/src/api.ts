@@ -319,7 +319,8 @@ export const api = {
         await ask(`/api/c/${chapter}/notifications/preferences`, 'PUT', { kind, enabled })
       ).json(),
     ),
-  stopMail: (token: string) => ask('/api/unsubscribe', 'POST', { token }),
+  stopMail: async (token: string) =>
+    (await ask('/api/unsubscribe', 'POST', { token })).headers.get('X-Chapter-Slug'),
   unreadCount: async (chapter: string) => {
     const { count } = (await (await ask(`/api/c/${chapter}/notifications/count`)).json()) as {
       count: number;
