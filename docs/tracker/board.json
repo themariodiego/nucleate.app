@@ -5319,12 +5319,12 @@
       "story": "4.2",
       "title": "Cheer and comment",
       "parent": "NA-4",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-4-stories.md#story-42-cheer-and-comment",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-30T11:47",
-      "updates": 36,
+      "updated": "2026-11-30T12:18",
+      "updates": 43,
       "comments": [
         {
           "at": "2026-11-29T20:41",
@@ -5546,34 +5546,106 @@
           "body": "In QA -> In Progress. AC3 evidence failed at about 29 s. The final keyboard activation opens Book the room while the close-up retains the caption for Print the tags. End on the two notification rows or show the final destination with its own matching caption and frame."
         },
         {
-          "at": "2026-11-30T11:40",
+          "at": "2026-11-30T10:50",
           "author": "Codex",
           "role": "AI Dev",
           "body": "Started targeted AC3 film correction from f776fe7. Latest QA return is limited to the final keyboard activation caption and crop; the product source and all existing assertions will be retained."
         },
         {
-          "at": "2026-11-30T11:40",
+          "at": "2026-11-30T11:36",
           "author": "Codex",
           "role": "AI Dev",
           "body": "In Progress -> In Review."
         },
         {
-          "at": "2026-11-30T11:40",
+          "at": "2026-11-30T11:36",
           "author": "Codex",
           "role": "AI Dev",
           "body": "NA-37 targeted AC3 evidence return from f776fe7.\n\nThe latest QA comment asked for the final keyboard activation to match its caption and frame. The change in e2e/na-37.spec.ts wraps the existing focus, Tab, Enter and URL assertions in a separate step, “Nora opens ‘Book the room’ by keyboard”. After those assertions, the step switches to the standard phone viewport and names the destination’s exact level-one heading for the film’s close-up. The desktop reading column is wider than a close-up; the phone view makes its heading readable. Every original action and assertion remains at its original viewport. No application, Worker, data or shared evidence-support code changed.\n\nDecision made unattended: retain the real final keyboard navigation and show its destination, rather than ending before the activation. This uses the existing step caption, reading pace and close-up support. No new lower-level tests are needed for this presentation-only correction. QA’s AC1/AC2 passes, AC3 failure, attachments and full comments are preserved on the board; no new QA result or gallery publication was made by the builder.\n\nFactory round 1: types PASS; lint PASS; 447 related tests PASS; 14/14 focused desktop/phone browser cases PASS; 1,042 unit and Worker tests PASS. The full browser run was deliberately interrupted (exit 130), before a framing check, when source inspection showed that the desktop heading would be too wide for a close-up. Its report and files are kept in /tmp/na37-film-r1-interrupted-full. This is not claimed as a passing full run.\n\nBefore round 2, an AC3 recording of the exact final code passed with no missed close-ups. The 36.00-second MP4 and report are in /tmp/na37-film-final-probe. Frames in /tmp/na37-film-final-probe-frames show both grouped rows at 28–31 seconds, then the matching Book the room caption and heading. The last two seconds and exact last frame were inspected at 390 pixels wide. The failed published QA original is preserved in /tmp/na37-film-qa-original-ac3.mp4.\n\nFactory round 2: types PASS; lint PASS; 447 related tests PASS; 14/14 focused desktop/phone browser cases PASS; 1,042 unit and Worker tests PASS; 278/278 browser cases PASS in 20.3 minutes; pnpm check PASS. The full report records zero skips, unexpected results, flakes or runner errors, and its output directory is the default test-results. The backlog, eight migrations on an empty database, 168 isolation cases, production and preview builds, and the 167.0 KB shell under its 180 KB limit all passed. Full results are in /tmp/na37-film-r2-full-artifacts; command logs are /tmp/na37-film-r2-*.log.\n\nAfter the checks, Home was inspected with pnpm look at 390 × 844 and 1440 × 900. Its member identity, notification card and feed controls fit. Pictures are /tmp/na37-film-home-phone.png and /tmp/na37-film-home-desktop.png.\n\nThe required fresh-seed full-spec builder recording passed all eight tests in 4.8 minutes, with zero skips, unexpected results, flakes, runner errors or missed close-ups. Original MP4s, WebMs and the report are in /tmp/na37-film-builder-recording. The final AC3 MP4 is 34.12 seconds. At 25 and 28 seconds both item-linked counts are readable. From about 30 seconds its caption names the keyboard activation of Book the room, and the exact last two seconds and last frame show the matching Book the room heading. These were inspected at 390 pixels wide, including /tmp/na37-film-frames/ac3-exact-last-eight-seconds.jpg and ac3-exact-last-frame-390.png. No source changed after the preflight framing check.\n\nFiles changed: e2e/na-37.spec.ts and the board’s docs/tracker/board.json and board.md. Application and Worker sources match f776fe7. The story is handed back In Review for review and independent QA; the builder has posted no QA result and published no evidence."
         },
         {
-          "at": "2026-11-30T11:47",
+          "at": "2026-11-30T11:45",
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In QA."
         },
         {
-          "at": "2026-11-30T11:47",
+          "at": "2026-11-30T11:45",
           "author": "Codex",
           "role": "AI Review",
           "body": "Fresh code and design reviews approved6b80d15 with no findings. Each criterion has adequate ordinary-member proof, and the final AC3 keyboard step asserts and films the actual Book the room heading. Verified reports on the reviewed source:278 full browser,1042 unit/Worker,447 related,14 focused,168 isolation, migrations/builds and167.0/180KB budget pass; eight builder recordings pass with no missed close-ups. Only spec and tracker changed since preceding review. Proceed with independent fresh-seed QA and frame inspection."
+        },
+        {
+          "at": "2026-11-30T11:55",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC1 — Cheer once, withdraw, and update immediately: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Cheer once, withdraw, and update immediately",
+              "path": "evidence/NA-37/ac1.webm",
+              "bytes": 2481792
+            }
+          ]
+        },
+        {
+          "at": "2026-11-30T11:55",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC2 — Post a comment another member can read: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Post a comment another member can read",
+              "path": "evidence/NA-37/ac2.webm",
+              "bytes": 3768612
+            }
+          ]
+        },
+        {
+          "at": "2026-11-30T11:55",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC3 — One notification per item and matching keyboard destination: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "One notification per item and matching keyboard destination",
+              "path": "evidence/NA-37/ac3.webm",
+              "bytes": 1668942
+            }
+          ]
+        },
+        {
+          "at": "2026-11-30T11:55",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "Independent unattended QA from a41e28f, freshly reset demo data. Ran `pnpm seed` and the full `pnpm e2e:evidence e2e/na-37.spec.ts` exactly once. All eight recording cases passed in 4.8 minutes, with zero skipped, unexpected, flaky or runner errors and no `no close-up` annotations. No product, test or evidence-support code was changed by QA.\n\nAC1 PASS — Carl's ordinary-member identity and Nora's finished work are filmed; the readable Cheer control changes immediately from zero to one and back to zero while the requests are held, and both states survive reload. The close-ups at about 19.25–21.25 and 28.25–30.25 seconds remain readable at 390 px for at least two seconds.\nAC2 PASS — Carl composes “Thanks for booking the room, Nora!” and Nora's ordinary-member session reads his name and saved words together, readable at 390 px around 53.75–55.75 seconds. The recording also shows the retained failed draft, independent correction and the posted “I’ll bring the blue pens.” with Carl's author name.\nAC3 PASS — Nora sees exactly two separate item-linked feedback rows: two cheers on “Book the room” and one cheer on “Print the tags”, readable at 390 px around 23.25–25.25 and 27.25–29.25 seconds. The final keyboard step has its own matching “Nora opens ‘Book the room’ by keyboard” caption. All last-two-second samples at quarter-second spacing and the exact final frame show the matching Book the room heading, without the prior stale Print the tags caption.\n\nThe actual original MP4s were inspected at full size and scaled to 390 pixels wide, sampling every two seconds and the endings more finely; each criterion's proving words are readable for at least two seconds. Frames are in evidence/NA-37/frames/. Canonical reviewed originals are evidence/NA-37/ac1.mp4, ac2.mp4 and ac3.mp4 (39.20 s, 61.84 s and 34.28 s). Board attachments were made from these original MP4s. The untouched recording output, its original results.json and all eight MP4/WebM pairs are preserved in /tmp/qa37-corrected-final-results/ before other tests can clear test-results/.\n\nPublication remains pending. `E2E_OUTPUT=../../tmp/qa37-corrected-final-results pnpm evidence:publish` reached Cloudflare and exited 1 with: `Error: Asking for the gallery’s bucket failed with status 400: Authentication failed (status: 400) (9106).` The full log is /tmp/qa37-corrected-final-publish.log. The existing https://nucleate-app-evidence.pages.dev/na-37/ link is from the previous QA recording and is not claimed to contain these new passing originals. Local reviewed videos are in evidence/NA-37/ pending publication and product-owner review; earlier QA results and comments are retained.\n\nTo make a new recording: `pnpm seed && pnpm e2e:evidence e2e/na-37.spec.ts`. To publish these preserved originals after gallery authentication is available: `E2E_OUTPUT=../../tmp/qa37-corrected-final-results pnpm evidence:publish`."
+        },
+        {
+          "at": "2026-11-30T11:55",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-11-30T11:56",
+          "author": "Codex",
+          "role": "Developer",
+          "body": "Merged the passing independent QA story into Epic 4 with a merge commit. The three original replacement films are preserved with verified SHA-256 sums on handoff/na-37-evidence at 9ddafb27513b68386c2ddd9c43e4cec309d9797b. The working publishing environment can upload them without re-recording. The public gallery still needs to be verified against these replacements."
+        },
+        {
+          "at": "2026-11-30T12:18",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "Verified the replacement QA originals on the public gallery at phone width. All three play and seek and match the independently approved MP4 bytes exactly. AC1 is 39.20 seconds, AC2 is 61.84 seconds and AC3 is 34.28 seconds, including the corrected Book the room ending. https://nucleate-app-evidence.pages.dev/na-37/"
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-37/"
@@ -5602,7 +5674,7 @@
       "source": "docs/stories/nucleate-app-epic-4-stories.md#story-44-get-notifications-in-the-app-and-by-email",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-30T11:25",
+      "updated": "2026-11-30T12:23",
       "updates": 17,
       "comments": [
         {
@@ -5678,31 +5750,31 @@
           "body": "Second review return checkpoint from fc3907c, held In Progress for integration with NA-37.\n\nAt b316792 round 3 passed types, lint, 488 related tests, all 16 focused browser checks, the 1,052-test unit and Worker suite, all 277 browser regressions and pnpm check. The combined check passed backlog, migrations, 169 isolation checks, preview and production builds and the 166.7 KB shell against a 180 KB budget. Round 1 had lint and browser failures. Round 2 passed browsers and found a type narrowing error, corrected in b316792.\n\nThe builder's visual walk-through found that pasting another stop URL into a tab already showing a confirmation changed only the fragment and left the old answer on screen. A new browser assertion failed at b316792. At c327fd6 the route keys each stop action to its current fragment. The legacy token-bearing address, valid bare chapter and same-tab fragment tests now pass. Round 4 passed types, lint, 488 related tests and all 16 focused browser checks at this checkpoint.\n\nThe first-subscription browser test holds the actual sockets while Greta mentions Nora, verifies her unread count and list without a reload or a second event, and releases older HTTP answers after later notifications to check that both remain current. Desktop and phone keyboard tests cover read, failure, retry, task arrival, navigation away and moving focus during either request. For review, cba0690 has the Worker and shared message changes. eda4354 has the router, live refresh, UI and regressions. b316792 verifies Nora reads her own emails and Greta wrote them. c327fd6 adds the same-tab correction.\n\nThe resumed NA-37 member evidence comes first. After integrating its QA-approved branch, the builder will run the complete factory again, finish the two-width design inspection, record the four builder videos and hand NA-39 to independent review. No QA evidence has been published."
         },
         {
-          "at": "2026-11-30T10:13",
+          "at": "2026-11-30T12:23",
           "author": "Codex",
           "role": "Developer",
           "body": "Integration handoff after NA-37 passes QA: merge the accepted Epic 4 head into this story. Both source branches introduced a chapter migration numbered 0016. Preserve NA-37’s installed feed_feedback migration and journal entry exactly; place NA-39’s additive notification-read and mail/digest schema after it and verify upgrade from populated NA-37 data. Preserve notifications from both features: feedback remains grouped per item and linked to its subject, and the bell’s list/count and read behavior must agree. Add a browser or Worker regression across the features and retain the keyboard helper on feed, discussion and preferences. Complete the factory and four builder videos before independent review and QA. The fragment correction already passed 488 related and 16 focused checks at c327fd6."
         },
         {
-          "at": "2026-11-30T10:53",
+          "at": "2026-11-30T12:23",
           "author": "Codex",
           "role": "AI Dev",
           "body": "NA-37 integration checkpoint from aff10d7, merging the approved product at f44459f. The NA-39 feature base remains df256c7. The story stays In Progress while the full integrated factory runs.\n\nPreserved NA-37's installed 0016_feed_feedback.sql, 0016 snapshot and first 17 journal entries exactly. Regenerated additive 0017_notification_reads (task notices and feed contributions) and 0018_notification_mail after it. The upgrade regression reconstructs the populated NA-37 schema and installed ledger, wakes the integrated store and compares its feed, feedback, task comments, task notices, XP, publications and original migration records.\n\nIntegration decision: one unread feedback notice per item, with the current other-member cheer/comment totals. Opening it checks membership and authorship and marks the contributing rows read in the same transaction. An idempotent retry stays read, withdrawing a read contribution does not create unread work, and a new contribution makes the existing group unread again, including at the same timestamp. Self-feedback never creates an author notice. The bell counts every unread group plus task notices, independently of its newest-100 list limit. Home keeps history and current grouped totals. Feedback writes, withdrawals and read actions invalidate only the recipient's live bell and Home history. Task, member, session and event subjects use the same validated opening response. Home keeps native subject hrefs and full-row keyboard targets.\n\nFour new Worker regressions first reproduced the missing count, grouped destination, live invalidation and upgrade behavior. They now pass. Integration round 1: types pass, 517 related tests pass, all 32 NA-37/NA-39/control/integration browser checks pass; lint found five type/arrow findings. Round 2: types and lint pass after those corrections; related and focused checks are running again, now including all NA-36 focus paths. The original shared keyboard helper is retained unchanged.\n\nThe original independent NA-39 local state is saved reversibly at /tmp/na39-preintegration-wrangler-state-20261130. Browser checks use a fresh worktree-local database and only http://localhost:5273. The full browser suite is queued behind the independent NA-37 evidence repair; final screenshots and four builder videos follow the complete green factory. The reserved /settings/unsubscribe route, issued /unsubscribe#token compatibility, valid bare chapter path, fragment changes, first-socket reconciliation, out-of-order reads and failed-open keyboard recovery are preserved. No deployment or QA publication was run."
         },
         {
-          "at": "2026-11-30T11:03",
+          "at": "2026-11-30T12:23",
           "author": "Codex",
           "role": "AI Dev",
           "body": "Independent security review of the integrated product found that an emitted stop link answered success while the recipient was paused but did not preserve the preference for resume. The HTTP regression reproduced that return: after pause, signed-out stop and resume, mentions were still enabled.\n\nThe scoped receipt now durably records a pending stop before active membership is checked. Resume and preference reads/saves reconcile it through the existing member-checked chapter door and clear it only after a successful chapter write. Delivery checks the exact pending chapter/recipient/category before handoff, including if resume restored directory membership but the chapter write failed. There is no new store door or exception to the membership gate. Directory migrations 0009 and 0010 add the pending flag and its lookup index; installed chapter history remains unchanged.\n\nThree Worker regressions pass: the actual HTTP pause/stop/resume journey suppresses a new mention, another recipient still gets their mention, review-result mail remains enabled, another chapter and the lead's preferences stay unchanged, and the recipient can explicitly enable mentions again. Active and paused write-outage cases retain the pending intent, suppress mail during the outage, and apply it on retry. A retry of the failed resume is included. All 24 mail/integration/people targeted tests and 475 related tests passed. The final three-case stop spec passed after adding explicit re-enable and resume-retry assertions. Types and lint passed this correction; the complete final factory remains queued behind NA-37's full browser run.\n\nBefore this additional correction, the integrated head passed all 1,063 unit/Worker tests and pnpm check: backlog, migrations, 175 isolation cases, preview/production builds and 169.1 KB shell against 180 KB. Those checks will be repeated on the final head with the stop fix. No deployment or publication was run."
         },
         {
-          "at": "2026-11-30T11:20",
+          "at": "2026-11-30T12:23",
           "author": "Codex",
           "role": "AI Dev",
           "body": "Security recheck of c77eb5a found two concurrent reconciliation failures. The new deterministic tests reproduced both before the correction: an older held chapter write changed a successfully re-enabled mention preference back to false, and an older held acknowledgement erased a newer accepted stop so resume left mentions enabled.\n\nAll explicit preference saves and emitted-token stops now use one durable ordered source, mail_preference_intents. SQLite AUTOINCREMENT never reuses an acknowledged generation. The insert and scoped removal of superseded intents are one D1 transaction, keeping only the latest pending choice per chapter/user/category; a failed replacement rolls back without losing the prior choice. An acknowledgement deletes only its immutable generation and exact scope. The chapter saves its applied generation atomically with the preference and ignores older or repeated applications. A newer pending stop blocks a new handoff before chapter application or during an outage. An older pending choice cannot override a later applied enable. Already in-flight handoffs retain the existing ordering behavior.\n\nDirectory migration 0011 preserves the pending stops from 0009, replaces the boolean marker with the ordered intents and removes the old lookup. Chapter migration 0019 adds applied preference generations after the integrated 0017 reads and 0018 mail schema. NA-37's installed 0016 SQL and snapshot remain byte-identical. The populated NA-37 upgrade regression now also covers this additive table.\n\nAll 47 targeted Worker checks pass. They include the two held interleaves with successful explicit-request responses, suppressed delivery between accepted stop intent and application, failure-safe pending replacement, non-reused generations after deletion, bounded scoped pending records, HTTP pause/stop/resume, lost chapter writes and retry, another recipient's actual mail and an explicit later re-enable. The final RPC-specific ordering spec passes all four cases. Types and lint pass. Isolation passes all 175 cases and now seeds and compares Beta's pending preference intent as well as its mail receipt and chapter rows after every cross-chapter request.\n\nThe complete final regression run and four builder recordings still wait for the NA-37 browser slot. No NA-39 browser or recording is active. No deployment or publication was run."
         },
         {
-          "at": "2026-11-30T11:25",
+          "at": "2026-11-30T12:23",
           "author": "Codex",
           "role": "AI Dev",
           "body": "Independent security recheck approved exact product head 8eafb33 with no remaining high, medium or low findings. It verified the chapter generation guard, exact-generation acknowledgement, pending-stop transport guard and continuity of migrations 0011/0019.\n\nA test-only follow-up reconstructs the preceding directory schema with a real emitted receipt and an accepted paused stop, runs the actual 0011 migration, resumes the member and verifies that a new mention is not emailed. All five ordering/upgrade tests pass, as do both TypeScript projects and lint for that follow-up. Product source remains exactly 8eafb33. Final related tests have passed 524 checks; the full units and repository check are running. Browser tests and recordings remain held for NA-37's reserved run."
