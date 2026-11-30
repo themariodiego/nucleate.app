@@ -220,6 +220,9 @@ test('An already issued stop link still updates only the intended member', async
   await page.context().clearCookies();
   await page.goto('/unsubscribe' + new URL(href ?? '', page.url()).hash);
   await expect(page.getByRole('heading', { name: 'These emails are turned off' })).toBeVisible();
+  // Pasting the next link in the same tab only changes the fragment. It has its own answer.
+  await page.goto('/settings/unsubscribe#invalid');
+  await expect(page.getByRole('heading', { name: 'This email link is invalid' })).toBeVisible();
   await gamma.signInAs('nora');
   await expect(
     (await gamma.send('GET', gamma.at + '/notifications/preferences')).json(),

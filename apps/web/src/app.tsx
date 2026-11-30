@@ -115,6 +115,10 @@ function Task(): ReactNode {
   if (notice) return <OpenNotification key={notice} id={notice} />;
   return <TaskScreen key={id} id={id} />;
 }
+function StopEmail(): ReactNode {
+  const token = useLocation({ select: ({ hash }) => hash });
+  return <Unsubscribe key={token} token={token} />;
+}
 function Publication(): ReactNode {
   const { id } = getRouteApi('/$chapter/publications/$id').useParams();
   return <PublicationScreen key={id} id={id} />;
@@ -139,7 +143,7 @@ const consent = createRoute({
 const unsubscribe = createRoute({
   getParentRoute: () => root,
   path: 'settings/unsubscribe',
-  component: Unsubscribe,
+  component: StopEmail,
 });
 const signIn = createRoute({
   getParentRoute: () => root,

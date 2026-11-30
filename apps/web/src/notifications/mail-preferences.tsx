@@ -72,8 +72,7 @@ export function MailPreferencesCard() {
     </Card>
   );
 }
-export function Unsubscribe() {
-  const [token] = useState(() => location.hash.slice(1));
+export function Unsubscribe({ token }: { token: string }) {
   const answer = useAnswer(() => api.stopMail(token));
   return (
     <Centred>
