@@ -59,6 +59,9 @@ function Library({ guides }: { guides: Playbook[] }) {
               onChange={setCategory}
             />
           </div>
+          <p role="status" className="sr-only">
+            {found.length ? words.matches(found.length) : words.noMatch}
+          </p>
           {found.length ? (
             <ul className="grid grid-cols-1 divide-y divide-line">
               {found.map(({ id, title, purpose, category: group }) => (

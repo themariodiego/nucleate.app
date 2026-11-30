@@ -156,6 +156,7 @@ export const text = {
     category: 'Category',
     all: 'All categories',
     empty: 'Your chapter’s published playbooks will appear here.',
+    matches: (count: number) => (count === 1 ? '1 playbook matches.' : `${count} playbooks match.`),
     noMatch: 'No playbooks match.',
     clear: 'Clear filters',
     failed: 'Your playbooks could not be loaded.',

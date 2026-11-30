@@ -8,7 +8,7 @@ import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { NotForYourRole } from '../shell/places';
 import { text } from '../text';
 import { Card } from '../ui/card';
-import { inSentence } from '../ui/title-link';
+import { inSentence, titleLink } from '../ui/title-link';
 import { Activity } from './activity';
 import { TaskActions } from './task-actions';
 import { TaskForm } from './task-form';
@@ -170,7 +170,7 @@ function TaskRead({ task, board, onChanged }: { task: Task; board: Tasks; onChan
             to="/$chapter/playbooks/$id"
             params={{ chapter: chapter.slug, id: playbook.id }}
             state={{ pressed: true }}
-            className={inSentence}
+            className={titleLink}
           >
             {playbook.title}
           </Link>
