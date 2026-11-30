@@ -141,6 +141,13 @@
       "when": 1796037152793,
       "tag": "0019_mail_preference_revisions",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1796042483824,
+      "tag": "0020_mail_delivery_retry",
+      "breakpoints": true
     }
   ]
 }

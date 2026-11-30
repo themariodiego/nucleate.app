@@ -352,6 +352,7 @@ export const mailQueue = sqliteTable('mail_queue', {
   path: text().notNull(),
   message: text({ mode: 'json' }).$type<MailMessage>().notNull(),
   createdAt,
+  retryAt: integer({ mode: 'timestamp_ms' }),
 });
 
 export const digestSchedule = sqliteTable('digest_schedule', {

@@ -5674,8 +5674,8 @@
       "source": "docs/stories/nucleate-app-epic-4-stories.md#story-44-get-notifications-in-the-app-and-by-email",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-30T12:35",
-      "updates": 22,
+      "updated": "2026-11-30T12:44",
+      "updates": 24,
       "comments": [
         {
           "at": "2026-11-29T22:34",
@@ -5808,6 +5808,18 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "The new deterministic HTTP regression reproduced the review race at 949dfb6: holding the actual resume reconciliation left the chapter member active and the directory row absent, and the first alarm erased the queued mention. Delivery now explicitly answers complete or retry. Missing directory membership for an active chapter member retains the same job and schedules the existing one-minute retry; intentional suppression and durable receipt acknowledgement still complete it. All 17 targeted mail/resume/paused-stop/preference-order tests pass, including two held-gap alarms, no handoff before the membership gate, eventual exactly-once mail and receipt, and actual PATCH pause/removal cancellation. Types and lint pass. Broader related and full factory checks follow; no app data reset or browser run has interrupted the independent design review."
+        },
+        {
+          "at": "2026-11-30T12:38",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Independent code recheck of 4629448 found a second P2 in the new retry path: breaking the alarm loop on the oldest waiting recipient can block eligible mail to other active members behind it. The original silent-loss correction stays. Extending the held actual-resume regression to require another active recipient to receive mail before reconciliation releases, then adding durable per-job backoff/eligibility and bounded fair alarm tests. Preserve the 25-job budget, earliest nudge/digest/retry wake, receipts, opt-outs and pause/removal cancellation. Final design approved the integrated screens; its only nonblocking note is the plain Unread loading message. This backend correction leaves web source unchanged."
+        },
+        {
+          "at": "2026-11-30T12:44",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "The extended actual-resume regression reproduced the second P2 at 4629448: an eligible second recipient received no mail while the oldest recipient waited. Migration 0020_mail_delivery_retry adds a nullable per-job retry timestamp. The alarm selects eligible jobs, defers a failed or membership-waiting job for one minute, continues within its 25-attempt budget, then schedules the earliest queued eligibility, nudge or digest. All 20 earlier journal entries and the installed NA-37 0016 SQL/snapshot remain unchanged. Six resume/fairness tests now cover actual held PATCH plus another active recipient, two blocked members with 26 pending jobs before an eligible third member, the exact 25-attempt budget and immediate continuation, repeated pre-deadline alarms, durable backoff across eviction, actual reconciliation and exactly-once delivery, an earlier digest wake, installed pending-queue upgrade, and intentional pause/removal cancellation. All 43 targeted and 478 related tests pass. Types and full lint pass after two explicit string conversions in the new fixtures. The existing transport-outage test still asserts the same delivery and receipt behavior, now advancing to the documented one-minute retry deadline rather than forcing an early retry. Web source is unchanged. The complete factory and four recordings follow the independent code recheck."
         }
       ]
     },

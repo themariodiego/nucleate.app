@@ -4,7 +4,7 @@ import {
   type MailMessage,
   type NotificationKind,
 } from '@nucleate/shared';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, lte, or, sql } from 'drizzle-orm';
 import { hashOf, newId } from '../auth/session';
 import { outboxTakes } from '../auth/outbox';
 import { openDirectory } from '../directory/directory';
@@ -80,7 +80,7 @@ export function queueNotice(
     .run();
 }
 
-export const pendingMail = (tx: Transaction) =>
+export const pendingMail = (tx: Transaction, now: Date) =>
   tx
     .select({
       job: mailQueue,
@@ -91,6 +91,7 @@ export const pendingMail = (tx: Transaction) =>
     })
     .from(mailQueue)
     .innerJoin(members, eq(mailQueue.memberId, members.id))
+    .where(or(isNull(mailQueue.retryAt), lte(mailQueue.retryAt, now)))
     .orderBy(mailQueue.createdAt, mailQueue.id)
     .limit(1)
     .get();

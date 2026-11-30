@@ -672,15 +672,21 @@ export class ChapterStore extends DurableObject<Env> {
     };
   }
 
-  #nextWake(wake: Date | undefined, retryAt: Date) {
-    return this.#db.select({ id: mailQueue.id }).from(mailQueue).get() && (!wake || retryAt < wake)
-      ? retryAt
-      : wake;
+  #nextWake(wake: Date | undefined, now: Date) {
+    // NULL means a fresh job is eligible now; otherwise the first persisted deadline wins.
+    const queued = this.#db
+      .select({ at: mailQueue.retryAt })
+      .from(mailQueue)
+      .orderBy(mailQueue.retryAt)
+      .limit(1)
+      .get();
+    const mail = queued ? (queued.at ?? now) : undefined;
+    return mail && (!wake || mail < wake) ? mail : wake;
   }
 
-  async #woken(state: Nudged, retryAt = clock.now()): Promise<void> {
+  async #woken(state: Nudged, now = clock.now()): Promise<void> {
     const { moved } = state;
-    const wake = this.#nextWake(state.wake, retryAt);
+    const wake = this.#nextWake(state.wake, now);
     if (moved) this.broadcast(liveEvents.tasks);
     if (wake) await this.ctx.storage.setAlarm(wake.getTime());
     else await this.ctx.storage.deleteAlarm();
@@ -706,26 +712,31 @@ export class ChapterStore extends DurableObject<Env> {
       return;
     }
     if (state.moved) this.broadcast(liveEvents.tasks);
-    let retry = clock.now();
-    for (let sent = 0; sent < 25; sent++) {
+    for (let attempted = 0; attempted < 25; attempted++) {
       const result = await this.ctx.blockConcurrencyWhile(async () => {
-        const row = this.#db.transaction(pendingMail);
+        const row = this.#db.transaction((tx) => pendingMail(tx, clock.now()));
         if (!row) return 'empty';
         try {
           const chapterId = this.ctx.id.name;
           if (!chapterId) throw new Error('Missing chapter identity');
-          if ((await deliver(this.env, chapterId, row, clock.now())) === 'retry') return 'retry';
-          this.#db.delete(mailQueue).where(eq(mailQueue.id, row.job.id)).run();
-          return 'sent';
+          if ((await deliver(this.env, chapterId, row, clock.now())) === 'complete') {
+            this.#db.delete(mailQueue).where(eq(mailQueue.id, row.job.id)).run();
+            return 'complete';
+          }
         } catch {
-          return 'retry';
+          // A failed handoff is deferred like a membership reconciliation, without blocking others.
         }
+        this.#db
+          .update(mailQueue)
+          .set({ retryAt: new Date(clock.now().getTime() + 60_000) })
+          .where(eq(mailQueue.id, row.job.id))
+          .run();
+        return 'retry';
       });
-      if (result === 'retry') retry = new Date(clock.now().getTime() + 60_000);
-      if (result !== 'sent') break;
+      if (result === 'empty') break;
     }
     // A task or membership may have changed between handoffs; compute the current wake.
-    await this.#woken(pass(), retry);
+    await this.#woken(pass());
   }
 
   async mailAt(userId: string, at: Date): Promise<boolean> {

@@ -62,6 +62,7 @@ it('persists pending mail across eviction, retries a transport failure, and ackn
         .one(),
     );
   const pending = await snapshot();
+  vi.mocked(clock.now).mockReturnValue(new Date(sunday.getTime() + 60_000));
   expect(await runDurableObjectAlarm(alpha())).toBe(true);
   expect(await mail()).toHaveLength(1);
   // Simulate a lost reply after the directory committed, then expiry of the visible inbox row.
