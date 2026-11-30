@@ -43,6 +43,8 @@ test('AC1: browse by category and search within a guide’s text', async ({ page
 });
 
 test('AC2: a guide shows its purpose, owner and last review', async ({ page, as }) => {
+  // Keep the purpose and review lines within the evidence camera’s reading width.
+  await page.setViewportSize({ width: 390, height: 844 });
   await as('alpha.member1');
   await page.goto('/alpha/playbooks');
   await test.step('Open the room guide to see what it is for', async () => {
