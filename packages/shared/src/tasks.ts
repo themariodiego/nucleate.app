@@ -369,7 +369,10 @@ export type Tasks = z.infer<typeof tasksSchema>;
  * nothing of the change itself. A tab asks for what it shows anew, through the routes, which tell
  * each member only what they may see.
  */
-export const liveEvents = { tasks: 'tasks.changed' } as const;
+export const liveEvents = {
+  tasks: 'tasks.changed',
+  notifications: 'notifications.changed',
+} as const;
 
 /**
  * What a member narrows the board by (story 3.2): one team or any, one size or any, and whether
@@ -459,6 +462,14 @@ export const notificationSchema = z.object({
   over: z.boolean(),
 });
 export type Notification = z.infer<typeof notificationSchema>;
+
+/** The subject reached when its owner opens a task or grouped feed notification. */
+export const notificationTargetSchema = z.object({
+  kind: z.enum(['task', 'session', 'event', 'member']),
+  id: z.string(),
+});
+export type NotificationTarget = z.infer<typeof notificationTargetSchema>;
+export const notificationOpenedSchema = z.object({ subject: notificationTargetSchema });
 
 /** A member's notifications, newest first, and at most the newest hundred. */
 export const notificationsSchema = z.object({

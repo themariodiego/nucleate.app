@@ -31,7 +31,7 @@ export const KeepChapter = createContext<(saved: Partial<Me['chapter']>) => void
  * Whether the screen that is drawn now takes the keyboard on its title: a link led to this record,
  * or the name step stood in its place a moment ago.
  */
-export const TitleTakesKeyboard = createContext(false);
+export const TitleTakesKeyboard = createContext<boolean | 'ifUnclaimed'>(false);
 
 /**
  * What a screen of a chapter gives its title, so that the title takes the keyboard on arrival from a
@@ -42,7 +42,9 @@ export function useTitleTakesKeyboard(forRecovery = false) {
   const takes = fromLink || forRecovery;
   const ref = useCallback(
     (title: HTMLHeadingElement | null) => {
-      if (takes) title?.focus();
+      // A notification's task may still be loading when the member tabs into the shell.
+      if (takes && (takes !== 'ifUnclaimed' || document.activeElement === document.body))
+        title?.focus();
     },
     [takes],
   );

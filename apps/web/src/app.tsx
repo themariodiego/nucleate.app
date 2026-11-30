@@ -6,12 +6,16 @@ import {
   redirect,
   RouterProvider,
   useNavigate,
+  useLocation,
 } from '@tanstack/react-router';
+import { signInLinkSchema } from '@nucleate/shared';
 import { useEffect, type ReactNode } from 'react';
 import { api, useAnswer } from './api';
 import { ConsentScreen } from './connector/consent-screen';
 import { requestKept } from './connector/pending';
 import { CouldNotLoad, HomeScreen, Notice, SignOut } from './home-screen';
+import { Unsubscribe } from './notifications/mail-preferences';
+import { NotificationsScreen, OpenNotification } from './notifications/notifications-screen';
 import { InvitationScreen, invitedTo } from './invitation-screen';
 import { PublicationScreen } from './feed/publication-screen';
 import { InvitationsScreen } from './invitations/invitations-screen';
@@ -107,10 +111,18 @@ function Place(): ReactNode {
 }
 function Task(): ReactNode {
   const { id } = getRouteApi('/$chapter/task/$id').useParams();
+  const notice = useLocation({ select: ({ state }) => state.notification });
+  if (notice) return <OpenNotification key={notice} id={notice} />;
   return <TaskScreen key={id} id={id} />;
+}
+function StopEmail(): ReactNode {
+  const token = useLocation({ select: ({ hash }) => hash });
+  return <Unsubscribe key={token} token={token} />;
 }
 function Publication(): ReactNode {
   const { id } = getRouteApi('/$chapter/publications/$id').useParams();
+  const notice = useLocation({ select: ({ state }) => state.notification });
+  if (notice) return <OpenNotification key={notice} id={notice} />;
   return <PublicationScreen key={id} id={id} />;
 }
 function Team(): ReactNode {
@@ -119,6 +131,8 @@ function Team(): ReactNode {
 }
 function Person(): ReactNode {
   const { id } = getRouteApi('/$chapter/people/$id').useParams();
+  const notice = useLocation({ select: ({ state }) => state.notification });
+  if (notice) return <OpenNotification key={notice} id={notice} />;
   return <PersonScreen key={id} id={id} />;
 }
 
@@ -129,6 +143,11 @@ const consent = createRoute({
   getParentRoute: () => root,
   path: 'authorize',
   component: ConsentScreen,
+});
+const unsubscribe = createRoute({
+  getParentRoute: () => root,
+  path: 'settings/unsubscribe',
+  component: StopEmail,
 });
 const signIn = createRoute({
   getParentRoute: () => root,
@@ -144,13 +163,34 @@ const chapterHome = createRoute({
   getParentRoute: () => chapter,
   path: '/',
   // Said, not inferred: the redirect's own type reads the whole tree, this route included.
-  beforeLoad: ({ params }): never => {
+  beforeLoad: ({ params, location }): never => {
+    // Previously issued stop links have a full token in the fragment. Without it this is a chapter.
+    if (
+      params.chapter === 'unsubscribe' &&
+      signInLinkSchema.safeParse({ token: location.hash }).success
+    ) {
+      // eslint-disable-next-line @typescript-eslint/only-throw-error -- the router's own way to redirect
+      throw redirect({ to: '/settings/unsubscribe', hash: location.hash, replace: true });
+    }
     // eslint-disable-next-line @typescript-eslint/only-throw-error -- the router's own way to redirect
     throw redirect({
       to: '/$chapter/$place',
       params: home({ slug: params.chapter }),
       replace: true,
     });
+  },
+});
+const notificationList = createRoute({
+  getParentRoute: () => chapter,
+  path: 'notifications',
+  component: NotificationsScreen,
+});
+const notification = createRoute({
+  getParentRoute: () => chapter,
+  path: 'notifications/$id',
+  component: () => {
+    const { id } = getRouteApi('/$chapter/notifications/$id').useParams();
+    return <OpenNotification key={id} id={id} />;
   },
 });
 const profile = createRoute({
@@ -194,10 +234,13 @@ const peopleOfChapter = createRoute({
 const routes = root.addChildren([
   start,
   consent,
+  unsubscribe,
   signIn,
   invitation,
   chapter.addChildren([
     chapterHome,
+    notificationList,
+    notification,
     place,
     profile,
     invitations,
@@ -221,7 +264,8 @@ declare module '@tanstack/react-router' {
   }
   /** What a step in the history may carry beside its address: that a press on a row led to it (`tasks/board-columns.tsx`). */
   interface HistoryState {
-    pressed?: boolean;
+    pressed?: true | 'ifUnclaimed';
+    notification?: string;
   }
 }
 

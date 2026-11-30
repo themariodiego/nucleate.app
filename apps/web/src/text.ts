@@ -475,6 +475,20 @@ export const text = {
   // What a member is told (story 3.3): a plain list on Home, until story 4.4 adds the bell and the emails.
   notifications: {
     title: 'Notifications',
+    unread: 'Unread',
+    caughtUp: 'You’re all caught up.',
+    count: (n: number) => `Notifications, ${n} unread`,
+    preferences: 'Email preferences',
+    kinds: { mention: 'Mentions', review: 'Review results', digest: 'Weekly digest' },
+    preferenceFailed: 'Your email settings could not be saved. Try again.',
+    preferencesFailed: 'Your email settings could not be loaded.',
+    stopped: 'These emails are turned off',
+    stopFailed: 'Email preferences could not be updated. Try again.',
+    stopInvalid: 'This email link is invalid',
+    stopAdvice: 'Open Notifications in your chapter to change your email preferences.',
+    opening: 'Opening notification…',
+    openFailed: 'This notification could not be opened',
+    stopping: 'Updating email preferences…',
     // One line: what will be listed here.
     none: 'Task updates, cheers and comments on your work will appear here.',
     notLoaded: 'The notifications could not be loaded.',

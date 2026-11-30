@@ -127,6 +127,12 @@ beforeEach(async () => {
   await env.DIRECTORY.exec('DELETE FROM sessions');
   vi.spyOn(clock, 'now').mockReturnValue(new Date('2026-12-01T06:00:00Z'));
   expect((await ask('/api/demo/reset', { method: 'POST', headers: seed })).status).toBe(204);
+  // These tests assert the exact wake for task nudges. Members who opt out of the weekly
+  // digest have no competing Monday alarm. The mail suite exercises both together.
+  const chapter = env.CHAPTER.getByName('demo-alpha');
+  for (const person of await chapter.listMembers()) {
+    await chapter.changeMailPreference(person.userId, 'digest', false);
+  }
 });
 afterEach(() => {
   vi.restoreAllMocks();
@@ -392,6 +398,37 @@ it('shows no "given back by" on a task returned to Open after somebody else gave
   expect(await wakeAt('2026-12-11T09:00:00Z')).toBe(true);
   // Open again by the store's return, not by Alma's give-back of a week before.
   expect(await alma.task('demo-task-1')).toMatchObject({ state: 'open', givenBack: null });
+});
+
+it('a membership change that writes a due nudge refreshes the holder’s connected bell', async () => {
+  vi.mocked(clock.now).mockReturnValue(new Date('2099-03-21T12:00:00Z'));
+  const [asta, alma] = [await signedIn('alpha.lead'), await signedIn('alpha.member1')];
+  const task = await asta.write({ due: '2099-03-24' });
+  expect((await alma.claim(task)).status).toBe(200);
+  const tab = await ask('/api/c/alpha/live?notifications=1', {
+    headers: { ...alma.headers, Upgrade: 'websocket' },
+  });
+  const socket = tab.webSocket;
+  if (!socket) throw new Error('The bell did not connect.');
+  socket.accept();
+  const events: string[] = [];
+  socket.addEventListener('message', (event) => {
+    events.push(String(event.data));
+  });
+  try {
+    const now = new Date('2099-03-22T09:00:00Z');
+    vi.mocked(clock.now).mockReturnValue(now);
+    await store().changeMember(
+      'demo-alpha.lead',
+      'member-demo-alpha.coordinator',
+      { status: 'paused' },
+      now,
+    );
+    expect(await alma.told()).toEqual([`due-soon ${task}`]);
+    await expect.poll(() => events).toContain('notifications.changed');
+  } finally {
+    socket.close();
+  }
 });
 
 it('wakes a store that holds tasks and has no alarm with one pass, and moves the alarm when the chapter’s zone changes', async () => {

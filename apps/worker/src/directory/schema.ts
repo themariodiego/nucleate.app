@@ -1,3 +1,4 @@
+import { mailKinds, type MailMessage } from '@nucleate/shared';
 import { index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
 const createdAt = integer({ mode: 'timestamp_ms' }).notNull();
@@ -89,8 +90,32 @@ export const outbox = sqliteTable('outbox', {
   id: text().primaryKey(),
   to: text().notNull(),
   link: text().notNull(),
+  message: text({ mode: 'json' }).$type<MailMessage & { stop: string }>(),
   createdAt,
 });
+
+// Survives the demo inbox's fifteen-minute window: a signed-out link can still stop its own
+// category. The delivery id also acknowledges retries after the chapter lost the first reply.
+export const mailReceipts = sqliteTable('mail_receipts', {
+  id: text().primaryKey(),
+  stopHash: text().notNull().unique(),
+  chapterId: text().notNull(),
+  userId: text().notNull(),
+  kind: text({ enum: mailKinds }).notNull(),
+});
+
+/** Only unapplied choices remain; AUTOINCREMENT never reuses an acknowledged generation. */
+export const mailPreferenceIntents = sqliteTable(
+  'mail_preference_intents',
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    chapterId: text().notNull(),
+    userId: text().notNull(),
+    kind: text({ enum: mailKinds }).notNull(),
+    enabled: integer({ mode: 'boolean' }).notNull(),
+  },
+  (row) => [index('mail_preference_intents_scope').on(row.chapterId, row.userId, row.kind)],
+);
 
 /**
  * What the connector's OAuth library keeps: the clients that registered, each member's approval,

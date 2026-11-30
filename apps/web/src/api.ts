@@ -14,6 +14,9 @@ import {
   meSchema,
   memberChangeRefusedSchema,
   notificationsSchema,
+  notificationOpenedSchema,
+  mailPreferencesSchema,
+  type MailKind,
   ownProfileSchema,
   peopleSchema,
   pendingInvitationsSchema,
@@ -43,7 +46,7 @@ import {
   type Submit,
   type TaskMove,
 } from '@nucleate/shared';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { keepLive, type LiveHandlers } from './live';
 
 /** Why the server did not give what was asked for: nobody is signed in (401), it is not for this person's role (403), it is not there for this person (404), what was sent cannot be used (400), or it could not be reached or failed. */
@@ -325,9 +328,35 @@ export const api = {
       await (await ask(`/api/c/${chapter}/feed/publications/${encodeURIComponent(id)}`)).json(),
     ),
   /** What the signed-in member has been told in a chapter, newest first. */
-  notifications: async (chapter: string) =>
-    notificationsSchema.parse(await (await ask(`/api/c/${chapter}/notifications`)).json())
-      .notifications,
+  mailPreferences: async (chapter: string) =>
+    mailPreferencesSchema.parse(
+      await (await ask(`/api/c/${chapter}/notifications/preferences`)).json(),
+    ),
+  changeMailPreference: async (chapter: string, kind: MailKind, enabled: boolean) =>
+    mailPreferencesSchema.parse(
+      await (
+        await ask(`/api/c/${chapter}/notifications/preferences`, 'PUT', { kind, enabled })
+      ).json(),
+    ),
+  stopMail: async (token: string) =>
+    (await ask('/api/unsubscribe', 'POST', { token })).headers.get('X-Chapter-Slug'),
+  unreadCount: async (chapter: string) => {
+    const { count } = (await (await ask(`/api/c/${chapter}/notifications/count`)).json()) as {
+      count: number;
+    };
+    return count;
+  },
+  openNotification: async (chapter: string, id: string) => {
+    return notificationOpenedSchema.parse(
+      await (
+        await ask(`/api/c/${chapter}/notifications/${encodeURIComponent(id)}/read`, 'POST')
+      ).json(),
+    ).subject;
+  },
+  notifications: async (chapter: string, unread = false) =>
+    notificationsSchema.parse(
+      await (await ask(`/api/c/${chapter}/notifications${unread ? '?unread=1' : ''}`)).json(),
+    ).notifications,
   /** A chapter's settings with the history of their changes. For a lead: `not-allowed` for anybody else. */
   settings: async (chapter: string) =>
     chapterSettingsSchema.parse(await (await ask(`/api/c/${chapter}/settings`)).json()),
@@ -384,7 +413,14 @@ export function useAnswer<T>(
         if (wanted) setAnswer({ state: 'ready', data });
       },
       (error: unknown) => {
-        if (wanted && !attempt.quiet) setAnswer({ state: 'refused', refusal: refusalOf(error) });
+        if (wanted) {
+          // A refresh can supersede the first request. If nothing has loaded, show its error.
+          setAnswer((before) =>
+            attempt.quiet && before.state === 'ready'
+              ? before
+              : { state: 'refused', refusal: refusalOf(error) },
+          );
+        }
       },
     );
     return () => {
@@ -395,9 +431,9 @@ export function useAnswer<T>(
     setAnswer({ state: 'loading' });
     setAttempt({ count: attempt.count + 1, quiet: false });
   };
-  const refresh = () => {
-    setAttempt({ count: attempt.count + 1, quiet: true });
-  };
+  const refresh = useCallback(() => {
+    setAttempt((before) => ({ count: before.count + 1, quiet: true }));
+  }, []);
   return { ...answer, retry, refresh };
 }
 
@@ -411,18 +447,24 @@ export function useAnswer<T>(
  * an answer that says not (signed out, or no longer a member) ends the socket; no answer at all,
  * as from a network that is down, lets it go on trying.
  */
-export function useLive(chapter: string, handlers: Omit<LiveHandlers, 'stillAllowed'>): void {
+export function useLive(
+  chapter: string,
+  handlers: Omit<LiveHandlers, 'stillAllowed'>,
+  notifications = false,
+): void {
   const latest = useRef(handlers);
   useEffect(() => {
     latest.current = handlers;
   });
   useEffect(() => {
     const at = new URL(`/api/c/${chapter}/live`, location.href);
+    if (notifications) at.searchParams.set('notifications', '1');
     at.protocol = at.protocol === 'https:' ? 'wss:' : 'ws:';
     return keepLive(at.href, {
       onEvent: (event) => {
         latest.current.onEvent(event);
       },
+      onFirstOpen: () => latest.current.onFirstOpen?.(),
       onReopen: () => {
         latest.current.onReopen();
       },
@@ -432,5 +474,5 @@ export function useLive(chapter: string, handlers: Omit<LiveHandlers, 'stillAllo
           (error: unknown) => refusalOf(error) === 'failed',
         ),
     });
-  }, [chapter]);
+  }, [chapter, notifications]);
 }

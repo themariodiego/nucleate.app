@@ -5670,12 +5670,12 @@
       "story": "4.4",
       "title": "Get notifications in the app and by email",
       "parent": "NA-4",
-      "status": "In Progress",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-4-stories.md#story-44-get-notifications-in-the-app-and-by-email",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-30T08:49",
-      "updates": 12,
+      "updated": "2026-11-30T14:03",
+      "updates": 37,
       "comments": [
         {
           "at": "2026-11-29T22:34",
@@ -5748,8 +5748,199 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "Second review return checkpoint from fc3907c, held In Progress for integration with NA-37.\n\nAt b316792 round 3 passed types, lint, 488 related tests, all 16 focused browser checks, the 1,052-test unit and Worker suite, all 277 browser regressions and pnpm check. The combined check passed backlog, migrations, 169 isolation checks, preview and production builds and the 166.7 KB shell against a 180 KB budget. Round 1 had lint and browser failures. Round 2 passed browsers and found a type narrowing error, corrected in b316792.\n\nThe builder's visual walk-through found that pasting another stop URL into a tab already showing a confirmation changed only the fragment and left the old answer on screen. A new browser assertion failed at b316792. At c327fd6 the route keys each stop action to its current fragment. The legacy token-bearing address, valid bare chapter and same-tab fragment tests now pass. Round 4 passed types, lint, 488 related tests and all 16 focused browser checks at this checkpoint.\n\nThe first-subscription browser test holds the actual sockets while Greta mentions Nora, verifies her unread count and list without a reload or a second event, and releases older HTTP answers after later notifications to check that both remain current. Desktop and phone keyboard tests cover read, failure, retry, task arrival, navigation away and moving focus during either request. For review, cba0690 has the Worker and shared message changes. eda4354 has the router, live refresh, UI and regressions. b316792 verifies Nora reads her own emails and Greta wrote them. c327fd6 adds the same-tab correction.\n\nThe resumed NA-37 member evidence comes first. After integrating its QA-approved branch, the builder will run the complete factory again, finish the two-width design inspection, record the four builder videos and hand NA-39 to independent review. No QA evidence has been published."
+        },
+        {
+          "at": "2026-11-30T12:23",
+          "author": "Codex",
+          "role": "Developer",
+          "body": "Integration handoff after NA-37 passes QA: merge the accepted Epic 4 head into this story. Both source branches introduced a chapter migration numbered 0016. Preserve NA-37’s installed feed_feedback migration and journal entry exactly; place NA-39’s additive notification-read and mail/digest schema after it and verify upgrade from populated NA-37 data. Preserve notifications from both features: feedback remains grouped per item and linked to its subject, and the bell’s list/count and read behavior must agree. Add a browser or Worker regression across the features and retain the keyboard helper on feed, discussion and preferences. Complete the factory and four builder videos before independent review and QA. The fragment correction already passed 488 related and 16 focused checks at c327fd6."
+        },
+        {
+          "at": "2026-11-30T12:23",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "NA-37 integration checkpoint from aff10d7, merging the approved product at f44459f. The NA-39 feature base remains df256c7. The story stays In Progress while the full integrated factory runs.\n\nPreserved NA-37's installed 0016_feed_feedback.sql, 0016 snapshot and first 17 journal entries exactly. Regenerated additive 0017_notification_reads (task notices and feed contributions) and 0018_notification_mail after it. The upgrade regression reconstructs the populated NA-37 schema and installed ledger, wakes the integrated store and compares its feed, feedback, task comments, task notices, XP, publications and original migration records.\n\nIntegration decision: one unread feedback notice per item, with the current other-member cheer/comment totals. Opening it checks membership and authorship and marks the contributing rows read in the same transaction. An idempotent retry stays read, withdrawing a read contribution does not create unread work, and a new contribution makes the existing group unread again, including at the same timestamp. Self-feedback never creates an author notice. The bell counts every unread group plus task notices, independently of its newest-100 list limit. Home keeps history and current grouped totals. Feedback writes, withdrawals and read actions invalidate only the recipient's live bell and Home history. Task, member, session and event subjects use the same validated opening response. Home keeps native subject hrefs and full-row keyboard targets.\n\nFour new Worker regressions first reproduced the missing count, grouped destination, live invalidation and upgrade behavior. They now pass. Integration round 1: types pass, 517 related tests pass, all 32 NA-37/NA-39/control/integration browser checks pass; lint found five type/arrow findings. Round 2: types and lint pass after those corrections; related and focused checks are running again, now including all NA-36 focus paths. The original shared keyboard helper is retained unchanged.\n\nThe original independent NA-39 local state is saved reversibly at /tmp/na39-preintegration-wrangler-state-20261130. Browser checks use a fresh worktree-local database and only http://localhost:5273. The full browser suite is queued behind the independent NA-37 evidence repair; final screenshots and four builder videos follow the complete green factory. The reserved /settings/unsubscribe route, issued /unsubscribe#token compatibility, valid bare chapter path, fragment changes, first-socket reconciliation, out-of-order reads and failed-open keyboard recovery are preserved. No deployment or QA publication was run."
+        },
+        {
+          "at": "2026-11-30T12:23",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Independent security review of the integrated product found that an emitted stop link answered success while the recipient was paused but did not preserve the preference for resume. The HTTP regression reproduced that return: after pause, signed-out stop and resume, mentions were still enabled.\n\nThe scoped receipt now durably records a pending stop before active membership is checked. Resume and preference reads/saves reconcile it through the existing member-checked chapter door and clear it only after a successful chapter write. Delivery checks the exact pending chapter/recipient/category before handoff, including if resume restored directory membership but the chapter write failed. There is no new store door or exception to the membership gate. Directory migrations 0009 and 0010 add the pending flag and its lookup index; installed chapter history remains unchanged.\n\nThree Worker regressions pass: the actual HTTP pause/stop/resume journey suppresses a new mention, another recipient still gets their mention, review-result mail remains enabled, another chapter and the lead's preferences stay unchanged, and the recipient can explicitly enable mentions again. Active and paused write-outage cases retain the pending intent, suppress mail during the outage, and apply it on retry. A retry of the failed resume is included. All 24 mail/integration/people targeted tests and 475 related tests passed. The final three-case stop spec passed after adding explicit re-enable and resume-retry assertions. Types and lint passed this correction; the complete final factory remains queued behind NA-37's full browser run.\n\nBefore this additional correction, the integrated head passed all 1,063 unit/Worker tests and pnpm check: backlog, migrations, 175 isolation cases, preview/production builds and 169.1 KB shell against 180 KB. Those checks will be repeated on the final head with the stop fix. No deployment or publication was run."
+        },
+        {
+          "at": "2026-11-30T12:23",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Security recheck of c77eb5a found two concurrent reconciliation failures. The new deterministic tests reproduced both before the correction: an older held chapter write changed a successfully re-enabled mention preference back to false, and an older held acknowledgement erased a newer accepted stop so resume left mentions enabled.\n\nAll explicit preference saves and emitted-token stops now use one durable ordered source, mail_preference_intents. SQLite AUTOINCREMENT never reuses an acknowledged generation. The insert and scoped removal of superseded intents are one D1 transaction, keeping only the latest pending choice per chapter/user/category; a failed replacement rolls back without losing the prior choice. An acknowledgement deletes only its immutable generation and exact scope. The chapter saves its applied generation atomically with the preference and ignores older or repeated applications. A newer pending stop blocks a new handoff before chapter application or during an outage. An older pending choice cannot override a later applied enable. Already in-flight handoffs retain the existing ordering behavior.\n\nDirectory migration 0011 preserves the pending stops from 0009, replaces the boolean marker with the ordered intents and removes the old lookup. Chapter migration 0019 adds applied preference generations after the integrated 0017 reads and 0018 mail schema. NA-37's installed 0016 SQL and snapshot remain byte-identical. The populated NA-37 upgrade regression now also covers this additive table.\n\nAll 47 targeted Worker checks pass. They include the two held interleaves with successful explicit-request responses, suppressed delivery between accepted stop intent and application, failure-safe pending replacement, non-reused generations after deletion, bounded scoped pending records, HTTP pause/stop/resume, lost chapter writes and retry, another recipient's actual mail and an explicit later re-enable. The final RPC-specific ordering spec passes all four cases. Types and lint pass. Isolation passes all 175 cases and now seeds and compares Beta's pending preference intent as well as its mail receipt and chapter rows after every cross-chapter request.\n\nThe complete final regression run and four builder recordings still wait for the NA-37 browser slot. No NA-39 browser or recording is active. No deployment or publication was run."
+        },
+        {
+          "at": "2026-11-30T12:23",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Independent security recheck approved exact product head 8eafb33 with no remaining high, medium or low findings. It verified the chapter generation guard, exact-generation acknowledgement, pending-stop transport guard and continuity of migrations 0011/0019.\n\nA test-only follow-up reconstructs the preceding directory schema with a real emitted receipt and an accepted paused stop, runs the actual 0011 migration, resumes the member and verifies that a new mention is not emailed. All five ordering/upgrade tests pass, as do both TypeScript projects and lint for that follow-up. Product source remains exactly 8eafb33. Final related tests have passed 524 checks; the full units and repository check are running. Browser tests and recordings remain held for NA-37's reserved run."
+        },
+        {
+          "at": "2026-11-30T12:25",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-30T12:25",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Final integrated builder handoff from aff10d7. NA-39 is ready for fresh independent review. The original feature base remains df256c7. Product source is exactly the independently security-approved 8eafb33; the final combined regression, screenshots and four recordings ran at 68304ac. The subsequent be95eb7 merge imports only the completed NA-37 QA/publication metadata from Epic dae79c9.\n\nIntegration and decisions\n\nPreserved NA-37's installed 0016_feed_feedback SQL, snapshot and first 17 chapter-journal entries exactly. NA-39's additive migrations follow it: 0017 notification reads, 0018 mail/digests and 0019 applied preference generations. A populated NA-37 upgrade test compares the original feed, feedback, task comments, notices, XP, publications and migration ledger after upgrade. Directory 0011 also migrates a real pending paused-member stop from the preceding installed schema and proves actual subsequent mail absence.\n\nOne unread feedback notice represents each item's current other-member cheer/comment totals. Opening it checks current membership and authorship, and marks the contributing rows read atomically. Self-feedback creates no author notice. Idempotent retries stay read; withdrawal does not revive read contributions; a genuinely new contribution makes the group unread again. Bell count/list/read combines feedback and task notices, counts all unread independently of the newest-100 list limit, and supports task, member, session and event destinations. Home retains chronological history and current grouped totals. Feedback writes, withdrawals and reads invalidate the recipient's bell and Home without needing an unrelated task event. The shared keyboard helper and NA-36/37/39 focus paths remain intact.\n\nAll second-return fixes remain: reserved /settings/unsubscribe, issued /unsubscribe#token compatibility, the valid bare chapter route, same-tab fragment changes, initial-socket reconciliation, out-of-order HTTP snapshots and accessible pending/error/retry focus with guarded destination focus. Existing ordinary-member NA-37 acceptance coverage and its corrected final film were merged without changing their product behavior.\n\nSecurity's two additional returns are resolved. Signed stop receipts persist the intent even while the recipient is paused. Every explicit preference change and token stop uses one durable AUTOINCREMENT ordering source, bounded to the latest pending choice per chapter/user/category. Chapter application rejects stale generations; acknowledgement removes only the applied immutable generation. A newly accepted stop blocks new transport handoffs before chapter application and during write failure. Existing in-flight handoff behavior is preserved. Deterministic held-RPC tests reproduce stale apply and stale acknowledgement interleaves, assert the explicit requests' successful responses and protect later re-enable/newer stop choices. Pause/stop/resume and failed-write retries prove actual outbound absence while other recipients/categories/chapters stay unaffected. Independent security recheck approved exact 8eafb33 with no high, medium or low findings; this approval does not substitute for the fresh code/design review.\n\nReview slices and files\n\n7d1f1c6 integrates the feed and bell, migrations and regressions. c77eb5a first preserves paused stop intent. 8eafb33 replaces its pending marker with durable ordered choices and deterministic concurrency coverage. fdd0859 adds the actual installed-directory upgrade regression; later commits merge only NA-37's corrected spec/review/QA history and update documentation. Main areas are chapter-store.ts, chapter/{feedback,notifications,mail,schema}.ts, api/{notifications,people}.ts, auth/{unsubscribe,mail-stops}.ts, directory/{mail-preference-intents,schema}.ts, the additive chapter/directory migrations, the web notification card/screen/router/API, shared subject contracts and architecture references. Targeted new regression files are notification-integration.test.ts, notification-pause-stop.test.ts, mail-preference-order.test.ts and e2e/notification-integration.spec.ts. Scope exceeds 600 lines under Q1, kept in readable commits. No acceptance requirement was weakened or skipped.\n\nFactory results\n\nIntegration round 1: types pass; lint fails five findings; 517 related tests and 32 focused browser checks pass.\nIntegration round 2: types/lint, 517 related checks, 1,063 unit/Worker tests and pnpm check pass; further browsers held for independent NA-37 evidence.\nIntegration round 3: paused-stop correction passes types/lint, 475 related checks and all three stop regressions (24 broader targeted checks); browser slot remains reserved for NA-37.\nIntegration round 4: ordered-choice correction passes types/lint and 524 related checks. The additional installed-directory upgrade regression passes in its five-case ordering spec and is covered by the full 1,071-test unit/Worker run. All 42 focused browser checks pass. The final corrected-NA-37 integrated source passes all 296 browser regressions in 19.4 minutes, with zero skipped, unexpected, flaky or runner errors. pnpm check passes backlog, migrations, all 175 isolation cases, preview/production build checks and 169.1 KB shell against 180 KB.\n\nAfter the complete regression, inspected changed screens at 390 and 1440 pixels: unread/grouped history, empty, focused row, pending and saved preference, pending/failed/retried opening, task/publication destinations, demo emails, and valid/invalid stops. Eight targeted WCAG 2.2 AA scans have zero violations and zero incomplete results. All four builder recordings pass in 2.7 minutes with no missed close-ups or runner errors. Phone-width extracted frames show the bell, mention/destination/read result, all immediate emails, digest date/credit/open/due work, saved categories and actual suppression. These are local builder films, not QA verdicts or published NA-39 evidence.\n\nLocal review artifacts: /tmp/na39-final-full-results.json and /tmp/na39-final-full-artifacts-68304ac preserve the complete browser run; /tmp/na39-final-builder-recordings-68304ac preserves the four original recordings, original results.json and phone-frames; look/ and /tmp/na39-visual-inspection.json preserve the visual/accessibility inspection. Unit/check/focused logs are /tmp/na39-ordered-units.log, /tmp/na39-ordered-check.log and /tmp/na39-final-focused.log. The dedicated app remains available on http://localhost:5273. The earlier local database is backed up reversibly at /tmp/na39-preintegration-wrangler-state-20261130.\n\nMerged authoritative NA-37 QA metadata exactly, including all three passing attachment records and the public verification comment. Replayed the five NA-39-only comments through the board CLI; both complete comment bodies/attachments were checked against their source histories. No product or test source changed after the complete 296-case run, so it was not duplicated for metadata-only merges. No deployment, NA-39 QA publication, PR merge or main push was performed."
+        },
+        {
+          "at": "2026-11-30T12:31",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Fresh code review confirms all four criterion tests, but mail.ts:109 acknowledges mail when an active chapter member is temporarily missing directory membership during resume. chapter-store.ts:718 then deletes it. Retain and retry through that gap. Add a regression that holds actual resume reconciliation while creating a mention and running its alarm, then prove one eventual delivery after reconciliation."
+        },
+        {
+          "at": "2026-11-30T12:32",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started the delivery-resilience review return from 949dfb6. Reproducing the actual PATCH-resume directory gap with a held reconciliation and real mention/alarm, preserving intentional paused, removed and opted-out cancellation. Worker checks run independently while design inspects :5273; no app reset or browser run yet."
+        },
+        {
+          "at": "2026-11-30T12:35",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "The new deterministic HTTP regression reproduced the review race at 949dfb6: holding the actual resume reconciliation left the chapter member active and the directory row absent, and the first alarm erased the queued mention. Delivery now explicitly answers complete or retry. Missing directory membership for an active chapter member retains the same job and schedules the existing one-minute retry; intentional suppression and durable receipt acknowledgement still complete it. All 17 targeted mail/resume/paused-stop/preference-order tests pass, including two held-gap alarms, no handoff before the membership gate, eventual exactly-once mail and receipt, and actual PATCH pause/removal cancellation. Types and lint pass. Broader related and full factory checks follow; no app data reset or browser run has interrupted the independent design review."
+        },
+        {
+          "at": "2026-11-30T12:38",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Independent code recheck of 4629448 found a second P2 in the new retry path: breaking the alarm loop on the oldest waiting recipient can block eligible mail to other active members behind it. The original silent-loss correction stays. Extending the held actual-resume regression to require another active recipient to receive mail before reconciliation releases, then adding durable per-job backoff/eligibility and bounded fair alarm tests. Preserve the 25-job budget, earliest nudge/digest/retry wake, receipts, opt-outs and pause/removal cancellation. Final design approved the integrated screens; its only nonblocking note is the plain Unread loading message. This backend correction leaves web source unchanged."
+        },
+        {
+          "at": "2026-11-30T12:44",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "The extended actual-resume regression reproduced the second P2 at 4629448: an eligible second recipient received no mail while the oldest recipient waited. Migration 0020_mail_delivery_retry adds a nullable per-job retry timestamp. The alarm selects eligible jobs, defers a failed or membership-waiting job for one minute, continues within its 25-attempt budget, then schedules the earliest queued eligibility, nudge or digest. All 20 earlier journal entries and the installed NA-37 0016 SQL/snapshot remain unchanged. Six resume/fairness tests now cover actual held PATCH plus another active recipient, two blocked members with 26 pending jobs before an eligible third member, the exact 25-attempt budget and immediate continuation, repeated pre-deadline alarms, durable backoff across eviction, actual reconciliation and exactly-once delivery, an earlier digest wake, installed pending-queue upgrade, and intentional pause/removal cancellation. All 43 targeted and 478 related tests pass. Types and full lint pass after two explicit string conversions in the new fixtures. The existing transport-outage test still asserts the same delivery and receipt behavior, now advancing to the documented one-minute retry deadline rather than forcing an early retry. Web source is unchanged. The complete factory and four recordings follow the independent code recheck."
+        },
+        {
+          "at": "2026-11-30T13:02",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Builder inspection found an additional fairness edge after the e3be4a6 recheck. The isolated deterministic slow-pass regression now fails: advancing the wall clock beyond the retry interval between checkpoints makes the oldest blocked job eligible again before newer mail is reached, and the other active recipient gets no mail. The full 296-case e3be4a6 browser run continues unchanged. After it finishes, order attempts by coalesce(retry_at, created_at) so deferral moves a job to its new eligibility position. The orchestrator directs targeted final-head verification (the unfiltered seven-case spec, full unit/Worker suite, affected browser flows, migrations/build/budget and final films) without duplicating another complete local browser run for this one-line Worker delta. Report the e3 broad run and later corrected head separately; the completed epic must pass broad GitHub Checks before its PR becomes ready. No test assertion is removed or weakened, and web source stays unchanged."
+        },
+        {
+          "at": "2026-11-30T13:11",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "The broad e3be4a6 browser run completed: all 296 passed in 20.3 minutes with zero skipped, unexpected, flaky or runner errors. Originals are preserved at /tmp/na39-resume-full-artifacts-e3be4a6 and /tmp/na39-resume-full-results.json. Only after it finished, changed the attempt ordering to coalesce(retry_at, created_at). Fresh jobs retain creation order and a deferred job takes its new eligibility position, so a pass that outlasts the backoff cannot let an old blocked job reclaim the front. The new isolated regression failed before this correction and passes afterward. All seven resume/fairness cases and 44 broader targeted tests pass unfiltered, as do 479 related checks, types and full lint. The final full unit/Worker and repository checks are running; affected browser flows and films follow. The 296-case run belongs to e3be4a6 and is not claimed at this later query correction. The completed epic must pass its final broad GitHub Checks before the PR becomes ready, per the orchestrator verification instruction."
+        },
+        {
+          "at": "2026-11-30T13:19",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-11-30T13:19",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Delivery-resilience return from 949dfb6 is ready for review. Final product and test source is 89644a9. Independent code and security rechecks approve that exact head with no findings; all four criterion tests remain adequate. Independent design approval remains valid because the web/shared trees are unchanged. Its one nonblocking follow-up, consistent Unread loading treatment, is carried in STATE.\n\nFixes and decisions\n\n4629448 retains a queued job when its chapter member is active but directory membership is still being restored by the actual PATCH resume. No transport handoff occurs outside the existing membership gate. e3be4a6 adds durable per-job retry_at in additive chapter migration 0020, continues eligible work within the existing 25-attempt budget, and chooses the earliest queued, nudge or digest wake. 89644a9 orders attempts by coalesce(retry_at, created_at), so a slow pass cannot put an old blocked job ahead of earlier eligible work. Intentional opt-out, pause/removal cancellation, ordered stop intents, receipts and exactly-once behavior remain covered.\n\nThe first red regression reproduced silent queue loss in an actual held PATCH resume. The extended red reproduced another active recipient being blocked. A later deterministic clock-advance case reproduced slow-pass starvation. All seven cases now pass unfiltered: held actual resume with another recipient delivered before release, multiple blocked members and a 27-job queue, exact 25-attempt continuation, pre-deadline alarms and durable backoff across eviction, actual reconciliation and exactly-once delivery, earlier digest wake, installed pending-queue upgrade, actual paused/removed cancellation and slow-pass ordering. Other mail, preference-order, integration and chapter tests bring the targeted total to 44.\n\nChanged chapter/mail.ts, chapter-store.ts, schema.ts, migration 0020 and its generated snapshot/journal/loader, api/notification-resume-mail.test.ts, the migration-count assertion, the existing transport-outage timing, and architecture/state/board notes. The transport test still asserts the same delivery and receipt outcomes, now at the documented one-minute retry deadline. No assertion was removed or weakened. All 20 earlier chapter journal entries and NA-37's installed 0016 SQL/snapshot are preserved exactly; no web or shared source changed.\n\nChecks and tested heads\n\nReturn round 1: types/lint, 17 targeted, 472 related and 1,074 unit/Worker tests pass at the first retained-job correction; code recheck finds queue starvation.\nReturn round 2: fairness correction passes types, 43 targeted and 478 related checks; lint finds two fixture string conversions.\nReturn round 3: e3be4a6 passes types/lint, 478 related, 1,077 unit/Worker tests, pnpm check and 18 affected browser flows. Its complete local browser run passes all 296 cases in 20.3 minutes, with zero skipped, unexpected, flaky or runner errors. The slow-pass red is discovered during that run; production is held unchanged until the run completes.\nReturn round 4: final 89644a9 passes types/lint, 44 targeted, 479 related, all 1,078 unit/Worker tests, all 18 affected browser flows, and pnpm check: backlog, migrations, 175 isolation cases, preview/production builds and 169.1 KB shell against 180 KB. Independent code/security approve 89644a9. All four final builder films pass in 2.8 minutes with zero skips, flakes, errors or missed close-ups. Fourteen 390-pixel samples were inspected across all films: bell/read state, each immediate email, digest date/credit/open/due work, signed-out stop, saved categories and subsequent suppression are readable with matching captions.\n\nThe 296-case result belongs to e3be4a6, before the final one-line Worker ordering delta. Following the orchestrator's explicit verification instruction, that broad local run was not duplicated; the final head received the affected checks above. Broad GitHub Checks on the completed epic head must pass before PR #9 becomes ready.\n\nReused the prior 390/1440 screenshots and eight zero-violation/zero-incomplete WCAG 2.2 AA scans after verifying identical web tree a8fbb00cd352c98d0d3340f232674627fb1fe422 at screenshot observation 68304ac, independent design 4997eeb and final 89644a9. Shared source also has no diff. The backend correction exposes no new web state; the current successful flows were inspected in the final films. The reuse comparison is /tmp/na39-resume-visual-reuse.json; original visual/AX results are /tmp/na39-visual-inspection.json and look/.\n\nArtifacts: broad report /tmp/na39-resume-full-results.json and originals /tmp/na39-resume-full-artifacts-e3be4a6; final affected report /tmp/na39-resume-final-focused-results.json and originals /tmp/na39-resume-final-focused-artifacts-89644a9; final four films, original results.json, source head, ffprobe metadata and phone frames /tmp/na39-resume-final-builder-recordings-89644a9. Final type/lint/related/unit/check logs use /tmp/na39-resume-final-*.log. The original local database backup remains /tmp/na39-preintegration-wrangler-state-20261130. App :5273 remains available for independent QA.\n\nNo deployment, QA evidence publication, PR merge or main push was performed. Metadata-only handoff changes after 89644a9 do not change the verified source."
+        },
+        {
+          "at": "2026-11-30T13:20",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In QA."
+        },
+        {
+          "at": "2026-11-30T13:20",
+          "author": "Codex",
+          "role": "AI Review",
+          "body": "Approved for independent QA. Code and security reviews approve final product 89644a9 with no findings. Integrated design approves the unchanged web source with one nonblocking unread-loading skeleton follow-up. Verified final types, lint, 1078 unit/Worker tests, 479 related tests, 44 targeted cases, 18 affected browser flows, migrations, 175 isolation checks, builds and four films. The broad local 296-case pass is at e3be4a6; final broad GitHub Checks on the completed epic are required before the PR is made ready. Record and judge all four criteria independently."
+        },
+        {
+          "at": "2026-11-30T13:29",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC1 — Unread bell opens the task and remembers the read: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Unread bell opens the task and remembers the read",
+              "path": "evidence/NA-39/ac1.webm",
+              "bytes": 1011586
+            }
+          ]
+        },
+        {
+          "at": "2026-11-30T13:29",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC2 — Mention and both review-result emails arrive immediately: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Mention and both review-result emails arrive immediately",
+              "path": "evidence/NA-39/ac2.webm",
+              "bytes": 1191503
+            }
+          ]
+        },
+        {
+          "at": "2026-11-30T13:29",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC3 — Monday local-time digest reports done people open and due work: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Monday local-time digest reports done people open and due work",
+              "path": "evidence/NA-39/ac3.webm",
+              "bytes": 2287995
+            }
+          ]
+        },
+        {
+          "at": "2026-11-30T13:29",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC4 — Each category can be stopped and saved independently: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "Each category can be stopped and saved independently",
+              "path": "evidence/NA-39/ac4.webm",
+              "bytes": 3174048
+            }
+          ]
+        },
+        {
+          "at": "2026-11-30T13:30",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "Independent unattended QA of NA-39 at 9e7a039 (final product source 89644a9). Read the four criteria from Story 4.4, reset demo data with pnpm seed, then recorded pnpm e2e:evidence e2e/na-39.spec.ts exactly once. The run started 2026-11-30T13:21:04.654Z and finished in 165.3 seconds: 4 expected, 0 unexpected, 0 skipped, 0 flaky, no runner errors and no no-close-up notes. No product code or tests were changed.\n\nAC1 PASS — The frames show one unread bell notification, Greta Example's mention linking to Book the demo hall, the opened task and the caught-up state after reload; readable close-ups include the mention at 14.16–16.24s, task at 18.20–20.24s and read state at 23.40–25.68s.\nAC2 PASS — Nora's demo inbox visibly receives the mention, request for changes and approval for Book the demo hall at the current run's minute, each with an Open task link and matching stop link; readable holds are 8.76–10.92s, 12.68–15.00s and 16.88–19.56s.\nAC3 PASS — Before nine the inbox shows the approval only, then one Mon 7 Dec 09:00 Asia/Katmandu digest shows Book the demo hall credited to Nora Example, open work and Mon 7 Dec due work; the clock, Done, Open and Due close-ups hold at least two seconds each (16.24–18.72s, 20.48–23.04s, 24.76–26.88s and 28.88–31.12s).\nAC4 PASS — A signed-out email stop produces These emails are turned off, only mentions become unchecked, each category remains unchecked after reopening, and the next week's subscribed control digest arrives while Nora retains only the original message per category; readable holds cover the stop, each saved setting and each suppression check for at least two seconds. The mention and review emails' stop links are also readable in AC2 and the digest's stop link in AC3.\n\nJudged the actual original MP4s, not only test status: frames every two seconds at full 1280×720 and scaled to 390px, plus the final two seconds at four frames per second and additional hold samples. Named close-ups show their caption's subject and their proving app text is readable at 390px for at least two seconds. All recorded names and addresses are demo Example identities at nucleate.test. The original run JSON and all attachments are archived at /tmp/qa39-final-results; the run JSON is byte-identical to test-results/results.json. Canonical phone-playable originals are evidence/NA-39/ac1.mp4 through ac4.mp4 alongside the CLI's original WebM attachments. All canonical and gallery-staged MP4 hashes match the archived originals.\n\nPublication pending. Attempted E2E_OUTPUT=../qa39-final-results pnpm evidence:publish NA-39 using the verified repo-relative archived-results path. It exited 1 while asking for the gallery bucket: HTTP 400, Authentication failed (9106). No successful gallery link is claimed. The exact log is /tmp/qa39-final-results/publish.log. The original MP4s and gallery-staged copies are preserved for publication when a valid gallery credential is bound. Recording again when a new QA run is authorized: pnpm seed && pnpm e2e:evidence e2e/na-39.spec.ts (this local worktree first sources /tmp/ep4-na39-env.sh).\n\nAll four criteria pass; ready for the product owner's acceptance, with publication pending. The prior broad-local-run and final-epic GitHub Checks qualifications remain as recorded in the review handoff."
+        },
+        {
+          "at": "2026-11-30T13:30",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-11-30T14:03",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "Verified all four public MP4s against the independent QA originals by exact byte comparison. Each video plays and seeks at phone width. The bell/read, mention/review emails, member-local digest and category/stop-link films are all published at https://nucleate-app-evidence.pages.dev/na-39/. The temporary publication branch was removed after verification."
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-39/"
     },
     {
       "key": "NA-40",

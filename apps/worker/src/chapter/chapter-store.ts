@@ -18,6 +18,7 @@ import {
   type NewTemplate,
   type Submit,
   type Notifications,
+  type MailKind,
   type OwnProfile,
   type Person,
   type Profile,
@@ -33,11 +34,15 @@ import {
   type WhoAmI,
 } from '@nucleate/shared';
 import { DurableObject } from 'cloudflare:workers';
-import { and, desc, eq, isNotNull, ne, notInArray } from 'drizzle-orm';
+import { and, count, desc, eq, sql, isNotNull, ne, notInArray } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/durable-sqlite';
 import { migrate } from 'drizzle-orm/durable-sqlite/migrator';
 import migrations from '../../migrations/chapter/migrations';
 import { clock } from '../clock';
+import {
+  acknowledgeMailPreference,
+  requestMailPreference,
+} from '../directory/mail-preference-intents';
 import { askerHeader } from './doors';
 import {
   activityFor,
@@ -47,6 +52,8 @@ import {
   type CommentAnswer,
 } from './comments';
 import { changed, isActive, seen, seenColumns } from './members';
+import { preferences, setPreference, deliver, pendingMail } from './mail';
+import { needsDigestSchedule, scheduleDigests } from './digest';
 import { notificationsFor } from './notifications';
 import { daysPass, nudgePass, snoozeTask, stillOnIt, type Nudged } from './nudges';
 import {
@@ -57,6 +64,10 @@ import {
   joinRequests,
   members,
   notifications,
+  mailQueue,
+  mailOff,
+  mailPreferenceRevisions,
+  digestSchedule,
   onboardingSteps,
   photos,
   playbooks,
@@ -74,7 +85,13 @@ import { accentOf, changeSettings, nameKept, settingsWithHistory } from './setti
 import { startingRows } from './starting-content';
 import { deleteTemplate, saveTemplate, type TemplateAnswer } from './templates';
 import { awardsFor } from './xp';
-import { feedbackFor, type FeedbackAction } from './feedback';
+import {
+  feedbackFor,
+  feedbackSubject,
+  openFeedbackNotice,
+  unreadFeedbackCount,
+  type FeedbackAction,
+} from './feedback';
 import { feedFor, publicationFor } from './feed';
 import {
   approveTask,
@@ -136,6 +153,10 @@ function empty(tx: Transaction): void {
   const everything = [
     feedFeedback,
     publications,
+    mailQueue,
+    mailOff,
+    mailPreferenceRevisions,
+    digestSchedule,
     notifications,
     xpLedger,
     submissions,
@@ -158,14 +179,19 @@ export class ChapterStore extends DurableObject<Env> {
     this.#db = open(ctx.storage);
     // The runtime answers heartbeats itself, so they never wake a sleeping chapter.
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
-    // Nothing is served until the schema is current, and until a store that holds tasks and has no
-    // alarm (one from before the nudges, or one whose alarm the runtime gave up on) has run one
-    // pass of the nudges and set it (story 3.7). A store with an alarm is left to it: setting one
-    // here would write over the moment the last pass asked for.
     void ctx.blockConcurrencyWhile(async () => {
       await migrate(this.#db, migrations);
-      if ((await ctx.storage.getAlarm()) === null && this.#holdsTasks()) {
-        await this.#woken(this.#db.transaction((tx) => nudgePass(tx, clock.now())));
+      const alarm = await ctx.storage.getAlarm();
+      const now = clock.now();
+      if (alarm !== null) {
+        if (!this.#db.transaction(needsDigestSchedule)) return;
+        // A chapter upgraded from task nudges can already have an alarm but no weekly schedules.
+        // Preserve an earlier outstanding wake, including a retry of a delivery already queued.
+        const digest = this.#db.transaction((tx) => scheduleDigests(tx, now));
+        const wake = this.#nextWake(digest, now);
+        if (wake && wake.getTime() < alarm) await ctx.storage.setAlarm(wake);
+      } else if (this.#holdsTasks() || this.#db.select({ id: members.id }).from(members).get()) {
+        await this.#woken(this.#withNotices((tx) => this.#pass(tx, now)));
       }
     });
   }
@@ -219,11 +245,11 @@ export class ChapterStore extends DurableObject<Env> {
    * again comes back under the same row, with their name and the role of the new invitation. A
    * paused member does not: they join nothing, and their invitation stays where it was.
    */
-  join(
+  async join(
     { userId, email, invitationId }: { userId: string; email: string; invitationId: string | null },
     now: Date,
-  ): boolean {
-    return this.#db.transaction((tx) => {
+  ): Promise<boolean> {
+    const joined = this.#db.transaction((tx) => {
       const before = tx.select().from(members).where(eq(members.userId, userId)).get();
       if (before?.status === 'active') return true;
       // A paused member comes back when a lead resumes them, and by no invitation.
@@ -243,6 +269,8 @@ export class ChapterStore extends DurableObject<Env> {
         .run();
       return true;
     });
+    if (joined) await this.#woken(this.#withNotices((tx) => this.#pass(tx, now)));
+    return joined;
   }
 
   /** Whether this user is a member here who may do the thing asked: the one permissions function decides. */
@@ -361,7 +389,7 @@ export class ChapterStore extends DurableObject<Env> {
       return true;
     });
     // Nobody holds anything now: whatever the store was to wake for went with the rest.
-    if (loaded) await this.#woken({ wake: undefined, moved: false });
+    if (loaded) await this.#woken(this.#withNotices((tx) => this.#pass(tx, now)));
     return loaded;
   }
 
@@ -420,12 +448,14 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /** Keeps what a member says of themselves here, whole, and answers it as it is kept now. */
-  saveProfile(userId: string, profile: Profile, now: Date): OwnProfile | undefined {
-    this.#db
-      .update(members)
-      .set({ ...profile, updatedAt: now })
-      .where(activeMember(userId))
-      .run();
+  async saveProfile(userId: string, profile: Profile, now: Date): Promise<OwnProfile | undefined> {
+    await this.#write(userId, now, (tx, actor) =>
+      tx
+        .update(members)
+        .set({ ...profile, updatedAt: now })
+        .where(eq(members.id, actor.id))
+        .run(),
+    );
     return this.profileOf(userId);
   }
 
@@ -506,12 +536,12 @@ export class ChapterStore extends DurableObject<Env> {
    * first time did, so that the directory's part, which may have failed then, can be done again.
    * Answers whose membership changed, for the directory's part.
    */
-  changeMember(
+  async changeMember(
     actor: string,
     memberId: string,
     change: MemberChange,
     now: Date,
-  ): { userId: string; person: Person } | { refused: 'gone' | 'lastLead' } | undefined {
+  ): Promise<{ userId: string; person: Person } | { refused: 'gone' | 'lastLead' } | undefined> {
     type Answer = { userId: string; person: Person } | { refused: 'gone' | 'lastLead' } | undefined;
     const answer = this.#db.transaction((tx): Answer => {
       if (!this.#may(tx, actor, 'manage-members')) return undefined;
@@ -523,6 +553,10 @@ export class ChapterStore extends DurableObject<Env> {
       if (!member || (member.status === 'removed' && !again)) return { refused: 'gone' };
       if (leavesNoLead(everybody, member, change)) return { refused: 'lastLead' };
       tx.update(members).set(changed(change, now)).where(eq(members.id, memberId)).run();
+      if ('status' in change && change.status !== 'active') {
+        tx.delete(mailQueue).where(eq(mailQueue.memberId, memberId)).run();
+        tx.delete(digestSchedule).where(eq(digestSchedule.memberId, memberId)).run();
+      }
       if ('status' in change && change.status === 'removed') {
         // Off every team, with their requests, and coordinating none: in the same transaction.
         for (const table of [photos, teamMembers, joinRequests]) {
@@ -537,6 +571,9 @@ export class ChapterStore extends DurableObject<Env> {
       if (!person) throw new Error('A member who was just changed is not there.');
       return { userId: member.userId, person };
     });
+    if (answer && 'person' in answer && 'status' in change) {
+      await this.#woken(this.#withNotices((tx) => this.#pass(tx, now)));
+    }
     // Somebody who can open the chapter no longer hears nothing more of it, from this moment.
     if (answer && 'person' in answer && 'status' in change && change.status !== 'active') {
       this.#closeTabsOf(memberId);
@@ -593,22 +630,63 @@ export class ChapterStore extends DurableObject<Env> {
     now: Date,
     change: (tx: Transaction, actor: typeof members.$inferSelect) => Answer,
   ): Promise<Answer | undefined> {
-    const [answer, nudged] = this.#db.transaction((tx) => {
+    const [answer, nudged] = this.#withNotices((tx) => {
       const actor = this.#actor(tx, userId);
       if (!actor) return [undefined, undefined] as const;
-      return [change(tx, actor), nudgePass(tx, now)] as const;
+      return [change(tx, actor), this.#pass(tx, now)] as const;
     });
     if (nudged) await this.#woken(nudged);
     return answer;
   }
 
-  /**
-   * What a pass of the nudges leaves the store with: its one alarm set to the next moment anything
-   * is due, or none, and the open tabs told where a task was returned to Open. Cloudflare's alarm
-   * API gives a store one alarm, which `setAlarm` replaces, so every pass sets it anew; both are
-   * awaited, so that a refusal reaches the caller, and the runtime runs an alarm again.
-   */
-  async #woken({ wake, moved }: Nudged): Promise<void> {
+  /** Only tabs belonging to newly notified members learn that their unread list changed. */
+  #withNotices<Answer>(change: (tx: Transaction) => Answer): Answer {
+    const listening = this.ctx.getWebSockets().length > 0;
+    const { answer, recipients } = this.#db.transaction((tx) => {
+      const last = listening
+        ? tx.get<{ n: number }>(sql`SELECT coalesce(max(rowid), 0) AS n FROM notifications`).n
+        : 0;
+      const answer = change(tx);
+      const recipients = listening
+        ? tx.all<{ id: string }>(
+            sql`SELECT DISTINCT member_id AS id FROM notifications WHERE rowid > ${last}`,
+          )
+        : [];
+      return { answer, recipients };
+    });
+    for (const { id } of recipients) this.#notifyTabs(id);
+    return answer;
+  }
+
+  #notifyTabs(id: string) {
+    for (const socket of this.ctx.getWebSockets('bell:' + id))
+      socket.send(liveEvents.notifications);
+  }
+
+  #pass(tx: Transaction, now: Date): Nudged {
+    const nudge = nudgePass(tx, now);
+    const digest = scheduleDigests(tx, now);
+    return {
+      moved: nudge.moved,
+      wake: digest && (!nudge.wake || digest < nudge.wake) ? digest : nudge.wake,
+    };
+  }
+
+  #nextWake(wake: Date | undefined, now: Date) {
+    // NULL means a fresh job is eligible now; otherwise the first persisted deadline wins.
+    const queued = this.#db
+      .select({ at: mailQueue.retryAt })
+      .from(mailQueue)
+      .orderBy(mailQueue.retryAt)
+      .limit(1)
+      .get();
+    const mail = queued ? (queued.at ?? now) : undefined;
+    return mail && (!wake || mail < wake) ? mail : wake;
+  }
+
+  async #woken(state: Nudged, now = clock.now()): Promise<void> {
+    const { moved } = state;
+    const wake = this.#nextWake(state.wake, now);
     if (moved) this.broadcast(liveEvents.tasks);
     if (wake) await this.ctx.storage.setAlarm(wake.getTime());
     else await this.ctx.storage.deleteAlarm();
@@ -621,7 +699,50 @@ export class ChapterStore extends DurableObject<Env> {
    * writes nothing twice.
    */
   override async alarm(): Promise<void> {
-    await this.#woken(this.#db.transaction((tx) => nudgePass(tx, clock.now())));
+    await this.#deliverAt(clock.now());
+  }
+
+  // Only the final membership check and handoff of one email need to be ordered with a
+  // change of preferences or a removal. Take the next job afresh after releasing that gate.
+  async #deliverAt(now: Date): Promise<void> {
+    const pass = () => this.#withNotices((tx) => this.#pass(tx, now));
+    const state = pass();
+    if (!this.#db.select({ id: mailQueue.id }).from(mailQueue).get()) {
+      await this.#woken(state);
+      return;
+    }
+    if (state.moved) this.broadcast(liveEvents.tasks);
+    for (let attempted = 0; attempted < 25; attempted++) {
+      const result = await this.ctx.blockConcurrencyWhile(async () => {
+        const row = this.#db.transaction((tx) => pendingMail(tx, clock.now()));
+        if (!row) return 'empty';
+        try {
+          const chapterId = this.ctx.id.name;
+          if (!chapterId) throw new Error('Missing chapter identity');
+          if ((await deliver(this.env, chapterId, row, clock.now())) === 'complete') {
+            this.#db.delete(mailQueue).where(eq(mailQueue.id, row.job.id)).run();
+            return 'complete';
+          }
+        } catch {
+          // A failed handoff is deferred like a membership reconciliation, without blocking others.
+        }
+        this.#db
+          .update(mailQueue)
+          .set({ retryAt: new Date(clock.now().getTime() + 60_000) })
+          .where(eq(mailQueue.id, row.job.id))
+          .run();
+        return 'retry';
+      });
+      if (result === 'empty') break;
+    }
+    // A task or membership may have changed between handoffs; compute the current wake.
+    await this.#woken(pass());
+  }
+
+  async mailAt(userId: string, at: Date): Promise<boolean> {
+    if (this.env.ENVIRONMENT !== 'local' || !this.profileOf(userId)) return false;
+    await this.#deliverAt(at);
+    return true;
   }
 
   /**
@@ -848,10 +969,17 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   feedbackFor(userId: string, id: string, action: FeedbackAction) {
-    return this.#db.transaction((tx) => {
+    const result = this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
-      return actor && feedbackFor(tx, actor.id, id, action, clock.now());
+      if (!actor) return undefined;
+      const answer = feedbackFor(tx, actor.id, id, action, clock.now());
+      return {
+        answer,
+        recipient: action !== 'read' && answer ? feedbackSubject(tx, id)?.member : undefined,
+      };
     });
+    if (result?.recipient) this.#notifyTabs(result.recipient);
+    return result?.answer;
   }
 
   publicationFor(userId: string, id: string): Publication | undefined {
@@ -859,11 +987,94 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /** What a member has been told (`notifications.ts`): their own, newest first, and nothing for anybody else. */
-  notificationsFor(userId: string): Notifications | undefined {
+  notificationsFor(userId: string, unread = false): Notifications | undefined {
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
-      return actor && notificationsFor(tx, actor);
+      return actor && notificationsFor(tx, actor, unread);
     });
+  }
+
+  mailPreferences(userId: string) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      return actor && preferences(tx, actor.id);
+    });
+  }
+
+  async changeMailPreference(userId: string, kind: MailKind, enabled: boolean) {
+    if (!this.memberOf(userId)) return undefined;
+    const chapterId = this.ctx.id.name;
+    if (!chapterId) throw new Error('Missing chapter identity');
+    const intent = await requestMailPreference(this.env, chapterId, userId, kind, enabled);
+    const saved = await this.applyMailPreference(userId, kind, enabled, intent.id);
+    if (saved) await acknowledgeMailPreference(this.env, intent);
+    return saved;
+  }
+
+  async applyMailPreference(userId: string, kind: MailKind, enabled: boolean, generation: number) {
+    return this.#write(userId, clock.now(), (tx, actor) => {
+      const previous = tx
+        .select()
+        .from(mailPreferenceRevisions)
+        .where(
+          and(
+            eq(mailPreferenceRevisions.memberId, actor.id),
+            eq(mailPreferenceRevisions.kind, kind),
+          ),
+        )
+        .get();
+      if (generation > (previous?.generation ?? 0)) {
+        setPreference(tx, actor.id, kind, enabled);
+        tx.insert(mailPreferenceRevisions)
+          .values({ memberId: actor.id, kind, generation })
+          .onConflictDoUpdate({
+            target: [mailPreferenceRevisions.memberId, mailPreferenceRevisions.kind],
+            set: { generation },
+          })
+          .run();
+      }
+      return preferences(tx, actor.id);
+    });
+  }
+
+  unreadCount(userId: string): number | undefined {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      return (
+        unreadFeedbackCount(tx, actor.id) +
+        (tx
+          .select({ n: count() })
+          .from(notifications)
+          .where(and(eq(notifications.memberId, actor.id), eq(notifications.read, false)))
+          .get()?.n ?? 0)
+      );
+    });
+  }
+
+  openNotification(userId: string, id: string) {
+    const found = this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (id.startsWith('feed:')) {
+        const subject = openFeedbackNotice(tx, actor.id, id.slice('feed:'.length));
+        return subject && { subject, recipient: actor.id };
+      }
+      const [notice] = tx
+        .update(notifications)
+        .set({ read: true })
+        .where(and(eq(notifications.memberId, actor.id), eq(notifications.id, id)))
+        .returning({ task: notifications.taskId, recipient: notifications.memberId })
+        .all();
+      return (
+        notice && {
+          subject: { kind: 'task' as const, id: notice.task },
+          recipient: notice.recipient,
+        }
+      );
+    });
+    if (found) this.#notifyTabs(found.recipient);
+    return found?.subject;
   }
 
   /**
@@ -969,7 +1180,10 @@ export class ChapterStore extends DurableObject<Env> {
     const here = member.get();
     if (!here) return new Response(null, { status: 403 });
     const { 0: client, 1: server } = new WebSocketPair();
-    this.ctx.acceptWebSocket(server, [here.id]);
+    const tags = [here.id];
+    if (new URL(request.url).searchParams.get('notifications') === '1')
+      tags.push('bell:' + here.id);
+    this.ctx.acceptWebSocket(server, tags);
     return new Response(null, { status: 101, webSocket: client });
   }
 

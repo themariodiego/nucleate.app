@@ -8,6 +8,7 @@
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import {
   createExecutionContext,
+  runDurableObjectAlarm,
   runInDurableObject,
   waitOnExecutionContext,
 } from 'cloudflare:test';
@@ -18,6 +19,7 @@ import * as storeSchema from './chapter/schema';
 import type { Approval } from './connector/connector';
 import { connectorServer } from './connector/tools';
 import { demoChapters } from './demo/demo-data';
+import { requestMailPreference } from './directory/mail-preference-intents';
 import worker from './index';
 
 const origin = 'https://nucleate.test';
@@ -155,6 +157,8 @@ async function allOfBeta() {
     sessions: await rows('sessions', 'user_id', people),
     // What the connector keeps of a member is under a key that names them: `grant:<user>:…`.
     approvals: kept.results.filter(({ key }) => people.includes(String(key).split(':')[1] ?? '')),
+    mailReceipts: await rows('mail_receipts', 'chapter_id', [beta.id]),
+    mailPreferenceIntents: await rows('mail_preference_intents', 'chapter_id', [beta.id]),
     outbox: await rows('outbox', 'to', [guest, ...beta.people.map(({ email }) => email)]),
   };
   return { store, directory };
@@ -255,6 +259,13 @@ beforeAll(async () => {
   expect([photo, request, invited, draft, comment, template].map(({ status }) => status)).toEqual([
     ...[200, 200, 201, 201, 201, 201],
   ]);
+  const mention = await asked(betasLead, 'POST', '/api/c/beta/tasks/demo-beta-task-1/comments', {
+    body: 'Thanks @[member-demo-beta.member1]',
+  });
+  expect(mention.status).toBe(201);
+  const told = await asked(birk, 'GET', '/api/c/beta/notifications');
+  ofBeta.notifications =
+    (await told.json<{ notifications: { id: string }[] }>()).notifications[0]?.id ?? '';
   ofBeta.comments = (await comment.json<{ id: string }>()).id;
   ofBeta.templates = (await template.json<{ id: string }>()).id;
   expect((await approvedFor(birk, beta.slug)).status).toBe(200);
@@ -262,7 +273,24 @@ beforeAll(async () => {
   ofBeta.tasks = (await draft.json<{ id: string }>()).id;
   ofBeta.invitations =
     (await invited.json<{ invitations: { id: string }[] }>()).invitations[0]?.id ?? '';
+  await runDurableObjectAlarm(env.CHAPTER.getByName(beta.id));
+  await requestMailPreference(env, beta.id, 'demo-beta.member1', 'mention', false);
   before = await allOfBeta();
+  expect(before.directory.mailReceipts).toContainEqual(
+    expect.objectContaining({
+      chapter_id: beta.id,
+      user_id: 'demo-beta.member1',
+      kind: 'mention',
+    }),
+  );
+  expect(before.directory.mailPreferenceIntents).toContainEqual(
+    expect.objectContaining({
+      chapter_id: beta.id,
+      user_id: 'demo-beta.member1',
+      kind: 'mention',
+      enabled: 0,
+    }),
+  );
 });
 beforeEach(async () => {
   // A session of its own for each ask: one of the routes ends the session it is asked with.
@@ -585,7 +613,15 @@ it('would see a change: the picture of Beta holds every table of a chapter’s s
     users: beta.people.map(() => ({})),
     sessions: [{ user_id: 'demo-beta.lead' }, { user_id: 'demo-beta.member1' }],
     approvals: [{ key: expect.stringMatching(/^grant:demo-beta\.member1:/) as string }],
-    outbox: [{ to: guest }],
+    mailReceipts: [
+      {
+        id: ofBeta.notifications,
+        chapter_id: beta.id,
+        user_id: 'demo-beta.member1',
+        kind: 'mention',
+      },
+    ],
+    outbox: [{ to: 'beta.member1@nucleate.test', id: ofBeta.notifications }, { to: guest }],
   });
 
   const betasLead = await signedInAs('beta.lead');

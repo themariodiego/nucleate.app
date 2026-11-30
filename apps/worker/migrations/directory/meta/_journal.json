@@ -57,6 +57,34 @@
       "when": 1795339600532,
       "tag": "0007_invitation_ids",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1795992099217,
+      "tag": "0008_clean_madrox",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1796036392649,
+      "tag": "0009_pending_mail_stops",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1796036563038,
+      "tag": "0010_mail_stop_lookup",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1796037151582,
+      "tag": "0011_ordered_mail_preferences",
+      "breakpoints": true
     }
   ]
 }

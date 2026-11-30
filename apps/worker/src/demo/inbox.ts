@@ -33,7 +33,8 @@ export async function readInbox(env: Env, since: Date): Promise<DemoInbox> {
     .orderBy(desc(outbox.createdAt), desc(sql`rowid`));
   return emails
     .filter(({ to }) => isDemoAddress(to))
-    .map(({ to, link, createdAt }) => {
+    .map(({ to, link, createdAt, message, id }) => {
+      if (message) return { ...message, to, link, id, sentAt: createdAt.toISOString() };
       const { pathname, hash } = new URL(link);
       return {
         to,
