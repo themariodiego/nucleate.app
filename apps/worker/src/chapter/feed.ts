@@ -16,12 +16,8 @@ interface Row {
   xp: number;
 }
 
-/** The source tables stay authoritative, including for approvals and joins that predate the feed. */
-export function feedFor(tx: Transaction, before?: string): FeedPage {
-  const [time, key] = before?.split('|') ?? [];
-  const boundary = before ? sql`WHERE (at, id) < (${Number(time)}, ${key})` : sql``;
-  const rows = tx.all<Row>(sql`
-    SELECT * FROM (
+/** Every reader and writer uses the same published sources and stable item keys. */
+export const feedSources = sql`(
       SELECT 'task-' || x.id AS id, 'task' AS kind, x.member_id AS member,
         x.created_at AS at, t.id AS target, t.title AS title, x.amount AS xp
       FROM xp_ledger x JOIN tasks t ON t.id = x.task_id WHERE x.kind = 'task-approved'
@@ -31,7 +27,18 @@ export function feedFor(tx: Transaction, before?: string): FeedPage {
       UNION ALL
       SELECT 'publication-' || id, kind, member_id, published_at, id, title, 0
       FROM publications WHERE published_at IS NOT NULL
-    ) ${boundary} ORDER BY at DESC, id DESC LIMIT ${pageSize + 1}
+    )`;
+
+export function feedFor(tx: Transaction, member: string, before?: string): FeedPage {
+  const [time, key] = before?.split('|') ?? [];
+  const boundary = before ? sql`WHERE (at, id) < (${Number(time)}, ${key})` : sql``;
+  const rows = tx.all<Row & { cheers: number; mine: number; comments: number }>(sql`
+    SELECT page.*,
+      (SELECT count(*) FROM feed_feedback WHERE item_id = page.id AND body IS NULL) AS cheers,
+      EXISTS(SELECT 1 FROM feed_feedback WHERE item_id = page.id AND member_id = ${member} AND key = 'cheer') AS mine,
+      (SELECT count(body) FROM feed_feedback WHERE item_id = page.id) AS comments
+    FROM (SELECT * FROM ${feedSources} ${boundary} ORDER BY at DESC, id DESC LIMIT ${pageSize + 1}) page
+    ORDER BY at DESC, id DESC
   `);
   const visible = rows.slice(0, pageSize);
   const names = shownMembers(
@@ -42,7 +49,13 @@ export function feedFor(tx: Transaction, before?: string): FeedPage {
     // All three sources reference an existing member, in this same transaction.
     const by = names.get(row.member);
     if (!by) throw new Error('A feed entry names a missing member.');
-    const entry = { id: row.id, by, at: new Date(row.at).toISOString() };
+    const feedback = { cheers: row.cheers, cheered: Boolean(row.mine), comments: row.comments };
+    const entry = {
+      id: row.id,
+      by,
+      at: new Date(row.at).toISOString(),
+      ...((row.cheers || row.comments) && { feedback }),
+    };
     const subject = { id: row.target, title: row.title };
     return row.kind === 'task'
       ? { ...entry, kind: row.kind, task: subject, xp: row.xp }

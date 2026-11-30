@@ -121,6 +121,8 @@ function StopEmail(): ReactNode {
 }
 function Publication(): ReactNode {
   const { id } = getRouteApi('/$chapter/publications/$id').useParams();
+  const notice = useLocation({ select: ({ state }) => state.notification });
+  if (notice) return <OpenNotification key={notice} id={notice} />;
   return <PublicationScreen key={id} id={id} />;
 }
 function Team(): ReactNode {
@@ -129,6 +131,8 @@ function Team(): ReactNode {
 }
 function Person(): ReactNode {
   const { id } = getRouteApi('/$chapter/people/$id').useParams();
+  const notice = useLocation({ select: ({ state }) => state.notification });
+  if (notice) return <OpenNotification key={notice} id={notice} />;
   return <PersonScreen key={id} id={id} />;
 }
 

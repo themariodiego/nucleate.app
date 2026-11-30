@@ -1,7 +1,14 @@
-import { dayOf, timeOfDay, timeZoneOrDevice, type Notification } from '@nucleate/shared';
+import {
+  dayOf,
+  timeOfDay,
+  timeZoneOrDevice,
+  type Notification,
+  type Notifications,
+  liveEvents,
+} from '@nucleate/shared';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { api, useAnswer } from '../api';
+import { api, useAnswer, useLive } from '../api';
 import { NotLoaded } from '../ui/not-loaded';
 import { Bar } from '../ui/skeleton';
 import { useMe } from '../shell/chapter';
@@ -10,9 +17,10 @@ import { Card } from '../ui/card';
 import { inSentence } from '../ui/title-link';
 
 const words = text.notifications;
+type Notice = Notifications['notifications'][number];
 
 interface RowDetails {
-  told: Omit<Notification, 'id' | 'task'>;
+  told: Omit<Notification, 'id' | 'task'> | Extract<Notice, { kind: 'feed' }>;
   title: ReactNode;
   zone: string;
 }
@@ -23,20 +31,32 @@ function ToldDetails({ told, title, zone }: RowDetails) {
   return (
     <>
       <p className="leading-reading wrap-anywhere">
-        {words.told[told.kind](told.by)} “{title}”{words.after(told.kind, told.to)}
+        {told.kind === 'feed'
+          ? text.feed.activityOn(told.cheers, told.comments)
+          : words.told[told.kind](told.by)}{' '}
+        “{title}”{told.kind === 'feed' ? '.' : words.after(told.kind, told.to)}
       </p>
       <p className="text-body-sm text-ink-soft">
         <time dateTime={told.at}>{text.when(dayOf(at, zone), timeOfDay(at, zone))}</time>
-        {told.over && ` · ${words.over}`}
+        {told.kind !== 'feed' && told.over && ` · ${words.over}`}
       </p>
     </>
   );
 }
 
-export function ToldRow(details: RowDetails) {
+export function ToldRow({
+  link,
+  ...details
+}: RowDetails & { link?: (contents: ReactNode) => ReactNode }) {
   return (
-    <li className="grid grid-cols-1 gap-4 py-16 first:pt-0 last:pb-0">
-      <ToldDetails {...details} />
+    <li className="group/notice">
+      {link ? (
+        link(<ToldDetails {...details} />)
+      ) : (
+        <div className="grid grid-cols-1 gap-4 py-16 group-first/notice:pt-0 group-last/notice:pb-0">
+          <ToldDetails {...details} />
+        </div>
+      )}
     </li>
   );
 }
@@ -47,11 +67,18 @@ export function Told({
   zone,
   fromBell = false,
 }: {
-  told: Notification;
+  told: Notice;
   zone: string;
   fromBell?: boolean;
 }) {
   const { chapter } = useMe();
+  const subject = told.kind === 'feed' ? told.subject : { ...told.task, kind: 'task' };
+  const to =
+    subject.kind === 'task'
+      ? '/$chapter/task/$id'
+      : subject.kind === 'member'
+        ? '/$chapter/people/$id'
+        : '/$chapter/publications/$id';
   if (fromBell)
     return (
       <li>
@@ -66,7 +93,7 @@ export function Told({
             zone={zone}
             title={
               <span className="underline underline-offset-4 group-hover:no-underline">
-                {told.task.title}
+                {subject.title}
               </span>
             }
           />
@@ -78,15 +105,20 @@ export function Told({
       told={told}
       zone={zone}
       title={
-        <Link
-          to="/$chapter/task/$id"
-          params={{ chapter: chapter.slug, id: told.task.id }}
-          state={{ pressed: true, notification: told.id }}
-          className={inSentence}
-        >
-          {told.task.title}
-        </Link>
+        <span className={`${inSentence} group-hover:no-underline group-active:text-ink-soft`}>
+          {subject.title}
+        </span>
       }
+      link={(contents) => (
+        <Link
+          to={to}
+          params={{ chapter: chapter.slug, id: subject.id }}
+          state={{ pressed: true, notification: told.id }}
+          className="group grid min-h-control-dense grid-cols-1 gap-4 py-16 group-first/notice:pt-0 group-last/notice:pb-0 active:text-ink-soft"
+        >
+          {contents}
+        </Link>
+      )}
     />
   );
 }
@@ -120,6 +152,17 @@ export const notificationsWaiting = (
 export function NotificationsCard() {
   const { chapter, member } = useMe();
   const loaded = useAnswer(() => api.notifications(chapter.slug));
+  useLive(
+    chapter.slug,
+    {
+      onEvent: (event) => {
+        if (event === liveEvents.notifications) loaded.refresh();
+      },
+      onFirstOpen: loaded.refresh,
+      onReopen: loaded.refresh,
+    },
+    true,
+  );
   const zone = timeZoneOrDevice(member.timeZone);
   if (loaded.state === 'loading') return notificationsWaiting;
   return (

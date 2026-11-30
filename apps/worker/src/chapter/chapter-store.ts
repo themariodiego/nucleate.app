@@ -54,6 +54,7 @@ import { notificationsFor } from './notifications';
 import { daysPass, nudgePass, snoozeTask, stillOnIt, type Nudged } from './nudges';
 import {
   auditLog,
+  feedFeedback,
   comments,
   invitations,
   joinRequests,
@@ -79,6 +80,13 @@ import { accentOf, changeSettings, nameKept, settingsWithHistory } from './setti
 import { startingRows } from './starting-content';
 import { deleteTemplate, saveTemplate, type TemplateAnswer } from './templates';
 import { awardsFor } from './xp';
+import {
+  feedbackFor,
+  feedbackSubject,
+  openFeedbackNotice,
+  unreadFeedbackCount,
+  type FeedbackAction,
+} from './feedback';
 import { feedFor, publicationFor } from './feed';
 import {
   approveTask,
@@ -138,6 +146,7 @@ function empty(tx: Transaction): void {
   // members; then a team and what names it, and the history: they point at its members.
   const people = [auditLog, joinRequests, teamMembers, teams, photos, members, invitations];
   const everything = [
+    feedFeedback,
     publications,
     mailQueue,
     mailOff,
@@ -937,9 +946,23 @@ export class ChapterStore extends DurableObject<Env> {
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
       if (!actor) return undefined;
-      const page = feedFor(tx, before);
+      const page = feedFor(tx, actor.id, before);
       return before ? page : { ...page, ...awardsFor(tx, actor.id) };
     });
+  }
+
+  feedbackFor(userId: string, id: string, action: FeedbackAction) {
+    const result = this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      const answer = feedbackFor(tx, actor.id, id, action, clock.now());
+      return {
+        answer,
+        recipient: action !== 'read' && answer ? feedbackSubject(tx, id)?.member : undefined,
+      };
+    });
+    if (result?.recipient) this.#notifyTabs(result.recipient);
+    return result?.answer;
   }
 
   publicationFor(userId: string, id: string): Publication | undefined {
@@ -973,28 +996,39 @@ export class ChapterStore extends DurableObject<Env> {
       const actor = this.#actor(tx, userId);
       if (!actor) return undefined;
       return (
-        tx
+        unreadFeedbackCount(tx, actor.id) +
+        (tx
           .select({ n: count() })
           .from(notifications)
           .where(and(eq(notifications.memberId, actor.id), eq(notifications.read, false)))
-          .get()?.n ?? 0
+          .get()?.n ?? 0)
       );
     });
   }
 
-  openNotification(userId: string, id: string): string | undefined {
+  openNotification(userId: string, id: string) {
     const found = this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
       if (!actor) return undefined;
-      return tx
+      if (id.startsWith('feed:')) {
+        const subject = openFeedbackNotice(tx, actor.id, id.slice('feed:'.length));
+        return subject && { subject, recipient: actor.id };
+      }
+      const [notice] = tx
         .update(notifications)
         .set({ read: true })
         .where(and(eq(notifications.memberId, actor.id), eq(notifications.id, id)))
         .returning({ task: notifications.taskId, recipient: notifications.memberId })
-        .get();
+        .all();
+      return (
+        notice && {
+          subject: { kind: 'task' as const, id: notice.task },
+          recipient: notice.recipient,
+        }
+      );
     });
     if (found) this.#notifyTabs(found.recipient);
-    return found?.task;
+    return found?.subject;
   }
 
   /**

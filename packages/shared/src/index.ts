@@ -133,6 +133,8 @@ export {
   notificationKinds,
   notificationSchema,
   notificationsSchema,
+  notificationOpenedSchema,
+  type NotificationTarget,
   passesFilter,
   reviewerOf,
   sendBackSchema,
@@ -194,6 +196,10 @@ export {
 } from './dates';
 export { answerBy, askAt, dueSoonDay, nudgeRules, snoozedUntil } from './nudges';
 export {
+  cheerSchema,
+  cheersSchema,
+  feedCommentSchema,
+  feedCommentsSchema,
   awardSchema,
   fastReviewHours,
   fastReviewXp,

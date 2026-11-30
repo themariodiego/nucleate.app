@@ -36,9 +36,9 @@ export const notifications = new Hono<InChapter>()
     return count === undefined ? c.notFound() : c.json({ count });
   })
   .post('/:id/read', async (c) => {
-    const task = await chapterStore(c.env, c.var.chapter).openNotification(
+    const subject = await chapterStore(c.env, c.var.chapter).openNotification(
       c.var.userId,
       c.req.param('id'),
     );
-    return task ? c.json({ task }) : c.notFound();
+    return subject ? c.json({ subject }) : c.notFound();
   });

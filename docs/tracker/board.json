@@ -5508,8 +5508,8 @@
       "source": "docs/stories/nucleate-app-epic-4-stories.md#story-44-get-notifications-in-the-app-and-by-email",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-30T10:13",
-      "updates": 13,
+      "updated": "2026-11-30T10:53",
+      "updates": 14,
       "comments": [
         {
           "at": "2026-11-29T22:34",
@@ -5588,6 +5588,12 @@
           "author": "Codex",
           "role": "Developer",
           "body": "Integration handoff after NA-37 passes QA: merge the accepted Epic 4 head into this story. Both source branches introduced a chapter migration numbered 0016. Preserve NA-37’s installed feed_feedback migration and journal entry exactly; place NA-39’s additive notification-read and mail/digest schema after it and verify upgrade from populated NA-37 data. Preserve notifications from both features: feedback remains grouped per item and linked to its subject, and the bell’s list/count and read behavior must agree. Add a browser or Worker regression across the features and retain the keyboard helper on feed, discussion and preferences. Complete the factory and four builder videos before independent review and QA. The fragment correction already passed 488 related and 16 focused checks at c327fd6."
+        },
+        {
+          "at": "2026-11-30T10:53",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "NA-37 integration checkpoint from aff10d7, merging the approved product at f44459f. The NA-39 feature base remains df256c7. The story stays In Progress while the full integrated factory runs.\n\nPreserved NA-37's installed 0016_feed_feedback.sql, 0016 snapshot and first 17 journal entries exactly. Regenerated additive 0017_notification_reads (task notices and feed contributions) and 0018_notification_mail after it. The upgrade regression reconstructs the populated NA-37 schema and installed ledger, wakes the integrated store and compares its feed, feedback, task comments, task notices, XP, publications and original migration records.\n\nIntegration decision: one unread feedback notice per item, with the current other-member cheer/comment totals. Opening it checks membership and authorship and marks the contributing rows read in the same transaction. An idempotent retry stays read, withdrawing a read contribution does not create unread work, and a new contribution makes the existing group unread again, including at the same timestamp. Self-feedback never creates an author notice. The bell counts every unread group plus task notices, independently of its newest-100 list limit. Home keeps history and current grouped totals. Feedback writes, withdrawals and read actions invalidate only the recipient's live bell and Home history. Task, member, session and event subjects use the same validated opening response. Home keeps native subject hrefs and full-row keyboard targets.\n\nFour new Worker regressions first reproduced the missing count, grouped destination, live invalidation and upgrade behavior. They now pass. Integration round 1: types pass, 517 related tests pass, all 32 NA-37/NA-39/control/integration browser checks pass; lint found five type/arrow findings. Round 2: types and lint pass after those corrections; related and focused checks are running again, now including all NA-36 focus paths. The original shared keyboard helper is retained unchanged.\n\nThe original independent NA-39 local state is saved reversibly at /tmp/na39-preintegration-wrangler-state-20261130. Browser checks use a fresh worktree-local database and only http://localhost:5273. The full browser suite is queued behind the independent NA-37 evidence repair; final screenshots and four builder videos follow the complete green factory. The reserved /settings/unsubscribe route, issued /unsubscribe#token compatibility, valid bare chapter path, fragment changes, first-socket reconciliation, out-of-order reads and failed-open keyboard recovery are preserved. No deployment or QA publication was run."
         }
       ]
     },

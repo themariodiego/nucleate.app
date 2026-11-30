@@ -95,8 +95,13 @@ export function OpenNotification({ id }: { id: string }) {
     if (!target) return;
     window.dispatchEvent(new Event(read));
     void navigate({
-      to: '/$chapter/task/$id',
-      params: { chapter: chapter.slug, id: target },
+      to:
+        target.kind === 'task'
+          ? '/$chapter/task/$id'
+          : target.kind === 'member'
+            ? '/$chapter/people/$id'
+            : '/$chapter/publications/$id',
+      params: { chapter: chapter.slug, id: target.id },
       replace: true,
       state: document.activeElement === heading.current ? { pressed: 'ifUnclaimed' } : {},
     });

@@ -83,6 +83,7 @@ const asked = (as: Record<string, string>, method: string, path: string, body: u
 const ofBeta: Record<string, string> = {
   people: 'member-demo-beta.member1',
   publications: 'beta-welcome',
+  feed: 'publication-beta-welcome',
   members: 'member-demo-beta.member1',
   requests: 'member-demo-beta.member1',
   teams: beta.teams[1]?.id ?? '',
@@ -106,6 +107,8 @@ const taken: Record<string, () => unknown> = {
     links: ['https://example.com/proof'],
   }),
   'POST /api/c/:chapter/tasks/:id/send-back': () => ({ comment: 'Add the photos.' }),
+  'PUT /api/c/:chapter/feed/:id/cheer': () => ({ on: true }),
+  'PUT /api/c/:chapter/feed/:id/comments': () => ({ id: crypto.randomUUID(), body: 'Well done.' }),
   'POST /api/c/:chapter/tasks/:id/comments': () => ({ body: 'Looks good to me.' }),
   // A template of Beta's lead's words (story 3.8), kept for the next task like it.
   'POST /api/c/:chapter/templates': () => ({
@@ -397,6 +400,9 @@ it('asks the routes of every story so far, and a tool', () => {
       'POST /api/c/:chapter/tasks/:id/submit',
       'GET /api/c/:chapter/notifications',
       'GET /api/c/:chapter/feed',
+      'PUT /api/c/:chapter/feed/:id/cheer',
+      'GET /api/c/:chapter/feed/:id/comments',
+      'PUT /api/c/:chapter/feed/:id/comments',
       'GET /api/c/:chapter/feed/publications/:id',
       'POST /api/c/:chapter/tasks/:id/still-on-it',
       'POST /api/c/:chapter/tasks/:id/snooze',

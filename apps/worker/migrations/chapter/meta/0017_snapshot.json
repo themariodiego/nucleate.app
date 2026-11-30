@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "88b28c06-6879-4a55-898e-bb2d05fef9ea",
-  "prevId": "51033496-e5f9-4b60-b1b0-27cc4ec0eec9",
+  "id": "3b2b0051-2fc7-4e1e-89a3-7e2eae6e8cad",
+  "prevId": "1a421c54-626e-42a2-947e-23dca323c5b9",
   "tables": {
     "audit_log": {
       "name": "audit_log",
@@ -142,43 +142,58 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "digest_schedule": {
-      "name": "digest_schedule",
+    "feed_feedback": {
+      "name": "feed_feedback",
       "columns": {
+        "item_id": {
+          "name": "item_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
         "member_id": {
           "name": "member_id",
           "type": "text",
-          "primaryKey": true,
+          "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
-        "zone": {
-          "name": "zone",
+        "key": {
+          "name": "key",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
-        "due_at": {
-          "name": "due_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "last_week": {
-          "name": "last_week",
+        "body": {
+          "name": "body",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
+          "autoincrement": false
+        },
+        "read": {
+          "name": "read",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
           "autoincrement": false
         }
       },
       "indexes": {},
       "foreignKeys": {
-        "digest_schedule_member_id_members_id_fk": {
-          "name": "digest_schedule_member_id_members_id_fk",
-          "tableFrom": "digest_schedule",
+        "feed_feedback_member_id_members_id_fk": {
+          "name": "feed_feedback_member_id_members_id_fk",
+          "tableFrom": "feed_feedback",
           "tableTo": "members",
           "columnsFrom": [
             "member_id"
@@ -190,7 +205,16 @@
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {},
+      "compositePrimaryKeys": {
+        "feed_feedback_item_id_member_id_key_pk": {
+          "columns": [
+            "item_id",
+            "member_id",
+            "key"
+          ],
+          "name": "feed_feedback_item_id_member_id_key_pk"
+        }
+      },
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
@@ -317,118 +341,6 @@
           "name": "join_requests_team_id_member_id_pk"
         }
       },
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "mail_off": {
-      "name": "mail_off",
-      "columns": {
-        "member_id": {
-          "name": "member_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "mail_off_member_id_members_id_fk": {
-          "name": "mail_off_member_id_members_id_fk",
-          "tableFrom": "mail_off",
-          "tableTo": "members",
-          "columnsFrom": [
-            "member_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "mail_off_member_id_kind_pk": {
-          "columns": [
-            "member_id",
-            "kind"
-          ],
-          "name": "mail_off_member_id_kind_pk"
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "mail_queue": {
-      "name": "mail_queue",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "member_id": {
-          "name": "member_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "path": {
-          "name": "path",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "message": {
-          "name": "message",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "mail_queue_member_id_members_id_fk": {
-          "name": "mail_queue_member_id_members_id_fk",
-          "tableFrom": "mail_queue",
-          "tableTo": "members",
-          "columnsFrom": [
-            "member_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
     },

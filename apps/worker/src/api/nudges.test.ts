@@ -72,7 +72,9 @@ async function signedIn(person: string, chapter = person.split('.')[0]) {
       const answer = await ask(`${at}/notifications`, { headers });
       return notificationsSchema
         .parse(await answer.json())
-        .notifications.map(({ kind, task, over }) => `${kind} ${task.id}${over ? ' over' : ''}`);
+        .notifications.map((n) =>
+          n.kind === 'feed' ? n.kind : `${n.kind} ${n.task.id}${n.over ? ' over' : ''}`,
+        );
     },
     /** Days pass in the chapter, as the local app's tests ask it, with the seed token. */
     daysPass: (days: unknown, token: Record<string, string> = seed, where = chapter) =>

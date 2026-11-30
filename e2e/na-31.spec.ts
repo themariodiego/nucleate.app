@@ -155,7 +155,7 @@ test('AC1: I submit a task I hold with a note on what I did and at least one lin
   });
   // The toast leaves after four seconds: the page's clock stops for the two steps that show it.
   await page.clock.install();
-  await page.clock.pauseAt(Date.now());
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
   await test.step('Send for review: the page says so', async () => {
     await sendForReview(page).click();
     await expect(closeUp(page.getByText('Sent for review.'))).toBeVisible();
@@ -335,7 +335,7 @@ test('AC3: I can see who will review it', async ({ page }) => {
     await noteField(page).fill(note);
     await linksField(page).fill(links[0] ?? '');
     await page.clock.install();
-    await page.clock.pauseAt(Date.now());
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
     await sendForReview(page).click();
     await expect(closeUp(page.getByText('Sent for review.'))).toBeVisible();
     await page.clock.resume();

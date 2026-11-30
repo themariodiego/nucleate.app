@@ -3,6 +3,7 @@ import {
   feedSchema,
   feedPageSchema,
   notificationsSchema,
+  notificationSchema,
   taskSchema,
   tasksSchema,
   type NewTask,
@@ -54,7 +55,12 @@ async function signedIn(person: string, chapter = person.split('.')[0]) {
   const send = (path: string, method: string, body: unknown) =>
     ask(at + path, { method, headers, body: JSON.stringify(body) });
   const tasks = async () => tasksSchema.parse(await (await ask(at, { headers })).json());
+  const allNotices = async () =>
+    notificationsSchema.parse(
+      await (await ask(`/api/c/${chapter}/notifications`, { headers })).json(),
+    ).notifications;
   return {
+    allNotices,
     headers,
     tasks,
     task: async (id: string) => (await tasks()).tasks.find((row) => row.id === id),
@@ -93,10 +99,7 @@ async function signedIn(person: string, chapter = person.split('.')[0]) {
       };
     },
     /** What this person has been told, newest first. */
-    told: async () => {
-      const answer = await ask(`/api/c/${chapter}/notifications`, { headers });
-      return notificationsSchema.parse(await answer.json()).notifications;
-    },
+    told: async () => (await allNotices()).map((n) => notificationSchema.parse(n)),
   };
 }
 /** Alpha's people by the id of their row in the chapter. */
@@ -1633,5 +1636,57 @@ it('pages chapter news through tied join times and never returns an unpublished 
   for (const id of ['alpha-private', 'alpha-draft', 'beta-welcome']) {
     expect((await ask(at + '/publications/' + id, { headers })).status).toBe(404);
     expect(all.map((item) => item.id)).not.toContain('publication-' + id);
+  }
+});
+
+it('keeps cheers unique and comments on visible feed items, and groups only other members’ feedback for each author', async () => {
+  const reader = await signedIn('alpha.coordinator');
+  const byId = crypto.randomUUID();
+  for (const [id, owner] of [
+    [seededEntry.id, 'alpha.member2'],
+    ['publication-alpha-outline', 'alpha.member1'],
+    ['publication-alpha-welcome', 'alpha.lead'],
+    ['member-' + alpha.member3, 'alpha.member3'],
+  ] as const) {
+    const at = '/api/c/alpha/feed/' + id;
+    const author = await signedIn(owner);
+    const submit = (headers: typeof reader.headers, suffix: string, body: unknown) =>
+      ask(at + suffix, { method: 'PUT', headers, body: JSON.stringify(body) });
+    for (const who of [author, reader, reader]) {
+      expect((await submit(who.headers, '/cheer', { on: true })).status).toBe(200);
+    }
+    const comment = { id: byId, body: 'Good work.' };
+    for (const write of [comment, comment]) {
+      expect((await submit(reader.headers, '/comments', write)).status).toBe(200);
+    }
+    expect(await (await ask(at + '/comments', { headers: author.headers })).json()).toMatchObject([
+      { body: comment.body, by: 'Aksel Example' },
+    ]);
+    const notes = (await author.allNotices()).filter((n) => n.kind === 'feed');
+    expect(notes).toMatchObject([{ id: 'feed:' + id, cheers: 1, comments: 1 }]);
+    for (const on of [false, false]) {
+      expect((await submit(reader.headers, '/cheer', { on })).status).toBe(200);
+    }
+    expect((await author.allNotices()).filter((n) => n.kind === 'feed')).toMatchObject([
+      { id: 'feed:' + id, cheers: 0, comments: 1 },
+    ]);
+    expect(await reader.told()).toEqual([]);
+  }
+  for (const id of [
+    'publication-alpha-private',
+    'publication-alpha-draft',
+    'publication-beta-welcome',
+    'task-demo-task-1',
+  ]) {
+    const at = '/api/c/alpha/feed/' + id;
+    for (const [path, method, body] of [
+      ['/comments', 'GET', undefined],
+      ['/comments', 'PUT', JSON.stringify({ id: byId, body: 'Private.' })],
+      ['/cheer', 'PUT', JSON.stringify({ on: true })],
+    ] as const) {
+      expect(
+        (await ask(at + path, { headers: reader.headers, method, ...(body && { body }) })).status,
+      ).toBe(404);
+    }
   }
 });

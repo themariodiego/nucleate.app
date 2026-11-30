@@ -125,6 +125,11 @@
       opacity: 0.75;
     }
   }
+  @keyframes cheer {
+    50% {
+      scale: 1.15;
+    }
+  }
   @keyframes spin {
     to {
       rotate: 360deg;
@@ -141,6 +146,12 @@
     top: 50%;
     transform: translateY(-50%);
     width: var(--spacing-control-dense);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .feed-actions[data-touched] button[aria-pressed='true'] svg {
+    animation: cheer var(--transition-duration-base) var(--ease-brand);
   }
 }
 

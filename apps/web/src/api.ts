@@ -4,6 +4,8 @@ import {
   commentEntrySchema,
   consentAnswerSchema,
   consentSchema,
+  cheersSchema,
+  feedCommentsSchema,
   feedSchema,
   feedPageSchema,
   publicationSchema,
@@ -12,6 +14,7 @@ import {
   meSchema,
   memberChangeRefusedSchema,
   notificationsSchema,
+  notificationOpenedSchema,
   mailPreferencesSchema,
   type MailKind,
   ownProfileSchema,
@@ -304,6 +307,22 @@ export const api = {
     feedPageSchema.parse(
       await (await ask(`/api/c/${chapter}/feed?before=${encodeURIComponent(before)}`)).json(),
     ),
+  cheer: async (chapter: string, item: string, on: boolean) =>
+    cheersSchema.parse(
+      await (
+        await ask(`/api/c/${chapter}/feed/${encodeURIComponent(item)}/cheer`, 'PUT', { on })
+      ).json(),
+    ),
+  feedComments: async (chapter: string, item: string, comment?: { id: string; body: string }) =>
+    feedCommentsSchema.parse(
+      await (
+        await ask(
+          `/api/c/${chapter}/feed/${encodeURIComponent(item)}/comments`,
+          comment ? 'PUT' : 'GET',
+          comment,
+        )
+      ).json(),
+    ),
   publication: async (chapter: string, id: string) =>
     publicationSchema.parse(
       await (await ask(`/api/c/${chapter}/feed/publications/${encodeURIComponent(id)}`)).json(),
@@ -328,10 +347,11 @@ export const api = {
     return count;
   },
   openNotification: async (chapter: string, id: string) => {
-    const { task } = (await (
-      await ask(`/api/c/${chapter}/notifications/${id}/read`, 'POST')
-    ).json()) as { task: string };
-    return task;
+    return notificationOpenedSchema.parse(
+      await (
+        await ask(`/api/c/${chapter}/notifications/${encodeURIComponent(id)}/read`, 'POST')
+      ).json(),
+    ).subject;
   },
   notifications: async (chapter: string, unread = false) =>
     notificationsSchema.parse(
