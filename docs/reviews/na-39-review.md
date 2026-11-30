@@ -1,5 +1,20 @@
 # NA-39 · Get notifications in the app and by email
 
+**Verdict — send back for delivery resilience.** Fresh code review of `4997eeb` found adequate coverage for all four criteria and one delivery race before QA.
+
+| Criterion | Independent code review |
+| --- | --- |
+| AC1 · Bell, destination and persisted read state | Covered. |
+| AC2 · Mention and both review-result emails | Covered. |
+| AC3 · Member-local Monday digest timing, contents and deduplication | Covered. |
+| AC4 · All category opt-outs and signed-out unsubscribe | Covered. |
+
+At `apps/worker/src/chapter/mail.ts:109`, an active chapter member can temporarily be absent from the directory during resume reconciliation. The delivery adapter returns success for that missing membership, and `chapter-store.ts:718` deletes the queued email. Retain and retry it while the active member's directory membership is being restored. Prove this with a held resume reconciliation, a real mention and an alarm in the gap, then verify eventual delivery once membership settles.
+
+The integrated source passed all 296 browser tests, 1,071 unit and Worker tests, 175 isolation checks, migrations and builds, with a 169.1 KB shell. Security approved the ordered preference changes at `8eafb33`. The independent design review is in progress. The builder must correct and verify this delivery failure before independent QA.
+
+## Prior reviews
+
 **Verdict — send back.** Independent code and design reviewers assessed `63c89c3`. All four criteria have sufficient browser coverage. Three additional failures block QA.
 
 | Criterion | Independent code review |
