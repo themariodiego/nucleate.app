@@ -147,7 +147,10 @@ function Reader({ guide }: { guide: Playbook }) {
             <a
               key={i}
               href={`#section-${i + 1}`}
-              className={inSentence + ' inline-flex min-h-control-dense items-center wrap-anywhere'}
+              className={
+                inSentence +
+                ' inline-flex min-h-control-dense min-w-control-dense items-center wrap-anywhere'
+              }
             >
               {heading ?? words.overview}
             </a>
