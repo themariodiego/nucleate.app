@@ -5998,8 +5998,8 @@
       "source": "docs/stories/nucleate-app-epic-5-stories.md#story-51-read-playbooks",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-30T23:29",
-      "updates": 14,
+      "updated": "2026-11-30T23:30",
+      "updates": 15,
       "comments": [
         {
           "at": "2026-11-30T16:10",
@@ -6084,6 +6084,12 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "The product owner authorized one additional build and review cycle for the 44 × 44 minimum on short standalone playbook titles in library results and task detail. Reproduce both on the current story, fix their shared target and continue through independent review and QA."
+        },
+        {
+          "at": "2026-11-30T23:30",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 6260b0a."
         }
       ]
     },

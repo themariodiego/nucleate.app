@@ -1,4 +1,4 @@
-import { playbooksSchema } from '@nucleate/shared';
+import { playbooksSchema, tasksSchema } from '@nucleate/shared';
 import { expect } from '@playwright/test';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import { caption, closeUp, test } from './support/evidence';
@@ -126,3 +126,47 @@ test('AC3: read on a phone and jump to a heading', async ({ page, as }) => {
     await expect(closeUp(page.getByText('Check the microphone.'))).toBeInViewport();
   });
 });
+
+for (const [place, path] of [
+  ['the library', '/alpha/playbooks'],
+  ['a linked task', '/alpha/task/demo-task-1'],
+] as const) {
+  test(`A short playbook title opens from its full touch target in ${place}`, async ({ page, as }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await as('alpha.member1');
+    // Give the room guide a short title in this browser's library and link it to a demo task.
+    const guideId = 'demo-alpha-meetup';
+    await page.route('**/api/c/alpha/playbooks', async (route) => {
+      const response = await route.fetch();
+      const guides = playbooksSchema.parse(await response.json());
+      const guide = guides.find(({ id }) => id === guideId);
+      if (!guide) throw new Error('The demo room guide is missing');
+      guide.title = 'FAQ';
+      await route.fulfill({ response, json: guides });
+    });
+    await page.route('**/api/c/alpha/tasks', async (route) => {
+      const response = await route.fetch();
+      const board = tasksSchema.parse(await response.json());
+      const task = board.tasks.find(({ id }) => id === 'demo-task-1');
+      const guide = board.playbooks.find(({ id }) => id === guideId);
+      if (!task || !guide) throw new Error('The demo task or room guide is missing');
+      task.playbookId = guideId;
+      guide.title = 'FAQ';
+      await route.fulfill({ response, json: board });
+    });
+    await page.goto(path);
+    const link = page.getByRole('main').getByRole('link', { name: 'FAQ', exact: true });
+    await test.step(`Find FAQ in ${place}`, async () => {
+      await link.scrollIntoViewIfNeeded();
+      await expect(closeUp(link)).toBeVisible();
+      const box = await link.boundingBox();
+      expect(box?.width).toBeGreaterThanOrEqual(44);
+      expect(box?.height).toBeGreaterThanOrEqual(44);
+    });
+    await test.step('Press beside the letters to open FAQ', async () => {
+      await link.click({ position: { x: 42, y: 3 } });
+      await expect(page).toHaveURL(reader);
+      await expect(closeUp(page.getByRole('heading', { name: 'FAQ', level: 1 }))).toBeVisible();
+    });
+  });
+}
