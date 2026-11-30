@@ -141,17 +141,41 @@ function Comments({
           <p className="whitespace-pre-wrap leading-reading">{body}</p>
         </div>
       ))}
-      {separate && (
+      {unconfirmed && (
         <div className="grid justify-items-start gap-8">
           <p role="alert" className="text-body-sm text-red-ink">
             {words.postFailed}
           </p>
-          <blockquote className="leading-reading wrap-anywhere whitespace-pre-wrap">
-            {submitted.text}
-          </blockquote>
-          <Button variant="secondary" dense {...oncePerGesture(() => void post(submitted))}>
-            {text.load.retry}
-          </Button>
+          {separate && (
+            <blockquote className="leading-reading wrap-anywhere whitespace-pre-wrap">
+              {submitted.text}
+            </blockquote>
+          )}
+          <p className="text-ink-soft">{words.discardHint}</p>
+          <div className="flex flex-wrap gap-8">
+            {separate && (
+              <Button variant="secondary" dense {...oncePerGesture(() => void post(submitted))}>
+                {text.load.retry}
+              </Button>
+            )}
+            <Button
+              variant="quiet"
+              dense
+              {...oncePerGesture(() => {
+                const id = submitted.submissionId;
+                if (!id) return;
+                forget(id);
+                clearSubmitted(id);
+                // The PUT may already have committed. Read it back without resending or deleting it.
+                setPosted(undefined);
+                toggle.current?.focus();
+                retrying.current = true;
+                loaded.retry();
+              })}
+            >
+              {words.discardRetry}
+            </Button>
+          </div>
         </div>
       )}
       <TextArea
@@ -159,7 +183,6 @@ function Comments({
         label={words.addComment}
         value={writing}
         maxLength={taskLimits.text}
-        error={unconfirmed && !separate ? words.postFailed : undefined}
         onChange={(e) => {
           change({ text: e.target.value, mentions: [], submissionId: crypto.randomUUID() });
         }}
@@ -252,7 +275,7 @@ export function FeedActions({ item }: { item: FeedItem }) {
       )}
       {!open && !posting && submission[0] && (
         <p role="alert" className="text-body-sm text-red-ink">
-          {words.postFailed}
+          {words.closedPostFailed}
         </p>
       )}
       <div id={id} hidden={!open} onKeyDown={dismiss}>

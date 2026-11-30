@@ -1,3 +1,4 @@
+import { feedCommentSchema } from '@nucleate/shared';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { closeUp, test } from './support/evidence';
 import { desktop } from '../scripts/lib/screens.mjs';
@@ -388,7 +389,8 @@ for (const accepted of [false, true]) {
     const corrected = 'Meet in the main room.';
     const writes: { id: string; body: string }[] = [];
     page.on('request', (r) => {
-      if (r.method() === 'PUT' && r.url().endsWith('/comments')) writes.push(r.postDataJSON());
+      if (r.method() === 'PUT' && r.url().endsWith('/comments'))
+        writes.push(feedCommentSchema.parse(r.postDataJSON()));
     });
     await toggle.press('Enter');
     await field.fill(original);
