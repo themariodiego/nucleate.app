@@ -5,7 +5,7 @@ The orchestrator keeps this page true. It is the first thing a new session reads
 **Updated:** 2026-11-30 by the orchestrator
 **Phase:** 3. Epics 1–3 are accepted. The eight Task board stories reached Done on main in [#8](https://github.com/themariodiego/nucleate.app/pull/8).
 **Current epic:** 4, Home, feed and notifications. The epic branch starts at `03d0980`. [Draft PR #9](https://github.com/themariodiego/nucleate.app/pull/9)
-**Current stories:** NA-36 (chapter feed) is In Acceptance and is the feature merged into the epic branch. NA-37 (cheers and comments) and NA-39 (notifications and email) are In Progress on their respective story branches. NA-37’s failed-comment correction and shared keyboard tests passed the builder and independent design review. Code review returned two acceptance recordings for the ordinary-member role (Q80). NA-39’s review corrections are outstanding. Decision S3 holds NA-38 (Home summary) until after Epic 8 and NA-40 (search) until after Epic 6.
+**Current stories:** NA-36 (chapter feed) is In Acceptance and is the feature merged into the epic branch. NA-37 (cheers and comments) and NA-39 (notifications and email) are In Progress on their respective story branches. NA-37’s failed-comment correction and shared keyboard tests passed the builder and independent design review. The product owner asked the team to continue after code review returned two acceptance recordings for the ordinary-member role (A45). NA-39’s review corrections are outstanding. Decision S3 holds NA-38 (Home summary) until after Epic 8 and NA-40 (search) until after Epic 6.
 **Waiting for acceptance:** None.
 **Models:** the builder, the code reviewer, the design reviewer and the security reviewer run on Fable again, as `.claude/agents/` pins them: the product owner said on 23 November 2026 that the account's limit, reached on 22 November, is reset, so no override is needed. **QA runs on Opus at high effort, by the product owner's instruction of 22 November 2026**, in place of the Sonnet its file names: start it with the model `opus` and the effort `high`.
 
@@ -13,7 +13,6 @@ The orchestrator keeps this page true. It is the first thing a new session reads
 
 Things only a person can do. Newest first. Remove a line when it is done.
 
-- [ ] Q80 asks for an evidence-only NA-37 return to perform the AC1 and AC2 actions as ordinary members. The shared keyboard fix passed independent design review.
 
 - [ ] From the gate's design pass: every Alpha person is "… Example", so every avatar reads "AE". Say whether the ten demo people get distinct names (new films for the stories whose films show them).
 - [ ] From story 3.5 (`docs/reviews/na-32-review.md`): a wrong approval has no correction and no Undo. Say whether a lead may correct an approval (it needs a ledger kind of its own, since one task is credited once), and whether it is Epic 3's or Epic 8's. Also within A39's words: two different reviewers can each earn 5 XP on one task (one sends back fast, another approves fast).
