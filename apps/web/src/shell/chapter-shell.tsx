@@ -50,7 +50,7 @@ const waiting = (
 export function ChapterShell({ chapter }: { chapter: string }) {
   const me = useAnswer(() => api.me(chapter));
   const pathname = useLocation({ select: (location) => location.pathname });
-  const pressed = useLocation({ select: ({ state }) => 'pressed' in state });
+  const pressed = useLocation({ select: ({ state }) => state.pressed ?? false });
   const { route, place } = useWhere();
   // Every screen stands in a form's column, but the board, which has four columns to hold, and a
   // task's own page, which is read in a reading column (story 3.4); the form a task is written in

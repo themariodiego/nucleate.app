@@ -8,6 +8,7 @@ import {
   useNavigate,
   useLocation,
 } from '@tanstack/react-router';
+import { signInLinkSchema } from '@nucleate/shared';
 import { useEffect, type ReactNode } from 'react';
 import { api, useAnswer } from './api';
 import { ConsentScreen } from './connector/consent-screen';
@@ -137,7 +138,7 @@ const consent = createRoute({
 });
 const unsubscribe = createRoute({
   getParentRoute: () => root,
-  path: 'unsubscribe',
+  path: 'settings/unsubscribe',
   component: Unsubscribe,
 });
 const signIn = createRoute({
@@ -154,7 +155,15 @@ const chapterHome = createRoute({
   getParentRoute: () => chapter,
   path: '/',
   // Said, not inferred: the redirect's own type reads the whole tree, this route included.
-  beforeLoad: ({ params }): never => {
+  beforeLoad: ({ params, location }): never => {
+    // Previously issued stop links have a full token in the fragment. Without it this is a chapter.
+    if (
+      params.chapter === 'unsubscribe' &&
+      signInLinkSchema.safeParse({ token: location.hash }).success
+    ) {
+      // eslint-disable-next-line @typescript-eslint/only-throw-error -- the router's own way to redirect
+      throw redirect({ to: '/settings/unsubscribe', hash: location.hash, replace: true });
+    }
     // eslint-disable-next-line @typescript-eslint/only-throw-error -- the router's own way to redirect
     throw redirect({
       to: '/$chapter/$place',
@@ -247,7 +256,7 @@ declare module '@tanstack/react-router' {
   }
   /** What a step in the history may carry beside its address: that a press on a row led to it (`tasks/board-columns.tsx`). */
   interface HistoryState {
-    pressed?: boolean;
+    pressed?: true | 'ifUnclaimed';
     notification?: string;
   }
 }

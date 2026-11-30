@@ -43,7 +43,7 @@ import {
   type Submit,
   type TaskMove,
 } from '@nucleate/shared';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { keepLive, type LiveHandlers } from './live';
 
 /** Why the server did not give what was asked for: nobody is signed in (401), it is not for this person's role (403), it is not there for this person (404), what was sent cannot be used (400), or it could not be reached or failed. */
@@ -393,7 +393,14 @@ export function useAnswer<T>(
         if (wanted) setAnswer({ state: 'ready', data });
       },
       (error: unknown) => {
-        if (wanted && !attempt.quiet) setAnswer({ state: 'refused', refusal: refusalOf(error) });
+        if (wanted) {
+          // A refresh can supersede the first request. If nothing has loaded, show its error.
+          setAnswer((before) =>
+            attempt.quiet && before.state === 'ready'
+              ? before
+              : { state: 'refused', refusal: refusalOf(error) },
+          );
+        }
       },
     );
     return () => {
@@ -404,9 +411,9 @@ export function useAnswer<T>(
     setAnswer({ state: 'loading' });
     setAttempt({ count: attempt.count + 1, quiet: false });
   };
-  const refresh = () => {
-    setAttempt({ count: attempt.count + 1, quiet: true });
-  };
+  const refresh = useCallback(() => {
+    setAttempt((before) => ({ count: before.count + 1, quiet: true }));
+  }, []);
   return { ...answer, retry, refresh };
 }
 
@@ -437,6 +444,7 @@ export function useLive(
       onEvent: (event) => {
         latest.current.onEvent(event);
       },
+      onFirstOpen: () => latest.current.onFirstOpen?.(),
       onReopen: () => {
         latest.current.onReopen();
       },

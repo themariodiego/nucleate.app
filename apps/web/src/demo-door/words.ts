@@ -59,7 +59,11 @@ export const words = {
       review: 'Open task',
       digest: 'Open board',
     },
-    stop: 'Stop these emails',
+    stop: {
+      mention: 'Stop mention emails',
+      review: 'Stop review emails',
+      digest: 'Stop weekly digests',
+    },
     none: 'None this week.',
     // Read out after a link's words, and not drawn: whose email it is, which the row shows above.
     to: (email: string) => ` to ${email}`,

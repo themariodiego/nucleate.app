@@ -1,4 +1,4 @@
-import { addDays, dateIn, momentOf } from '@nucleate/shared';
+import { addDays, dateIn, dayOfDate, momentOf } from '@nucleate/shared';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { expectNoAccessibilityViolations } from './support/accessibility';
@@ -62,7 +62,17 @@ async function setup(page: Page) {
       .getByRole('listitem')
       .filter({ has: page.getByText(email, { exact: true }) })
       .filter({ has: page.getByText(kind, { exact: true }) });
-  return { gamma, base, mention, submit, message, task, savedZone, morning };
+  return {
+    gamma,
+    base,
+    mention,
+    submit,
+    message,
+    email: me.member.email,
+    task,
+    savedZone,
+    morning,
+  };
 }
 // An alarm can commit after the inbox's first read. Ask through its visible refresh control
 // until the particular demo recipient's known email is rendered.
@@ -92,6 +102,7 @@ test('AC1: the bell opens my unread notification and remembers that I read it', 
   });
   await test.step('The bell lists the mention', async () => {
     await bell(page, 1).click();
+    await expect(page.getByRole('heading', { name: 'Notifications', level: 1 })).toBeFocused();
     await expect(
       await seen(page.getByRole('listitem').filter({ hasText: 'mentioned you' })),
     ).toContainText(title);
@@ -110,7 +121,7 @@ test('AC1: the bell opens my unread notification and remembers that I read it', 
 });
 
 test('AC2: mentions and both review results arrive straight away', async ({ page }) => {
-  const { gamma, base, mention, submit, message, task } = await setup(page);
+  const { gamma, base, mention, submit, message, email: recipient, task } = await setup(page);
   await mention();
   await gamma.signInAs('nora');
   await gamma.send('POST', base + '/claim');
@@ -120,10 +131,10 @@ test('AC2: mentions and both review results arrive straight away', async ({ page
   await gamma.send('POST', base + '/approve');
   await page.goto('/demo/inbox');
   await waitForMail(page, message('Review results').filter({ hasText: 'approved' }));
-  for (const [kind, words] of [
-    ['Mentions', 'mentioned you'],
-    ['Review results', 'asked for changes'],
-    ['Review results', 'approved'],
+  for (const [kind, words, stop] of [
+    ['Mentions', 'mentioned you', 'Stop mention emails'],
+    ['Review results', 'asked for changes', 'Stop review emails'],
+    ['Review results', 'approved', 'Stop review emails'],
   ] as const) {
     await test.step('Email from Greta: ' + words, async () => {
       const email = message(kind).filter({ hasText: words });
@@ -132,7 +143,12 @@ test('AC2: mentions and both review results arrive straight away', async ({ page
         'href',
         '/' + gamma.slug + '/task/' + task.id,
       );
-      await expect(email.getByRole('link', { name: 'Stop these emails' })).toBeVisible();
+      await expect(
+        email.getByRole('link', {
+          name: `${stop} to ${recipient}`,
+          exact: true,
+        }),
+      ).toHaveAttribute('href', /^\/settings\/unsubscribe#[0-9a-f]{64}$/);
     });
   }
 });
@@ -147,7 +163,7 @@ async function wake(page: Page, gamma: Gamma, at: Date) {
 test('AC3: my Monday morning digest reports finished work, people, open and due tasks', async ({
   page,
 }) => {
-  const { gamma, base, submit, message, savedZone, morning } = await setup(page);
+  const { gamma, base, submit, message, email: recipient, savedZone, morning } = await setup(page);
   await gamma.send('POST', base + '/claim');
   await submit();
   await gamma.send('POST', base + '/approve');
@@ -171,19 +187,25 @@ test('AC3: my Monday morning digest reports finished work, people, open and due 
   await wake(page, gamma, morning);
   await wake(page, gamma, morning);
   await page.reload();
-  const current = digest.filter({ hasText: day });
+  const shownDay = dayOfDate(day, savedZone, morning);
+  const current = digest.filter({ hasText: shownDay });
   await test.step('Monday at nine on my clock: one digest', async () => {
     await expect(current).toHaveCount(1);
     await expect(
-      await seen(current.getByText(`Week of ${day} · 09:00 ${savedZone}`, { exact: true })),
+      await seen(current.getByText(`Week of ${shownDay} · 09:00 ${savedZone}`, { exact: true })),
     ).toBeVisible();
-    await expect(current.getByRole('link', { name: 'Stop these emails' })).toBeVisible();
+    await expect(
+      current.getByRole('link', {
+        name: `Stop weekly digests to ${recipient}`,
+        exact: true,
+      }),
+    ).toBeVisible();
     await expect(current).not.toContainText('Private draft');
   });
   for (const [section, proof] of [
     ['Done', title + ' — ' + names.nora],
     ['Open', open],
-    ['Due', day + ' — ' + open],
+    ['Due', shownDay + ' — ' + open],
   ] as const) {
     await test.step(section + ' on the board', async () => {
       const sectionOfMail = current.getByRole('group', { name: section, exact: true });
@@ -202,13 +224,15 @@ test('AC4: I can switch each email kind off and stop one kind from its email', a
   await page.goto('/demo/inbox');
   await expect(message('Review results').filter({ hasText: 'asked for changes' })).toBeVisible();
   await expect(
-    message('Weekly digest').filter({ hasText: dateIn(morning, savedZone) }),
+    message('Weekly digest').filter({
+      hasText: dayOfDate(dateIn(morning, savedZone), savedZone, morning),
+    }),
   ).toBeVisible();
-  const stop = message('Mentions').getByRole('link', { name: 'Stop these emails' });
+  const stop = message('Mentions').getByRole('link', { name: /Stop mention emails/ });
   await test.step('One press on the email stops mentions, even signed out', async () => {
     await page.context().clearCookies();
     await stop.click();
-    await expect(await seen(page.getByText('These emails are turned off.'))).toBeVisible();
+    await expect(await seen(page.getByText('These emails are turned off'))).toBeVisible();
     await expect(page.getByRole('link', { name: 'Email preferences' })).toHaveAttribute(
       'href',
       '/' + gamma.slug + '/notifications',
@@ -247,14 +271,20 @@ test('AC4: I can switch each email kind off and stop one kind from its email', a
   await page.goto('/demo/inbox');
   await test.step('The next digest reaches a subscribed chapter member', async () => {
     const control = message('Weekly digest', greta.member.email).getByText(
-      new RegExp('Week of ' + nextWeek),
+      new RegExp(
+        'Week of ' +
+          dayOfDate(nextWeek, 'Europe/Copenhagen', momentOf(nextWeek, 12, 'Europe/Copenhagen')),
+      ),
     );
     await expect(await seen(control)).toBeVisible();
   });
   for (const [kind, original] of [
     ['Mentions', /mentioned you/],
     ['Review results', /asked for changes/],
-    ['Weekly digest', new RegExp('Week of ' + dateIn(morning, savedZone))],
+    [
+      'Weekly digest',
+      new RegExp('Week of ' + dayOfDate(dateIn(morning, savedZone), savedZone, morning)),
+    ],
   ] as const) {
     await test.step(kind + ': only my original email remains', async () => {
       await expect(message(kind)).toHaveCount(1);

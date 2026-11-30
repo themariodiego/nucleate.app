@@ -41,7 +41,12 @@ function Email({ email }: { email: Emails[number] }) {
         {said.open[kind]}
         {!('summary' in email) && <span className="sr-only">{said.to(to)}</span>}
       </LineLink>
-      {'stop' in email && <LineLink href={email.stop}>{said.stop}</LineLink>}
+      {'stop' in email && (
+        <LineLink href={email.stop}>
+          {said.stop[kind]}
+          <span className="sr-only">{said.to(to)}</span>
+        </LineLink>
+      )}
     </li>
   );
 }

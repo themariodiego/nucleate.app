@@ -1,29 +1,36 @@
 import { liveEvents, timeZoneOrDevice } from '@nucleate/shared';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Bell } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { api, useAnswer, useLive } from '../api';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
 import { Card } from '../ui/card';
 import { NotLoaded } from '../ui/not-loaded';
 import { MailPreferencesCard } from './mail-preferences';
-import { notificationsWaiting, Told } from './notifications-card';
+import { Button } from '../ui/button';
+import { Told } from './notifications-card';
 
 const words = text.notifications;
 const read = 'notification-read';
-export function NotificationBell({ chapter }: { chapter: string }) {
-  const count = useAnswer(() => api.unreadCount(chapter));
+function useUnread<T>(chapter: string, question: () => Promise<T>) {
+  const answer = useAnswer(question);
   useLive(
     chapter,
     {
       onEvent: (event) => {
-        if (event === liveEvents.notifications) count.refresh();
+        if (event === liveEvents.notifications) answer.refresh();
       },
-      onReopen: count.refresh,
+      onFirstOpen: answer.refresh,
+      onReopen: answer.refresh,
     },
     true,
   );
+  return answer;
+}
+
+export function NotificationBell({ chapter }: { chapter: string }) {
+  const count = useUnread(chapter, () => api.unreadCount(chapter));
   useEffect(() => {
     window.addEventListener(read, count.refresh);
     return () => {
@@ -34,6 +41,7 @@ export function NotificationBell({ chapter }: { chapter: string }) {
     <Link
       to="/$chapter/notifications"
       params={{ chapter }}
+      state={{ pressed: true }}
       aria-label={count.state === 'ready' ? words.count(count.data) : words.title}
       className="inline-flex min-h-control-dense min-w-control-dense flex-col items-center justify-center self-end rounded-control bg-surface hover:bg-line sm:min-h-control sm:min-w-control sm:flex-row sm:gap-4 sm:px-8"
     >
@@ -47,17 +55,7 @@ export function NotificationBell({ chapter }: { chapter: string }) {
 
 export function NotificationsScreen() {
   const { chapter, member } = useMe();
-  const rows = useAnswer(() => api.notifications(chapter.slug, true));
-  useLive(
-    chapter.slug,
-    {
-      onEvent: (event) => {
-        if (event === liveEvents.notifications) rows.refresh();
-      },
-      onReopen: rows.refresh,
-    },
-    true,
-  );
+  const rows = useUnread(chapter.slug, () => api.notifications(chapter.slug, true));
   const keyboard = useTitleTakesKeyboard();
   return (
     <>
@@ -89,6 +87,10 @@ export function OpenNotification({ id }: { id: string }) {
   const answer = useAnswer(() => api.openNotification(chapter.slug, id));
   const target = answer.state === 'ready' ? answer.data : undefined;
   const navigate = useNavigate();
+  const heading = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    if (document.activeElement === document.body) heading.current?.focus();
+  }, []);
   useEffect(() => {
     if (!target) return;
     window.dispatchEvent(new Event(read));
@@ -96,14 +98,25 @@ export function OpenNotification({ id }: { id: string }) {
       to: '/$chapter/task/$id',
       params: { chapter: chapter.slug, id: target },
       replace: true,
-      state: { pressed: true },
+      state: document.activeElement === heading.current ? { pressed: 'ifUnclaimed' } : {},
     });
   }, [target, navigate, chapter.slug]);
-  return answer.state === 'refused' ? (
-    <Card>
-      <NotLoaded says={words.notLoaded} retry={answer.retry} />
+  return (
+    <Card className="grid justify-items-start gap-16">
+      <h1 ref={heading} tabIndex={-1} aria-live="polite" className="text-title-sm">
+        {answer.state === 'refused' ? words.openFailed : words.opening}
+      </h1>
+      {answer.state === 'refused' && (
+        <Button
+          variant="secondary"
+          onClick={() => {
+            heading.current?.focus();
+            answer.retry();
+          }}
+        >
+          {text.load.retry}
+        </Button>
+      )}
     </Card>
-  ) : (
-    notificationsWaiting
   );
 }

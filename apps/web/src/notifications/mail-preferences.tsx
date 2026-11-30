@@ -79,12 +79,21 @@ export function Unsubscribe() {
     <Centred>
       {answer.state === 'refused' &&
         (answer.refusal === 'not-found' ? (
-          <h1 className="text-title-sm">{words.stopInvalid}</h1>
+          <div className="grid justify-items-start gap-12">
+            <h1 className="text-title-sm">{words.stopInvalid}</h1>
+            <p className="text-body-sm text-ink-soft">{words.stopAdvice}</p>
+            <Link
+              to="/"
+              className="inline-flex min-h-control-dense items-center underline underline-offset-4"
+            >
+              {text.home.toYourChapter}
+            </Link>
+          </div>
         ) : (
           <NotLoaded says={words.stopFailed} retry={answer.retry} />
         ))}
       {answer.state !== 'refused' && (
-        <h1 role="status" className="text-title-sm">
+        <h1 aria-live="polite" className="text-title-sm">
           {answer.state === 'ready' ? words.stopped : words.stopping}
         </h1>
       )}
