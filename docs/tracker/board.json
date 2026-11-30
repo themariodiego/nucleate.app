@@ -5670,12 +5670,12 @@
       "story": "4.4",
       "title": "Get notifications in the app and by email",
       "parent": "NA-4",
-      "status": "In Review",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-4-stories.md#story-44-get-notifications-in-the-app-and-by-email",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-30T13:19",
-      "updates": 28,
+      "updated": "2026-11-30T13:20",
+      "updates": 30,
       "comments": [
         {
           "at": "2026-11-29T22:34",
@@ -5844,6 +5844,18 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "Delivery-resilience return from 949dfb6 is ready for review. Final product and test source is 89644a9. Independent code and security rechecks approve that exact head with no findings; all four criterion tests remain adequate. Independent design approval remains valid because the web/shared trees are unchanged. Its one nonblocking follow-up, consistent Unread loading treatment, is carried in STATE.\n\nFixes and decisions\n\n4629448 retains a queued job when its chapter member is active but directory membership is still being restored by the actual PATCH resume. No transport handoff occurs outside the existing membership gate. e3be4a6 adds durable per-job retry_at in additive chapter migration 0020, continues eligible work within the existing 25-attempt budget, and chooses the earliest queued, nudge or digest wake. 89644a9 orders attempts by coalesce(retry_at, created_at), so a slow pass cannot put an old blocked job ahead of earlier eligible work. Intentional opt-out, pause/removal cancellation, ordered stop intents, receipts and exactly-once behavior remain covered.\n\nThe first red regression reproduced silent queue loss in an actual held PATCH resume. The extended red reproduced another active recipient being blocked. A later deterministic clock-advance case reproduced slow-pass starvation. All seven cases now pass unfiltered: held actual resume with another recipient delivered before release, multiple blocked members and a 27-job queue, exact 25-attempt continuation, pre-deadline alarms and durable backoff across eviction, actual reconciliation and exactly-once delivery, earlier digest wake, installed pending-queue upgrade, actual paused/removed cancellation and slow-pass ordering. Other mail, preference-order, integration and chapter tests bring the targeted total to 44.\n\nChanged chapter/mail.ts, chapter-store.ts, schema.ts, migration 0020 and its generated snapshot/journal/loader, api/notification-resume-mail.test.ts, the migration-count assertion, the existing transport-outage timing, and architecture/state/board notes. The transport test still asserts the same delivery and receipt outcomes, now at the documented one-minute retry deadline. No assertion was removed or weakened. All 20 earlier chapter journal entries and NA-37's installed 0016 SQL/snapshot are preserved exactly; no web or shared source changed.\n\nChecks and tested heads\n\nReturn round 1: types/lint, 17 targeted, 472 related and 1,074 unit/Worker tests pass at the first retained-job correction; code recheck finds queue starvation.\nReturn round 2: fairness correction passes types, 43 targeted and 478 related checks; lint finds two fixture string conversions.\nReturn round 3: e3be4a6 passes types/lint, 478 related, 1,077 unit/Worker tests, pnpm check and 18 affected browser flows. Its complete local browser run passes all 296 cases in 20.3 minutes, with zero skipped, unexpected, flaky or runner errors. The slow-pass red is discovered during that run; production is held unchanged until the run completes.\nReturn round 4: final 89644a9 passes types/lint, 44 targeted, 479 related, all 1,078 unit/Worker tests, all 18 affected browser flows, and pnpm check: backlog, migrations, 175 isolation cases, preview/production builds and 169.1 KB shell against 180 KB. Independent code/security approve 89644a9. All four final builder films pass in 2.8 minutes with zero skips, flakes, errors or missed close-ups. Fourteen 390-pixel samples were inspected across all films: bell/read state, each immediate email, digest date/credit/open/due work, signed-out stop, saved categories and subsequent suppression are readable with matching captions.\n\nThe 296-case result belongs to e3be4a6, before the final one-line Worker ordering delta. Following the orchestrator's explicit verification instruction, that broad local run was not duplicated; the final head received the affected checks above. Broad GitHub Checks on the completed epic head must pass before PR #9 becomes ready.\n\nReused the prior 390/1440 screenshots and eight zero-violation/zero-incomplete WCAG 2.2 AA scans after verifying identical web tree a8fbb00cd352c98d0d3340f232674627fb1fe422 at screenshot observation 68304ac, independent design 4997eeb and final 89644a9. Shared source also has no diff. The backend correction exposes no new web state; the current successful flows were inspected in the final films. The reuse comparison is /tmp/na39-resume-visual-reuse.json; original visual/AX results are /tmp/na39-visual-inspection.json and look/.\n\nArtifacts: broad report /tmp/na39-resume-full-results.json and originals /tmp/na39-resume-full-artifacts-e3be4a6; final affected report /tmp/na39-resume-final-focused-results.json and originals /tmp/na39-resume-final-focused-artifacts-89644a9; final four films, original results.json, source head, ffprobe metadata and phone frames /tmp/na39-resume-final-builder-recordings-89644a9. Final type/lint/related/unit/check logs use /tmp/na39-resume-final-*.log. The original local database backup remains /tmp/na39-preintegration-wrangler-state-20261130. App :5273 remains available for independent QA.\n\nNo deployment, QA evidence publication, PR merge or main push was performed. Metadata-only handoff changes after 89644a9 do not change the verified source."
+        },
+        {
+          "at": "2026-11-30T13:20",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In QA."
+        },
+        {
+          "at": "2026-11-30T13:20",
+          "author": "Codex",
+          "role": "AI Review",
+          "body": "Approved for independent QA. Code and security reviews approve final product 89644a9 with no findings. Integrated design approves the unchanged web source with one nonblocking unread-loading skeleton follow-up. Verified final types, lint, 1078 unit/Worker tests, 479 related tests, 44 targeted cases, 18 affected browser flows, migrations, 175 isolation checks, builds and four films. The broad local 296-case pass is at e3be4a6; final broad GitHub Checks on the completed epic are required before the PR is made ready. Record and judge all four criteria independently."
         }
       ]
     },

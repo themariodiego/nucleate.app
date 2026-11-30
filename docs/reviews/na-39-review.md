@@ -1,5 +1,35 @@
 # NA-39 · Get notifications in the app and by email
 
+**Verdict — approve for independent QA.** Fresh code review approved the complete criterion coverage and the final delivery corrections through 89644a9. Independent design approved the integrated screens with one nonblocking loading-state follow-up. Security review found no remaining high, medium or low findings.
+
+| Criterion | Independent code review |
+| --- | --- |
+| AC1 · Bell, destination and persisted read state | Covered by opening the member’s unread notice, checking its destination and reloading the read state. |
+| AC2 · Immediate mention and review-result emails | Covered for mentions, requested changes and approval in the recipient’s demo inbox. Delivery regressions also cover resume reconciliation, independent recipients and exactly-once receipts. |
+| AC3 · Weekly digest | Covered immediately before and after Monday 09:00 in the member’s zone, with the completed work, contributors, open tasks, due dates and deduplication. |
+| AC4 · Email categories and signed-out unsubscribe | Covered by each persisted category choice and actual subsequent delivery events, signed-out stops, pause and resume, concurrent choices and migration upgrades. |
+
+## Review findings
+
+All blocking findings are resolved. The queue retains an active member’s email during directory reconciliation, defers that job while delivering other eligible recipients, and orders retries by next-attempt time so slow handoffs cannot starve newer work. The 25-attempt limit and earliest nudge, digest and retry alarms remain covered. Stops and enables use ordered durable intents, stale reconciliation cannot overwrite a later choice, and pending stops suppress handoff.
+
+The stop route preserves existing chapter addresses and previously issued links. The initial live subscription reconciles counts and list contents, including stale response races. Phone notification rows are full-sized native links, the wordmark remains centred with clear space, and the keyboard checks cover pending, success, failure, retry and deliberate movement.
+
+Independent design found no must-fix or nit. It recommends a content-shaped skeleton for the unread list’s loading message. The reviewer inspected all notification and stop states, the demo emails, integrated Home/feed/discussions and earlier Board/task/profile screens at phone and desktop sizes, plus the 320-pixel header and More sheet. Keyboard, reduced motion, forced colours and accessibility were included. Screenshots are archived under /tmp/na39-design-final/test-results/design/na-39/.
+
+## Verification
+
+The broad local suite passed all 296 cases at e3be4a6, with zero skipped, unexpected or flaky tests. The later 89644a9 production delta changes only the retry ordering expression and its comment. Its deterministic slow-pass regression, full 1,078-test unit and Worker suite, 479 related tests, 44 targeted cases, types, lint, migrations, 175 isolation checks and both builds pass. The shell is 169.1 KB against 180 KB. All 18 affected desktop and phone flows and all four final builder films pass on 89644a9 with zero skipped, unexpected or flaky results. The final web/shared source matches the independent design-review source exactly.
+
+The final epic’s broad GitHub Checks must pass before the PR is made ready. This report distinguishes the broad local run’s head from the later targeted correction.
+
+## Security review
+
+A fresh reviewer assessed the whole integrated candidate from 03d0980 through 7d1f1c6, then independently rechecked the ordered preference and delivery corrections through 89644a9. No high, medium or low findings remain. Current membership, opt-out suppression and receipt deduplication are checked for each eligible delivery.
+
+
+## Prior reviews
+
 **Verdict — send back for delivery resilience.** Fresh code review of `4997eeb` found adequate coverage for all four criteria and one delivery race before QA.
 
 | Criterion | Independent code review |
