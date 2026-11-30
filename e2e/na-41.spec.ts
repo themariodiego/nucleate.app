@@ -1,3 +1,4 @@
+import { playbooksSchema } from '@nucleate/shared';
 import { expect } from '@playwright/test';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import { caption, closeUp, test } from './support/evidence';
@@ -83,6 +84,14 @@ test('AC2: a guide shows its purpose, owner and last review', async ({ page, as 
 test('AC3: read on a phone and jump to a heading', async ({ page, as }) => {
   await as('alpha.member1');
   await page.setViewportSize({ width: 390, height: 700 });
+  await page.route('**/api/c/alpha/playbooks', async (route) => {
+    const response = await route.fetch();
+    const guides = playbooksSchema.parse(await response.json());
+    const guide = guides.find(({ title }) => title === eventGuide);
+    if (!guide) throw new Error('The demo room guide is missing');
+    guide.body += '\n\n## AV\nCheck the microphone.';
+    await route.fulfill({ response, json: guides });
+  });
   await page.goto(reader);
   const jump = page.getByRole('navigation', { name: 'On this page' });
   await test.step('A phone-sized page with links to its headings', async () => {
@@ -104,5 +113,16 @@ test('AC3: read on a phone and jump to a heading', async ({ page, as }) => {
     });
     expect(reading).toBeGreaterThanOrEqual(1.5);
     await caption(page, 'Jump to the opening checklist', 'bottom');
+  });
+  await test.step('Tap beside the letters to jump to AV', async () => {
+    const link = jump.getByRole('link', { name: 'AV', exact: true });
+    const box = await link.boundingBox();
+    expect(box?.width).toBeGreaterThanOrEqual(44);
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+    await link.click({ position: { x: 40, y: 22 } });
+    const target = page.getByRole('heading', { name: 'AV', exact: true });
+    await expect(target).toBeFocused();
+    await expect(closeUp(target)).toBeInViewport();
+    await expect(closeUp(page.getByText('Check the microphone.'))).toBeInViewport();
   });
 });
