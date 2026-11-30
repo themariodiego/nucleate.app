@@ -5,7 +5,7 @@ The orchestrator keeps this page true. It is the first thing a new session reads
 **Updated:** 2026-11-30 by the orchestrator
 **Phase:** 3. Epics 1–3 are accepted. The eight Task board stories reached Done on main in [#8](https://github.com/themariodiego/nucleate.app/pull/8).
 **Current epic:** 4, Home, feed and notifications. The epic branch starts at `03d0980`. [Draft PR #9](https://github.com/themariodiego/nucleate.app/pull/9)
-**Current stories:** NA-36 is In Acceptance with four public QA videos. NA-37 is In QA on its story branch at `f44459f`. The independent QA and publication handoff goes to the working cloud environment. NA-39 is In Progress at checkpoint `ccbb019`, ready to integrate NA-37 when its QA passes. Decision S3 holds NA-38 until after Epic 8 and NA-40 until after Epic 6.
+**Current stories:** NA-36 is In Acceptance with four public QA videos. NA-37 returned from independent QA with AC1 and AC2 passing. AC3 needs its final caption aligned with the opened task, and the evidence correction is underway. The three original QA videos, including the failed film, are public. NA-39 is In Progress at checkpoint `ccbb019`, ready to integrate NA-37 when its QA passes. Decision S3 holds NA-38 until after Epic 8 and NA-40 until after Epic 6.
 **Waiting for acceptance:** None.
 **Models:** the builder, the code reviewer, the design reviewer and the security reviewer run on Fable again, as `.claude/agents/` pins them: the product owner said on 23 November 2026 that the account's limit, reached on 22 November, is reset, so no override is needed. **QA runs on Opus at high effort, by the product owner's instruction of 22 November 2026**, in place of the Sonnet its file names: start it with the model `opus` and the effort `high`.
 

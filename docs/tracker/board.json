@@ -5319,12 +5319,12 @@
       "story": "4.2",
       "title": "Cheer and comment",
       "parent": "NA-4",
-      "status": "In QA",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-4-stories.md#story-42-cheer-and-comment",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-30T10:10",
-      "updates": 26,
+      "updated": "2026-11-30T10:48",
+      "updates": 31,
       "comments": [
         {
           "at": "2026-11-29T20:41",
@@ -5481,8 +5481,72 @@
           "author": "Codex",
           "role": "AI Review",
           "body": "Approved for independent QA at 2f6942d. AC1 and AC2 prove ordinary-member actions and AC3 proves one notice per item. Types, lint, 1,042 unit/Worker, 278 desktop/phone, migrations, 168 isolation and builds passed; shell 167.0/180 KB. Final evidence review used the documented orchestrator fallback after fresh model launches failed. The app source matches the independently design-approved 8f2b89b; verified current phone/desktop interaction. Optional follow-up: guard key repeat on the Comments disclosure. QA should record the original MP4s independently before publication."
+        },
+        {
+          "at": "2026-11-30T10:48",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC1 — Cheer once and withdraw it immediately: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Cheer once and withdraw it immediately",
+              "path": "evidence/NA-37/ac1.webm",
+              "bytes": 3368486,
+              "url": "https://nucleate-app-evidence.pages.dev/na-37/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-30T10:48",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC2 — Post a comment another member can read: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Post a comment another member can read",
+              "path": "evidence/NA-37/ac2.webm",
+              "bytes": 5504536,
+              "url": "https://nucleate-app-evidence.pages.dev/na-37/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-30T10:48",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC3 — One notification per item, with matching video captions: fail",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "fail",
+              "label": "One notification per item, with matching video captions",
+              "path": "evidence/NA-37/ac3.webm",
+              "bytes": 2099975,
+              "url": "https://nucleate-app-evidence.pages.dev/na-37/ac3.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-11-30T10:48",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "Independent QA from f44459f on freshly seeded demo data. All eight recording tests passed. The original MP4s were reviewed at full size and 390 px, and the report recorded no missed close-ups.\n\n- AC1 pass. Member Carl cheers Nora's finished task and withdraws the cheer while the writes are held. The readable count changes from 0 to 1 and back to 0, and both states survive reload.\n- AC2 pass. Member Carl posts “Thanks for booking the room, Nora!” and member Nora reopens the discussion and sees his name and words together. The posted correction is also visible.\n- AC3 fail on the recording. Both independent notifications appear and are readable, with two cheers for “Book the room” and one for “Print the tags.” At about 29 s, the film retains the “1 cheer for ‘Print the tags’” caption and notification crop while the final keyboard activation opens “Book the room.” End the film on the grouped rows or give the final activation its own matching caption and frame. The browser assertions for both notification links passed.\n\nRecord again with `pnpm seed && pnpm e2e:evidence e2e/na-37.spec.ts`.\n\nAll three original MP4s, including the failed evidence, are at https://nucleate-app-evidence.pages.dev/na-37/. Public files match the originals by SHA-256, served HTTP 206 byte ranges, and played in Chromium at 390 px."
+        },
+        {
+          "at": "2026-11-30T10:48",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In QA -> In Progress. AC3 evidence failed at about 29 s. The final keyboard activation opens Book the room while the close-up retains the caption for Print the tags. End on the two notification rows or show the final destination with its own matching caption and frame."
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-37/"
     },
     {
       "key": "NA-38",
