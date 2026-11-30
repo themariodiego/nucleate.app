@@ -92,7 +92,8 @@ export const pendingMail = (tx: Transaction, now: Date) =>
     .from(mailQueue)
     .innerJoin(members, eq(mailQueue.memberId, members.id))
     .where(or(isNull(mailQueue.retryAt), lte(mailQueue.retryAt, now)))
-    .orderBy(mailQueue.createdAt, mailQueue.id)
+    // A retry takes its new eligibility position instead of reclaiming the front by original age.
+    .orderBy(sql`coalesce(${mailQueue.retryAt}, ${mailQueue.createdAt})`, mailQueue.id)
     .limit(1)
     .get();
 

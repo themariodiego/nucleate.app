@@ -5674,8 +5674,8 @@
       "source": "docs/stories/nucleate-app-epic-4-stories.md#story-44-get-notifications-in-the-app-and-by-email",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-30T12:44",
-      "updates": 24,
+      "updated": "2026-11-30T13:11",
+      "updates": 26,
       "comments": [
         {
           "at": "2026-11-29T22:34",
@@ -5820,6 +5820,18 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "The extended actual-resume regression reproduced the second P2 at 4629448: an eligible second recipient received no mail while the oldest recipient waited. Migration 0020_mail_delivery_retry adds a nullable per-job retry timestamp. The alarm selects eligible jobs, defers a failed or membership-waiting job for one minute, continues within its 25-attempt budget, then schedules the earliest queued eligibility, nudge or digest. All 20 earlier journal entries and the installed NA-37 0016 SQL/snapshot remain unchanged. Six resume/fairness tests now cover actual held PATCH plus another active recipient, two blocked members with 26 pending jobs before an eligible third member, the exact 25-attempt budget and immediate continuation, repeated pre-deadline alarms, durable backoff across eviction, actual reconciliation and exactly-once delivery, an earlier digest wake, installed pending-queue upgrade, and intentional pause/removal cancellation. All 43 targeted and 478 related tests pass. Types and full lint pass after two explicit string conversions in the new fixtures. The existing transport-outage test still asserts the same delivery and receipt behavior, now advancing to the documented one-minute retry deadline rather than forcing an early retry. Web source is unchanged. The complete factory and four recordings follow the independent code recheck."
+        },
+        {
+          "at": "2026-11-30T13:02",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Builder inspection found an additional fairness edge after the e3be4a6 recheck. The isolated deterministic slow-pass regression now fails: advancing the wall clock beyond the retry interval between checkpoints makes the oldest blocked job eligible again before newer mail is reached, and the other active recipient gets no mail. The full 296-case e3be4a6 browser run continues unchanged. After it finishes, order attempts by coalesce(retry_at, created_at) so deferral moves a job to its new eligibility position. The orchestrator directs targeted final-head verification (the unfiltered seven-case spec, full unit/Worker suite, affected browser flows, migrations/build/budget and final films) without duplicating another complete local browser run for this one-line Worker delta. Report the e3 broad run and later corrected head separately; the completed epic must pass broad GitHub Checks before its PR becomes ready. No test assertion is removed or weakened, and web source stays unchanged."
+        },
+        {
+          "at": "2026-11-30T13:11",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "The broad e3be4a6 browser run completed: all 296 passed in 20.3 minutes with zero skipped, unexpected, flaky or runner errors. Originals are preserved at /tmp/na39-resume-full-artifacts-e3be4a6 and /tmp/na39-resume-full-results.json. Only after it finished, changed the attempt ordering to coalesce(retry_at, created_at). Fresh jobs retain creation order and a deferred job takes its new eligibility position, so a pass that outlasts the backoff cannot let an old blocked job reclaim the front. The new isolated regression failed before this correction and passes afterward. All seven resume/fairness cases and 44 broader targeted tests pass unfiltered, as do 479 related checks, types and full lint. The final full unit/Worker and repository checks are running; affected browser flows and films follow. The 296-case run belongs to e3be4a6 and is not claimed at this later query correction. The completed epic must pass its final broad GitHub Checks before the PR becomes ready, per the orchestrator verification instruction."
         }
       ]
     },

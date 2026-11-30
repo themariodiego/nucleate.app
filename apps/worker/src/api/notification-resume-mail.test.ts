@@ -263,3 +263,27 @@ it('upgrades an installed mail queue without losing a pending delivery', async (
   expect(await mail()).toEqual(previous.map((row) => ({ id: row.id })));
   expect(await queued()).toEqual([]);
 });
+
+it('puts a deferred job behind earlier eligible work even when a slow pass outlasts its backoff', async () => {
+  await env.DIRECTORY.prepare('DELETE FROM memberships WHERE user_id = ? AND chapter_id = ?')
+    .bind(recipient, 'demo-alpha')
+    .run();
+  await mention();
+  const waiting = await queued();
+  await alpha().addComment(
+    'demo-alpha.lead',
+    'demo-alpha-task-1',
+    'Thanks @[member-demo-alpha.member2]',
+    new Date(now.getTime() + 1),
+  );
+  // Model handoffs taking longer than the retry interval, without real waits or call-count assumptions.
+  let elapsed = 0;
+  vi.mocked(clock.now).mockImplementation(() => {
+    elapsed += 61_000;
+    return new Date(now.getTime() + elapsed);
+  });
+  await runDurableObjectAlarm(alpha());
+  expect(await mail('alpha.member2@nucleate.test')).toHaveLength(1);
+  expect(await mail()).toEqual([]);
+  expect(await queued()).toEqual(waiting);
+});
