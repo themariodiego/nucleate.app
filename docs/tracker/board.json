@@ -6178,12 +6178,12 @@
       "story": "5.2",
       "title": "Write and update playbooks",
       "parent": "NA-5",
-      "status": "In Review",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-5-stories.md#story-52-write-and-update-playbooks",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-01T01:50",
-      "updates": 4,
+      "updated": "2026-12-01T01:56",
+      "updates": 5,
       "comments": [
         {
           "at": "2026-12-01T00:54",
@@ -6208,6 +6208,12 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "Built all four criteria on story/na-42 from 339dc8e. Read commits 62c6350, 1a07761, 76559dc, 188c8d0 and 905be6e in order.\n\nThe four browser tests were committed before implementation. After restarting an outdated local Worker, each test failed on the missing write, edit, suggest or review flag. Factory round 1 stopped at the missing action label in typecheck. Round 2 stopped at the new notification union in worker types. Round 3 passed types and stopped at lint. Round 4 passed types and lint. Its related run found six failures, including the historical migration fixtures, the migration/table counts and the store contract for a nonmember. Updated the fixtures to reproduce the original schema exactly, kept the strict counts and restored the existing nonmember response.\n\nRound 5 passed types, lint, 570 related tests, all four criteria in the browser, all 1,095 unit and Worker tests, the entire 305-test browser suite in 31.5 minutes with one worker, and pnpm check. The backlog covered all 30 Must Haves. The database matched its migrations, 185 isolation tests passed, and the production shell compressed to 173.6 KB against a 180 KB budget. The final evidence run recorded four passing criteria in 2.0 minutes with no framing warnings. The held frames at 390 pixels show the checklist marks, both versions, the suggestion in the owner’s inbox and the review flag.\n\nThe snapshots include existing guides and every editable field. New guides belong to their author. Edits preserve ownership and refresh the review date. A restore republishes the chosen snapshot as a new version. Revision checks prevent one editor from overwriting another's newer words. A retry of the same words at the immediately preceding revision does not create another version. A guide's owner receives a private suggestion in the existing bell, unread count and Home history. Opening it leads to the guide and the suggestion. Active chapter leads cover starter guides and guides whose individual owner has left. The review flag appears on the owner's library row and reader six UTC calendar months after review, using creation time if no review was recorded and the last day of a shorter month.\n\nThe editor supports ## headings, bullets, numbered lists, HTTP(S) links and checklist markers. It renders React text and elements for preview, comparison and reading. Checklist marks are part of the published guide. Text limits are 120 for titles, 60 for categories, 200 for purposes, 16,000 for guide text and 1,500 for suggestions. No dependencies were added.\n\nFiles include e2e/na-42.spec.ts, the shared playbook/permission/notification contracts and tests, chapter migration 0022, chapter and API playbooks modules, the store, notifications, isolation and upgrade tests, the web API/router/navigation, playbook reader/editor/history/suggestions, notification routing/copy, and docs/ARCHITECTURE.md. Excluding generated migrations and the board, the change adds 1,462 lines and removes 85. The test corrections narrowed AC1's destination to a published guide ID, addressed the AC2 select by its role, isolated AC3's writes in a fresh chapter, and brought individual pieces of proof into view for recording. All four criteria retained their assertions.\n\nChecked library, reader, new/edit forms, preview, side-by-side/stacked history, suggestions and notifications at 390 and 1440 pixels. All 16 checks passed for touch targets, horizontal overflow and axe WCAG A/AA. Keyboard focus reached the editor, preview, reader and suggestion field. The owner can inspect a seeded, unowned welcome guide's original text after a first edit, the version created on restoration, and the private suggestion in the bell."
+        },
+        {
+          "at": "2026-12-01T01:56",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Review return 1. Preserve new and edited guide drafts across reload and revision conflict, including scoped identities and base version. Preserve unsent or subsequently edited suggestions during reload or delayed send and keep intentional focus moves. Atomically audit publishing/restoring actor, time and restore source. Test both comparison selectors using three revisions and a nondefault pair. Put restore errors by the failed action. Associate field-specific validation errors and focus the first invalid field. Reproduce these cases test-first. See docs/reviews/na-42-review.md."
         }
       ]
     },
