@@ -6183,7 +6183,7 @@
       "criteria": 4,
       "created": "2026-11-19T15:00",
       "updated": "2026-12-01T03:35",
-      "updates": 9,
+      "updates": 10,
       "comments": [
         {
           "at": "2026-12-01T00:54",
@@ -6238,6 +6238,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In Progress. Review return 2. A failed restore becomes silent if the comparison selection changes during the request. Track the originating column and version or hold its selection until completion. Keep the failure visible and announced beside that action across permitted changes. Show busy only on the initiating restore and prevent concurrent restores. Cover delayed success/failure, both columns, selection changes, and recovery without disrupting intentional focus. The previous six findings are resolved."
+        },
+        {
+          "at": "2026-12-01T03:35",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from c8a7e1c."
         }
       ]
     },
