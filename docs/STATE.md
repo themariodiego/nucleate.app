@@ -3,10 +3,10 @@
 The orchestrator keeps this page true. It is the first thing a new session reads, so keep the top short.
 
 **Updated:** 2026-12-01 by the orchestrator
-**Phase:** 3. Epics 1–4 have been accepted. Epic 4's three scheduled stories reached Done on main in [#10](https://github.com/themariodiego/nucleate.app/pull/10). Decision S3 schedules NA-38 after Epic 8 and NA-40 after Epic 6.
-**Current epic:** 5, Playbooks and onboarding, starts from accepted main at `c63d96c` on `epic/5-playbooks-and-onboarding`. [PR #11](https://github.com/themariodiego/nucleate.app/pull/11)
-**Current stories:** NA-41 through NA-44 are In Acceptance. All 13 criteria passed independent QA. [Evidence gallery](https://nucleate-app-evidence.pages.dev/)
-**Waiting for acceptance:** Epic 5. The product owner can try the preview, review the shared-browser findings and accept or return a story. [Gate report](gates/epic-5.md) · [PR #11](https://github.com/themariodiego/nucleate.app/pull/11)
+**Phase:** 3. Epics 1–5 have been accepted. The four Playbooks and onboarding stories reached Done on main in [#12](https://github.com/themariodiego/nucleate.app/pull/12).
+**Current epic:** 6, Events, starts from accepted main at `ac6c18e` on `epic/6-events`.
+**Current stories:** NA-45 through NA-50 are scheduled in story order. NA-45, See events, is first. Decision S3 schedules NA-40 after this epic and NA-38 after Epic 8.
+**Waiting for acceptance:** None.
 **Models:** This Codex Plus continuation uses Codex stage agents and high-effort independent QA.
 
 ## Needs a human
@@ -52,6 +52,7 @@ One line per story or event, newest first: date, key, what happened, rounds, sen
 
 | Date | Key | What happened | Rounds | Send-backs |
 | --- | --- | --- | --- | --- |
+| 2026-12-01 | Epic 6 | Preflight passed on `ac6c18e`. All 72 stories are linked, all 30 Must Have requirements have coverage, and the backlog has no warnings. App doctor passed and Chromium 153 opened the local app. | | |
 | 2026-12-01 | Epic 5 | The whole-product gate passed. All four stories await product-owner acceptance in [PR #11](https://github.com/themariodiego/nucleate.app/pull/11). The report records the two medium shared-browser security findings and the nonblocking design items. [Gate](gates/epic-5.md) | | |
 | 2026-12-01 | NA-44 | In Acceptance. Independent review passed 1,100 unit and Worker tests and all 318 browser cases. QA verified and published the three recordings for configuring the checklist, reading member progress and identifying members stalled for more than 14 days. [Evidence](https://nucleate-app-evidence.pages.dev/na-44/) | 5 + 3 + 1 | 2 |
 | 2026-12-01 | NA-42 | In Acceptance after the owner-authorized draft, account and keyboard review. Independently passed 1,102 unit and Worker tests, all 347 browser cases and 185 isolation checks. QA verified the four public MP4s byte for byte. Released onboarding migration 0022 is preserved. Playbook publications and their audit append as 0023 and 0024. [Evidence](https://nucleate-app-evidence.pages.dev/na-42/) | 5 + 3 + 2 + 3 + 3, then 4 amendment rounds within the open review | 4, including two authorized additional cycles |
