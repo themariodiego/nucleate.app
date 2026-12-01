@@ -9,7 +9,15 @@ import {
   useLocation,
 } from '@tanstack/react-router';
 import { signInLinkSchema } from '@nucleate/shared';
-import { useEffect, type ReactNode } from 'react';
+import {
+  lazy,
+  Suspense,
+  useContext,
+  useEffect,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from 'react';
 import { api, useAnswer } from './api';
 import { ConsentScreen } from './connector/consent-screen';
 import { requestKept } from './connector/pending';
@@ -34,10 +42,28 @@ import { BoardScreen } from './tasks/board-screen';
 import { TaskScreen } from './tasks/task-screen';
 import { text } from './text';
 import { Centred } from './ui/centred';
-import { PlaybookScreen } from './playbooks/playbook-screens';
+import { KeepPlaybookFocus, PlaybookLoading } from './playbooks/playbook-loading';
+import { TitleTakesKeyboard } from './shell/chapter';
 import { PeopleScreen } from './people/people-screen';
 import { TeamScreen } from './teams/team-screen';
 import { TeamsScreen } from './teams/teams-screen';
+
+const Playbooks = lazy(async () => ({
+  default: (await import('./playbooks/playbook-screens')).PlaybookScreen,
+}));
+function PlaybookScreen(props: ComponentProps<typeof Playbooks>) {
+  const requested = useContext(TitleTakesKeyboard);
+  const [claimed, keepFocus] = useState(false);
+  return (
+    <KeepPlaybookFocus value={keepFocus}>
+      <TitleTakesKeyboard value={claimed ? 'ifUnclaimed' : requested}>
+        <Suspense fallback={<PlaybookLoading mode={props.mode} />}>
+          <Playbooks {...props} />
+        </Suspense>
+      </TitleTakesKeyboard>
+    </KeepPlaybookFocus>
+  );
+}
 
 /**
  * The way in. A signed-in person goes on to their chapter's home, or back to the request to connect

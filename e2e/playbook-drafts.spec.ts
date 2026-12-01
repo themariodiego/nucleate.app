@@ -423,7 +423,10 @@ test('A removed preview link hands its keyboard to the published guide action @p
   await expect(page.getByRole('button', { name: 'Open guide' })).toBeFocused();
 });
 
-test('The editor keeps a shell control chosen while its code loads @phone', async ({ page, as }) => {
+test('The editor keeps a shell control chosen while its code loads @phone', async ({
+  page,
+  as,
+}) => {
   await as('alpha.coordinator');
   const code = await holdAnswers(page, '**/src/playbooks/guide-editor.tsx*');
   await page.goto('/alpha/playbooks/new', { waitUntil: 'commit' });
@@ -437,7 +440,10 @@ test('The editor keeps a shell control chosen while its code loads @phone', asyn
   await expect(board).toBeFocused();
 });
 
-test('Version history keeps a shell control chosen while the guide loads @phone', async ({ page, as }) => {
+test('Version history keeps a shell control chosen while the guide loads @phone', async ({
+  page,
+  as,
+}) => {
   await as('alpha.coordinator');
   await page.goto('/alpha/playbooks/demo-alpha-meetup');
   const trigger = page.getByRole('button', { name: 'Version history' });

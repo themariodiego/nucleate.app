@@ -154,6 +154,7 @@ export function GuideEditor({ guide, slot = '' }: { guide?: Playbook; slot?: str
       >
         {preview ? words.preview : guide ? words.edit : words.write}
       </h1>
+      {error === words.reviewDraft && <p role="alert">{error}</p>}
       {newer && (
         <div role="alert" className="grid justify-items-start gap-8">
           <p>{words.newerDraft(guide.version)}</p>
@@ -254,7 +255,7 @@ export function GuideEditor({ guide, slot = '' }: { guide?: Playbook; slot?: str
           </div>
         </form>
       )}
-      {error && !(error === words.conflict && newer) && (
+      {error && error !== words.reviewDraft && !(error === words.conflict && newer) && (
         <div role="alert" className="grid justify-items-start gap-8">
           <p>{error}</p>
           {error === words.conflict && (
