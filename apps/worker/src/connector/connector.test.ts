@@ -1183,3 +1183,17 @@ it('returns the callback and usable tokens through a failed checklist write and 
   expect(recovered.status).toBe(200);
   expect(await marked()).toBe(true);
 });
+
+it('a token issuance failure leaves the connector step open even after the code was consumed', async () => {
+  const { code, trade, session } = await permissionFrom('alpha.member1');
+  await env.DIRECTORY.exec(
+    "CREATE TRIGGER refuse_token BEFORE INSERT ON connector_records WHEN NEW.key LIKE 'token:%' BEGIN SELECT RAISE(ABORT, 'temporarily unavailable'); END",
+  );
+  const failed = await trade(code);
+  expect(failed.ok).toBe(false);
+  await env.DIRECTORY.exec('DROP TRIGGER refuse_token');
+  const response = await ask('/api/c/alpha/onboarding', { headers: { Cookie: session } });
+  expect(
+    onboardingSchema.parse(await response.json()).find((step) => step.kind === 'claude')?.done,
+  ).toBe(false);
+});

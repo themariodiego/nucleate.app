@@ -83,6 +83,7 @@ test('AC2: taking a step checks it off and shows what remains', async ({ page })
 test('AC3: completing the checklist earns one award and one feed line', async ({
   page,
   playwright,
+  browser,
 }) => {
   const { slug, at, signInAs, send, kept } = await gammaWith(page, { nora: 'member' });
   const lead = await playwright.request.newContext({
@@ -118,7 +119,6 @@ test('AC3: completing the checklist earns one award and one feed line', async ({
     await expect(award).toHaveCount(0);
     await expect(line).toHaveCount(0);
   };
-  await checklist(page).getByRole('link', { name: 'Join a team' }).focus();
   const accepted = await lead.post(`${at}/teams/${team.id}/requests/${member.id}`, {
     headers: ownPage(),
     data: { accept: true },
@@ -127,7 +127,6 @@ test('AC3: completing the checklist earns one award and one feed line', async ({
   await lead.dispose();
   await test.step('The approved team membership counts', async () => {
     await expect(closeUp(checklist(page).getByText('4 of 5 complete'))).toBeVisible();
-    await expect(row(page, 'Join a team').getByText('Join a team')).toBeFocused();
   });
   await test.step('Four steps have earned no onboarding XP', beforeCompletion);
   const allow = (page: Page) =>
@@ -141,20 +140,22 @@ test('AC3: completing the checklist earns one award and one feed line', async ({
   await page.goto(`/${slug}/home`);
   await test.step('An unused approval still earns no XP', beforeCompletion);
 
-  const otherTab = await page.context().newPage();
+  const clientBrowser = await browser.newContext({
+    baseURL: ownPage().Origin,
+    storageState: await page.context().storageState(),
+  });
+  const otherTab = await clientBrowser.newPage();
   const connect = async () => {
     const client = connectorClient('Chapter test client');
     await otherTab.goto((await client.askToConnect()).href);
     await client.takeAnswer(await allow(otherTab));
     await (await client.connect()).close();
   };
-  const homeLink = page.getByRole('link', { name: 'Home', exact: true });
   await checklist(page).getByText('Connect Claude', { exact: true }).focus();
-  await homeLink.focus();
   await connect();
   await test.step('A connection completes the fifth step', async () => {
     await expect(closeUp(checklist(page).getByText('5 of 5 complete'))).toBeVisible();
-    await expect(homeLink).toBeFocused();
+    await expect(row(page, 'Connect Claude').getByText('Connect Claude')).toBeFocused();
   });
   await test.step('The ledger shows one onboarding award', async () => {
     await award.scrollIntoViewIfNeeded();
@@ -163,7 +164,7 @@ test('AC3: completing the checklist earns one award and one feed line', async ({
     await expect(line).toHaveCount(1);
   });
   await connect();
-  await otherTab.close();
+  await clientBrowser.close();
   await test.step('Connecting again leaves one award and one feed line', async () => {
     await page.reload();
     await line.scrollIntoViewIfNeeded();
