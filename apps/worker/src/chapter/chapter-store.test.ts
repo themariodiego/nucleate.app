@@ -645,3 +645,61 @@ it('records only the welcome reader and successful actions, even before Home is 
     mine: [{ kind: 'onboarding', xp: 30 }],
   });
 });
+
+it('keeps marks on the same step, preserves earned awards and limits every action to its owner or a lead', async () => {
+  const store = newChapter();
+  const greta = { ...member('Greta Example'), role: 'lead' as const };
+  const nora = member('Nora Example');
+  const carl = { ...member('Carl Example'), role: 'coordinator' as const };
+  await store.loadDemo([greta, nora, carl], now);
+  const id = crypto.randomUUID();
+  const add = { kind: 'add' as const, id, title: 'Meet your chapter buddy' };
+  const manage = (who: string) => store.manageOnboarding(who, now);
+  for (const who of [nora.userId, carl.userId, 'absent']) {
+    expect(await manage(who)).toBeUndefined();
+    expect(await store.manageOnboarding(who, now, add)).toBeUndefined();
+  }
+  await store.manageOnboarding(greta.userId, now, add);
+  await store.manageOnboarding(greta.userId, now, add);
+  const initial = await store.onboardingFor(nora.userId);
+  expect(initial).toHaveLength(6);
+  for (const step of initial ?? []) {
+    if (step.kind !== 'custom') expect(await store.tickCustom(nora.userId, step.id)).toBe(false);
+    if (!['custom', 'profile'].includes(step.kind))
+      await store.manageOnboarding(greta.userId, now, { kind: 'include', id: step.id, enabled: false });
+  }
+  const include = (enabled: boolean) => store.manageOnboarding(greta.userId, now, { kind: 'include', id, enabled });
+  const first = (initial ?? [])[0];
+  if (!first) throw new Error('Expected the profile step');
+  await store.manageOnboarding(greta.userId, now, { kind: 'move', id, before: first.id });
+  expect((await store.onboardingFor(nora.userId))?.[0]?.id).toBe(id);
+  expect(await store.tickCustom('absent', id)).toBe(false);
+  await Promise.all([store.tickCustom(nora.userId, id), store.tickCustom(nora.userId, id)]);
+  expect((await store.onboardingFor(carl.userId))?.[0]?.done).toBe(false);
+  await include(false);
+  expect(await store.tickCustom(carl.userId, id)).toBe(false);
+  await include(true);
+  await evictDurableObject(store);
+  expect((await store.onboardingFor(nora.userId))?.[0]).toMatchObject({ id, done: true });
+  for (const who of [nora, carl]) {
+    expect(await store.feedFor(who.userId)).toMatchObject({ xp: 30, mine: [{ kind: 'onboarding' }] });
+  }
+});
+
+it('prioritises unfinished members strictly after fourteen days since joining or making progress', async () => {
+  const store = newChapter();
+  const lead = { ...member('Greta Example'), role: 'lead' as const };
+  const paused = { ...member('Nora Example'), status: 'paused' as const };
+  const fresh = { ...member(''), createdAt: new Date(now.getTime() + 86400000) };
+  await store.loadDemo([lead, paused, fresh], now);
+  const read = async (after: number) => {
+    const report = await store.manageOnboarding(lead.userId, new Date(now.getTime() + 14 * 86400000 + after));
+    if (!report || report === 'missing') throw new Error('Expected a lead report');
+    return report.people;
+  };
+  expect((await read(0)).map((row) => row.stuck)).toEqual([false, false]);
+  expect(await read(1)).toMatchObject([
+    { id: lead.id, days: 14, stuck: true, done: 1 },
+    { id: fresh.id, days: 13, stuck: false, done: 0 },
+  ]);
+});
