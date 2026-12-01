@@ -88,13 +88,16 @@ it('notifies only the owner, counts a replay once and opens the notice only for 
   const [notice] = suggestions;
   if (!notice) throw new Error('Missing suggestion notification');
   const { id } = notice;
+  for (const invalid of [undefined, {}, { expectedMember: '' }]) {
+    expect((await owner(notes + '/' + id + '/read', 'POST', invalid)).status).toBe(400);
+  }
   // The initiating tab still represents the lead, even when the session now belongs to the owner.
   for (const target of [id, 'missing-notice']) {
     expect((await owner(notes + '/' + target + '/read', 'POST', {expectedMember: 'member-demo-alpha.lead'})).status).toBe(412);
   }
-  expect((await other(notes + '/' + id + '/read', 'POST')).status).toBe(404);
+  expect((await other(notes + '/' + id + '/read', 'POST', { expectedMember: 'member-demo-alpha.lead' })).status).toBe(404);
   expect(await (await owner(notes + '/count')).json()).toEqual({ count: 1 });
-  expect(await (await owner(notes + '/' + id + '/read', 'POST')).json()).toEqual({
+  expect(await (await owner(notes + '/' + id + '/read', 'POST', { expectedMember: 'member-demo-alpha.coordinator' })).json()).toEqual({
     subject: { kind: 'playbook', id: 'demo-alpha-meetup' },
   });
   expect(await (await owner(notes + '/count')).json()).toEqual({ count: 0 });
