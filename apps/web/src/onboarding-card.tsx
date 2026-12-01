@@ -100,28 +100,32 @@ function Step({ step, refresh }: { step: Onboarding[number]; refresh: () => void
   );
 }
 
-export const onboardingWaiting = (
-  <Card aria-busy className={layout}>
-    <div aria-hidden className={header}>
-      <p className="text-title-sm">
-        <Bar>{words.title}</Bar>
-      </p>
-      <p className="text-body-sm">
-        <Bar>{words.progress(0, 5)}</Bar>
-      </p>
-    </div>
-    <div aria-hidden className="divide-y divide-line">
-      {Array.from({ length: 5 }, (_, i) => (
-        <div key={i}>
-          <div className="flex min-h-control-dense items-center">
-            <span className="h-16 w-2/3 rounded-field bg-line" />
+/** The shell borrows the shape while it loads membership. Only the live card is busy. */
+export function WaitingForOnboarding({ busy }: { busy?: boolean }) {
+  return (
+    <Card aria-busy={busy} className={layout}>
+      <div aria-hidden className={header}>
+        <p className="text-title-sm">
+          <Bar>{words.title}</Bar>
+        </p>
+        <p className="text-body-sm">
+          <Bar>{words.progress(0, 5)}</Bar>
+        </p>
+      </div>
+      <div aria-hidden className="divide-y divide-line">
+        {Array.from({ length: 5 }, (_, i) => (
+          <div key={i}>
+            <div className="flex min-h-control-dense items-center">
+              <span className="h-16 w-2/3 rounded-field bg-line" />
+            </div>
           </div>
-        </div>
-      ))}
-    </div>
-    <p className="sr-only">{text.load.waiting}</p>
-  </Card>
-);
+        ))}
+      </div>
+      {busy && <p className="sr-only">{text.load.waiting}</p>}
+    </Card>
+  );
+}
+
 export function OnboardingCard({ result }: { result: ReturnType<typeof useAnswer<Onboarding>> }) {
   const refresh = result.refresh;
   useEffect(() => {
@@ -130,7 +134,7 @@ export function OnboardingCard({ result }: { result: ReturnType<typeof useAnswer
       window.removeEventListener('focus', refresh);
     };
   }, [refresh]);
-  if (result.state === 'loading') return onboardingWaiting;
+  if (result.state === 'loading') return <WaitingForOnboarding busy />;
   const steps = result.state === 'ready' ? result.data : [];
   return (
     <Card role="region" aria-labelledby="first-steps" className={layout}>
