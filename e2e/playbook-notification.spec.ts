@@ -76,6 +76,7 @@ test('Home opens the guide in its existing history entry and a delayed suggestio
 
 test('A changed sign-in refuses the original notice without recording a receipt @phone', async ({
   page,
+  hasTouch,
 }) => {
   // The unowned welcome guide sends the same suggestion to each active lead.
   const gamma = await gammaWith(page, { carl: 'lead', nora: 'member' });
@@ -95,12 +96,21 @@ test('A changed sign-in refuses the original notice without recording a receipt 
   await gamma.signInAs('greta');
   await page.goto('/' + gamma.slug + '/notifications');
   const row = page.getByRole('list', { name: 'Unread' }).getByRole('link');
+  const openRowInNewTab = async () => {
+    if (hasTouch) {
+      // The phone has no middle button. Open the rendered anchor's URL in a fresh document.
+      const href = await row.evaluate((anchor: HTMLAnchorElement) => anchor.href);
+      const tab = await page.context().newPage();
+      await tab.goto(href);
+      return tab;
+    }
+    const opened = page.context().waitForEvent('page');
+    await row.click({ button: 'middle' });
+    return opened;
+  };
   await expect(row).toBeVisible();
   await gamma.signInAs('carl');
-  // The actual anchor is what a native new tab receives. It has no router state from this tab.
-  const popup = page.context().waitForEvent('page');
-  await row.click({ button: 'middle' });
-  const native = await popup;
+  const native = await openRowInNewTab();
   await expect(
     native.getByRole('heading', { name: 'This notification could not be opened' }),
   ).toBeVisible();
@@ -149,9 +159,7 @@ test('A changed sign-in refuses the original notice without recording a receipt 
   await gamma.signInAs('carl');
   await expect(counts()).resolves.toEqual({ count: 1 });
   await page.goto('/' + gamma.slug + '/notifications');
-  const currentPopup = page.context().waitForEvent('page');
-  await row.click({ button: 'middle' });
-  const current = await currentPopup;
+  const current = await openRowInNewTab();
   await expect(current).toHaveURL('/' + gamma.slug + '/playbooks/' + welcome.id);
   await expect(counts()).resolves.toEqual({ count: 0 });
   await current.close();

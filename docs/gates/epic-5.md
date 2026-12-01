@@ -42,6 +42,8 @@ Open the demo door and choose a person in Alpha. [Open the preview](https://demo
 | Recording playback | All 13 criterion MP4s were present. One recording per story played in Chromium at 390 pixels. QA also verified each published file against its original. [Evidence gallery](https://nucleate-app-evidence.pages.dev/) |
 | GitHub checks | GitHub passed the clean build and all 364 browser cases on the same integrated tree. [Integrated run](https://github.com/themariodiego/nucleate.app/actions/runs/46673633369) · [Current PR checks](https://github.com/themariodiego/nucleate.app/pull/11/checks) |
 
+A later GitHub run exposed a phone test that waited for a synthetic middle-click to open a tab. Desktop still exercises the native middle-click. The touch test now opens the link rendered by the app in a fresh tab in the same signed-in browser. The notification refusal, receipt and unread-count assertions remain in place. Independent review approved the change, and the notification tests passed all 12 executions across three repetitions. [Notification regression](../../e2e/playbook-notification.spec.ts)
+
 ## Decisions made during implementation
 
 - **NA-41.** Search includes the title, purpose and guide text and ignores case and accents. Section links use position, which keeps repeated headings distinct. Existing unheaded text remains readable. Chapter leads own the starter guide, and a missing review date is shown as unknown. These choices affect the reader or its seed data.
