@@ -6178,12 +6178,12 @@
       "story": "5.2",
       "title": "Write and update playbooks",
       "parent": "NA-5",
-      "status": "In Progress",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-5-stories.md#story-52-write-and-update-playbooks",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-01T03:35",
-      "updates": 10,
+      "updated": "2026-12-01T04:22",
+      "updates": 12,
       "comments": [
         {
           "at": "2026-12-01T00:54",
@@ -6244,6 +6244,18 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "Started from c8a7e1c."
+        },
+        {
+          "at": "2026-12-01T04:22",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-01T04:22",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Return 2 from c8a7e1c. The test-first commit is 007f963. The fix is 9cca68f in apps/web/src/playbooks/guide-history.tsx and apps/web/src/text.ts. The regression lives in e2e/playbook-restore.spec.ts.\n\nBefore the fix, all three new desktop tests failed. Starting from either comparison column made both buttons announce busy. Selecting the current version while waiting removed the refused restore’s alert. A separate delayed read showed the restored guide’s heading taking focus back from Home.\n\nBoth version menus remain usable during a restore. The initiating button keeps the attempted version as its accessible name and displays its spinner. Other restores are disabled until the write settles. A failed request raises a version-specific alert in the initiating column that survives further selection changes. The member can reselect that version and retry. A write whose response was lost still follows the existing idempotent Worker contract.\n\nWhen focus stays with Restore, a successful write opens the guide as before. If the member has moved focus to a menu, navigation link or another control, success is announced in the originating column and the version list refreshes in place. If the reader has already started loading, its heading takes focus only when the keyboard is unclaimed. The tests exercise each column, changing to the current version, another activation during the write, refusal, retry, the new snapshot and deliberate focus changes during both the write and the reader load.\n\nFactory round 1 passed typecheck and stopped at three lint findings. Round 2 on 9cca68f passed typecheck, lint, 495 related tests, 20 NA-42 acceptance and regression browser checks, and all 1,098 unit and Worker tests.\nRound 2 also passed all 321 browser tests with one worker in 32.1 minutes and pnpm check. The backlog covered all 30 Must Haves, the migrations matched the schema, all 185 isolation tests passed, both builds passed, and the shell compressed to 174.8 KB of its 180 KB budget.\n\nAt 390 and 1440 pixels, inspected the version history and its pending, refused and restored states. The eight width/state combinations passed target-size, horizontal overflow and axe WCAG A/AA checks. The version-specific refusal remained in its column beneath the guide text after that column selected the latest version. The keyboard ring stayed on the chosen menu throughout recovery.\n\nThe builder recording passed all four criteria in 2.2 minutes with no close-up warnings. Frames sampled at 390 pixels show the checklist, both compared guides, version 4, the owner’s suggestion and the six-month flag. To check the return directly, delay a restore in either column, select version 3 in that column, refuse the write, reselect the attempted version and retry. Move focus to the opposite menu before success to see the new version appear while the menu keeps the keyboard."
         }
       ]
     },
