@@ -365,3 +365,33 @@ test('Two resume links merge different fields and keep both conflicting values t
   await expect(page.getByLabel('Title',{exact:true})).toHaveValue('Reception desk');
   await expect(page.getByRole('group',{name:/Guide text.*two tabs/})).toHaveCount(0);
 });
+
+test('Removing a focused resume link hands the keyboard to Write a playbook @phone', async ({page}) => {
+  const gamma = await gammaWith(page);
+  const library = '/' + gamma.slug + '/playbooks';
+  const writer = await page.context().newPage();
+  await writer.goto(library + '/new');
+  await writer.getByLabel('Title',{exact:true}).fill('Welcome desk');
+  await page.goto(library);
+  const resume = page.getByRole('link',{name:/Resume draft.*Welcome desk/});
+  await resume.focus();
+  await writer.getByRole('button',{name:'Cancel'}).click();
+  await expect(resume).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Write a playbook'})).toBeFocused();
+});
+
+test('A removed preview link hands its keyboard to the published guide action @phone', async ({page}) => {
+  const gamma=await gammaWith(page);
+  const id=crypto.randomUUID();
+  await gamma.send('POST',gamma.at + '/playbooks',{id,content});
+  await page.goto('/' + gamma.slug + '/playbooks/' + id + '/edit');
+  await page.getByLabel('Guide text').fill('[Room map](https://example.com/room)');
+  await page.getByRole('button',{name:'Preview'}).click();
+  const held=await holdAnswers(page,'**'+gamma.at+'/playbooks/'+id);
+  await page.getByRole('button',{name:'Publish',exact:true}).press('Enter');
+  await held.requested;
+  await page.keyboard.press('Shift+Tab');
+  await expect(page.getByRole('link',{name:'Room map'})).toBeFocused();
+  held.answer(true);
+  await expect(page.getByRole('button',{name:'Open guide'})).toBeFocused();
+});
