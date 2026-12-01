@@ -24,7 +24,7 @@ function Step({ step, tick }: { step: Onboarding[number]; tick: () => void }) {
   const { kind, title, playbookId } = step;
   if (step.done)
     return (
-      <span tabIndex={-1} aria-describedby={`complete-${step.id}`}>
+      <span key="completed" tabIndex={-1} aria-describedby={`complete-${step.id}`}>
         {title}
       </span>
     );

@@ -114,14 +114,15 @@ export function connectorRecords(env: Env) {
 
 /** The first proven connection of each current directory member in this chapter, in milliseconds.
  * The provider keeps seconds. A rotated grant proves the original exchange even after its tokens
- * expire. When no issuance date survives, the grant creation is the historical lower bound.
+ * expire. Its creation dates the original connection conservatively; a later renewal never
+ * counts as a new checklist step.
  * The key ranges use the provider's user and grant prefixes and the primary-key index.
  */
 export function connectionDates(env: Env, chapterId: string, userId?: string) {
   const now = clock.now().getTime();
   return openDirectory(env).all<{ userId: string; at: number }>(sql`
-    SELECT m.user_id AS userId, 1000 * min(coalesce(t.value ->> '$.createdAt',
-      CASE WHEN g.value ->> '$.previousRefreshTokenId' IS NOT NULL THEN g.value ->> '$.createdAt' END)) AS at
+    SELECT m.user_id AS userId, 1000 * min(CASE WHEN length(g.value ->> '$.previousRefreshTokenId') > 0
+      THEN g.value ->> '$.createdAt' ELSE t.value ->> '$.createdAt' END) AS at
     FROM memberships m CROSS JOIN connector_records g
     LEFT JOIN connector_records t
       ON t.key >= 'token:' || m.user_id || ':' || (g.value ->> '$.id') || ':'
