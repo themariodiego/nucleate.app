@@ -1168,17 +1168,22 @@ it('returns the callback and usable tokens through a failed checklist write and 
     storage.sql.exec(`CREATE TRIGGER refuse_mark BEFORE INSERT ON onboarding_progress
       BEGIN SELECT RAISE(ABORT, 'temporarily unavailable'); END`);
   });
-  const { tokens, session } = await approvedBy('alpha.member1');
-  expect(await saidBy(await call(tokens.access_token))).toEqual({
-    name: 'Alma Example',
-    chapter: 'Alpha',
-  });
   const marked = async () =>
     (await store.onboardingFor('demo-alpha.member1'))?.find((step) => step.kind === 'claude')?.done;
-  expect(await marked()).toBe(false);
-  await runInDurableObject(store, (_, { storage }) => {
-    storage.sql.exec('DROP TRIGGER refuse_mark');
-  });
+  let session: string;
+  try {
+    const client = await approvedBy('alpha.member1');
+    session = client.session;
+    expect(await saidBy(await call(client.tokens.access_token))).toEqual({
+      name: 'Alma Example',
+      chapter: 'Alpha',
+    });
+    expect(await marked()).toBe(false);
+  } finally {
+    await runInDurableObject(store, (_, { storage }) => {
+      storage.sql.exec('DROP TRIGGER refuse_mark');
+    });
+  }
   const recovered = await ask('/api/c/alpha/onboarding', { headers: { Cookie: session } });
   expect(recovered.status).toBe(200);
   expect(await marked()).toBe(true);
@@ -1189,9 +1194,11 @@ it('a token issuance failure leaves the connector step open even after the code 
   await env.DIRECTORY.exec(
     "CREATE TRIGGER refuse_token BEFORE INSERT ON connector_records WHEN NEW.key LIKE 'token:%' BEGIN SELECT RAISE(ABORT, 'temporarily unavailable'); END",
   );
-  const failed = await trade(code);
-  expect(failed.ok).toBe(false);
-  await env.DIRECTORY.exec('DROP TRIGGER refuse_token');
+  try {
+    expect((await trade(code)).ok).toBe(false);
+  } finally {
+    await env.DIRECTORY.exec('DROP TRIGGER refuse_token');
+  }
   const response = await ask('/api/c/alpha/onboarding', { headers: { Cookie: session } });
   expect(
     onboardingSchema.parse(await response.json()).find((step) => step.kind === 'claude')?.done,
