@@ -6271,12 +6271,12 @@
       "story": "5.3",
       "title": "Follow my onboarding checklist",
       "parent": "NA-5",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-5-stories.md#story-53-follow-my-onboarding-checklist",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-01T11:57",
-      "updates": 9,
+      "updated": "2026-12-01T12:15",
+      "updates": 14,
       "comments": [
         {
           "at": "2026-12-01T04:31",
@@ -6331,8 +6331,72 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In QA. Approved for independent QA. The three acceptance criteria have real passing tests. Confirmed token exchange or renewal earns at most one 30 XP award and one feed line. Abandoned authorization earns neither. Long chapter names and focus on live completion passed at both widths. Independent checks on 714694f passed typecheck, lint, 1,090 unit/Worker tests, all 306 browser cases, migrations, 179 isolation checks and the 171.6/180 KB shell. Nonblocking suggestions are recorded in docs/reviews/na-43-review.md."
+        },
+        {
+          "at": "2026-12-01T12:14",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC1 — Home shows all five onboarding steps: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Home shows all five onboarding steps",
+              "path": "evidence/NA-43/ac1.webm",
+              "bytes": 729052,
+              "url": "https://nucleate-app-evidence.pages.dev/na-43/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-01T12:14",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC2 — Actions check off steps and show what remains: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Actions check off steps and show what remains",
+              "path": "evidence/NA-43/ac2.webm",
+              "bytes": 1245376,
+              "url": "https://nucleate-app-evidence.pages.dev/na-43/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-01T12:14",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC3 — Completion earns XP once and appears in the feed: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Completion earns XP once and appears in the feed",
+              "path": "evidence/NA-43/ac3.webm",
+              "bytes": 2101329,
+              "url": "https://nucleate-app-evidence.pages.dev/na-43/ac3.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-01T12:15",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "Independent QA on 70284a6 used freshly seeded demo data. All three recordings passed inspection at 1280 × 720 and at 390 pixels wide.\n\nAC1 passed. Home shows Complete your profile, Read the welcome playbook, Join a team, Claim a first task and Connect Claude, with the local connector address visible when expanded.\nAC2 passed. Returning from the guide shows its check mark, 2 of 5 complete and open steps, then claiming a task shows “You hold this task” and Home shows 3 of 5 complete after reload.\nAC3 passed. Four steps and an unused approval still show 0 XP, while five steps show one 30 XP onboarding award and “Nora Example finished onboarding,” with the same total and feed line after connecting again.\n\nThe public page matched the generated story page byte for byte, and all three public MP4 downloads matched the judged recordings by SHA-256. Watch at https://nucleate-app-evidence.pages.dev/na-43/\n\nRecord again with pnpm seed && pnpm e2e:evidence e2e/na-43.spec.ts."
+        },
+        {
+          "at": "2026-12-01T12:15",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-43/"
     },
     {
       "key": "NA-44",
