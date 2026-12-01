@@ -74,7 +74,7 @@ function PlaceLink({
   const within =
     (place === 'board' && route === '/$chapter/task/$id') ||
     (place === 'board' && route === '/$chapter/task/new') ||
-    (place === 'events' && route?.startsWith('/$chapter/events/')) ||
+    (place === 'events' && (route?.startsWith('/$chapter/events/') ?? false)) ||
     (place === 'playbooks' && (route?.startsWith('/$chapter/playbooks/') ?? false)) ||
     (place === 'home' && route === '/$chapter/publications/$id');
   return (
