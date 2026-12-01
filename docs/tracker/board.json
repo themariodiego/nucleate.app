@@ -6178,12 +6178,12 @@
       "story": "5.2",
       "title": "Write and update playbooks",
       "parent": "NA-5",
-      "status": "In Progress",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-5-stories.md#story-52-write-and-update-playbooks",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-01T09:21",
-      "updates": 19,
+      "updated": "2026-12-01T11:18",
+      "updates": 23,
       "comments": [
         {
           "at": "2026-12-01T00:54",
@@ -6298,6 +6298,30 @@
           "author": "Codex",
           "role": "QA",
           "body": "The owner authorized one more NA-42 build and review cycle. It covers distinct new-guide drafts across tabs, checking the expected member in notification reads after an account switch, keeping the active More menu and its keyboard focus on delayed publication, and any other blocking findings from this review. All three are in docs/reviews/na-42-review.md. NA-43 and NA-44 continue in parallel."
+        },
+        {
+          "at": "2026-12-01T09:22",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 18d9a8e."
+        },
+        {
+          "at": "2026-12-01T11:15",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-01T11:15",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Built the owner-authorized return from 18d9a8e on story/na-42. The implementation and verification head is c3b355d. The alarm-fixture commit f9eafb2 is on this branch as 612e257. It is the same test-only correction already in the epic.\n\nThe browser now includes the original chapter member in Home and bell history entries and in each notification acknowledgement. The chapter store checks the member inside the write transaction, before it resolves any kind of notice. Missing or invalid member input receives 400. A changed member receives 412 even for an unknown notice. The browser records a destination only on success. A stale tab explains how to return to the original account and reload. The account-switch test uses an unowned welcome guide whose one suggestion is delivered to two leads. Both unread counts remain one on refusal, including after reloading the stale entry. Returning as the original lead consumes only that lead's copy.\n\nWrite a playbook opens an independent browser draft. Local storage keeps each creation separately under its chapter and author. The library lists named resume links, including for earlier unsuffixed drafts, so closing the editor tab still leaves a way back in. The editor keeps the stored creation ID and edit base through reload, conflict and lost answers. Editing a creation whose initial response was lost finds that original draft. I chose explicit resume links so the same member can start two guides at once and later choose either one. Browsers that refuse local storage can keep words only while the editor is open.\n\nA publish that finishes while the author is using More leaves the menu open with the same keyboard position. Closing the menu returns focus to More and reveals a publication confirmation with Open guide. Finishing with focus on Publish follows the normal reader path and allows a subsequent focus move during loading.\n\nThe tests went in before the corrections. The original implementation reused the other tab's title, gave no library recovery after closing the writer, replaced the active menu, and acknowledged the second lead's copy of the shared notice with 200. Its read endpoint also accepted a missing member. The earlier saved-draft compatibility check passed before and after the change.\n\nRound 1 passed types and stopped on three lint findings.\n\nRound 2 passed types and lint. Its related run passed 550 of 551 tests and identified the isolation fixture's missing recipient. The existing isolation assertions now send a valid read for Alpha's actual lead.\n\nRound 3 passed types, lint, 551 related tests, 50 focused browser cases and 1,100 unit and Worker tests. All 337 browser cases on the desktop and phone projects passed once, with one worker and no retries or skipped cases, across five shards reconciled to all 309 desktop and 28 phone cases. The backlog, migrations, 185 isolation checks and both builds passed. The shell measured 175.7 KB of its 180 KB budget.\n\nI inspected the library, writer, preview, publication confirmation, guide and account-change notice at 390 × 844 and 1440 × 900. On both widths the screenshots show the same focused Teams link in More before and after the publication. The four builder recordings passed. Their 390-pixel frames show the checked and unchecked items, the two distinct version texts and Version 4, the owner’s suggestion in Notifications and on the guide, and the six-month Review due flag. A separate delayed publish also left the Home link focused on both widths. Additional screenshots are under test-results/design/na-42/authoring-and-account.\n\nChanged files are the guide editor, guide draft storage and library, shared browser draft reader, notification card and opener, router history typing, API client and text catalogue. The Worker notification route, chapter store and shared notification schema implement the precondition. The playbook draft and notification browser specs, Worker notification and playbook specs, isolation body fixture and architecture note cover the change. The independent alarm-fixture commit affects the nudge test only.\n\nThe previous review also records an older More-sheet history format that can leave a reloaded bell entry on “Opening notification…”. That compatibility finding is listed under “Should fix” in the review.\n\nTo check the return, open Write a playbook in two tabs, enter different names and text, then reload and publish each one. Try opening More during a slow publish and continue tabbing there. Use two chapter leads receiving the same welcome-guide suggestion to check that switching accounts preserves both unread copies until the intended lead opens it."
+        },
+        {
+          "at": "2026-12-01T11:18",
+          "author": "Codex",
+          "role": "QA",
+          "body": "The current authorized review remains open at d2d1d0d. The distinct new-guide, ordinary account-switch, and delayed-publication regressions pass. Code review found two remaining paths within the authorized data-loss and wrong-recipient findings: two tabs resuming the same guide can overwrite different fields through stale snapshots, and opening a bell link as a native new tab drops its intended recipient. The owner expressly included other blocking findings from this review. Amend these two paths, preserve both edits or surface explicit conflicts, bind the native link to the intended recipient, and have the same independent reviewers verify the amended change. The existing additional review stays open for this follow-through."
         }
       ]
     },
@@ -6440,12 +6464,12 @@
       "story": "5.4",
       "title": "See who needs help getting started",
       "parent": "NA-5",
-      "status": "In Progress",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-5-stories.md#story-54-see-who-needs-help-getting-started",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-01T05:16",
-      "updates": 2,
+      "updated": "2026-12-01T12:09",
+      "updates": 8,
       "comments": [
         {
           "at": "2026-12-01T05:16",
@@ -6458,6 +6482,42 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "Started from f3a5265."
+        },
+        {
+          "at": "2026-12-01T09:32",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-01T09:32",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Built NA-44 on the NA-43 checklist. Open More → Manage onboarding as a chapter lead. A lead can include or omit steps, move them earlier, restore them with their marks intact, and add up to 100 characters of custom step text. The member checks off a custom step on Home. Built-in steps still follow their underlying actions.\n\nThe report includes everyone with an active membership, including people who have not entered a name yet. It shows the number of enabled steps finished and elapsed days since joining. Someone is prioritised only if they have never earned the completion award, have outstanding steps and their last progress on an enabled step (or joining, if later) was more than 14 full days ago. Within each group the longest membership is shown first, then name. Paused and removed memberships are omitted. An empty checklist awards nothing. A change that leaves a nonempty checklist complete earns its one award immediately. Later changes preserve the ledger and feed entry.\n\nCoverage includes exact-threshold timing, member/coordinator denial, cross-chapter requests, inactive people, stable IDs on reorder and restoration, only one's own custom mark, duplicate submissions, awards after configuration changes and durable persistence. Three acceptance tests first failed against the missing screen and controls. The first Worker tests failed because the management RPC did not exist. During browser verification the editor locator was narrowed to the disclosure itself because its accessible fieldset legend has the same words. The complete browser suite then caught the earlier NA-26 menu test counting the ten entries that existed before this route. Explicitly checking the new href and all eleven controls exposed 17 pixels of overflow at 320 by 568. Compact spacing between groups on short phones removed it. Every target remains at least 44 pixels, entirely within the viewport, with no scrolling or accessibility violations.\n\nSource changes are the shared onboarding contracts and permissions, Worker chapter onboarding, API and migration, the existing migration replay/isolation suites, Home, the More sheet and the lead screen, with product documentation in DESIGN and ARCHITECTURE and evidence steps in e2e/na-44.spec.ts. The NA-43 shell loading fix cfd6b01 was merged before regression. When the wall clock passed the existing December 1 nudge fixture, the related suite reproduced its expected-08:00 versus actual-08:06 failure. NA-43’s exact test-only fix f9eafb2 was cherry-picked as e341a27. It places the fixture in the future while retaining the alarm assertions.\n\nFive verification rounds, with checks repeated on the final product commit e341a27.\n\n1. Initial focused checks exposed a duplicate accessible-label locator and a lint failure. CPU and memory contention interrupted the first parallel run.\n2. On 18b10ec, typecheck, lint, 567 related tests and the three story browser criteria passed. The independent NA-43 shell fix was then integrated.\n3. On 6c015df, focused checks and 1,093 unit/Worker tests passed. The whole browser run passed 306 of 307 cases and exposed the smallest-phone More menu regression.\n4. On e54aff1, the corrected phone case, typecheck and lint passed. The related run caught the elapsed December alarm fixture.\n5. On e341a27, typecheck, lint/format, 567 related tests, all four focused browser checks, 1,093 unit/Worker tests, the complete 307-case browser suite and pnpm check passed. Five nonoverlapping browser shards match the previous full-run manifest exactly. Isolation passed all 183 cases and the compressed shell is 173.1 KB against 180 KB. A populated NA-43 SQLite upgrade retained its step ID, member mark and ledger amount.\n\nAll three acceptance films passed. The sampled 390-pixel frames show the actual checklist changes, persisted custom mark, member progress, join ages and the 15-day ordering. Inspected Home and chapter onboarding at 390 and 1440 pixels. Inspected the open editor and More sheet at 320, 390 and 1440. The final menu had zero vertical overflow at all three sizes."
+        },
+        {
+          "at": "2026-12-01T09:43",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Review return 1. Reconcile genuinely connected historical members in the lead report, with chapter/member scoping and a historical progress timestamp before the member returns to Home. Persist the custom-step draft and retry ID for the current member/chapter until a successful add. Show lead checklist edits and a member’s custom completion immediately, reconcile success, and roll back with a message on failure. Preserve intentional keyboard focus while lead controls save and when the focused member action becomes a completed row. Cover delayed and refused writes, keyboard behavior and lead-first recovery. See docs/reviews/na-44-review.md for screenshots and nonblocking suggestions."
+        },
+        {
+          "at": "2026-12-01T09:44",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 674793e."
+        },
+        {
+          "at": "2026-12-01T12:09",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-01T12:09",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Returned NA-44 from review at 674793e. The verified combination c5f4e0de4 is in merge 2e861ca. Merge a6d7354 includes the later NA-43 recording corrections and the independent review handover at 714694f. Both original migration IDs 0022 and 0023 and the reviewed failure report remain in the history.\n\nThe lead report and the member’s Home and welcome reader now share the same historical connection evidence. The directory uses the existing indexed user/grant keys, the grant’s chapter metadata and current membership. Issued access tokens carry their issuance date. Refresh-token rotation proves that the original exchange succeeded, including after the access token expired. The provider lacks an original exchange timestamp on a rotated grant, so recovery uses the grant’s creation time as its historical lower bound. Renewing a connection never restarts its checklist inactivity timer. A missing mark receives that historical time. The report also repairs a later date written by a previous recovery or a live renewal. An expired token without recorded rotation becomes provable again on a successful renewal. A newly earned award is posted when it is credited. The report checks the lead before consulting the directory and checks permissions and active members again inside the chapter transaction.\n\nThe editor shows includes, moves and additions immediately, restores the last accepted configuration on failure and takes the PATCH response as the authoritative configuration on success. Its custom draft and stable request ID use the browser’s existing kept-draft behavior under the current member and chapter. An acknowledged add clears only its matching draft. A committed request with a lost reply can be retried after navigation or reload without a duplicate. Pending writes keep controls focusable. Where a move removes its own button, the checkbox in the same row takes focus if the keyboard was still there. The member’s “Mark complete” button updates the check and count immediately, returns the keyboard on rollback, respects subsequent focus changes and refreshes the chapter’s state after every result. The lead editor’s disclosure space is reserved while loading. AC1’s film now names the checkbox together with “Connect Claude.”\n\nTests 01a92bd and b96018a cover a lead reading before members visit Home, two genuine historical proofs, same-member grants in a different chapter, unused approvals and authorization. Browser regressions hold and refuse writes, recover a draft after a committed response was lost, verify retry IDs, and check keyboard behavior on desktop and phone. At 01a92bd the test read no historical marks, the editor kept its old checkbox, the member count stayed at 1/6 and the restored draft was empty. Those failures and screenshots remain under /tmp/na44-return1/red-results. The renewal case then proved the first implementation assigned the recent token time to the old member. Commit 56bc8b5 fixes that date, and a545c41 repairs the timestamp when the earlier reader had already written it.\n\nChanged product and test files in this return are apps/worker/src/connector/{records,consent,connector.test}.ts, apps/worker/src/api/api.ts, apps/worker/src/chapter/{chapter-store,onboarding}.ts, apps/web/src/{home-screen,onboarding-card,onboarding-screen}.tsx, apps/web/src/text.ts, e2e/{na-44,onboarding-edits}.spec.ts and docs/{ARCHITECTURE,DESIGN}.md. This return changes 412 lines in and 98 lines out over the combined prerequisite. New draft text receives a new submission ID, so a response to an earlier version cannot erase it. An unchanged retry always reuses its original ID.\n\nVerification for this return took three rounds.\n\n1. Typecheck passed. The first legacy timing tests recovered the right dates when the original token survived or every renewal token had expired. The additional test on b96018a failed for an old grant with a recent surviving renewal. Its exact failing comparison is retained under /tmp/na44-return1/renewal-dates.log.\n2. At 56bc8b5 typecheck passed. Lint rejected a shorthand void return in the member’s pending-state setter. The subsequent historical regression also reproduced an existing mark stamped at recovery time, in /tmp/na44-return1/discovery-time.log.\n3. On product commit a545c4192202a615c4d8b76c69ef84bb70dd5d0b, typecheck, lint/format, all 509 related tests, all 10 focused browser cases, all 1,099 unit and Worker tests and all 314 full-suite browser cases passed. The five default-output, one-worker shards matched the full 295 verify and 19 phone registry exactly once each, with zero skipped, flaky or unexpected results. The backlog passed, all empty-database migrations match the schema, all 183 route/tool isolation checks passed, the preview and production builds passed, and the compressed shell is 173.6 KB against its 180 KB limit.\n\nAt 390 × 844 and 1440 × 900 the Member progress heading moved 0 pixels when loading finished. The open editor showed the whole Connect Claude label beside its checkbox, and the member’s custom row showed the explicit Mark complete action, the new check and its focused title after completion. Screenshots are under look/na44-return. The independent NA-43 reviewer moved that story into QA at 70284a6. Merge 7b82b97 brings its review and tracker records into this branch.\n\nAll three acceptance recordings passed. At 390 pixels wide the AC1 close-ups show the unchecked box and Connect Claude label together, the checked custom step after reload and the leads-only message. AC2 shows Nora’s 2 of 5 and Carl’s 1 of 5 with Joined today. AC3 shows Nora’s 15-day wait above Carl’s recent progress. All captions and proving text fit, with zero missing close-up warnings. The local MP4s are under test-results/na-44-*-evidence, the sampled frames are under look/na44-return, and the original review’s screenshots are restored under test-results/design/NA-44."
         }
       ]
     },

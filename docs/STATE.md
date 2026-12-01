@@ -5,7 +5,7 @@ The orchestrator keeps this page true. It is the first thing a new session reads
 **Updated:** 2026-12-01 by the orchestrator
 **Phase:** 3. Epics 1–4 have been accepted. Epic 4's three scheduled stories reached Done on main in [#10](https://github.com/themariodiego/nucleate.app/pull/10). Decision S3 schedules NA-38 after Epic 8 and NA-40 after Epic 6.
 **Current epic:** 5, Playbooks and onboarding, starts from accepted main at `c63d96c` on `epic/5-playbooks-and-onboarding`. [Draft PR #11](https://github.com/themariodiego/nucleate.app/pull/11)
-**Current stories:** NA-41 is In Acceptance. NA-42 is correcting draft recovery across tabs, notification reads after account changes, and focus during delayed publication in its owner-authorized fourth correction cycle. NA-43 and NA-44 continue in parallel. [NA-41 evidence](https://nucleate-app-evidence.pages.dev/na-41/)
+**Current stories:** NA-41 and NA-43 are In Acceptance. NA-42 is addressing draft recovery, recipient identity and keyboard focus in its authorized review. NA-44 is in review after correcting historical connection progress, custom-step drafts and keyboard access. [NA-41 evidence](https://nucleate-app-evidence.pages.dev/na-41/) · [NA-43 evidence](https://nucleate-app-evidence.pages.dev/na-43/)
 **Waiting for acceptance:** None.
 **Models:** This Codex Plus continuation uses Codex stage agents and high-effort independent QA.
 
@@ -52,6 +52,7 @@ One line per story or event, newest first: date, key, what happened, rounds, sen
 
 | Date | Key | What happened | Rounds | Send-backs |
 | --- | --- | --- | --- | --- |
+| 2026-12-01 | NA-43 | In Acceptance. Independent review passed 1,090 unit and Worker tests, all 306 browser cases, 179 isolation checks and a 171.6 KB shell. QA verified that four steps or abandoned consent earn nothing and a genuine fifth step earns one 30 XP award and one feed line. All three public MP4s match the recordings. [Evidence](https://nucleate-app-evidence.pages.dev/na-43/) | 6 + 4 | 1 |
 | 2026-12-01 | NA-42 | The owner authorized one further cycle covering the three review findings and continued parallel onboarding work. | | |
 | 2026-12-01 | NA-42 | The authorized third cycle passed all 329 browser cases. Reload and Forward preserve newer feedback. Three further findings await an owner decision. [Review](reviews/na-42-review.md) | 5 + 3 + 2 + 3 | 3, including the authorized third cycle |
 | 2026-12-01 | Epic 5 | The owner authorized one additional NA-42 build and review cycle and parallel work on NA-43 and NA-44. NA-43 returned for confirmed connection credit, chapter-name wrapping and keyboard focus. [NA-43 review](reviews/na-43-review.md) | | |
