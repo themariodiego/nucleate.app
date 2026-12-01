@@ -1,6 +1,6 @@
 # NA-44 — See who needs help getting started
 
-**Verdict — Send back.** Review of `f3a5265...4b663b0` found missing historical progress and problems with drafts, pending edits and keyboard focus.
+**Verdict — Send back after the first correction.** All three acceptance criteria have passing tests. A lead-first historical update can still leave an open member Home stale. The editor also loses focus when a failed add removes its temporary row, and an unavailable Add step looks enabled.
 
 | Criterion | Coverage |
 | --- | --- |
@@ -22,3 +22,15 @@ AC1’s close-up should include the unchecked control and the “Connect Claude�
 Keep the lead’s checkbox, reorder and add controls focused during the save. When a control disappears, choose a nearby destination only if focus was still on that control. Screenshots include `editor-after-keyboard-save-phone.png`, `home-custom-focus-phone.png` and `home-custom-complete-phone.png` under `test-results/design/NA-44/`.
 
 Design also suggested reserving the Edit checklist disclosure’s height while the lead report loads. The Member progress heading moved 68 pixels at both tested widths. Give a pending custom step an explicit “Mark complete” control to distinguish completion from navigation. The builder’s initial handoff passed all 307 browser cases, 1,093 unit and Worker tests, and 183 isolation checks, with a 173.1 KB compressed shell.
+
+## Second review
+
+The independent reviewers inspected `674793e...5d5b9f7`. The builder passed all 1,099 unit and Worker tests, the complete 314-case browser inventory, 183 isolation checks and three recordings. The recorded correction preserves custom-step drafts, shows pending updates immediately and uses historical evidence of a real connection.
+
+**Must fix**
+
+- If the lead report records a member’s connection first, an open member Home never hears about the new mark. The later background write correctly sees that the step already exists, so it emits no event either. After the transaction commits, notify each member whose connection was first recorded. Cover the lead-first order with the member’s Home already open. See `apps/worker/src/chapter/chapter-store.ts`, line 1185.
+- When a failed custom-step save removes its temporary row, focus falls to the document body if the lead moved to that row’s reorder control. Restore focus to the preserved input or Add step only if that disappearing row held focus. Both widths reproduced the issue. See `editor-row-focused-phone.png` and `editor-row-refused-phone.png` under `test-results/design/NA-44/review-5d5b9f7/`.
+- With an empty custom-step title, Add step has the same black fill and white text as an enabled action. Apply the established unavailable-control styling, including hover and pressed states, while preserving the intentional keyboard behavior. See `editor-disabled-desktop.png` in the same folder.
+
+The reviewer also suggested waiting for the successful custom-step PUT before reloading in AC1 and reserving the member row’s three text lines in the report skeleton. No other findings.
