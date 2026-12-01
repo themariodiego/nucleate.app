@@ -16,6 +16,7 @@ test('AC1: upcoming events in date order and a past event to open', async ({ pag
   const upcoming = page.getByRole('list', { name: 'Upcoming events' });
   await test.step('The first date is the welcome evening', async () => {
     await expect(upcoming.getByRole('link')).toHaveText([welcome, next]);
+    await expect(closeUp(upcoming.getByRole('listitem').first().locator('time'))).toBeVisible();
     await expect(closeUp(upcoming.getByText(welcome))).toBeVisible();
     const dates = await upcoming
       .locator('time')
@@ -24,6 +25,7 @@ test('AC1: upcoming events in date order and a past event to open', async ({ pag
     expect(dates[0]).toBeLessThan(dates[1] ?? 0);
   });
   await test.step('The poster exchange comes next', async () => {
+    await expect(closeUp(upcoming.getByRole('listitem').nth(1).locator('time'))).toBeVisible();
     await expect(closeUp(upcoming.getByText(next))).toBeVisible();
     await expectNoAccessibilityViolations(page);
   });
@@ -81,10 +83,10 @@ test('AC3: download an importable calendar file for the event', async ({ page, a
   await as('alpha.member1');
   await page.goto(detail);
   const event = await test.step('Download the calendar file', async () => {
-    const link = page.getByRole('link', { name: 'Add to calendar' });
-    await expect(closeUp(link)).toBeVisible();
+    const button = page.getByRole('button', { name: 'Add to calendar' });
+    await expect(closeUp(button)).toBeVisible();
     const downloading = page.waitForEvent('download');
-    await link.click();
+    await button.click();
     const file = await downloading;
     expect(file.suggestedFilename()).toMatch(/\.ics$/i);
     const component = ICAL.Component.fromString(await readFile(await file.path(), 'utf8'));
@@ -110,6 +112,14 @@ test('AC3: download an importable calendar file for the event', async ({ page, a
   });
   await test.step('Read the event imported from the file', async () => {
     await openEvidencePage(page, 'Calendar file');
-    await show(page, event.summary, [event.startDate.toICALString(), event.location].join('\n'));
+    await page.addStyleTag({ content: 'h2, pre { width: fit-content; font-size: 24px; }' });
+    const start = new Intl.DateTimeFormat('en-GB', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+      timeZone: 'UTC',
+    }).format(event.startDate.toJSDate());
+    await show(page, event.summary, `${start} UTC\n${event.location}`);
+    await expect(closeUp(page.getByRole('heading', { name: event.summary }))).toBeVisible();
+    await expect(closeUp(page.locator('pre'))).toContainText(event.location);
   });
 });

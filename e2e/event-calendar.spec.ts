@@ -32,7 +32,10 @@ test('An expired session on an open event offers sign-in after the calendar requ
   await expect(page.getByRole('heading', { name: 'Sign in to your chapter' })).toBeVisible();
 });
 
-test('A temporary calendar failure can be retried from the same event @phone', async ({ page, as }) => {
+test('A temporary calendar failure can be retried from the same event @phone', async ({
+  page,
+  as,
+}) => {
   await as('alpha.member1');
   await openEvent(page);
   await page.route(path, (route) => route.fulfill({ status: 503 }), { times: 1 });

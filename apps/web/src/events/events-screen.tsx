@@ -7,13 +7,14 @@ import {
   type Events,
 } from '@nucleate/shared';
 import { Link } from '@tanstack/react-router';
-import { api, calendarAt, useAnswer } from '../api';
+import { api, useAnswer } from '../api';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
 import { Card } from '../ui/card';
 import { EmptyState } from '../ui/empty-state';
 import { NotLoaded } from '../ui/not-loaded';
-import { waitingLine } from '../ui/skeleton';
+import { EventCalendar } from './event-calendar';
+import { EventWaiting, EventsWaiting } from './events-waiting';
 import { titleLink } from '../ui/title-link';
 
 const words = text.events;
@@ -72,7 +73,7 @@ export function EventsScreen() {
         {text.places.events.name}
       </h1>
       {result.state === 'loading' ? (
-        <Waiting />
+        <EventsWaiting />
       ) : result.state === 'refused' ? (
         <NotLoaded says={words.failed} retry={result.retry} />
       ) : result.data.upcoming.length || result.data.past.length ? (
@@ -84,20 +85,6 @@ export function EventsScreen() {
         <EmptyState>{words.empty}</EmptyState>
       )}
     </Card>
-  );
-}
-
-function Waiting() {
-  return (
-    <div aria-busy>
-      <div aria-hidden className="grid gap-24">
-        {waitingLine(words.upcoming, 'text-title-sm')}
-        {waitingLine(words.empty)}
-        {waitingLine(words.past, 'text-title-sm')}
-        {waitingLine(words.noPast)}
-      </div>
-      <span className="sr-only">{text.load.waiting}</span>
-    </div>
   );
 }
 
@@ -118,7 +105,7 @@ export function EventScreen({ id }: { id: string }) {
   if (result.state === 'loading')
     return (
       <Card>
-        <Waiting />
+        <EventWaiting />
       </Card>
     );
   if (result.state === 'refused')
@@ -127,7 +114,9 @@ export function EventScreen({ id }: { id: string }) {
         <h1 {...titleRef} className="text-title">
           {result.refusal === 'not-found' ? words.missing : text.places.events.name}
         </h1>
-        {result.refusal !== 'not-found' && <NotLoaded says={words.failed} retry={result.retry} />}
+        {result.refusal !== 'not-found' && (
+          <NotLoaded says={words.detailFailed} retry={result.retry} />
+        )}
         {back}
       </Card>
     );
@@ -172,13 +161,7 @@ export function EventScreen({ id }: { id: string }) {
           </dd>
         </div>
       </dl>
-      <a
-        className="inline-flex min-h-control items-center rounded-control bg-ink px-24 text-body text-surface hover:bg-ink-hover active:bg-ink-soft"
-        download
-        href={calendarAt(chapter.slug, event.id)}
-      >
-        {words.calendar}
-      </a>
+      <EventCalendar chapter={chapter.slug} id={event.id} />
       {back}
     </Card>
   );

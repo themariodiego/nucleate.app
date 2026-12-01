@@ -341,6 +341,8 @@ export const api = {
     eventsSchema.parse(await (await ask(`/api/c/${chapter}/events`)).json()),
   event: async (chapter: string, id: string) =>
     scheduledEventSchema.parse(await (await ask(eventAt(chapter, id))).json()),
+  calendar: async (chapter: string, id: string) =>
+    (await ask(eventAt(chapter, id) + '/calendar')).blob(),
   publication: async (chapter: string, id: string) =>
     publicationSchema.parse(
       await (await ask(`/api/c/${chapter}/feed/publications/${encodeURIComponent(id)}`)).json(),
@@ -466,7 +468,6 @@ export const api = {
 
 const eventAt = (chapter: string, id: string) =>
   `/api/c/${chapter}/events/${encodeURIComponent(id)}`;
-export const calendarAt = (chapter: string, id: string) => eventAt(chapter, id) + '/calendar';
 
 /** Where a photo that an answer names is shown from. */
 export const photoAt = (chapter: string, photo: string | null) =>
