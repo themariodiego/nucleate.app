@@ -42,7 +42,7 @@ export function stepDone(
 
 /** Restore the original progress time if an earlier read or a later renewal already marked it. */
 export function reconcileConnection(tx: Transaction, memberId: string, at: Date, now: Date) {
-  if (stepDone(tx, memberId, 'claude', at, undefined, now)) return;
+  if (stepDone(tx, memberId, 'claude', at, undefined, now)) return true;
   const connectorSteps = tx.select({ id: steps.id }).from(steps).where(eq(steps.kind, 'claude'));
   tx.update(progress)
     .set({ createdAt: at })
@@ -54,6 +54,7 @@ export function reconcileConnection(tx: Transaction, memberId: string, at: Date,
       ),
     )
     .run();
+  return false;
 }
 
 function mark(

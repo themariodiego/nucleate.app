@@ -1178,15 +1178,20 @@ export class ChapterStore extends DurableObject<Env> {
     const chapterId = this.ctx.id.name;
     if (!chapterId) throw new Error('Missing chapter identity');
     const connections = await connectionDates(this.env, chapterId);
+    const newlyConnected: string[] = [];
     const report = this.#db.transaction((tx) => {
       if (!this.#may(tx, userId, 'manage-onboarding')) return undefined;
       for (const connection of connections) {
         const member = this.#actor(tx, connection.userId);
-        if (member) reconcileConnection(tx, member.id, new Date(connection.at), now);
+        if (member && reconcileConnection(tx, member.id, new Date(connection.at), now)) {
+          newlyConnected.push(member.id);
+        }
       }
       return manageOnboarding(tx, now, change);
     });
+    // A changed checklist already reaches every open Home. A report read only wakes new marks.
     if (change && report && report !== 'missing') this.broadcast(liveEvents.onboarding);
+    else for (const id of newlyConnected) this.#notifyTabs(id, liveEvents.onboarding);
     return report;
   }
 
