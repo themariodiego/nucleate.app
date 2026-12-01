@@ -3,11 +3,11 @@ import { Outlet, useLocation } from '@tanstack/react-router';
 import { Bar, MoreSheet, Rail, useWhere } from './navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { api, useAnswer } from '../api';
-import { onboardingWaiting } from '../onboarding-card';
+import { WaitingForOnboarding } from '../onboarding-card';
 import { feedWaitingShape } from '../feed/feed-card';
 import { CouldNotLoadNotice, NothingHere } from '../home-screen';
 import { NotificationBell } from '../notifications/notifications-screen';
-import { notificationsWaiting } from '../notifications/notifications-card';
+import { WaitingForNotifications } from '../notifications/notifications-card';
 import { FirstSignIn, nobodyHere } from '../profile/profile-screens';
 import { text } from '../text';
 import { Card } from '../ui/card';
@@ -16,7 +16,7 @@ import { KeepChapter, KeepMe, MeInChapter, TitleTakesKeyboard } from './chapter'
 import { PlaceCard } from './places';
 
 /**
- * While the chapter is asked who the member is, Home's three cards unseen: they take the room Home
+ * While the chapter is asked who the member is, Home's four cards unseen: they take the room Home
  * will take, the screen most often opened, so that nothing moves when the answer comes.
  */
 const waiting = (
@@ -25,8 +25,8 @@ const waiting = (
       <PlaceCard place="home" onFirstStep={() => undefined}>
         <p className="min-h-two-lines text-body" />
       </PlaceCard>
-      {onboardingWaiting}
-      {notificationsWaiting}
+      <WaitingForOnboarding />
+      <WaitingForNotifications />
       {feedWaitingShape}
     </div>
     <p className="sr-only">{text.load.waiting}</p>

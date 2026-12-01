@@ -132,17 +132,19 @@ const nothingYet = <p className="text-body-sm text-ink-soft">{words.none}</p>;
  * nothing move when the answer comes. The chapter's shell draws the same shape, unseen, while it
  * asks who the member is (`chapter-shell.tsx`), so that Home stands where its skeleton stood.
  */
-export const notificationsWaiting = (
-  <Card aria-busy className="grid grid-cols-1 gap-16">
-    <p aria-hidden className="text-title-sm">
-      <Bar>{words.title}</Bar>
-    </p>
-    <p aria-hidden className="text-body-sm">
-      <Bar>{words.none}</Bar>
-    </p>
-    <p className="sr-only">{text.load.waiting}</p>
-  </Card>
-);
+export function WaitingForNotifications({ busy }: { busy?: boolean }) {
+  return (
+    <Card aria-busy={busy} className="grid grid-cols-1 gap-16">
+      <p aria-hidden className="text-title-sm">
+        <Bar>{words.title}</Bar>
+      </p>
+      <p aria-hidden className="text-body-sm">
+        <Bar>{words.none}</Bar>
+      </p>
+      {busy && <p className="sr-only">{text.load.waiting}</p>}
+    </Card>
+  );
+}
 
 /**
  * What the member has been told, on Home (story 3.3, answer A4): a plain list, newest first, of
@@ -169,7 +171,7 @@ export function NotificationsCard({ refreshSteps }: { refreshSteps: () => void }
     true,
   );
   const zone = timeZoneOrDevice(member.timeZone);
-  if (loaded.state === 'loading') return notificationsWaiting;
+  if (loaded.state === 'loading') return <WaitingForNotifications busy />;
   return (
     <Card className="grid grid-cols-1 gap-16">
       <h2 className="text-title-sm">{words.title}</h2>
