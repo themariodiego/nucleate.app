@@ -74,6 +74,7 @@ function PlaceLink({
   const within =
     (place === 'board' && route === '/$chapter/task/$id') ||
     (place === 'board' && route === '/$chapter/task/new') ||
+    (place === 'events' && route === '/$chapter/events/$id') ||
     (place === 'playbooks' && (route?.startsWith('/$chapter/playbooks/') ?? false)) ||
     (place === 'home' && route === '/$chapter/publications/$id');
   return (
@@ -128,7 +129,12 @@ export function useWhere() {
   const route = useMatches({ select: (matches) => matches.at(-1)?.routeId });
   return {
     chapter,
-    place: (route?.startsWith('/$chapter/playbooks/') ?? false) ? 'playbooks' : place,
+    place:
+      (route?.startsWith('/$chapter/playbooks/') ?? false)
+        ? 'playbooks'
+        : route === '/$chapter/events/$id'
+          ? 'events'
+          : place,
     route,
   };
 }

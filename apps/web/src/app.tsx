@@ -29,6 +29,7 @@ import {
   NotificationDestination,
 } from './notifications/notifications-screen';
 import { InvitationScreen, invitedTo } from './invitation-screen';
+import { EventScreen, EventsScreen } from './events/events-screen';
 import { PublicationScreen } from './feed/publication-screen';
 import { InvitationsScreen } from './invitations/invitations-screen';
 import { PersonScreen, ProfileScreen } from './profile/profile-screens';
@@ -138,6 +139,7 @@ function Chapter(): ReactNode {
 function Place(): ReactNode {
   const { place: name } = getRouteApi('/$chapter/$place').useParams();
   if (!isPlace(name)) return <NoPageHere />;
+  if (name === 'events') return <EventsScreen />;
   if (name === 'playbooks') return <PlaybookScreen />;
   if (name === 'board') return <BoardScreen />;
   return name === 'home' ? <HomeScreen /> : <PlaceScreen key={name} place={name} />;
@@ -303,6 +305,14 @@ const guideHistory = createRoute({
     return <PlaybookScreen key={id} id={id} mode="history" />;
   },
 });
+const event = createRoute({
+  getParentRoute: () => chapter,
+  path: 'events/$id',
+  component: () => {
+    const { id } = getRouteApi('/$chapter/events/$id').useParams();
+    return <EventScreen key={id} id={id} />;
+  },
+});
 const publication = createRoute({
   getParentRoute: () => chapter,
   path: 'publications/$id',
@@ -332,6 +342,7 @@ const routes = root.addChildren([
     team,
     newTask,
     task,
+    event,
     publication,
     playbook,
     newGuide,

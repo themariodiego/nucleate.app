@@ -167,8 +167,6 @@ export const text = {
     },
     events: {
       name: 'Events',
-      toCome: 'Your chapter’s events will be here, to join or to propose.',
-      firstStep: ['Say what you study', 'Change what you study'],
     },
     playbooks: {
       name: 'Playbooks',
@@ -178,6 +176,23 @@ export const text = {
       toCome: 'Your record, your goals and new opportunities will be here.',
       firstStep: ['Add skills to build', 'Change skills to build'],
     },
+  },
+  events: {
+    upcoming: 'Upcoming events',
+    past: 'Past events',
+    all: 'All events',
+    empty: 'Events published by your chapter will appear here.',
+    noUpcoming: 'No upcoming events.',
+    noPast: 'No past events.',
+    failed: 'Your chapter’s events could not be loaded.',
+    missing: 'This event is unavailable',
+    when: 'When',
+    where: 'Where',
+    audience: 'Who it’s for',
+    availability: 'Availability',
+    places: (n: number) => (n === 1 ? '1 place left' : `${n} places left`),
+    calendar: 'Add to calendar',
+    details: 'Event details',
   },
   playbooks: {
     search: 'Search playbooks',

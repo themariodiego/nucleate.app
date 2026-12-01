@@ -17,9 +17,9 @@ test('AC1: upcoming events in date order and a past event to open', async ({ pag
   await test.step('The first date is the welcome evening', async () => {
     await expect(upcoming.getByRole('link')).toHaveText([welcome, next]);
     await expect(closeUp(upcoming.getByText(welcome))).toBeVisible();
-    const dates = await upcoming.locator('time').evaluateAll((times) =>
-      times.map((time) => Date.parse(time.dateTime)),
-    );
+    const dates = await upcoming
+      .locator('time')
+      .evaluateAll((times) => times.map((time) => Date.parse(time.getAttribute('datetime') ?? '')));
     expect(dates).toHaveLength(2);
     expect(dates[0]).toBeLessThan(dates[1] ?? 0);
   });
@@ -35,7 +35,10 @@ test('AC1: upcoming events in date order and a past event to open', async ({ pag
   });
 });
 
-test('AC2: the event in my time zone with its audience, venue and available places', async ({ page, as }) => {
+test('AC2: the event in my time zone with its audience, venue and available places', async ({
+  page,
+  as,
+}) => {
   await as('alpha.member1');
   // The chosen profile zone is across midnight from the UTC event, and differs from this device.
   await page.route('**/api/c/alpha/me', async (route) => {
@@ -47,13 +50,19 @@ test('AC2: the event in my time zone with its audience, venue and available plac
   await page.goto(detail);
   await test.step('Read what the evening is for', async () => {
     await expect(page.getByRole('heading', { name: welcome })).toBeVisible();
-    await expect(closeUp(page.getByText('Meet the team and find a first task together.'))).toBeVisible();
+    await expect(
+      closeUp(page.getByText('Meet the team and find a first task together.')),
+    ).toBeVisible();
   });
   await test.step('See the next morning on the Tokyo clock', async () => {
     const start = page.getByRole('main').locator('time').first();
     const instant = new Date((await start.getAttribute('datetime')) ?? '');
     expect(instant.getUTCHours()).toBe(18);
-    const tokyo = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tokyo', day: 'numeric', month: 'short' }).format(instant);
+    const tokyo = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Tokyo',
+      day: 'numeric',
+      month: 'short',
+    }).format(instant);
     await expect(closeUp(start)).toContainText(tokyo);
     await expect(start).toContainText('03:00');
     await expect(page.getByText(/Tokyo/)).toBeVisible();
@@ -82,9 +91,17 @@ test('AC3: download an importable calendar file for the event', async ({ page, a
     expect(component.name).toBe('vcalendar');
     expect(component.getFirstPropertyValue('version')).toBe('2.0');
     expect(component.getAllSubcomponents('vevent')).toHaveLength(1);
-    const event = new ICAL.Event(component.getFirstSubcomponent('vevent'));
-    const times = await page.getByRole('main').locator('time').evaluateAll((nodes) => nodes.map((node) => node.dateTime));
-    expect([event.startDate.toJSDate().toISOString(), event.endDate.toJSDate().toISOString()]).toEqual(times);
+    const entry = component.getFirstSubcomponent('vevent');
+    if (!entry) throw new Error('The calendar file contains no event');
+    const event = new ICAL.Event(entry);
+    const times = await page
+      .getByRole('main')
+      .locator('time')
+      .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('datetime')));
+    expect([
+      event.startDate.toJSDate().toISOString(),
+      event.endDate.toJSDate().toISOString(),
+    ]).toEqual(times);
     expect(event.uid).toBeTruthy();
     expect(event.summary).toBe(welcome);
     expect(event.location).toBe('Commons, room 2');
