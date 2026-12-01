@@ -6298,12 +6298,12 @@
       "story": "5.4",
       "title": "See who needs help getting started",
       "parent": "NA-5",
-      "status": "In Review",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-5-stories.md#story-54-see-who-needs-help-getting-started",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-01T09:32",
-      "updates": 4,
+      "updated": "2026-12-01T09:43",
+      "updates": 5,
       "comments": [
         {
           "at": "2026-12-01T05:16",
@@ -6328,6 +6328,12 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "Built NA-44 on the NA-43 checklist. Open More → Manage onboarding as a chapter lead. A lead can include or omit steps, move them earlier, restore them with their marks intact, and add up to 100 characters of custom step text. The member checks off a custom step on Home. Built-in steps still follow their underlying actions.\n\nThe report includes everyone with an active membership, including people who have not entered a name yet. It shows the number of enabled steps finished and elapsed days since joining. Someone is prioritised only if they have never earned the completion award, have outstanding steps and their last progress on an enabled step (or joining, if later) was more than 14 full days ago. Within each group the longest membership is shown first, then name. Paused and removed memberships are omitted. An empty checklist awards nothing. A change that leaves a nonempty checklist complete earns its one award immediately. Later changes preserve the ledger and feed entry.\n\nCoverage includes exact-threshold timing, member/coordinator denial, cross-chapter requests, inactive people, stable IDs on reorder and restoration, only one's own custom mark, duplicate submissions, awards after configuration changes and durable persistence. Three acceptance tests first failed against the missing screen and controls. The first Worker tests failed because the management RPC did not exist. During browser verification the editor locator was narrowed to the disclosure itself because its accessible fieldset legend has the same words. The complete browser suite then caught the earlier NA-26 menu test counting the ten entries that existed before this route. Explicitly checking the new href and all eleven controls exposed 17 pixels of overflow at 320 by 568. Compact spacing between groups on short phones removed it. Every target remains at least 44 pixels, entirely within the viewport, with no scrolling or accessibility violations.\n\nSource changes are the shared onboarding contracts and permissions, Worker chapter onboarding, API and migration, the existing migration replay/isolation suites, Home, the More sheet and the lead screen, with product documentation in DESIGN and ARCHITECTURE and evidence steps in e2e/na-44.spec.ts. The NA-43 shell loading fix cfd6b01 was merged before regression. When the wall clock passed the existing December 1 nudge fixture, the related suite reproduced its expected-08:00 versus actual-08:06 failure. NA-43’s exact test-only fix f9eafb2 was cherry-picked as e341a27. It places the fixture in the future while retaining the alarm assertions.\n\nFive verification rounds, with checks repeated on the final product commit e341a27.\n\n1. Initial focused checks exposed a duplicate accessible-label locator and a lint failure. CPU and memory contention interrupted the first parallel run.\n2. On 18b10ec, typecheck, lint, 567 related tests and the three story browser criteria passed. The independent NA-43 shell fix was then integrated.\n3. On 6c015df, focused checks and 1,093 unit/Worker tests passed. The whole browser run passed 306 of 307 cases and exposed the smallest-phone More menu regression.\n4. On e54aff1, the corrected phone case, typecheck and lint passed. The related run caught the elapsed December alarm fixture.\n5. On e341a27, typecheck, lint/format, 567 related tests, all four focused browser checks, 1,093 unit/Worker tests, the complete 307-case browser suite and pnpm check passed. Five nonoverlapping browser shards match the previous full-run manifest exactly. Isolation passed all 183 cases and the compressed shell is 173.1 KB against 180 KB. A populated NA-43 SQLite upgrade retained its step ID, member mark and ledger amount.\n\nAll three acceptance films passed. The sampled 390-pixel frames show the actual checklist changes, persisted custom mark, member progress, join ages and the 15-day ordering. Inspected Home and chapter onboarding at 390 and 1440 pixels. Inspected the open editor and More sheet at 320, 390 and 1440. The final menu had zero vertical overflow at all three sizes."
+        },
+        {
+          "at": "2026-12-01T09:43",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Review return 1. Reconcile genuinely connected historical members in the lead report, with chapter/member scoping and a historical progress timestamp before the member returns to Home. Persist the custom-step draft and retry ID for the current member/chapter until a successful add. Show lead checklist edits and a member’s custom completion immediately, reconcile success, and roll back with a message on failure. Preserve intentional keyboard focus while lead controls save and when the focused member action becomes a completed row. Cover delayed and refused writes, keyboard behavior and lead-first recovery. See docs/reviews/na-44-review.md for screenshots and nonblocking suggestions."
         }
       ]
     },
