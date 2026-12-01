@@ -48,20 +48,34 @@ function Editor({
   const title = draft?.text ?? '';
   const [pending, setPending] = useState<ChecklistChange>();
   const steps = pendingSteps(accepted, pending);
+  const list = useRef<HTMLUListElement>(null);
+  const draftInput = useRef<HTMLInputElement>(null);
   const focused = useRef<{ control: HTMLElement; row: HTMLLIElement } | undefined>(undefined);
-  // Reordering a keyed DOM node can blur its control even when the node survives the move.
+  function rememberFocus() {
+    const control = document.activeElement;
+    const row = control?.closest('li');
+    focused.current =
+      control instanceof HTMLElement && row && list.current?.contains(row)
+        ? { control, row }
+        : undefined;
+  }
+  // Moving a keyed node can blur its control. A refused add can remove the whole focused row.
   useLayoutEffect(() => {
     const was = focused.current;
+    focused.current = undefined;
     if (!was || document.activeElement !== document.body) return;
-    const next = was.control.isConnected ? was.control : was.row.querySelector('input');
-    next?.focus();
+    if (was.control.isConnected) was.control.focus();
+    else if (was.row.isConnected) was.row.querySelector('input')?.focus();
+    else draftInput.current?.focus();
   }, [accepted, pending]);
   async function change(asked: ChecklistChange) {
     if (pending) return;
+    rememberFocus();
     setPending(asked);
     try {
       if ((await save(asked)) && asked.kind === 'add') clearSubmitted(asked.id);
     } finally {
+      rememberFocus();
       setPending(undefined);
     }
   }
@@ -73,20 +87,7 @@ function Editor({
       <fieldset aria-busy={Boolean(pending) || undefined} className={layout}>
         <legend className="sr-only">{words.edit}</legend>
         <p className="text-body-sm text-ink-soft">{words.instructions}</p>
-        <ul
-          className="divide-y divide-line"
-          onFocus={(event) => {
-            const row = event.target.closest('li');
-            if (row) focused.current = { control: event.target, row };
-          }}
-          onBlur={(event) => {
-            if (
-              event.relatedTarget instanceof Node &&
-              !event.currentTarget.contains(event.relatedTarget)
-            )
-              focused.current = undefined;
-          }}
-        >
+        <ul ref={list} className="divide-y divide-line">
           {steps.map(({ id, title, enabled }, index) => {
             const previous = steps[index - 1];
             return (
@@ -128,6 +129,7 @@ function Editor({
           }}
         >
           <Field
+            ref={draftInput}
             label={words.newStep}
             value={title}
             maxLength={100}
@@ -224,7 +226,11 @@ function LeadReport({ chapter }: { chapter: string }) {
         ) : (
           <div role="status">
             <span className="sr-only">{text.load.waiting}</span>
-            <div aria-hidden>{waitingLine(words.members)}</div>
+            <div aria-hidden className="grid gap-4 py-12">
+              {waitingLine(words.unnamed, 'font-medium')}
+              {waitingLine(words.progress(0, 5))}
+              {waitingLine(words.joined(0))}
+            </div>
           </div>
         )}
       </Card>

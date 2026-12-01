@@ -38,11 +38,15 @@ test('AC1: a lead configures the checklist and members tick custom steps', async
     await expect(list.getByText('Connect Claude')).toHaveCount(0);
     const tick = list.getByRole('button', { name: custom });
     await tick.focus();
+    const saved = page.waitForResponse(
+      (response) => response.request().method() === 'PUT' && response.url().endsWith('/done'),
+    );
     await tick.press('Enter');
     const row = list.getByRole('listitem').filter({ hasText: custom });
     const completed = row.getByText(custom, { exact: true });
     await expect(completed).toBeFocused();
     await expect(completed).toHaveAccessibleDescription('Complete');
+    expect((await saved).status()).toBe(204);
     await page.reload();
     await expect(closeUp(row)).toContainText('Complete');
     await expect(list).toContainText('2 of 5 complete');
