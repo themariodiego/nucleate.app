@@ -5994,12 +5994,12 @@
       "story": "5.1",
       "title": "Read playbooks",
       "parent": "NA-5",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-5-stories.md#story-51-read-playbooks",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-01T00:49",
-      "updates": 18,
+      "updated": "2026-12-01T00:52",
+      "updates": 23,
       "comments": [
         {
           "at": "2026-11-30T16:10",
@@ -6108,8 +6108,69 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In QA. Approved after the additional owner-authorized cycle. Code and design approved all three criteria. Short titles were independently measured at 44 × 44 on phone and desktop in library and task detail. The review run passed all 1,081 unit and Worker tests, all 301 browser cases, typecheck, lint and pnpm check. Optional follow-ups are restoring library filters on Back and route-specific loading placeholders."
+        },
+        {
+          "at": "2026-12-01T00:52",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC1 — Browse by category and search guide text: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Browse by category and search guide text",
+              "path": "evidence/NA-41/ac1.webm",
+              "bytes": 1091173
+            }
+          ]
+        },
+        {
+          "at": "2026-12-01T00:52",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC2 — Read the purpose, owner and review date: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Read the purpose, owner and review date",
+              "path": "evidence/NA-41/ac2.webm",
+              "bytes": 463888
+            }
+          ]
+        },
+        {
+          "at": "2026-12-01T00:52",
+          "author": "Claude",
+          "role": "AI QA",
+          "body": "AC3 — Read on a phone and jump to headings: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Read on a phone and jump to headings",
+              "path": "evidence/NA-41/ac3.webm",
+              "bytes": 802141
+            }
+          ]
+        },
+        {
+          "at": "2026-12-01T00:52",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "Independent QA recorded all five cases once on freshly seeded Alpha and Beta demo data. All passed. I inspected the MP4s at full size and 390 pixels wide. All three criteria have readable proof for at least two seconds.\n\nAC1 passed. Events leaves the room guide alone, PROJECTOR shows that same guide for 2.08 seconds, combining the search with Getting started shows “No playbooks match”, and clearing the filters restores both titles.\n\nAC2 passed. The guide shows “Set up a room before members arrive”, owner Aksel Example and “Last reviewed: Mon 12 Oct” together from 11.20 seconds to the end at 14.20 seconds.\n\nAC3 passed. The phone contents links lead to “Open the doors” for 3.16 seconds, then to “AV” with “Check the microphone” for the final 2.36 seconds.\n\nBoth additional regression cases passed. A press beside FAQ opened the guide from the library and from a linked task. Those recordings are preserved with the original QA report under evidence/NA-41/qa-originals/ in the working checkout.\n\nThe public MP4 downloads match the QA originals by SHA-256. Watch all three at https://nucleate-app-evidence.pages.dev/na-41/\n\nTo record again from the repository root with the app running, run pnpm seed && pnpm e2e:evidence e2e/na-41.spec.ts."
+        },
+        {
+          "at": "2026-12-01T00:52",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-41/"
     },
     {
       "key": "NA-42",
