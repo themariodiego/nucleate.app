@@ -97,6 +97,9 @@ const ofBeta: Record<string, string> = {
  * says nothing of its own; one that then answers 400 fails its test, which says to add it.
  */
 const taken: Record<string, () => unknown> = {
+  'POST /api/c/:chapter/notifications/:id/read': () => ({
+    expectedMember: 'member-demo-alpha.lead',
+  }),
   'POST /api/c/:chapter/playbooks': () => ({
     id: crypto.randomUUID(),
     content: { title: 'Desk', category: 'Events', purpose: 'Set up.', body: 'Bring name tags.' },
