@@ -6752,12 +6752,12 @@
       "story": "6.1",
       "title": "See events",
       "parent": "NA-6",
-      "status": "In Review",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-61-see-events",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-01T22:20",
-      "updates": 8,
+      "updated": "2026-12-01T23:07",
+      "updates": 10,
       "comments": [
         {
           "at": "2026-12-01T19:56",
@@ -6806,6 +6806,18 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "Review return 1, implemented on 0b0a9fb. Original story base 51a776e.\n\nThe calendar action now checks the worker’s response before offering the ICS file. If the session has ended, it explains what happened and offers Sign in again. A temporary failure offers a retry from the same event. The shared button keeps keyboard focus during the request. The sign-in link is next in tab order and opens the chapter sign-in screen. Leaving the event during the request cancels delivery to that page.\n\nRegression evidence. Before the fix, the expired-session and temporary-failure cases both reproduced the missing feedback. Each now passes at desktop and phone width. The first opens the event from the list, clears the live session cookie, observes the worker’s 401, then follows the sign-in link by keyboard. The second injects one 503 and downloads the real event. The original AC3 still imports the downloaded file with ical.js and checks its fields. Native imports in Google Calendar, Outlook and Apple Calendar remain unverified.\n\nFactory loop, continuing after rounds 1–4 in the first handover. Round 5 passed types and stopped on lint for a void callback in the file cleanup. Round 6 passed all seven checks. Types and lint passed, 560 related tests passed, all 3 story tests passed, 1,132 unit and worker tests passed, all 373 browser tests passed and the aggregate checks passed. The latter include clean migrations, 197 chapter-isolation checks and a 177.5 KB shell against the 180 KB limit.\n\nVisual checks. The list reserves two upcoming rows and a past row. The detail skeleton reserves room for the description, metadata, availability and actions. On the demo event, loading and loaded cards both measured 409 px (list) and 501 px (detail) at 390 px, and 442 px and 508 px at 1440 px. The detail read error names the individual event and offers Try again. Inspected list, detail, linked publication, unavailable event, loading, read failure and expired-session recovery at both widths.\n\nFiles and choices. apps/web/src/events/event-calendar.tsx uses the shared button and API request handling, and saves the returned blob as event.ics. events-waiting.tsx and events-screen.tsx implement the two layouts. Copy and requests are in apps/web/src/text.ts and api.ts, with the behaviour in docs/DESIGN.md. e2e/event-calendar.spec.ts and event-loading.spec.ts hold the regressions. e2e/na-45.spec.ts now identifies the calendar control by its button role and frames each event date with its title and the imported event’s title, UTC start and venue. The acceptance assertions were retained.\n\nFilmed all three criteria again after the full run. Each passed without a close-up warning. Frames scaled to 390 px show each date and title together, the Tokyo date and time, room, audience and places, and the calendar record’s full title, date, time and venue."
+        },
+        {
+          "at": "2026-12-01T23:07",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In QA."
+        },
+        {
+          "at": "2026-12-01T23:07",
+          "author": "Codex",
+          "role": "AI Review",
+          "body": "Approved for independent QA on eb71eeb. Fresh code and design review verified all three criteria and the calendar recovery at both widths. Types, lint, 1,132 unit and Worker tests, 373 browser tests and the aggregate checks passed, including 197 isolation cases and a 177.5 KB shell. Two suggestions remain in docs/reviews/na-45-review.md: show the downloaded filename in the film and use past-tense availability wording for ended events."
         }
       ]
     },
