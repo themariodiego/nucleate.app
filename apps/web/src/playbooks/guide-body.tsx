@@ -1,5 +1,6 @@
 import { safeGuideLink, sectionsOf } from '@nucleate/shared';
 import { type ReactNode } from 'react';
+import { Square, SquareCheck } from 'lucide-react';
 import { text } from '../text';
 import { inSentence } from '../ui/title-link';
 
@@ -65,8 +66,18 @@ function Blocks({ body }: { body: string }) {
         {lines.map((line, at) => (
           <li key={at}>
             {type === 'check' ? (
-              <label className="flex items-baseline gap-8">
-                <input type="checkbox" checked={line[1]?.toLowerCase() === 'x'} disabled />
+              <label className="flex items-start gap-8">
+                <input
+                  type="checkbox"
+                  className="sr-only"
+                  checked={line[1]?.toLowerCase() === 'x'}
+                  disabled
+                />
+                {line[1]?.toLowerCase() === 'x' ? (
+                  <SquareCheck aria-hidden className="mt-4 size-16 shrink-0" />
+                ) : (
+                  <Square aria-hidden className="mt-4 size-16 shrink-0" />
+                )}
                 <span>{inline(line.slice(3).trimStart())}</span>
               </label>
             ) : (

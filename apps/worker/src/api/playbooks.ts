@@ -8,10 +8,10 @@ import { bodyOf, idIn } from './body';
 const store = (c: Context<InChapter>) => chapterStore(c.env, c.var.chapter);
 const writing = (
   c: Context<InChapter>,
-  result: 'forbidden' | 'missing' | 'conflict' | 'saved',
+  result: 'forbidden' | 'missing' | 'conflict' | 'saved' | undefined,
   success: 200 | 204,
 ) => {
-  if (result === 'forbidden') return c.body(null, 403);
+  if (!result || result === 'forbidden') return c.body(null, 403);
   if (result === 'missing') return c.notFound();
   if (result === 'conflict') return c.body(null, 409);
   return c.body(null, success);

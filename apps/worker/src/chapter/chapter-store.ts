@@ -1185,9 +1185,11 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   guideVersions(userId: string, id: string) {
-    return this.#db.transaction((tx) =>
-      this.#may(tx, userId, 'publish-playbooks') ? versionsOf(tx, id) : 'forbidden',
-    );
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      return can(actor, 'publish-playbooks') ? versionsOf(tx, id) : 'forbidden';
+    });
   }
 
   publishGuide(
@@ -1198,7 +1200,8 @@ export class ChapterStore extends DurableObject<Env> {
   ) {
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
-      if (!actor || !can(actor, 'publish-playbooks')) return 'forbidden';
+      if (!actor) return undefined;
+      if (!can(actor, 'publish-playbooks')) return 'forbidden';
       return 'base' in write
         ? reviseGuide(tx, id, write, now)
         : createGuide(tx, actor, id, write.content, now);
@@ -1211,7 +1214,7 @@ export class ChapterStore extends DurableObject<Env> {
       return actor && suggest(tx, actor, guideId, id, body, now);
     });
     for (const recipient of result?.recipients ?? []) this.#notifyTabs(recipient);
-    return result?.status ?? 'forbidden';
+    return result?.status;
   }
 
   guideSuggestions(userId: string, id: string) {
