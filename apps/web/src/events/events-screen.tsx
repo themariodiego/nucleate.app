@@ -1,4 +1,11 @@
-import { dayOf, timeOfDay, timeZoneLabel, timeZoneOrDevice, type Events } from '@nucleate/shared';
+import {
+  dateIn,
+  dayOf,
+  timeOfDay,
+  timeZoneLabel,
+  timeZoneOrDevice,
+  type Events,
+} from '@nucleate/shared';
 import { Link } from '@tanstack/react-router';
 import { api, calendarAt, useAnswer } from '../api';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
@@ -11,9 +18,10 @@ import { titleLink } from '../ui/title-link';
 
 const words = text.events;
 
-function When({ at, zone }: { at: string; zone: string }) {
+function When({ at, zone, timeOnly = false }: { at: string; zone: string; timeOnly?: boolean }) {
   const moment = new Date(at);
-  return <time dateTime={at}>{text.when(dayOf(moment, zone), timeOfDay(moment, zone))}</time>;
+  const time = timeOfDay(moment, zone);
+  return <time dateTime={at}>{timeOnly ? time : text.when(dayOf(moment, zone), time)}</time>;
 }
 
 function Rows({
@@ -125,6 +133,11 @@ export function EventScreen({ id }: { id: string }) {
     );
   const event = result.data;
   const zone = timeZoneOrDevice(member.timeZone);
+  const start = new Date(event.startsAt);
+  const end = new Date(event.endsAt);
+  const sameDay = dateIn(start, zone) === dateIn(end, zone);
+  const startZone = timeZoneLabel(zone, start);
+  const endZone = timeZoneLabel(zone, end);
   return (
     <Card className="grid grid-cols-1 justify-items-start gap-24">
       <div className="grid gap-8">
@@ -137,19 +150,20 @@ export function EventScreen({ id }: { id: string }) {
         <div>
           <dt className="text-body-sm text-ink-soft">{words.when}</dt>
           <dd>
-            <When at={event.startsAt} zone={zone} /> – <When at={event.endsAt} zone={zone} />
+            <When at={event.startsAt} zone={zone} /> –{' '}
+            <When at={event.endsAt} zone={zone} timeOnly={sameDay} />
           </dd>
           <dd className="text-body-sm text-ink-soft">
-            {timeZoneLabel(zone, new Date(event.startsAt))}
+            {startZone === endZone ? startZone : words.zoneChange(startZone, endZone)}
           </dd>
         </div>
         <div>
           <dt className="text-body-sm text-ink-soft">{words.where}</dt>
-          <dd>{event.location}</dd>
+          <dd className="w-fit">{event.location}</dd>
         </div>
         <div>
           <dt className="text-body-sm text-ink-soft">{words.audience}</dt>
-          <dd>{event.audience}</dd>
+          <dd className="w-fit">{event.audience}</dd>
         </div>
         <div>
           <dt className="sr-only">{words.availability}</dt>

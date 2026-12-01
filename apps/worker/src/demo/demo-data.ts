@@ -192,7 +192,7 @@ export function demoSchedule(slug: string, now: Date, news: ReturnType<typeof de
   ) => {
     const startsAt = new Date(now);
     startsAt.setUTCDate(startsAt.getUTCDate() + days);
-    startsAt.setUTCHours(18, 0, 0, 0);
+    startsAt.setUTCHours(id.endsWith('-social') ? 8 : 18, 0, 0, 0);
     return {
       id,
       title,

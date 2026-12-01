@@ -190,6 +190,7 @@ export const text = {
     where: 'Where',
     audience: 'Who it’s for',
     availability: 'Availability',
+    zoneChange: (from: string, to: string) => `${from} to ${to}`,
     places: (n: number) => (n === 1 ? '1 place left' : `${n} places left`),
     calendar: 'Add to calendar',
     details: 'Event details',
