@@ -86,7 +86,8 @@ test('A changed sign-in refuses the original notice without recording a receipt 
     { id: crypto.randomUUID(), body: 'Leave an aisle clear.' },
     204,
   );
-  const counts = async () => (await gamma.send('GET', gamma.at + '/notifications/count')).json();
+  const counts = async (): Promise<unknown> =>
+    (await gamma.send('GET', gamma.at + '/notifications/count')).json();
   await gamma.signInAs('greta');
   await page.goto('/' + gamma.slug + '/notifications');
   const row = page.getByRole('list', { name: 'Unread' }).getByRole('link');

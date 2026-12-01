@@ -280,10 +280,15 @@ test('A creation saved by an earlier editor keeps its words and original publica
   };
   const id = crypto.randomUUID();
   await page.goto('/' + gamma.slug + '/playbooks');
-  await page.evaluate(({ key, draft }) => localStorage.setItem(key, JSON.stringify(draft)), {
-    key: 'guide:' + gamma.slug + ':' + member.id + ':new',
-    draft: { id, submissionId: crypto.randomUUID(), base: null, content },
-  });
+  await page.evaluate(
+    ({ key, draft }) => {
+      localStorage.setItem(key, JSON.stringify(draft));
+    },
+    {
+      key: 'guide:' + gamma.slug + ':' + member.id + ':new',
+      draft: { id, submissionId: crypto.randomUUID(), base: null, content },
+    },
+  );
   await page.goto('/' + gamma.slug + '/playbooks/new');
   await expect(page.getByLabel('Title', { exact: true })).toHaveValue(content.title);
   await page.getByRole('button', { name: 'Preview' }).click();

@@ -32,7 +32,9 @@ function Library({ guides }: { guides: Playbook[] }) {
         setDrafts(savedCreations(scope));
     };
     window.addEventListener('storage', changed);
-    return () => window.removeEventListener('storage', changed);
+    return () => {
+      window.removeEventListener('storage', changed);
+    };
   }, [scope]);
   const [category, setCategory] = useState('');
   const [query, setQuery] = useState('');
