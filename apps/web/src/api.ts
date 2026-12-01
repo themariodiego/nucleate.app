@@ -20,6 +20,8 @@ import {
   ownProfileSchema,
   peopleSchema,
   onboardingSchema,
+  onboardingReport,
+  type ChecklistChange,
   playbooksSchema,
   pendingInvitationsSchema,
   personSchema,
@@ -357,6 +359,15 @@ export const api = {
   },
   onboarding: async (chapter: string) =>
     onboardingSchema.parse(await (await ask(`/api/c/${chapter}/onboarding`)).json()),
+  onboardingReport: async (chapter: string, change?: ChecklistChange) =>
+    onboardingReport.parse(
+      await (
+        await ask(`/api/c/${chapter}/onboarding/manage`, change ? 'PATCH' : 'GET', change)
+      ).json(),
+    ),
+  tickCustom: async (chapter: string, id: string) => {
+    await ask(`/api/c/${chapter}/onboarding/steps/${encodeURIComponent(id)}/done`, 'PUT');
+  },
   readPlaybook: async (chapter: string, id: string) => {
     await ask(`/api/c/${chapter}/playbooks/${encodeURIComponent(id)}/read`, 'POST');
   },

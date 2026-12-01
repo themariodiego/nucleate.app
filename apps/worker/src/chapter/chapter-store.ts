@@ -9,6 +9,7 @@ import {
   type memberStatuses,
   type ChapterContents,
   type ChapterSettings,
+  type ChecklistChange,
   type Feed,
   type FeedPage,
   type Publication,
@@ -55,7 +56,7 @@ import {
 import { changed, isActive, seen, seenColumns } from './members';
 import { preferences, setPreference, deliver, pendingMail } from './mail';
 import { needsDigestSchedule, scheduleDigests } from './digest';
-import { checklist, stepDone } from './onboarding';
+import { checklist, manageOnboarding, tickCustom, stepDone } from './onboarding';
 import { notificationsFor } from './notifications';
 import { daysPass, nudgePass, snoozeTask, stillOnIt, type Nudged } from './nudges';
 import {
@@ -1165,6 +1166,23 @@ export class ChapterStore extends DurableObject<Env> {
     });
   }
 
+  manageOnboarding(userId: string, now: Date, change?: ChecklistChange) {
+    const report = this.#db.transaction((tx) =>
+      this.#may(tx, userId, 'manage-onboarding') ? manageOnboarding(tx, now, change) : undefined,
+    );
+    if (change && report && report !== 'missing') this.broadcast(liveEvents.onboarding);
+    return report;
+  }
+
+  tickCustom(userId: string, id: string) {
+    const member = this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      return actor && tickCustom(tx, actor.id, id, clock.now()) && actor.id;
+    });
+    if (member) this.#notifyTabs(member, liveEvents.onboarding);
+    return Boolean(member);
+  }
+
   connected(userId: string) {
     const member = this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
@@ -1215,7 +1233,10 @@ export class ChapterStore extends DurableObject<Env> {
         .from(playbooks)
         .orderBy(playbooks.title)
         .all(),
-      onboardingSteps: steps.orderBy(onboardingSteps.position).all(),
+      onboardingSteps: steps
+        .where(eq(onboardingSteps.enabled, true))
+        .orderBy(onboardingSteps.position)
+        .all(),
       tasks: db
         .select({ title, example })
         .from(tasks)

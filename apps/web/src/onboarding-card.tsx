@@ -1,8 +1,8 @@
 import type { Onboarding } from '@nucleate/shared';
 import { Link } from '@tanstack/react-router';
 import { Check, Circle } from 'lucide-react';
-import { useEffect } from 'react';
-import type { useAnswer } from './api';
+import { useEffect, useState } from 'react';
+import { api, type useAnswer } from './api';
 import { useMe } from './shell/chapter';
 import { text } from './text';
 import { Card } from './ui/card';
@@ -16,12 +16,42 @@ const header = 'flex flex-wrap items-baseline justify-between gap-8';
 const action =
   'inline-flex min-h-control-dense min-w-control-dense items-center py-8 underline underline-offset-4';
 
-function Step({ step }: { step: Onboarding[number] }) {
+function Step({ step, refresh }: { step: Onboarding[number]; refresh: () => void }) {
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(false);
   const {
     chapter: { slug: chapter },
   } = useMe();
   const { kind, title, playbookId } = step;
-  if (step.done || kind === 'custom') return <span>{title}</span>;
+  if (step.done) return <span>{title}</span>;
+  if (kind === 'custom')
+    return (
+      <>
+        <button
+          type="button"
+          className={action}
+          disabled={saving}
+          onClick={() => {
+            setSaving(true);
+            setError(false);
+            void api
+              .tickCustom(chapter, step.id)
+              .then(refresh, () => {
+                setError(true);
+                refresh();
+              })
+              .finally(() => setSaving(false));
+          }}
+        >
+          {title}
+        </button>
+        {error && (
+          <p role="alert" className="text-body-sm text-red-ink">
+            {words.changeFailed}
+          </p>
+        )}
+      </>
+    );
   if (kind === 'claude')
     return (
       <details>
@@ -120,7 +150,7 @@ export function OnboardingCard({ result }: { result: ReturnType<typeof useAnswer
             <li key={step.id} className="flex min-h-control-dense items-center gap-12">
               <Icon icon={step.done ? Check : Circle} />
               <div className="grid min-h-control-dense min-w-0 flex-1 content-center justify-items-start wrap-anywhere">
-                <Step step={step} />
+                <Step step={step} refresh={refresh} />
               </div>
               {step.done && <span className="text-caption text-ink-soft">{words.done}</span>}
             </li>

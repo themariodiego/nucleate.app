@@ -51,6 +51,7 @@ const allowed = {
   'manage-members': { roles: ['lead'] },
   'manage-teams': { roles: ['lead'] },
   'answer-join-requests': { roles: ['lead'], teamCoordinator: true },
+  'manage-onboarding': { roles: ['lead'] },
   'change-settings': { roles: ['lead'] },
   'publish-tasks': { roles: ['lead', 'coordinator'] },
   'assign-tasks': { roles: ['lead', 'coordinator'] },

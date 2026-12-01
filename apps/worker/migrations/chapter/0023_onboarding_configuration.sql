@@ -1,0 +1,1 @@
+ALTER TABLE `onboarding_steps` ADD `enabled` integer DEFAULT true NOT NULL;

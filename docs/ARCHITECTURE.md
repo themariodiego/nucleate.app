@@ -336,3 +336,9 @@ The Claude connector is in every build, because it is part of the product. It an
 ### Reading playbooks (story 5.1)
 
 `GET /api/c/:chapter/playbooks` reads the chapter’s guides after the directory and the store confirm active membership. Short guides come in one response so the library can search their text as the member types. Each owner is a display name. The chapter leads own the welcome guide by default. A missing review time means no review has been recorded. Existing starter guides keep their original paragraphs.
+
+### Chapter onboarding (stories 5.3 and 5.4)
+
+Leads read and change their chapter’s checklist at `/api/c/:chapter/onboarding/manage`. The store keeps the ID and check marks of each step through reordering, removal from Home and restoration. An active member can check off their own enabled custom step at `PUT …/onboarding/steps/:id/done`. Built-in steps record the underlying action. A nonempty completed checklist earns one onboarding ledger entry per member, including when a lead removes the last outstanding step. Changes to the checklist preserve past awards.
+
+The lead report counts enabled steps for every active member. It lists unfinished members who have never earned the award first when their latest enabled check mark, or their join date if later, is more than 14 days old. Each group is ordered by elapsed days since joining, then by name.

@@ -41,7 +41,7 @@ it('migrates when it wakes, and a second wake changes nothing', async () => {
   // fourteenth, story 3.8 the fifteenth, story 4.1 the sixteenth, story 4.2 the seventeenth,
   // and story 4.4 adds reads, mail schedules, preference generations and delivery backoff.
   // Story 5.1 adds guide metadata.
-  expect(first.applied).toHaveLength(23);
+  expect(first.applied).toHaveLength(24);
 
   await evictDurableObject(chapter);
   const second = await wake(chapter);
@@ -666,9 +666,14 @@ it('keeps marks on the same step, preserves earned awards and limits every actio
   for (const step of initial ?? []) {
     if (step.kind !== 'custom') expect(await store.tickCustom(nora.userId, step.id)).toBe(false);
     if (!['custom', 'profile'].includes(step.kind))
-      await store.manageOnboarding(greta.userId, now, { kind: 'include', id: step.id, enabled: false });
+      await store.manageOnboarding(greta.userId, now, {
+        kind: 'include',
+        id: step.id,
+        enabled: false,
+      });
   }
-  const include = (enabled: boolean) => store.manageOnboarding(greta.userId, now, { kind: 'include', id, enabled });
+  const include = (enabled: boolean) =>
+    store.manageOnboarding(greta.userId, now, { kind: 'include', id, enabled });
   const first = (initial ?? [])[0];
   if (!first) throw new Error('Expected the profile step');
   await store.manageOnboarding(greta.userId, now, { kind: 'move', id, before: first.id });
@@ -682,7 +687,10 @@ it('keeps marks on the same step, preserves earned awards and limits every actio
   await evictDurableObject(store);
   expect((await store.onboardingFor(nora.userId))?.[0]).toMatchObject({ id, done: true });
   for (const who of [nora, carl]) {
-    expect(await store.feedFor(who.userId)).toMatchObject({ xp: 30, mine: [{ kind: 'onboarding' }] });
+    expect(await store.feedFor(who.userId)).toMatchObject({
+      xp: 30,
+      mine: [{ kind: 'onboarding' }],
+    });
   }
 });
 
@@ -693,7 +701,10 @@ it('prioritises unfinished members strictly after fourteen days since joining or
   const fresh = { ...member(''), createdAt: new Date(now.getTime() + 86400000) };
   await store.loadDemo([lead, paused, fresh], now);
   const read = async (after: number) => {
-    const report = await store.manageOnboarding(lead.userId, new Date(now.getTime() + 14 * 86400000 + after));
+    const report = await store.manageOnboarding(
+      lead.userId,
+      new Date(now.getTime() + 14 * 86400000 + after),
+    );
     if (!report || report === 'missing') throw new Error('Expected a lead report');
     return report.people;
   };

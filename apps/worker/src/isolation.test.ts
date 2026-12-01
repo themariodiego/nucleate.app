@@ -261,9 +261,15 @@ beforeAll(async () => {
     ...[200, 200, 201, 201, 201, 201],
   ]);
   ofBeta.steps = crypto.randomUUID();
-  expect((await asked(betasLead, 'PATCH', '/api/c/beta/onboarding/manage', {
-    kind: 'add', id: ofBeta.steps, title: 'Meet a buddy',
-  })).status).toBe(200);
+  expect(
+    (
+      await asked(betasLead, 'PATCH', '/api/c/beta/onboarding/manage', {
+        kind: 'add',
+        id: ofBeta.steps,
+        title: 'Meet a buddy',
+      })
+    ).status,
+  ).toBe(200);
   const mention = await asked(betasLead, 'POST', '/api/c/beta/tasks/demo-beta-task-1/comments', {
     body: 'Thanks @[member-demo-beta.member1]',
   });

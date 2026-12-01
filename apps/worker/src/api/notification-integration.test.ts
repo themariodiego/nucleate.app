@@ -129,7 +129,7 @@ it('upgrades a populated NA-37 chapter without replaying installed feed migratio
     // Reconstruct the exact pre-NA-39 schema, retaining its installed migration ledger and data.
     storage.sql.exec('DROP TABLE onboarding_progress');
     storage.sql.exec('DROP INDEX onboarding_xp_once');
-    for (const column of ['playbook_id', 'kind'])
+    for (const column of ['enabled', 'playbook_id', 'kind'])
       storage.sql.exec('ALTER TABLE onboarding_steps DROP COLUMN ' + column);
     for (const column of ['owner_id', 'reviewed_at', 'category', 'purpose'])
       storage.sql.exec('ALTER TABLE playbooks DROP COLUMN ' + column);

@@ -5,7 +5,8 @@ import { closeUp, test } from './support/evidence';
 import { gammaWith, welcomePlaybook } from './support/gamma';
 import { misfits } from './support/measure';
 
-const progress = (page: Page) => page.getByRole('list', { name: 'Member progress' }).getByRole('listitem');
+const progress = (page: Page) =>
+  page.getByRole('list', { name: 'Member progress' }).getByRole('listitem');
 const custom = 'Meet your chapter buddy';
 
 test('AC1: a lead configures the checklist and members tick custom steps', async ({ page }) => {
@@ -13,17 +14,18 @@ test('AC1: a lead configures the checklist and members tick custom steps', async
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/${slug}/home`);
   await test.step('Open the chapter checklist from Home', async () => {
+    await page.getByRole('button', { name: 'More' }).click();
     await page.getByRole('link', { name: 'Manage onboarding' }).click();
     await expect(closeUp(page.getByRole('heading', { name: 'Chapter onboarding' }))).toBeVisible();
   });
   await test.step('Add a step for members to check off', async () => {
-    await page.getByText('Edit checklist', { exact: true }).click();
+    await page.locator('summary').filter({ hasText: 'Edit checklist' }).click();
     await page.getByLabel('New custom step').fill(custom);
     await page.getByRole('button', { name: 'Add step', exact: true }).click();
     await expect(closeUp(page.getByText(custom, { exact: true }))).toBeVisible();
   });
   await test.step('Take Connect Claude off the checklist', async () => {
-    await page.getByRole('checkbox', { name: 'Connect Claude' }).uncheck();
+    await page.getByRole('checkbox', { name: 'Connect Claude' }).click();
     await expect(closeUp(page.getByRole('checkbox', { name: 'Connect Claude' }))).not.toBeChecked();
   });
   await signInAs('nora');
@@ -32,15 +34,25 @@ test('AC1: a lead configures the checklist and members tick custom steps', async
     const list = page.getByRole('region', { name: 'Your first steps' });
     await expect(list.getByText('Connect Claude')).toHaveCount(0);
     await list.getByRole('button', { name: custom }).click();
-    await page.reload();
     const row = list.getByRole('listitem').filter({ hasText: custom });
+    await expect(row).toContainText('Complete');
+    await page.reload();
     await expect(closeUp(row)).toContainText('Complete');
     await expect(list).toContainText('2 of 5 complete');
-    await expect(list.getByRole('link', { name: 'Manage onboarding' })).toHaveCount(0);
+  });
+  await test.step('The management screen is for leads', async () => {
+    await page.getByRole('button', { name: 'More' }).click();
+    await expect(page.getByRole('link', { name: 'Manage onboarding' })).toHaveCount(0);
+    await page.goto(`/${slug}/onboarding`);
+    await expect(
+      closeUp(page.getByRole('heading', { name: 'This page is for leads' })),
+    ).toBeVisible();
   });
 });
 
-test('AC2: a lead sees each member’s checklist progress and time since joining', async ({ page }) => {
+test('AC2: a lead sees each member’s checklist progress and time since joining', async ({
+  page,
+}) => {
   const { slug, signInAs } = await gammaWith(page, { nora: 'member', carl: 'coordinator' });
   await signInAs('nora');
   await page.goto(`/${slug}/playbooks`);
@@ -51,12 +63,12 @@ test('AC2: a lead sees each member’s checklist progress and time since joining
   await page.goto(`/${slug}/onboarding`);
   await test.step('Read Nora’s progress and when she joined', async () => {
     const nora = progress(page).filter({ hasText: 'Nora Example' });
-    await expect(closeUp(nora)).toContainText('2 of 5 complete');
+    await expect(closeUp(nora.locator('div').first())).toContainText('2 of 5 complete');
     await expect(nora).toContainText('Joined today');
   });
   await test.step('See the other members on a phone', async () => {
     const carl = progress(page).filter({ hasText: 'Carl Example' });
-    await expect(closeUp(carl)).toContainText('1 of 5 complete');
+    await expect(closeUp(carl.locator('div').first())).toContainText('1 of 5 complete');
     await expect(carl).toContainText('Joined today');
     await expect(progress(page)).toHaveCount(3);
     expect(await misfits(page)).toEqual([]);
@@ -82,10 +94,14 @@ test('AC3: members without progress for more than 14 days come first', async ({ 
     await expect(waiting).toHaveCount(2);
     await expect(progress(page).nth(0)).toContainText('No progress for over 14 days');
     await expect(progress(page).nth(1)).toContainText('No progress for over 14 days');
-    await expect(closeUp(waiting.filter({ hasText: 'Nora Example' }))).toContainText('Joined 15 days ago');
+    await expect(
+      closeUp(waiting.filter({ hasText: 'Nora Example' }).locator('div').first()),
+    ).toContainText('Joined 15 days ago');
   });
   await test.step('Carl’s recent step puts him after the waiting members', async () => {
-    await expect(closeUp(progress(page).last())).toContainText('Carl Example');
+    await expect(closeUp(progress(page).last().locator('div').first())).toContainText(
+      'Carl Example',
+    );
     await expect(progress(page).last()).toContainText('2 of 5 complete');
     await expect(progress(page).last()).not.toContainText('No progress for over 14 days');
   });

@@ -7,6 +7,7 @@ import {
   Ellipsis,
   House,
   MailPlus,
+  ListChecks,
   Settings,
   SquareKanban,
   Sprout,
@@ -159,6 +160,7 @@ const behindMore = ({ route }: Where) =>
   route === '/$chapter/profile' ||
   route === '/$chapter/invitations' ||
   route === '/$chapter/settings' ||
+  route === '/$chapter/onboarding' ||
   route === '/$chapter/people/$id';
 
 // The rail lies in a layer above the page beside it, which scrolls while the rail stands still.
@@ -248,7 +250,7 @@ function Row({ icon: Glyph, children, ...to }: { icon: LucideIcon; children: str
 type Go =
   | { to: '/$chapter/$place'; params: { chapter: string; place: Place } }
   | {
-      to: `/$chapter/${'people' | 'teams' | 'profile' | 'invitations' | 'settings'}`;
+      to: `/$chapter/${'people' | 'teams' | 'profile' | 'invitations' | 'settings' | 'onboarding'}`;
       params: { chapter: string };
     };
 
@@ -310,6 +312,13 @@ export function MoreSheet({ me: { member, chapter } }: { me: Me }) {
             <li className="grid">
               <Row icon={MailPlus} to="/$chapter/invitations" params={params}>
                 {text.invitations.title}
+              </Row>
+            </li>
+          )}
+          {can(member, 'manage-onboarding') && (
+            <li className="grid">
+              <Row icon={ListChecks} to="/$chapter/onboarding" params={params}>
+                {text.onboarding.manage}
               </Row>
             </li>
           )}
