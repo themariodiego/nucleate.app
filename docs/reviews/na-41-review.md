@@ -1,6 +1,6 @@
 # NA-41 — Read playbooks
 
-**Verdict — Needs a person.** After two build returns, the third code review approved NA-41 and the third design review still found a short-title touch target below the project minimum. NA-41 is In Progress.
+**Verdict — Approved and ready for independent QA.** The authorized fourth review verified both short-title targets. Code and design approved the reader, and regression checks passed on `d67ac29`.
 
 ## First review
 
@@ -47,3 +47,12 @@ Two fresh reviewers assessed `bd827d1...e0646cd`. The code reviewer approved all
 The remaining suggestions are route-specific loading skeletons, preserving intentional focus when a bookmarked guide finishes loading, and restoring filters on browser Back. A comment in `apps/worker/src/api/api.ts` still describes the playbook route as future work.
 
 The most recent builder verification on `afd715c` passed the three story tests, all 1,081 unit and Worker tests, the isolation and bundle checks, and all three builder recordings. The full browser run passed 298 of 299 cases. The older NA-37 phone notification case passed on isolated replay and in five repetitions on accepted main. The design finding prevented independent review approval and QA handoff.
+
+
+## Authorized fourth review
+
+The product owner authorized one additional correction cycle. Two independent reviewers assessed `bd827d1...d67ac29`. Code review approved AC1 through AC3. Design inspected the library, reader, task detail, filters, empty and missing states, loading, retry, keyboard navigation and heading jumps at 390 × 844 and 1440 × 900. On both screens at both sizes, a one-letter playbook title measured 44 × 44 pixels, and a press in the padding opened the correct guide. Neither reviewer found a must-fix or a nit.
+
+Two optional improvements remain from this review: restore the library filters when returning from a reader, and shape each loading placeholder like the page it precedes.
+
+Separate verification on `d67ac29` passed typecheck, lint, all 1,081 unit and Worker tests, and all 301 browser cases in one 30.8-minute run with one worker in UTC. The project checks passed for the backlog, migrations, isolation and build budgets.
