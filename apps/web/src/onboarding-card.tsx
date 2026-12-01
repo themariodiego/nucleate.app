@@ -114,8 +114,9 @@ export function OnboardingCard({ result }: { result: ReturnType<typeof useAnswer
   const refresh = result.refresh;
   const [changes, setChanges] = useState<Record<string, 'pending' | 'saved' | 'failed'>>({});
   async function tick(id: string) {
-    const show = (state: 'pending' | 'saved' | 'failed') =>
+    const show = (state: 'pending' | 'saved' | 'failed') => {
       setChanges((before) => ({ ...before, [id]: state }));
+    };
     show('pending');
     try {
       await api.tickCustom(chapter.slug, id);

@@ -1288,6 +1288,8 @@ it.each([false, true])(
     expect((await read('alpha', 'alpha.coordinator')).status).toBe(403);
     expect((await read('beta', 'alpha.lead')).status).toBe(404);
     expect(await saved()).toEqual([]);
+    // A prior release or the live renewal may already have marked the step at discovery time.
+    if (keepRenewal) await chapter.connected('demo-alpha.member2');
     const report = onboardingReport.parse(await (await read('alpha', 'alpha.lead')).json());
     expect(await saved()).toEqual([
       { user: 'demo-alpha.member1', at: recent * 1000 },
