@@ -198,6 +198,8 @@ export const text = {
     version: (n: number) => `Version ${n}`,
     onlyVersion: 'This is the first published version.',
     restore: (n: number) => `Restore version ${n}`,
+    restoreFailed: (n: number) => `The restore of version ${n} could not be confirmed.`,
+    restored: (n: number) => `Version ${n} was restored.`,
     changed: (fields: string[]) =>
       fields.length ? 'Changed: ' + fields.join(', ') : 'These versions have the same content.',
     historyFailed: 'Version history could not be loaded.',

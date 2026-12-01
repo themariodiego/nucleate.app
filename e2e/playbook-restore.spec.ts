@@ -46,10 +46,13 @@ for (const side of ['earlier', 'later'] as const) {
     await expect(button).toHaveAttribute('aria-busy', 'true');
     expect.soft(await otherButton.getAttribute('aria-busy')).toBeNull();
     await expect(otherButton).toBeDisabled();
-    await otherButton.evaluate((element: HTMLButtonElement) => element.click());
+    await otherButton.evaluate((element: HTMLButtonElement) => {
+      element.click();
+    });
     await chooser.focus();
     await chooser.press('End');
     await expect(chooser).toHaveValue('3');
+    await expect(button).toHaveAttribute('aria-busy', 'true');
     refused.answer(false);
     await expect(alert).toContainText(new RegExp(`version ${version}`, 'i'));
     await expect(other.getByRole('alert')).toHaveCount(0);
