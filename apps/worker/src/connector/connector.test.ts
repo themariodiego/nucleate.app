@@ -1335,18 +1335,23 @@ it('the lead-first report updates open member Homes once, after commit, only for
   );
   try {
     // Successful exchanges have reached the directory. Their background chapter writes are still due.
-    const delayed = vi.spyOn(ChapterStore.prototype, 'connected').mockImplementation(() => {});
+    const delayed = vi
+      .spyOn(ChapterStore.prototype, 'connected')
+      .mockImplementation(() => undefined);
     await approvedBy('alpha.member1');
     await approvedBy('alpha.member2');
     expect(delayed).toHaveBeenCalledTimes(2);
     delayed.mockRestore();
-    await runInDurableObject(chapter, (_, { storage }) => {
+    await runInDurableObject(chapter, async (store: ChapterStore, { storage }) => {
       storage.sql.exec(`CREATE TRIGGER refuse_second BEFORE INSERT ON onboarding_progress
         WHEN NEW.member_id = 'member-demo-alpha.member2' BEGIN SELECT RAISE(ABORT, 'temporarily unavailable'); END`);
-    });
-    await expect(chapter.manageOnboarding('demo-alpha.lead', new Date())).rejects.toThrow();
-    await runInDurableObject(chapter, (_, { storage }) => {
-      storage.sql.exec('DROP TRIGGER refuse_second');
+      try {
+        await expect(store.manageOnboarding('demo-alpha.lead', new Date())).rejects.toThrow(
+          'temporarily unavailable',
+        );
+      } finally {
+        storage.sql.exec('DROP TRIGGER refuse_second');
+      }
     });
     const headers = { Cookie: await signIn('alpha.lead') };
     const readReport = () => ask('/api/c/alpha/onboarding/manage', { headers });
