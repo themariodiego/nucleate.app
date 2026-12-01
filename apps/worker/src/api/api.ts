@@ -11,6 +11,7 @@ import { consent } from '../connector/consent';
 import { connectionDates } from '../connector/records';
 import { chaptersOf, type OwnChapter } from '../directory/memberships';
 import { events } from './events';
+import { proposals } from './proposals';
 import { feed } from './feed';
 import { invitations } from './invitations';
 import { live } from './live';
@@ -108,6 +109,7 @@ const chapter = new Hono<InChapter>()
   .route('/', people)
   .route('/connector', consent)
   .route('/events', events)
+  .route('/proposals', proposals)
   .route('/feed', feed)
   .route('/invitations', invitations)
   .route('/live', live)

@@ -17,6 +17,7 @@ import {
   type GuideChange,
   type InviteRefused,
   type MemberChange,
+  type NewProposal,
   type NewTask,
   type NewTemplate,
   type Submit,
@@ -93,6 +94,8 @@ import {
   playbooks,
   playbookSuggestions,
   publications,
+  proposals,
+  proposalComments,
   events,
   signups,
   settings,
@@ -116,6 +119,7 @@ import {
   type FeedbackAction,
 } from './feedback';
 import { eventsFor, eventFor } from './events';
+import { proposalsFor, proposalFor, submitProposal } from './proposals';
 import { feedFor, publicationFor } from './feed';
 import {
   approveTask,
@@ -178,6 +182,8 @@ function empty(tx: Transaction): void {
     onboardingProgress,
     onboardingSteps,
     feedFeedback,
+    proposalComments,
+    proposals,
     signups,
     events,
     publications,
@@ -396,7 +402,12 @@ export class ChapterStore extends DurableObject<Env> {
     news: (typeof publications.$inferInsert)[] = [],
     finished?: FinishedDemoTask,
     demoPlaybook?: typeof playbooks.$inferInsert,
-    schedule?: { events: (typeof events.$inferInsert)[]; signups: (typeof signups.$inferInsert)[] },
+    schedule?: {
+      events: (typeof events.$inferInsert)[];
+      signups: (typeof signups.$inferInsert)[];
+      proposal?: typeof proposals.$inferInsert;
+      comment?: typeof proposalComments.$inferInsert;
+    },
   ): Promise<boolean> {
     if (!['local', 'preview'].includes(this.env.ENVIRONMENT ?? '')) {
       throw new Error('Demo data is for the local app and the preview only.');
@@ -415,6 +426,8 @@ export class ChapterStore extends DurableObject<Env> {
       for (const person of people) if (person.name) stepDone(tx, person.id, 'profile', now);
       writeDemoTeams(tx, demoTeams, now);
       if (demoPlaybook) tx.insert(playbooks).values(demoPlaybook).run();
+      if (schedule?.proposal) tx.insert(proposals).values(schedule.proposal).run();
+      if (schedule?.comment) tx.insert(proposalComments).values(schedule.comment).run();
       if (schedule?.events.length) tx.insert(events).values(schedule.events).run();
       if (schedule?.signups.length) tx.insert(signups).values(schedule.signups).run();
       if (news.length) tx.insert(publications).values(news).run();
@@ -1023,6 +1036,27 @@ export class ChapterStore extends DurableObject<Env> {
     });
     if (result?.recipient) this.#notifyTabs(result.recipient);
     return result?.answer;
+  }
+
+  proposalsFor(userId: string) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      return actor && proposalsFor(tx, actor.id);
+    });
+  }
+
+  proposalFor(userId: string, id: string) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      return actor && proposalFor(tx, actor.id, id);
+    });
+  }
+
+  submitProposal(userId: string, input: NewProposal) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      return actor && submitProposal(tx, actor.id, input, clock.now());
+    });
   }
 
   eventsFor(userId: string) {
