@@ -6178,13 +6178,26 @@
       "story": "5.2",
       "title": "Write and update playbooks",
       "parent": "NA-5",
-      "status": "New",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-5-stories.md#story-52-write-and-update-playbooks",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-01T00:54",
+      "updates": 2,
+      "comments": [
+        {
+          "at": "2026-12-01T00:54",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-12-01T00:54",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 339dc8e."
+        }
+      ]
     },
     {
       "key": "NA-43",
