@@ -95,39 +95,21 @@ export function NotificationDestination({ children }: { children: ReactNode }) {
   );
 }
 
-interface NotificationProps {
-  id: string;
-  children?: ReactNode;
-}
-
-export function OpenNotification({ id, children }: NotificationProps) {
+export function OpenNotification({ id, children }: { id: string; children?: ReactNode }) {
   const { chapter, member } = useMe();
-  // More adds a sheet over the same record. Its history state names the entry underneath it.
-  const entry = useLocation({
-    select: ({ state }) =>
-      typeof state.more === 'string' ? state.more : (state.__TSR_key ?? state.key),
+  const router = useRouter();
+  // The bell replaces its entry with the record once read. Keep the entry that started the
+  // request even while the router publishes that replacement and the opener is still mounted.
+  const [entry] = useState(() => {
+    const state = router.history.location.state;
+    return typeof state.more === 'string' ? state.more : (state.__TSR_key ?? state.key);
   });
   const receipt = ['notification-read', chapter.slug, member.id, entry, id].join(':');
-  return (
-    <NotificationRead key={receipt} receipt={receipt} entry={entry} id={id}>
-      {children}
-    </NotificationRead>
-  );
-}
-
-function NotificationRead({
-  receipt,
-  entry,
-  id,
-  children,
-}: NotificationProps & { receipt: string; entry: string | undefined }) {
-  const { chapter } = useMe();
   const [opened] = useState(() => openedNotification(receipt));
   const answer = useAnswer(() =>
     readNotificationOnce(receipt, () => api.openNotification(chapter.slug, id)),
   );
   const target = opened ?? (answer.state === 'ready' ? answer.data : undefined);
-  const router = useRouter();
   const [openedAt] = useState(() => window.location.pathname);
   const covered = useLocation({ select: ({ state }) => Boolean(state.more) });
   const to =
