@@ -7,7 +7,7 @@ import { unsubscribe } from '../auth/unsubscribe';
 import { invitation } from '../auth/invitation';
 import { signIn } from '../auth/sign-in';
 import { chapterStore } from '../chapter/doors';
-import { consent, hasApproval } from '../connector/consent';
+import { consent, hasConnection } from '../connector/consent';
 import { chaptersOf, type OwnChapter } from '../directory/memberships';
 import { feed } from './feed';
 import { invitations } from './invitations';
@@ -44,7 +44,7 @@ async function onboarding(c: Context<InChapter>, guide?: string) {
   const store = chapterStore(c.env, c.var.chapter);
   const steps = await store.onboardingFor(c.var.userId);
   if (guide && !steps?.some((step) => !step.done && step.playbookId === guide)) return steps;
-  if (steps?.some((step) => step.kind === 'claude' && !step.done) && (await hasApproval(c))) {
+  if (steps?.some((step) => step.kind === 'claude' && !step.done) && (await hasConnection(c))) {
     await store.connected(c.var.userId);
     return store.onboardingFor(c.var.userId);
   }
@@ -93,7 +93,7 @@ const chapter = new Hono<InChapter>()
     return done ? c.body(null, 204) : c.notFound();
   })
   .post('/playbooks/:id/read', async (c) => {
-    // A legacy grant can be the member's fifth step even if they never opened Home.
+    // A verified legacy connection can be the member's fifth step even if they never opened Home.
     const steps = await onboarding(c, c.req.param('id'));
     if (!steps) return c.notFound();
     const read = await chapterStore(c.env, c.var.chapter).readPlaybook(

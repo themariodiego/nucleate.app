@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react';
 
 const shape =
-  'relative inline-flex shrink-0 cursor-pointer items-center justify-center rounded-control border px-24 text-body whitespace-nowrap ease-brand select-none motion-safe:transition motion-safe:duration-fast disabled:cursor-not-allowed';
+  'relative inline-flex shrink-0 cursor-pointer items-center justify-center rounded-control border px-24 text-body ease-brand select-none motion-safe:transition motion-safe:duration-fast disabled:cursor-not-allowed';
 
 // How each kind looks, and how it answers the pointer and a press. A press changes the fill as well
 // as the scale, so it answers with motion off too, and from the keyboard, where nothing hovers first.
@@ -27,6 +27,8 @@ interface ButtonProps extends Omit<ComponentProps<'button'>, 'className'> {
   variant?: keyof typeof variants;
   /** 44 pixels high instead of 52, for rows of controls. */
   dense?: boolean;
+  /** A chapter or other member-supplied label can take several lines inside its control. */
+  wrapLabel?: boolean;
   /** The action is under way: a spinner takes the label's place, and the button keeps still until it is done. */
   loading?: boolean;
 }
@@ -35,6 +37,7 @@ interface ButtonProps extends Omit<ComponentProps<'button'>, 'className'> {
 export function Button({
   variant = 'primary',
   dense = false,
+  wrapLabel = false,
   loading = false,
   type = 'button',
   onClick,
@@ -42,6 +45,9 @@ export function Button({
   ...rest
 }: ButtonProps) {
   const { look, answers } = variants[variant];
+  const size = wrapLabel
+    ? `${dense ? 'min-h-control-dense' : 'min-h-control'} min-w-0 py-8 whitespace-normal wrap-anywhere`
+    : `${dense ? 'h-control-dense' : 'h-control'} whitespace-nowrap`;
   return (
     <button
       type={type}
@@ -52,7 +58,7 @@ export function Button({
         if (loading) event.preventDefault();
         else onClick?.(event);
       }}
-      className={`${shape} ${dense ? 'h-control-dense' : 'h-control'} ${look} ${loading ? 'cursor-progress' : `${answers} ${answersAPress}`}`}
+      className={`${shape} ${size} ${look} ${loading ? 'cursor-progress' : `${answers} ${answersAPress}`}`}
       {...rest}
     >
       {/* The label keeps its place and its name while the spinner shows, so the button keeps its width. */}

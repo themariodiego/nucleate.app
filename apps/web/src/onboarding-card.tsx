@@ -7,6 +7,7 @@ import { useMe } from './shell/chapter';
 import { text } from './text';
 import { Card } from './ui/card';
 import { Icon } from './ui/icon';
+import { KeyboardPlace } from './ui/keyboard-place';
 import { NotLoaded } from './ui/not-loaded';
 import { Bar } from './ui/skeleton';
 
@@ -23,15 +24,22 @@ function Step({ step, refresh }: { step: Onboarding[number]; refresh: () => void
     chapter: { slug: chapter },
   } = useMe();
   const { kind, title, playbookId } = step;
-  if (step.done) return <span>{title}</span>;
+  if (step.done)
+    return (
+      <span tabIndex={-1} aria-describedby={`complete-${step.id}`}>
+        {title}
+      </span>
+    );
   if (kind === 'custom')
     return (
       <>
         <button
           type="button"
           className={action}
-          disabled={saving}
+          aria-disabled={saving}
           onClick={() => {
+            // Keep the focused button available until KeyboardPlace receives the completed row.
+            if (saving) return;
             setSaving(true);
             setError(false);
             void api
@@ -156,9 +164,15 @@ export function OnboardingCard({ result }: { result: ReturnType<typeof useAnswer
             <li key={step.id} className="flex min-h-control-dense items-center gap-12">
               <Icon icon={step.done ? Check : Circle} />
               <div className="grid min-h-control-dense min-w-0 flex-1 content-center justify-items-start wrap-anywhere">
-                <Step step={step} refresh={refresh} />
+                <KeyboardPlace>
+                  <Step step={step} refresh={refresh} />
+                </KeyboardPlace>
               </div>
-              {step.done && <span className="text-caption text-ink-soft">{words.done}</span>}
+              {step.done && (
+                <span id={`complete-${step.id}`} className="text-caption text-ink-soft">
+                  {words.done}
+                </span>
+              )}
             </li>
           ))}
         </ul>
