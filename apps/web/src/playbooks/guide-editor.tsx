@@ -7,7 +7,7 @@ import {
 } from '@nucleate/shared';
 import { useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { api } from '../api';
+import { api, memberChanged } from '../api';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { useStoredDraft } from '../use-comment-draft';
 import { text } from '../text';
@@ -82,13 +82,14 @@ export function GuideEditor({ guide }: { guide?: Playbook }) {
         chapter.slug,
         id,
         draft.base === null ? { content } : { base: draft.base, content },
+        member.id,
       );
       if (result === 'saved') {
         clear(draft.submissionId);
         if (mounted.current) await reader();
       } else setError(words.conflict);
-    } catch {
-      setError(words.saveFailed);
+    } catch (error) {
+      setError(memberChanged(error) ? words.memberChanged : words.saveFailed);
     } finally {
       setBusy(false);
     }

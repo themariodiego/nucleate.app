@@ -28,10 +28,16 @@ export const guideDraftSchema = z.object({
     body: z.string(),
   }),
 });
-export const createGuideSchema = z.object({ id: z.uuid(), content: guideContentSchema });
+// The browser binds a draft to the chapter member who composed it. Older clients omit the precondition.
+const expectedMember = z.string().min(1).optional();
+export const createGuideSchema = z.object({
+  id: z.uuid(),
+  content: guideContentSchema,
+  expectedMember,
+});
 export const changeGuideSchema = z.union([
-  z.object({ base: number, content: guideContentSchema }),
-  z.object({ base: number, restore: number }),
+  z.object({ base: number, content: guideContentSchema, expectedMember }),
+  z.object({ base: number, restore: number, expectedMember }),
 ]);
 export type GuideChange = z.infer<typeof changeGuideSchema>;
 const publicationSchema = z.object({
@@ -52,6 +58,7 @@ export const versionsSchema = z.array(
 );
 export type GuideVersion = z.infer<typeof versionsSchema>[number];
 export const suggestionSchema = z.object({
+  expectedMember,
   id: z.uuid(),
   body: z.string().trim().min(1).max(guideLimits.suggestion),
 });

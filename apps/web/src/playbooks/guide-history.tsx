@@ -1,7 +1,7 @@
 import { type GuideVersion, type Playbook } from '@nucleate/shared';
 import { useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { api, useAnswer } from '../api';
+import { api, memberChanged, useAnswer } from '../api';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
 import { Button } from '../ui/button';
@@ -21,7 +21,7 @@ function Versions({
   versions: GuideVersion[];
   close: () => Promise<void>;
 }) {
-  const { chapter } = useMe();
+  const { chapter, member } = useMe();
   const mounted = useRef<HTMLDivElement>(null);
   const current = versions.at(-1);
   const [before, setBefore] = useState(versions.at(-2) ?? current);
@@ -33,15 +33,24 @@ function Versions({
     setBusy(true);
     setError(undefined);
     try {
-      const result = await api.publishGuide(chapter.slug, guide.id, {
-        base: current.version,
-        restore: version,
-      });
+      const result = await api.publishGuide(
+        chapter.slug,
+        guide.id,
+        {
+          base: current.version,
+          restore: version,
+        },
+        member.id,
+      );
       if (result === 'saved') {
         if (mounted.current) await close();
       } else setError({ label, version, message: words.conflict });
-    } catch {
-      setError({ label, version, message: words.saveFailed });
+    } catch (error) {
+      setError({
+        label,
+        version,
+        message: memberChanged(error) ? words.memberChanged : words.saveFailed,
+      });
     } finally {
       setBusy(false);
     }

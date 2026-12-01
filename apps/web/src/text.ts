@@ -188,6 +188,7 @@ export const text = {
     continueFrom: (n: number) => `Continue from version ${n}`,
     newerDraft: (n: number) =>
       `Version ${n} is available. Read the latest guide, then update your draft before publishing.`,
+    memberChanged: 'Your sign-in changed. Reload this page to continue.',
     saveFailed: 'The playbook could not be saved. Try again.',
     conflict: 'A new version was published. Open the latest guide before publishing again.',
     openGuide: 'Open guide',

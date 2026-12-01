@@ -72,6 +72,9 @@ export const refusalOf = (error: unknown): Refusal =>
   error instanceof Refused ? error.refusal : 'failed';
 
 /** Whether the server answered at all, refusing: a request with no answer may have been carried out. */
+export const memberChanged = (error: unknown) =>
+  error instanceof Refused && error.said?.status === 412;
+
 export const wasAnswered = (error: unknown) => error instanceof Refused && error.said !== undefined;
 
 /** How long an answer of the server is waited for, in milliseconds. */
@@ -364,11 +367,13 @@ export const api = {
     chapter: string,
     id: string,
     write: GuideChange | { content: GuideContent },
+    expectedMember: string,
   ) => {
     const path = '/api/c/' + chapter + '/playbooks';
     try {
-      if ('base' in write) await ask(path + '/' + encodeURIComponent(id), 'PUT', write);
-      else await ask(path, 'POST', { id, ...write });
+      if ('base' in write)
+        await ask(path + '/' + encodeURIComponent(id), 'PUT', { ...write, expectedMember });
+      else await ask(path, 'POST', { id, ...write, expectedMember });
       return 'saved' as const;
     } catch (error) {
       if (error instanceof Refused && error.said?.status === 409) return 'conflict' as const;
@@ -387,10 +392,17 @@ export const api = {
         await ask('/api/c/' + chapter + '/playbooks/' + encodeURIComponent(id) + '/suggestions')
       ).json(),
     ),
-  suggestGuideChange: (chapter: string, guide: string, id: string, body: string) =>
+  suggestGuideChange: (
+    chapter: string,
+    guide: string,
+    id: string,
+    body: string,
+    expectedMember: string,
+  ) =>
     ask('/api/c/' + chapter + '/playbooks/' + encodeURIComponent(guide) + '/suggestions', 'PUT', {
       id,
       body,
+      expectedMember,
     }),
   notifications: async (chapter: string, unread = false) =>
     notificationsSchema.parse(

@@ -119,15 +119,13 @@ it('records each publication actor and restore source, rejects lookalike retries
   expect((await lead(guide, 'PUT', { base: 2, restore: 1 })).status).toBe(200);
   expect((await lead(guide, 'PUT', { base: 2, content: fields })).status).toBe(409);
   expect((await lead(guide, 'PUT', { base: 2, restore: 1 })).status).toBe(200);
-  const history = (await (await lead(guide + '/versions')).json()) as {
-    publication: { at: string };
-  }[];
+  const history = versionsSchema.parse(await (await lead(guide + '/versions')).json());
   expect(history).toMatchObject([
     { version: 1, publication: { by: 'member-demo-alpha.lead', restoredFrom: null } },
     { version: 2, publication: { by: 'member-demo-alpha.coordinator', restoredFrom: null } },
     { version: 3, publication: { by: 'member-demo-alpha.lead', restoredFrom: 1 } },
   ]);
-  expect(history.map((entry) => entry.publication.at)).toEqual(times);
+  expect(history.map((entry) => entry.publication?.at)).toEqual(times);
   time.mockRestore();
   expect(await (await lead(room + '/versions')).json()).toMatchObject([
     { version: 1, publication: null },
@@ -162,4 +160,26 @@ it('upgrades installed guides and archived snapshots without inventing their pub
     { version: 2, publication: null },
     { ...fields, version: 3, publication: { by: 'member-demo-alpha.lead', restoredFrom: 1 } },
   ]);
+});
+
+it('refuses writes from a stale browser identity at the chapter boundary', async () => {
+  const lead = await as('lead');
+  const expectedMember = 'member-demo-alpha.coordinator';
+  const id = crypto.randomUUID();
+  expect((await lead(at, 'POST', { id, content: fields, expectedMember })).status).toBe(412);
+  expect((await lead(room, 'PUT', { base: 1, content: fields, expectedMember })).status).toBe(412);
+  expect(
+    (
+      await lead(room + '/suggestions', 'PUT', {
+        id,
+        body: 'My unfinished suggestion.',
+        expectedMember,
+      })
+    ).status,
+  ).toBe(412);
+  expect(await (await lead(room + '/versions')).json()).toMatchObject([
+    { version: 1, publication: null },
+  ]);
+  const owner = await as('coordinator');
+  expect(await (await owner(room + '/suggestions')).json()).toEqual([]);
 });

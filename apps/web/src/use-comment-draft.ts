@@ -11,9 +11,9 @@ import { useRef, useState } from 'react';
 export function useKeptDraft(key: string) {
   return useStoredDraft(key, commentDraftSchema, (draft) => draft.text === '');
 }
-type DraftSchema<T> = {
+interface DraftSchema<T> {
   safeParse: (input: unknown) => { success: true; data: T } | { success: false };
-};
+}
 
 /** Callers remount the writer on a scope change. Only clear the exact generation sent. */
 export function useStoredDraft<T extends { submissionId?: string | undefined }>(
@@ -23,8 +23,8 @@ export function useStoredDraft<T extends { submissionId?: string | undefined }>(
 ) {
   const read = () => {
     try {
-      const read = schema.safeParse(JSON.parse(localStorage.getItem(key) ?? 'null'));
-      return read.success ? read.data : undefined;
+      const parsed = schema.safeParse(JSON.parse(localStorage.getItem(key) ?? 'null'));
+      return parsed.success ? parsed.data : undefined;
     } catch {
       return undefined;
     }

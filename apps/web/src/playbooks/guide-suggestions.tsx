@@ -1,6 +1,6 @@
 import { guideLimits, type CommentDraft, type Playbook } from '@nucleate/shared';
 import { useRef, useState } from 'react';
-import { api, useAnswer } from '../api';
+import { api, memberChanged, useAnswer } from '../api';
 import { useMe } from '../shell/chapter';
 import { useKeptDraft } from '../use-comment-draft';
 import { text } from '../text';
@@ -34,7 +34,7 @@ export function GuideSuggestions({ guide }: { guide: Playbook }) {
     setBusy(true);
     setError('');
     try {
-      await api.suggestGuideChange(chapter.slug, guide.id, id, entry.text);
+      await api.suggestGuideChange(chapter.slug, guide.id, id, entry.text, member.id);
       forget(id);
       if (clear(id)) {
         if (form.current?.contains(document.activeElement)) trigger.current?.focus();
@@ -42,8 +42,8 @@ export function GuideSuggestions({ guide }: { guide: Playbook }) {
       }
       setSent(true);
       entries.refresh();
-    } catch {
-      setError(words.suggestFailed);
+    } catch (error) {
+      setError(memberChanged(error) ? words.memberChanged : words.suggestFailed);
     } finally {
       setBusy(false);
     }

@@ -1195,12 +1195,14 @@ export class ChapterStore extends DurableObject<Env> {
   publishGuide(
     userId: string,
     id: string,
-    write: { content: GuideContent } | GuideChange,
+    write: { content: GuideContent; expectedMember?: string | undefined } | GuideChange,
     now: Date,
   ) {
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
       if (!actor) return undefined;
+      if (write.expectedMember !== undefined && actor.id !== write.expectedMember)
+        return 'member-changed';
       if (!can(actor, 'publish-playbooks')) return 'forbidden';
       return 'base' in write
         ? reviseGuide(tx, actor, id, write, now)
@@ -1208,10 +1210,20 @@ export class ChapterStore extends DurableObject<Env> {
     });
   }
 
-  suggestGuideChange(userId: string, guideId: string, id: string, body: string, now: Date) {
+  suggestGuideChange(
+    userId: string,
+    guideId: string,
+    id: string,
+    body: string,
+    now: Date,
+    expectedMember?: string,
+  ) {
     const result = this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
-      return actor && suggest(tx, actor, guideId, id, body, now);
+      if (!actor) return undefined;
+      if (expectedMember !== undefined && actor.id !== expectedMember)
+        return { status: 'member-changed' as const, recipients: [] };
+      return suggest(tx, actor, guideId, id, body, now);
     });
     for (const recipient of result?.recipients ?? []) this.#notifyTabs(recipient);
     return result?.status;

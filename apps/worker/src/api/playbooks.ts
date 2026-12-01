@@ -8,10 +8,11 @@ import { bodyOf, idIn } from './body';
 const store = (c: Context<InChapter>) => chapterStore(c.env, c.var.chapter);
 const writing = (
   c: Context<InChapter>,
-  result: 'forbidden' | 'missing' | 'conflict' | 'saved' | undefined,
+  result: 'member-changed' | 'forbidden' | 'missing' | 'conflict' | 'saved' | undefined,
   success: 200 | 204,
 ) => {
   if (!result || result === 'forbidden') return c.body(null, 403);
+  if (result === 'member-changed') return c.body(null, 412);
   if (result === 'missing') return c.notFound();
   if (result === 'conflict') return c.body(null, 409);
   return c.body(null, success);
@@ -45,7 +46,14 @@ export const playbooks = new Hono<InChapter>()
     if (!id || !entry) return c.body(null, 400);
     return writing(
       c,
-      await store(c).suggestGuideChange(c.var.userId, id, entry.id, entry.body, clock.now()),
+      await store(c).suggestGuideChange(
+        c.var.userId,
+        id,
+        entry.id,
+        entry.body,
+        clock.now(),
+        entry.expectedMember,
+      ),
       204,
     );
   })

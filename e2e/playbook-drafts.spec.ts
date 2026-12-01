@@ -42,6 +42,7 @@ test('A new guide keeps its creation ID and words through a lost answer, reload 
   await expect(page.getByLabel('Title', { exact: true })).toHaveValue(content.title);
   await page.getByRole('button', { name: 'Preview' }).click();
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  if (!created) throw new Error('The publication request did not carry a creation ID');
   await expect(page).toHaveURL('/' + gamma.slug + '/playbooks/' + created);
   const guides = playbooksSchema.parse(
     await (await gamma.send('GET', gamma.at + '/playbooks')).json(),
@@ -195,4 +196,23 @@ test('An unconfirmed suggestion retries the same ID while keeping the next sugge
     { body: 'Second suggestion.' },
     { body: 'First suggestion.' },
   ]);
+});
+
+test('An open editor cannot publish another member’s private draft after the browser account changes', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page, { carl: 'coordinator' });
+  const id = crypto.randomUUID();
+  await gamma.send('POST', gamma.at + '/playbooks', { id, content });
+  await page.goto('/' + gamma.slug + '/playbooks/' + id + '/edit');
+  await page.getByLabel('Guide text').fill('Private draft for the first author.');
+  await page.getByRole('button', { name: 'Preview' }).click();
+  await gamma.signInAs('carl');
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('sign-in changed');
+  await page.reload();
+  await expect(page.getByLabel('Guide text')).toHaveValue(content.body);
+  await gamma.signInAs('greta');
+  await page.reload();
+  await expect(page.getByLabel('Guide text')).toHaveValue('Private draft for the first author.');
 });
