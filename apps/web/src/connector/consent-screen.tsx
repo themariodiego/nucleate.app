@@ -121,11 +121,12 @@ function ChapterConsent({
   if (loaded?.chapters)
     return (
       <Centred>
-        <div className="grid gap-16">
+        <div className="grid grid-cols-1 gap-16">
           <h1 className="text-title">{text.connector.chooseChapter}</h1>
           {loaded.chapters.map((chapter) => (
             <Button
               key={chapter.slug}
+              wrapLabel
               variant="secondary"
               onClick={() => {
                 choose(chapter.slug);

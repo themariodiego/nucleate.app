@@ -154,7 +154,9 @@ test('AC3: completing the checklist earns one award and one feed line', async ({
   await checklist(page).getByText('Connect Claude', { exact: true }).focus();
   await connect();
   await test.step('A connection completes the fifth step', async () => {
-    await expect(closeUp(checklist(page).getByText('5 of 5 complete'))).toBeVisible();
+    const complete = checklist(page).getByText('5 of 5 complete');
+    await complete.scrollIntoViewIfNeeded();
+    await expect(closeUp(complete)).toBeVisible();
     await expect(row(page, 'Connect Claude').getByText('Connect Claude')).toBeFocused();
   });
   await test.step('The ledger shows one onboarding award', async () => {
