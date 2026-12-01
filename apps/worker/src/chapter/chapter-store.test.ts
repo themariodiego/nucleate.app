@@ -597,3 +597,33 @@ it('answers a stranger nothing through every method that takes an asker, and has
   }
   expect(await everything()).toEqual(before);
 });
+
+it('records only the welcome reader and successful actions, even before Home is opened', async () => {
+  const store = newChapter();
+  await store.start(lead.email, now);
+  await store.join(lead, now);
+  const steps = async () => (await store.onboardingFor(lead.userId))!;
+  expect((await steps()).every((step) => !step.done)).toBe(true);
+  expect(await store.onboardingFor('stranger')).toBeUndefined();
+  const welcome = (await steps()).find((step) => step.kind === 'welcome')!.playbookId!;
+  expect(await store.readPlaybook('stranger', welcome)).toBe(false);
+  expect(await store.readPlaybook(lead.userId, 'absent')).toBe(false);
+  await Promise.all([store.readPlaybook(lead.userId, welcome), store.readPlaybook(lead.userId, welcome)]);
+  expect((await steps()).filter((step) => step.done).map((step) => step.kind)).toEqual(['welcome']);
+  const profile = { name: 'Greta Example', line: '', work: '', timeZone: null, skills: [], wants: [], showEmail: false };
+  await store.saveProfile(lead.userId, profile, now);
+  const me = (await store.profileOf(lead.userId))!;
+  const started = await store.changeTeams(lead.userId, { kind: 'start', team: { name: 'Events', purpose: 'Prepare events' } }, now);
+  if (!started || !('teams' in started)) throw new Error('Expected the new team');
+  const team = started.teams[0]!.id;
+  await store.changeTeams(lead.userId, { kind: 'add', team, members: [me.id] }, now);
+  await store.changeTeams(lead.userId, { kind: 'remove', team, member: me.id }, now);
+  const task = (await store.tasksFor(lead.userId))!.tasks[0]!.id;
+  await store.claimTask(lead.userId, task, now);
+  await store.giveBackTask(lead.userId, task, 'Another week', now);
+  expect((await steps()).filter((step) => !step.done).map((step) => step.kind)).toEqual(['claude']);
+  await Promise.all([store.connected(lead.userId), store.connected(lead.userId)]);
+  await evictDurableObject(store);
+  expect((await steps()).every((step) => step.done)).toBe(true);
+  expect(await store.feedFor(lead.userId)).toMatchObject({ xp: 30, mine: [{ kind: 'onboarding', xp: 30 }] });
+});
