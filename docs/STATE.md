@@ -5,15 +5,13 @@ The orchestrator keeps this page true. It is the first thing a new session reads
 **Updated:** 2026-12-01 by the orchestrator
 **Phase:** 3. Epics 1–4 have been accepted. Epic 4's three scheduled stories reached Done on main in [#10](https://github.com/themariodiego/nucleate.app/pull/10). Decision S3 schedules NA-38 after Epic 8 and NA-40 after Epic 6.
 **Current epic:** 5, Playbooks and onboarding, starts from accepted main at `c63d96c` on `epic/5-playbooks-and-onboarding`. [Draft PR #11](https://github.com/themariodiego/nucleate.app/pull/11)
-**Current stories:** NA-41 is In Acceptance. NA-42 corrected reload and Forward and is In Progress pending a decision on three further review findings. NA-43 and NA-44 are verifying the member checklist and the lead’s onboarding views in parallel. [NA-41 evidence](https://nucleate-app-evidence.pages.dev/na-41/)
+**Current stories:** NA-41 is In Acceptance. NA-42 is correcting draft recovery across tabs, notification reads after account changes, and focus during delayed publication in its owner-authorized fourth correction cycle. NA-43 and NA-44 continue in parallel. [NA-41 evidence](https://nucleate-app-evidence.pages.dev/na-41/)
 **Waiting for acceptance:** None.
 **Models:** This Codex Plus continuation uses Codex stage agents and high-effort independent QA.
 
 ## Needs a human
 
 Things only a person can do. Newest first. Remove a line when it is done.
-
-- [ ] **NA-42 needs a decision on a further correction cycle.** After the authorized third cycle, independent review found a notification read can be applied to a different signed-in member, concurrent new-guide drafts share a save slot, and a delayed publication closes an active More menu. The owner has been asked to authorize one cycle for these findings. [Review](reviews/na-42-review.md)
 
 - [ ] From the gate's design pass: every Alpha person is "… Example", so every avatar reads "AE". Say whether the ten demo people get distinct names (new films for the stories whose films show them).
 - [ ] From story 3.5 (`docs/reviews/na-32-review.md`): a wrong approval has no correction and no Undo. Say whether a lead may correct an approval (it needs a ledger kind of its own, since one task is credited once), and whether it is Epic 3's or Epic 8's. Also within A39's words: two different reviewers can each earn 5 XP on one task (one sends back fast, another approves fast).
@@ -54,6 +52,7 @@ One line per story or event, newest first: date, key, what happened, rounds, sen
 
 | Date | Key | What happened | Rounds | Send-backs |
 | --- | --- | --- | --- | --- |
+| 2026-12-01 | NA-42 | The owner authorized one further cycle covering the three review findings and continued parallel onboarding work. | | |
 | 2026-12-01 | NA-42 | The authorized third cycle passed all 329 browser cases. Reload and Forward preserve newer feedback. Three further findings await an owner decision. [Review](reviews/na-42-review.md) | 5 + 3 + 2 + 3 | 3, including the authorized third cycle |
 | 2026-12-01 | Epic 5 | The owner authorized one additional NA-42 build and review cycle and parallel work on NA-43 and NA-44. NA-43 returned for confirmed connection credit, chapter-name wrapping and keyboard focus. [NA-43 review](reviews/na-43-review.md) | | |
 | 2026-12-01 | NA-42 | In Progress after two review returns. Draft and audit recovery, version comparisons, and both restore columns passed independent inspection. One shared notification history issue remains. [Review](reviews/na-42-review.md) | 5 + 3 + 2 | 2 |
