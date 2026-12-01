@@ -26,12 +26,16 @@ test('AC1: Home offers all five first steps on a phone', async ({ page }) => {
   await test.step('Find your five first steps', async () => {
     await expect(closeUp(checklist(page).getByRole('heading'))).toHaveText('Your first steps');
     await expect(checklist(page).getByRole('listitem')).toHaveCount(5);
-    for (const step of steps) await expect(row(page, step)).toBeVisible();
+    for (const step of steps.slice(0, 2)) await expect(closeUp(row(page, step))).toBeVisible();
     await expect(
       row(page, 'Complete your profile').getByText('Complete', { exact: true }),
     ).toBeVisible();
     expect(await misfits(page)).toEqual([]);
     await expectNoAccessibilityViolations(page);
+  });
+  await test.step('Join a team, claim a task and connect Claude', async () => {
+    await row(page, 'Claim a first task').scrollIntoViewIfNeeded();
+    for (const step of steps.slice(2)) await expect(closeUp(row(page, step))).toBeVisible();
   });
   await test.step('Find the address to add in Claude', async () => {
     await checklist(page).getByText('Connect Claude', { exact: true }).click();
