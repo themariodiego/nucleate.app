@@ -6275,8 +6275,8 @@
       "source": "docs/stories/nucleate-app-epic-5-stories.md#story-53-follow-my-onboarding-checklist",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-01T06:43",
-      "updates": 5,
+      "updated": "2026-12-01T06:44",
+      "updates": 6,
       "comments": [
         {
           "at": "2026-12-01T04:31",
@@ -6307,6 +6307,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In Progress. Review return 1. Record Connect Claude only after a confirmed exchange or authenticated initialization, keeping callback delivery independent of onboarding writes; recognize only completed historical connections. At four steps and after abandoned authorization prove no onboarding XP/feed, then prove one award/line after actual connection and after repeating it. Wrap valid long names inside chooser controls at both viewport sizes. Keep keyboard focus in the checklist when a live update removes its focused step, without stealing focus if it moved elsewhere. See docs/reviews/na-43-review.md."
+        },
+        {
+          "at": "2026-12-01T06:44",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 07b914d."
         }
       ]
     },
