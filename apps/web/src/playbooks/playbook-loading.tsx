@@ -14,7 +14,9 @@ export function PlaybookLoading({ mode }: { mode?: 'new' | 'edit' | 'history' | 
         keepFocus?.(true);
     };
     document.addEventListener('focusin', moved);
-    return () => document.removeEventListener('focusin', moved);
+    return () => {
+      document.removeEventListener('focusin', moved);
+    };
   }, [keepFocus]);
   const words = text.playbooks;
   const editor = mode === 'new' || mode === 'edit';
