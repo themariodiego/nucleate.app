@@ -714,3 +714,23 @@ it('prioritises unfinished members strictly after fourteen days since joining or
     { id: fresh.id, days: 13, stuck: false, done: 0 },
   ]);
 });
+
+it('restoring an already finished step to an empty checklist credits completion exactly once', async () => {
+  const store = newChapter();
+  const greta = { ...member('Greta Example'), role: 'lead' as const };
+  await store.loadDemo([greta], now);
+  const initial = await store.onboardingFor(greta.userId);
+  const include = (id: string, enabled: boolean) =>
+    store.manageOnboarding(greta.userId, now, { kind: 'include', id, enabled });
+  for (const step of initial ?? []) await include(step.id, false);
+  expect(await store.feedFor(greta.userId)).toMatchObject({ xp: 0 });
+  const profile = initial?.find((step) => step.kind === 'profile');
+  if (!profile) throw new Error('Expected the starter profile step');
+  await include(profile.id, true);
+  await include(profile.id, false);
+  await include(profile.id, true);
+  expect(await store.feedFor(greta.userId)).toMatchObject({
+    xp: 30,
+    mine: [{ kind: 'onboarding' }],
+  });
+});

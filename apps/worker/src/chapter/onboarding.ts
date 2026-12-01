@@ -132,7 +132,7 @@ export function manageOnboarding(
     WHERE m.status = 'active' GROUP BY m.id ORDER BY m.name COLLATE NOCASE, m.id
   `);
   const people = rows.map(({ id, name, joined, last, done, awarded }) => {
-    if (change?.kind === 'include' && !change.enabled && total > 0 && done === total && !awarded)
+    if (change?.kind === 'include' && total > 0 && done === total && !awarded)
       credit(tx, { memberId: id, amount: onboardingXp, kind: 'onboarding', taskId: null }, now);
     const stuck = !awarded && done < total && now.getTime() - Math.max(joined, last) > 14 * day;
     const days = Math.max(0, Math.floor((now.getTime() - joined) / day));
