@@ -109,7 +109,7 @@ export function useMoreSheet() {
     show: () => {
       void router.navigate({
         href: location,
-        state: (now) => ({ ...now, more: now.__TSR_key ?? true }),
+        state: (now) => ({ ...now, more: now.__TSR_key ?? now.key ?? true }),
         resetScroll: false,
       });
     },

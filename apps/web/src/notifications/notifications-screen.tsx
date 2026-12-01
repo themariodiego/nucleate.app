@@ -101,9 +101,10 @@ export function OpenNotification({ id, children }: NotificationProps) {
   const { chapter, member } = useMe();
   // More adds a sheet over the same record. Its history state names the entry underneath it.
   const entry = useLocation({
-    select: ({ state }) => (typeof state.more === 'string' ? state.more : state.__TSR_key),
+    select: ({ state }) =>
+      typeof state.more === 'string' ? state.more : (state.__TSR_key ?? state.key),
   });
-  const receipt = `notification-read:${chapter.slug}:${member.id}:${entry}:${id}`;
+  const receipt = ['notification-read', chapter.slug, member.id, entry, id].join(':');
   return (
     <NotificationRead key={receipt} receipt={receipt} entry={entry} id={id}>
       {children}
@@ -148,7 +149,7 @@ function NotificationRead({
       !target ||
       covered ||
       window.location.pathname !== openedAt ||
-      router.history.location.state.__TSR_key !== entry
+      (router.history.location.state.__TSR_key ?? router.history.location.state.key) !== entry
     )
       return;
     if (!opened) window.dispatchEvent(new Event(read));
