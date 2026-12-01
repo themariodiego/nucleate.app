@@ -138,4 +138,11 @@ test('A changed sign-in refuses the original notice without recording a receipt 
   expect(await receipts()).toHaveLength(1);
   await gamma.signInAs('carl');
   await expect(counts()).resolves.toEqual({ count: 1 });
+  await page.goto('/' + gamma.slug + '/notifications');
+  const currentPopup = page.context().waitForEvent('page');
+  await row.click({button:'middle'});
+  const current = await currentPopup;
+  await expect(current).toHaveURL('/' + gamma.slug + '/playbooks/' + welcome.id);
+  await expect(counts()).resolves.toEqual({count:0});
+  await current.close();
 });

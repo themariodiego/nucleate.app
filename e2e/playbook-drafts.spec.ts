@@ -338,6 +338,8 @@ test('Two resume links merge different fields and keep both conflicting values t
   const library = '/' + gamma.slug + '/playbooks';
   await page.goto(library + '/new');
   await page.getByLabel('Title',{exact:true}).fill('Welcome desk');
+  await page.getByLabel('Category',{exact:true}).fill('Events');
+  await page.getByLabel('Purpose',{exact:true}).fill('Welcome the chapter.');
   await page.getByLabel('Guide text').fill('Set out the badges.');
   await page.goto(library);
   const other = await page.context().newPage();
@@ -359,11 +361,19 @@ test('Two resume links merge different fields and keep both conflicting values t
   const conflict = other.getByRole('group',{name:/Guide text.*two tabs/});
   await expect(conflict).toContainText('Sort by name.');
   await expect(conflict).toContainText('Sort by team.');
-  await conflict.getByRole('button',{name:'Sort by team.',exact:true}).click();
+  await conflict.getByRole('listitem').filter({hasText:'Sort by team.'}).getByRole('button',{name:'Keep this text'}).click();
   await page.reload();
   await expect(page.getByLabel('Guide text')).toHaveValue('Sort by team.');
   await expect(page.getByLabel('Title',{exact:true})).toHaveValue('Reception desk');
   await expect(page.getByRole('group',{name:/Guide text.*two tabs/})).toHaveCount(0);
+  await page.getByRole('button',{name:'Preview'}).click();
+  await other.getByLabel('Guide text').fill('Use the updated team list.');
+  await page.getByRole('button',{name:'Publish', exact:true}).click();
+  await expect(page.getByRole('alert')).toContainText('changed in another tab');
+  await expect(page.getByLabel('Guide text')).toHaveValue('Use the updated team list.');
+  await page.getByRole('button',{name:'Preview'}).click();
+  await page.getByRole('button',{name:'Publish',exact:true}).click();
+  await expect(page.getByText('Use the updated team list.',{exact:true})).toBeVisible();
 });
 
 test('Removing a focused resume link hands the keyboard to Write a playbook @phone', async ({page}) => {
