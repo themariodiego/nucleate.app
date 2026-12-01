@@ -209,7 +209,10 @@ it('tells every member the tasks a chapter starts with, each a clear task on the
       { id: events, name: 'Events' },
       { id: 'demo-alpha-team-2', name: 'Partnerships' },
     ]);
-    expect(playbooks).toEqual([{ id: welcome, title: 'Welcome to your chapter workspace' }]);
+    expect(playbooks).toEqual([
+      { id: 'demo-alpha-meetup', title: 'Prepare a meetup room' },
+      { id: welcome, title: 'Welcome to your chapter workspace' },
+    ]);
     // What every chapter starts with, until a lead sets something else.
     expect({ xp, timeZone }).toEqual({ xp: { small: 10, medium: 25, large: 50 }, timeZone: 'UTC' });
   }

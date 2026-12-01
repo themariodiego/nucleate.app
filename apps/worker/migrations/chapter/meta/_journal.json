@@ -148,6 +148,13 @@
       "when": 1796042483824,
       "tag": "0020_mail_delivery_retry",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1796055276324,
+      "tag": "0021_playbook_reading",
+      "breakpoints": true
     }
   ]
 }

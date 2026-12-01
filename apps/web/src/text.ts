@@ -144,14 +144,30 @@ export const text = {
     },
     playbooks: {
       name: 'Playbooks',
-      toCome: 'How your chapter does things will be here, step by step.',
-      firstStep: ['Add skills to build', 'Change skills to build'],
     },
     growth: {
       name: 'Growth',
       toCome: 'Your record, your goals and new opportunities will be here.',
       firstStep: ['Add skills to build', 'Change skills to build'],
     },
+  },
+  playbooks: {
+    search: 'Search playbooks',
+    category: 'Category',
+    all: 'All categories',
+    empty: 'Your chapter’s published playbooks will appear here.',
+    matches: (count: number) => (count === 1 ? '1 playbook matches.' : `${count} playbooks match.`),
+    noMatch: 'No playbooks match.',
+    clear: 'Clear filters',
+    failed: 'Your playbooks could not be loaded.',
+    missing: 'Playbook not found',
+    browse: 'Browse playbooks',
+    contents: 'On this page',
+    overview: 'Overview',
+    owner: (name: string) => `Owner: ${name}`,
+    leads: 'Chapter leads',
+    reviewed: 'Last reviewed:',
+    noReview: 'No review recorded',
   },
   // What stands around every screen of a chapter: the rail on a computer, the bar on a phone, and
   // the sheet behind More.

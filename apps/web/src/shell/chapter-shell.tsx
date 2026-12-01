@@ -53,12 +53,12 @@ export function ChapterShell({ chapter }: { chapter: string }) {
   const pressed = useLocation({ select: ({ state }) => state.pressed ?? false });
   const { route, place } = useWhere();
   // Every screen stands in a form's column, but the board, which has four columns to hold, and a
-  // task's own page, which is read in a reading column (story 3.4); the form a task is written in
+  // task or playbook, which uses the reading column. The form a task is written in
   // keeps a form's width inside it, since the two share that address.
   const width =
     route === '/$chapter/$place' && place === 'board'
       ? 'max-w-board'
-      : route === '/$chapter/task/$id'
+      : route === '/$chapter/task/$id' || place === 'playbooks'
         ? 'max-w-reading'
         : 'max-w-form';
   // What the member saved since the chapter answered, and where the name step was saved.

@@ -42,6 +42,15 @@ function demoChapter(
       teamId: `demo-${slug}-team-1`,
       publishedBy: memberId('lead'),
     },
+    playbook: {
+      id: `demo-${slug}-meetup`,
+      title: 'Prepare a meetup room',
+      category: 'Events',
+      purpose: 'Set up a room before members arrive.',
+      ownerId: memberId('coordinator'),
+      reviewedAt: new Date('2026-10-12T12:00:00Z'),
+      body: '## Before the meetup\nWalk through the room as a guest. Check that the entrance and aisles are clear.\n\nConnect the projector and open the slides. Check the sound from the back row.\n\n## Open the doors\nPut a welcome sign at the entrance.\n\nAsk a teammate to greet each guest and point out seats.',
+    },
     finished: {
       id: `demo-${slug}-finished`,
       title: slug === 'alpha' ? 'Finish the welcome guide' : 'Finish the open house guide',

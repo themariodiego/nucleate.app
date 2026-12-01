@@ -9,8 +9,8 @@ import { EmptyState } from '../ui/empty-state';
 import { useMe, useTitleTakesKeyboard } from './chapter';
 import type { Place } from './navigation';
 
-/** A place that has nothing of its own yet. Board has: the chapter's tasks (story 3.1). */
-type EmptyPlace = Exclude<Place, 'board'>;
+/** A place that has nothing of its own yet. Board and Playbooks have content of their own. */
+type EmptyPlace = Exclude<Place, 'board' | 'playbooks'>;
 
 /**
  * A place's card while the place has nothing of its own yet: its name, what `children` add, what
@@ -59,7 +59,6 @@ const firstSteps: Record<EmptyPlace, [part: string, done: (member: Member) => bo
   focus: ['timeZone', ({ timeZone }) => timeZone !== null],
   rank: ['photo', ({ photo }) => photo !== null],
   events: ['work', ({ work }) => work !== ''],
-  playbooks: ['wants', ({ wants }) => wants.length > 0],
   growth: ['wants', ({ wants }) => wants.length > 0],
 };
 
