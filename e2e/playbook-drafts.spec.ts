@@ -332,3 +332,36 @@ test('An open More menu keeps its keyboard position when a publication finishes 
   await expect(page).toHaveURL(path);
   await expect(page.getByText('Prepare the seats.', { exact: true })).toBeVisible();
 });
+
+test('Two resume links merge different fields and keep both conflicting values through reload @phone', async ({page}) => {
+  const gamma = await gammaWith(page);
+  const library = '/' + gamma.slug + '/playbooks';
+  await page.goto(library + '/new');
+  await page.getByLabel('Title',{exact:true}).fill('Welcome desk');
+  await page.getByLabel('Guide text').fill('Set out the badges.');
+  await page.goto(library);
+  const other = await page.context().newPage();
+  await other.goto(library);
+  for (const tab of [page,other]) {
+    await tab.getByRole('link',{name:/Resume draft.*Welcome desk/}).click();
+    await expect(tab.getByLabel('Title',{exact:true})).toHaveValue('Welcome desk');
+  }
+  await page.getByLabel('Title',{exact:true}).fill('Reception desk');
+  await other.getByLabel('Guide text').fill('Prepare the badges.');
+  await page.reload();
+  await expect(page.getByLabel('Title',{exact:true})).toHaveValue('Reception desk');
+  await expect(page.getByLabel('Guide text')).toHaveValue('Prepare the badges.');
+  await other.reload();
+  await expect(other.getByLabel('Guide text')).toHaveValue('Prepare the badges.');
+  await page.getByLabel('Guide text').fill('Sort by name.');
+  await other.getByLabel('Guide text').fill('Sort by team.');
+  await other.reload();
+  const conflict = other.getByRole('group',{name:/Guide text.*two tabs/});
+  await expect(conflict).toContainText('Sort by name.');
+  await expect(conflict).toContainText('Sort by team.');
+  await conflict.getByRole('button',{name:'Sort by team.',exact:true}).click();
+  await page.reload();
+  await expect(page.getByLabel('Guide text')).toHaveValue('Sort by team.');
+  await expect(page.getByLabel('Title',{exact:true})).toHaveValue('Reception desk');
+  await expect(page.getByRole('group',{name:/Guide text.*two tabs/})).toHaveCount(0);
+});

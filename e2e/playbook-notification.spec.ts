@@ -93,6 +93,24 @@ test('A changed sign-in refuses the original notice without recording a receipt 
   const row = page.getByRole('list', { name: 'Unread' }).getByRole('link');
   await expect(row).toBeVisible();
   await gamma.signInAs('carl');
+  // The actual anchor is what a native new tab receives. It has no router state from this tab.
+  const popup = page.context().waitForEvent('page');
+  await row.click({ button: 'middle' });
+  const native = await popup;
+  await expect(native.getByRole('heading', {name:'This notification could not be opened'})).toBeVisible();
+  expect(await native.evaluate(() => Object.keys(sessionStorage).filter(key => key.startsWith('notification-read:')))).toEqual([]);
+  await expect(counts()).resolves.toEqual({count:1});
+  await gamma.signInAs('greta');
+  await expect(counts()).resolves.toEqual({count:1});
+  // A bookmarked older link without a recipient must never take its owner from the new session.
+  const old = new URL(native.url());
+  old.search = '';
+  old.hash = '';
+  await native.goto(old.href);
+  await expect(native.getByRole('link', {name:'Open Notifications'})).toBeVisible();
+  await expect(counts()).resolves.toEqual({count:1});
+  await native.close();
+  await gamma.signInAs('carl');
   const read = () => page.waitForResponse((r) => r.url().endsWith('/read'));
   const refused = read();
   await row.press('Enter');
