@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, gte, isNull, lt, lte, or } from 'drizzle-orm';
+import { and, asc, eq, gt, gte, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import { clock } from '../clock';
 import { openDirectory } from '../directory/directory';
 import { connectorRecords as records } from '../directory/schema';
@@ -110,4 +110,27 @@ export function connectorRecords(env: Env) {
       };
     },
   };
+}
+
+/** The first proven connection of each current directory member in this chapter, in milliseconds.
+ * The provider keeps seconds. A rotated grant proves the original exchange even after its tokens
+ * expire. When no issuance date survives, the grant creation is the historical lower bound.
+ * The key ranges use the provider's user and grant prefixes and the primary-key index.
+ */
+export function connectionDates(env: Env, chapterId: string, userId?: string) {
+  const now = clock.now().getTime();
+  return openDirectory(env).all<{ userId: string; at: number }>(sql`
+    SELECT m.user_id AS userId, 1000 * min(coalesce(t.value ->> '$.createdAt',
+      CASE WHEN g.value ->> '$.previousRefreshTokenId' IS NOT NULL THEN g.value ->> '$.createdAt' END)) AS at
+    FROM memberships m CROSS JOIN connector_records g
+    LEFT JOIN connector_records t
+      ON t.key >= 'token:' || m.user_id || ':' || (g.value ->> '$.id') || ':'
+      AND t.key < 'token:' || m.user_id || ':' || (g.value ->> '$.id') || ';'
+      AND (t.expires_at IS NULL OR t.expires_at > ${now})
+    WHERE m.chapter_id = ${chapterId} ${userId === undefined ? sql`` : sql`AND m.user_id = ${userId}`}
+      AND g.key >= 'grant:' || m.user_id || ':' AND g.key < 'grant:' || m.user_id || ';'
+      AND (g.expires_at IS NULL OR g.expires_at > ${now})
+      AND g.value ->> '$.userId' = m.user_id AND g.value ->> '$.metadata.chapterId' = m.chapter_id
+    GROUP BY m.user_id HAVING at IS NOT NULL
+  `);
 }

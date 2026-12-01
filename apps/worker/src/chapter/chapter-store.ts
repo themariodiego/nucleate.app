@@ -56,6 +56,7 @@ import {
 import { changed, isActive, seen, seenColumns } from './members';
 import { preferences, setPreference, deliver, pendingMail } from './mail';
 import { needsDigestSchedule, scheduleDigests } from './digest';
+import { connectionDates } from '../connector/records';
 import { checklist, manageOnboarding, tickCustom, stepDone } from './onboarding';
 import { notificationsFor } from './notifications';
 import { daysPass, nudgePass, snoozeTask, stillOnIt, type Nudged } from './nudges';
@@ -1166,10 +1167,19 @@ export class ChapterStore extends DurableObject<Env> {
     });
   }
 
-  manageOnboarding(userId: string, now: Date, change?: ChecklistChange) {
-    const report = this.#db.transaction((tx) =>
-      this.#may(tx, userId, 'manage-onboarding') ? manageOnboarding(tx, now, change) : undefined,
-    );
+  async manageOnboarding(userId: string, now: Date, change?: ChecklistChange) {
+    if (!this.#db.transaction((tx) => this.#may(tx, userId, 'manage-onboarding'))) return undefined;
+    const chapterId = this.ctx.id.name;
+    if (!chapterId) throw new Error('Missing chapter identity');
+    const connections = await connectionDates(this.env, chapterId);
+    const report = this.#db.transaction((tx) => {
+      if (!this.#may(tx, userId, 'manage-onboarding')) return undefined;
+      for (const connection of connections) {
+        const member = this.#actor(tx, connection.userId);
+        if (member) stepDone(tx, member.id, 'claude', new Date(connection.at), undefined, now);
+      }
+      return manageOnboarding(tx, now, change);
+    });
     if (change && report && report !== 'missing') this.broadcast(liveEvents.onboarding);
     return report;
   }
@@ -1183,10 +1193,10 @@ export class ChapterStore extends DurableObject<Env> {
     return Boolean(member);
   }
 
-  connected(userId: string) {
+  connected(userId: string, at = clock.now()) {
     const member = this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
-      return actor && stepDone(tx, actor.id, 'claude', clock.now()) && actor.id;
+      return actor && stepDone(tx, actor.id, 'claude', at, undefined, clock.now()) && actor.id;
     });
     if (member) this.#notifyTabs(member, liveEvents.onboarding);
   }

@@ -29,6 +29,7 @@ export function stepDone(
   kind: Exclude<StepKind, 'custom'>,
   now: Date,
   guide?: string,
+  creditedAt = now,
 ) {
   const where = and(
     eq(steps.kind, kind),
@@ -36,10 +37,16 @@ export function stepDone(
   );
   const matching = tx.select({ id: steps.id }).from(steps).where(where).all();
   if (!matching.length) return false;
-  return mark(tx, memberId, matching, now);
+  return mark(tx, memberId, matching, now, creditedAt);
 }
 
-function mark(tx: Transaction, memberId: string, matching: { id: string }[], now: Date) {
+function mark(
+  tx: Transaction,
+  memberId: string,
+  matching: { id: string }[],
+  now: Date,
+  creditedAt = now,
+) {
   const marked = tx
     .insert(progress)
     .values(matching.map(({ id }) => ({ memberId, stepId: id, createdAt: now })))
@@ -49,7 +56,7 @@ function mark(tx: Transaction, memberId: string, matching: { id: string }[], now
   if (!marked.length) return false;
   const active = checklist(tx, memberId);
   if (active.length && active.every((step) => step.done)) {
-    credit(tx, { memberId, kind: 'onboarding', taskId: null, amount: onboardingXp }, now);
+    credit(tx, { memberId, kind: 'onboarding', taskId: null, amount: onboardingXp }, creditedAt);
   }
   return true;
 }

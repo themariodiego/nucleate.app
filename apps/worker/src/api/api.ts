@@ -7,7 +7,8 @@ import { unsubscribe } from '../auth/unsubscribe';
 import { invitation } from '../auth/invitation';
 import { signIn } from '../auth/sign-in';
 import { chapterStore } from '../chapter/doors';
-import { consent, hasConnection } from '../connector/consent';
+import { consent } from '../connector/consent';
+import { connectionDates } from '../connector/records';
 import { chaptersOf, type OwnChapter } from '../directory/memberships';
 import { feed } from './feed';
 import { invitations } from './invitations';
@@ -44,9 +45,12 @@ async function onboarding(c: Context<InChapter>, guide?: string) {
   const store = chapterStore(c.env, c.var.chapter);
   const steps = await store.onboardingFor(c.var.userId);
   if (guide && !steps?.some((step) => !step.done && step.playbookId === guide)) return steps;
-  if (steps?.some((step) => step.kind === 'claude' && !step.done) && (await hasConnection(c))) {
-    await store.connected(c.var.userId);
-    return store.onboardingFor(c.var.userId);
+  if (steps?.some((step) => step.kind === 'claude' && !step.done)) {
+    const [connection] = await connectionDates(c.env, c.var.chapter.id, c.var.userId);
+    if (connection) {
+      await store.connected(c.var.userId, new Date(connection.at));
+      return store.onboardingFor(c.var.userId);
+    }
   }
   return steps;
 }
