@@ -39,9 +39,11 @@ test('AC1: Home offers all five first steps on a phone', async ({ page }) => {
   });
   await test.step('Find the address to add in Claude', async () => {
     await checklist(page).getByText('Connect Claude', { exact: true }).click();
-    await expect(
-      closeUp(checklist(page).getByText(new URL('/mcp', page.url()).href)),
-    ).toBeVisible();
+    const address = checklist(page).getByText(new URL('/mcp', page.url()).href);
+    await address.evaluate((element) => {
+      element.scrollIntoView({ block: 'center' });
+    });
+    await expect(closeUp(address)).toBeVisible();
   });
 });
 
