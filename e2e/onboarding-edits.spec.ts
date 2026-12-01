@@ -122,3 +122,60 @@ test('a custom completion updates the count immediately and preserves intentiona
   await page.reload();
   await expect(list).toContainText('2 of 6 complete');
 });
+
+test('a refused Add returns the keyboard from the removed row and respects a move away @phone', async ({
+  page,
+}, info) => {
+  if (info.project.name === 'verify') await page.setViewportSize({ width: 1440, height: 900 });
+  const { slug } = await gammaWith(page);
+  await edit(page, slug);
+  const field = page.getByLabel('New custom step');
+  const add = page.getByRole('button', { name: 'Add step', exact: true });
+  const elsewhere = page.getByRole('checkbox', { name: 'Connect Claude' });
+  await field.fill(custom);
+  for (const leaveRow of [false, true]) {
+    const gate = await holdAnswers(page, '**/onboarding/manage');
+    await add.press('Enter');
+    await gate.requested;
+    const move = page.getByRole('button', { name: `Move ${custom} earlier` });
+    await move.focus();
+    await expect(move).toBeFocused();
+    if (leaveRow) await elsewhere.focus();
+    gate.answer(false);
+    await expect(page.getByRole('alert')).toBeVisible();
+    await expect(move).toHaveCount(0);
+    await expect(field).toHaveValue(custom);
+    await expect(leaveRow ? elsewhere : field).toBeFocused();
+  }
+});
+
+test('an unavailable Add step keeps its keyboard stop and disabled appearance under hover and press @phone', async ({
+  page,
+}, info) => {
+  if (info.project.name === 'verify') await page.setViewportSize({ width: 1440, height: 900 });
+  const { slug } = await gammaWith(page);
+  await edit(page, slug);
+  const field = page.getByLabel('New custom step');
+  const add = page.getByRole('button', { name: 'Add step', exact: true });
+  const quiet = async () => {
+    await expect(add).toHaveCSS('background-color', 'rgb(229, 231, 234)');
+    await expect(add).toHaveCSS('color', 'rgb(91, 97, 110)');
+    await expect(add).toHaveCSS('cursor', 'not-allowed');
+    await expect(add).toHaveCSS('scale', 'none');
+  };
+  await field.focus();
+  await page.keyboard.press('Tab');
+  await expect(add).toBeFocused();
+  await expect(add).toBeDisabled();
+  await quiet();
+  await add.hover({ force: true });
+  await quiet();
+  await page.keyboard.down('Space');
+  await quiet();
+  await page.keyboard.up('Space');
+  await expect(add).toBeFocused();
+  await field.fill(custom);
+  await page.mouse.move(0, 0);
+  await expect(add).toBeEnabled();
+  await expect(add).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+});
