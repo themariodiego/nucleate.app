@@ -159,10 +159,11 @@ it('upgrades installed guides and archived snapshots without inventing their pub
   const chapter = env.CHAPTER.getByName('demo-alpha');
   const id = 'demo-alpha-meetup';
   await runInDurableObject(chapter, (_, { storage }) => {
+    storage.sql.exec('ALTER TABLE onboarding_steps DROP COLUMN enabled');
     storage.sql.exec('ALTER TABLE playbooks DROP COLUMN publication');
     storage.sql.exec('ALTER TABLE playbook_versions DROP COLUMN publication');
     storage.sql.exec(
-      'DELETE FROM __drizzle_migrations WHERE created_at = (SELECT MAX(created_at) FROM __drizzle_migrations)',
+      'DELETE FROM __drizzle_migrations WHERE created_at > (SELECT created_at FROM __drizzle_migrations ORDER BY created_at LIMIT 1 OFFSET 23)',
     );
     storage.sql.exec(
       'INSERT INTO playbook_versions(guide_id, version, content) VALUES (?,1,?)',

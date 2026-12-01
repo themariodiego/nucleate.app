@@ -176,6 +176,13 @@
       "when": 1796127515048,
       "tag": "0024_playbook_publication_audit",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1796127613204,
+      "tag": "0025_onboarding_configuration",
+      "breakpoints": true
     }
   ]
 }

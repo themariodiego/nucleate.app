@@ -158,6 +158,9 @@
 /* While the keyboard is in use: something on the page shows a focus ring. */
 @custom-variant keyboard (:root:has(:focus-visible) &);
 
+/* Focusable, unavailable actions share native disabled colours. Working buttons keep their spinner. */
+@custom-variant unavailable (&:is(:disabled, [aria-disabled='true']:not([aria-busy='true'])));
+
 /*
  * A window too short for a tall card with the logo above it: under 664 pixels high, which is what
  * a phone of today leaves a page between its browser's bars. A screen marked as tall gives the

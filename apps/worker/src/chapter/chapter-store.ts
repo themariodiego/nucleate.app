@@ -9,6 +9,7 @@ import {
   type memberStatuses,
   type ChapterContents,
   type ChapterSettings,
+  type ChecklistChange,
   type Feed,
   type FeedPage,
   type Publication,
@@ -56,7 +57,14 @@ import {
 import { changed, isActive, seen, seenColumns } from './members';
 import { preferences, setPreference, deliver, pendingMail } from './mail';
 import { needsDigestSchedule, scheduleDigests } from './digest';
-import { checklist, stepDone } from './onboarding';
+import { connectionDates } from '../connector/records';
+import {
+  checklist,
+  manageOnboarding,
+  reconcileConnection,
+  tickCustom,
+  stepDone,
+} from './onboarding';
 import {
   createGuide,
   publishedGuides,
@@ -1200,10 +1208,41 @@ export class ChapterStore extends DurableObject<Env> {
     });
   }
 
-  connected(userId: string) {
+  async manageOnboarding(userId: string, now: Date, change?: ChecklistChange) {
+    if (!this.#db.transaction((tx) => this.#may(tx, userId, 'manage-onboarding'))) return undefined;
+    const chapterId = this.ctx.id.name;
+    if (!chapterId) throw new Error('Missing chapter identity');
+    const connections = await connectionDates(this.env, chapterId);
+    const newlyConnected: string[] = [];
+    const report = this.#db.transaction((tx) => {
+      if (!this.#may(tx, userId, 'manage-onboarding')) return undefined;
+      for (const connection of connections) {
+        const member = this.#actor(tx, connection.userId);
+        if (member && reconcileConnection(tx, member.id, new Date(connection.at), now)) {
+          newlyConnected.push(member.id);
+        }
+      }
+      return manageOnboarding(tx, now, change);
+    });
+    // A changed checklist already reaches every open Home. A report read only wakes new marks.
+    if (change && report && report !== 'missing') this.broadcast(liveEvents.onboarding);
+    else for (const id of newlyConnected) this.#notifyTabs(id, liveEvents.onboarding);
+    return report;
+  }
+
+  tickCustom(userId: string, id: string) {
     const member = this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
-      return actor && stepDone(tx, actor.id, 'claude', clock.now()) && actor.id;
+      return actor && tickCustom(tx, actor.id, id, clock.now()) && actor.id;
+    });
+    if (member) this.#notifyTabs(member, liveEvents.onboarding);
+    return Boolean(member);
+  }
+
+  connected(userId: string, at = clock.now()) {
+    const member = this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      return actor && stepDone(tx, actor.id, 'claude', at, undefined, clock.now()) && actor.id;
     });
     if (member) this.#notifyTabs(member, liveEvents.onboarding);
   }
@@ -1297,7 +1336,10 @@ export class ChapterStore extends DurableObject<Env> {
         .from(playbooks)
         .orderBy(playbooks.title)
         .all(),
-      onboardingSteps: steps.orderBy(onboardingSteps.position).all(),
+      onboardingSteps: steps
+        .where(eq(onboardingSteps.enabled, true))
+        .orderBy(onboardingSteps.position)
+        .all(),
       tasks: db
         .select({ title, example })
         .from(tasks)

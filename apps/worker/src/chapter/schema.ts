@@ -137,6 +137,7 @@ export const playbookSuggestions = sqliteTable(
 
 export const onboardingSteps = sqliteTable('onboarding_steps', {
   id,
+  enabled: integer({ mode: 'boolean' }).notNull().default(true),
   kind: text({ enum: stepKinds }).notNull().default('custom'),
   playbookId: text().references(() => playbooks.id, { onDelete: 'set null' }),
   position: integer().notNull(),

@@ -6557,12 +6557,12 @@
       "story": "5.4",
       "title": "See who needs help getting started",
       "parent": "NA-5",
-      "status": "In Review",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-5-stories.md#story-54-see-who-needs-help-getting-started",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-01T13:51",
-      "updates": 12,
+      "updated": "2026-12-01T14:57",
+      "updates": 18,
       "comments": [
         {
           "at": "2026-12-01T05:16",
@@ -6635,8 +6635,78 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "NA-44 returned from its second review at 3a332de. Product changes are f8b955e and 4a58feb. Merge 0d87777 also brings in NA-43’s independent QA handover at c01b74c. NA-44 kept its earlier comments and review history.\n\nA report read now collects the active chapter members for whom it inserts a missing connection mark. Once the chapter transaction has committed, it sends the existing onboarding event to each of their Home tabs. Correcting a historical timestamp alone leaves the member’s visible checklist unchanged. A successful configuration change already broadcasts the same event across the chapter, so it sends one notification per tab.\n\nThe editor reads the actual keyboard target immediately before it applies a pending change and again before it settles that change. If a rollback removes the focused row, the preserved New custom step input takes focus. A control the person chose while waiting keeps focus. Add step stays in the tab order with an empty title, uses the disabled primary colours and ignores pointer and keyboard activation while unavailable. Shared buttons retain the spinner and progress cursor while their own action is running. The report skeleton reserves the name, progress and join-age lines of a member row. AC1 waits for the server to acknowledge the member’s completion with a 204 before it reloads.\n\nAt test-first commit 1c4f56b, the first affected Home socket received only the final test marker after the lead read the report. The unavailable button was black at 390 × 844 and 1440 × 900. Removing the focused temporary row left its input inactive at both widths. The initial rollback probe also surfaced the deliberately thrown SQLite error outside the Worker test. Commit ad96504 checks the same failure within the Durable Object where it occurs. The repeated red test then failed only for the missing onboarding event. The separate browser reproduction left a genuine issued grant in the directory, recreated the pre-tracking checklist with a local demo reset, and kept the member’s original Home open. The lead saw 2 of 5 while Home timed out at 1 of 5. The same browser now shows 2 of 5 with a checked Connect Claude row as soon as the lead opens the report. The red logs and screenshots are in /tmp/na44-return2 and the corrected Home images are in look/na44-return2.\n\nThe Worker regression opens three authenticated Home sockets. It verifies a rolled-back transaction, two members with successful exchanges, an unaffected third member, a repeated lead read and the later background writes. An ordered final socket message proves that each newly marked member received exactly one event. The browser regressions test refusing an add after the lead moves to the pending row and after moving away again. Both desktop and phone also check the empty Add at rest, under the pointer and while Space is held, and the active Add after a valid title.\n\nChanged files are apps/worker/src/chapter/{chapter-store,onboarding}.ts, apps/worker/src/connector/connector.test.ts, apps/web/src/{onboarding-screen.tsx,styles.css,ui/button.tsx}, e2e/{na-44,onboarding-edits}.spec.ts and docs/{ARCHITECTURE,DESIGN}.md.\n\nFactory round 1 on product commit 4a58feb passed typecheck, lint and formatting, all 497 related tests, all 14 focused browser cases, the separate live Home check and all 1,100 unit and Worker tests. Five one-worker browser shards passed 64, 83, 47, 62 and 62 cases. Their JSON reports match all 297 verify and 21 phone case IDs exactly once, with zero skipped, flaky or unexpected results. The local wrapper stopped after saving its fifth report. I ran the inventory comparison and remaining commands at the same commit.\n\npnpm check passed the backlog check, migration replay against the schema, all 183 isolation tests and both environment builds. The compressed shell is 173.7 KB against its 180 KB budget. At 390 × 844 and 1440 × 900 the loading member row measured 88.4 pixels and the first loaded row measured 89.4 pixels including its divider. The screenshots show the grey unavailable Add, black enabled Add, focused temporary reorder arrow, and the focus ring on the retained field beside the refusal. See look/na44-return2.\n\nA fresh seed and all three acceptance recordings ran under one exclusive lock. The 390-pixel frames show the unchecked Connect Claude label and checkbox, the completed custom step after reload, the leads-only message, Nora’s progress and join age, and her 15-day wait above Carl’s recent progress. All three films passed with zero missing close-up warnings. The local MP4s are under test-results/na-44-*-evidence (30.4, 16.3 and 17.6 seconds). The frame sheets are under look/na44-return2, and the earlier review screenshots are under test-results/design/NA-44."
+        },
+        {
+          "at": "2026-12-01T14:52",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Independent code and design review approved the corrected lead report and editor. The reviewed head passed types, lint, 1,100 unit and Worker tests, all 318 browser cases, database and isolation checks and the application bundle budget. Please record the three acceptance criteria."
+        },
+        {
+          "at": "2026-12-01T14:56",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC1 — A lead changes the chapter checklist: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "A lead changes the chapter checklist",
+              "path": "evidence/NA-44/ac1.webm",
+              "bytes": 1421889,
+              "url": "https://nucleate-app-evidence.pages.dev/na-44/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-01T14:56",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC2 — The report shows each member’s progress and join age: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "The report shows each member’s progress and join age",
+              "path": "evidence/NA-44/ac2.webm",
+              "bytes": 591472,
+              "url": "https://nucleate-app-evidence.pages.dev/na-44/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-01T14:56",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC3 — Members stuck for over 14 days appear first: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Members stuck for over 14 days appear first",
+              "path": "evidence/NA-44/ac3.webm",
+              "bytes": 833600,
+              "url": "https://nucleate-app-evidence.pages.dev/na-44/ac3.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-01T14:57",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "Independent QA passed all three acceptance criteria on product commit 4a58feb. One recording run on freshly seeded demo data produced all three films with no missing close-up notes. I inspected the 1280 × 720 frames and their 390-pixel copies every two seconds and more frequently at the end.\n\n- AC1 passed. “Meet your chapter buddy” appears in the chapter checklist from 12.72 to 14.92 seconds, “Connect Claude” is visibly unchecked from 16.68 to 19.00, and the member’s reloaded checklist shows the custom step as complete.\n- AC2 passed. Nora shows “2 of 5 complete” and “Joined today” from 9.44 to 11.92 seconds, and Carl and Greta both show “1 of 5 complete” and “Joined today” from 13.96 to 16.20.\n- AC3 passed. The report shows its two “No progress for over 14 days” rows above Carl, and the close-up from 13.28 to 16.72 seconds keeps Nora’s warning and Carl’s “2 of 5 complete” readable together.\n\nWatch all three recordings at https://nucleate-app-evidence.pages.dev/na-44/. Each public MP4 returned HTTP 200 and matched the original recording byte for byte. SHA-256, in criterion order:\n\n1. 2cd91c0c918642a4f8b0e965a993699aefeea52f31c70cc64a2f02b58d5626a7\n2. 846c85054d6ac5d2e56fa41c26de1a58bdfe478a77bbf0a0f578ea89b857c63a\n3. 9621f5424b35cef0276a2d7615f2b3c3cb40e8f5f3875915a735fcf359f5b39c\n\nTo record again with the local app running, use `pnpm seed && pnpm e2e:evidence e2e/na-44.spec.ts`."
+        },
+        {
+          "at": "2026-12-01T14:57",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. All three acceptance criteria passed independent visual QA. The gallery holds the verified recordings for product owner acceptance."
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-44/"
     },
     {
       "key": "NA-6",

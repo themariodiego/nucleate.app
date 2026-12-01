@@ -1,4 +1,10 @@
-import { consentSchema, onboardingSchema, whoAmISchema } from '@nucleate/shared';
+import {
+  consentSchema,
+  liveEvents,
+  onboardingReport,
+  onboardingSchema,
+  whoAmISchema,
+} from '@nucleate/shared';
 import {
   createExecutionContext,
   runInDurableObject,
@@ -1226,4 +1232,143 @@ it('a token issuance failure leaves the connector step open even after the code 
   expect(
     onboardingSchema.parse(await response.json()).find((step) => step.kind === 'claude')?.done,
   ).toBe(false);
+});
+
+it.each([false, true])(
+  'recovers historical connection dates on a lead-first read with a current renewal token: %s',
+  async (keepRenewal) => {
+    const day = 86_400_000;
+    const old = Math.floor((Date.now() - 20 * day) / 1000);
+    const recent = old + (18 * day) / 1000;
+    await approvedBy('alpha.member1');
+    const rotation = await approvedBy('alpha.member2');
+    expect((await renewed(rotation.tokens.refresh_token, rotation.clientId)).status).toBe(200);
+    await permissionFrom('alpha.coordinator');
+    // The coordinator also has real tokens, but only in the other chapter.
+    const coordinator = 'demo-alpha.coordinator';
+    await env.DIRECTORY.prepare('INSERT INTO memberships VALUES (?, ?, ?)')
+      .bind(coordinator, 'demo-beta', Date.now())
+      .run();
+    await runInDurableObject(env.CHAPTER.getByName('demo-beta'), (_, { storage }) => {
+      storage.sql.exec(
+        'UPDATE members SET user_id = ? WHERE user_id = ?',
+        coordinator,
+        'demo-beta.coordinator',
+      );
+    });
+    const other = await permissionFrom('alpha.coordinator', undefined, 'beta');
+    expect((await other.trade(other.code)).status).toBe(200);
+    const chapter = env.CHAPTER.getByName('demo-alpha');
+    await runInDurableObject(chapter, (_, { storage }) => {
+      storage.sql.exec(
+        "DELETE FROM onboarding_progress WHERE step_id IN (SELECT id FROM onboarding_steps WHERE kind = 'claude')",
+      );
+      storage.sql.exec('UPDATE members SET created_at = ?', (old - 86400) * 1000);
+      storage.sql.exec('UPDATE onboarding_progress SET created_at = ?', (old - 86400) * 1000);
+    });
+    // Keep the provider's actual exchange/rotation records, with the historical dates under test.
+    await env.DIRECTORY.prepare(
+      "UPDATE connector_records SET value = json_set(value, '$.createdAt', ?) WHERE key LIKE 'grant:%'",
+    )
+      .bind(old)
+      .run();
+    await env.DIRECTORY.prepare(
+      "UPDATE connector_records SET value = json_set(value, '$.createdAt', ?) WHERE key LIKE 'token:demo-alpha.member1:%'",
+    )
+      .bind(recent)
+      .run();
+    if (!keepRenewal)
+      await env.DIRECTORY.exec(
+        "DELETE FROM connector_records WHERE key LIKE 'token:demo-alpha.member2:%'",
+      );
+    const saved = () =>
+      runInDurableObject(chapter, (_, { storage }) =>
+        storage.sql
+          .exec(
+            "SELECT m.user_id AS user, p.created_at AS at FROM onboarding_progress p JOIN members m ON m.id=p.member_id JOIN onboarding_steps s ON s.id=p.step_id WHERE s.kind='claude' ORDER BY user",
+          )
+          .toArray(),
+      );
+    const read = async (slug: string, person: string) =>
+      ask(`/api/c/${slug}/onboarding/manage`, { headers: { Cookie: await signIn(person) } });
+    expect((await read('alpha', 'alpha.coordinator')).status).toBe(403);
+    expect((await read('beta', 'alpha.lead')).status).toBe(404);
+    expect(await saved()).toEqual([]);
+    // A prior release or the live renewal may already have marked the step at discovery time.
+    if (keepRenewal) await chapter.connected('demo-alpha.member2');
+    const report = onboardingReport.parse(await (await read('alpha', 'alpha.lead')).json());
+    expect(await saved()).toEqual([
+      { user: 'demo-alpha.member1', at: recent * 1000 },
+      { user: 'demo-alpha.member2', at: old * 1000 },
+    ]);
+    const first = report.people.findIndex((person) => person.id === 'member-demo-alpha.member2');
+    const second = report.people.findIndex((person) => person.id === 'member-demo-alpha.member1');
+    expect(report.people[first]?.stuck).toBe(true);
+    expect(report.people[second]).toMatchObject({ done: 2, stuck: false });
+    expect(first).toBeLessThan(second);
+  },
+);
+
+it('the lead-first report updates open member Homes once, after commit, only for new marks', async () => {
+  const chapter = env.CHAPTER.getByName('demo-alpha');
+  const tabs = await Promise.all(
+    ['alpha.member1', 'alpha.member2', 'alpha.member3'].map(async (person) => {
+      const headers = { Cookie: await signIn(person), ...ownPage };
+      const checklist = async () => {
+        const response = await ask('/api/c/alpha/onboarding', { headers });
+        return onboardingSchema.parse(await response.json()).find((step) => step.kind === 'claude')
+          ?.done;
+      };
+      expect(await checklist()).toBe(false);
+      const opened = await ask('/api/c/alpha/live?notifications=1', {
+        headers: { ...headers, Upgrade: 'websocket' },
+      });
+      const socket = opened.webSocket;
+      if (!socket) throw new Error('Home did not connect');
+      socket.accept();
+      const messages: unknown[] = [];
+      socket.addEventListener('message', (event) => {
+        messages.push(event.data);
+      });
+      return { socket, messages, checklist };
+    }),
+  );
+  try {
+    // Successful exchanges have reached the directory. Their background chapter writes are still due.
+    const delayed = vi
+      .spyOn(ChapterStore.prototype, 'connected')
+      .mockImplementation(() => undefined);
+    await approvedBy('alpha.member1');
+    await approvedBy('alpha.member2');
+    expect(delayed).toHaveBeenCalledTimes(2);
+    delayed.mockRestore();
+    await runInDurableObject(chapter, async (store: ChapterStore, { storage }) => {
+      storage.sql.exec(`CREATE TRIGGER refuse_second BEFORE INSERT ON onboarding_progress
+        WHEN NEW.member_id = 'member-demo-alpha.member2' BEGIN SELECT RAISE(ABORT, 'temporarily unavailable'); END`);
+      try {
+        await expect(store.manageOnboarding('demo-alpha.lead', new Date())).rejects.toThrow(
+          'temporarily unavailable',
+        );
+      } finally {
+        storage.sql.exec('DROP TRIGGER refuse_second');
+      }
+    });
+    const headers = { Cookie: await signIn('alpha.lead') };
+    const readReport = () => ask('/api/c/alpha/onboarding/manage', { headers });
+    expect((await readReport()).status).toBe(200);
+    expect((await readReport()).status).toBe(200);
+    for (const person of ['demo-alpha.member1', 'demo-alpha.member2'])
+      await chapter.connected(person);
+    // A final message on each ordered socket makes a missing or extra event observable without sleeping.
+    await chapter.broadcast('report checked');
+    for (const [i, tab] of tabs.entries()) {
+      await expect.poll(() => tab.messages.at(-1)).toBe('report checked');
+      expect(tab.messages).toEqual(
+        i < 2 ? [liveEvents.onboarding, 'report checked'] : ['report checked'],
+      );
+      expect(await tab.checklist()).toBe(i < 2);
+    }
+  } finally {
+    for (const tab of tabs) tab.socket.close();
+  }
 });

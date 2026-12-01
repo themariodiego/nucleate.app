@@ -1,6 +1,6 @@
 # NA-44 — See who needs help getting started
 
-**Verdict — Send back after the first correction.** All three acceptance criteria have passing tests. A lead-first historical update can still leave an open member Home stale. The editor also loses focus when a failed add removes its temporary row, and an unavailable Add step looks enabled.
+**Verdict — Approved for QA.** Independent code and design review verified the second correction. All three acceptance criteria have passing tests.
 
 | Criterion | Coverage |
 | --- | --- |
@@ -34,3 +34,13 @@ The independent reviewers inspected `674793e...5d5b9f7`. The builder passed all 
 - With an empty custom-step title, Add step has the same black fill and white text as an enabled action. Apply the established unavailable-control styling, including hover and pressed states, while preserving the intentional keyboard behavior. See `editor-disabled-desktop.png` in the same folder.
 
 The reviewer also suggested waiting for the successful custom-step PUT before reloading in AC1 and reserving the member row’s three text lines in the report skeleton. No other findings.
+
+## Review of the second correction
+
+Fresh code and design reviewers approved `3a332de...f60c091`. AC1 verifies lead configuration and a persisted member check-off, AC2 verifies progress and time since joining, and AC3 verifies the strictly-more-than-14-days order.
+
+The lead-first connection write now informs the affected member after commit. An already-open Home updates without reloading. The lead editor also recovers focus when a failed add removes the focused row, preserves intentional navigation, and distinguishes an unavailable Add step from an enabled one. The reviewers also verified that the member-row skeleton reserves all three text lines and that the browser acceptance test waits for the completed save before reloading. Design inspected the lead’s More menu, report, editor, member Home and restricted management page at 390 × 844 and 1440 × 900.
+
+There were no blocking findings or should-fix items. Design suggested a small vertical gap between the focused Mark complete control and its retry message.
+
+On the reviewed head, typecheck and lint passed, as did 1,100 unit and Worker tests and all 318 browser cases (297 desktop, 21 phone). The backlog, database, 183 chapter-isolation checks and build budgets passed. The application shell used 173.7 KB of 180 KB.
