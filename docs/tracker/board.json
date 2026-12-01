@@ -6182,8 +6182,8 @@
       "source": "docs/stories/nucleate-app-epic-5-stories.md#story-52-write-and-update-playbooks",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-01T09:21",
-      "updates": 19,
+      "updated": "2026-12-01T09:22",
+      "updates": 20,
       "comments": [
         {
           "at": "2026-12-01T00:54",
@@ -6298,6 +6298,12 @@
           "author": "Codex",
           "role": "QA",
           "body": "The owner authorized one more NA-42 build and review cycle. It covers distinct new-guide drafts across tabs, checking the expected member in notification reads after an account switch, keeping the active More menu and its keyboard focus on delayed publication, and any other blocking findings from this review. All three are in docs/reviews/na-42-review.md. NA-43 and NA-44 continue in parallel."
+        },
+        {
+          "at": "2026-12-01T09:22",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 18d9a8e."
         }
       ]
     },
