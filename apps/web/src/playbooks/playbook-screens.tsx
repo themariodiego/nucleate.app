@@ -1,5 +1,5 @@
 import { can, dayOf, searchKey, timeZoneOrDevice, type Playbook } from '@nucleate/shared';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { api, useAnswer } from '../api';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
@@ -13,6 +13,7 @@ import { NotLoaded } from '../ui/not-loaded';
 import { waitingBlock, waitingLine } from '../ui/skeleton';
 import { GuideBody } from './guide-body';
 import { GuideEditor } from './guide-editor';
+import { guideScope, savedCreations } from './guide-drafts';
 import { GuideHistory } from './guide-history';
 import { GuideSuggestions } from './guide-suggestions';
 import { titleLink } from '../ui/title-link';
@@ -23,6 +24,16 @@ const titleStyle = 'text-title wrap-anywhere sm:text-title-lg';
 function Library({ guides }: { guides: Playbook[] }) {
   const { chapter, member } = useMe();
   const navigate = useNavigate();
+  const scope = guideScope(chapter.slug, member.id);
+  const [drafts, setDrafts] = useState(() => savedCreations(scope));
+  useEffect(() => {
+    const changed = (event: StorageEvent) => {
+      if (event.key === null || event.key.startsWith(scope + ':new'))
+        setDrafts(savedCreations(scope));
+    };
+    window.addEventListener('storage', changed);
+    return () => window.removeEventListener('storage', changed);
+  }, [scope]);
   const [category, setCategory] = useState('');
   const [query, setQuery] = useState('');
   const search = useRef<HTMLInputElement>(null);
@@ -43,18 +54,36 @@ function Library({ guides }: { guides: Playbook[] }) {
         {text.places.playbooks.name}
       </h1>
       {can(member, 'publish-playbooks') && (
-        <div>
+        <div className="grid justify-items-start gap-16">
           <Button
             onClick={() =>
               void navigate({
                 to: '/$chapter/playbooks/new',
                 params: { chapter: chapter.slug },
                 state: { pressed: true },
+                hash: crypto.randomUUID(),
               })
             }
           >
             {words.write}
           </Button>
+          {drafts.length > 0 && (
+            <ul className="grid gap-8">
+              {drafts.map((draft) => (
+                <li key={draft.key}>
+                  <Link
+                    to="/$chapter/playbooks/new"
+                    params={{ chapter: chapter.slug }}
+                    hash={draft.slot}
+                    state={{ pressed: true }}
+                    className={titleLink}
+                  >
+                    {words.resumeDraft(draft.title.trim())}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
       {guides.length === 0 ? (
@@ -206,6 +235,7 @@ export function PlaybookScreen({ id, mode }: { id?: string; mode?: 'new' | 'edit
   const { chapter, member } = useMe();
   const scope = chapter.slug + ':' + member.id;
   const heading = useTitleTakesKeyboard();
+  const slot = useLocation({ select: (location) => location.hash });
   if (mode && !can(member, 'publish-playbooks'))
     return (
       <Card>
@@ -214,7 +244,7 @@ export function PlaybookScreen({ id, mode }: { id?: string; mode?: 'new' | 'edit
         </h1>
       </Card>
     );
-  if (mode === 'new') return <GuideEditor key={scope} />;
+  if (mode === 'new') return <GuideEditor key={scope + ':' + slot} slot={slot} />;
   return <PublishedScreen key={scope} id={id} mode={mode} />;
 }
 

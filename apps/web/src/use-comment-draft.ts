@@ -15,20 +15,22 @@ interface DraftSchema<T> {
   safeParse: (input: unknown) => { success: true; data: T } | { success: false };
 }
 
+export function storedDraft<T>(key: string, schema: DraftSchema<T>) {
+  try {
+    const parsed = schema.safeParse(JSON.parse(localStorage.getItem(key) ?? 'null'));
+    return parsed.success ? parsed.data : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Callers remount the writer on a scope change. Only clear the exact generation sent. */
 export function useStoredDraft<T extends { submissionId?: string | undefined }>(
   key: string,
   schema: DraftSchema<T>,
   empty?: (draft: T) => boolean,
 ) {
-  const read = () => {
-    try {
-      const parsed = schema.safeParse(JSON.parse(localStorage.getItem(key) ?? 'null'));
-      return parsed.success ? parsed.data : undefined;
-    } catch {
-      return undefined;
-    }
-  };
+  const read = () => storedDraft(key, schema);
   const [draft, setDraft] = useState<T | undefined>(read);
   const current = useRef(draft);
   const change = (next: T | undefined) => {

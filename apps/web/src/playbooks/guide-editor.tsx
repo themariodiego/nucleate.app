@@ -6,7 +6,7 @@ import {
   type Playbook,
 } from '@nucleate/shared';
 import { useRef, useState } from 'react';
-import { useNavigate } from '@tanstack/react-router';
+import { useNavigate, useRouter } from '@tanstack/react-router';
 import { api, memberChanged } from '../api';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { useStoredDraft } from '../use-comment-draft';
@@ -16,15 +16,24 @@ import { Card } from '../ui/card';
 import { Field, TextArea } from '../ui/field';
 import { GuideBody } from './guide-body';
 
+import { editorDraftKey, guideScope } from './guide-drafts';
+
 const words = text.playbooks;
-export function GuideEditor({ guide }: { guide?: Playbook }) {
+export function GuideEditor({ guide, slot = '' }: { guide?: Playbook; slot?: string }) {
   const { chapter, member } = useMe();
   const navigate = useNavigate();
-  const scope = `guide:${chapter.slug}:${member.id}`;
-  const creation = useStoredDraft(scope + ':new', guideDraftSchema);
-  const edit = useStoredDraft(scope + ':edit:' + (guide?.id ?? ''), guideDraftSchema);
-  // A creation may already exist on the server if its first answer was lost.
-  const [kept, keep, clear] = !guide || creation[0]?.id === guide.id ? creation : edit;
+  const router = useRouter();
+  const [key] = useState(() => {
+    const state = router.history.location.state;
+    const entry = typeof state.more === 'string' ? state.more : (state.__TSR_key ?? state.key);
+    return editorDraftKey(
+      guideScope(chapter.slug, member.id),
+      slot,
+      entry ?? crypto.randomUUID(),
+      guide?.id,
+    );
+  });
+  const [kept, keep, clear] = useStoredDraft(key, guideDraftSchema);
   const [initial] = useState(() => ({
     id: guide?.id ?? crypto.randomUUID(),
     base: guide?.version ?? null,
@@ -41,12 +50,13 @@ export function GuideEditor({ guide }: { guide?: Playbook }) {
   const [preview, setPreview] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [published, setPublished] = useState<{ id: string; title: string }>();
   const titleFocus = useTitleTakesKeyboard(true);
-  const reader = () =>
+  const reader = (pressed: true | 'ifUnclaimed' = true) =>
     navigate({
       to: '/$chapter/playbooks/$id',
-      params: { chapter: chapter.slug, id },
-      state: { pressed: true },
+      params: { chapter: chapter.slug, id: published?.id ?? id },
+      state: { pressed },
     });
   const close = () =>
     guide
@@ -73,7 +83,8 @@ export function GuideEditor({ guide }: { guide?: Playbook }) {
       });
     },
   });
-  const publish = async () => {
+  const publish = async (trigger: HTMLButtonElement) => {
+    const from = window.location.pathname;
     if (busy) return;
     setBusy(true);
     setError('');
@@ -86,7 +97,14 @@ export function GuideEditor({ guide }: { guide?: Playbook }) {
       );
       if (result === 'saved') {
         clear(draft.submissionId);
-        if (mounted.current) await reader();
+        if (!trigger.isConnected) return;
+        if (
+          window.location.pathname === from &&
+          !router.history.location.state.more &&
+          (document.activeElement === trigger || document.activeElement === document.body)
+        )
+          await reader('ifUnclaimed');
+        else setPublished({ id, title: content.title });
       } else setError(words.conflict);
     } catch (error) {
       setError(memberChanged(error) ? words.memberChanged : words.saveFailed);
@@ -94,6 +112,14 @@ export function GuideEditor({ guide }: { guide?: Playbook }) {
       setBusy(false);
     }
   };
+  if (published)
+    return (
+      <Card className="grid justify-items-start gap-16">
+        <h1 className="text-title wrap-anywhere sm:text-title-lg">{published.title}</h1>
+        <p role="status">{words.published}</p>
+        <Button onClick={() => void reader()}>{words.openGuide}</Button>
+      </Card>
+    );
   return (
     <Card ref={mounted} className="grid grid-cols-1 gap-24">
       <h1
@@ -134,7 +160,7 @@ export function GuideEditor({ guide }: { guide?: Playbook }) {
           </header>
           <GuideBody body={content.body} />
           <div className="flex flex-wrap gap-8">
-            <Button loading={busy} onClick={() => void publish()}>
+            <Button loading={busy} onClick={(event) => void publish(event.currentTarget)}>
               {words.publish}
             </Button>
             <Button
