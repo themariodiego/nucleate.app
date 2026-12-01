@@ -6182,8 +6182,8 @@
       "source": "docs/stories/nucleate-app-epic-5-stories.md#story-52-write-and-update-playbooks",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-01T08:10",
-      "updates": 18,
+      "updated": "2026-12-01T09:21",
+      "updates": 19,
       "comments": [
         {
           "at": "2026-12-01T00:54",
@@ -6292,6 +6292,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In Progress. Needs a person. The owner-authorized third correction passed 329 browser cases and design approved the changed Home and bell flow. Code review found that an account switch in another tab can consume the second member’s notification and save a receipt for the first. Verify the expected member when marking a notification as read, with coverage for both unread counts and the receipt. Full-story review found two earlier authoring defects: separate new-guide drafts overwrite one another across tabs, and a delayed publish closes an active More menu and takes keyboard focus. Preserve both drafts and the active menu with regression tests. One further build and review cycle covering these findings has been requested."
+        },
+        {
+          "at": "2026-12-01T09:21",
+          "author": "Codex",
+          "role": "QA",
+          "body": "The owner authorized one more NA-42 build and review cycle. It covers distinct new-guide drafts across tabs, checking the expected member in notification reads after an account switch, keeping the active More menu and its keyboard focus on delayed publication, and any other blocking findings from this review. All three are in docs/reviews/na-42-review.md. NA-43 and NA-44 continue in parallel."
         }
       ]
     },
