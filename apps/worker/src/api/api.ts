@@ -13,6 +13,7 @@ import { invitations } from './invitations';
 import { live } from './live';
 import { notifications } from './notifications';
 import { people } from './people';
+import { playbooks } from './playbooks';
 import { profiles } from './profiles';
 import { settings } from './settings';
 import { tasks } from './tasks';
@@ -47,10 +48,7 @@ const chapter = new Hono<InChapter>()
     const contents = await chapterStore(c.env, c.var.chapter).contentsFor(c.var.userId);
     return contents ? c.json<ChapterContents>(contents) : c.notFound();
   })
-  .get('/playbooks', async (c) => {
-    const guides = await chapterStore(c.env, c.var.chapter).playbooksFor(c.var.userId);
-    return guides ? c.json(guides) : c.notFound();
-  })
+  .route('/playbooks', playbooks)
   .route('/', profiles)
   .route('/', people)
   .route('/connector', consent)

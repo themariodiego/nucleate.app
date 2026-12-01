@@ -155,6 +155,13 @@
       "when": 1796055276324,
       "tag": "0021_playbook_reading",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "6",
+      "when": 1796086697503,
+      "tag": "0022_playbook_publications",
+      "breakpoints": true
     }
   ]
 }

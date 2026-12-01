@@ -465,7 +465,7 @@ export type Notification = z.infer<typeof notificationSchema>;
 
 /** The subject reached when its owner opens a task or grouped feed notification. */
 export const notificationTargetSchema = z.object({
-  kind: z.enum(['task', 'session', 'event', 'member']),
+  kind: z.enum(['task', 'session', 'event', 'member', 'playbook']),
   id: z.string(),
 });
 export type NotificationTarget = z.infer<typeof notificationTargetSchema>;
@@ -476,6 +476,13 @@ export const notificationsSchema = z.object({
   notifications: z.array(
     z.union([
       notificationSchema,
+      z.object({
+        id: z.string(),
+        kind: z.literal('suggestion'),
+        at: z.iso.datetime(),
+        by: z.string(),
+        subject: z.object({ kind: z.literal('playbook'), id: z.string(), title: z.string() }),
+      }),
       z.object({
         id: z.string(),
         kind: z.literal('feed'),

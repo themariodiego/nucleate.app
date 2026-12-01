@@ -1,4 +1,61 @@
+import { oneLine } from './teams';
 import { z } from './zod';
+
+export const guideLimits = {
+  title: 120,
+  category: 60,
+  purpose: 200,
+  body: 16000,
+  suggestion: 1500,
+};
+export const guideContentSchema = z.object({
+  title: oneLine(guideLimits.title),
+  category: oneLine(guideLimits.category),
+  purpose: oneLine(guideLimits.purpose),
+  body: z.string().trim().min(1).max(guideLimits.body),
+});
+export type GuideContent = z.infer<typeof guideContentSchema>;
+const number = z.number().int().positive();
+export const createGuideSchema = z.object({ id: z.uuid(), content: guideContentSchema });
+export const changeGuideSchema = z.union([
+  z.object({ base: number, content: guideContentSchema }),
+  z.object({ base: number, restore: number }),
+]);
+export type GuideChange = z.infer<typeof changeGuideSchema>;
+export const versionsSchema = z.array(
+  z.object({
+    version: number,
+    title: z.string(),
+    category: z.string(),
+    purpose: z.string(),
+    body: z.string(),
+  }),
+);
+export type GuideVersion = z.infer<typeof versionsSchema>[number];
+export const suggestionSchema = z.object({
+  id: z.uuid(),
+  body: z.string().trim().min(1).max(guideLimits.suggestion),
+});
+export const suggestionsSchema = z.array(
+  z.object({ id: z.string(), by: z.string(), body: z.string() }),
+);
+
+/** A guide is due on its six-month anniversary, or the last day of a shorter month. */
+export function reviewDueAt(last: Date) {
+  const end = new Date(last);
+  end.setUTCMonth(end.getUTCMonth() + 7, 0);
+  end.setUTCDate(Math.min(last.getUTCDate(), end.getUTCDate()));
+  return end.toISOString();
+}
+
+export function safeGuideLink(address: string) {
+  if (!/^https?:\/\//i.test(address)) return null;
+  try {
+    return new URL(address).href;
+  } catch {
+    return null;
+  }
+}
 
 export const playbooksSchema = z.array(
   z.object({
@@ -8,6 +65,8 @@ export const playbooksSchema = z.array(
     purpose: z.string(),
     body: z.string(),
     owner: z.string().nullable(),
+    version: number,
+    reviewDue: z.iso.datetime().nullable(),
     reviewedAt: z.iso.datetime().nullable(),
   }),
 );
