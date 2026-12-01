@@ -41,6 +41,16 @@ test('Home opens the guide in its existing history entry and a delayed suggestio
   await response;
   await expect(link).toBeVisible();
   await expect(page).toHaveURL(home);
+  // The write succeeded after leaving. Returning to that entry must use its recorded destination.
+  let revisitedReads = 0;
+  page.on('request', (r) => {
+    if (r.url().endsWith('/read')) revisitedReads++;
+  });
+  await page.goForward();
+  await expect(page.getByRole('heading', { name: 'Prepare the seats' })).toBeVisible();
+  expect(revisitedReads).toBe(0);
+  await page.goBack();
+  await expect(link).toBeVisible();
   await page.unroute(path);
   const active = await holdAnswers(page, path);
   await link.press('Enter');

@@ -10,6 +10,7 @@ import { NotLoaded } from '../ui/not-loaded';
 import { MailPreferencesCard } from './mail-preferences';
 import { Button } from '../ui/button';
 import { Told } from './notifications-card';
+import { openedNotification, readNotificationOnce } from './notification-entry';
 
 const words = text.notifications;
 const read = 'notification-read';
@@ -94,12 +95,37 @@ export function NotificationDestination({ children }: { children: ReactNode }) {
   );
 }
 
-export function OpenNotification({ id, children }: { id: string; children?: ReactNode }) {
+type NotificationProps = { id: string; children?: ReactNode };
+
+export function OpenNotification({ id, children }: NotificationProps) {
+  const { chapter, member } = useMe();
+  // More adds a sheet over the same record. Its history state names the entry underneath it.
+  const entry = useLocation({
+    select: ({ state }) => (typeof state.more === 'string' ? state.more : state.__TSR_key),
+  });
+  const receipt = `notification-read:${chapter.slug}:${member.id}:${entry}:${id}`;
+  return (
+    <NotificationRead key={receipt} receipt={receipt} entry={entry} id={id}>
+      {children}
+    </NotificationRead>
+  );
+}
+
+function NotificationRead({
+  receipt,
+  entry,
+  id,
+  children,
+}: NotificationProps & { receipt: string; entry: string | undefined }) {
   const { chapter } = useMe();
-  const answer = useAnswer(() => api.openNotification(chapter.slug, id));
-  const target = answer.state === 'ready' ? answer.data : undefined;
+  const [opened] = useState(() => openedNotification(receipt));
+  const answer = useAnswer(() =>
+    readNotificationOnce(receipt, () => api.openNotification(chapter.slug, id)),
+  );
+  const target = opened ?? (answer.state === 'ready' ? answer.data : undefined);
   const router = useRouter();
   const [openedAt] = useState(() => window.location.pathname);
+  const covered = useLocation({ select: ({ state }) => Boolean(state.more) });
   const to =
     target?.kind === 'task'
       ? '/$chapter/task/$id'
@@ -118,8 +144,14 @@ export function OpenNotification({ id, children }: { id: string; children?: Reac
     if (document.activeElement === document.body) heading.current?.focus();
   }, []);
   useEffect(() => {
-    if (!target || window.location.pathname !== openedAt) return;
-    window.dispatchEvent(new Event(read));
+    if (
+      !target ||
+      covered ||
+      window.location.pathname !== openedAt ||
+      router.history.location.state.__TSR_key !== entry
+    )
+      return;
+    if (!opened) window.dispatchEvent(new Event(read));
     // Replacing an already-correct record URL can overwrite the Home entry during native Back.
     if (sameRecord) return;
     void router.navigate({
@@ -128,7 +160,7 @@ export function OpenNotification({ id, children }: { id: string; children?: Reac
       replace: true,
       state: document.activeElement === heading.current ? { pressed: 'ifUnclaimed' } : {},
     });
-  }, [target, router, to, chapter.slug, sameRecord, openedAt]);
+  }, [target, router, to, chapter.slug, sameRecord, openedAt, opened, covered, entry]);
   if (sameRecord) return <TitleTakesKeyboard value="ifUnclaimed">{children}</TitleTakesKeyboard>;
   return (
     <Card className="grid justify-items-start gap-16">

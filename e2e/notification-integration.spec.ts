@@ -83,8 +83,8 @@ test('Grouped feedback and task notices share the live bell, read state and Home
 });
 
 for (const from of ['home', 'notifications']) {
-  for (const change of ['new comment', 'last cheer withdrawn']) {
-    test(`A ${from} notification opens its record once across reload and Forward after a ${change} @phone`, async ({
+  for (const change of ['a new comment arrives', 'the last cheer is withdrawn']) {
+    test(`Reload and Forward preserve the record opened from ${from} when ${change} @phone`, async ({
       page,
       browser,
     }) => {
@@ -116,7 +116,7 @@ for (const from of ['home', 'notifications']) {
         await expect(bell).toHaveAccessibleName('Notifications, 0 unread');
         expect.soft(reads).toBe(1);
 
-        const updated = change === 'new comment';
+        const updated = change === 'a new comment arrives';
         if (updated) {
           await feedRow.getByRole('button', { name: /Comments/ }).click();
           await feedRow.getByRole('textbox', { name: 'Add a comment' }).fill('Welcome aboard.');
@@ -139,6 +139,16 @@ for (const from of ['home', 'notifications']) {
         expect(reads).toBe(1);
 
         if (updated) {
+          await page.getByRole('button', { name: 'More', exact: true }).click();
+          await expect(page.getByRole('dialog', { name: 'More' })).toBeVisible();
+          await page.reload();
+          await page
+            .getByRole('dialog', { name: 'More' })
+            .getByRole('button', { name: 'Close' })
+            .click();
+          await expect(profile).toBeVisible();
+          await expect(bell).toHaveAccessibleName('Notifications, 1 unread');
+          expect(reads).toBe(1);
           await page.goBack();
           await group.press('Enter');
           await expect(profile).toBeVisible();

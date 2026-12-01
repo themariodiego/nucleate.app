@@ -315,6 +315,7 @@ declare module '@tanstack/react-router' {
   interface HistoryState {
     pressed?: true | 'ifUnclaimed';
     notification?: string;
+    more?: string | true;
   }
 }
 
