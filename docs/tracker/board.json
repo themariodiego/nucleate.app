@@ -6340,12 +6340,12 @@
       "story": "5.4",
       "title": "See who needs help getting started",
       "parent": "NA-5",
-      "status": "In Progress",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-5-stories.md#story-54-see-who-needs-help-getting-started",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-01T09:44",
-      "updates": 6,
+      "updated": "2026-12-01T12:09",
+      "updates": 8,
       "comments": [
         {
           "at": "2026-12-01T05:16",
@@ -6382,6 +6382,18 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "Started from 674793e."
+        },
+        {
+          "at": "2026-12-01T12:09",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-01T12:09",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Returned NA-44 from review at 674793e. The verified combination c5f4e0de4 is in merge 2e861ca. Merge a6d7354 includes the later NA-43 recording corrections and the independent review handover at 714694f. Both original migration IDs 0022 and 0023 and the reviewed failure report remain in the history.\n\nThe lead report and the member’s Home and welcome reader now share the same historical connection evidence. The directory uses the existing indexed user/grant keys, the grant’s chapter metadata and current membership. Issued access tokens carry their issuance date. Refresh-token rotation proves that the original exchange succeeded, including after the access token expired. The provider lacks an original exchange timestamp on a rotated grant, so recovery uses the grant’s creation time as its historical lower bound. Renewing a connection never restarts its checklist inactivity timer. A missing mark receives that historical time. The report also repairs a later date written by a previous recovery or a live renewal. An expired token without recorded rotation becomes provable again on a successful renewal. A newly earned award is posted when it is credited. The report checks the lead before consulting the directory and checks permissions and active members again inside the chapter transaction.\n\nThe editor shows includes, moves and additions immediately, restores the last accepted configuration on failure and takes the PATCH response as the authoritative configuration on success. Its custom draft and stable request ID use the browser’s existing kept-draft behavior under the current member and chapter. An acknowledged add clears only its matching draft. A committed request with a lost reply can be retried after navigation or reload without a duplicate. Pending writes keep controls focusable. Where a move removes its own button, the checkbox in the same row takes focus if the keyboard was still there. The member’s “Mark complete” button updates the check and count immediately, returns the keyboard on rollback, respects subsequent focus changes and refreshes the chapter’s state after every result. The lead editor’s disclosure space is reserved while loading. AC1’s film now names the checkbox together with “Connect Claude.”\n\nTests 01a92bd and b96018a cover a lead reading before members visit Home, two genuine historical proofs, same-member grants in a different chapter, unused approvals and authorization. Browser regressions hold and refuse writes, recover a draft after a committed response was lost, verify retry IDs, and check keyboard behavior on desktop and phone. At 01a92bd the test read no historical marks, the editor kept its old checkbox, the member count stayed at 1/6 and the restored draft was empty. Those failures and screenshots remain under /tmp/na44-return1/red-results. The renewal case then proved the first implementation assigned the recent token time to the old member. Commit 56bc8b5 fixes that date, and a545c41 repairs the timestamp when the earlier reader had already written it.\n\nChanged product and test files in this return are apps/worker/src/connector/{records,consent,connector.test}.ts, apps/worker/src/api/api.ts, apps/worker/src/chapter/{chapter-store,onboarding}.ts, apps/web/src/{home-screen,onboarding-card,onboarding-screen}.tsx, apps/web/src/text.ts, e2e/{na-44,onboarding-edits}.spec.ts and docs/{ARCHITECTURE,DESIGN}.md. This return changes 412 lines in and 98 lines out over the combined prerequisite. New draft text receives a new submission ID, so a response to an earlier version cannot erase it. An unchanged retry always reuses its original ID.\n\nVerification for this return took three rounds.\n\n1. Typecheck passed. The first legacy timing tests recovered the right dates when the original token survived or every renewal token had expired. The additional test on b96018a failed for an old grant with a recent surviving renewal. Its exact failing comparison is retained under /tmp/na44-return1/renewal-dates.log.\n2. At 56bc8b5 typecheck passed. Lint rejected a shorthand void return in the member’s pending-state setter. The subsequent historical regression also reproduced an existing mark stamped at recovery time, in /tmp/na44-return1/discovery-time.log.\n3. On product commit a545c4192202a615c4d8b76c69ef84bb70dd5d0b, typecheck, lint/format, all 509 related tests, all 10 focused browser cases, all 1,099 unit and Worker tests and all 314 full-suite browser cases passed. The five default-output, one-worker shards matched the full 295 verify and 19 phone registry exactly once each, with zero skipped, flaky or unexpected results. The backlog passed, all empty-database migrations match the schema, all 183 route/tool isolation checks passed, the preview and production builds passed, and the compressed shell is 173.6 KB against its 180 KB limit.\n\nAt 390 × 844 and 1440 × 900 the Member progress heading moved 0 pixels when loading finished. The open editor showed the whole Connect Claude label beside its checkbox, and the member’s custom row showed the explicit Mark complete action, the new check and its focused title after completion. Screenshots are under look/na44-return. The independent NA-43 reviewer moved that story into QA at 70284a6. Merge 7b82b97 brings its review and tracker records into this branch.\n\nAll three acceptance recordings passed. At 390 pixels wide the AC1 close-ups show the unchecked box and Connect Claude label together, the checked custom step after reload and the leads-only message. AC2 shows Nora’s 2 of 5 and Carl’s 1 of 5 with Joined today. AC3 shows Nora’s 15-day wait above Carl’s recent progress. All captions and proving text fit, with zero missing close-up warnings. The local MP4s are under test-results/na-44-*-evidence, the sampled frames are under look/na44-return, and the original review’s screenshots are restored under test-results/design/NA-44."
         }
       ]
     },
