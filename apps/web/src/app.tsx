@@ -15,7 +15,11 @@ import { ConsentScreen } from './connector/consent-screen';
 import { requestKept } from './connector/pending';
 import { CouldNotLoad, HomeScreen, Notice, SignOut } from './home-screen';
 import { Unsubscribe } from './notifications/mail-preferences';
-import { NotificationsScreen, OpenNotification } from './notifications/notifications-screen';
+import {
+  NotificationsScreen,
+  OpenNotification,
+  NotificationDestination,
+} from './notifications/notifications-screen';
 import { InvitationScreen, invitedTo } from './invitation-screen';
 import { PublicationScreen } from './feed/publication-screen';
 import { InvitationsScreen } from './invitations/invitations-screen';
@@ -113,9 +117,11 @@ function Place(): ReactNode {
 }
 function Task(): ReactNode {
   const { id } = getRouteApi('/$chapter/task/$id').useParams();
-  const notice = useLocation({ select: ({ state }) => state.notification });
-  if (notice) return <OpenNotification key={notice} id={notice} />;
-  return <TaskScreen key={id} id={id} />;
+  return (
+    <NotificationDestination>
+      <TaskScreen key={id} id={id} />
+    </NotificationDestination>
+  );
 }
 function StopEmail(): ReactNode {
   const token = useLocation({ select: ({ hash }) => hash });
@@ -123,9 +129,11 @@ function StopEmail(): ReactNode {
 }
 function Publication(): ReactNode {
   const { id } = getRouteApi('/$chapter/publications/$id').useParams();
-  const notice = useLocation({ select: ({ state }) => state.notification });
-  if (notice) return <OpenNotification key={notice} id={notice} />;
-  return <PublicationScreen key={id} id={id} />;
+  return (
+    <NotificationDestination>
+      <PublicationScreen key={id} id={id} />
+    </NotificationDestination>
+  );
 }
 function Team(): ReactNode {
   const { team: id } = getRouteApi('/$chapter/teams/$team').useParams();
@@ -133,9 +141,11 @@ function Team(): ReactNode {
 }
 function Person(): ReactNode {
   const { id } = getRouteApi('/$chapter/people/$id').useParams();
-  const notice = useLocation({ select: ({ state }) => state.notification });
-  if (notice) return <OpenNotification key={notice} id={notice} />;
-  return <PersonScreen key={id} id={id} />;
+  return (
+    <NotificationDestination>
+      <PersonScreen key={id} id={id} />
+    </NotificationDestination>
+  );
 }
 
 // Each route is made apart from the tree: made inside `addChildren`, a route loses its address's
@@ -228,9 +238,11 @@ const playbook = createRoute({
   path: 'playbooks/$id',
   component: () => {
     const { id } = getRouteApi('/$chapter/playbooks/$id').useParams();
-    const notice = useLocation({ select: ({ state }) => state.notification });
-    if (notice) return <OpenNotification key={notice} id={notice} />;
-    return <PlaybookScreen key={id} id={id} />;
+    return (
+      <NotificationDestination>
+        <PlaybookScreen key={id} id={id} />
+      </NotificationDestination>
+    );
   },
 });
 const guideEditor = createRoute({

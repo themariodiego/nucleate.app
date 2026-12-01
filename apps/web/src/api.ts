@@ -71,10 +71,11 @@ class Refused extends Error {
 export const refusalOf = (error: unknown): Refusal =>
   error instanceof Refused ? error.refusal : 'failed';
 
-/** Whether the server answered at all, refusing: a request with no answer may have been carried out. */
+/** A draft's expected chapter member no longer matches the signed-in member. */
 export const memberChanged = (error: unknown) =>
   error instanceof Refused && error.said?.status === 412;
 
+/** Whether the server answered at all, refusing: a request with no answer may have been carried out. */
 export const wasAnswered = (error: unknown) => error instanceof Refused && error.said !== undefined;
 
 /** How long an answer of the server is waited for, in milliseconds. */

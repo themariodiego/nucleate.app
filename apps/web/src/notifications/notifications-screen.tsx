@@ -1,9 +1,9 @@
 import { liveEvents, timeZoneOrDevice } from '@nucleate/shared';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { Bell } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { api, useAnswer, useLive } from '../api';
-import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
+import { TitleTakesKeyboard, useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
 import { Card } from '../ui/card';
 import { NotLoaded } from '../ui/not-loaded';
@@ -82,32 +82,54 @@ export function NotificationsScreen() {
   );
 }
 
-export function OpenNotification({ id }: { id: string }) {
+/** Home links already point at the record. Mark the notice read before revealing that record. */
+export function NotificationDestination({ children }: { children: ReactNode }) {
+  const notice = useLocation({ select: ({ state }) => state.notification });
+  return notice ? (
+    <OpenNotification key={notice} id={notice}>
+      {children}
+    </OpenNotification>
+  ) : (
+    children
+  );
+}
+
+export function OpenNotification({ id, children }: { id: string; children?: ReactNode }) {
   const { chapter } = useMe();
   const answer = useAnswer(() => api.openNotification(chapter.slug, id));
   const target = answer.state === 'ready' ? answer.data : undefined;
-  const navigate = useNavigate();
+  const router = useRouter();
+  const [openedAt] = useState(() => window.location.pathname);
+  const to =
+    target?.kind === 'task'
+      ? '/$chapter/task/$id'
+      : target?.kind === 'playbook'
+        ? '/$chapter/playbooks/$id'
+        : target?.kind === 'member'
+          ? '/$chapter/people/$id'
+          : '/$chapter/publications/$id';
+  const sameRecord =
+    children !== undefined &&
+    target !== undefined &&
+    router.buildLocation({ to, params: { chapter: chapter.slug, id: target.id } }).pathname ===
+      openedAt;
   const heading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
     if (document.activeElement === document.body) heading.current?.focus();
   }, []);
   useEffect(() => {
-    if (!target) return;
+    if (!target || window.location.pathname !== openedAt) return;
     window.dispatchEvent(new Event(read));
-    void navigate({
-      to:
-        target.kind === 'task'
-          ? '/$chapter/task/$id'
-          : target.kind === 'playbook'
-            ? '/$chapter/playbooks/$id'
-            : target.kind === 'member'
-              ? '/$chapter/people/$id'
-              : '/$chapter/publications/$id',
+    // Replacing an already-correct record URL can overwrite the Home entry during native Back.
+    if (sameRecord) return;
+    void router.navigate({
+      to,
       params: { chapter: chapter.slug, id: target.id },
       replace: true,
       state: document.activeElement === heading.current ? { pressed: 'ifUnclaimed' } : {},
     });
-  }, [target, navigate, chapter.slug]);
+  }, [target, router, to, chapter.slug, sameRecord, openedAt]);
+  if (sameRecord) return <TitleTakesKeyboard value="ifUnclaimed">{children}</TitleTakesKeyboard>;
   return (
     <Card className="grid justify-items-start gap-16">
       <h1 ref={heading} tabIndex={-1} aria-live="polite" className="text-title-sm">
