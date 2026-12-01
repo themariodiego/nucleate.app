@@ -61,9 +61,11 @@ What waits for you is the line in bold under its epic. Change the board with `no
 
 ## Epic 6: Events (0/6 done)
 
+**Waiting for you: NA-45 ([watch](https://nucleate-app-evidence.pages.dev/na-45/)).** Merge this epic’s pull request to accept it, or comment `send back NA-45: your reason` on it to return it.
+
 | Key | Story | Status | Evidence |
 | --- | --- | --- | --- |
-| NA-45 | 6.1 See events | In QA |  |
+| NA-45 | 6.1 See events | In Acceptance | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-45/) |
 | NA-46 | 6.2 Propose an event | New |  |
 | NA-47 | 6.3 Approve or decline a proposal | New |  |
 | NA-48 | 6.4 Sign up for an event | New |  |

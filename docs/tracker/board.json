@@ -6752,12 +6752,12 @@
       "story": "6.1",
       "title": "See events",
       "parent": "NA-6",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-61-see-events",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-01T23:07",
-      "updates": 10,
+      "updated": "2026-12-01T23:13",
+      "updates": 15,
       "comments": [
         {
           "at": "2026-12-01T19:56",
@@ -6818,8 +6818,69 @@
           "author": "Codex",
           "role": "AI Review",
           "body": "Approved for independent QA on eb71eeb. Fresh code and design review verified all three criteria and the calendar recovery at both widths. Types, lint, 1,132 unit and Worker tests, 373 browser tests and the aggregate checks passed, including 197 isolation cases and a 177.5 KB shell. Two suggestions remain in docs/reviews/na-45-review.md: show the downloaded filename in the film and use past-tense availability wording for ended events."
+        },
+        {
+          "at": "2026-12-01T23:12",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC1 — Upcoming events in date order and a past event opens: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Upcoming events in date order and a past event opens",
+              "path": "evidence/NA-45/ac1.webm",
+              "bytes": 893165
+            }
+          ]
+        },
+        {
+          "at": "2026-12-01T23:12",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC2 — Event purpose, local time, room, audience and places: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Event purpose, local time, room, audience and places",
+              "path": "evidence/NA-45/ac2.webm",
+              "bytes": 1430883
+            }
+          ]
+        },
+        {
+          "at": "2026-12-01T23:12",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC3 — Download a valid iCalendar event in the format all three calendars accept: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Download a valid iCalendar event in the format all three calendars accept",
+              "path": "evidence/NA-45/ac3.webm",
+              "bytes": 520674
+            }
+          ]
+        },
+        {
+          "at": "2026-12-01T23:13",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "Independent QA recorded all three criteria once on fresh Alpha and Beta demo data. The three Playwright tests passed with no “no close-up” notes. QA inspected the MP4s at 1280 × 720 and 390 pixels wide. Each proving close-up held for at least two seconds.\n\nAC1 passed. The list shows Winter welcome evening on 6 December before Poster exchange on 13 December, then opens the 27 November Team coffee morning.\nAC2 passed. The detail shows the purpose, 7 December from 03:00 to 04:30 in Tokyo (GMT+9), Commons, room 2, new and returning members, and three places left.\nAC3 passed for file compatibility. The film shows Add to calendar and the event parsed from the download, with its title, 6 December 2026 at 18:00 UTC and Commons, room 2. A separate download through the same control produced event.ics. A second reader, vobject with validation enabled, confirmed one iCalendar 2.0 event, its UTC start and end, title, description and decoded venue. The file uses CRLF and physical lines within 75 octets. Google Calendar, Outlook and Apple Calendar document importing this format. Opening this specific download within each vendor’s application remains unverified.\n\nVendor import guides: https://support.google.com/calendar/answer/37118?hl=en • https://support.microsoft.com/en-us/outlook/import-or-subscribe-to-a-calendar-in-outlook-com-or-outlook-on-the-web • https://support.apple.com/guide/calendar/icl1023/mac\n\nGallery: https://nucleate-app-evidence.pages.dev/na-45/. All three public MP4s matched the inspected originals byte for byte and played and sought in Chromium at 390 × 844. To record again, run TZ=UTC pnpm seed && TZ=UTC pnpm e2e:evidence e2e/na-45.spec.ts."
+        },
+        {
+          "at": "2026-12-01T23:13",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-45/"
     },
     {
       "key": "NA-46",
