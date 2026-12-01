@@ -6752,12 +6752,12 @@
       "story": "6.1",
       "title": "See events",
       "parent": "NA-6",
-      "status": "In Progress",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-61-see-events",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-01T19:56",
-      "updates": 2,
+      "updated": "2026-12-01T21:22",
+      "updates": 4,
       "comments": [
         {
           "at": "2026-12-01T19:56",
@@ -6770,6 +6770,18 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "Started from 51a776e."
+        },
+        {
+          "at": "2026-12-01T21:22",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-01T21:22",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "NA-45 implements Events in the chapter navigation and links a feed publication to its event when a published schedule exists. Base 51a776e.\n\nFactory loop\n1. Types failed on DOM datetime access and a nullable calendar component. The later checks did not run.\n2. Types passed. Lint failed on an untyped calendar parser entry point. The later checks did not run.\n3. Types, lint, related tests, story tests and the full unit suite passed. The browser run encountered older chapter settings tests that assume UTC and was interrupted during NA-27. The aggregate checks did not run.\n4. All seven passed on 96f8709 with TZ=UTC. Types and lint passed, 560 related tests passed, all 3 story tests passed, 1,132 unit and worker tests passed, and all 367 browser tests passed. The backlog, migrations, 197 isolation checks and build budgets passed. The shell measured 177.1 KB against 180 KB. All three timezone regressions and NA-27’s interrupted test passed in this run.\n\nVisual checks. Opened the list, event detail, linked feed publication and unavailable-event screen as alpha.member1 at 390 and 1440 pixels. Event names, time and availability fit the cards and the calendar button clears the phone’s navigation. All three filmed criteria passed without a close-up warning. Frames scaled to 390 pixels show the ordering, the past event, the Tokyo date and time, audience, room, remaining places and the imported calendar record.\n\nImplementation choices. A published event stays upcoming until its end instant. Past events appear most recent first. Only confirmed signups consume a place, and the count stops at zero. The member’s profile time zone takes precedence, with the shared device fallback. The end repeats its date only when the local date changes, and both offsets appear when a range crosses an offset change. The demo supplies future, past and draft records relative to reset. A feed publication links to its matching published event when a schedule exists, so legacy publications keep working. The file is an RFC 5545 attachment with UTC instants, stable chapter-and-event UID, escaped text and UTF-8 lines folded at 75 octets. The acceptance test downloaded the file and imported it with ical.js. Import into the actual Google Calendar, Outlook and Apple Calendar applications remains a product-owner check.\n\nChanged files. Web work is in apps/web/src/{api.ts,app.tsx,text.ts,events/events-screen.tsx,feed/publication-screen.tsx,shell/navigation.tsx,shell/places.tsx}. Worker work is in apps/worker/src/api/{api.ts,events.ts,calendar.ts}, chapter/{schema.ts,events.ts,chapter-store.ts,feed.ts}, demo/{demo.ts,demo-data.ts}, and migration 0026_scheduled_events with its generated migration files. Shared types are in packages/shared/src/{events.ts,index.ts,xp.ts}. Tests cover the three criteria, API, calendar serialization, chapter isolation and migration fixtures. The existing NA-25 navigation test now checks the working Events list in the place of its superseded placeholder, with the rest of the navigation and accessibility criteria retained. Migration snapshots and fixtures reflect the added tables. Other changes are in the package manifest and lock, docs/ARCHITECTURE.md, docs/DESIGN.md and the tracker."
         }
       ]
     },
