@@ -63,16 +63,25 @@ test('AC2: compare versions and restore a previous publication', async ({ page }
     await page.getByRole('button', { name: 'Publish', exact: true }).click();
     await expect(closeUp(page.getByRole('heading', { name: 'Meet at reception' }))).toBeVisible();
   });
-  await test.step('Compare the two published versions', async () => {
+  await test.step('Publish a third version with a different meeting place', async () => {
+    await page.getByRole('button', { name: 'Edit playbook' }).click();
+    await page.getByLabel('Guide text').fill('## Meet in the atrium');
+    await page.getByRole('button', { name: 'Preview' }).click();
+    await page.getByRole('button', { name: 'Publish', exact: true }).click();
+    await expect(closeUp(page.getByRole('heading', { name: 'Meet in the atrium' }))).toBeVisible();
+  });
+  const earlier = page.getByRole('region', { name: 'Earlier version' });
+  const laterColumn = page.getByRole('region', { name: 'Later version' });
+  await test.step('Compare the original with version two', async () => {
     await page.getByRole('button', { name: 'Version history' }).click();
     await page.getByRole('combobox', { name: 'Earlier version' }).selectOption('1');
     await page.getByRole('combobox', { name: 'Later version' }).selectOption('2');
-    const original = page.getByRole('heading', { name: 'Meet your team' });
+    const original = earlier.getByRole('heading', { name: 'Meet your team' });
     await original.scrollIntoViewIfNeeded();
     await expect(closeUp(original)).toBeVisible();
   });
   await test.step('Version two has the new reception heading', async () => {
-    const revised = page.getByRole('heading', { name: 'Meet at reception' });
+    const revised = laterColumn.getByRole('heading', { name: 'Meet at reception' });
     await revised.scrollIntoViewIfNeeded();
     await expect(closeUp(revised)).toBeVisible();
   });
@@ -81,11 +90,11 @@ test('AC2: compare versions and restore a previous publication', async ({ page }
     await expect(closeUp(page.getByRole('heading', { name: 'Meet your team' }))).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Meet at reception' })).toHaveCount(0);
   });
-  await test.step('Find all three publications in history', async () => {
+  await test.step('Find all four publications in history', async () => {
     await page.getByRole('button', { name: 'Version history' }).click();
     const later = page.getByRole('combobox', { name: 'Later version' });
-    await expect(closeUp(later)).toHaveValue('3');
-    await expect(later.getByRole('option')).toHaveCount(3);
+    await expect(closeUp(later)).toHaveValue('4');
+    await expect(later.getByRole('option')).toHaveCount(4);
   });
 });
 

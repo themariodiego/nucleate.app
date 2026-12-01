@@ -6182,8 +6182,8 @@
       "source": "docs/stories/nucleate-app-epic-5-stories.md#story-52-write-and-update-playbooks",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-01T01:56",
-      "updates": 5,
+      "updated": "2026-12-01T01:57",
+      "updates": 6,
       "comments": [
         {
           "at": "2026-12-01T00:54",
@@ -6214,6 +6214,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In Progress. Review return 1. Preserve new and edited guide drafts across reload and revision conflict, including scoped identities and base version. Preserve unsent or subsequently edited suggestions during reload or delayed send and keep intentional focus moves. Atomically audit publishing/restoring actor, time and restore source. Test both comparison selectors using three revisions and a nondefault pair. Put restore errors by the failed action. Associate field-specific validation errors and focus the first invalid field. Reproduce these cases test-first. See docs/reviews/na-42-review.md."
+        },
+        {
+          "at": "2026-12-01T01:57",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 4b66863."
         }
       ]
     },

@@ -95,3 +95,32 @@ it('notifies only the owner, counts a replay once and opens the notice only for 
   expect(await (await owner(room + '/suggestions')).json()).toMatchObject([{ body: body.body }]);
   expect(await (await other(room + '/suggestions')).json()).toEqual([]);
 });
+
+it('records each publication actor and restore source, rejects lookalike retries and preserves unknown legacy attribution', async () => {
+  const lead = await as('lead');
+  const coord = await as('coordinator');
+  const id = crypto.randomUUID();
+  const guide = at + '/' + id;
+  const before = Date.now();
+  expect((await lead(at, 'POST', { id, content: fields })).status).toBe(200);
+  const revised = { ...fields, body: 'Change the seating.' };
+  expect((await coord(guide, 'PUT', { base: 1, content: revised })).status).toBe(200);
+  expect((await coord(guide, 'PUT', { base: 1, content: revised })).status).toBe(200);
+  expect((await lead(guide, 'PUT', { base: 1, content: revised })).status).toBe(409);
+  expect((await lead(guide, 'PUT', { base: 2, restore: 1 })).status).toBe(200);
+  expect((await lead(guide, 'PUT', { base: 2, content: fields })).status).toBe(409);
+  expect((await lead(guide, 'PUT', { base: 2, restore: 1 })).status).toBe(200);
+  const history = (await (await lead(guide + '/versions')).json()) as {
+    publication: { at: string };
+  }[];
+  expect(history).toMatchObject([
+    { version: 1, publication: { by: 'member-demo-alpha.lead', restoredFrom: null } },
+    { version: 2, publication: { by: 'member-demo-alpha.coordinator', restoredFrom: null } },
+    { version: 3, publication: { by: 'member-demo-alpha.lead', restoredFrom: 1 } },
+  ]);
+  for (const entry of history)
+    expect(Date.parse(entry.publication.at)).toBeWithin(before, Date.now() + 1);
+  expect(await (await lead(room + '/versions')).json()).toMatchObject([
+    { version: 1, publication: null },
+  ]);
+});
