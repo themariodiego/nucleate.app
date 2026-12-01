@@ -9,9 +9,12 @@ import {
   type memberStatuses,
   type ChapterContents,
   type ChapterSettings,
+  type ChecklistChange,
   type Feed,
   type FeedPage,
   type Publication,
+  type GuideContent,
+  type GuideChange,
   type InviteRefused,
   type MemberChange,
   type NewTask,
@@ -54,6 +57,22 @@ import {
 import { changed, isActive, seen, seenColumns } from './members';
 import { preferences, setPreference, deliver, pendingMail } from './mail';
 import { needsDigestSchedule, scheduleDigests } from './digest';
+import { connectionDates } from '../connector/records';
+import {
+  checklist,
+  manageOnboarding,
+  reconcileConnection,
+  tickCustom,
+  stepDone,
+} from './onboarding';
+import {
+  createGuide,
+  publishedGuides,
+  reviseGuide,
+  suggest,
+  suggestionsFor,
+  versionsOf,
+} from './playbooks';
 import { notificationsFor } from './notifications';
 import { daysPass, nudgePass, snoozeTask, stillOnIt, type Nudged } from './nudges';
 import {
@@ -68,9 +87,11 @@ import {
   mailOff,
   mailPreferenceRevisions,
   digestSchedule,
+  onboardingProgress,
   onboardingSteps,
   photos,
   playbooks,
+  playbookSuggestions,
   publications,
   settings,
   submissions,
@@ -151,6 +172,8 @@ function empty(tx: Transaction): void {
   // members; then a team and what names it, and the history: they point at its members.
   const people = [auditLog, joinRequests, teamMembers, teams, photos, members, invitations];
   const everything = [
+    onboardingProgress,
+    onboardingSteps,
     feedFeedback,
     publications,
     mailQueue,
@@ -165,7 +188,7 @@ function empty(tx: Transaction): void {
     tasks,
     templates,
   ];
-  for (const table of [...everything, ...people, settings, playbooks, onboardingSteps]) {
+  for (const table of [...everything, playbooks, ...people, settings]) {
     tx.delete(table).run();
   }
 }
@@ -367,6 +390,7 @@ export class ChapterStore extends DurableObject<Env> {
     demoTask?: DemoTask,
     news: (typeof publications.$inferInsert)[] = [],
     finished?: FinishedDemoTask,
+    demoPlaybook?: typeof playbooks.$inferInsert,
   ): Promise<boolean> {
     if (!['local', 'preview'].includes(this.env.ENVIRONMENT ?? '')) {
       throw new Error('Demo data is for the local app and the preview only.');
@@ -382,9 +406,14 @@ export class ChapterStore extends DurableObject<Env> {
       empty(tx);
       writeStartingContent(tx, startingRows(now, demoId));
       if (people.length > 0) tx.insert(members).values(people).run();
+      for (const person of people) if (person.name) stepDone(tx, person.id, 'profile', now);
       writeDemoTeams(tx, demoTeams, now);
+      if (demoPlaybook) tx.insert(playbooks).values(demoPlaybook).run();
       if (news.length) tx.insert(publications).values(news).run();
-      if (finished) writeFinishedDemoTask(tx, finished, now);
+      if (finished) {
+        writeFinishedDemoTask(tx, finished, now);
+        stepDone(tx, finished.holderId, 'claim', now);
+      }
       if (demoTask) writeDemoTask(tx, demoTask, now);
       return true;
     });
@@ -449,13 +478,13 @@ export class ChapterStore extends DurableObject<Env> {
 
   /** Keeps what a member says of themselves here, whole, and answers it as it is kept now. */
   async saveProfile(userId: string, profile: Profile, now: Date): Promise<OwnProfile | undefined> {
-    await this.#write(userId, now, (tx, actor) =>
-      tx
-        .update(members)
+    await this.#write(userId, now, (tx, actor) => {
+      tx.update(members)
         .set({ ...profile, updatedAt: now })
         .where(eq(members.id, actor.id))
-        .run(),
-    );
+        .run();
+      stepDone(tx, actor.id, 'profile', now);
+    });
     return this.profileOf(userId);
   }
 
@@ -594,10 +623,17 @@ export class ChapterStore extends DurableObject<Env> {
    * for an actor who may not, or who is no member here.
    */
   changeTeams(userId: string, change: TeamChange, now: Date): TeamAnswer {
-    return this.#db.transaction((tx) => {
+    const result = this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
       return actor && changeTeams(tx, actor, change, now);
     });
+    if (result && 'teams' in result) {
+      if (change.kind === 'add')
+        for (const id of change.members) this.#notifyTabs(id, liveEvents.onboarding);
+      if (change.kind === 'answer' && change.accept)
+        this.#notifyTabs(change.member, liveEvents.onboarding);
+    }
+    return result;
   }
 
   /** The chapter's tasks as one of its members may see them (`tasks.ts`), and nothing for anybody else. */
@@ -658,9 +694,8 @@ export class ChapterStore extends DurableObject<Env> {
     return answer;
   }
 
-  #notifyTabs(id: string) {
-    for (const socket of this.ctx.getWebSockets('bell:' + id))
-      socket.send(liveEvents.notifications);
+  #notifyTabs(id: string, event: string = liveEvents.notifications) {
+    for (const socket of this.ctx.getWebSockets('bell:' + id)) socket.send(event);
   }
 
   #pass(tx: Transaction, now: Date): Nudged {
@@ -1042,6 +1077,13 @@ export class ChapterStore extends DurableObject<Env> {
       const actor = this.#actor(tx, userId);
       if (!actor) return undefined;
       return (
+        (tx
+          .select({ n: count() })
+          .from(playbookSuggestions)
+          .where(
+            and(eq(playbookSuggestions.recipient, actor.id), eq(playbookSuggestions.read, false)),
+          )
+          .get()?.n ?? 0) +
         unreadFeedbackCount(tx, actor.id) +
         (tx
           .select({ n: count() })
@@ -1052,10 +1094,27 @@ export class ChapterStore extends DurableObject<Env> {
     });
   }
 
-  openNotification(userId: string, id: string) {
+  openNotification(userId: string, id: string, expectedMember: string) {
     const found = this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
       if (!actor) return undefined;
+      if (actor.id !== expectedMember) return 'member-changed' as const;
+      if (id.startsWith('guide:')) {
+        const [notice] = tx
+          .update(playbookSuggestions)
+          .set({ read: true })
+          .where(
+            and(
+              eq(playbookSuggestions.recipient, actor.id),
+              eq(playbookSuggestions.id, id.slice('guide:'.length)),
+            ),
+          )
+          .returning({ id: playbookSuggestions.guideId })
+          .all();
+        return (
+          notice && { subject: { kind: 'playbook' as const, id: notice.id }, recipient: actor.id }
+        );
+      }
       if (id.startsWith('feed:')) {
         const subject = openFeedbackNotice(tx, actor.id, id.slice('feed:'.length));
         return subject && { subject, recipient: actor.id };
@@ -1073,6 +1132,7 @@ export class ChapterStore extends DurableObject<Env> {
         }
       );
     });
+    if (found === 'member-changed') return found;
     if (found) this.#notifyTabs(found.recipient);
     return found?.subject;
   }
@@ -1140,6 +1200,127 @@ export class ChapterStore extends DurableObject<Env> {
     return kept.get()?.jpeg;
   }
 
+  /** Only the member sees their checklist. */
+  onboardingFor(userId: string) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      return actor && checklist(tx, actor.id);
+    });
+  }
+
+  async manageOnboarding(userId: string, now: Date, change?: ChecklistChange) {
+    if (!this.#db.transaction((tx) => this.#may(tx, userId, 'manage-onboarding'))) return undefined;
+    const chapterId = this.ctx.id.name;
+    if (!chapterId) throw new Error('Missing chapter identity');
+    const connections = await connectionDates(this.env, chapterId);
+    const newlyConnected: string[] = [];
+    const report = this.#db.transaction((tx) => {
+      if (!this.#may(tx, userId, 'manage-onboarding')) return undefined;
+      for (const connection of connections) {
+        const member = this.#actor(tx, connection.userId);
+        if (member && reconcileConnection(tx, member.id, new Date(connection.at), now)) {
+          newlyConnected.push(member.id);
+        }
+      }
+      return manageOnboarding(tx, now, change);
+    });
+    // A changed checklist already reaches every open Home. A report read only wakes new marks.
+    if (change && report && report !== 'missing') this.broadcast(liveEvents.onboarding);
+    else for (const id of newlyConnected) this.#notifyTabs(id, liveEvents.onboarding);
+    return report;
+  }
+
+  tickCustom(userId: string, id: string) {
+    const member = this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      return actor && tickCustom(tx, actor.id, id, clock.now()) && actor.id;
+    });
+    if (member) this.#notifyTabs(member, liveEvents.onboarding);
+    return Boolean(member);
+  }
+
+  connected(userId: string, at = clock.now()) {
+    const member = this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      return actor && stepDone(tx, actor.id, 'claude', at, undefined, clock.now()) && actor.id;
+    });
+    if (member) this.#notifyTabs(member, liveEvents.onboarding);
+  }
+
+  readPlaybook(userId: string, id: string) {
+    const read = this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (
+        !actor ||
+        !tx.select({ id: playbooks.id }).from(playbooks).where(eq(playbooks.id, id)).get()
+      )
+        return false;
+      return stepDone(tx, actor.id, 'welcome', clock.now(), id) ? actor.id : true;
+    });
+    if (typeof read === 'string') this.#notifyTabs(read, liveEvents.onboarding);
+    return Boolean(read);
+  }
+
+  /** Published guides belong to this store. Only an active member may read them. */
+  playbooksFor(userId: string) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      return actor && publishedGuides(tx, actor);
+    });
+  }
+
+  guideVersions(userId: string, id: string) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      return can(actor, 'publish-playbooks') ? versionsOf(tx, id) : 'forbidden';
+    });
+  }
+
+  publishGuide(
+    userId: string,
+    id: string,
+    write: { content: GuideContent; expectedMember?: string | undefined } | GuideChange,
+    now: Date,
+  ) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (write.expectedMember !== undefined && actor.id !== write.expectedMember)
+        return 'member-changed';
+      if (!can(actor, 'publish-playbooks')) return 'forbidden';
+      return 'base' in write
+        ? reviseGuide(tx, actor, id, write, now)
+        : createGuide(tx, actor, id, write.content, now);
+    });
+  }
+
+  suggestGuideChange(
+    userId: string,
+    guideId: string,
+    id: string,
+    body: string,
+    now: Date,
+    expectedMember?: string,
+  ) {
+    const result = this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expectedMember !== undefined && actor.id !== expectedMember)
+        return { status: 'member-changed' as const, recipients: [] };
+      return suggest(tx, actor, guideId, id, body, now);
+    });
+    for (const recipient of result?.recipients ?? []) this.#notifyTabs(recipient);
+    return result?.status;
+  }
+
+  guideSuggestions(userId: string, id: string) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      return actor && suggestionsFor(tx, actor, id);
+    });
+  }
+
   /**
    * What the chapter holds, for one of its members, and nothing for anybody else. Of its tasks,
    * those on the board: a draft or a suggestion is not every member's to read (story 3.1).
@@ -1155,7 +1336,10 @@ export class ChapterStore extends DurableObject<Env> {
         .from(playbooks)
         .orderBy(playbooks.title)
         .all(),
-      onboardingSteps: steps.orderBy(onboardingSteps.position).all(),
+      onboardingSteps: steps
+        .where(eq(onboardingSteps.enabled, true))
+        .orderBy(onboardingSteps.position)
+        .all(),
       tasks: db
         .select({ title, example })
         .from(tasks)

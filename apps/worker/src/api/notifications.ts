@@ -1,7 +1,8 @@
-import { mailPreferenceSchema, type Notifications } from '@nucleate/shared';
+import { mailPreferenceSchema, notificationReadSchema, type Notifications } from '@nucleate/shared';
 import { Hono } from 'hono';
 import { chapterStore } from '../chapter/doors';
 import { applyPendingMailStops } from '../auth/mail-stops';
+import { bodyOf } from './body';
 import type { InChapter } from './api';
 
 /**
@@ -39,9 +40,13 @@ export const notifications = new Hono<InChapter>()
     return count === undefined ? c.notFound() : c.json({ count });
   })
   .post('/:id/read', async (c) => {
+    const read = await bodyOf(c, notificationReadSchema);
+    if (!read) return c.body(null, 400);
     const subject = await chapterStore(c.env, c.var.chapter).openNotification(
       c.var.userId,
       c.req.param('id'),
+      read.expectedMember,
     );
+    if (subject === 'member-changed') return c.body(null, 412);
     return subject ? c.json({ subject }) : c.notFound();
   });

@@ -1,5 +1,15 @@
-import { consentSchema, whoAmISchema } from '@nucleate/shared';
-import { createExecutionContext, runInDurableObject } from 'cloudflare:test';
+import {
+  consentSchema,
+  liveEvents,
+  onboardingReport,
+  onboardingSchema,
+  whoAmISchema,
+} from '@nucleate/shared';
+import {
+  createExecutionContext,
+  runInDurableObject,
+  waitOnExecutionContext,
+} from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ChapterStore } from '../chapter/chapter-store';
@@ -14,8 +24,12 @@ const seedToken = { Authorization: `Bearer ${env.SEED_TOKEN}` };
 const ownPage = { Origin: origin };
 const json = { 'Content-Type': 'application/json' };
 
-const askAt = (address: string, init?: RequestInit, surroundings = env) =>
-  worker.fetch(new Request(address, init), surroundings, createExecutionContext());
+async function askAt(address: string, init?: RequestInit, surroundings = env) {
+  const after = createExecutionContext();
+  const response = await worker.fetch(new Request(address, init), surroundings, after);
+  await waitOnExecutionContext(after);
+  return response;
+}
 const ask = (path: string, init?: RequestInit) => askAt(`${origin}${path}`, init);
 const records = async () =>
   (await env.DIRECTORY.prepare('SELECT * FROM connector_records').all()).results;
@@ -94,9 +108,12 @@ const answer = (chapter: string, cookies: string, handle: string, allow = true, 
     body: JSON.stringify({ handle, allow }),
   });
 
-/** The whole way: a client asks, the member approves, the client has its tokens. */
-async function approvedBy(person: string, redirectUri?: string) {
-  const [chapter = ''] = person.split('.');
+/** The browser received a code. The client can leave it unused. */
+async function permissionFrom(
+  person: string,
+  redirectUri?: string,
+  chapter = person.split('.')[0] ?? '',
+) {
   const client = await clientAsking(redirectUri);
   const session = await signIn(person);
   const { shown, cookies } = await consentScreen(session, chapter, client.request);
@@ -105,10 +122,16 @@ async function approvedBy(person: string, redirectUri?: string) {
   expect(allowed.status).toBe(200);
   const { continueAt } = await allowed.json<{ continueAt: string }>();
   const code = new URL(continueAt).searchParams.get('code') ?? '';
+  return { ...client, session, handle: shown.handle, continueAt, code };
+}
+
+/** The whole way: a client asks, the member approves, the client has its tokens. */
+async function approvedBy(person: string, redirectUri?: string) {
+  const client = await permissionFrom(person, redirectUri);
   const tokens = await (
-    await client.trade(code)
+    await client.trade(client.code)
   ).json<{ access_token: string; refresh_token: string }>();
-  return { ...client, session, handle: shown.handle, continueAt, code, tokens };
+  return { ...client, tokens };
 }
 
 const whoAmI = { method: 'tools/call', params: { name: 'who_am_i', arguments: {} } };
@@ -1091,5 +1114,261 @@ it('sends every answer of the connector, a refusal too, with the headers of the 
     expect(headers.get('Cache-Control'), url).toBe('no-store');
     expect(headers.get('X-Content-Type-Options'), url).toBe('nosniff');
     expect(headers.get('X-Robots-Tag'), url).toContain('noindex');
+  }
+});
+
+it('recovers a chapter grant that predates onboarding even when the member opens a guide before Home', async () => {
+  const { session } = await approvedBy('alpha.member1');
+  const chapter = env.CHAPTER.getByName('demo-alpha');
+  await runInDurableObject(chapter, (_: ChapterStore, { storage }) => {
+    storage.sql.exec(
+      "DELETE FROM onboarding_progress WHERE step_id IN (SELECT id FROM onboarding_steps WHERE kind = 'claude')",
+    );
+  });
+  const read = await ask('/api/c/alpha/playbooks/demo-playbook-1/read', {
+    method: 'POST',
+    headers: { Cookie: session, ...ownPage },
+  });
+  expect(read.status).toBe(204);
+  const done = (await chapter.onboardingFor('demo-alpha.member1'))?.filter((step) => step.done);
+  expect(done?.map((step) => step.kind)).toEqual(['profile', 'welcome', 'claude']);
+});
+
+it('recovers a verified historical renewal after its access tokens expired', async () => {
+  const { tokens, clientId, session } = await approvedBy('alpha.member1');
+  expect((await renewed(tokens.refresh_token, clientId)).status).toBe(200);
+  const chapter = env.CHAPTER.getByName('demo-alpha');
+  await runInDurableObject(chapter, (_, { storage }) => {
+    storage.sql.exec(
+      "DELETE FROM onboarding_progress WHERE step_id IN (SELECT id FROM onboarding_steps WHERE kind = 'claude')",
+    );
+  });
+  await env.DIRECTORY.exec("DELETE FROM connector_records WHERE key LIKE 'token:%'");
+  const response = await ask('/api/c/alpha/onboarding', { headers: { Cookie: session } });
+  expect(
+    onboardingSchema.parse(await response.json()).find((step) => step.kind === 'claude')?.done,
+  ).toBe(true);
+});
+
+it('recognizes only an issued token for this member and selected chapter', async () => {
+  const user = 'demo-alpha.member1';
+  await env.DIRECTORY.prepare('INSERT INTO memberships VALUES (?, ?, ?)')
+    .bind(user, 'demo-beta', Date.now())
+    .run();
+  const beta = env.CHAPTER.getByName('demo-beta');
+  await runInDurableObject(beta, (_, { storage }) => {
+    storage.sql.exec('UPDATE members SET user_id = ? WHERE user_id = ?', user, 'demo-beta.member1');
+  });
+  const abandoned = await permissionFrom('alpha.member1');
+  const done = async (slug: string, session = abandoned.session) => {
+    const response = await ask(`/api/c/${slug}/onboarding`, { headers: { Cookie: session } });
+    return onboardingSchema.parse(await response.json()).find((step) => step.kind === 'claude')
+      ?.done;
+  };
+  // A grant from before checklist tracking: no chapter mark exists to answer for it.
+  await runInDurableObject(env.CHAPTER.getByName('demo-alpha'), (_, { storage }) => {
+    storage.sql.exec(
+      "DELETE FROM onboarding_progress WHERE step_id IN (SELECT id FROM onboarding_steps WHERE kind = 'claude')",
+    );
+  });
+  const failed = await abandoned.trade(abandoned.code, {
+    code_verifier: 'this-is-the-wrong-verifier',
+  });
+  expect(failed.status).toBe(400);
+  expect(await done('alpha')).toBe(false);
+  const other = await permissionFrom('alpha.member1', undefined, 'beta');
+  expect((await other.trade(other.code)).status).toBe(200);
+  expect((await beta.onboardingFor(user))?.find((step) => step.kind === 'claude')?.done).toBe(true);
+  expect(await done('beta')).toBe(true);
+  expect(await done('alpha')).toBe(false);
+  expect(await done('beta', await signIn('beta.lead'))).toBe(false);
+  // The pending Alpha code can no longer credit a chapter the member has since left.
+  await env.DIRECTORY.prepare('DELETE FROM memberships WHERE user_id = ? AND chapter_id = ?')
+    .bind(user, 'demo-alpha')
+    .run();
+  const reached = vi.spyOn(env.CHAPTER, 'getByName');
+  expect((await abandoned.trade(abandoned.code)).status).toBe(200);
+  expect(reached).not.toHaveBeenCalled();
+});
+
+it('returns the callback and usable tokens through a failed checklist write and recovers on Home', async () => {
+  const store = env.CHAPTER.getByName('demo-alpha');
+  await runInDurableObject(store, (_, { storage }) => {
+    storage.sql.exec(`CREATE TRIGGER refuse_mark BEFORE INSERT ON onboarding_progress
+      BEGIN SELECT RAISE(ABORT, 'temporarily unavailable'); END`);
+  });
+  const marked = async () =>
+    (await store.onboardingFor('demo-alpha.member1'))?.find((step) => step.kind === 'claude')?.done;
+  let session: string;
+  try {
+    const client = await approvedBy('alpha.member1');
+    session = client.session;
+    expect(await saidBy(await call(client.tokens.access_token))).toEqual({
+      name: 'Alma Example',
+      chapter: 'Alpha',
+    });
+    expect(await marked()).toBe(false);
+  } finally {
+    await runInDurableObject(store, (_, { storage }) => {
+      storage.sql.exec('DROP TRIGGER refuse_mark');
+    });
+  }
+  const recovered = await ask('/api/c/alpha/onboarding', { headers: { Cookie: session } });
+  expect(recovered.status).toBe(200);
+  expect(await marked()).toBe(true);
+});
+
+it('a token issuance failure leaves the connector step open even after the code was consumed', async () => {
+  const { code, trade, session } = await permissionFrom('alpha.member1');
+  await env.DIRECTORY.exec(
+    "CREATE TRIGGER refuse_token BEFORE INSERT ON connector_records WHEN NEW.key LIKE 'token:%' BEGIN SELECT RAISE(ABORT, 'temporarily unavailable'); END",
+  );
+  try {
+    expect((await trade(code)).ok).toBe(false);
+  } finally {
+    await env.DIRECTORY.exec('DROP TRIGGER refuse_token');
+  }
+  const response = await ask('/api/c/alpha/onboarding', { headers: { Cookie: session } });
+  expect(
+    onboardingSchema.parse(await response.json()).find((step) => step.kind === 'claude')?.done,
+  ).toBe(false);
+});
+
+it.each([false, true])(
+  'recovers historical connection dates on a lead-first read with a current renewal token: %s',
+  async (keepRenewal) => {
+    const day = 86_400_000;
+    const old = Math.floor((Date.now() - 20 * day) / 1000);
+    const recent = old + (18 * day) / 1000;
+    await approvedBy('alpha.member1');
+    const rotation = await approvedBy('alpha.member2');
+    expect((await renewed(rotation.tokens.refresh_token, rotation.clientId)).status).toBe(200);
+    await permissionFrom('alpha.coordinator');
+    // The coordinator also has real tokens, but only in the other chapter.
+    const coordinator = 'demo-alpha.coordinator';
+    await env.DIRECTORY.prepare('INSERT INTO memberships VALUES (?, ?, ?)')
+      .bind(coordinator, 'demo-beta', Date.now())
+      .run();
+    await runInDurableObject(env.CHAPTER.getByName('demo-beta'), (_, { storage }) => {
+      storage.sql.exec(
+        'UPDATE members SET user_id = ? WHERE user_id = ?',
+        coordinator,
+        'demo-beta.coordinator',
+      );
+    });
+    const other = await permissionFrom('alpha.coordinator', undefined, 'beta');
+    expect((await other.trade(other.code)).status).toBe(200);
+    const chapter = env.CHAPTER.getByName('demo-alpha');
+    await runInDurableObject(chapter, (_, { storage }) => {
+      storage.sql.exec(
+        "DELETE FROM onboarding_progress WHERE step_id IN (SELECT id FROM onboarding_steps WHERE kind = 'claude')",
+      );
+      storage.sql.exec('UPDATE members SET created_at = ?', (old - 86400) * 1000);
+      storage.sql.exec('UPDATE onboarding_progress SET created_at = ?', (old - 86400) * 1000);
+    });
+    // Keep the provider's actual exchange/rotation records, with the historical dates under test.
+    await env.DIRECTORY.prepare(
+      "UPDATE connector_records SET value = json_set(value, '$.createdAt', ?) WHERE key LIKE 'grant:%'",
+    )
+      .bind(old)
+      .run();
+    await env.DIRECTORY.prepare(
+      "UPDATE connector_records SET value = json_set(value, '$.createdAt', ?) WHERE key LIKE 'token:demo-alpha.member1:%'",
+    )
+      .bind(recent)
+      .run();
+    if (!keepRenewal)
+      await env.DIRECTORY.exec(
+        "DELETE FROM connector_records WHERE key LIKE 'token:demo-alpha.member2:%'",
+      );
+    const saved = () =>
+      runInDurableObject(chapter, (_, { storage }) =>
+        storage.sql
+          .exec(
+            "SELECT m.user_id AS user, p.created_at AS at FROM onboarding_progress p JOIN members m ON m.id=p.member_id JOIN onboarding_steps s ON s.id=p.step_id WHERE s.kind='claude' ORDER BY user",
+          )
+          .toArray(),
+      );
+    const read = async (slug: string, person: string) =>
+      ask(`/api/c/${slug}/onboarding/manage`, { headers: { Cookie: await signIn(person) } });
+    expect((await read('alpha', 'alpha.coordinator')).status).toBe(403);
+    expect((await read('beta', 'alpha.lead')).status).toBe(404);
+    expect(await saved()).toEqual([]);
+    // A prior release or the live renewal may already have marked the step at discovery time.
+    if (keepRenewal) await chapter.connected('demo-alpha.member2');
+    const report = onboardingReport.parse(await (await read('alpha', 'alpha.lead')).json());
+    expect(await saved()).toEqual([
+      { user: 'demo-alpha.member1', at: recent * 1000 },
+      { user: 'demo-alpha.member2', at: old * 1000 },
+    ]);
+    const first = report.people.findIndex((person) => person.id === 'member-demo-alpha.member2');
+    const second = report.people.findIndex((person) => person.id === 'member-demo-alpha.member1');
+    expect(report.people[first]?.stuck).toBe(true);
+    expect(report.people[second]).toMatchObject({ done: 2, stuck: false });
+    expect(first).toBeLessThan(second);
+  },
+);
+
+it('the lead-first report updates open member Homes once, after commit, only for new marks', async () => {
+  const chapter = env.CHAPTER.getByName('demo-alpha');
+  const tabs = await Promise.all(
+    ['alpha.member1', 'alpha.member2', 'alpha.member3'].map(async (person) => {
+      const headers = { Cookie: await signIn(person), ...ownPage };
+      const checklist = async () => {
+        const response = await ask('/api/c/alpha/onboarding', { headers });
+        return onboardingSchema.parse(await response.json()).find((step) => step.kind === 'claude')
+          ?.done;
+      };
+      expect(await checklist()).toBe(false);
+      const opened = await ask('/api/c/alpha/live?notifications=1', {
+        headers: { ...headers, Upgrade: 'websocket' },
+      });
+      const socket = opened.webSocket;
+      if (!socket) throw new Error('Home did not connect');
+      socket.accept();
+      const messages: unknown[] = [];
+      socket.addEventListener('message', (event) => {
+        messages.push(event.data);
+      });
+      return { socket, messages, checklist };
+    }),
+  );
+  try {
+    // Successful exchanges have reached the directory. Their background chapter writes are still due.
+    const delayed = vi
+      .spyOn(ChapterStore.prototype, 'connected')
+      .mockImplementation(() => undefined);
+    await approvedBy('alpha.member1');
+    await approvedBy('alpha.member2');
+    expect(delayed).toHaveBeenCalledTimes(2);
+    delayed.mockRestore();
+    await runInDurableObject(chapter, async (store: ChapterStore, { storage }) => {
+      storage.sql.exec(`CREATE TRIGGER refuse_second BEFORE INSERT ON onboarding_progress
+        WHEN NEW.member_id = 'member-demo-alpha.member2' BEGIN SELECT RAISE(ABORT, 'temporarily unavailable'); END`);
+      try {
+        await expect(store.manageOnboarding('demo-alpha.lead', new Date())).rejects.toThrow(
+          'temporarily unavailable',
+        );
+      } finally {
+        storage.sql.exec('DROP TRIGGER refuse_second');
+      }
+    });
+    const headers = { Cookie: await signIn('alpha.lead') };
+    const readReport = () => ask('/api/c/alpha/onboarding/manage', { headers });
+    expect((await readReport()).status).toBe(200);
+    expect((await readReport()).status).toBe(200);
+    for (const person of ['demo-alpha.member1', 'demo-alpha.member2'])
+      await chapter.connected(person);
+    // A final message on each ordered socket makes a missing or extra event observable without sleeping.
+    await chapter.broadcast('report checked');
+    for (const [i, tab] of tabs.entries()) {
+      await expect.poll(() => tab.messages.at(-1)).toBe('report checked');
+      expect(tab.messages).toEqual(
+        i < 2 ? [liveEvents.onboarding, 'report checked'] : ['report checked'],
+      );
+      expect(await tab.checklist()).toBe(i < 2);
+    }
+  } finally {
+    for (const tab of tabs) tab.socket.close();
   }
 });

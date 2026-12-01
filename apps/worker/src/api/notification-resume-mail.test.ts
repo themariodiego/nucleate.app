@@ -3,6 +3,7 @@ import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { ChapterStore } from '../chapter/chapter-store';
 import { clock } from '../clock';
+import { removeOnboarding } from './migration-fixtures';
 import { resetDemoData } from '../demo/demo';
 import worker from '../index';
 
@@ -246,9 +247,19 @@ it('upgrades an installed mail queue without losing a pending delivery', async (
   await mention();
   const previous = await runInDurableObject(alpha(), (_: ChapterStore, { storage }) => {
     storage.sql.exec('ALTER TABLE mail_queue DROP COLUMN retry_at');
-    storage.sql.exec(
-      'DELETE FROM __drizzle_migrations WHERE created_at = (SELECT max(created_at) FROM __drizzle_migrations)',
-    );
+    removeOnboarding(storage.sql);
+    storage.sql.exec('DROP TABLE playbook_suggestions');
+    storage.sql.exec('DROP TABLE playbook_versions');
+    for (const column of [
+      'publication',
+      'version',
+      'owner_id',
+      'reviewed_at',
+      'category',
+      'purpose',
+    ])
+      storage.sql.exec('ALTER TABLE playbooks DROP COLUMN ' + column);
+    storage.sql.exec('DELETE FROM __drizzle_migrations WHERE created_at > 1796037152793');
     return storage.sql.exec('SELECT * FROM mail_queue').toArray();
   });
   await evictDurableObject(alpha());

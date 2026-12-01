@@ -1,18 +1,21 @@
-import type { ChapterContents, Session } from '@nucleate/shared';
-import { Hono } from 'hono';
+import { checklistChange, type ChapterContents, type Session } from '@nucleate/shared';
+import { Hono, type Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
+import { clock } from '../clock';
 import { endSession, signedIn } from '../auth/session';
 import { unsubscribe } from '../auth/unsubscribe';
 import { invitation } from '../auth/invitation';
 import { signIn } from '../auth/sign-in';
 import { chapterStore } from '../chapter/doors';
 import { consent } from '../connector/consent';
+import { connectionDates } from '../connector/records';
 import { chaptersOf, type OwnChapter } from '../directory/memberships';
 import { feed } from './feed';
 import { invitations } from './invitations';
 import { live } from './live';
 import { notifications } from './notifications';
 import { people } from './people';
+import { playbooks } from './playbooks';
 import { profiles } from './profiles';
 import { settings } from './settings';
 import { tasks } from './tasks';
@@ -39,14 +42,67 @@ export const inChapter = createMiddleware<InChapter>(async (c, next) => {
   await next();
 });
 
+async function onboarding(c: Context<InChapter>, guide?: string) {
+  const store = chapterStore(c.env, c.var.chapter);
+  const steps = await store.onboardingFor(c.var.userId);
+  if (guide && !steps?.some((step) => !step.done && step.playbookId === guide)) return steps;
+  if (steps?.some((step) => step.kind === 'claude' && !step.done)) {
+    const [connection] = await connectionDates(c.env, c.var.chapter.id, c.var.userId);
+    if (connection) {
+      await store.connected(c.var.userId, new Date(connection.at));
+      return store.onboardingFor(c.var.userId);
+    }
+  }
+  return steps;
+}
+
 const chapter = new Hono<InChapter>()
   .use(signedIn, inChapter)
-  // What the chapter holds of playbooks and onboarding steps, until they have routes of their own
-  // (Epic 5), and the titles of its published tasks, which `/tasks` now tells in full.
+  // The original contents summary also serves clients that only need titles.
   .get('/contents', async (c) => {
     const contents = await chapterStore(c.env, c.var.chapter).contentsFor(c.var.userId);
     return contents ? c.json<ChapterContents>(contents) : c.notFound();
   })
+  .get('/onboarding', async (c) => {
+    const steps = await onboarding(c);
+    return steps ? c.json(steps) : c.notFound();
+  })
+  .get('/onboarding/manage', async (c) => {
+    const report = await chapterStore(c.env, c.var.chapter).manageOnboarding(
+      c.var.userId,
+      clock.now(),
+    );
+    return report ? c.json(report) : c.body(null, 403);
+  })
+  .patch('/onboarding/manage', async (c) => {
+    const change = checklistChange.safeParse(await c.req.json().catch(() => undefined));
+    if (!change.success) return c.body(null, 400);
+    const report = await chapterStore(c.env, c.var.chapter).manageOnboarding(
+      c.var.userId,
+      clock.now(),
+      change.data,
+    );
+    if (!report) return c.body(null, 403);
+    return report === 'missing' ? c.notFound() : c.json(report);
+  })
+  .put('/onboarding/steps/:id/done', async (c) => {
+    const done = await chapterStore(c.env, c.var.chapter).tickCustom(
+      c.var.userId,
+      c.req.param('id'),
+    );
+    return done ? c.body(null, 204) : c.notFound();
+  })
+  .post('/playbooks/:id/read', async (c) => {
+    // A verified legacy connection can be the member's fifth step even if they never opened Home.
+    const steps = await onboarding(c, c.req.param('id'));
+    if (!steps) return c.notFound();
+    const read = await chapterStore(c.env, c.var.chapter).readPlaybook(
+      c.var.userId,
+      c.req.param('id'),
+    );
+    return read ? c.body(null, 204) : c.notFound();
+  })
+  .route('/playbooks', playbooks)
   .route('/', profiles)
   .route('/', people)
   .route('/connector', consent)

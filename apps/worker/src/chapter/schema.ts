@@ -3,9 +3,12 @@ import {
   leaderboards,
   memberStatuses,
   mailKinds,
+  type GuideContent,
+  type GuidePublication,
   type MailMessage,
   notificationKinds,
   roles,
+  stepKinds,
   taskEventKinds,
   taskSizes,
   taskStates,
@@ -13,6 +16,7 @@ import {
   xpKinds,
   type SettingChanged,
 } from '@nucleate/shared';
+import { sql } from 'drizzle-orm';
 import {
   customType,
   integer,
@@ -82,21 +86,78 @@ export const invitations = sqliteTable('invitations', {
   createdAt,
 });
 
-// Playbooks and the onboarding checklist, as far as a new chapter's starting content needs them
-// (story 2.2). Epic 5 owns them and adds what a playbook really holds.
+// The welcome guide starts before anyone joins. Its owner is the chapter’s leads until assigned.
 export const playbooks = sqliteTable('playbooks', {
   id,
   title: text().notNull(),
   body: text().notNull(),
+  category: text().notNull().default('Getting started'),
+  purpose: text().notNull().default('Find your first steps in the chapter.'),
+  ownerId: text().references(() => members.id),
+  version: integer().notNull().default(1),
+  publication: text({ mode: 'json' }).$type<GuidePublication>(),
+  reviewedAt: integer({ mode: 'timestamp_ms' }),
   createdAt,
 });
 
+// The current publication lives in playbooks. Publishing archives the displaced version first.
+export const playbookVersions = sqliteTable(
+  'playbook_versions',
+  {
+    guideId: text()
+      .notNull()
+      .references(() => playbooks.id, { onDelete: 'cascade' }),
+    version: integer().notNull(),
+    content: text({ mode: 'json' }).$type<GuideContent>().notNull(),
+    publication: text({ mode: 'json' }).$type<GuidePublication>(),
+  },
+  (row) => [primaryKey({ columns: [row.guideId, row.version] })],
+);
+
+// A suggestion doubles as an inbox item for each owner. Opening it retains the words on the guide.
+export const playbookSuggestions = sqliteTable(
+  'playbook_suggestions',
+  {
+    id: text().notNull(),
+    recipient: text()
+      .notNull()
+      .references(() => members.id),
+    guideId: text()
+      .notNull()
+      .references(() => playbooks.id, { onDelete: 'cascade' }),
+    byId: text()
+      .notNull()
+      .references(() => members.id),
+    body: text().notNull(),
+    read: integer({ mode: 'boolean' }).notNull().default(false),
+    createdAt,
+  },
+  (row) => [primaryKey({ columns: [row.id, row.recipient] })],
+);
+
 export const onboardingSteps = sqliteTable('onboarding_steps', {
   id,
+  enabled: integer({ mode: 'boolean' }).notNull().default(true),
+  kind: text({ enum: stepKinds }).notNull().default('custom'),
+  playbookId: text().references(() => playbooks.id, { onDelete: 'set null' }),
   position: integer().notNull(),
   title: text().notNull(),
   createdAt,
 });
+
+export const onboardingProgress = sqliteTable(
+  'onboarding_progress',
+  {
+    memberId: text()
+      .notNull()
+      .references(() => members.id, { onDelete: 'cascade' }),
+    stepId: text()
+      .notNull()
+      .references(() => onboardingSteps.id, { onDelete: 'cascade' }),
+    createdAt,
+  },
+  (row) => [primaryKey({ columns: [row.memberId, row.stepId] })],
+);
 
 /**
  * A chapter's teams (story 2.6). `nameKey` is the name as two names are compared
@@ -255,7 +316,12 @@ export const xpLedger = sqliteTable(
     reason: text().notNull().default(''),
     createdAt,
   },
-  (row) => [uniqueIndex('xp_ledger_once').on(row.kind, row.taskId, row.memberId)],
+  (row) => [
+    uniqueIndex('xp_ledger_once').on(row.kind, row.taskId, row.memberId),
+    uniqueIndex('onboarding_xp_once')
+      .on(row.memberId)
+      .where(sql`kind = 'onboarding'`),
+  ],
 );
 
 /** One cheer per reader and item (the key "cheer"), or an independently keyed written comment. */

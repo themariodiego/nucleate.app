@@ -141,7 +141,8 @@ test('AC3: the demo data has Alpha and Beta, each with a lead, a coordinator and
 });
 
 test('AC4: test, lint and typecheck pass on a fresh clone', async ({ page, freshClone }) => {
-  test.setTimeout(240_000);
+  // The fresh install and three repository checks reached the old four-minute limit on CI.
+  test.setTimeout(7 * 60_000);
   await openEvidencePage(page, 'A fresh clone: pnpm test, pnpm lint, pnpm typecheck');
   const clone = await test.step('Clone the repository into an empty folder', freshClone);
 

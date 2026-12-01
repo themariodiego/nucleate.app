@@ -22,6 +22,9 @@ export const feedSources = sql`(
         x.created_at AS at, t.id AS target, t.title AS title, x.amount AS xp
       FROM xp_ledger x JOIN tasks t ON t.id = x.task_id WHERE x.kind = 'task-approved'
       UNION ALL
+      SELECT 'onboarding-' || x.id, 'onboarding', m.id, x.created_at, m.id, m.name, x.amount
+      FROM xp_ledger x JOIN members m ON m.id = x.member_id WHERE x.kind = 'onboarding'
+      UNION ALL
       SELECT 'member-' || id, 'member', id, created_at, id, name, 0
       FROM members WHERE status = 'active' AND name != ''
       UNION ALL

@@ -372,6 +372,7 @@ export type Tasks = z.infer<typeof tasksSchema>;
 export const liveEvents = {
   tasks: 'tasks.changed',
   notifications: 'notifications.changed',
+  onboarding: 'onboarding.changed',
 } as const;
 
 /**
@@ -465,10 +466,11 @@ export type Notification = z.infer<typeof notificationSchema>;
 
 /** The subject reached when its owner opens a task or grouped feed notification. */
 export const notificationTargetSchema = z.object({
-  kind: z.enum(['task', 'session', 'event', 'member']),
+  kind: z.enum(['task', 'session', 'event', 'member', 'playbook']),
   id: z.string(),
 });
 export type NotificationTarget = z.infer<typeof notificationTargetSchema>;
+export const notificationReadSchema = z.object({ expectedMember: idInChapterSchema });
 export const notificationOpenedSchema = z.object({ subject: notificationTargetSchema });
 
 /** A member's notifications, newest first, and at most the newest hundred. */
@@ -476,6 +478,13 @@ export const notificationsSchema = z.object({
   notifications: z.array(
     z.union([
       notificationSchema,
+      z.object({
+        id: z.string(),
+        kind: z.literal('suggestion'),
+        at: z.iso.datetime(),
+        by: z.string(),
+        subject: z.object({ kind: z.literal('playbook'), id: z.string(), title: z.string() }),
+      }),
       z.object({
         id: z.string(),
         kind: z.literal('feed'),

@@ -84,6 +84,7 @@ const asked = (as: Record<string, string>, method: string, path: string, body: u
 const ofBeta: Record<string, string> = {
   people: 'member-demo-beta.member1',
   publications: 'beta-welcome',
+  playbooks: 'demo-beta-meetup',
   feed: 'publication-beta-welcome',
   members: 'member-demo-beta.member1',
   requests: 'member-demo-beta.member1',
@@ -96,6 +97,18 @@ const ofBeta: Record<string, string> = {
  * says nothing of its own; one that then answers 400 fails its test, which says to add it.
  */
 const taken: Record<string, () => unknown> = {
+  'POST /api/c/:chapter/notifications/:id/read': () => ({
+    expectedMember: 'member-demo-alpha.lead',
+  }),
+  'POST /api/c/:chapter/playbooks': () => ({
+    id: crypto.randomUUID(),
+    content: { title: 'Desk', category: 'Events', purpose: 'Set up.', body: 'Bring name tags.' },
+  }),
+  'PUT /api/c/:chapter/playbooks/:id': () => ({ base: 1, restore: 1 }),
+  'PUT /api/c/:chapter/playbooks/:id/suggestions': () => ({
+    id: crypto.randomUUID(),
+    body: 'Add name tags.',
+  }),
   'PATCH /api/c/:chapter/people/:id': () => ({ role: 'member' }),
   'POST /api/c/:chapter/teams/:team/members': () => ({ members: [ofBeta.members] }),
   'PUT /api/c/:chapter/teams/:team/coordinator': () => ({ member: ofBeta.members }),
@@ -259,6 +272,16 @@ beforeAll(async () => {
   expect([photo, request, invited, draft, comment, template].map(({ status }) => status)).toEqual([
     ...[200, 200, 201, 201, 201, 201],
   ]);
+  ofBeta.steps = crypto.randomUUID();
+  expect(
+    (
+      await asked(betasLead, 'PATCH', '/api/c/beta/onboarding/manage', {
+        kind: 'add',
+        id: ofBeta.steps,
+        title: 'Meet a buddy',
+      })
+    ).status,
+  ).toBe(200);
   const mention = await asked(betasLead, 'POST', '/api/c/beta/tasks/demo-beta-task-1/comments', {
     body: 'Thanks @[member-demo-beta.member1]',
   });
@@ -411,6 +434,11 @@ it('asks the routes of every story so far, and a tool', () => {
       'POST /api/c/:chapter/tasks/:id/submit',
       'GET /api/c/:chapter/notifications',
       'GET /api/c/:chapter/feed',
+      'POST /api/c/:chapter/playbooks',
+      'PUT /api/c/:chapter/playbooks/:id',
+      'GET /api/c/:chapter/playbooks/:id/versions',
+      'GET /api/c/:chapter/playbooks/:id/suggestions',
+      'PUT /api/c/:chapter/playbooks/:id/suggestions',
       'PUT /api/c/:chapter/feed/:id/cheer',
       'GET /api/c/:chapter/feed/:id/comments',
       'PUT /api/c/:chapter/feed/:id/comments',

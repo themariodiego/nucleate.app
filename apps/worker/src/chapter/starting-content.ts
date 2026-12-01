@@ -1,4 +1,4 @@
-import type { TaskSize } from '@nucleate/shared';
+import type { StepKind, TaskSize } from '@nucleate/shared';
 
 /** What a clear task says, as the starting content writes one: its title, why it matters, what done looks like, and a size. */
 interface ClearTask {
@@ -20,17 +20,17 @@ export const startingContent = {
   playbook: {
     title: 'Welcome to your chapter workspace',
     body:
-      'This is where your chapter’s team works: clear tasks, a feed of finished work, playbooks ' +
-      'like this one, events and focus sessions. Start with the onboarding checklist. The three ' +
+      '## Meet your team\nThis is where your chapter’s team works: clear tasks, a feed of finished work, playbooks ' +
+      'like this one, events and focus sessions.\n\n## Take your first step\nStart with the onboarding checklist. The three ' +
       'example tasks show what a clear task looks like: change them or remove them.',
   },
   onboardingSteps: [
-    'Complete your profile',
-    'Read the welcome playbook',
-    'Join a team',
-    'Claim a first task',
-    'Connect Claude',
-  ],
+    { kind: 'profile', title: 'Complete your profile' },
+    { kind: 'welcome', title: 'Read the welcome playbook' },
+    { kind: 'team', title: 'Join a team' },
+    { kind: 'claim', title: 'Claim a first task' },
+    { kind: 'claude', title: 'Connect Claude' },
+  ] satisfies { kind: StepKind; title: string }[],
   exampleTasks: [
     {
       title: 'Write a welcome post for new members',
@@ -79,9 +79,12 @@ export function startingRows(
   idOf: (kind: string, at: number) => string = () => crypto.randomUUID(),
 ) {
   const { playbook, onboardingSteps, exampleTasks, templates } = startingContent;
+  const welcomeId = idOf('playbook', 0);
   return {
-    playbooks: [{ id: idOf('playbook', 0), ...playbook, createdAt }],
-    onboardingSteps: onboardingSteps.map((title, position) => ({
+    playbooks: [{ id: welcomeId, ...playbook, createdAt }],
+    onboardingSteps: onboardingSteps.map(({ title, kind }, position) => ({
+      kind,
+      playbookId: kind === 'welcome' ? welcomeId : null,
       id: idOf('step', position),
       position,
       title,

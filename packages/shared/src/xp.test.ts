@@ -13,8 +13,8 @@ it('counts a review as fast within 48 hours of the submission it answers, and no
   expect(isFastReview(submitted, hoursLater(72))).toBe(false);
 });
 
-it('knows two kinds of award, and reads the feed by its schema', () => {
-  expect(xpKinds).toEqual(['task-approved', 'fast-review']);
+it('knows the kinds of award, and reads the feed by its schema', () => {
+  expect(xpKinds).toEqual(['task-approved', 'fast-review', 'onboarding']);
   const feed = {
     xp: 30,
     next: null,

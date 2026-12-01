@@ -77,7 +77,7 @@ async function signedIn(person: string, chapter = person.split('.')[0]) {
       return notificationsSchema
         .parse(await answer.json())
         .notifications.map((n) =>
-          n.kind === 'feed' ? [n.kind, n.subject.id] : [n.kind, n.by, n.task.id],
+          'subject' in n ? [n.kind, n.subject.id] : [n.kind, n.by, n.task.id],
         )
         .reverse();
     },

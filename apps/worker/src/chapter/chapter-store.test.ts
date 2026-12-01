@@ -40,7 +40,8 @@ it('migrates when it wakes, and a second wake changes nothing', async () => {
   // story 3.4 the eleventh, story 3.5 the twelfth, story 3.6 the thirteenth, story 3.7 the
   // fourteenth, story 3.8 the fifteenth, story 4.1 the sixteenth, story 4.2 the seventeenth,
   // and story 4.4 adds reads, mail schedules, preference generations and delivery backoff.
-  expect(first.applied).toHaveLength(21);
+  // Epic 5 adds guide metadata, version history, attribution, onboarding progress and checklist configuration.
+  expect(first.applied).toHaveLength(26);
 
   await evictDurableObject(chapter);
   const second = await wake(chapter);
@@ -128,8 +129,7 @@ it('takes a chapter back only for the start that made it, and only while nobody 
   expect([await rowsIn(unjoined), await rowsIn(joined)]).toEqual(before);
 
   expect(await unjoined.abandon(started ?? '')).toBe(true);
-  // Nothing in any table of the app's own: there are twenty-three since story 4.4.
-  expect(await rowsIn(unjoined)).toEqual(Array.from({ length: 23 }, () => 0));
+  expect(await rowsIn(unjoined)).toEqual(Array.from({ length: 26 }, () => 0));
   expect(await unjoined.join(lead, now)).toBe(false);
 });
 
@@ -423,7 +423,8 @@ it.each(['paused', 'removed'] as const)(
       await chapter.peopleFor(anton.userId),
       await chapter.photoFor(anton.userId, photo ?? ''),
       await chapter.contentsFor(anton.userId),
-    ]).toEqual(Array.from({ length: 8 }, () => undefined));
+      await chapter.playbooksFor(anton.userId),
+    ]).toEqual(Array.from({ length: 9 }, () => undefined));
     expect(await chapter.removePhoto(anton.userId)).toBe(false);
     expect((await chapter.personFor(asta.userId, anton.id))?.name).toBe('Anton Example');
 
@@ -594,4 +595,141 @@ it('answers a stranger nothing through every method that takes an asker, and has
     expect(answer === undefined || answer === false, `${method} answered a stranger`).toBe(true);
   }
   expect(await everything()).toEqual(before);
+});
+
+it('records only the welcome reader and successful actions, even before Home is opened', async () => {
+  const store = newChapter();
+  await store.start(lead.email, now);
+  await store.join(lead, now);
+  const steps = async () => (await store.onboardingFor(lead.userId)) ?? [];
+  expect((await steps()).every((step) => !step.done)).toBe(true);
+  expect(await store.onboardingFor('stranger')).toBeUndefined();
+  const welcome = (await steps()).find((step) => step.kind === 'welcome')?.playbookId ?? '';
+  expect(await store.readPlaybook('stranger', welcome)).toBe(false);
+  expect(await store.readPlaybook(lead.userId, 'absent')).toBe(false);
+  await Promise.all([
+    store.readPlaybook(lead.userId, welcome),
+    store.readPlaybook(lead.userId, welcome),
+  ]);
+  expect((await steps()).filter((step) => step.done).map((step) => step.kind)).toEqual(['welcome']);
+  const profile = {
+    name: 'Greta Example',
+    line: '',
+    work: '',
+    timeZone: null,
+    skills: [],
+    wants: [],
+    showEmail: false,
+  };
+  await store.saveProfile(lead.userId, profile, now);
+  const me = await store.profileOf(lead.userId);
+  const started = await store.changeTeams(
+    lead.userId,
+    { kind: 'start', team: { name: 'Events', purpose: 'Prepare events' } },
+    now,
+  );
+  if (!started || !('teams' in started)) throw new Error('Expected the new team');
+  const team = started.teams[0]?.id ?? '';
+  await store.changeTeams(lead.userId, { kind: 'add', team, members: [me?.id ?? ''] }, now);
+  await store.changeTeams(lead.userId, { kind: 'remove', team, member: me?.id ?? '' }, now);
+  const task = (await store.tasksFor(lead.userId))?.tasks[0]?.id ?? '';
+  await store.claimTask(lead.userId, task, now);
+  await store.giveBackTask(lead.userId, task, 'Another week', now);
+  expect((await steps()).filter((step) => !step.done).map((step) => step.kind)).toEqual(['claude']);
+  await Promise.all([store.connected(lead.userId), store.connected(lead.userId)]);
+  await evictDurableObject(store);
+  expect((await steps()).every((step) => step.done)).toBe(true);
+  expect(await store.feedFor(lead.userId)).toMatchObject({
+    xp: 30,
+    mine: [{ kind: 'onboarding', xp: 30 }],
+  });
+});
+
+it('keeps marks on the same step, preserves earned awards and limits every action to its owner or a lead', async () => {
+  const store = newChapter();
+  const greta = { ...member('Greta Example'), role: 'lead' as const };
+  const nora = member('Nora Example');
+  const carl = { ...member('Carl Example'), role: 'coordinator' as const };
+  await store.loadDemo([greta, nora, carl], now);
+  const id = crypto.randomUUID();
+  const add = { kind: 'add' as const, id, title: 'Meet your chapter buddy' };
+  const manage = (who: string) => store.manageOnboarding(who, now);
+  for (const who of [nora.userId, carl.userId, 'absent']) {
+    expect(await manage(who)).toBeUndefined();
+    expect(await store.manageOnboarding(who, now, add)).toBeUndefined();
+  }
+  await store.manageOnboarding(greta.userId, now, add);
+  await store.manageOnboarding(greta.userId, now, add);
+  const initial = await store.onboardingFor(nora.userId);
+  expect(initial).toHaveLength(6);
+  for (const step of initial ?? []) {
+    if (step.kind !== 'custom') expect(await store.tickCustom(nora.userId, step.id)).toBe(false);
+    if (!['custom', 'profile'].includes(step.kind))
+      await store.manageOnboarding(greta.userId, now, {
+        kind: 'include',
+        id: step.id,
+        enabled: false,
+      });
+  }
+  const include = (enabled: boolean) =>
+    store.manageOnboarding(greta.userId, now, { kind: 'include', id, enabled });
+  const first = (initial ?? [])[0];
+  if (!first) throw new Error('Expected the profile step');
+  await store.manageOnboarding(greta.userId, now, { kind: 'move', id, before: first.id });
+  expect((await store.onboardingFor(nora.userId))?.[0]?.id).toBe(id);
+  expect(await store.tickCustom('absent', id)).toBe(false);
+  await Promise.all([store.tickCustom(nora.userId, id), store.tickCustom(nora.userId, id)]);
+  expect((await store.onboardingFor(carl.userId))?.[0]?.done).toBe(false);
+  await include(false);
+  expect(await store.tickCustom(carl.userId, id)).toBe(false);
+  await include(true);
+  await evictDurableObject(store);
+  expect((await store.onboardingFor(nora.userId))?.[0]).toMatchObject({ id, done: true });
+  for (const who of [nora, carl]) {
+    expect(await store.feedFor(who.userId)).toMatchObject({
+      xp: 30,
+      mine: [{ kind: 'onboarding' }],
+    });
+  }
+});
+
+it('prioritises unfinished members strictly after fourteen days since joining or making progress', async () => {
+  const store = newChapter();
+  const lead = { ...member('Greta Example'), role: 'lead' as const };
+  const paused = { ...member('Nora Example'), status: 'paused' as const };
+  const fresh = { ...member(''), createdAt: new Date(now.getTime() + 86400000) };
+  await store.loadDemo([lead, paused, fresh], now);
+  const read = async (after: number) => {
+    const report = await store.manageOnboarding(
+      lead.userId,
+      new Date(now.getTime() + 14 * 86400000 + after),
+    );
+    if (!report || report === 'missing') throw new Error('Expected a lead report');
+    return report.people;
+  };
+  expect((await read(0)).map((row) => row.stuck)).toEqual([false, false]);
+  expect(await read(1)).toMatchObject([
+    { id: lead.id, days: 14, stuck: true, done: 1 },
+    { id: fresh.id, days: 13, stuck: false, done: 0 },
+  ]);
+});
+
+it('restoring an already finished step to an empty checklist credits completion exactly once', async () => {
+  const store = newChapter();
+  const greta = { ...member('Greta Example'), role: 'lead' as const };
+  await store.loadDemo([greta], now);
+  const initial = await store.onboardingFor(greta.userId);
+  const include = (id: string, enabled: boolean) =>
+    store.manageOnboarding(greta.userId, now, { kind: 'include', id, enabled });
+  for (const step of initial ?? []) await include(step.id, false);
+  expect(await store.feedFor(greta.userId)).toMatchObject({ xp: 0 });
+  const profile = initial?.find((step) => step.kind === 'profile');
+  if (!profile) throw new Error('Expected the starter profile step');
+  await include(profile.id, true);
+  await include(profile.id, false);
+  await include(profile.id, true);
+  expect(await store.feedFor(greta.userId)).toMatchObject({
+    xp: 30,
+    mine: [{ kind: 'onboarding' }],
+  });
 });

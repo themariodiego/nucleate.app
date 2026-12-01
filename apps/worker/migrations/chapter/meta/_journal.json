@@ -148,6 +148,41 @@
       "when": 1796042483824,
       "tag": "0020_mail_delivery_retry",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1796055276324,
+      "tag": "0021_playbook_reading",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "6",
+      "when": 1796099714002,
+      "tag": "0022_onboarding",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1796127513498,
+      "tag": "0023_playbook_publications",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1796127515048,
+      "tag": "0024_playbook_publication_audit",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1796127613204,
+      "tag": "0025_onboarding_configuration",
+      "breakpoints": true
     }
   ]
 }

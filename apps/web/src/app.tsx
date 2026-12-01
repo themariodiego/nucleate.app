@@ -9,17 +9,30 @@ import {
   useLocation,
 } from '@tanstack/react-router';
 import { signInLinkSchema } from '@nucleate/shared';
-import { useEffect, type ReactNode } from 'react';
+import {
+  lazy,
+  Suspense,
+  useContext,
+  useEffect,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from 'react';
 import { api, useAnswer } from './api';
 import { ConsentScreen } from './connector/consent-screen';
 import { requestKept } from './connector/pending';
 import { CouldNotLoad, HomeScreen, Notice, SignOut } from './home-screen';
 import { Unsubscribe } from './notifications/mail-preferences';
-import { NotificationsScreen, OpenNotification } from './notifications/notifications-screen';
+import {
+  NotificationsScreen,
+  OpenNotification,
+  NotificationDestination,
+} from './notifications/notifications-screen';
 import { InvitationScreen, invitedTo } from './invitation-screen';
 import { PublicationScreen } from './feed/publication-screen';
 import { InvitationsScreen } from './invitations/invitations-screen';
 import { PersonScreen, ProfileScreen } from './profile/profile-screens';
+import { OnboardingScreen } from './onboarding-screen';
 import { SettingsScreen } from './settings/settings-screen';
 import { ChapterShell } from './shell/chapter-shell';
 import { isPlace } from './shell/navigation';
@@ -30,9 +43,28 @@ import { BoardScreen } from './tasks/board-screen';
 import { TaskScreen } from './tasks/task-screen';
 import { text } from './text';
 import { Centred } from './ui/centred';
+import { KeepPlaybookFocus, PlaybookLoading } from './playbooks/playbook-loading';
+import { TitleTakesKeyboard } from './shell/chapter';
 import { PeopleScreen } from './people/people-screen';
 import { TeamScreen } from './teams/team-screen';
 import { TeamsScreen } from './teams/teams-screen';
+
+const Playbooks = lazy(async () => ({
+  default: (await import('./playbooks/playbook-screens')).PlaybookScreen,
+}));
+function PlaybookScreen(props: ComponentProps<typeof Playbooks>) {
+  const requested = useContext(TitleTakesKeyboard);
+  const [claimed, keepFocus] = useState(false);
+  return (
+    <KeepPlaybookFocus value={keepFocus}>
+      <TitleTakesKeyboard value={claimed ? 'ifUnclaimed' : requested}>
+        <Suspense fallback={<PlaybookLoading mode={props.mode} />}>
+          <Playbooks {...props} />
+        </Suspense>
+      </TitleTakesKeyboard>
+    </KeepPlaybookFocus>
+  );
+}
 
 /**
  * The way in. A signed-in person goes on to their chapter's home, or back to the request to connect
@@ -106,14 +138,17 @@ function Chapter(): ReactNode {
 function Place(): ReactNode {
   const { place: name } = getRouteApi('/$chapter/$place').useParams();
   if (!isPlace(name)) return <NoPageHere />;
+  if (name === 'playbooks') return <PlaybookScreen />;
   if (name === 'board') return <BoardScreen />;
   return name === 'home' ? <HomeScreen /> : <PlaceScreen key={name} place={name} />;
 }
 function Task(): ReactNode {
   const { id } = getRouteApi('/$chapter/task/$id').useParams();
-  const notice = useLocation({ select: ({ state }) => state.notification });
-  if (notice) return <OpenNotification key={notice} id={notice} />;
-  return <TaskScreen key={id} id={id} />;
+  return (
+    <NotificationDestination>
+      <TaskScreen key={id} id={id} />
+    </NotificationDestination>
+  );
 }
 function StopEmail(): ReactNode {
   const token = useLocation({ select: ({ hash }) => hash });
@@ -121,9 +156,11 @@ function StopEmail(): ReactNode {
 }
 function Publication(): ReactNode {
   const { id } = getRouteApi('/$chapter/publications/$id').useParams();
-  const notice = useLocation({ select: ({ state }) => state.notification });
-  if (notice) return <OpenNotification key={notice} id={notice} />;
-  return <PublicationScreen key={id} id={id} />;
+  return (
+    <NotificationDestination>
+      <PublicationScreen key={id} id={id} />
+    </NotificationDestination>
+  );
 }
 function Team(): ReactNode {
   const { team: id } = getRouteApi('/$chapter/teams/$team').useParams();
@@ -131,9 +168,11 @@ function Team(): ReactNode {
 }
 function Person(): ReactNode {
   const { id } = getRouteApi('/$chapter/people/$id').useParams();
-  const notice = useLocation({ select: ({ state }) => state.notification });
-  if (notice) return <OpenNotification key={notice} id={notice} />;
-  return <PersonScreen key={id} id={id} />;
+  return (
+    <NotificationDestination>
+      <PersonScreen key={id} id={id} />
+    </NotificationDestination>
+  );
 }
 
 // Each route is made apart from the tree: made inside `addChildren`, a route loses its address's
@@ -188,9 +227,14 @@ const notificationList = createRoute({
 const notification = createRoute({
   getParentRoute: () => chapter,
   path: 'notifications/$id',
+  validateSearch: (search) => ({
+    recipient: typeof search.recipient === 'string' ? search.recipient : undefined,
+  }),
   component: () => {
-    const { id } = getRouteApi('/$chapter/notifications/$id').useParams();
-    return <OpenNotification key={id} id={id} />;
+    const route = getRouteApi('/$chapter/notifications/$id');
+    const { id } = route.useParams();
+    const { recipient } = route.useSearch();
+    return <OpenNotification key={id + ':' + (recipient ?? '')} id={id} forMember={recipient} />;
   },
 });
 const profile = createRoute({
@@ -202,6 +246,11 @@ const invitations = createRoute({
   getParentRoute: () => chapter,
   path: 'invitations',
   component: InvitationsScreen,
+});
+const onboarding = createRoute({
+  getParentRoute: () => chapter,
+  path: 'onboarding',
+  component: OnboardingScreen,
 });
 const settings = createRoute({
   getParentRoute: () => chapter,
@@ -221,6 +270,39 @@ const newTask = createRoute({
   component: () => <TaskScreen />,
 });
 const task = createRoute({ getParentRoute: () => chapter, path: 'task/$id', component: Task });
+const playbook = createRoute({
+  getParentRoute: () => chapter,
+  path: 'playbooks/$id',
+  component: () => {
+    const { id } = getRouteApi('/$chapter/playbooks/$id').useParams();
+    return (
+      <NotificationDestination>
+        <PlaybookScreen key={id} id={id} />
+      </NotificationDestination>
+    );
+  },
+});
+const guideEditor = createRoute({
+  getParentRoute: () => chapter,
+  path: 'playbooks/$id/edit',
+  component: () => {
+    const { id } = getRouteApi('/$chapter/playbooks/$id/edit').useParams();
+    return <PlaybookScreen key={id} id={id} mode="edit" />;
+  },
+});
+const newGuide = createRoute({
+  getParentRoute: () => chapter,
+  path: 'playbooks/new',
+  component: () => <PlaybookScreen mode="new" />,
+});
+const guideHistory = createRoute({
+  getParentRoute: () => chapter,
+  path: 'playbooks/$id/history',
+  component: () => {
+    const { id } = getRouteApi('/$chapter/playbooks/$id/history').useParams();
+    return <PlaybookScreen key={id} id={id} mode="history" />;
+  },
+});
 const publication = createRoute({
   getParentRoute: () => chapter,
   path: 'publications/$id',
@@ -245,11 +327,16 @@ const routes = root.addChildren([
     profile,
     invitations,
     settings,
+    onboarding,
     teams,
     team,
     newTask,
     task,
     publication,
+    playbook,
+    newGuide,
+    guideEditor,
+    guideHistory,
     peopleOfChapter,
     person,
   ]),
@@ -266,6 +353,8 @@ declare module '@tanstack/react-router' {
   interface HistoryState {
     pressed?: true | 'ifUnclaimed';
     notification?: string;
+    notificationMember?: string;
+    more?: string | true;
   }
 }
 

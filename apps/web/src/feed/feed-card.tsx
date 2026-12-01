@@ -45,7 +45,7 @@ function News({ item }: { item: FeedItem }) {
         {words.finished(item.by.name)} “<TaskLink task={item.task} />”{words.after(item.xp)}
       </>
     );
-  const person = item.kind === 'member';
+  const person = item.kind === 'member' || item.kind === 'onboarding';
   const link = (
     <Link
       to={person ? '/$chapter/people/$id' : '/$chapter/publications/$id'}
@@ -60,7 +60,7 @@ function News({ item }: { item: FeedItem }) {
     return (
       <>
         {link}
-        {words.joined}
+        {item.kind === 'onboarding' ? words.onboarded : words.joined}
       </>
     );
   return (
@@ -93,8 +93,14 @@ function Finished({ item, zone }: { item: FeedItem; zone: string }) {
 function Earned({ award }: { award: Award }) {
   return (
     <li className="text-body-sm leading-reading wrap-anywhere">
-      {words.earned[award.kind](award.xp)} “<TaskLink task={award.task} />
-      ”.
+      {words.earned[award.kind](award.xp)}
+      {award.kind !== 'onboarding' && (
+        <>
+          {' '}
+          “<TaskLink task={award.task} />
+          ”.
+        </>
+      )}
     </li>
   );
 }
@@ -193,9 +199,13 @@ function FeedList({ first, zone }: { first: Feed; zone: string }) {
   );
 }
 
-export function FeedCard() {
+export function FeedCard({ onboarded }: { onboarded: boolean }) {
   const { chapter, member } = useMe();
   const loaded = useAnswer(() => api.feed(chapter.slug));
+  const refresh = loaded.refresh;
+  useEffect(() => {
+    if (onboarded) refresh();
+  }, [onboarded, refresh]);
   const zone = timeZoneOrDevice(member.timeZone);
   const returning = useLocation({ select: ({ hash }) => hash === 'feed' });
   const heading = useRef<HTMLHeadingElement>(null);
@@ -234,7 +244,9 @@ export function FeedCard() {
       {loaded.state === 'refused' && (
         <NotLoaded says={words.notLoaded} retry={loaded.retry} returnFocus={heading} />
       )}
-      {loaded.state === 'ready' && <FeedList first={loaded.data} zone={zone} />}
+      {loaded.state === 'ready' && (
+        <FeedList key={loaded.data.items[0]?.id} first={loaded.data} zone={zone} />
+      )}
     </Card>
   );
 }

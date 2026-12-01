@@ -7,6 +7,7 @@ import {
   Ellipsis,
   House,
   MailPlus,
+  ListChecks,
   Settings,
   SquareKanban,
   Sprout,
@@ -73,6 +74,7 @@ function PlaceLink({
   const within =
     (place === 'board' && route === '/$chapter/task/$id') ||
     (place === 'board' && route === '/$chapter/task/new') ||
+    (place === 'playbooks' && (route?.startsWith('/$chapter/playbooks/') ?? false)) ||
     (place === 'home' && route === '/$chapter/publications/$id');
   return (
     <Link
@@ -108,7 +110,7 @@ export function useMoreSheet() {
     show: () => {
       void router.navigate({
         href: location,
-        state: (now) => Object.assign({}, now, { more: true }),
+        state: (now) => ({ ...now, more: now.__TSR_key ?? now.key ?? true }),
         resetScroll: false,
       });
     },
@@ -124,7 +126,11 @@ export function useMoreSheet() {
 export function useWhere() {
   const { chapter = '', place } = useParams({ strict: false });
   const route = useMatches({ select: (matches) => matches.at(-1)?.routeId });
-  return { chapter, place, route };
+  return {
+    chapter,
+    place: (route?.startsWith('/$chapter/playbooks/') ?? false) ? 'playbooks' : place,
+    route,
+  };
 }
 type Where = ReturnType<typeof useWhere>;
 
@@ -158,6 +164,7 @@ const behindMore = ({ route }: Where) =>
   route === '/$chapter/profile' ||
   route === '/$chapter/invitations' ||
   route === '/$chapter/settings' ||
+  route === '/$chapter/onboarding' ||
   route === '/$chapter/people/$id';
 
 // The rail lies in a layer above the page beside it, which scrolls while the rail stands still.
@@ -247,7 +254,7 @@ function Row({ icon: Glyph, children, ...to }: { icon: LucideIcon; children: str
 type Go =
   | { to: '/$chapter/$place'; params: { chapter: string; place: Place } }
   | {
-      to: `/$chapter/${'people' | 'teams' | 'profile' | 'invitations' | 'settings'}`;
+      to: `/$chapter/${'people' | 'teams' | 'profile' | 'invitations' | 'settings' | 'onboarding'}`;
       params: { chapter: string };
     };
 
@@ -261,7 +268,7 @@ export function MoreSheet({ me: { member, chapter } }: { me: Me }) {
   const params = { chapter: chapter.slug };
   return (
     <Sheet label={text.shell.more} open={open} onClose={hide}>
-      <div className="grid grid-cols-1 gap-16 short:gap-8">
+      <div className="grid grid-cols-1 gap-16 short:gap-0 sm:short:gap-8">
         <div className="flex items-start gap-12">
           <Avatar name={member.name} src={photoAt(chapter.slug, member.photo)} alt="" />
           <div className="grid min-w-0 flex-1 grid-cols-1 gap-4 self-center">
@@ -309,6 +316,13 @@ export function MoreSheet({ me: { member, chapter } }: { me: Me }) {
             <li className="grid">
               <Row icon={MailPlus} to="/$chapter/invitations" params={params}>
                 {text.invitations.title}
+              </Row>
+            </li>
+          )}
+          {can(member, 'manage-onboarding') && (
+            <li className="grid">
+              <Row icon={ListChecks} to="/$chapter/onboarding" params={params}>
+                {text.onboarding.manage}
               </Row>
             </li>
           )}

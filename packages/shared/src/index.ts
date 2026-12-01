@@ -16,6 +16,7 @@ export {
   type ChapterRefused,
   type NewChapter,
 } from './chapter';
+export * from './playbooks';
 export { doorCodeSymbols, isDoorCode } from './door-code';
 export { apiHeaders, fileHeaders, forbidsChange, notIndexed, pageHeaders } from './headers';
 export {
@@ -134,6 +135,7 @@ export {
   notificationSchema,
   notificationsSchema,
   notificationOpenedSchema,
+  notificationReadSchema,
   type NotificationTarget,
   passesFilter,
   reviewerOf,
@@ -200,6 +202,7 @@ export {
   cheersSchema,
   feedCommentSchema,
   feedCommentsSchema,
+  onboardingXp,
   awardSchema,
   fastReviewHours,
   fastReviewXp,
@@ -343,3 +346,14 @@ export const demoInboxSchema = z.array(
   ]),
 );
 export type DemoInbox = z.infer<typeof demoInboxSchema>;
+export {
+  onboardingReport,
+  checklistChange,
+  stepTitle,
+  type ChecklistChange,
+  type OnboardingReport,
+  onboardingSchema,
+  stepKinds,
+  type Onboarding,
+  type StepKind,
+} from './onboarding';

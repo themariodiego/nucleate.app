@@ -2,6 +2,7 @@ import type { Notifications, notificationKinds } from '@nucleate/shared';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
 import { queueNotice } from './mail';
+import { suggestionNotices } from './playbooks';
 import { feedbackNotices } from './feedback';
 import { questionOf } from './quiet';
 import { members, notifications, tasks } from './schema';
@@ -101,7 +102,11 @@ export function notificationsFor(tx: Transaction, actor: Member, unread = false)
     over: over(kind, task, at),
   }));
   return {
-    notifications: [...taskNotices, ...feedbackNotices(tx, actor.id, most, unread)]
+    notifications: [
+      ...taskNotices,
+      ...suggestionNotices(tx, actor.id, most, unread),
+      ...feedbackNotices(tx, actor.id, most, unread),
+    ]
       .sort((a, b) => b.at.localeCompare(a.at))
       .slice(0, most),
   };
