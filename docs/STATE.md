@@ -2,10 +2,10 @@
 
 The orchestrator keeps this page true. It is the first thing a new session reads, so keep the top short.
 
-**Updated:** 2026-12-01 by the orchestrator
+**Updated:** 2026-12-02 by the orchestrator
 **Phase:** 3. Epics 1–5 have been accepted. The four Playbooks and onboarding stories reached Done on main in [#12](https://github.com/themariodiego/nucleate.app/pull/12).
-**Current epic:** 6, Events, starts from accepted main at `ac6c18e` on `epic/6-events`.
-**Current stories:** NA-45 through NA-50 are scheduled in story order. NA-45, See events, is first. Decision S3 schedules NA-40 after this epic and NA-38 after Epic 8.
+**Current epic:** 6, Events, starts from accepted main at `ac6c18e`. [Draft PR #13](https://github.com/themariodiego/nucleate.app/pull/13)
+**Current stories:** NA-45 is In Acceptance after independent review and QA. NA-46, Propose an event, is next. NA-47 through NA-50 follow in story order. Decision S3 schedules NA-40 after this epic and NA-38 after Epic 8.
 **Waiting for acceptance:** None.
 **Models:** This Codex Plus continuation uses Codex stage agents and high-effort independent QA.
 
@@ -52,6 +52,7 @@ One line per story or event, newest first: date, key, what happened, rounds, sen
 
 | Date | Key | What happened | Rounds | Send-backs |
 | --- | --- | --- | --- | --- |
+| 2026-12-02 | NA-45 | In Acceptance after a review return for the expired-session calendar download. Both independent reviewers approved. The review run passed 1,132 unit and Worker tests, 373 browser tests and 197 isolation checks. QA passed all three criteria and verified the original public films. Two independent readers validated the calendar file. Live import into the three named calendar apps remains a manual check. [Review](reviews/na-45-review.md) · [Videos](https://nucleate-app-evidence.pages.dev/na-45/) | 6 | 1 |
 | 2026-12-01 | Epic 6 | Preflight passed on `ac6c18e`. All 72 stories are linked, all 30 Must Have requirements have coverage, and the backlog has no warnings. App doctor passed and Chromium 153 opened the local app. | | |
 | 2026-12-01 | Epic 5 | The whole-product gate passed. All four stories await product-owner acceptance in [PR #11](https://github.com/themariodiego/nucleate.app/pull/11). The report records the two medium shared-browser security findings and the nonblocking design items. [Gate](gates/epic-5.md) | | |
 | 2026-12-01 | NA-44 | In Acceptance. Independent review passed 1,100 unit and Worker tests and all 318 browser cases. QA verified and published the three recordings for configuring the checklist, reading member progress and identifying members stalled for more than 14 days. [Evidence](https://nucleate-app-evidence.pages.dev/na-44/) | 5 + 3 + 1 | 2 |
