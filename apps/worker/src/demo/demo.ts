@@ -31,7 +31,7 @@ import {
   users,
 } from '../directory/schema';
 import { servedIn } from '../environment';
-import { demoPublications, demoChapters } from './demo-data';
+import { demoPublications, demoSchedule, demoChapters } from './demo-data';
 import { takeTheCode, typedTheCode } from './door-code';
 import { readInbox } from './inbox';
 
@@ -110,14 +110,16 @@ export async function resetDemoData(env: Env, now: Date, forgetConnector = false
       createdAt: new Date(now.getTime() - 7 * 86_400_000),
     }));
     const store = storeWithoutMembership(env, chapter.id);
+    const news = demoPublications(chapter.slug, now);
     const loaded = await store.loadDemo(
       rows,
       now,
       chapter.teams,
       chapter.task,
-      demoPublications(chapter.slug, now),
+      news,
       chapter.finished,
       { ...chapter.playbook, createdAt: now },
+      demoSchedule(chapter.slug, now, news),
     );
     if (!loaded) throw new Error('A demo chapter’s store holds what is not demo data.');
   }

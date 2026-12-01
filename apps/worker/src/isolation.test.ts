@@ -84,6 +84,7 @@ const asked = (as: Record<string, string>, method: string, path: string, body: u
 const ofBeta: Record<string, string> = {
   people: 'member-demo-beta.member1',
   publications: 'beta-welcome',
+  events: 'beta-welcome',
   playbooks: 'demo-beta-meetup',
   feed: 'publication-beta-welcome',
   members: 'member-demo-beta.member1',
@@ -414,7 +415,7 @@ it('fills every shape of a name’s place in an address: one straight after anot
   );
   expect(addressOf('/api/c/:chapter/files/*', 'beta')).toBe('/api/c/beta/files/anything');
   // A kind of thing the suite has nothing of Beta's for is not asked with a made-up word.
-  expect(() => addressOf('/api/c/:chapter/events/:id', 'beta')).toThrow(/“events”/);
+  expect(() => addressOf('/api/c/:chapter/unknown/:id', 'beta')).toThrow(/“unknown”/);
 });
 
 it('asks the routes of every story so far, and a tool', () => {
@@ -434,6 +435,9 @@ it('asks the routes of every story so far, and a tool', () => {
       'POST /api/c/:chapter/tasks/:id/submit',
       'GET /api/c/:chapter/notifications',
       'GET /api/c/:chapter/feed',
+      'GET /api/c/:chapter/events',
+      'GET /api/c/:chapter/events/:id',
+      'GET /api/c/:chapter/events/:id/calendar',
       'POST /api/c/:chapter/playbooks',
       'PUT /api/c/:chapter/playbooks/:id',
       'GET /api/c/:chapter/playbooks/:id/versions',

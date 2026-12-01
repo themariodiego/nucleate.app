@@ -93,6 +93,8 @@ import {
   playbooks,
   playbookSuggestions,
   publications,
+  events,
+  signups,
   settings,
   submissions,
   taskEvents,
@@ -113,6 +115,7 @@ import {
   unreadFeedbackCount,
   type FeedbackAction,
 } from './feedback';
+import { eventsFor, eventFor } from './events';
 import { feedFor, publicationFor } from './feed';
 import {
   approveTask,
@@ -175,6 +178,8 @@ function empty(tx: Transaction): void {
     onboardingProgress,
     onboardingSteps,
     feedFeedback,
+    signups,
+    events,
     publications,
     mailQueue,
     mailOff,
@@ -391,6 +396,7 @@ export class ChapterStore extends DurableObject<Env> {
     news: (typeof publications.$inferInsert)[] = [],
     finished?: FinishedDemoTask,
     demoPlaybook?: typeof playbooks.$inferInsert,
+    schedule?: { events: (typeof events.$inferInsert)[]; signups: (typeof signups.$inferInsert)[] },
   ): Promise<boolean> {
     if (!['local', 'preview'].includes(this.env.ENVIRONMENT ?? '')) {
       throw new Error('Demo data is for the local app and the preview only.');
@@ -409,6 +415,8 @@ export class ChapterStore extends DurableObject<Env> {
       for (const person of people) if (person.name) stepDone(tx, person.id, 'profile', now);
       writeDemoTeams(tx, demoTeams, now);
       if (demoPlaybook) tx.insert(playbooks).values(demoPlaybook).run();
+      if (schedule?.events.length) tx.insert(events).values(schedule.events).run();
+      if (schedule?.signups.length) tx.insert(signups).values(schedule.signups).run();
       if (news.length) tx.insert(publications).values(news).run();
       if (finished) {
         writeFinishedDemoTask(tx, finished, now);
@@ -1015,6 +1023,14 @@ export class ChapterStore extends DurableObject<Env> {
     });
     if (result?.recipient) this.#notifyTabs(result.recipient);
     return result?.answer;
+  }
+
+  eventsFor(userId: string) {
+    return this.#db.transaction((tx) => this.#actor(tx, userId) && eventsFor(tx, clock.now()));
+  }
+
+  eventFor(userId: string, id: string) {
+    return this.#db.transaction((tx) => this.#actor(tx, userId) && eventFor(tx, id));
   }
 
   publicationFor(userId: string, id: string): Publication | undefined {

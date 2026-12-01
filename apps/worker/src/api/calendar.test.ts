@@ -20,14 +20,20 @@ it('round trips UTF-8, text delimiters and newlines in one RFC 5545 event', () =
     expect(line).not.toMatch(/[\r\n]/);
     expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75);
   }
-  const calendar = new ICAL.Component(ICAL.parse(file));
-  const parsed = new ICAL.Event(calendar.getFirstSubcomponent('vevent'));
-  expect(parsed.uid).toBe(new ICAL.Event(new ICAL.Component(ICAL.parse(calendarFile('alpha', event))).getFirstSubcomponent('vevent')).uid);
-  expect(calendarFile('beta', event)).not.toContain('UID:' + parsed.uid + '\r\n');
+  const parse = (file: string) => {
+    const entry = new ICAL.Component(ICAL.parse(file)).getFirstSubcomponent('vevent');
+    if (!entry) throw new Error('Missing calendar event');
+    return new ICAL.Event(entry);
+  };
+  const parsed = parse(file);
+  expect(parsed.uid).toBe(parse(calendarFile('alpha', event)).uid);
+  expect(parsed.uid).not.toBe(parse(calendarFile('beta', event)).uid);
   expect(parsed.summary).toBe(event.title);
   expect(parsed.location).toBe(event.location);
   expect(parsed.description).toBe(event.description.replace('\r\n', '\n'));
   expect(parsed.startDate.toJSDate().toISOString()).toBe(event.startsAt);
   expect(parsed.endDate.toJSDate().toISOString()).toBe(event.endsAt);
-  expect(parsed.component.getFirstPropertyValue('dtstamp')?.toString()).toBe('2026-03-20T13:00:00Z');
+  expect(parsed.component.getFirstPropertyValue('dtstamp')?.toString()).toBe(
+    '2026-03-20T13:00:00Z',
+  );
 });

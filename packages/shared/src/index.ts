@@ -357,3 +357,4 @@ export {
   type Onboarding,
   type StepKind,
 } from './onboarding';
+export { eventsSchema, scheduledEventSchema, type Events, type ScheduledEvent } from './events';
