@@ -1,5 +1,6 @@
 import { onboardingSchema } from '@nucleate/shared';
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from './support/evidence';
 import { connectorClient } from './support/connector-client';
 import { gammaWith } from './support/gamma';
 
