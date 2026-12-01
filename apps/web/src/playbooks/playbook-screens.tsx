@@ -1,5 +1,5 @@
-import { dayOf, searchKey, sectionsOf, timeZoneOrDevice, type Playbook } from '@nucleate/shared';
-import { Link } from '@tanstack/react-router';
+import { can, dayOf, searchKey, timeZoneOrDevice, type Playbook } from '@nucleate/shared';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { api, useAnswer } from '../api';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
@@ -11,13 +11,18 @@ import { EmptyState } from '../ui/empty-state';
 import { Field } from '../ui/field';
 import { NotLoaded } from '../ui/not-loaded';
 import { waitingBlock, waitingLine } from '../ui/skeleton';
-import { inSentence, titleLink } from '../ui/title-link';
+import { GuideBody } from './guide-body';
+import { GuideEditor } from './guide-editor';
+import { GuideHistory } from './guide-history';
+import { GuideSuggestions } from './guide-suggestions';
+import { titleLink } from '../ui/title-link';
 
 const words = text.playbooks;
 const titleStyle = 'text-title wrap-anywhere sm:text-title-lg';
 
 function Library({ guides }: { guides: Playbook[] }) {
-  const { chapter } = useMe();
+  const { chapter, member } = useMe();
+  const navigate = useNavigate();
   const [category, setCategory] = useState('');
   const [query, setQuery] = useState('');
   const search = useRef<HTMLInputElement>(null);
@@ -37,6 +42,21 @@ function Library({ guides }: { guides: Playbook[] }) {
       <h1 {...useTitleTakesKeyboard()} className={titleStyle}>
         {text.places.playbooks.name}
       </h1>
+      {can(member, 'publish-playbooks') && (
+        <div>
+          <Button
+            onClick={() =>
+              void navigate({
+                to: '/$chapter/playbooks/new',
+                params: { chapter: chapter.slug },
+                state: { pressed: true },
+              })
+            }
+          >
+            {words.write}
+          </Button>
+        </div>
+      )}
       {guides.length === 0 ? (
         <EmptyState>{words.empty}</EmptyState>
       ) : (
@@ -64,7 +84,7 @@ function Library({ guides }: { guides: Playbook[] }) {
           </p>
           {found.length ? (
             <ul className="grid grid-cols-1 divide-y divide-line">
-              {found.map(({ id, title, purpose, category: group }) => (
+              {found.map(({ id, title, purpose, category: group, reviewDue }) => (
                 <li
                   key={id}
                   className="grid grid-cols-1 justify-items-start gap-4 py-16 first:pt-0 last:pb-0"
@@ -79,6 +99,7 @@ function Library({ guides }: { guides: Playbook[] }) {
                     {title}
                   </Link>
                   <p className="text-body-sm wrap-anywhere text-ink-soft">{purpose}</p>
+                  <ReviewFlag due={reviewDue} />
                 </li>
               ))}
             </ul>
@@ -106,10 +127,20 @@ function Library({ guides }: { guides: Playbook[] }) {
   );
 }
 
+function ReviewFlag({ due }: { due: string | null }) {
+  if (!due || Date.now() < Date.parse(due)) return null;
+  return (
+    <p className="w-fit rounded-field border border-line-strong px-8 py-4 text-body-sm">
+      {words.reviewDue}
+    </p>
+  );
+}
+
 function Reader({ guide }: { guide: Playbook }) {
-  const { member } = useMe();
+  const { member, chapter } = useMe();
+  const navigate = useNavigate();
   const titleFocus = useTitleTakesKeyboard();
-  const sections = sectionsOf(guide.body);
+  const params = { chapter: chapter.slug, id: guide.id };
   // A bookmarked heading can arrive before the library request has finished.
   useEffect(() => {
     const fragment = window.location.hash.slice(1);
@@ -137,51 +168,42 @@ function Reader({ guide }: { guide: Playbook }) {
           </p>
         </div>
       </header>
-      {sections.length > 0 && (
-        <nav
-          aria-label={words.contents}
-          className="grid grid-cols-1 justify-items-start rounded-field bg-canvas p-16"
-        >
-          <h2 className="text-title-sm">{words.contents}</h2>
-          {sections.map(({ heading }, i) => (
-            <a
-              key={i}
-              href={`#section-${i + 1}`}
-              className={
-                inSentence +
-                ' inline-flex min-h-control-dense min-w-control-dense items-center wrap-anywhere'
-              }
-            >
-              {heading ?? words.overview}
-            </a>
-          ))}
-        </nav>
-      )}
-      {sections.map(({ heading, body }, i) => (
-        <section key={i} className="grid grid-cols-1 gap-12">
-          <h2
-            id={`section-${i + 1}`}
-            tabIndex={-1}
-            className="w-fit max-w-full text-title-sm wrap-anywhere"
+      <ReviewFlag due={guide.reviewDue} />
+      {can(member, 'publish-playbooks') && (
+        <div className="flex flex-wrap gap-8">
+          <Button
+            onClick={() =>
+              void navigate({
+                to: '/$chapter/playbooks/$id/edit',
+                params,
+                state: { pressed: true },
+              })
+            }
           >
-            {heading ?? words.overview}
-          </h2>
-          {body
-            .split(/\n\s*\n/)
-            .filter(Boolean)
-            .map((paragraph, index) => (
-              <p key={index} className="leading-reading whitespace-pre-line wrap-anywhere">
-                {paragraph}
-              </p>
-            ))}
-        </section>
-      ))}
+            {words.edit}
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() =>
+              void navigate({
+                to: '/$chapter/playbooks/$id/history',
+                params,
+                state: { pressed: true },
+              })
+            }
+          >
+            {words.history}
+          </Button>
+        </div>
+      )}
+      <GuideBody body={guide.body} jump />
+      <GuideSuggestions guide={guide} />
     </Card>
   );
 }
 
-export function PlaybookScreen({ id }: { id?: string }) {
-  const { chapter } = useMe();
+export function PlaybookScreen({ id, mode }: { id?: string; mode?: 'new' | 'edit' | 'history' }) {
+  const { chapter, member } = useMe();
   const answer = useAnswer(() => api.playbooks(chapter.slug));
   const heading = useTitleTakesKeyboard(answer.state === 'refused');
   if (answer.state === 'loading')
@@ -195,9 +217,20 @@ export function PlaybookScreen({ id }: { id?: string }) {
         <p className="sr-only">{text.load.waiting}</p>
       </Card>
     );
+  if (mode && !can(member, 'publish-playbooks'))
+    return (
+      <Card>
+        <h1 {...heading} className={titleStyle}>
+          {words.restricted}
+        </h1>
+      </Card>
+    );
   if (answer.state === 'ready') {
+    if (mode === 'new') return <GuideEditor />;
     if (!id) return <Library guides={answer.data} />;
     const guide = answer.data.find((entry) => entry.id === id);
+    if (guide && mode === 'edit') return <GuideEditor guide={guide} />;
+    if (guide && mode === 'history') return <GuideHistory guide={guide} />;
     if (guide) return <Reader guide={guide} />;
   }
   return (

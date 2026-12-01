@@ -1,0 +1,128 @@
+import { type GuideVersion, type Playbook } from '@nucleate/shared';
+import { useState } from 'react';
+import { useNavigate } from '@tanstack/react-router';
+import { api, useAnswer } from '../api';
+import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
+import { text } from '../text';
+import { Button } from '../ui/button';
+import { Card } from '../ui/card';
+import { Choice } from '../ui/choice';
+import { NotLoaded } from '../ui/not-loaded';
+import { GuideBody } from './guide-body';
+
+const words = text.playbooks;
+
+function Versions({
+  guide,
+  versions,
+  close,
+}: {
+  guide: Playbook;
+  versions: GuideVersion[];
+  close: () => Promise<void>;
+}) {
+  const { chapter } = useMe();
+  const current = versions[versions.length - 1]!;
+  const [before, setBefore] = useState(versions.at(-2) ?? current);
+  const [after, setAfter] = useState(current);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const restore = async (version: number) => {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const result = await api.publishGuide(chapter.slug, guide.id, {
+        base: current.version,
+        restore: version,
+      });
+      if (result === 'saved') await close();
+      else setError(words.conflict);
+    } catch {
+      setError(words.saveFailed);
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (versions.length === 1) return <p>{words.onlyVersion}</p>;
+  const options = Object.fromEntries(
+    versions.map((v) => [String(v.version), words.version(v.version)]),
+  );
+  const changed = (['title', 'category', 'purpose', 'body'] as const)
+    .filter((key) => before[key] !== after[key])
+    .map((key) => words[key]);
+  const column = (label: string, value: GuideVersion, set: (v: GuideVersion) => void) => (
+    <section
+      aria-label={label}
+      className="grid min-w-0 content-start gap-16 rounded-field border border-line p-16"
+    >
+      <Choice
+        label={label}
+        name={label}
+        value={String(value.version)}
+        options={options}
+        onChange={(v: string) => set(versions.find((one) => one.version === Number(v))!)}
+      />
+      <div className="grid gap-8 wrap-anywhere">
+        <p className="text-caption text-ink-soft">{value.category}</p>
+        <h2 className="text-title-sm">{value.title}</h2>
+        <p>{value.purpose}</p>
+      </div>
+      <GuideBody body={value.body} />
+      {value.version < current.version && (
+        <div>
+          <Button
+            variant="secondary"
+            dense
+            loading={busy}
+            onClick={() => void restore(value.version)}
+          >
+            {words.restore(value.version)}
+          </Button>
+        </div>
+      )}
+    </section>
+  );
+  return (
+    <>
+      <p role="status" className="text-body-sm text-ink-soft">
+        {words.changed(changed)}
+      </p>
+      <div className="grid grid-cols-1 gap-16 lg:grid-cols-2">
+        {column(words.earlier, before, setBefore)}
+        {column(words.later, after, setAfter)}
+      </div>
+      {error && <p role="alert">{error}</p>}
+    </>
+  );
+}
+
+export function GuideHistory({ guide }: { guide: Playbook }) {
+  const { chapter } = useMe();
+  const navigate = useNavigate();
+  const close = () =>
+    navigate({
+      to: '/$chapter/playbooks/$id',
+      params: { chapter: chapter.slug, id: guide.id },
+      state: { pressed: true },
+    });
+  const answer = useAnswer(() => api.guideVersions(chapter.slug, guide.id));
+  return (
+    <Card className="grid grid-cols-1 gap-24">
+      <header className="grid gap-8">
+        <h1 {...useTitleTakesKeyboard()} className="text-title sm:text-title-lg">
+          {words.history}
+        </h1>
+        <p className="wrap-anywhere">{guide.title}</p>
+      </header>
+      {answer.state === 'loading' && <p role="status">{text.load.waiting}</p>}
+      {answer.state === 'refused' && <NotLoaded says={words.historyFailed} retry={answer.retry} />}
+      {answer.state === 'ready' && <Versions guide={guide} versions={answer.data} close={close} />}
+      <div>
+        <Button variant="secondary" onClick={() => void close()}>
+          {words.openGuide}
+        </Button>
+      </div>
+    </Card>
+  );
+}

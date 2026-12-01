@@ -98,9 +98,11 @@ export function OpenNotification({ id }: { id: string }) {
       to:
         target.kind === 'task'
           ? '/$chapter/task/$id'
-          : target.kind === 'member'
-            ? '/$chapter/people/$id'
-            : '/$chapter/publications/$id',
+          : target.kind === 'playbook'
+            ? '/$chapter/playbooks/$id'
+            : target.kind === 'member'
+              ? '/$chapter/people/$id'
+              : '/$chapter/publications/$id',
       params: { chapter: chapter.slug, id: target.id },
       replace: true,
       state: document.activeElement === heading.current ? { pressed: 'ifUnclaimed' } : {},

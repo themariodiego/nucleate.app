@@ -334,3 +334,9 @@ The Claude connector is in every build, because it is part of the product. It an
 ### Reading playbooks (story 5.1)
 
 `GET /api/c/:chapter/playbooks` reads the chapter’s guides after the directory and the store confirm active membership. Short guides come in one response so the library can search their text as the member types. Each owner is a display name. The chapter leads own the welcome guide by default. A missing review time means no review has been recorded. Existing starter guides keep their original paragraphs.
+
+### Writing playbooks (story 5.2)
+
+The chapter store checks `publish-playbooks` for creation, revision, restoration and version history. Publishing moves the previous title, category, purpose and body into `playbook_versions` and updates the current guide in one transaction. Each write names the version the author started from. Existing guides start at version 1. Restoring publishes another version and preserves the original owner.
+
+Suggestions live in the chapter store. Each owner receives a private copy in the bell and notification history. Opening the notification marks that copy read and leads to the guide. Chapter leads look after guides without an active individual owner. The library and reader flag a guide for its owner six calendar months after review, or after creation for a guide with no recorded review. Publishing a revision records a review.

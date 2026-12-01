@@ -228,7 +228,30 @@ const playbook = createRoute({
   path: 'playbooks/$id',
   component: () => {
     const { id } = getRouteApi('/$chapter/playbooks/$id').useParams();
+    const notice = useLocation({ select: ({ state }) => state.notification });
+    if (notice) return <OpenNotification key={notice} id={notice} />;
     return <PlaybookScreen key={id} id={id} />;
+  },
+});
+const guideEditor = createRoute({
+  getParentRoute: () => chapter,
+  path: 'playbooks/$id/edit',
+  component: () => {
+    const { id } = getRouteApi('/$chapter/playbooks/$id/edit').useParams();
+    return <PlaybookScreen key={id} id={id} mode="edit" />;
+  },
+});
+const newGuide = createRoute({
+  getParentRoute: () => chapter,
+  path: 'playbooks/new',
+  component: () => <PlaybookScreen mode="new" />,
+});
+const guideHistory = createRoute({
+  getParentRoute: () => chapter,
+  path: 'playbooks/$id/history',
+  component: () => {
+    const { id } = getRouteApi('/$chapter/playbooks/$id/history').useParams();
+    return <PlaybookScreen key={id} id={id} mode="history" />;
   },
 });
 const publication = createRoute({
@@ -261,6 +284,9 @@ const routes = root.addChildren([
     task,
     publication,
     playbook,
+    newGuide,
+    guideEditor,
+    guideHistory,
     peopleOfChapter,
     person,
   ]),

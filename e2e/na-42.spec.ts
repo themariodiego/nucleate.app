@@ -37,7 +37,7 @@ test('AC1: write, preview and publish a formatted guide', async ({ page }) => {
   });
   await test.step('Publish and reopen the same guide', async () => {
     await page.getByRole('button', { name: 'Publish', exact: true }).click();
-    await expect(page).toHaveURL(new RegExp('/' + slug + '/playbooks/[^/]+$'));
+    await expect(page).toHaveURL(new RegExp('/' + slug + '/playbooks/[a-f0-9-]{36}$'));
     await page.reload();
     await expect(closeUp(reader.getByRole('heading', { name: title }))).toBeVisible();
     await expect(reader.getByRole('checkbox', { name: 'Open the doors' })).toBeChecked();
@@ -61,8 +61,8 @@ test('AC2: compare versions and restore a previous publication', async ({ page }
   });
   await test.step('Compare the two published versions', async () => {
     await page.getByRole('button', { name: 'Version history' }).click();
-    await page.getByLabel('Earlier version').selectOption('1');
-    await page.getByLabel('Later version').selectOption('2');
+    await page.getByRole('combobox', { name: 'Earlier version' }).selectOption('1');
+    await page.getByRole('combobox', { name: 'Later version' }).selectOption('2');
     await expect(closeUp(page.getByRole('heading', { name: 'Meet your team' }))).toBeVisible();
     await expect(closeUp(page.getByRole('heading', { name: 'Meet at reception' }))).toBeVisible();
   });
@@ -73,7 +73,7 @@ test('AC2: compare versions and restore a previous publication', async ({ page }
   });
   await test.step('Find all three publications in history', async () => {
     await page.getByRole('button', { name: 'Version history' }).click();
-    const later = page.getByLabel('Later version');
+    const later = page.getByRole('combobox', { name: 'Later version' });
     await expect(closeUp(later)).toHaveValue('3');
     await expect(later.getByRole('option')).toHaveCount(3);
   });

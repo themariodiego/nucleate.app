@@ -74,7 +74,7 @@ it('enforces authoring roles and refuses bad content before publishing', async (
 });
 
 it('notifies only the owner, counts a replay once and opens the notice only for its recipient', async () => {
-  const [member, owner, other] = await Promise.all(['member1', 'coordinator', 'lead'].map(as));
+  const [member, owner, other] = await Promise.all([as('member1'), as('coordinator'), as('lead')]);
   const body = { id: crypto.randomUUID(), body: 'Check the seats.' };
   for (let i = 0; i < 2; i++)
     expect((await member(room + '/suggestions', 'PUT', body)).status).toBe(204);

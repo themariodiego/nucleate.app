@@ -20,6 +20,10 @@ import {
   ownProfileSchema,
   peopleSchema,
   playbooksSchema,
+  versionsSchema,
+  suggestionsSchema,
+  type GuideChange,
+  type GuideContent,
   pendingInvitationsSchema,
   personSchema,
   sessionSchema,
@@ -356,6 +360,38 @@ export const api = {
   },
   playbooks: async (chapter: string) =>
     playbooksSchema.parse(await (await ask(`/api/c/${chapter}/playbooks`)).json()),
+  publishGuide: async (
+    chapter: string,
+    id: string,
+    write: GuideChange | { content: GuideContent },
+  ) => {
+    const path = '/api/c/' + chapter + '/playbooks';
+    try {
+      if ('base' in write) await ask(path + '/' + encodeURIComponent(id), 'PUT', write);
+      else await ask(path, 'POST', { id, ...write });
+      return 'saved' as const;
+    } catch (error) {
+      if (error instanceof Refused && error.said?.status === 409) return 'conflict' as const;
+      throw error;
+    }
+  },
+  guideVersions: async (chapter: string, id: string) =>
+    versionsSchema.parse(
+      await (
+        await ask('/api/c/' + chapter + '/playbooks/' + encodeURIComponent(id) + '/versions')
+      ).json(),
+    ),
+  guideSuggestions: async (chapter: string, id: string) =>
+    suggestionsSchema.parse(
+      await (
+        await ask('/api/c/' + chapter + '/playbooks/' + encodeURIComponent(id) + '/suggestions')
+      ).json(),
+    ),
+  suggestGuideChange: (chapter: string, guide: string, id: string, body: string) =>
+    ask('/api/c/' + chapter + '/playbooks/' + encodeURIComponent(guide) + '/suggestions', 'PUT', {
+      id,
+      body,
+    }),
   notifications: async (chapter: string, unread = false) =>
     notificationsSchema.parse(
       await (await ask(`/api/c/${chapter}/notifications${unread ? '?unread=1' : ''}`)).json(),
