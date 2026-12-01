@@ -34,7 +34,7 @@ export function EventWaiting() {
       <div aria-hidden className="grid justify-items-start gap-24">
         <div className="grid gap-8">
           {waitingLine(words.upcoming, 'text-title sm:text-title-lg')}
-          {waitingLine(words.empty, 'leading-reading')}
+          {waitingLine(words.failed, 'leading-reading')}
         </div>
         <div className="grid gap-16">
           <div>

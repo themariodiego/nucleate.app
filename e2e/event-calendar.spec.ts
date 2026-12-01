@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test';
 import { test } from './support/evidence';
 
 const path = '/api/c/alpha/events/alpha-welcome/calendar';
-const calendar = (page: Page) => page.locator('a, button').filter({ hasText: /^Add to calendar$/ });
+const calendar = (page: Page) => page.getByRole('button', { name: 'Add to calendar' });
 
 async function openEvent(page: Page) {
   await page.goto('/alpha/events');
