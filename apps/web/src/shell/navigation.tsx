@@ -264,7 +264,7 @@ export function MoreSheet({ me: { member, chapter } }: { me: Me }) {
   const params = { chapter: chapter.slug };
   return (
     <Sheet label={text.shell.more} open={open} onClose={hide}>
-      <div className="grid grid-cols-1 gap-16 short:gap-8">
+      <div className="grid grid-cols-1 gap-16 short:gap-0 sm:short:gap-8">
         <div className="flex items-start gap-12">
           <Avatar name={member.name} src={photoAt(chapter.slug, member.photo)} alt="" />
           <div className="grid min-w-0 flex-1 grid-cols-1 gap-4 self-center">
