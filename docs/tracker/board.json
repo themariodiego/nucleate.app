@@ -6182,8 +6182,8 @@
       "source": "docs/stories/nucleate-app-epic-5-stories.md#story-52-write-and-update-playbooks",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-01T04:29",
-      "updates": 13,
+      "updated": "2026-12-01T05:15",
+      "updates": 14,
       "comments": [
         {
           "at": "2026-12-01T00:54",
@@ -6262,6 +6262,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In Progress. Needs a person. Both allowed send-back cycles have run. Design approved and code review verified all four criteria. The Home notification history entry still makes a new read on reload and Forward, consuming newer feedback or blocking the original record when its notice vanishes. A browser check confirmed two additional read requests on each traversal. One additional correction cycle has been requested."
+        },
+        {
+          "at": "2026-12-01T05:15",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "The owner authorized one extra NA-42 build and review cycle for the reload and Forward notification re-read. Consume the successful notification read once per history entry while preserving native Back, deliberate revisits, newer unread feedback and access to a record whose notice has since disappeared. Verify the behavior at both notification entry points."
         }
       ]
     },
