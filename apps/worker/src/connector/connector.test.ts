@@ -1,4 +1,4 @@
-import { consentSchema, onboardingSchema, whoAmISchema } from '@nucleate/shared';
+import { consentSchema, onboardingReport, onboardingSchema, whoAmISchema } from '@nucleate/shared';
 import {
   createExecutionContext,
   runInDurableObject,
@@ -1226,4 +1226,59 @@ it('a token issuance failure leaves the connector step open even after the code 
   expect(
     onboardingSchema.parse(await response.json()).find((step) => step.kind === 'claude')?.done,
   ).toBe(false);
+});
+
+it('recovers historical connection dates when a lead reads the report before members visit Home', async () => {
+  const day = 86_400_000;
+  const old = Math.floor((Date.now() - 20 * day) / 1000);
+  const recent = old + (18 * day) / 1000;
+  await approvedBy('alpha.member1');
+  const rotation = await approvedBy('alpha.member2');
+  expect((await renewed(rotation.tokens.refresh_token, rotation.clientId)).status).toBe(200);
+  await permissionFrom('alpha.coordinator');
+  const chapter = env.CHAPTER.getByName('demo-alpha');
+  await runInDurableObject(chapter, (_, { storage }) => {
+    storage.sql.exec(
+      "DELETE FROM onboarding_progress WHERE step_id IN (SELECT id FROM onboarding_steps WHERE kind = 'claude')",
+    );
+    storage.sql.exec('UPDATE members SET created_at = ?', (old - 86400) * 1000);
+    storage.sql.exec('UPDATE onboarding_progress SET created_at = ?', (old - 86400) * 1000);
+  });
+  // Keep the provider's actual exchange/rotation records, with the historical dates under test.
+  await env.DIRECTORY.prepare(
+    "UPDATE connector_records SET value = json_set(value, '$.createdAt', ?) WHERE key LIKE 'grant:%'",
+  )
+    .bind(old)
+    .run();
+  await env.DIRECTORY.prepare(
+    "UPDATE connector_records SET value = json_set(value, '$.createdAt', ?) WHERE key LIKE 'token:demo-alpha.member1:%'",
+  )
+    .bind(recent)
+    .run();
+  await env.DIRECTORY.exec(
+    "DELETE FROM connector_records WHERE key LIKE 'token:demo-alpha.member2:%'",
+  );
+  const saved = () =>
+    runInDurableObject(chapter, (_, { storage }) =>
+      storage.sql
+        .exec(
+          "SELECT m.user_id AS user, p.created_at AS at FROM onboarding_progress p JOIN members m ON m.id=p.member_id JOIN onboarding_steps s ON s.id=p.step_id WHERE s.kind='claude' ORDER BY user",
+        )
+        .toArray(),
+    );
+  const read = async (slug: string, person: string) =>
+    ask(`/api/c/${slug}/onboarding/manage`, { headers: { Cookie: await signIn(person) } });
+  expect((await read('alpha', 'alpha.coordinator')).status).toBe(403);
+  expect((await read('beta', 'alpha.lead')).status).toBe(404);
+  expect(await saved()).toEqual([]);
+  const report = onboardingReport.parse(await (await read('alpha', 'alpha.lead')).json());
+  expect(await saved()).toEqual([
+    { user: 'demo-alpha.member1', at: recent * 1000 },
+    { user: 'demo-alpha.member2', at: old * 1000 },
+  ]);
+  const first = report.people.findIndex((person) => person.id === 'member-demo-alpha.member2');
+  const second = report.people.findIndex((person) => person.id === 'member-demo-alpha.member1');
+  expect(report.people[first]?.stuck).toBe(true);
+  expect(report.people[second]).toMatchObject({ done: 2, stuck: false });
+  expect(first).toBeLessThan(second);
 });
