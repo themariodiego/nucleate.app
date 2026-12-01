@@ -50,6 +50,7 @@ export type FeedItem = z.infer<typeof feedItemSchema>;
 
 /** The chapter-visible detail of a published event or shared session. */
 export const publicationSchema = entry.extend({
+  scheduled: z.literal(true).optional(),
   kind: z.enum(['session', 'event']),
   title: z.string(),
   body: z.string(),

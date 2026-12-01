@@ -352,3 +352,7 @@ Guide and suggestion drafts stay in the browser under the chapter, member and gu
 Leads read and change their chapter’s checklist at `/api/c/:chapter/onboarding/manage`. The store keeps the ID and check marks of each step through reordering, removal from Home and restoration. An active member can check off their own enabled custom step at `PUT …/onboarding/steps/:id/done`. Built-in steps record the underlying action. A nonempty completed checklist earns one onboarding ledger entry per member, including when a configuration change leaves only steps the member has already finished. Changes to the checklist preserve past awards.
 
 The lead report counts enabled steps for every active member. It lists unfinished members who have never earned the award first when their latest enabled check mark, or their join date if later, is more than 14 days old. Each group is ordered by elapsed days since joining, then by name.
+
+### Scheduled events
+
+Migration `0026_scheduled_events` gives each chapter its own events and signups. Only an active chapter member can list published events, open their details or download their calendar file. Events remain upcoming until their end instant. The store counts confirmed signups against capacity and excludes waiting members. Publication dates, starts and ends are UTC instants. The calendar uses a stable chapter-and-event UID and UTC times in an RFC 5545 attachment. A feed publication with a matching published event links to its current details. Older publications without a schedule remain readable.

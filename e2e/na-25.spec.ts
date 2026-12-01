@@ -9,9 +9,9 @@ import { misfits } from './support/measure';
 
 const places = ['Home', 'Board', 'Focus', 'Rank', 'Events', 'Playbooks', 'Growth'] as const;
 // What each place says will appear there, the first step it offers to a member who has not taken
-// it, and the part of her profile the step opens with the keyboard on it. Board and Playbooks have
+// it, and the part of her profile the step opens with the keyboard on it. Board, Events and Playbooks have
 // chapter content and first steps of their own.
-type EmptyPlace = Exclude<(typeof places)[number], 'Board' | 'Playbooks'>;
+type EmptyPlace = Exclude<(typeof places)[number], 'Board' | 'Events' | 'Playbooks'>;
 const emptyStates: Record<EmptyPlace, [string, string, string]> = {
   Home: ['Your tasks and your week will be here.', 'Fill in your profile', 'A line about you'],
   Focus: [
@@ -23,11 +23,6 @@ const emptyStates: Record<EmptyPlace, [string, string, string]> = {
     'The week’s ranking will be here, with the XP from finished work.',
     'Add a photo',
     'Add a photo',
-  ],
-  Events: [
-    'Your chapter’s events will be here, to join or to propose.',
-    'Say what you study',
-    'What you study or work on',
   ],
   Growth: [
     'Your record, your goals and new opportunities will be here.',
@@ -202,6 +197,15 @@ test('AC3: every place says what will appear there and what I can do first', asy
       await expectNoAccessibilityViolations(page);
     });
   }
+  await test.step('Events offers upcoming dates and a way to open one', async () => {
+    await rail(page).getByRole('link', { name: 'Events' }).click();
+    await expect(title(page, 'Events')).toBeVisible();
+    const upcoming = page.getByRole('list', { name: 'Upcoming events' });
+    await expect(
+      closeUp(upcoming.getByRole('link', { name: 'Winter welcome evening' })),
+    ).toBeVisible();
+    await expectNoAccessibilityViolations(page);
+  });
   await test.step('Playbooks offers chapter guides and a search', async () => {
     await rail(page).getByRole('link', { name: 'Playbooks' }).click();
     await expect(title(page, 'Playbooks')).toBeVisible();

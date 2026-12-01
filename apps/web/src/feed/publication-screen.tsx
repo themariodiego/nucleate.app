@@ -79,6 +79,16 @@ export function PublicationScreen({ id }: { id: string }) {
         <time dateTime={at}>{text.when(dayOf(moment, zone), timeOfDay(moment, zone))}</time>
       </p>
       <p className="leading-reading whitespace-pre-wrap wrap-anywhere">{body}</p>
+      {result.data.scheduled && (
+        <Link
+          className={titleLink}
+          to="/$chapter/events/$id"
+          params={{ chapter: chapter.slug, id }}
+          state={{ pressed: 'ifUnclaimed' }}
+        >
+          {text.events.details}
+        </Link>
+      )}
     </Card>
   );
 }

@@ -179,3 +179,60 @@ export const demoChapters = [
     ],
   ),
 ];
+
+/** Resets put two events ahead of today and one in the past, regardless of the reset date. */
+export function demoSchedule(slug: string, now: Date, news: ReturnType<typeof demoPublications>) {
+  const member = (key: string) => 'member-demo-' + slug + '.' + key;
+  const scheduled = (
+    id: string,
+    title: string,
+    description: string,
+    days: number,
+    publishedAt: Date | null,
+  ) => {
+    const startsAt = new Date(now);
+    startsAt.setUTCDate(startsAt.getUTCDate() + days);
+    startsAt.setUTCHours(id.endsWith('-social') ? 8 : 18, 0, 0, 0);
+    return {
+      id,
+      title,
+      description,
+      ownerId: member('lead'),
+      location: 'Commons, room 2',
+      audience: 'New and returning members',
+      capacity: 4,
+      startsAt,
+      endsAt: new Date(startsAt.getTime() + 90 * 60_000),
+      publishedAt,
+    };
+  };
+  const events = news
+    .filter((item) => item.kind === 'event')
+    .map((item) =>
+      scheduled(
+        item.id,
+        item.title,
+        item.body,
+        item.id.endsWith('-social') ? -4 : 5,
+        item.publishedAt,
+      ),
+    );
+  events.unshift(
+    scheduled(
+      slug + '-poster',
+      slug === 'alpha' ? 'Poster exchange' : 'Volunteer roundtable',
+      'Share work in progress with your chapter.',
+      12,
+      now,
+    ),
+  );
+  const signups = [
+    {
+      eventId: slug + '-welcome',
+      memberId: member('coordinator'),
+      status: 'confirmed' as const,
+      createdAt: now,
+    },
+  ];
+  return { events, signups };
+}

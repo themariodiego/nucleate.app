@@ -6752,13 +6752,135 @@
       "story": "6.1",
       "title": "See events",
       "parent": "NA-6",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-61-see-events",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-01T23:13",
+      "updates": 15,
+      "comments": [
+        {
+          "at": "2026-12-01T19:56",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-12-01T19:56",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 51a776e."
+        },
+        {
+          "at": "2026-12-01T21:22",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-01T21:22",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "NA-45 implements Events in the chapter navigation and links a feed publication to its event when a published schedule exists. Base 51a776e.\n\nFactory loop\n1. Types failed on DOM datetime access and a nullable calendar component. The later checks did not run.\n2. Types passed. Lint failed on an untyped calendar parser entry point. The later checks did not run.\n3. Types, lint, related tests, story tests and the full unit suite passed. The browser run encountered older chapter settings tests that assume UTC and was interrupted during NA-27. The aggregate checks did not run.\n4. All seven passed on 96f8709 with TZ=UTC. Types and lint passed, 560 related tests passed, all 3 story tests passed, 1,132 unit and worker tests passed, and all 367 browser tests passed. The backlog, migrations, 197 isolation checks and build budgets passed. The shell measured 177.1 KB against 180 KB. All three timezone regressions and NA-27’s interrupted test passed in this run.\n\nVisual checks. Opened the list, event detail, linked feed publication and unavailable-event screen as alpha.member1 at 390 and 1440 pixels. Event names, time and availability fit the cards and the calendar button clears the phone’s navigation. All three filmed criteria passed without a close-up warning. Frames scaled to 390 pixels show the ordering, the past event, the Tokyo date and time, audience, room, remaining places and the imported calendar record.\n\nImplementation choices. A published event stays upcoming until its end instant. Past events appear most recent first. Only confirmed signups consume a place, and the count stops at zero. The member’s profile time zone takes precedence, with the shared device fallback. The end repeats its date only when the local date changes, and both offsets appear when a range crosses an offset change. The demo supplies future, past and draft records relative to reset. A feed publication links to its matching published event when a schedule exists, so legacy publications keep working. The file is an RFC 5545 attachment with UTC instants, stable chapter-and-event UID, escaped text and UTF-8 lines folded at 75 octets. The acceptance test downloaded the file and imported it with ical.js. Import into the actual Google Calendar, Outlook and Apple Calendar applications remains a product-owner check.\n\nChanged files. Web work is in apps/web/src/{api.ts,app.tsx,text.ts,events/events-screen.tsx,feed/publication-screen.tsx,shell/navigation.tsx,shell/places.tsx}. Worker work is in apps/worker/src/api/{api.ts,events.ts,calendar.ts}, chapter/{schema.ts,events.ts,chapter-store.ts,feed.ts}, demo/{demo.ts,demo-data.ts}, and migration 0026_scheduled_events with its generated migration files. Shared types are in packages/shared/src/{events.ts,index.ts,xp.ts}. Tests cover the three criteria, API, calendar serialization, chapter isolation and migration fixtures. The existing NA-25 navigation test now checks the working Events list in the place of its superseded placeholder, with the rest of the navigation and accessibility criteria retained. Migration snapshots and fixtures reflect the added tables. Other changes are in the package manifest and lock, docs/ARCHITECTURE.md, docs/DESIGN.md and the tracker."
+        },
+        {
+          "at": "2026-12-01T21:27",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Independent design review: an expired session silently cancels Add to calendar on an already-open event. Show an actionable failure and a way back to sign-in; cover it at the member entry point. Include the two-width loading and film suggestions from docs/reviews/na-45-review.md in this correction where practical."
+        },
+        {
+          "at": "2026-12-01T21:27",
+          "author": "Codex",
+          "role": "AI Review",
+          "body": "Review return 1. Code approved AC1–AC3. Design returned the calendar download recovery. The review report records screenshots, loading layout advice, and two film close-ups. The build passed 367 browser cases; a new approval pass follows the fix."
+        },
+        {
+          "at": "2026-12-01T22:20",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-01T22:20",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Review return 1, implemented on 0b0a9fb. Original story base 51a776e.\n\nThe calendar action now checks the worker’s response before offering the ICS file. If the session has ended, it explains what happened and offers Sign in again. A temporary failure offers a retry from the same event. The shared button keeps keyboard focus during the request. The sign-in link is next in tab order and opens the chapter sign-in screen. Leaving the event during the request cancels delivery to that page.\n\nRegression evidence. Before the fix, the expired-session and temporary-failure cases both reproduced the missing feedback. Each now passes at desktop and phone width. The first opens the event from the list, clears the live session cookie, observes the worker’s 401, then follows the sign-in link by keyboard. The second injects one 503 and downloads the real event. The original AC3 still imports the downloaded file with ical.js and checks its fields. Native imports in Google Calendar, Outlook and Apple Calendar remain unverified.\n\nFactory loop, continuing after rounds 1–4 in the first handover. Round 5 passed types and stopped on lint for a void callback in the file cleanup. Round 6 passed all seven checks. Types and lint passed, 560 related tests passed, all 3 story tests passed, 1,132 unit and worker tests passed, all 373 browser tests passed and the aggregate checks passed. The latter include clean migrations, 197 chapter-isolation checks and a 177.5 KB shell against the 180 KB limit.\n\nVisual checks. The list reserves two upcoming rows and a past row. The detail skeleton reserves room for the description, metadata, availability and actions. On the demo event, loading and loaded cards both measured 409 px (list) and 501 px (detail) at 390 px, and 442 px and 508 px at 1440 px. The detail read error names the individual event and offers Try again. Inspected list, detail, linked publication, unavailable event, loading, read failure and expired-session recovery at both widths.\n\nFiles and choices. apps/web/src/events/event-calendar.tsx uses the shared button and API request handling, and saves the returned blob as event.ics. events-waiting.tsx and events-screen.tsx implement the two layouts. Copy and requests are in apps/web/src/text.ts and api.ts, with the behaviour in docs/DESIGN.md. e2e/event-calendar.spec.ts and event-loading.spec.ts hold the regressions. e2e/na-45.spec.ts now identifies the calendar control by its button role and frames each event date with its title and the imported event’s title, UTC start and venue. The acceptance assertions were retained.\n\nFilmed all three criteria again after the full run. Each passed without a close-up warning. Frames scaled to 390 px show each date and title together, the Tokyo date and time, room, audience and places, and the calendar record’s full title, date, time and venue."
+        },
+        {
+          "at": "2026-12-01T23:07",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In QA."
+        },
+        {
+          "at": "2026-12-01T23:07",
+          "author": "Codex",
+          "role": "AI Review",
+          "body": "Approved for independent QA on eb71eeb. Fresh code and design review verified all three criteria and the calendar recovery at both widths. Types, lint, 1,132 unit and Worker tests, 373 browser tests and the aggregate checks passed, including 197 isolation cases and a 177.5 KB shell. Two suggestions remain in docs/reviews/na-45-review.md: show the downloaded filename in the film and use past-tense availability wording for ended events."
+        },
+        {
+          "at": "2026-12-01T23:12",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC1 — Upcoming events in date order and a past event opens: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Upcoming events in date order and a past event opens",
+              "path": "evidence/NA-45/ac1.webm",
+              "bytes": 893165
+            }
+          ]
+        },
+        {
+          "at": "2026-12-01T23:12",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC2 — Event purpose, local time, room, audience and places: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Event purpose, local time, room, audience and places",
+              "path": "evidence/NA-45/ac2.webm",
+              "bytes": 1430883
+            }
+          ]
+        },
+        {
+          "at": "2026-12-01T23:12",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC3 — Download a valid iCalendar event in the format all three calendars accept: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Download a valid iCalendar event in the format all three calendars accept",
+              "path": "evidence/NA-45/ac3.webm",
+              "bytes": 520674
+            }
+          ]
+        },
+        {
+          "at": "2026-12-01T23:13",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "Independent QA recorded all three criteria once on fresh Alpha and Beta demo data. The three Playwright tests passed with no “no close-up” notes. QA inspected the MP4s at 1280 × 720 and 390 pixels wide. Each proving close-up held for at least two seconds.\n\nAC1 passed. The list shows Winter welcome evening on 6 December before Poster exchange on 13 December, then opens the 27 November Team coffee morning.\nAC2 passed. The detail shows the purpose, 7 December from 03:00 to 04:30 in Tokyo (GMT+9), Commons, room 2, new and returning members, and three places left.\nAC3 passed for file compatibility. The film shows Add to calendar and the event parsed from the download, with its title, 6 December 2026 at 18:00 UTC and Commons, room 2. A separate download through the same control produced event.ics. A second reader, vobject with validation enabled, confirmed one iCalendar 2.0 event, its UTC start and end, title, description and decoded venue. The file uses CRLF and physical lines within 75 octets. Google Calendar, Outlook and Apple Calendar document importing this format. Opening this specific download within each vendor’s application remains unverified.\n\nVendor import guides: https://support.google.com/calendar/answer/37118?hl=en • https://support.microsoft.com/en-us/outlook/import-or-subscribe-to-a-calendar-in-outlook-com-or-outlook-on-the-web • https://support.apple.com/guide/calendar/icl1023/mac\n\nGallery: https://nucleate-app-evidence.pages.dev/na-45/. All three public MP4s matched the inspected originals byte for byte and played and sought in Chromium at 390 × 844. To record again, run TZ=UTC pnpm seed && TZ=UTC pnpm e2e:evidence e2e/na-45.spec.ts."
+        },
+        {
+          "at": "2026-12-01T23:13",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-45/"
     },
     {
       "key": "NA-46",

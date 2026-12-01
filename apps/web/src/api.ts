@@ -1,5 +1,7 @@
 import {
   activitySchema,
+  eventsSchema,
+  scheduledEventSchema,
   chapterSettingsSchema,
   commentEntrySchema,
   consentAnswerSchema,
@@ -335,6 +337,12 @@ export const api = {
         )
       ).json(),
     ),
+  events: async (chapter: string) =>
+    eventsSchema.parse(await (await ask(`/api/c/${chapter}/events`)).json()),
+  event: async (chapter: string, id: string) =>
+    scheduledEventSchema.parse(await (await ask(eventAt(chapter, id))).json()),
+  calendar: async (chapter: string, id: string) =>
+    (await ask(eventAt(chapter, id) + '/calendar')).blob(),
   publication: async (chapter: string, id: string) =>
     publicationSchema.parse(
       await (await ask(`/api/c/${chapter}/feed/publications/${encodeURIComponent(id)}`)).json(),
@@ -457,6 +465,9 @@ export const api = {
       await (await ask(`/api/c/${chapter}/connector/consent`, 'POST', decision)).json(),
     ),
 };
+
+const eventAt = (chapter: string, id: string) =>
+  `/api/c/${chapter}/events/${encodeURIComponent(id)}`;
 
 /** Where a photo that an answer names is shown from. */
 export const photoAt = (chapter: string, photo: string | null) =>

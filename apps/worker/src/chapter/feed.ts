@@ -2,7 +2,7 @@ import type { FeedPage, FeedItem, Publication } from '@nucleate/shared';
 import { and, eq, isNotNull, sql } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
 import { shownMember, shownMembers } from './members';
-import { publications } from './schema';
+import { events, publications } from './schema';
 
 const pageSize = 8;
 
@@ -87,6 +87,12 @@ export function publicationFor(tx: Transaction, id: string): Publication | undef
     body: row.body,
     kind: row.kind,
     at: row.publishedAt.toISOString(),
+    ...(row.kind === 'event' &&
+      tx
+        .select({ id: events.id })
+        .from(events)
+        .where(and(eq(events.id, id), isNotNull(events.publishedAt)))
+        .get() && { scheduled: true as const }),
     by,
   };
 }

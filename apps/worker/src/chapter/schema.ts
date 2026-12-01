@@ -500,3 +500,34 @@ export const auditLog = sqliteTable('audit_log', {
   detail: text({ mode: 'json' }).$type<AuditDetail>().notNull(),
   createdAt,
 });
+
+/** Scheduled events in this chapter. A draft has no publication time. */
+export const events = sqliteTable('events', {
+  id,
+  ownerId: text()
+    .notNull()
+    .references(() => members.id),
+  title: text().notNull(),
+  description: text().notNull(),
+  location: text().notNull(),
+  audience: text().notNull(),
+  startsAt: integer({ mode: 'timestamp_ms' }).notNull(),
+  endsAt: integer({ mode: 'timestamp_ms' }).notNull(),
+  publishedAt: integer({ mode: 'timestamp_ms' }),
+  capacity: integer().notNull(),
+});
+
+export const signups = sqliteTable(
+  'signups',
+  {
+    eventId: text()
+      .notNull()
+      .references(() => events.id, { onDelete: 'cascade' }),
+    memberId: text()
+      .notNull()
+      .references(() => members.id),
+    status: text({ enum: ['confirmed', 'waiting'] }).notNull(),
+    createdAt,
+  },
+  (row) => [primaryKey({ columns: [row.eventId, row.memberId] })],
+);

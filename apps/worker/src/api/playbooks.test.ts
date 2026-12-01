@@ -3,6 +3,7 @@ import { evictDurableObject, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { beforeEach, expect, it, vi } from 'vitest';
 import worker from '../index';
+import { removeEvents } from './migration-fixtures';
 import { clock } from '../clock';
 
 const origin = 'https://nucleate.test';
@@ -159,6 +160,7 @@ it('upgrades installed guides and archived snapshots without inventing their pub
   const chapter = env.CHAPTER.getByName('demo-alpha');
   const id = 'demo-alpha-meetup';
   await runInDurableObject(chapter, (_, { storage }) => {
+    removeEvents(storage.sql);
     storage.sql.exec('ALTER TABLE onboarding_steps DROP COLUMN enabled');
     storage.sql.exec('ALTER TABLE playbooks DROP COLUMN publication');
     storage.sql.exec('ALTER TABLE playbook_versions DROP COLUMN publication');
