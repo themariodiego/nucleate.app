@@ -6344,8 +6344,8 @@
       "source": "docs/stories/nucleate-app-epic-5-stories.md#story-54-see-who-needs-help-getting-started",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-01T12:16",
-      "updates": 9,
+      "updated": "2026-12-01T12:17",
+      "updates": 10,
       "comments": [
         {
           "at": "2026-12-01T05:16",
@@ -6400,6 +6400,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In Progress. Review return 2. A lead-first report can record a genuine connection without notifying the member’s already-open Home; notify newly changed members once the transaction commits, and cover that event order. Maintain keyboard focus when a refused optimistic Add removes the focused row, without stealing focus if the user moved elsewhere. Style empty/disabled Add step distinctly, suppressing active hover and press feedback at both sizes. All three AC tests are sound. Review also suggested waiting for a successful custom step PUT before reloading and reserving three member-row lines in the skeleton. See docs/reviews/na-44-review.md."
+        },
+        {
+          "at": "2026-12-01T12:17",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 3a332de."
         }
       ]
     },
