@@ -5,13 +5,15 @@ The orchestrator keeps this page true. It is the first thing a new session reads
 **Updated:** 2026-12-01 by the orchestrator
 **Phase:** 3. Epics 1–4 have been accepted. Epic 4's three scheduled stories reached Done on main in [#10](https://github.com/themariodiego/nucleate.app/pull/10). Decision S3 schedules NA-38 after Epic 8 and NA-40 after Epic 6.
 **Current epic:** 5, Playbooks and onboarding, starts from accepted main at `c63d96c` on `epic/5-playbooks-and-onboarding`. [Draft PR #11](https://github.com/themariodiego/nucleate.app/pull/11)
-**Current stories:** NA-41, Read playbooks, is In Acceptance on the epic branch. The owner authorized one additional correction cycle. Independent review passed the short-title targets at both screen sizes. Independent QA passed and published all three criteria. NA-42, Write and update playbooks, is next. NA-43 and NA-44 are New. [NA-41 evidence](https://nucleate-app-evidence.pages.dev/na-41/)
+**Current stories:** NA-41 is In Acceptance. NA-42 is In Progress on `story/na-42` after two review returns. Design approved the latest changes. Code review found that reloading or going Forward to a guide marks its notification as read again. NA-43 and NA-44 can proceed from the accepted reader. [NA-41 evidence](https://nucleate-app-evidence.pages.dev/na-41/)
 **Waiting for acceptance:** None.
 **Models:** This Codex Plus continuation uses Codex stage agents and high-effort independent QA.
 
 ## Needs a human
 
 Things only a person can do. Newest first. Remove a line when it is done.
+
+- [ ] **NA-42 reached the two-return limit.** The history entry must consume its notification once so reload and Forward cannot consume newer feedback or prevent opening the original record. The orchestrator asked the owner for one additional correction cycle. [Review](reviews/na-42-review.md)
 
 
 
@@ -54,6 +56,7 @@ One line per story or event, newest first: date, key, what happened, rounds, sen
 
 | Date | Key | What happened | Rounds | Send-backs |
 | --- | --- | --- | --- | --- |
+| 2026-12-01 | NA-42 | In Progress after two review returns. Draft and audit recovery, version comparisons, and both restore columns passed independent inspection. One shared notification history issue remains. [Review](reviews/na-42-review.md) | 5 + 3 + 2 | 2 |
 | 2026-12-01 | NA-41 | In Acceptance after the additional owner-authorized cycle. The exact review head passed 1,081 unit and Worker tests and all 301 browser cases in one run. QA verified all three public videos against the originals. [Evidence](https://nucleate-app-evidence.pages.dev/na-41/) | 3 + 1 + 2 + 2 | 3, including the authorized third cycle |
 | 2026-11-30 | NA-41 | In Progress. Independent code review approved the three criteria. Design confirmed that the task link has its minimum height, search announces results and a two-letter contents link has the full 44 × 44 target. A short guide title still falls below the minimum width in two places. See the [review](reviews/na-41-review.md). | 3 + 1 + 2 | 2 |
 | 2026-11-30 | Epic 5 | Preflight passed on accepted main at `c63d96c`. All 72 stories are linked, all 30 Must Have requirements have coverage, and there are no backlog warnings. App doctor passed and the local app opened in Chromium. | | |

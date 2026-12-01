@@ -6178,13 +6178,92 @@
       "story": "5.2",
       "title": "Write and update playbooks",
       "parent": "NA-5",
-      "status": "New",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-5-stories.md#story-52-write-and-update-playbooks",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-01T04:29",
+      "updates": 13,
+      "comments": [
+        {
+          "at": "2026-12-01T00:54",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-12-01T00:54",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 339dc8e."
+        },
+        {
+          "at": "2026-12-01T01:50",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-01T01:50",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Built all four criteria on story/na-42 from 339dc8e. Read commits 62c6350, 1a07761, 76559dc, 188c8d0 and 905be6e in order.\n\nThe four browser tests were committed before implementation. After restarting an outdated local Worker, each test failed on the missing write, edit, suggest or review flag. Factory round 1 stopped at the missing action label in typecheck. Round 2 stopped at the new notification union in worker types. Round 3 passed types and stopped at lint. Round 4 passed types and lint. Its related run found six failures, including the historical migration fixtures, the migration/table counts and the store contract for a nonmember. Updated the fixtures to reproduce the original schema exactly, kept the strict counts and restored the existing nonmember response.\n\nRound 5 passed types, lint, 570 related tests, all four criteria in the browser, all 1,095 unit and Worker tests, the entire 305-test browser suite in 31.5 minutes with one worker, and pnpm check. The backlog covered all 30 Must Haves. The database matched its migrations, 185 isolation tests passed, and the production shell compressed to 173.6 KB against a 180 KB budget. The final evidence run recorded four passing criteria in 2.0 minutes with no framing warnings. The held frames at 390 pixels show the checklist marks, both versions, the suggestion in the owner’s inbox and the review flag.\n\nThe snapshots include existing guides and every editable field. New guides belong to their author. Edits preserve ownership and refresh the review date. A restore republishes the chosen snapshot as a new version. Revision checks prevent one editor from overwriting another's newer words. A retry of the same words at the immediately preceding revision does not create another version. A guide's owner receives a private suggestion in the existing bell, unread count and Home history. Opening it leads to the guide and the suggestion. Active chapter leads cover starter guides and guides whose individual owner has left. The review flag appears on the owner's library row and reader six UTC calendar months after review, using creation time if no review was recorded and the last day of a shorter month.\n\nThe editor supports ## headings, bullets, numbered lists, HTTP(S) links and checklist markers. It renders React text and elements for preview, comparison and reading. Checklist marks are part of the published guide. Text limits are 120 for titles, 60 for categories, 200 for purposes, 16,000 for guide text and 1,500 for suggestions. No dependencies were added.\n\nFiles include e2e/na-42.spec.ts, the shared playbook/permission/notification contracts and tests, chapter migration 0022, chapter and API playbooks modules, the store, notifications, isolation and upgrade tests, the web API/router/navigation, playbook reader/editor/history/suggestions, notification routing/copy, and docs/ARCHITECTURE.md. Excluding generated migrations and the board, the change adds 1,462 lines and removes 85. The test corrections narrowed AC1's destination to a published guide ID, addressed the AC2 select by its role, isolated AC3's writes in a fresh chapter, and brought individual pieces of proof into view for recording. All four criteria retained their assertions.\n\nChecked library, reader, new/edit forms, preview, side-by-side/stacked history, suggestions and notifications at 390 and 1440 pixels. All 16 checks passed for touch targets, horizontal overflow and axe WCAG A/AA. Keyboard focus reached the editor, preview, reader and suggestion field. The owner can inspect a seeded, unowned welcome guide's original text after a first edit, the version created on restoration, and the private suggestion in the bell."
+        },
+        {
+          "at": "2026-12-01T01:56",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Review return 1. Preserve new and edited guide drafts across reload and revision conflict, including scoped identities and base version. Preserve unsent or subsequently edited suggestions during reload or delayed send and keep intentional focus moves. Atomically audit publishing/restoring actor, time and restore source. Test both comparison selectors using three revisions and a nondefault pair. Put restore errors by the failed action. Associate field-specific validation errors and focus the first invalid field. Reproduce these cases test-first. See docs/reviews/na-42-review.md."
+        },
+        {
+          "at": "2026-12-01T01:57",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 4b66863."
+        },
+        {
+          "at": "2026-12-01T03:30",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-01T03:30",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Return 1 from 4b66863. Review the red browser cases and expanded comparison in 5626669, attribution and migration changes in 02ec9fe, draft recovery and form feedback in cbf947f, the stale-account precondition in fd395df, and the shared notification history fix in 6f87b2a and 4551fd3.\n\nBefore the fixes, the four acceptance tests passed, including the strengthened three-publication comparison. All six new browser regressions failed on the reported behavior. The Worker accepted an incorrect actor’s identical revision as a retry (200 in place of 409), and the prior schema held no publication attribution. A stale-tab browser and Worker test also reproduced another signed-in editor being able to publish a private draft.\n\nGuide drafts keep the original creation ID, base version and all four editable fields. Saving or explicitly cancelling clears the matching draft. A writer may open a newer guide, come back to the unpublished words and explicitly continue from the newer version. A creation with a lost answer retries its original ID. Suggestions persist by chapter, member and guide. An unconfirmed suggestion retains its own text and request ID so a retry after a lost response does not duplicate it or erase later edits. A successful response returns focus to the toggle only when the submitted form is closing and focus is still inside it. Browser writes also bind their expected chapter member to the authenticated actor in the store transaction. Older API callers may omit this precondition.\n\nCurrent and archived publications retain the actual member ID, publication time and restoration source in the write transaction. Migration 0023 adds nullable attribution without changing earlier content, assigning an actor by inference or turning an earlier review date into a publication date. Seeded and historical versions with no attribution return a null publication record. A repeated edit or restore of the immediately previous revision must match the actor, content and source.\n\nAC2 now publishes three distinguishable versions, selects 1 and 2 instead of the default 2 and 3, checks the heading inside each labeled column, and restores 1 as version 4. A failed restore explains itself beside the clicked version. All invalid required fields label their own errors and focus starts at the first one.\n\nFiles changed include the shared playbook and draft schemas, migration 0023 and metadata, chapter schema/store/playbook operations, Worker API and historical-upgrade tests, web API, editor, suggestions, history, shared draft hook and text catalogue, the NA-42 criterion and draft regression specs, and the architecture note. No dependencies added.\n\nRound 1 passed types and stopped at three lint findings. Round 2 passed types, lint, 527 related tests, all 12 story and return browser checks, and all 1,098 unit and Worker tests.\nRound 2 also passed pnpm check, but the complete browser suite passed 312/313. The NA-37 phone trace showed that Back reached Home, then the notification resolver replaced that history entry with the task URL roughly 35 ms later. A new playbook test reproduced the redundant replacement at both widths. The fix keeps Home's real record link. A successful read reveals its subject in the same history entry. The bell retains its intermediary address and resolves it only while the visitor is there. Eight focused desktop and phone notification cases passed, including delayed reads, Back, failure, retry and focus. No earlier assertion was weakened.\n\nRound 3 on exact source 4551fd3 passed typecheck, lint, 527 related tests, 14 story/regression browser checks, 1,098 unit/Worker tests, all 315 browser tests with one worker in 32.8 minutes, and pnpm check. The backlog covered all 30 Must Haves. The migrations matched the schema, all 185 isolation tests passed, both builds passed, and the shell compressed to 174.6 KB against a 180 KB budget. The registered notification route, common resolver and e2e/playbook-notification.spec.ts also changed in this round.\n\nAt 390 and 1440 pixels, inspected the library, reader, suggestion composer, editor, preview, comparison, new guide and notifications, plus the failed restore, invalid Purpose and recoverable conflict. All 22 state/width combinations passed the target-size, horizontal overflow and axe WCAG A/AA checks. The screenshots place restore feedback directly under the selected version's button and show keyboard focus on the invalid Purpose field. The owner can try a simultaneous edit, read the newer publication and return to the original draft before choosing its next base.\n\nThe builder recording passed all four criteria in 2.2 minutes with no close-up warnings. At 390 pixels, sampled frames show the checklist states, the distinct original/reception/atrium instructions, Version 4 after restore, the private suggestion in the owner’s inbox and guide, and the review flag. The final screenshots and recording files are local builder checks. The independent reviewer and QA take the next stages."
+        },
+        {
+          "at": "2026-12-01T03:35",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Review return 2. A failed restore becomes silent if the comparison selection changes during the request. Track the originating column and version or hold its selection until completion. Keep the failure visible and announced beside that action across permitted changes. Show busy only on the initiating restore and prevent concurrent restores. Cover delayed success/failure, both columns, selection changes, and recovery without disrupting intentional focus. The previous six findings are resolved."
+        },
+        {
+          "at": "2026-12-01T03:35",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from c8a7e1c."
+        },
+        {
+          "at": "2026-12-01T04:22",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-01T04:22",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Return 2 from c8a7e1c. The test-first commit is 007f963. The fix is 9cca68f in apps/web/src/playbooks/guide-history.tsx and apps/web/src/text.ts. The regression lives in e2e/playbook-restore.spec.ts.\n\nBefore the fix, all three new desktop tests failed. Starting from either comparison column made both buttons announce busy. Selecting the current version while waiting removed the refused restore’s alert. A separate delayed read showed the restored guide’s heading taking focus back from Home.\n\nBoth version menus remain usable during a restore. The initiating button keeps the attempted version as its accessible name and displays its spinner. Other restores are disabled until the write settles. A failed request raises a version-specific alert in the initiating column that survives further selection changes. The member can reselect that version and retry. A write whose response was lost still follows the existing idempotent Worker contract.\n\nWhen focus stays with Restore, a successful write opens the guide as before. If the member has moved focus to a menu, navigation link or another control, success is announced in the originating column and the version list refreshes in place. If the reader has already started loading, its heading takes focus only when the keyboard is unclaimed. The tests exercise each column, changing to the current version, another activation during the write, refusal, retry, the new snapshot and deliberate focus changes during both the write and the reader load.\n\nFactory round 1 passed typecheck and stopped at three lint findings. Round 2 on 9cca68f passed typecheck, lint, 495 related tests, 20 NA-42 acceptance and regression browser checks, and all 1,098 unit and Worker tests.\nRound 2 also passed all 321 browser tests with one worker in 32.1 minutes and pnpm check. The backlog covered all 30 Must Haves, the migrations matched the schema, all 185 isolation tests passed, both builds passed, and the shell compressed to 174.8 KB of its 180 KB budget.\n\nAt 390 and 1440 pixels, inspected the version history and its pending, refused and restored states. The eight width/state combinations passed target-size, horizontal overflow and axe WCAG A/AA checks. The version-specific refusal remained in its column beneath the guide text after that column selected the latest version. The keyboard ring stayed on the chosen menu throughout recovery.\n\nThe builder recording passed all four criteria in 2.2 minutes with no close-up warnings. Frames sampled at 390 pixels show the checklist, both compared guides, version 4, the owner’s suggestion and the six-month flag. To check the return directly, delay a restore in either column, select version 3 in that column, refuse the write, reselect the attempted version and retry. Move focus to the opposite menu before success to see the new version appear while the menu keeps the keyboard."
+        },
+        {
+          "at": "2026-12-01T04:29",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Needs a person. Both allowed send-back cycles have run. Design approved and code review verified all four criteria. The Home notification history entry still makes a new read on reload and Forward, consuming newer feedback or blocking the original record when its notice vanishes. A browser check confirmed two additional read requests on each traversal. One additional correction cycle has been requested."
+        }
+      ]
     },
     {
       "key": "NA-43",
