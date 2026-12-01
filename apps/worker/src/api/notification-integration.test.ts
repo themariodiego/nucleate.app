@@ -127,6 +127,10 @@ it('upgrades a populated NA-37 chapter without replaying installed feed migratio
   const feed = await alpha().feedFor(recipient);
   const before = await runInDurableObject(alpha(), (_: ChapterStore, { storage }) => {
     // Reconstruct the exact pre-NA-39 schema, retaining its installed migration ledger and data.
+    storage.sql.exec('DROP TABLE onboarding_progress');
+    storage.sql.exec('DROP INDEX onboarding_xp_once');
+    for (const column of ['playbook_id', 'kind'])
+      storage.sql.exec('ALTER TABLE onboarding_steps DROP COLUMN ' + column);
     for (const column of ['owner_id', 'reviewed_at', 'category', 'purpose'])
       storage.sql.exec('ALTER TABLE playbooks DROP COLUMN ' + column);
     for (const table of ['mail_queue', 'mail_off', 'digest_schedule', 'mail_preference_revisions'])

@@ -1,5 +1,9 @@
-import { consentSchema, whoAmISchema } from '@nucleate/shared';
-import { createExecutionContext, runInDurableObject } from 'cloudflare:test';
+import { consentSchema, onboardingSchema, whoAmISchema } from '@nucleate/shared';
+import {
+  createExecutionContext,
+  runInDurableObject,
+  waitOnExecutionContext,
+} from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ChapterStore } from '../chapter/chapter-store';
@@ -14,8 +18,12 @@ const seedToken = { Authorization: `Bearer ${env.SEED_TOKEN}` };
 const ownPage = { Origin: origin };
 const json = { 'Content-Type': 'application/json' };
 
-const askAt = (address: string, init?: RequestInit, surroundings = env) =>
-  worker.fetch(new Request(address, init), surroundings, createExecutionContext());
+async function askAt(address: string, init?: RequestInit, surroundings = env) {
+  const after = createExecutionContext();
+  const response = await worker.fetch(new Request(address, init), surroundings, after);
+  await waitOnExecutionContext(after);
+  return response;
+}
 const ask = (path: string, init?: RequestInit) => askAt(`${origin}${path}`, init);
 const records = async () =>
   (await env.DIRECTORY.prepare('SELECT * FROM connector_records').all()).results;
@@ -94,9 +102,12 @@ const answer = (chapter: string, cookies: string, handle: string, allow = true, 
     body: JSON.stringify({ handle, allow }),
   });
 
-/** The whole way: a client asks, the member approves, the client has its tokens. */
-async function approvedBy(person: string, redirectUri?: string) {
-  const [chapter = ''] = person.split('.');
+/** The browser received a code. The client can leave it unused. */
+async function permissionFrom(
+  person: string,
+  redirectUri?: string,
+  chapter = person.split('.')[0] ?? '',
+) {
   const client = await clientAsking(redirectUri);
   const session = await signIn(person);
   const { shown, cookies } = await consentScreen(session, chapter, client.request);
@@ -105,10 +116,16 @@ async function approvedBy(person: string, redirectUri?: string) {
   expect(allowed.status).toBe(200);
   const { continueAt } = await allowed.json<{ continueAt: string }>();
   const code = new URL(continueAt).searchParams.get('code') ?? '';
+  return { ...client, session, handle: shown.handle, continueAt, code };
+}
+
+/** The whole way: a client asks, the member approves, the client has its tokens. */
+async function approvedBy(person: string, redirectUri?: string) {
+  const client = await permissionFrom(person, redirectUri);
   const tokens = await (
-    await client.trade(code)
+    await client.trade(client.code)
   ).json<{ access_token: string; refresh_token: string }>();
-  return { ...client, session, handle: shown.handle, continueAt, code, tokens };
+  return { ...client, tokens };
 }
 
 const whoAmI = { method: 'tools/call', params: { name: 'who_am_i', arguments: {} } };
@@ -1092,4 +1109,121 @@ it('sends every answer of the connector, a refusal too, with the headers of the 
     expect(headers.get('X-Content-Type-Options'), url).toBe('nosniff');
     expect(headers.get('X-Robots-Tag'), url).toContain('noindex');
   }
+});
+
+it('recovers a chapter grant that predates onboarding even when the member opens a guide before Home', async () => {
+  const { session } = await approvedBy('alpha.member1');
+  const chapter = env.CHAPTER.getByName('demo-alpha');
+  await runInDurableObject(chapter, (_: ChapterStore, { storage }) => {
+    storage.sql.exec(
+      "DELETE FROM onboarding_progress WHERE step_id IN (SELECT id FROM onboarding_steps WHERE kind = 'claude')",
+    );
+  });
+  const read = await ask('/api/c/alpha/playbooks/demo-playbook-1/read', {
+    method: 'POST',
+    headers: { Cookie: session, ...ownPage },
+  });
+  expect(read.status).toBe(204);
+  const done = (await chapter.onboardingFor('demo-alpha.member1'))?.filter((step) => step.done);
+  expect(done?.map((step) => step.kind)).toEqual(['profile', 'welcome', 'claude']);
+});
+
+it('recovers a verified historical renewal after its access tokens expired', async () => {
+  const { tokens, clientId, session } = await approvedBy('alpha.member1');
+  expect((await renewed(tokens.refresh_token, clientId)).status).toBe(200);
+  const chapter = env.CHAPTER.getByName('demo-alpha');
+  await runInDurableObject(chapter, (_, { storage }) => {
+    storage.sql.exec(
+      "DELETE FROM onboarding_progress WHERE step_id IN (SELECT id FROM onboarding_steps WHERE kind = 'claude')",
+    );
+  });
+  await env.DIRECTORY.exec("DELETE FROM connector_records WHERE key LIKE 'token:%'");
+  const response = await ask('/api/c/alpha/onboarding', { headers: { Cookie: session } });
+  expect(
+    onboardingSchema.parse(await response.json()).find((step) => step.kind === 'claude')?.done,
+  ).toBe(true);
+});
+
+it('recognizes only an issued token for this member and selected chapter', async () => {
+  const user = 'demo-alpha.member1';
+  await env.DIRECTORY.prepare('INSERT INTO memberships VALUES (?, ?, ?)')
+    .bind(user, 'demo-beta', Date.now())
+    .run();
+  const beta = env.CHAPTER.getByName('demo-beta');
+  await runInDurableObject(beta, (_, { storage }) => {
+    storage.sql.exec('UPDATE members SET user_id = ? WHERE user_id = ?', user, 'demo-beta.member1');
+  });
+  const abandoned = await permissionFrom('alpha.member1');
+  const done = async (slug: string, session = abandoned.session) => {
+    const response = await ask(`/api/c/${slug}/onboarding`, { headers: { Cookie: session } });
+    return onboardingSchema.parse(await response.json()).find((step) => step.kind === 'claude')
+      ?.done;
+  };
+  // A grant from before checklist tracking: no chapter mark exists to answer for it.
+  await runInDurableObject(env.CHAPTER.getByName('demo-alpha'), (_, { storage }) => {
+    storage.sql.exec(
+      "DELETE FROM onboarding_progress WHERE step_id IN (SELECT id FROM onboarding_steps WHERE kind = 'claude')",
+    );
+  });
+  const failed = await abandoned.trade(abandoned.code, {
+    code_verifier: 'this-is-the-wrong-verifier',
+  });
+  expect(failed.status).toBe(400);
+  expect(await done('alpha')).toBe(false);
+  const other = await permissionFrom('alpha.member1', undefined, 'beta');
+  expect((await other.trade(other.code)).status).toBe(200);
+  expect((await beta.onboardingFor(user))?.find((step) => step.kind === 'claude')?.done).toBe(true);
+  expect(await done('beta')).toBe(true);
+  expect(await done('alpha')).toBe(false);
+  expect(await done('beta', await signIn('beta.lead'))).toBe(false);
+  // The pending Alpha code can no longer credit a chapter the member has since left.
+  await env.DIRECTORY.prepare('DELETE FROM memberships WHERE user_id = ? AND chapter_id = ?')
+    .bind(user, 'demo-alpha')
+    .run();
+  const reached = vi.spyOn(env.CHAPTER, 'getByName');
+  expect((await abandoned.trade(abandoned.code)).status).toBe(200);
+  expect(reached).not.toHaveBeenCalled();
+});
+
+it('returns the callback and usable tokens through a failed checklist write and recovers on Home', async () => {
+  const store = env.CHAPTER.getByName('demo-alpha');
+  await runInDurableObject(store, (_, { storage }) => {
+    storage.sql.exec(`CREATE TRIGGER refuse_mark BEFORE INSERT ON onboarding_progress
+      BEGIN SELECT RAISE(ABORT, 'temporarily unavailable'); END`);
+  });
+  const marked = async () =>
+    (await store.onboardingFor('demo-alpha.member1'))?.find((step) => step.kind === 'claude')?.done;
+  let session: string;
+  try {
+    const client = await approvedBy('alpha.member1');
+    session = client.session;
+    expect(await saidBy(await call(client.tokens.access_token))).toEqual({
+      name: 'Alma Example',
+      chapter: 'Alpha',
+    });
+    expect(await marked()).toBe(false);
+  } finally {
+    await runInDurableObject(store, (_, { storage }) => {
+      storage.sql.exec('DROP TRIGGER refuse_mark');
+    });
+  }
+  const recovered = await ask('/api/c/alpha/onboarding', { headers: { Cookie: session } });
+  expect(recovered.status).toBe(200);
+  expect(await marked()).toBe(true);
+});
+
+it('a token issuance failure leaves the connector step open even after the code was consumed', async () => {
+  const { code, trade, session } = await permissionFrom('alpha.member1');
+  await env.DIRECTORY.exec(
+    "CREATE TRIGGER refuse_token BEFORE INSERT ON connector_records WHEN NEW.key LIKE 'token:%' BEGIN SELECT RAISE(ABORT, 'temporarily unavailable'); END",
+  );
+  try {
+    expect((await trade(code)).ok).toBe(false);
+  } finally {
+    await env.DIRECTORY.exec('DROP TRIGGER refuse_token');
+  }
+  const response = await ask('/api/c/alpha/onboarding', { headers: { Cookie: session } });
+  expect(
+    onboardingSchema.parse(await response.json()).find((step) => step.kind === 'claude')?.done,
+  ).toBe(false);
 });

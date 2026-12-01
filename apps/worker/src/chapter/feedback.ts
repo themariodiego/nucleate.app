@@ -9,7 +9,7 @@ export type FeedbackAction = 'read' | { on: boolean } | { id: string; body: stri
 /** The published item's owner and destination, resolved in this chapter's transaction alone. */
 export function feedbackSubject(tx: Transaction, itemId: string) {
   return tx.get<(NotificationTarget & { member: string }) | undefined>(sql`
-    SELECT kind, target AS id, member FROM ${feedSources} WHERE id = ${itemId}`);
+    SELECT CASE WHEN kind = 'onboarding' THEN 'member' ELSE kind END AS kind, target AS id, member FROM ${feedSources} WHERE id = ${itemId}`);
 }
 
 /** Only the author can read the current other-member contributions, atomically with resolution. */
@@ -100,7 +100,7 @@ export function feedbackNotices(
     id: 'feed:' + id,
     kind: 'feed',
     at: new Date(at).toISOString(),
-    subject: { kind, id: target, title },
+    subject: { kind: kind === 'onboarding' ? 'member' : kind, id: target, title },
     cheers,
     comments,
   }));

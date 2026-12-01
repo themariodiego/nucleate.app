@@ -1,4 +1,8 @@
-import { AuthorizationError, type AuthRequest } from '@cloudflare/workers-oauth-provider';
+import {
+  AuthorizationError,
+  type AuthRequest,
+  type Grant,
+} from '@cloudflare/workers-oauth-provider';
 import { consentDecisionSchema, type Consent, type ConsentAnswer } from '@nucleate/shared';
 import { Hono, type Context } from 'hono';
 import type { InChapter } from '../api/api';
@@ -62,17 +66,43 @@ function shownTo(c: Context<InChapter>, handle: string) {
  * Ends everything one member approved in one chapter: every client they let in there is refused
  * from the next request on. A member withdraws their own, and a lead's pause or removal ends them.
  */
-export async function endApprovals(env: Env, origin: string, { userId, chapterId }: Approval) {
-  const oauth = connectorHelpers(env, origin);
+async function* chapterGrants(
+  oauth: ReturnType<typeof connectorHelpers>,
+  { userId, chapterId }: Approval,
+) {
   let cursor: string | undefined;
   do {
     const page = await oauth.listUserGrants(userId, { ...(cursor && { cursor }) });
     for (const { id, metadata } of page.items) {
       const kept = metadata as Partial<Pick<Approval, 'chapterId'>>;
-      if (kept.chapterId === chapterId) await oauth.revokeGrant(id, userId);
+      if (kept.chapterId === chapterId) yield id;
     }
     cursor = page.cursor;
   } while (cursor);
+}
+
+export async function endApprovals(env: Env, origin: string, approval: Approval) {
+  const oauth = connectorHelpers(env, origin);
+  for await (const id of chapterGrants(oauth, approval))
+    await oauth.revokeGrant(id, approval.userId);
+}
+
+/** An issued access-token record proves an exchange, including one made before checklists existed. */
+export async function hasConnection(c: Context<InChapter>) {
+  const oauth = connectorHelpers(c.env, new URL(c.req.url).origin);
+  const approval = { userId: c.var.userId, chapterId: c.var.chapter.id };
+  const records = connectorRecords(c.env);
+  for await (const id of chapterGrants(oauth, approval)) {
+    // The pinned provider's token key is scoped to the user and grant. Only its existence is needed.
+    const issued = await records.list({ prefix: `token:${approval.userId}:${id}:`, limit: 1 });
+    if (issued.keys.length) return true;
+    // Rotation proves the client received and used its refresh token, even after its access tokens expired.
+    const grant = (await records.get(`grant:${approval.userId}:${id}`, {
+      type: 'json',
+    })) as Grant | null;
+    if (grant?.previousRefreshTokenId) return true;
+  }
+  return false;
 }
 
 /**

@@ -19,6 +19,7 @@ import {
   type MailKind,
   ownProfileSchema,
   peopleSchema,
+  onboardingSchema,
   playbooksSchema,
   pendingInvitationsSchema,
   personSchema,
@@ -353,6 +354,11 @@ export const api = {
         await ask(`/api/c/${chapter}/notifications/${encodeURIComponent(id)}/read`, 'POST')
       ).json(),
     ).subject;
+  },
+  onboarding: async (chapter: string) =>
+    onboardingSchema.parse(await (await ask(`/api/c/${chapter}/onboarding`)).json()),
+  readPlaybook: async (chapter: string, id: string) => {
+    await ask(`/api/c/${chapter}/playbooks/${encodeURIComponent(id)}/read`, 'POST');
   },
   playbooks: async (chapter: string) =>
     playbooksSchema.parse(await (await ask(`/api/c/${chapter}/playbooks`)).json()),

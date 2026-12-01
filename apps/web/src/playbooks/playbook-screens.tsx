@@ -107,7 +107,8 @@ function Library({ guides }: { guides: Playbook[] }) {
 }
 
 function Reader({ guide }: { guide: Playbook }) {
-  const { member } = useMe();
+  const { chapter, member } = useMe();
+  const read = useAnswer(() => api.readPlaybook(chapter.slug, guide.id));
   const titleFocus = useTitleTakesKeyboard();
   const sections = sectionsOf(guide.body);
   // A bookmarked heading can arrive before the library request has finished.
@@ -137,6 +138,9 @@ function Reader({ guide }: { guide: Playbook }) {
           </p>
         </div>
       </header>
+      {read.state === 'refused' && (
+        <NotLoaded says={text.onboarding.readFailed} retry={read.retry} />
+      )}
       {sections.length > 0 && (
         <nav
           aria-label={words.contents}

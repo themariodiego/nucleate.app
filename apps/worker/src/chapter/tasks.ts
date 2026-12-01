@@ -1,3 +1,4 @@
+import { stepDone } from './onboarding';
 import {
   can,
   canBecome,
@@ -412,6 +413,7 @@ function takeUp(
   if (heldBy(tx, holder.id) >= mostHeld) return { refused: 'holdLimit' };
   const change = heldFrom(holder.id, now);
   tx.update(tasks).set(change).where(eq(tasks.id, before.id)).run();
+  if (kind === 'claimed') stepDone(tx, actor.id, 'claim', now);
   happened(tx, before.id, actor.id, kind, kind === 'assigned' ? holder.id : '', now);
   return told(tx, { ...before, ...change }, actor);
 }

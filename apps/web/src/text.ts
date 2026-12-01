@@ -106,6 +106,16 @@ export const text = {
     // (question Q49, answer A20).
     notSwitchedOn: 'Invitations are not switched on yet. No email can be sent from here.',
   },
+  onboarding: {
+    title: 'Your first steps',
+    progress: (done: number, total: number) => `${done} of ${total} complete`,
+    done: 'Complete',
+    empty: 'Your chapter has no onboarding steps.',
+    failed: 'Your first steps could not be loaded.',
+    readFailed: 'Your visit could not be saved.',
+    connect:
+      'Add this address as a custom connector in Claude, then connect and allow access to your chapter.',
+  },
   home: {
     title: 'Home',
     signedInAs: (name: string, role: string, chapter: string) =>
@@ -555,6 +565,7 @@ export const text = {
     yourAwards: 'Your XP',
     earned: {
       'task-approved': (xp: number) => `${xp} XP for finishing`,
+      onboarding: (xp: number) => `${xp} XP for finishing onboarding.`,
       'fast-review': (xp: number) => `${xp} XP for a fast review of`,
     } satisfies Record<XpKind, (xp: number) => string>,
     // One line: what will be listed here.
@@ -580,6 +591,7 @@ export const text = {
     more: 'Older entries',
     olderFailed: 'Older entries could not be loaded.',
     joined: ' joined the chapter.',
+    onboarded: ' finished onboarding.',
     shared: (by: string) => `${by} shared a session`,
     published: (by: string) => `${by} published an event`,
     backToFeed: 'Back to feed',
@@ -882,6 +894,7 @@ export const text = {
   // product's own: the screen says only what is checked. The name an app gives itself is checked
   // by nobody, so the screen has no words for one (docs/DESIGN.md, section 5).
   connector: {
+    chooseChapter: 'Choose a chapter to connect',
     title: 'An app asks to see who you are',
     willSee: 'It will be able to see',
     yourName: 'Your name',

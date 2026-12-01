@@ -255,13 +255,14 @@ const placed = (page: Page) =>
 async function homePlacement(page: Page) {
   const main = page.getByRole('main');
   const cards = main.locator('.rounded-card');
-  await expect(cards).toHaveCount(3);
-  const feed = await cards.nth(2).boundingBox();
+  await expect(cards).toHaveCount(4);
+  const feed = await cards.nth(3).boundingBox();
   return {
     header: await page.getByRole('banner').boundingBox(),
     logo: await page.getByRole('banner').getByAltText('Nucleate', { exact: true }).boundingBox(),
     home: await cards.nth(0).boundingBox(),
-    notifications: await cards.nth(1).boundingBox(),
+    onboarding: await cards.nth(1).boundingBox(),
+    notifications: await cards.nth(2).boundingBox(),
     feed: feed && { x: feed.x, y: feed.y, width: feed.width },
   };
 }
@@ -313,7 +314,7 @@ test('The home screen fits a phone and a desktop, keeps its place while it loads
       await expect(anythingBusy).toHaveCount(0);
       expect(
         await homePlacement(page),
-        'The logo, Home, notifications and the start of the feed remain in place',
+        'The logo, Home, onboarding, notifications and the start of the feed remain in place',
       ).toEqual(skeleton);
       expect(await misfits(page), 'Nothing sticks out sideways or is cut off').toEqual([]);
       await expectNoAccessibilityViolations(page);

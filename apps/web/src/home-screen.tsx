@@ -1,5 +1,6 @@
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { api, useAnswer } from './api';
+import { OnboardingCard } from './onboarding-card';
 import { FeedCard } from './feed/feed-card';
 import { NotificationsCard } from './notifications/notifications-card';
 import { TitleTakesKeyboard, useMe } from './shell/chapter';
@@ -147,6 +148,9 @@ export function NothingHere({
  */
 export function HomeScreen() {
   const { member, chapter } = useMe();
+  const steps = useAnswer(() => api.onboarding(chapter.slug));
+  const finished =
+    steps.state === 'ready' && steps.data.length > 0 && steps.data.every((step) => step.done);
   return (
     <>
       <PlaceScreen place="home">
@@ -157,8 +161,9 @@ export function HomeScreen() {
           {text.home.signedInAs(member.name, text.role[member.role], chapter.name)}
         </p>
       </PlaceScreen>
-      <NotificationsCard />
-      <FeedCard />
+      <OnboardingCard result={steps} />
+      <NotificationsCard refreshSteps={steps.refresh} />
+      <FeedCard onboarded={finished} />
     </>
   );
 }

@@ -372,6 +372,7 @@ export type Tasks = z.infer<typeof tasksSchema>;
 export const liveEvents = {
   tasks: 'tasks.changed',
   notifications: 'notifications.changed',
+  onboarding: 'onboarding.changed',
 } as const;
 
 /**

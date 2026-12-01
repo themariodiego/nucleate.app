@@ -10,15 +10,10 @@ import { Icon } from '../ui/icon';
 import { useToast } from '../ui/toast';
 import { forgetRequest, keepRequest } from './pending';
 
-/**
- * What the request in the address asks, of the signed-in person in their chapter. The chapter is
- * the first of theirs, as on the way in (app.tsx): nobody is in two before invitations exist
- * (Epic 2), and the story that makes it possible gives this screen a choice.
- */
-async function requestToConnect() {
+async function requestToConnect(slug?: string) {
   const { chapters } = await api.session();
-  const [chapter] = chapters;
-  // In no chapter: nobody can be that yet either. The screen then asks them to sign in.
+  if (chapters.length > 1 && !slug) return { chapters };
+  const chapter = slug ? chapters.find((entry) => entry.slug === slug) : chapters[0];
   if (!chapter) return undefined;
   return { slug: chapter.slug, consent: await api.consent(chapter.slug, location.search) };
 }
@@ -86,16 +81,28 @@ function Waiting() {
  * so the screen shows none and is told none (docs/DESIGN.md, section 5).
  */
 export function ConsentScreen() {
-  const asked = useAnswer(requestToConnect);
+  const [chapter, choose] = useState<string>();
+  return <ChapterConsent key={chapter ?? ''} slug={chapter} choose={choose} />;
+}
+
+function ChapterConsent({
+  slug,
+  choose,
+}: {
+  slug: string | undefined;
+  choose: (slug: string) => void;
+}) {
+  const asked = useAnswer(() => requestToConnect(slug));
   const [answering, setAnswering] = useState<'allow' | 'refuse'>();
   const [spent, setSpent] = useState(false);
   // An answer was given and this screen was taken away for it: the button the keyboard was on is
   // gone, and the screen that follows is given the keyboard.
   const [answered, setAnswered] = useState(false);
   const showToast = useToast();
-  const request = asked.state === 'ready' ? asked.data : undefined;
+  const loaded = asked.state === 'ready' ? asked.data : undefined;
+  const request = loaded?.consent ? loaded : undefined;
   const signedOut =
-    (asked.state === 'ready' && !request) ||
+    (asked.state === 'ready' && !loaded) ||
     (asked.state === 'refused' && asked.refusal === 'signed-out');
   // A request that cannot be shown, and whose app must be told so: the browser is sent on to it.
   const sentOn =
@@ -111,6 +118,26 @@ export function ConsentScreen() {
   }, [settled]);
 
   if (asked.state === 'loading' || sentOn) return <Waiting />;
+  if (loaded?.chapters)
+    return (
+      <Centred>
+        <div className="grid grid-cols-1 gap-16">
+          <h1 className="text-title">{text.connector.chooseChapter}</h1>
+          {loaded.chapters.map((chapter) => (
+            <Button
+              key={chapter.slug}
+              wrapLabel
+              variant="secondary"
+              onClick={() => {
+                choose(chapter.slug);
+              }}
+            >
+              {chapter.name}
+            </Button>
+          ))}
+        </div>
+      </Centred>
+    );
   if (signedOut) {
     const signIn = () => {
       keepRequest();

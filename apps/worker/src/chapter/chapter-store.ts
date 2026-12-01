@@ -55,6 +55,7 @@ import {
 import { changed, isActive, seen, seenColumns } from './members';
 import { preferences, setPreference, deliver, pendingMail } from './mail';
 import { needsDigestSchedule, scheduleDigests } from './digest';
+import { checklist, stepDone } from './onboarding';
 import { notificationsFor } from './notifications';
 import { daysPass, nudgePass, snoozeTask, stillOnIt, type Nudged } from './nudges';
 import {
@@ -69,6 +70,7 @@ import {
   mailOff,
   mailPreferenceRevisions,
   digestSchedule,
+  onboardingProgress,
   onboardingSteps,
   photos,
   playbooks,
@@ -152,6 +154,8 @@ function empty(tx: Transaction): void {
   // members; then a team and what names it, and the history: they point at its members.
   const people = [auditLog, joinRequests, teamMembers, teams, photos, members, invitations];
   const everything = [
+    onboardingProgress,
+    onboardingSteps,
     feedFeedback,
     publications,
     mailQueue,
@@ -166,7 +170,7 @@ function empty(tx: Transaction): void {
     tasks,
     templates,
   ];
-  for (const table of [...everything, playbooks, ...people, settings, onboardingSteps]) {
+  for (const table of [...everything, playbooks, ...people, settings]) {
     tx.delete(table).run();
   }
 }
@@ -384,10 +388,14 @@ export class ChapterStore extends DurableObject<Env> {
       empty(tx);
       writeStartingContent(tx, startingRows(now, demoId));
       if (people.length > 0) tx.insert(members).values(people).run();
+      for (const person of people) if (person.name) stepDone(tx, person.id, 'profile', now);
       writeDemoTeams(tx, demoTeams, now);
       if (demoPlaybook) tx.insert(playbooks).values(demoPlaybook).run();
       if (news.length) tx.insert(publications).values(news).run();
-      if (finished) writeFinishedDemoTask(tx, finished, now);
+      if (finished) {
+        writeFinishedDemoTask(tx, finished, now);
+        stepDone(tx, finished.holderId, 'claim', now);
+      }
       if (demoTask) writeDemoTask(tx, demoTask, now);
       return true;
     });
@@ -452,13 +460,13 @@ export class ChapterStore extends DurableObject<Env> {
 
   /** Keeps what a member says of themselves here, whole, and answers it as it is kept now. */
   async saveProfile(userId: string, profile: Profile, now: Date): Promise<OwnProfile | undefined> {
-    await this.#write(userId, now, (tx, actor) =>
-      tx
-        .update(members)
+    await this.#write(userId, now, (tx, actor) => {
+      tx.update(members)
         .set({ ...profile, updatedAt: now })
         .where(eq(members.id, actor.id))
-        .run(),
-    );
+        .run();
+      stepDone(tx, actor.id, 'profile', now);
+    });
     return this.profileOf(userId);
   }
 
@@ -597,10 +605,17 @@ export class ChapterStore extends DurableObject<Env> {
    * for an actor who may not, or who is no member here.
    */
   changeTeams(userId: string, change: TeamChange, now: Date): TeamAnswer {
-    return this.#db.transaction((tx) => {
+    const result = this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
       return actor && changeTeams(tx, actor, change, now);
     });
+    if (result && 'teams' in result) {
+      if (change.kind === 'add')
+        for (const id of change.members) this.#notifyTabs(id, liveEvents.onboarding);
+      if (change.kind === 'answer' && change.accept)
+        this.#notifyTabs(change.member, liveEvents.onboarding);
+    }
+    return result;
   }
 
   /** The chapter's tasks as one of its members may see them (`tasks.ts`), and nothing for anybody else. */
@@ -661,9 +676,8 @@ export class ChapterStore extends DurableObject<Env> {
     return answer;
   }
 
-  #notifyTabs(id: string) {
-    for (const socket of this.ctx.getWebSockets('bell:' + id))
-      socket.send(liveEvents.notifications);
+  #notifyTabs(id: string, event: string = liveEvents.notifications) {
+    for (const socket of this.ctx.getWebSockets('bell:' + id)) socket.send(event);
   }
 
   #pass(tx: Transaction, now: Date): Nudged {
@@ -1141,6 +1155,36 @@ export class ChapterStore extends DurableObject<Env> {
       .innerJoin(members, eq(members.id, photos.memberId))
       .where(owned);
     return kept.get()?.jpeg;
+  }
+
+  /** Only the member sees their checklist. */
+  onboardingFor(userId: string) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      return actor && checklist(tx, actor.id);
+    });
+  }
+
+  connected(userId: string) {
+    const member = this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      return actor && stepDone(tx, actor.id, 'claude', clock.now()) && actor.id;
+    });
+    if (member) this.#notifyTabs(member, liveEvents.onboarding);
+  }
+
+  readPlaybook(userId: string, id: string) {
+    const read = this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (
+        !actor ||
+        !tx.select({ id: playbooks.id }).from(playbooks).where(eq(playbooks.id, id)).get()
+      )
+        return false;
+      return stepDone(tx, actor.id, 'welcome', clock.now(), id) ? actor.id : true;
+    });
+    if (typeof read === 'string') this.#notifyTabs(read, liveEvents.onboarding);
+    return Boolean(read);
   }
 
   /** Published guides belong to this store. Only an active member may read them. */

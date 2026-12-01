@@ -11,7 +11,7 @@ import { tasks, xpLedger } from './schema';
  */
 export function credit(
   tx: Transaction,
-  award: { memberId: string; amount: number; kind: XpKind; taskId: string },
+  award: { memberId: string; amount: number; kind: XpKind; taskId: string | null },
   now: Date,
 ): void {
   tx.insert(xpLedger)
@@ -58,19 +58,18 @@ export function awardsFor(tx: Transaction, memberId: string): Pick<Feed, 'xp' | 
       at: xpLedger.createdAt,
     })
     .from(xpLedger)
-    .innerJoin(tasks, eq(tasks.id, xpLedger.taskId))
+    .leftJoin(tasks, eq(tasks.id, xpLedger.taskId))
     .where(eq(xpLedger.memberId, memberId))
     .orderBy(...newestFirst)
     .limit(personalAwardLimit)
     .all();
   return {
     xp: xpOf(tx, memberId),
-    mine: mine.map(({ id, kind, taskId, title, xp, at }) => ({
-      id,
-      kind,
-      task: { id: taskId, title },
-      xp,
-      at: at.toISOString(),
-    })),
+    mine: mine.map(({ id, kind, taskId, title, xp, at }) => {
+      const row = { id, xp, at: at.toISOString() };
+      if (kind === 'onboarding') return { ...row, kind };
+      if (taskId === null || title === null) throw new Error('Task award has no task.');
+      return { ...row, kind, task: { id: taskId, title } };
+    }),
   };
 }

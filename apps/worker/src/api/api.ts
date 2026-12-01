@@ -1,12 +1,12 @@
 import type { ChapterContents, Session } from '@nucleate/shared';
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import { endSession, signedIn } from '../auth/session';
 import { unsubscribe } from '../auth/unsubscribe';
 import { invitation } from '../auth/invitation';
 import { signIn } from '../auth/sign-in';
 import { chapterStore } from '../chapter/doors';
-import { consent } from '../connector/consent';
+import { consent, hasConnection } from '../connector/consent';
 import { chaptersOf, type OwnChapter } from '../directory/memberships';
 import { feed } from './feed';
 import { invitations } from './invitations';
@@ -39,6 +39,17 @@ export const inChapter = createMiddleware<InChapter>(async (c, next) => {
   await next();
 });
 
+async function onboarding(c: Context<InChapter>, guide?: string) {
+  const store = chapterStore(c.env, c.var.chapter);
+  const steps = await store.onboardingFor(c.var.userId);
+  if (guide && !steps?.some((step) => !step.done && step.playbookId === guide)) return steps;
+  if (steps?.some((step) => step.kind === 'claude' && !step.done) && (await hasConnection(c))) {
+    await store.connected(c.var.userId);
+    return store.onboardingFor(c.var.userId);
+  }
+  return steps;
+}
+
 const chapter = new Hono<InChapter>()
   .use(signedIn, inChapter)
   // What the chapter holds of playbooks and onboarding steps, until they have routes of their own
@@ -50,6 +61,20 @@ const chapter = new Hono<InChapter>()
   .get('/playbooks', async (c) => {
     const guides = await chapterStore(c.env, c.var.chapter).playbooksFor(c.var.userId);
     return guides ? c.json(guides) : c.notFound();
+  })
+  .get('/onboarding', async (c) => {
+    const steps = await onboarding(c);
+    return steps ? c.json(steps) : c.notFound();
+  })
+  .post('/playbooks/:id/read', async (c) => {
+    // A verified legacy connection can be the member's fifth step even if they never opened Home.
+    const steps = await onboarding(c, c.req.param('id'));
+    if (!steps) return c.notFound();
+    const read = await chapterStore(c.env, c.var.chapter).readPlaybook(
+      c.var.userId,
+      c.req.param('id'),
+    );
+    return read ? c.body(null, 204) : c.notFound();
   })
   .route('/', profiles)
   .route('/', people)

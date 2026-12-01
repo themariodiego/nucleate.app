@@ -8,6 +8,7 @@ import {
 } from '@nucleate/shared';
 import { and, eq, ne } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
+import { stepDone } from './onboarding';
 import { isActive } from './members';
 import { joinRequests, members, photos, teamMembers, teams } from './schema';
 
@@ -128,6 +129,7 @@ const changes: {
     for (const memberId of added) {
       const row = { teamId: on.team.id, memberId, createdAt: on.now };
       on.tx.insert(teamMembers).values(row).onConflictDoNothing().run();
+      stepDone(on.tx, memberId, 'team', on.now);
       on.tx
         .delete(joinRequests)
         .where(pair(joinRequests, on.team.id, memberId))
@@ -189,6 +191,7 @@ const changes: {
       .values({ teamId: team.id, memberId: member, createdAt: now })
       .onConflictDoNothing()
       .run();
+    stepDone(tx, member, 'team', now);
     return 'made';
   },
 };
@@ -244,6 +247,7 @@ export function writeDemoTeams(tx: Transaction, demoTeams: DemoTeam[], now: Date
       .run();
     for (const memberId of memberIds) {
       tx.insert(teamMembers).values({ teamId: team.id, memberId, createdAt: now }).run();
+      stepDone(tx, memberId, 'team', now);
     }
   }
 }

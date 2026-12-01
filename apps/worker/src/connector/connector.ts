@@ -10,6 +10,8 @@ import {
 } from '@modelcontextprotocol/server';
 import { isAppName, longestAppName, plainPunctuation } from '@nucleate/shared';
 import { Hono } from 'hono';
+import { chapterStore } from '../chapter/doors';
+import { reportOf } from '../report';
 import { chaptersOf } from '../directory/memberships';
 import { servedIn } from '../environment';
 import { connectorRecords } from './records';
@@ -84,7 +86,7 @@ type Store = ReturnType<typeof storeOf>;
  * an address that is routed to it, so the origin is the app's own; a token is bound to the `/mcp`
  * of the origin it was approved at and is good nowhere else.
  */
-function connectorAt(origin: string) {
+function connectorAt(origin: string, exchanging?: (approval: Approval) => void) {
   const resource = `${origin}/mcp`;
   const authorizationServer = new OAuthAuthorizationServer<Store>({
     issuer: origin,
@@ -111,6 +113,10 @@ function connectorAt(origin: string) {
         };
       }
       return;
+    },
+    // The provider decrypts these props after verifying the client. The exchange may still fail.
+    tokenExchangeCallback: ({ props }) => {
+      exchanging?.(props as Approval);
     },
     // Nothing of a refused request is written to a log: what it says can repeat what was sent.
     onError: () => undefined,
@@ -154,6 +160,12 @@ function connectorAt(origin: string) {
 export const connectorHelpers = (env: Env, origin: string) =>
   connectorAt(origin).authorizationServer.getOAuthApi(storeOf(env));
 
+/** The chapter still checks active membership in the transaction that records the step. */
+async function recordConnection(env: Env, { userId, chapterId }: Approval) {
+  const chapter = (await chaptersOf(env, userId)).find(({ id }) => id === chapterId);
+  if (chapter) await chapterStore(env, chapter).connected(userId);
+}
+
 /** The addresses the connector answers at, beside its consent routes in the API. */
 export const connectorAddresses = ['/mcp', '/oauth/*', '/.well-known/*'];
 
@@ -176,11 +188,23 @@ export const connector = new Hono<{ Bindings: Env }>()
       const tooHeavy = `A registration weighs at most ${heaviestRegistration} bytes.`;
       return c.json({ error: 'invalid_request', error_description: tooHeavy }, 413);
     }
-    const { authorizationServer, mcp } = connectorAt(origin);
+    let exchanging: Approval | undefined;
+    const { authorizationServer, mcp } = connectorAt(origin, (approval) => {
+      exchanging = approval;
+    });
     // Hono types the context by the part of it that Hono uses. It is the runtime's own, whole.
     const context = c.executionCtx as ExecutionContext;
     // The MCP server answers at its own address, and says where its authorization server is.
-    return pathname === '/mcp' || pathname.startsWith('/.well-known/oauth-protected-resource')
-      ? mcp.fetch(asked, c.env, context)
-      : authorizationServer.fetch(asked, storeOf(c.env), context);
+    if (pathname === '/mcp' || pathname.startsWith('/.well-known/oauth-protected-resource'))
+      return mcp.fetch(asked, c.env, context);
+    const response = await authorizationServer.fetch(asked, storeOf(c.env), context);
+    // Only issuance counts. The token response can leave immediately. A renewal or Home retries a missed mark.
+    if (response.ok && exchanging) {
+      context.waitUntil(
+        recordConnection(c.env, exchanging).catch((error: unknown) => {
+          console.error(reportOf(error, 'recording a connector onboarding step'));
+        }),
+      );
+    }
+    return response;
   });

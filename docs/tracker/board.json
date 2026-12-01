@@ -6307,12 +6307,12 @@
       "story": "5.3",
       "title": "Follow my onboarding checklist",
       "parent": "NA-5",
-      "status": "In Progress",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-5-stories.md#story-53-follow-my-onboarding-checklist",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-01T06:44",
-      "updates": 6,
+      "updated": "2026-12-01T12:15",
+      "updates": 14,
       "comments": [
         {
           "at": "2026-12-01T04:31",
@@ -6349,8 +6349,90 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "Started from 07b914d."
+        },
+        {
+          "at": "2026-12-01T09:38",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-01T09:38",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Return 1 from 07b914d. The consent response now hands the client its callback as soon as the authorization code exists. The Worker credits the chapter step only after the OAuth provider finishes issuing tokens, including a renewal. It checks the current user's directory membership and the chapter’s active member row. A failed chapter write is logged without identifiers, and the token response still succeeds. The existing member-specific live event updates an open checklist.\n\nFor grants predating tracking or a failed chapter write, Home and the welcome reader recognize an issued access-token record for the same person, grant and chapter. A previous refresh-token rotation also proves the client received and used its token when its access tokens have expired. An authorization code, even one the provider consumed before a failed token issuance, does not count. A first legacy access token that expired without ever being renewed leaves no definitive proof in the old store. A later successful renewal or new connection records that step. The provider’s documented rotation marker and pinned token key format are covered by worker tests. This branch had not reached the epic preview, so there is no product ledger correction or schema migration.\n\nThe shared button accepts a multiline label for chapter choices. Its minimum height preserves the touch target while the control can grow to show an unbroken 60-character name. Checklist rows reuse the existing KeyboardPlace component. When a focused action becomes complete, focus moves to its step title, which describes itself with the displayed Complete status. Focus that the user moved to a separate control stays there.\n\nUpdated e2e/na-43.spec.ts and added e2e/onboarding-controls.spec.ts. AC3 shows zero XP and zero feed entries at four steps and after an unused callback, then shows exactly one 30 XP award and one line after connecting and again after a second connection. The control checks bound the button and every label rectangle at 390 × 844 and 1440 × 900. They exercise a focused control replaced by a live update and a user who moved away. The real token endpoint and MCP tool run against the local app. The long-name layout regression supplies a two-chapter session fixture. Worker cases use two chapters and distinct members, a completed legacy exchange and renewal, a refused exchange, a failed token issuance, and a temporary chapter-write failure with recovery.\n\nThe product changes are in apps/worker/src/connector/{connector,consent}.ts, apps/worker/src/api/api.ts, apps/web/src/{onboarding-card.tsx,ui/button.tsx,connector/consent-screen.tsx}, docs/ARCHITECTURE.md and docs/DESIGN.md. Worker coverage is in apps/worker/src/connector/connector.test.ts.\n\nReturn factory rounds\n1. Types passed. Lint found that the new control regression used Playwright’s base fixture. Switched its import to the shared evidence fixture and retained the assertions.\n2. Types, lint, 491 related tests and five focused browser cases passed at c775292. The full unit run passed 1,089 of 1,090. Its one failure was the pre-existing reminder fixture. The local workerd clock had crossed 08:00 UTC on 1 December 2026 and clamped the fixture’s requested 08:00 alarm to real time. Commit f9eafb2 moves its November/December calendar from 2026 to 2093, preserving the weekdays, Copenhagen winter offset, exact instants within each day, recipients and durations. The independent March 2099 case stays later. Only the fixture changed.\n3. At f9eafb2, types, lint, all 491 related tests, all five focused browser cases, and all 1,090 unit and worker tests passed. The full browser pass used five single-worker shards with default outputs on the seeded local app. Their reports included each of the 289 verify and 17 phone cases exactly once, all green. The backlog, empty-database migrations, 179 isolation cases, preview and production build checks and 171.6 KB shell against the 180 KB budget passed.\n\nThe first recording of all three criteria passed. Checking the frames at phone size showed that the fixed navigation obscured the connector address in AC1’s final close-up. The only post-regression change, completed in f2cad00, centers the address during that evidence recording. The fast test performs the same actions and assertions as the full run. At f2cad00 the three story criteria, both control regressions, all three recordings, types and lint passed. At 390 px the final frames show the full connector URL, zero XP after an unused approval, the 30 XP reason, and the same single chapter feed entry after connecting again.\n\nQA can inspect the usable authorization callback, the fifth mark arriving in an open Home tab, and the two viewport measurements. The reviewed 60-character name now wraps in a 318 px button on the phone and a 376 px button on desktop. Both are about 59 px high. The completed step retains keyboard focus and the accessible description “Complete” at both sizes. The local screenshots are in look/na43-return."
+        },
+        {
+          "at": "2026-12-01T11:57",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Approved for independent QA. The three acceptance criteria have real passing tests. Confirmed token exchange or renewal earns at most one 30 XP award and one feed line. Abandoned authorization earns neither. Long chapter names and focus on live completion passed at both widths. Independent checks on 714694f passed typecheck, lint, 1,090 unit/Worker tests, all 306 browser cases, migrations, 179 isolation checks and the 171.6/180 KB shell. Nonblocking suggestions are recorded in docs/reviews/na-43-review.md."
+        },
+        {
+          "at": "2026-12-01T12:14",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC1 — Home shows all five onboarding steps: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Home shows all five onboarding steps",
+              "path": "evidence/NA-43/ac1.webm",
+              "bytes": 729052,
+              "url": "https://nucleate-app-evidence.pages.dev/na-43/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-01T12:14",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC2 — Actions check off steps and show what remains: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Actions check off steps and show what remains",
+              "path": "evidence/NA-43/ac2.webm",
+              "bytes": 1245376,
+              "url": "https://nucleate-app-evidence.pages.dev/na-43/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-01T12:14",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC3 — Completion earns XP once and appears in the feed: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Completion earns XP once and appears in the feed",
+              "path": "evidence/NA-43/ac3.webm",
+              "bytes": 2101329,
+              "url": "https://nucleate-app-evidence.pages.dev/na-43/ac3.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-01T12:15",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "Independent QA on 70284a6 used freshly seeded demo data. All three recordings passed inspection at 1280 × 720 and at 390 pixels wide.\n\nAC1 passed. Home shows Complete your profile, Read the welcome playbook, Join a team, Claim a first task and Connect Claude, with the local connector address visible when expanded.\nAC2 passed. Returning from the guide shows its check mark, 2 of 5 complete and open steps, then claiming a task shows “You hold this task” and Home shows 3 of 5 complete after reload.\nAC3 passed. Four steps and an unused approval still show 0 XP, while five steps show one 30 XP onboarding award and “Nora Example finished onboarding,” with the same total and feed line after connecting again.\n\nThe public page matched the generated story page byte for byte, and all three public MP4 downloads matched the judged recordings by SHA-256. Watch at https://nucleate-app-evidence.pages.dev/na-43/\n\nRecord again with pnpm seed && pnpm e2e:evidence e2e/na-43.spec.ts."
+        },
+        {
+          "at": "2026-12-01T12:15",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-43/"
     },
     {
       "key": "NA-44",
