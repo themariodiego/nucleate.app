@@ -57,7 +57,7 @@ What waits for you is the line in bold under its epic. Change the board with `no
 | Key | Story | Status | Evidence |
 | --- | --- | --- | --- |
 | NA-41 | 5.1 Read playbooks | In Acceptance | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-41/) |
-| NA-42 | 5.2 Write and update playbooks | In Review |  |
+| NA-42 | 5.2 Write and update playbooks | In Progress |  |
 | NA-43 | 5.3 Follow my onboarding checklist | New |  |
 | NA-44 | 5.4 See who needs help getting started | New |  |
 
