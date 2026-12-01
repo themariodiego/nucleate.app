@@ -5994,12 +5994,12 @@
       "story": "5.1",
       "title": "Read playbooks",
       "parent": "NA-5",
-      "status": "In Progress",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-5-stories.md#story-51-read-playbooks",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-30T23:30",
-      "updates": 15,
+      "updated": "2026-12-01T00:11",
+      "updates": 17,
       "comments": [
         {
           "at": "2026-11-30T16:10",
@@ -6090,6 +6090,18 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "Started from 6260b0a."
+        },
+        {
+          "at": "2026-12-01T00:11",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-01T00:11",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "The owner-authorized correction is ready for independent review. FAQ now has a 44 × 44 CSS-pixel target in library results and task detail at 390 and 1440 pixels wide. A real touchscreen tap at (42, 3) inside the link, outside the rendered letters, opened the room guide on the phone. The same point worked with a desktop pointer. An ordinary title retained its natural 211.2-pixel width. A longer title wrapped to four lines on the phone and two on the desktop, stayed inside its card and opened the same guide from both views.\n\nStarted from 6260b0a. The two regression cases in 7cfc2a9 independently measured the old FAQ links at 40.015625 pixels wide. The shared link in apps/web/src/ui/title-link.ts uses the existing 44-pixel control-size token for its minimum width. Its fit-to-content width still accommodates longer names. The cases in e2e/na-41.spec.ts use browser-local responses to give the demo room guide the title FAQ and link a task to it. They assert the target's width and height, press the empty corner and check both the URL and the visible reader heading. The chapter seed stays available to the rest of the suite.\n\nFactory round 1 on 825d0ba — types passed. Lint requested Prettier formatting for the new test declaration. Remaining checks waited for the formatting change.\nFactory round 2 on 76c1b62 — types and lint passed, 478 related tests passed, all five NA-41 browser cases passed, and all 1,081 unit and Worker tests passed. The full browser suite passed all 301 cases in one 30.3-minute run with UTC, one worker and the normal output directory. It reported zero skips, retries or flaky cases. Both desktop and phone passed the previously intermittent NA-37 notification case. The backlog, database migrations, 176 chapter-isolation checks, build checks and bundle budget passed. The shell measured 170.3 KB of 180 KB.\n\nInspected the library and task screens on phone and desktop, including the focused short and wrapped links. All five builder recordings passed with no missing close-ups. The 390-pixel film frames show where each FAQ link starts and the reader each opens. The browser report, screenshots, recordings and sampled frames are in look/na41-short-titles/ in this checkout. For acceptance, tap just beside FAQ in each view."
         }
       ]
     },
