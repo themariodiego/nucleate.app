@@ -1176,6 +1176,13 @@ it('recognizes only an issued token for this member and selected chapter', async
   expect(await done('beta')).toBe(true);
   expect(await done('alpha')).toBe(false);
   expect(await done('beta', await signIn('beta.lead'))).toBe(false);
+  // The pending Alpha code can no longer credit a chapter the member has since left.
+  await env.DIRECTORY.prepare('DELETE FROM memberships WHERE user_id = ? AND chapter_id = ?')
+    .bind(user, 'demo-alpha')
+    .run();
+  const reached = vi.spyOn(env.CHAPTER, 'getByName');
+  expect((await abandoned.trade(abandoned.code)).status).toBe(200);
+  expect(reached).not.toHaveBeenCalled();
 });
 
 it('returns the callback and usable tokens through a failed checklist write and recovers on Home', async () => {

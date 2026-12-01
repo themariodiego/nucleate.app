@@ -1,4 +1,8 @@
-import { AuthorizationError, type AuthRequest } from '@cloudflare/workers-oauth-provider';
+import {
+  AuthorizationError,
+  type AuthRequest,
+  type Grant,
+} from '@cloudflare/workers-oauth-provider';
 import { consentDecisionSchema, type Consent, type ConsentAnswer } from '@nucleate/shared';
 import { Hono, type Context } from 'hono';
 import type { InChapter } from '../api/api';
@@ -83,14 +87,22 @@ export async function endApprovals(env: Env, origin: string, approval: Approval)
     await oauth.revokeGrant(id, approval.userId);
 }
 
-/** Includes grants issued before chapter checklists existed. */
-export async function hasApproval(c: Context<InChapter>) {
+/** An issued access-token record proves an exchange, including one made before checklists existed. */
+export async function hasConnection(c: Context<InChapter>) {
   const oauth = connectorHelpers(c.env, new URL(c.req.url).origin);
-  const grant = await chapterGrants(oauth, {
-    userId: c.var.userId,
-    chapterId: c.var.chapter.id,
-  }).next();
-  return !grant.done;
+  const approval = { userId: c.var.userId, chapterId: c.var.chapter.id };
+  const records = connectorRecords(c.env);
+  for await (const id of chapterGrants(oauth, approval)) {
+    // The pinned provider's token key is scoped to the user and grant. Only its existence is needed.
+    const issued = await records.list({ prefix: `token:${approval.userId}:${id}:`, limit: 1 });
+    if (issued.keys.length) return true;
+    // Rotation proves the client received and used its refresh token, even after its access tokens expired.
+    const grant = (await records.get(`grant:${approval.userId}:${id}`, {
+      type: 'json',
+    })) as Grant | null;
+    if (grant?.previousRefreshTokenId) return true;
+  }
+  return false;
 }
 
 /**
@@ -169,7 +181,6 @@ export const consent = new Hono<InChapter>()
       scope: [scope],
       props: approval,
     });
-    await chapterStore(c.env, c.var.chapter).connected(c.var.userId);
     return c.json<ConsentAnswer>({ continueAt: redirectTo });
   })
   // Withdraws what the member approved for this chapter: every client they let in is refused from
