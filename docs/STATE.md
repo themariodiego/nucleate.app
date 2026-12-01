@@ -5,7 +5,7 @@ The orchestrator keeps this page true. It is the first thing a new session reads
 **Updated:** 2026-12-01 by the orchestrator
 **Phase:** 3. Epics 1–4 have been accepted. Epic 4's three scheduled stories reached Done on main in [#10](https://github.com/themariodiego/nucleate.app/pull/10). Decision S3 schedules NA-38 after Epic 8 and NA-40 after Epic 6.
 **Current epic:** 5, Playbooks and onboarding, starts from accepted main at `c63d96c` on `epic/5-playbooks-and-onboarding`. [Draft PR #11](https://github.com/themariodiego/nucleate.app/pull/11)
-**Current stories:** NA-41, NA-42 and NA-43 are In Acceptance. NA-44 passed independent code and design review for its second correction. Its final independent checks are running. [NA-41 evidence](https://nucleate-app-evidence.pages.dev/na-41/) · [NA-42 evidence](https://nucleate-app-evidence.pages.dev/na-42/) · [NA-43 evidence](https://nucleate-app-evidence.pages.dev/na-43/)
+**Current stories:** NA-41, NA-42, NA-43 and NA-44 are In Acceptance. All four story branches have merged into the epic branch. The whole-epic checks are running. [Evidence gallery](https://nucleate-app-evidence.pages.dev/)
 **Waiting for acceptance:** None.
 **Models:** This Codex Plus continuation uses Codex stage agents and high-effort independent QA.
 
@@ -52,6 +52,7 @@ One line per story or event, newest first: date, key, what happened, rounds, sen
 
 | Date | Key | What happened | Rounds | Send-backs |
 | --- | --- | --- | --- | --- |
+| 2026-12-01 | NA-44 | In Acceptance. Independent review passed 1,100 unit and Worker tests and all 318 browser cases. QA verified and published the three recordings for configuring the checklist, reading member progress and identifying members stalled for more than 14 days. [Evidence](https://nucleate-app-evidence.pages.dev/na-44/) | 5 + 3 + 1 | 2 |
 | 2026-12-01 | NA-42 | In Acceptance after the owner-authorized draft, account and keyboard review. Independently passed 1,102 unit and Worker tests, all 347 browser cases and 185 isolation checks. QA verified the four public MP4s byte for byte. Released onboarding migration 0022 is preserved. Playbook publications and their audit append as 0023 and 0024. [Evidence](https://nucleate-app-evidence.pages.dev/na-42/) | 5 + 3 + 2 + 3 + 3, then 4 amendment rounds within the open review | 4, including two authorized additional cycles |
 | 2026-12-01 | NA-43 | In Acceptance. Independent review passed 1,090 unit and Worker tests, all 306 browser cases, 179 isolation checks and a 171.6 KB shell. QA verified that four steps or abandoned consent earn nothing and a genuine fifth step earns one 30 XP award and one feed line. All three public MP4s match the recordings. [Evidence](https://nucleate-app-evidence.pages.dev/na-43/) | 6 + 4 | 1 |
 | 2026-12-01 | NA-42 | The owner authorized one further cycle covering the three review findings and continued parallel onboarding work. | | |
