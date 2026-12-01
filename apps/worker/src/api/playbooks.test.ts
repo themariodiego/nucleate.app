@@ -1,7 +1,9 @@
 import { notificationsSchema, playbooksSchema, versionsSchema } from '@nucleate/shared';
+import { evictDurableObject, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
-import { beforeEach, expect, it } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import worker from '../index';
+import { clock } from '../clock';
 
 const origin = 'https://nucleate.test';
 const at = '/api/c/alpha/playbooks';
@@ -53,7 +55,7 @@ it('preserves the original snapshot, refuses stale edits and restores every fiel
   expect(await history()).toMatchObject([
     first,
     { ...fields, version: 2 },
-    { ...first, version: 3 },
+    { ...first, version: 3, publication: { by: 'member-demo-alpha.lead', restoredFrom: 1 } },
   ]);
 });
 
@@ -101,12 +103,19 @@ it('records each publication actor and restore source, rejects lookalike retries
   const coord = await as('coordinator');
   const id = crypto.randomUUID();
   const guide = at + '/' + id;
-  const before = Date.now();
+  const times = [
+    '2026-11-29T10:00:00.000Z',
+    '2026-11-30T12:00:00.000Z',
+    '2026-12-01T14:00:00.000Z',
+  ] as const;
+  const time = vi.spyOn(clock, 'now').mockReturnValue(new Date(times[0]));
   expect((await lead(at, 'POST', { id, content: fields })).status).toBe(200);
+  time.mockReturnValue(new Date(times[1]));
   const revised = { ...fields, body: 'Change the seating.' };
   expect((await coord(guide, 'PUT', { base: 1, content: revised })).status).toBe(200);
   expect((await coord(guide, 'PUT', { base: 1, content: revised })).status).toBe(200);
   expect((await lead(guide, 'PUT', { base: 1, content: revised })).status).toBe(409);
+  time.mockReturnValue(new Date(times[2]));
   expect((await lead(guide, 'PUT', { base: 2, restore: 1 })).status).toBe(200);
   expect((await lead(guide, 'PUT', { base: 2, content: fields })).status).toBe(409);
   expect((await lead(guide, 'PUT', { base: 2, restore: 1 })).status).toBe(200);
@@ -118,9 +127,39 @@ it('records each publication actor and restore source, rejects lookalike retries
     { version: 2, publication: { by: 'member-demo-alpha.coordinator', restoredFrom: null } },
     { version: 3, publication: { by: 'member-demo-alpha.lead', restoredFrom: 1 } },
   ]);
-  for (const entry of history)
-    expect(Date.parse(entry.publication.at)).toBeWithin(before, Date.now() + 1);
+  expect(history.map((entry) => entry.publication.at)).toEqual(times);
+  time.mockRestore();
   expect(await (await lead(room + '/versions')).json()).toMatchObject([
     { version: 1, publication: null },
+  ]);
+});
+
+it('upgrades installed guides and archived snapshots without inventing their publishers', async () => {
+  const lead = await as('lead');
+  const chapter = env.CHAPTER.getByName('demo-alpha');
+  const id = 'demo-alpha-meetup';
+  await runInDurableObject(chapter, (_, { storage }) => {
+    storage.sql.exec('ALTER TABLE playbooks DROP COLUMN publication');
+    storage.sql.exec('ALTER TABLE playbook_versions DROP COLUMN publication');
+    storage.sql.exec(
+      'DELETE FROM __drizzle_migrations WHERE created_at = (SELECT MAX(created_at) FROM __drizzle_migrations)',
+    );
+    storage.sql.exec(
+      'INSERT INTO playbook_versions(guide_id, version, content) VALUES (?,1,?)',
+      id,
+      JSON.stringify(fields),
+    );
+    storage.sql.exec('UPDATE playbooks SET version=2 WHERE id=?', id);
+  });
+  await evictDurableObject(chapter);
+  expect(await (await lead(room + '/versions')).json()).toMatchObject([
+    { ...fields, version: 1, publication: null },
+    { version: 2, publication: null },
+  ]);
+  expect((await lead(room, 'PUT', { base: 2, restore: 1 })).status).toBe(200);
+  expect(await (await lead(room + '/versions')).json()).toMatchObject([
+    { ...fields, version: 1, publication: null },
+    { version: 2, publication: null },
+    { ...fields, version: 3, publication: { by: 'member-demo-alpha.lead', restoredFrom: 1 } },
   ]);
 });

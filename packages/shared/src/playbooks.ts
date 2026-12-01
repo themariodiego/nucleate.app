@@ -16,15 +16,34 @@ export const guideContentSchema = z.object({
 });
 export type GuideContent = z.infer<typeof guideContentSchema>;
 const number = z.number().int().positive();
+// A browser draft deliberately accepts incomplete fields and whitespace.
+export const guideDraftSchema = z.object({
+  submissionId: z.uuid(),
+  id: z.string(),
+  base: number.nullable(),
+  content: z.object({
+    title: z.string(),
+    category: z.string(),
+    purpose: z.string(),
+    body: z.string(),
+  }),
+});
 export const createGuideSchema = z.object({ id: z.uuid(), content: guideContentSchema });
 export const changeGuideSchema = z.union([
   z.object({ base: number, content: guideContentSchema }),
   z.object({ base: number, restore: number }),
 ]);
 export type GuideChange = z.infer<typeof changeGuideSchema>;
+const publicationSchema = z.object({
+  by: z.string(),
+  at: z.iso.datetime(),
+  restoredFrom: number.nullable(),
+});
+export type GuidePublication = z.infer<typeof publicationSchema>;
 export const versionsSchema = z.array(
   z.object({
     version: number,
+    publication: publicationSchema.nullable(),
     title: z.string(),
     category: z.string(),
     purpose: z.string(),

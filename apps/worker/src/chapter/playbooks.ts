@@ -2,7 +2,7 @@ import {
   reviewDueAt,
   type GuideChange,
   type GuideContent,
-  type GuideVersion,
+  type GuidePublication,
   type Playbook,
   type Notifications,
 } from '@nucleate/shared';
@@ -23,7 +23,7 @@ const sameWords = (a: GuideContent, b: GuideContent) =>
   a.title === b.title && a.purpose === b.purpose && a.category === b.category && a.body === b.body;
 const find = (tx: Transaction, id: string) =>
   tx.select().from(playbooks).where(eq(playbooks.id, id)).get();
-const versionOf = (guide: Guide): GuideVersion => ({ ...contentOf(guide), version: guide.version });
+const versionOf = (guide: Guide) => ({ ...contentOf(guide), version: guide.version });
 
 export function publishedGuides(tx: Transaction, actor: Member): Playbook[] {
   return tx
@@ -54,7 +54,10 @@ export function versionsOf(tx: Transaction, id: string) {
     .where(eq(playbookVersions.guideId, id))
     .orderBy(playbookVersions.version)
     .all();
-  return [...older.map(({ content, version }) => ({ ...content, version })), versionOf(guide)];
+  return [
+    ...older.map(({ content, version, publication }) => ({ ...content, version, publication })),
+    { ...versionOf(guide), publication: guide.publication },
+  ];
 }
 
 export function createGuide(
@@ -70,12 +73,25 @@ export function createGuide(
       ? 'saved'
       : 'conflict';
   tx.insert(playbooks)
-    .values({ id, ...content, ownerId: actor.id, createdAt: now, reviewedAt: now })
+    .values({
+      id,
+      ...content,
+      ownerId: actor.id,
+      createdAt: now,
+      reviewedAt: now,
+      publication: { by: actor.id, at: now.toISOString(), restoredFrom: null },
+    })
     .run();
   return 'saved';
 }
 
-export function reviseGuide(tx: Transaction, id: string, change: GuideChange, now: Date) {
+export function reviseGuide(
+  tx: Transaction,
+  actor: Member,
+  id: string,
+  change: GuideChange,
+  now: Date,
+) {
   const guide = find(tx, id);
   if (!guide) return 'missing';
   const content =
@@ -89,13 +105,28 @@ export function reviseGuide(tx: Transaction, id: string, change: GuideChange, no
           )
           .get()?.content;
   if (!content) return 'missing';
+  const publication: GuidePublication = {
+    by: actor.id,
+    at: now.toISOString(),
+    restoredFrom: 'restore' in change ? change.restore : null,
+  };
   if (guide.version !== change.base)
-    return guide.version === change.base + 1 && sameWords(guide, content) ? 'saved' : 'conflict';
+    return guide.version === change.base + 1 &&
+      guide.publication?.by === actor.id &&
+      guide.publication.restoredFrom === publication.restoredFrom &&
+      sameWords(guide, content)
+      ? 'saved'
+      : 'conflict';
   tx.insert(playbookVersions)
-    .values({ guideId: id, version: guide.version, content: contentOf(guide) })
+    .values({
+      guideId: id,
+      version: guide.version,
+      content: contentOf(guide),
+      publication: guide.publication,
+    })
     .run();
   tx.update(playbooks)
-    .set({ ...content, reviewedAt: now, version: guide.version + 1 })
+    .set({ ...content, reviewedAt: now, version: guide.version + 1, publication })
     .where(eq(playbooks.id, id))
     .run();
   return 'saved';

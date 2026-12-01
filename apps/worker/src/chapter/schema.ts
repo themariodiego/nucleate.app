@@ -4,6 +4,7 @@ import {
   memberStatuses,
   mailKinds,
   type GuideContent,
+  type GuidePublication,
   type MailMessage,
   notificationKinds,
   roles,
@@ -92,6 +93,7 @@ export const playbooks = sqliteTable('playbooks', {
   purpose: text().notNull().default('Find your first steps in the chapter.'),
   ownerId: text().references(() => members.id),
   version: integer().notNull().default(1),
+  publication: text({ mode: 'json' }).$type<GuidePublication>(),
   reviewedAt: integer({ mode: 'timestamp_ms' }),
   createdAt,
 });
@@ -105,6 +107,7 @@ export const playbookVersions = sqliteTable(
       .references(() => playbooks.id, { onDelete: 'cascade' }),
     version: integer().notNull(),
     content: text({ mode: 'json' }).$type<GuideContent>().notNull(),
+    publication: text({ mode: 'json' }).$type<GuidePublication>(),
   },
   (row) => [primaryKey({ columns: [row.guideId, row.version] })],
 );

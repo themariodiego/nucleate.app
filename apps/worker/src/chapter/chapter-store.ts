@@ -1203,7 +1203,7 @@ export class ChapterStore extends DurableObject<Env> {
       if (!actor) return undefined;
       if (!can(actor, 'publish-playbooks')) return 'forbidden';
       return 'base' in write
-        ? reviseGuide(tx, id, write, now)
+        ? reviseGuide(tx, actor, id, write, now)
         : createGuide(tx, actor, id, write.content, now);
     });
   }

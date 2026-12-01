@@ -162,6 +162,13 @@
       "when": 1796086697503,
       "tag": "0022_playbook_publications",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1796090441632,
+      "tag": "0023_playbook_publication_audit",
+      "breakpoints": true
     }
   ]
 }

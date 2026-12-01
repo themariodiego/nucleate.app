@@ -129,7 +129,14 @@ it('upgrades a populated NA-37 chapter without replaying installed feed migratio
     // Reconstruct the exact pre-NA-39 schema, retaining its installed migration ledger and data.
     storage.sql.exec('DROP TABLE playbook_suggestions');
     storage.sql.exec('DROP TABLE playbook_versions');
-    for (const column of ['version', 'owner_id', 'reviewed_at', 'category', 'purpose'])
+    for (const column of [
+      'publication',
+      'version',
+      'owner_id',
+      'reviewed_at',
+      'category',
+      'purpose',
+    ])
       storage.sql.exec('ALTER TABLE playbooks DROP COLUMN ' + column);
     for (const table of ['mail_queue', 'mail_off', 'digest_schedule', 'mail_preference_revisions'])
       storage.sql.exec('DROP TABLE ' + table);
