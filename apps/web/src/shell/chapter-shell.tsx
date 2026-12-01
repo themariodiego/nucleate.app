@@ -3,6 +3,7 @@ import { Outlet, useLocation } from '@tanstack/react-router';
 import { Bar, MoreSheet, Rail, useWhere } from './navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { api, useAnswer } from '../api';
+import { onboardingWaiting } from '../onboarding-card';
 import { feedWaitingShape } from '../feed/feed-card';
 import { CouldNotLoadNotice, NothingHere } from '../home-screen';
 import { NotificationBell } from '../notifications/notifications-screen';
@@ -24,6 +25,7 @@ const waiting = (
       <PlaceCard place="home" onFirstStep={() => undefined}>
         <p className="min-h-two-lines text-body" />
       </PlaceCard>
+      {onboardingWaiting}
       {notificationsWaiting}
       {feedWaitingShape}
     </div>

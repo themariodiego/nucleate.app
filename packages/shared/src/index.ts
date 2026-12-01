@@ -201,6 +201,7 @@ export {
   cheersSchema,
   feedCommentSchema,
   feedCommentsSchema,
+  onboardingXp,
   awardSchema,
   fastReviewHours,
   fastReviewXp,
@@ -344,3 +345,4 @@ export const demoInboxSchema = z.array(
   ]),
 );
 export type DemoInbox = z.infer<typeof demoInboxSchema>;
+export { onboardingSchema, stepKinds, type Onboarding, type StepKind } from './onboarding';

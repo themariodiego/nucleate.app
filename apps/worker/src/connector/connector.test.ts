@@ -1093,3 +1093,20 @@ it('sends every answer of the connector, a refusal too, with the headers of the 
     expect(headers.get('X-Robots-Tag'), url).toContain('noindex');
   }
 });
+
+it('recovers a chapter grant that predates onboarding even when the member opens a guide before Home', async () => {
+  const { session } = await approvedBy('alpha.member1');
+  const chapter = env.CHAPTER.getByName('demo-alpha');
+  await runInDurableObject(chapter, (_: ChapterStore, { storage }) => {
+    storage.sql.exec(
+      "DELETE FROM onboarding_progress WHERE step_id IN (SELECT id FROM onboarding_steps WHERE kind = 'claude')",
+    );
+  });
+  const read = await ask('/api/c/alpha/playbooks/demo-playbook-1/read', {
+    method: 'POST',
+    headers: { Cookie: session, ...ownPage },
+  });
+  expect(read.status).toBe(204);
+  const done = (await chapter.onboardingFor('demo-alpha.member1'))?.filter((step) => step.done);
+  expect(done?.map((step) => step.kind)).toEqual(['profile', 'welcome', 'claude']);
+});

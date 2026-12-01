@@ -6,6 +6,7 @@ import {
   type MailMessage,
   notificationKinds,
   roles,
+  stepKinds,
   taskEventKinds,
   taskSizes,
   taskStates,
@@ -13,6 +14,7 @@ import {
   xpKinds,
   type SettingChanged,
 } from '@nucleate/shared';
+import { sql } from 'drizzle-orm';
 import {
   customType,
   integer,
@@ -96,10 +98,26 @@ export const playbooks = sqliteTable('playbooks', {
 
 export const onboardingSteps = sqliteTable('onboarding_steps', {
   id,
+  kind: text({ enum: stepKinds }).notNull().default('custom'),
+  playbookId: text().references(() => playbooks.id, { onDelete: 'set null' }),
   position: integer().notNull(),
   title: text().notNull(),
   createdAt,
 });
+
+export const onboardingProgress = sqliteTable(
+  'onboarding_progress',
+  {
+    memberId: text()
+      .notNull()
+      .references(() => members.id, { onDelete: 'cascade' }),
+    stepId: text()
+      .notNull()
+      .references(() => onboardingSteps.id, { onDelete: 'cascade' }),
+    createdAt,
+  },
+  (row) => [primaryKey({ columns: [row.memberId, row.stepId] })],
+);
 
 /**
  * A chapter's teams (story 2.6). `nameKey` is the name as two names are compared
@@ -258,7 +276,12 @@ export const xpLedger = sqliteTable(
     reason: text().notNull().default(''),
     createdAt,
   },
-  (row) => [uniqueIndex('xp_ledger_once').on(row.kind, row.taskId, row.memberId)],
+  (row) => [
+    uniqueIndex('xp_ledger_once').on(row.kind, row.taskId, row.memberId),
+    uniqueIndex('onboarding_xp_once')
+      .on(row.memberId)
+      .where(sql`kind = 'onboarding'`),
+  ],
 );
 
 /** One cheer per reader and item (the key "cheer"), or an independently keyed written comment. */

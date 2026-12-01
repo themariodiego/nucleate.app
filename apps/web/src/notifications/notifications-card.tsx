@@ -149,17 +149,22 @@ export const notificationsWaiting = (
  * the tasks assigned to them and the suggestions of theirs that were published, each leading to
  * the task. The bell, emails, the digest and the settings are story 4.4's.
  */
-export function NotificationsCard() {
+export function NotificationsCard({ refreshSteps }: { refreshSteps: () => void }) {
   const { chapter, member } = useMe();
   const loaded = useAnswer(() => api.notifications(chapter.slug));
+  const refreshHome = () => {
+    loaded.refresh();
+    refreshSteps();
+  };
   useLive(
     chapter.slug,
     {
       onEvent: (event) => {
         if (event === liveEvents.notifications) loaded.refresh();
+        if (event === liveEvents.onboarding || event === liveEvents.tasks) refreshSteps();
       },
-      onFirstOpen: loaded.refresh,
-      onReopen: loaded.refresh,
+      onFirstOpen: refreshHome,
+      onReopen: refreshHome,
     },
     true,
   );

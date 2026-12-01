@@ -3,12 +3,19 @@ import { expect, type Page } from '@playwright/test';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import { atTheClient, connectorClient } from './support/connector-client';
 import { closeUp, test } from './support/evidence';
-import { gammaWith, startingTasks, welcomePlaybook } from './support/gamma';
+import { gammaWith, ownPage, startingTasks, welcomePlaybook } from './support/gamma';
 import { misfits } from './support/measure';
 
-const steps = ['Complete your profile', 'Read the welcome playbook', 'Join a team', 'Claim a first task', 'Connect Claude'];
+const steps = [
+  'Complete your profile',
+  'Read the welcome playbook',
+  'Join a team',
+  'Claim a first task',
+  'Connect Claude',
+];
 const checklist = (page: Page) => page.getByRole('region', { name: 'Your first steps' });
-const row = (page: Page, title: string) => checklist(page).getByRole('listitem').filter({ hasText: title });
+const row = (page: Page, title: string) =>
+  checklist(page).getByRole('listitem').filter({ hasText: title });
 const home = (page: Page) => page.getByRole('link', { name: 'Home', exact: true }).click();
 
 test('AC1: Home offers all five first steps on a phone', async ({ page }) => {
@@ -20,19 +27,24 @@ test('AC1: Home offers all five first steps on a phone', async ({ page }) => {
     await expect(closeUp(checklist(page).getByRole('heading'))).toHaveText('Your first steps');
     await expect(checklist(page).getByRole('listitem')).toHaveCount(5);
     for (const step of steps) await expect(row(page, step)).toBeVisible();
-    await expect(row(page, 'Complete your profile')).toContainText('Complete');
+    await expect(
+      row(page, 'Complete your profile').getByText('Complete', { exact: true }),
+    ).toBeVisible();
     expect(await misfits(page)).toEqual([]);
     await expectNoAccessibilityViolations(page);
   });
   await test.step('Find the address to add in Claude', async () => {
     await checklist(page).getByText('Connect Claude', { exact: true }).click();
-    await expect(closeUp(checklist(page).getByText(new URL('/mcp', page.url()).href))).toBeVisible();
+    await expect(
+      closeUp(checklist(page).getByText(new URL('/mcp', page.url()).href)),
+    ).toBeVisible();
   });
 });
 
 test('AC2: taking a step checks it off and shows what remains', async ({ page }) => {
   const { slug, signInAs } = await gammaWith(page, { carl: 'coordinator' });
   await signInAs('carl');
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/${slug}/home`);
   await test.step('The saved profile counts on first arrival', async () => {
     await expect(closeUp(checklist(page).getByText('1 of 5 complete'))).toBeVisible();
@@ -48,9 +60,11 @@ test('AC2: taking a step checks it off and shows what remains', async ({ page })
   });
   await test.step('Claim the first task from the board', async () => {
     await checklist(page).getByRole('link', { name: 'Claim a first task' }).click();
-    await page.getByRole('link', { name: startingTasks[0]! }).click();
+    await page.getByRole('link', { name: startingTasks[0] ?? '' }).click();
     await page.getByRole('button', { name: 'Claim task' }).click();
-    await expect(closeUp(page.getByText('You hold this task.', { exact: true }))).toBeVisible();
+    const holder = page.getByText('You hold this task.', { exact: true });
+    await holder.scrollIntoViewIfNeeded();
+    await expect(closeUp(holder)).toBeVisible();
   });
   await test.step('See the remaining steps after a reload', async () => {
     await home(page);
@@ -62,46 +76,67 @@ test('AC2: taking a step checks it off and shows what remains', async ({ page })
   });
 });
 
-test('AC3: completing the checklist earns one award and one feed line', async ({ page }) => {
+test('AC3: completing the checklist earns one award and one feed line', async ({
+  page,
+  playwright,
+}) => {
   const { slug, at, signInAs, send, kept } = await gammaWith(page, { nora: 'member' });
-  const team = teamsSchema.parse(await (await send('GET', at + '/teams')).json()).teams[0]!;
+  const lead = await playwright.request.newContext({
+    baseURL: ownPage().Origin,
+    storageState: await page.context().storageState(),
+  });
+  const team = teamsSchema.parse(await (await send('GET', at + '/teams')).json()).teams[0];
+  if (!team) throw new Error('Gamma needs its starting team');
   await signInAs('nora');
   const { member } = meSchema.parse(await (await send('GET', at + '/me')).json());
   await send('POST', `${at}/teams/${team.id}/requests`);
-  const task = (await kept()).tasks[0]!;
+  const task = (await kept()).tasks[0];
+  if (!task) throw new Error('Gamma needs its first task');
   await send('POST', `${at}/tasks/${task.id}/claim`);
   await page.goto(`/${slug}/playbooks`);
   await page.getByRole('link', { name: welcomePlaybook }).click();
+  await expect(page.getByRole('heading', { name: welcomePlaybook })).toBeVisible();
   await home(page);
   await test.step('A pending team request still leaves two steps', async () => {
     await expect(closeUp(checklist(page).getByText('3 of 5 complete'))).toBeVisible();
   });
-  await signInAs('greta');
-  await send('POST', `${at}/teams/${team.id}/requests/${member.id}`, { accept: true });
-  await signInAs('nora');
-  await page.reload();
+  const accepted = await lead.post(`${at}/teams/${team.id}/requests/${member.id}`, {
+    headers: ownPage(),
+    data: { accept: true },
+  });
+  expect(accepted.status()).toBe(200);
+  await lead.dispose();
   await test.step('The approved team membership counts', async () => {
     await expect(closeUp(checklist(page).getByText('4 of 5 complete'))).toBeVisible();
   });
   const client = connectorClient('Chapter test client');
   const request = await client.askToConnect();
   await page.goto(request.href);
-  await test.step('Approve the connector for this chapter', async () => {
+  await test.step('Check which chapter the connector will open', async () => {
     await expect(closeUp(page.getByText(/You are signed in as Nora Example/))).toBeVisible();
-    await client.takeAnswer(await atTheClient(page, () => page.getByRole('button', { name: 'Allow access' }).click()));
-    await (await client.connect()).close();
   });
+  await client.takeAnswer(
+    await atTheClient(page, () => page.getByRole('button', { name: 'Allow access' }).click()),
+  );
+  await (await client.connect()).close();
   await page.goto(`/${slug}/home`);
-  await test.step('See all five completed and the XP earned', async () => {
+  await test.step('All five steps are complete', async () => {
     await expect(closeUp(checklist(page).getByText('5 of 5 complete'))).toBeVisible();
-    await expect(page.getByRole('list', { name: 'Your XP' }).getByRole('listitem')).toHaveText(['30 XP for finishing onboarding.']);
+  });
+  await test.step('The ledger shows one onboarding award', async () => {
+    const award = page.getByRole('list', { name: 'Your XP' }).getByRole('listitem');
+    await award.scrollIntoViewIfNeeded();
+    await expect(closeUp(award)).toHaveText(['30 XP for finishing onboarding.']);
   });
   await test.step('Read the guide again and find the same single award', async () => {
     await page.goto(`/${slug}/playbooks`);
     await page.getByRole('link', { name: welcomePlaybook }).click();
+    await expect(page.getByRole('heading', { name: welcomePlaybook })).toBeVisible();
     await home(page);
     await page.reload();
-    const line = page.getByRole('list', { name: 'Feed' }).getByText('Nora Example finished onboarding.');
+    const line = page
+      .getByRole('list', { name: 'Feed' })
+      .getByText('Nora Example finished onboarding.');
     await line.scrollIntoViewIfNeeded();
     await expect(closeUp(line)).toBeVisible();
     await expect(line).toHaveCount(1);

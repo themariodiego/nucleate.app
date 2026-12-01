@@ -62,17 +62,35 @@ function shownTo(c: Context<InChapter>, handle: string) {
  * Ends everything one member approved in one chapter: every client they let in there is refused
  * from the next request on. A member withdraws their own, and a lead's pause or removal ends them.
  */
-export async function endApprovals(env: Env, origin: string, { userId, chapterId }: Approval) {
-  const oauth = connectorHelpers(env, origin);
+async function* chapterGrants(
+  oauth: ReturnType<typeof connectorHelpers>,
+  { userId, chapterId }: Approval,
+) {
   let cursor: string | undefined;
   do {
     const page = await oauth.listUserGrants(userId, { ...(cursor && { cursor }) });
     for (const { id, metadata } of page.items) {
       const kept = metadata as Partial<Pick<Approval, 'chapterId'>>;
-      if (kept.chapterId === chapterId) await oauth.revokeGrant(id, userId);
+      if (kept.chapterId === chapterId) yield id;
     }
     cursor = page.cursor;
   } while (cursor);
+}
+
+export async function endApprovals(env: Env, origin: string, approval: Approval) {
+  const oauth = connectorHelpers(env, origin);
+  for await (const id of chapterGrants(oauth, approval))
+    await oauth.revokeGrant(id, approval.userId);
+}
+
+/** Includes grants issued before chapter checklists existed. */
+export async function hasApproval(c: Context<InChapter>) {
+  const oauth = connectorHelpers(c.env, new URL(c.req.url).origin);
+  const grant = await chapterGrants(oauth, {
+    userId: c.var.userId,
+    chapterId: c.var.chapter.id,
+  }).next();
+  return !grant.done;
 }
 
 /**
@@ -151,6 +169,7 @@ export const consent = new Hono<InChapter>()
       scope: [scope],
       props: approval,
     });
+    await chapterStore(c.env, c.var.chapter).connected(c.var.userId);
     return c.json<ConsentAnswer>({ continueAt: redirectTo });
   })
   // Withdraws what the member approved for this chapter: every client they let in is refused from
