@@ -1,4 +1,4 @@
-import { commentDraftSchema, type CommentDraft as Draft } from '@nucleate/shared';
+import { commentDraftSchema } from '@nucleate/shared';
 import { useRef, useState } from 'react';
 
 /**
@@ -9,20 +9,33 @@ import { useRef, useState } from 'react';
  * is left.
  */
 export function useKeptDraft(key: string) {
-  const [draft, setDraft] = useState<Draft | undefined>(() => {
+  return useStoredDraft(key, commentDraftSchema, (draft) => draft.text === '');
+}
+type DraftSchema<T> = {
+  safeParse: (input: unknown) => { success: true; data: T } | { success: false };
+};
+
+/** Callers remount the writer on a scope change. Only clear the exact generation sent. */
+export function useStoredDraft<T extends { submissionId?: string | undefined }>(
+  key: string,
+  schema: DraftSchema<T>,
+  empty?: (draft: T) => boolean,
+) {
+  const read = () => {
     try {
-      const read = commentDraftSchema.safeParse(JSON.parse(localStorage.getItem(key) ?? 'null'));
+      const read = schema.safeParse(JSON.parse(localStorage.getItem(key) ?? 'null'));
       return read.success ? read.data : undefined;
     } catch {
       return undefined;
     }
-  });
+  };
+  const [draft, setDraft] = useState<T | undefined>(read);
   const current = useRef(draft);
-  const change = (next: Draft | undefined) => {
+  const change = (next: T | undefined) => {
     current.current = next;
     setDraft(next);
     try {
-      if (next === undefined || next.text === '') localStorage.removeItem(key);
+      if (next === undefined || empty?.(next)) localStorage.removeItem(key);
       else localStorage.setItem(key, JSON.stringify(next));
     } catch {
       // Kept until the page is left, and no longer.
@@ -30,15 +43,15 @@ export function useKeptDraft(key: string) {
   };
   // A response may arrive after the writer started another comment, here or in another tab.
   const clearSubmitted = (id: string) => {
-    if (current.current?.submissionId !== id) return;
+    if (current.current?.submissionId !== id) return false;
     current.current = undefined;
     setDraft(undefined);
     try {
-      const kept = commentDraftSchema.safeParse(JSON.parse(localStorage.getItem(key) ?? 'null'));
-      if (kept.success && kept.data.submissionId === id) localStorage.removeItem(key);
+      if (read()?.submissionId === id) localStorage.removeItem(key);
     } catch {
       // The in-memory draft was cleared even if the browser cannot read its storage.
     }
+    return true;
   };
   return [draft, change, clearSubmitted] as const;
 }

@@ -203,7 +203,8 @@ function Reader({ guide }: { guide: Playbook }) {
 }
 
 export function PlaybookScreen({ id, mode }: { id?: string; mode?: 'new' | 'edit' | 'history' }) {
-  const { member } = useMe();
+  const { chapter, member } = useMe();
+  const scope = chapter.slug + ':' + member.id;
   const heading = useTitleTakesKeyboard();
   if (mode && !can(member, 'publish-playbooks'))
     return (
@@ -213,8 +214,8 @@ export function PlaybookScreen({ id, mode }: { id?: string; mode?: 'new' | 'edit
         </h1>
       </Card>
     );
-  if (mode === 'new') return <GuideEditor />;
-  return <PublishedScreen id={id} mode={mode} />;
+  if (mode === 'new') return <GuideEditor key={scope} />;
+  return <PublishedScreen key={scope} id={id} mode={mode} />;
 }
 
 function PublishedScreen({

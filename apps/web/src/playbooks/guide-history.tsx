@@ -1,5 +1,5 @@
 import { type GuideVersion, type Playbook } from '@nucleate/shared';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { api, useAnswer } from '../api';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
@@ -22,29 +22,31 @@ function Versions({
   close: () => Promise<void>;
 }) {
   const { chapter } = useMe();
-  const current = versions.at(-1) ?? guide;
+  const mounted = useRef<HTMLDivElement>(null);
+  const current = versions.at(-1);
   const [before, setBefore] = useState(versions.at(-2) ?? current);
   const [after, setAfter] = useState(current);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<{ label: string; version: number; message: string }>();
   const [busy, setBusy] = useState(false);
-  const restore = async (version: number) => {
-    if (busy) return;
+  const restore = async (label: string, version: number) => {
+    if (busy || !current) return;
     setBusy(true);
-    setError('');
+    setError(undefined);
     try {
       const result = await api.publishGuide(chapter.slug, guide.id, {
         base: current.version,
         restore: version,
       });
-      if (result === 'saved') await close();
-      else setError(words.conflict);
+      if (result === 'saved') {
+        if (mounted.current) await close();
+      } else setError({ label, version, message: words.conflict });
     } catch {
-      setError(words.saveFailed);
+      setError({ label, version, message: words.saveFailed });
     } finally {
       setBusy(false);
     }
   };
-  if (versions.length === 1) return <p>{words.onlyVersion}</p>;
+  if (!before || !after || !current || versions.length === 1) return <p>{words.onlyVersion}</p>;
   const options = Object.fromEntries(
     versions.map((v) => [String(v.version), words.version(v.version)]),
   );
@@ -63,7 +65,10 @@ function Versions({
         options={options}
         onChange={(v: string) => {
           const selected = versions.find((one) => one.version === Number(v));
-          if (selected) set(selected);
+          if (selected) {
+            set(selected);
+            if (error?.label === label) setError(undefined);
+          }
         }}
       />
       <div className="grid gap-8 wrap-anywhere">
@@ -73,15 +78,20 @@ function Versions({
       </div>
       <GuideBody body={value.body} />
       {value.version < current.version && (
-        <div>
+        <div className="grid justify-items-start gap-8">
           <Button
             variant="secondary"
             dense
             loading={busy}
-            onClick={() => void restore(value.version)}
+            onClick={() => void restore(label, value.version)}
           >
             {words.restore(value.version)}
           </Button>
+          {error?.label === label && error.version === value.version && (
+            <p role="alert" className="text-body-sm text-red-ink">
+              {error.message}
+            </p>
+          )}
         </div>
       )}
     </section>
@@ -91,11 +101,10 @@ function Versions({
       <p role="status" className="text-body-sm text-ink-soft">
         {words.changed(changed)}
       </p>
-      <div className="grid grid-cols-1 gap-16 lg:grid-cols-2">
+      <div ref={mounted} className="grid grid-cols-1 gap-16 lg:grid-cols-2">
         {column(words.earlier, before, setBefore)}
         {column(words.later, after, setAfter)}
       </div>
-      {error && <p role="alert">{error}</p>}
     </>
   );
 }

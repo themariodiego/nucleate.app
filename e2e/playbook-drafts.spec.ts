@@ -62,11 +62,14 @@ test('An edited draft keeps its original base and can be reconciled after readin
     base: 1,
     content: { ...content, body: 'The other publication.' },
   });
-  await page.reload();
-  await expect(page.getByLabel('Guide text')).toHaveValue('My edited instructions.');
+  await page.getByRole('button', { name: 'Preview' }).click();
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('A new version');
   await page.getByRole('button', { name: 'Open guide' }).click();
   await expect(page.getByText('The other publication.', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Edit playbook' }).click();
+  await expect(page.getByLabel('Guide text')).toHaveValue('My edited instructions.');
+  await page.reload();
   await expect(page.getByLabel('Guide text')).toHaveValue('My edited instructions.');
   await page.getByRole('button', { name: 'Continue from version 2' }).click();
   await page.getByLabel('Guide text').fill('The other publication. My edited instructions.');
@@ -157,4 +160,39 @@ test('A failed restore explains the error beside the chosen version on a phone',
   await column.getByRole('button', { name: 'Restore version 1' }).click();
   await expect(column.getByRole('alert')).toBeInViewport();
   await expect(column.getByRole('alert')).toContainText('could not');
+});
+
+test('An unconfirmed suggestion retries the same ID while keeping the next suggestion', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page);
+  const id = crypto.randomUUID();
+  await gamma.send('POST', gamma.at + '/playbooks', { id, content });
+  await page.goto('/' + gamma.slug + '/playbooks/' + id);
+  const toggle = page.getByRole('button', { name: 'Suggest a change' });
+  const field = page.getByLabel('Your suggestion');
+  await toggle.click();
+  await field.fill('First suggestion.');
+  const path = '**/playbooks/' + id + '/suggestions';
+  await page.route(path, async (route) => {
+    if (route.request().method() !== 'PUT') return route.continue();
+    expect((await route.fetch()).ok()).toBe(true);
+    await route.abort();
+  });
+  await page.getByRole('button', { name: 'Send suggestion' }).click();
+  await expect(page.getByRole('alert')).toContainText('could not be sent');
+  await field.fill('Second suggestion.');
+  await page.unroute(path);
+  await page.reload();
+  await toggle.click();
+  await expect(field).toHaveValue('Second suggestion.');
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(field).toHaveValue('Second suggestion.');
+  await page.getByRole('button', { name: 'Send suggestion' }).click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  const results = await gamma.send('GET', gamma.at + '/playbooks/' + id + '/suggestions');
+  expect(await results.json()).toMatchObject([
+    { body: 'Second suggestion.' },
+    { body: 'First suggestion.' },
+  ]);
 });
