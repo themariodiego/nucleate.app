@@ -1077,7 +1077,7 @@ export class ChapterStore extends DurableObject<Env> {
       const actor = this.#actor(tx, userId);
       if (!actor) return undefined;
       if (id.startsWith('guide:')) {
-        const notice = tx
+        const [notice] = tx
           .update(playbookSuggestions)
           .set({ read: true })
           .where(
@@ -1087,7 +1087,7 @@ export class ChapterStore extends DurableObject<Env> {
             ),
           )
           .returning({ id: playbookSuggestions.guideId })
-          .get();
+          .all();
         return (
           notice && { subject: { kind: 'playbook' as const, id: notice.id }, recipient: actor.id }
         );

@@ -28,7 +28,10 @@ function inline(words: string) {
 }
 
 function blocksOf(body: string) {
-  type Block = { type: 'paragraph' | 'ul' | 'ol' | 'check'; lines: string[] };
+  interface Block {
+    type: 'paragraph' | 'ul' | 'ol' | 'check';
+    lines: string[];
+  }
   const blocks: Block[] = [];
   let last: Block | undefined;
   for (const line of body.split('\n')) {
@@ -38,7 +41,7 @@ function blocksOf(body: string) {
     }
     const match = /^\s*(?:(?:[-*])\s+(\[[xX ]\]\s+)?|(\d+)\.\s+)(.*)$/.exec(line);
     const type = !match ? 'paragraph' : match[1] ? 'check' : match[2] ? 'ol' : 'ul';
-    if (!last || last.type !== type) {
+    if (last?.type !== type) {
       last = { type, lines: [] };
       blocks.push(last);
     }
@@ -89,7 +92,7 @@ export function GuideBody({ body, jump = false }: { body: string; jump?: boolean
         >
           <h2 className="text-title-sm">{words.contents}</h2>
           {sections.map(({ heading }, i) => (
-            <a key={i} href={'#section-' + (i + 1)} className={linkStyle}>
+            <a key={i} href={`#section-${i + 1}`} className={linkStyle}>
               {heading ?? words.overview}
             </a>
           ))}
@@ -98,7 +101,7 @@ export function GuideBody({ body, jump = false }: { body: string; jump?: boolean
       {sections.map(({ heading, body: content }, i) => (
         <section key={i} className="grid grid-cols-1 gap-12">
           <h2
-            id={jump ? 'section-' + (i + 1) : undefined}
+            id={jump ? `section-${i + 1}` : undefined}
             tabIndex={jump ? -1 : undefined}
             className="w-fit max-w-full text-title-sm wrap-anywhere"
           >

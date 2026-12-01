@@ -203,7 +203,28 @@ function Reader({ guide }: { guide: Playbook }) {
 }
 
 export function PlaybookScreen({ id, mode }: { id?: string; mode?: 'new' | 'edit' | 'history' }) {
-  const { chapter, member } = useMe();
+  const { member } = useMe();
+  const heading = useTitleTakesKeyboard();
+  if (mode && !can(member, 'publish-playbooks'))
+    return (
+      <Card>
+        <h1 {...heading} className={titleStyle}>
+          {words.restricted}
+        </h1>
+      </Card>
+    );
+  if (mode === 'new') return <GuideEditor />;
+  return <PublishedScreen id={id} mode={mode} />;
+}
+
+function PublishedScreen({
+  id,
+  mode,
+}: {
+  id: string | undefined;
+  mode: 'edit' | 'history' | undefined;
+}) {
+  const { chapter } = useMe();
   const answer = useAnswer(() => api.playbooks(chapter.slug));
   const heading = useTitleTakesKeyboard(answer.state === 'refused');
   if (answer.state === 'loading')
@@ -217,16 +238,7 @@ export function PlaybookScreen({ id, mode }: { id?: string; mode?: 'new' | 'edit
         <p className="sr-only">{text.load.waiting}</p>
       </Card>
     );
-  if (mode && !can(member, 'publish-playbooks'))
-    return (
-      <Card>
-        <h1 {...heading} className={titleStyle}>
-          {words.restricted}
-        </h1>
-      </Card>
-    );
   if (answer.state === 'ready') {
-    if (mode === 'new') return <GuideEditor />;
     if (!id) return <Library guides={answer.data} />;
     const guide = answer.data.find((entry) => entry.id === id);
     if (guide && mode === 'edit') return <GuideEditor guide={guide} />;

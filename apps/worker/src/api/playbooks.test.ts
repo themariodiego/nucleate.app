@@ -41,7 +41,8 @@ beforeEach(async () => {
 it('preserves the original snapshot, refuses stale edits and restores every field as a new version', async () => {
   const lead = await as('lead');
   const history = async () => versionsSchema.parse(await (await lead(room + '/versions')).json());
-  const first = (await history())[0]!;
+  const [first] = await history();
+  if (!first) throw new Error('Missing starting version');
   expect(first).toMatchObject({ version: 1, title: 'Prepare a meetup room' });
   expect((await lead(room, 'PUT', { base: 1, content: fields })).status).toBe(200);
   expect(
@@ -82,7 +83,9 @@ it('notifies only the owner, counts a replay once and opens the notice only for 
   const received = notificationsSchema.parse(await (await owner(notes)).json()).notifications;
   const suggestions = received.filter((n) => n.kind === 'suggestion');
   expect(suggestions).toHaveLength(1);
-  const id = suggestions[0]!.id;
+  const [notice] = suggestions;
+  if (!notice) throw new Error('Missing suggestion notification');
+  const { id } = notice;
   expect((await other(notes + '/' + id + '/read', 'POST')).status).toBe(404);
   expect(await (await owner(notes + '/count')).json()).toEqual({ count: 1 });
   expect(await (await owner(notes + '/' + id + '/read', 'POST')).json()).toEqual({

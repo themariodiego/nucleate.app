@@ -71,7 +71,9 @@ export function GuideSuggestions({ guide }: { guide: Playbook }) {
             label={words.suggestion}
             value={draft}
             maxLength={guideLimits.suggestion}
-            onChange={(event) => setDraft(event.target.value)}
+            onChange={(event) => {
+              setDraft(event.target.value);
+            }}
           />
           {error && <p role="alert">{error}</p>}
           <div>
@@ -86,7 +88,7 @@ export function GuideSuggestions({ guide }: { guide: Playbook }) {
         <NotLoaded says={words.suggestionsFailed} retry={entries.retry} />
       )}
       {guide.reviewDue && entries.state === 'loading' && <p role="status">{text.load.waiting}</p>}
-      {entries.state === 'ready' && (guide.reviewDue || entries.data.length > 0) && (
+      {entries.state === 'ready' && (guide.reviewDue !== null || entries.data.length > 0) && (
         <>
           <h2 className="text-title-sm">{words.suggestions}</h2>
           {entries.data.length ? (

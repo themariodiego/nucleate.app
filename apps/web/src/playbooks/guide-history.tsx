@@ -22,7 +22,7 @@ function Versions({
   close: () => Promise<void>;
 }) {
   const { chapter } = useMe();
-  const current = versions[versions.length - 1]!;
+  const current = versions.at(-1) ?? guide;
   const [before, setBefore] = useState(versions.at(-2) ?? current);
   const [after, setAfter] = useState(current);
   const [error, setError] = useState('');
@@ -61,7 +61,10 @@ function Versions({
         name={label}
         value={String(value.version)}
         options={options}
-        onChange={(v: string) => set(versions.find((one) => one.version === Number(v))!)}
+        onChange={(v: string) => {
+          const selected = versions.find((one) => one.version === Number(v));
+          if (selected) set(selected);
+        }}
       />
       <div className="grid gap-8 wrap-anywhere">
         <p className="text-caption text-ink-soft">{value.category}</p>

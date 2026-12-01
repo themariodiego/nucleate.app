@@ -48,6 +48,7 @@ export function reviewDueAt(last: Date) {
   return end.toISOString();
 }
 
+/** Readers and previews create anchors only for explicit web addresses. */
 export function safeGuideLink(address: string) {
   if (!/^https?:\/\//i.test(address)) return null;
   try {

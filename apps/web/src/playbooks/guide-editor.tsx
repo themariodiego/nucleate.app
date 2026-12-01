@@ -89,7 +89,13 @@ export function GuideEditor({ guide }: { guide?: Playbook }) {
             <Button loading={busy} onClick={() => void publish()}>
               {words.publish}
             </Button>
-            <Button disabled={busy} variant="secondary" onClick={() => setPreview(false)}>
+            <Button
+              disabled={busy}
+              variant="secondary"
+              onClick={() => {
+                setPreview(false);
+              }}
+            >
               {words.backToEdit}
             </Button>
           </div>

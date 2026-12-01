@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { closeUp, test } from './support/evidence';
+import { caption, closeUp, test } from './support/evidence';
 import { gammaWith, welcomePlaybook } from './support/gamma';
 
 const title = 'Welcome desk';
@@ -7,6 +7,7 @@ const body =
   '## Set up\n- Name tags\n- [Map](https://example.com/map)\n\n- [x] Open the doors\n- [ ] Count seats';
 
 test('AC1: write, preview and publish a formatted guide', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 760 });
   const { slug, signInAs } = await gammaWith(page, { carl: 'coordinator' });
   await signInAs('carl');
   await page.goto('/' + slug + '/playbooks');
@@ -16,7 +17,9 @@ test('AC1: write, preview and publish a formatted guide', async ({ page }) => {
     await page.getByLabel('Category', { exact: true }).fill('Events');
     await page.getByLabel('Purpose', { exact: true }).fill('Help guests find a seat.');
     await page.getByLabel('Guide text').fill(body);
-    await expect(closeUp(page.getByRole('button', { name: 'Preview' }))).toBeVisible();
+    const titleField = page.getByLabel('Title', { exact: true });
+    await titleField.scrollIntoViewIfNeeded();
+    await expect(closeUp(titleField)).toHaveValue(title);
   });
   const reader = page.getByRole('main');
   await test.step('Preview the heading, list and map link', async () => {
@@ -40,6 +43,7 @@ test('AC1: write, preview and publish a formatted guide', async ({ page }) => {
     await expect(page).toHaveURL(new RegExp('/' + slug + '/playbooks/[a-f0-9-]{36}$'));
     await page.reload();
     await expect(closeUp(reader.getByRole('heading', { name: title }))).toBeVisible();
+    await caption(page, 'Publish and reopen the same guide', 'bottom');
     await expect(reader.getByRole('checkbox', { name: 'Open the doors' })).toBeChecked();
     await expect(reader.getByRole('link', { name: 'Map' })).toHaveAttribute(
       'href',
@@ -63,8 +67,14 @@ test('AC2: compare versions and restore a previous publication', async ({ page }
     await page.getByRole('button', { name: 'Version history' }).click();
     await page.getByRole('combobox', { name: 'Earlier version' }).selectOption('1');
     await page.getByRole('combobox', { name: 'Later version' }).selectOption('2');
-    await expect(closeUp(page.getByRole('heading', { name: 'Meet your team' }))).toBeVisible();
-    await expect(closeUp(page.getByRole('heading', { name: 'Meet at reception' }))).toBeVisible();
+    const original = page.getByRole('heading', { name: 'Meet your team' });
+    await original.scrollIntoViewIfNeeded();
+    await expect(closeUp(original)).toBeVisible();
+  });
+  await test.step('Version two has the new reception heading', async () => {
+    const revised = page.getByRole('heading', { name: 'Meet at reception' });
+    await revised.scrollIntoViewIfNeeded();
+    await expect(closeUp(revised)).toBeVisible();
   });
   await test.step('Restore the original text', async () => {
     await page.getByRole('button', { name: 'Restore version 1' }).click();
@@ -79,9 +89,23 @@ test('AC2: compare versions and restore a previous publication', async ({ page }
   });
 });
 
-test('AC3: suggest a change and notify the guide owner', async ({ page, as }) => {
-  await as('alpha.member1');
-  await page.goto('/alpha/playbooks/demo-alpha-meetup');
+test('AC3: suggest a change and notify the guide owner', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 760 });
+  const gamma = await gammaWith(page, { carl: 'coordinator', nora: 'member' });
+  await gamma.signInAs('carl');
+  const id = crypto.randomUUID();
+  await gamma.send('POST', gamma.at + '/playbooks', {
+    id,
+    content: {
+      title: 'Prepare a meetup room',
+      category: 'Events',
+      purpose: 'Open the room.',
+      body: '## Before the meetup\nCheck the aisles.',
+    },
+  });
+  await gamma.signInAs('nora');
+  const guidePath = '/' + gamma.slug + '/playbooks/' + id;
+  await page.goto(guidePath);
   const suggestion = 'Add a quiet seating area.';
   await test.step('Send a suggestion from the guide', async () => {
     await page.getByRole('button', { name: 'Suggest a change' }).click();
@@ -89,22 +113,25 @@ test('AC3: suggest a change and notify the guide owner', async ({ page, as }) =>
     await page.getByRole('button', { name: 'Send suggestion' }).click();
     await expect(closeUp(page.getByText('Suggestion sent.'))).toBeVisible();
   });
-  await as('alpha.coordinator');
-  await page.goto('/alpha/notifications');
+  await gamma.signInAs('carl');
+  await page.goto('/' + gamma.slug + '/notifications');
   const notice = page
-    .getByRole('link', { name: /Alma Example suggested a change to.*Prepare a meetup room/ })
+    .getByRole('link', { name: /Nora Example suggested a change to.*Prepare a meetup room/ })
     .first();
   await test.step('The owner sees the suggestion in Notifications', async () => {
     await expect(closeUp(notice.locator('p').first())).toBeVisible();
   });
   await test.step('Open the guide and read the suggestion', async () => {
     await notice.click();
-    await expect(page).toHaveURL(/\/alpha\/playbooks\/demo-alpha-meetup$/);
-    await expect(closeUp(page.getByText(suggestion, { exact: true }).first())).toBeVisible();
+    await expect(page).toHaveURL(guidePath);
+    const received = page.getByText(suggestion, { exact: true });
+    await received.scrollIntoViewIfNeeded();
+    await expect(closeUp(received)).toBeVisible();
   });
 });
 
 test('AC4: flag the guide to its owner at six months', async ({ page, as }) => {
+  await page.setViewportSize({ width: 390, height: 760 });
   const path = '/alpha/playbooks/demo-alpha-meetup';
   await as('alpha.coordinator');
   await page.clock.setFixedTime(new Date('2027-04-12T11:59:59Z'));
