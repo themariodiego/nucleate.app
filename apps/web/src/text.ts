@@ -169,6 +169,8 @@ export const text = {
     reviewed: 'Last reviewed:',
     noReview: 'No review recorded',
     write: 'Write a playbook',
+    resumeDraft: (title: string) => (title ? `Resume draft “${title}”` : 'Resume untitled draft'),
+    published: 'Playbook published.',
     edit: 'Edit playbook',
     title: 'Title',
     purpose: 'Purpose',
@@ -553,6 +555,9 @@ export const text = {
     stopInvalid: 'This email link is invalid',
     stopAdvice: 'Open Notifications in your chapter to change your email preferences.',
     opening: 'Opening notification…',
+    changedMember:
+      'Switch back to the account that opened this notification, then reload the page.',
+    reload: 'Reload page',
     openFailed: 'This notification could not be opened',
     stopping: 'Updating email preferences…',
     // One line: what will be listed here.

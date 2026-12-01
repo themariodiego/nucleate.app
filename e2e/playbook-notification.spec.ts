@@ -70,35 +70,53 @@ test('Home opens the guide in its existing history entry and a delayed suggestio
   await expect(page).toHaveURL(home);
 });
 
-test('A changed sign-in refuses the original notice without recording a receipt @phone', async ({page}) => {
+test('A changed sign-in refuses the original notice without recording a receipt @phone', async ({
+  page,
+}) => {
   // The unowned welcome guide sends the same suggestion to each active lead.
-  const gamma = await gammaWith(page, {carl:'lead', nora:'member'});
-  const [welcome] = playbooksSchema.parse(await (await gamma.send('GET', gamma.at + '/playbooks')).json());
+  const gamma = await gammaWith(page, { carl: 'lead', nora: 'member' });
+  const [welcome] = playbooksSchema.parse(
+    await (await gamma.send('GET', gamma.at + '/playbooks')).json(),
+  );
   if (!welcome) throw new Error('Missing welcome guide');
   await gamma.signInAs('nora');
-  await gamma.send('PUT',gamma.at + '/playbooks/' + welcome.id + '/suggestions',{id:crypto.randomUUID(),body:'Leave an aisle clear.'},204);
-  const counts = async () => (await gamma.send('GET',gamma.at + '/notifications/count')).json();
+  await gamma.send(
+    'PUT',
+    gamma.at + '/playbooks/' + welcome.id + '/suggestions',
+    { id: crypto.randomUUID(), body: 'Leave an aisle clear.' },
+    204,
+  );
+  const counts = async () => (await gamma.send('GET', gamma.at + '/notifications/count')).json();
   await gamma.signInAs('greta');
   await page.goto('/' + gamma.slug + '/notifications');
-  const row = page.getByRole('list',{name:'Unread'}).getByRole('link');
+  const row = page.getByRole('list', { name: 'Unread' }).getByRole('link');
   await expect(row).toBeVisible();
   await gamma.signInAs('carl');
-  const read = () => page.waitForResponse(r=>r.url().endsWith('/read'));
+  const read = () => page.waitForResponse((r) => r.url().endsWith('/read'));
   const refused = read();
   await row.press('Enter');
   expect((await refused).status()).toBe(412);
-  await expect(page.getByRole('heading',{name:'This notification could not be opened'})).toBeVisible();
-  const receipts = () => page.evaluate(() => Object.keys(sessionStorage).filter(key=>key.startsWith('notification-read:')));
+  await expect(
+    page.getByRole('heading', { name: 'This notification could not be opened' }),
+  ).toBeVisible();
+  const receipts = () =>
+    page.evaluate(() =>
+      Object.keys(sessionStorage).filter((key) => key.startsWith('notification-read:')),
+    );
   expect(await receipts()).toEqual([]);
-  await expect(counts()).resolves.toEqual({count:1});
+  await expect(counts()).resolves.toEqual({ count: 1 });
   await page.reload();
-  await expect(page.getByRole('heading',{name:'This notification could not be opened'})).toBeVisible();
-  await expect(counts()).resolves.toEqual({count:1});
+  await expect(
+    page.getByRole('heading', { name: 'This notification could not be opened' }),
+  ).toBeVisible();
+  await expect(counts()).resolves.toEqual({ count: 1 });
   expect(await receipts()).toEqual([]);
   await gamma.signInAs('greta');
-  await expect(counts()).resolves.toEqual({count:1});
+  await expect(counts()).resolves.toEqual({ count: 1 });
   await page.reload();
   await expect(page).toHaveURL('/' + gamma.slug + '/playbooks/' + welcome.id);
-  await expect(counts()).resolves.toEqual({count:0});
+  await expect(counts()).resolves.toEqual({ count: 0 });
   expect(await receipts()).toHaveLength(1);
+  await gamma.signInAs('carl');
+  await expect(counts()).resolves.toEqual({ count: 1 });
 });

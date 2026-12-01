@@ -97,8 +97,10 @@ it('drops pending mail when a member unsubscribes or is paused, even if they lat
   expect(await mail()).toHaveLength(0);
   expect(await alpha().unreadCount(recipient)).toBe(2);
   const [notice] = (await alpha().notificationsFor(recipient))?.notifications ?? [];
-  expect(await alpha().openNotification(lead, notice?.id ?? '')).toBeUndefined();
-  expect(await beta().openNotification(recipient, notice?.id ?? '')).toBeUndefined();
+  expect(await alpha().openNotification(lead, notice?.id ?? '', 'member-' + lead)).toBeUndefined();
+  expect(
+    await beta().openNotification(recipient, notice?.id ?? '', 'member-' + recipient),
+  ).toBeUndefined();
   expect(await alpha().unreadCount(recipient)).toBe(2);
 });
 

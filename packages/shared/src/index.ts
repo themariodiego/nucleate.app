@@ -135,6 +135,7 @@ export {
   notificationSchema,
   notificationsSchema,
   notificationOpenedSchema,
+  notificationReadSchema,
   type NotificationTarget,
   passesFilter,
   reviewerOf,

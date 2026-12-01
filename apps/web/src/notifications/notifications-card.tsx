@@ -73,7 +73,7 @@ export function Told({
   zone: string;
   fromBell?: boolean;
 }) {
-  const { chapter } = useMe();
+  const { chapter, member } = useMe();
   const subject = 'subject' in told ? told.subject : { ...told.task, kind: 'task' };
   const to =
     subject.kind === 'task'
@@ -89,7 +89,7 @@ export function Told({
         <Link
           to="/$chapter/notifications/$id"
           params={{ chapter: chapter.slug, id: told.id }}
-          state={{ pressed: true }}
+          state={{ pressed: true, notificationMember: member.id }}
           className="group grid min-h-control-dense grid-cols-1 gap-4 py-8"
         >
           <ToldDetails
@@ -117,7 +117,7 @@ export function Told({
         <Link
           to={to}
           params={{ chapter: chapter.slug, id: subject.id }}
-          state={{ pressed: true, notification: told.id }}
+          state={{ pressed: true, notification: told.id, notificationMember: member.id }}
           className="group grid min-h-control-dense grid-cols-1 gap-4 py-16 group-first/notice:pt-0 group-last/notice:pb-0 active:text-ink-soft"
         >
           {contents}

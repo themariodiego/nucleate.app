@@ -1072,10 +1072,11 @@ export class ChapterStore extends DurableObject<Env> {
     });
   }
 
-  openNotification(userId: string, id: string) {
+  openNotification(userId: string, id: string, expectedMember: string) {
     const found = this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
       if (!actor) return undefined;
+      if (actor.id !== expectedMember) return 'member-changed' as const;
       if (id.startsWith('guide:')) {
         const [notice] = tx
           .update(playbookSuggestions)
@@ -1109,6 +1110,7 @@ export class ChapterStore extends DurableObject<Env> {
         }
       );
     });
+    if (found === 'member-changed') return found;
     if (found) this.#notifyTabs(found.recipient);
     return found?.subject;
   }

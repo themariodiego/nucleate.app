@@ -2,7 +2,7 @@ import { liveEvents, timeZoneOrDevice } from '@nucleate/shared';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { Bell } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { api, useAnswer, useLive } from '../api';
+import { api, memberChanged, useAnswer, useLive } from '../api';
 import { TitleTakesKeyboard, useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
 import { Card } from '../ui/card';
@@ -104,12 +104,24 @@ export function OpenNotification({ id, children }: { id: string; children?: Reac
     const state = router.history.location.state;
     return typeof state.more === 'string' ? state.more : (state.__TSR_key ?? state.key);
   });
-  const receipt = ['notification-read', chapter.slug, member.id, entry, id].join(':');
-  const [opened] = useState(() => openedNotification(receipt));
-  const answer = useAnswer(() =>
-    readNotificationOnce(receipt, () => api.openNotification(chapter.slug, id)),
-  );
-  const target = opened ?? (answer.state === 'ready' ? answer.data : undefined);
+  const [recipient] = useState(() => router.history.location.state.notificationMember ?? member.id);
+  const sameMember = member.id === recipient;
+  const receipt = ['notification-read', chapter.slug, recipient, entry, id].join(':');
+  const [opened] = useState(() => (sameMember ? openedNotification(receipt) : undefined));
+  const answer = useAnswer(async () => {
+    // A reloaded history entry still belongs to the member who chose the notice.
+    if (!sameMember) return null;
+    try {
+      return await readNotificationOnce(receipt, () =>
+        api.openNotification(chapter.slug, id, recipient),
+      );
+    } catch (error) {
+      if (memberChanged(error)) return null;
+      throw error;
+    }
+  });
+  const changed = answer.state === 'ready' && answer.data === null;
+  const target = opened ?? (answer.state === 'ready' ? (answer.data ?? undefined) : undefined);
   const [openedAt] = useState(() => window.location.pathname);
   const covered = useLocation({ select: ({ state }) => Boolean(state.more) });
   const to =
@@ -151,17 +163,19 @@ export function OpenNotification({ id, children }: { id: string; children?: Reac
   return (
     <Card className="grid justify-items-start gap-16">
       <h1 ref={heading} tabIndex={-1} aria-live="polite" className="text-title-sm">
-        {answer.state === 'refused' ? words.openFailed : words.opening}
+        {changed || answer.state === 'refused' ? words.openFailed : words.opening}
       </h1>
-      {answer.state === 'refused' && (
+      {changed && <p>{words.changedMember}</p>}
+      {(changed || answer.state === 'refused') && (
         <Button
           variant="secondary"
           onClick={() => {
             heading.current?.focus();
-            answer.retry();
+            if (changed) window.location.reload();
+            else answer.retry();
           }}
         >
-          {text.load.retry}
+          {changed ? words.reload : text.load.retry}
         </Button>
       )}
     </Card>

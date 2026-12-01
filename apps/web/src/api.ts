@@ -355,10 +355,12 @@ export const api = {
     };
     return count;
   },
-  openNotification: async (chapter: string, id: string) => {
+  openNotification: async (chapter: string, id: string, expectedMember: string) => {
     return notificationOpenedSchema.parse(
       await (
-        await ask(`/api/c/${chapter}/notifications/${encodeURIComponent(id)}/read`, 'POST')
+        await ask(`/api/c/${chapter}/notifications/${encodeURIComponent(id)}/read`, 'POST', {
+          expectedMember,
+        })
       ).json(),
     ).subject;
   },

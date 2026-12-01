@@ -217,7 +217,9 @@ test('An open editor cannot publish another member’s private draft after the b
   await expect(page.getByLabel('Guide text')).toHaveValue('Private draft for the first author.');
 });
 
-test('Two authors’ tabs keep distinct new guides through reload and publication @phone', async ({ page }) => {
+test('Two tabs for the same author keep distinct new guides through reload and publication @phone', async ({
+  page,
+}) => {
   const gamma = await gammaWith(page);
   const library = '/' + gamma.slug + '/playbooks';
   const other = await page.context().newPage();
@@ -242,13 +244,19 @@ test('Two authors’ tabs keep distinct new guides through reload and publicatio
     await tab.getByRole('button', { name: 'Publish', exact: true }).click();
     await expect(tab.getByRole('heading', { name: title, exact: true })).toBeVisible();
   }
-  const published = playbooksSchema.parse(await (await gamma.send('GET', gamma.at + '/playbooks')).json());
-  const ids = guides.map(({title, body}) => published.find((g) => g.title === title && g.body === body)?.id);
+  const published = playbooksSchema.parse(
+    await (await gamma.send('GET', gamma.at + '/playbooks')).json(),
+  );
+  const ids = guides.map(
+    ({ title, body }) => published.find((g) => g.title === title && g.body === body)?.id,
+  );
   expect(ids.every(Boolean)).toBe(true);
   expect(new Set(ids).size).toBe(2);
 });
 
-test('A new guide can be resumed from the library after leaving the editor and closing its tab', async ({page}) => {
+test('A new guide can be resumed from the library after leaving the editor and closing its tab', async ({
+  page,
+}) => {
   const gamma = await gammaWith(page);
   const library = '/' + gamma.slug + '/playbooks';
   const writer = await page.context().newPage();
@@ -258,19 +266,23 @@ test('A new guide can be resumed from the library after leaving the editor and c
   await writer.goto(library);
   await writer.close();
   await page.goto(library);
-  await page.getByRole('link', {name: /Resume.*Welcome desk/}).click();
+  await page.getByRole('link', { name: /Resume.*Welcome desk/ }).click();
   await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Welcome desk');
   await expect(page.getByLabel('Guide text')).toHaveValue('Set out the badges.');
 });
 
-test('A creation saved by an earlier editor keeps its words and original publication ID', async ({page}) => {
+test('A creation saved by an earlier editor keeps its words and original publication ID', async ({
+  page,
+}) => {
   const gamma = await gammaWith(page);
-  const {member} = await (await gamma.send('GET',gamma.at + '/me')).json() as {member:{id:string}};
+  const { member } = (await (await gamma.send('GET', gamma.at + '/me')).json()) as {
+    member: { id: string };
+  };
   const id = crypto.randomUUID();
   await page.goto('/' + gamma.slug + '/playbooks');
-  await page.evaluate(({key,draft}) => localStorage.setItem(key,JSON.stringify(draft)), {
+  await page.evaluate(({ key, draft }) => localStorage.setItem(key, JSON.stringify(draft)), {
     key: 'guide:' + gamma.slug + ':' + member.id + ':new',
-    draft: {id, submissionId: crypto.randomUUID(), base:null, content}
+    draft: { id, submissionId: crypto.randomUUID(), base: null, content },
   });
   await page.goto('/' + gamma.slug + '/playbooks/new');
   await expect(page.getByLabel('Title', { exact: true })).toHaveValue(content.title);
@@ -281,33 +293,37 @@ test('A creation saved by an earlier editor keeps its words and original publica
   await expect(page.getByLabel('Title', { exact: true })).toHaveValue('');
 });
 
-test('An open More menu keeps its keyboard position when a publication finishes @phone', async ({page}) => {
+test('An open More menu keeps its keyboard position when a publication finishes @phone', async ({
+  page,
+}) => {
   const gamma = await gammaWith(page);
   const id = crypto.randomUUID();
   const path = '/' + gamma.slug + '/playbooks/' + id;
-  await gamma.send('POST', gamma.at + '/playbooks', {id,content});
+  await gamma.send('POST', gamma.at + '/playbooks', { id, content });
   await page.goto(path + '/edit');
   await page.getByLabel('Guide text').fill('Prepare the seats.');
-  await page.getByRole('button', {name:'Preview'}).click();
+  await page.getByRole('button', { name: 'Preview' }).click();
   const held = await holdAnswers(page, '**' + gamma.at + '/playbooks/' + id);
-  await page.getByRole('button', {name:'Publish', exact:true}).press('Enter');
+  await page.getByRole('button', { name: 'Publish', exact: true }).press('Enter');
   await held.requested;
-  const more = page.getByRole('button', {name:'More',exact:true});
+  const more = page.getByRole('button', { name: 'More', exact: true });
   await more.press('Enter');
-  const dialog = page.getByRole('dialog',{name:'More'});
-  const selected = dialog.getByRole('link',{name:'Teams',exact:true});
+  const dialog = page.getByRole('dialog', { name: 'More' });
+  const selected = dialog.getByRole('link', { name: 'Teams', exact: true });
   await selected.focus();
-  const saved = page.waitForResponse(r => r.url().endsWith('/playbooks/' + id) && r.request().method() === 'PUT' && r.ok());
+  const saved = page.waitForResponse(
+    (r) => r.url().endsWith('/playbooks/' + id) && r.request().method() === 'PUT' && r.ok(),
+  );
   held.answer(true);
   await saved;
   // Wait for the UI to acknowledge the completed publication underneath the sheet.
-  await expect(page.getByText('Playbook published.',{exact:true})).toBeAttached();
+  await expect(page.getByText('Playbook published.', { exact: true })).toBeAttached();
   await expect(dialog).toBeVisible();
   await expect(selected).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(more).toBeFocused();
-  await page.getByRole('button',{name:'Open guide'}).click();
+  await page.getByRole('button', { name: 'Open guide' }).click();
   await expect(page).toHaveURL(path);
-  await expect(page.getByText('Prepare the seats.', {exact:true})).toBeVisible();
+  await expect(page.getByText('Prepare the seats.', { exact: true })).toBeVisible();
 });

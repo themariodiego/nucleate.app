@@ -469,6 +469,7 @@ export const notificationTargetSchema = z.object({
   id: z.string(),
 });
 export type NotificationTarget = z.infer<typeof notificationTargetSchema>;
+export const notificationReadSchema = z.object({ expectedMember: idInChapterSchema });
 export const notificationOpenedSchema = z.object({ subject: notificationTargetSchema });
 
 /** A member's notifications, newest first, and at most the newest hundred. */

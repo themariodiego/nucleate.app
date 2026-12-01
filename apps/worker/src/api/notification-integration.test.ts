@@ -37,11 +37,15 @@ it('combines task notices and grouped feedback, keeps read history, and revives 
     cheers: 1,
     comments: 1,
   });
-  expect(await alpha().openNotification(lead, 'feed:' + item)).toBeUndefined();
+  expect(await alpha().openNotification(lead, 'feed:' + item, 'member-' + lead)).toBeUndefined();
   expect(
-    await env.CHAPTER.getByName('demo-beta').openNotification(recipient, 'feed:' + item),
+    await env.CHAPTER.getByName('demo-beta').openNotification(
+      recipient,
+      'feed:' + item,
+      'member-' + recipient,
+    ),
   ).toBeUndefined();
-  expect(await alpha().openNotification(recipient, 'feed:' + item)).toEqual({
+  expect(await alpha().openNotification(recipient, 'feed:' + item, 'member-' + recipient)).toEqual({
     kind: 'session',
     id: 'alpha-outline',
   });
@@ -58,13 +62,17 @@ it('combines task notices and grouped feedback, keeps read history, and revives 
   await alpha().feedbackFor(lead, item, { on: false }); // Only the new contribution is withdrawn.
   expect(await alpha().unreadCount(recipient)).toBe(1);
   const taskNotice = unread.find((n) => n.kind === 'mentioned');
-  expect(await alpha().openNotification(recipient, taskNotice?.id ?? '')).toEqual({
+  expect(
+    await alpha().openNotification(recipient, taskNotice?.id ?? '', 'member-' + recipient),
+  ).toEqual({
     kind: 'task',
     id: task,
   });
   expect(await alpha().unreadCount(recipient)).toBe(0);
   await alpha().changeMember(lead, member, { status: 'paused' }, now);
-  expect(await alpha().openNotification(recipient, 'feed:' + item)).toBeUndefined();
+  expect(
+    await alpha().openNotification(recipient, 'feed:' + item, 'member-' + recipient),
+  ).toBeUndefined();
 });
 
 it('opens each grouped subject and counts groups beyond the first hundred unread rows', async () => {
@@ -78,7 +86,7 @@ it('opens each grouped subject and counts groups beyond the first hundred unread
     ],
   ] as const) {
     await alpha().feedbackFor(owner === lead ? recipient : lead, id, { on: true });
-    expect(await alpha().openNotification(owner, 'feed:' + id)).toEqual(subject);
+    expect(await alpha().openNotification(owner, 'feed:' + id, 'member-' + owner)).toEqual(subject);
   }
   for (let n = 0; n < 101; n++) await mention();
   await alpha().feedbackFor(lead, item, { on: true });
@@ -111,7 +119,7 @@ it('invalidates the recipient bell for feedback writes, withdrawals and reads wi
     expect(await next).toBe(liveEvents.notifications);
   };
   await notified(() => alpha().feedbackFor(lead, item, { on: true }));
-  await notified(() => alpha().openNotification(recipient, 'feed:' + item));
+  await notified(() => alpha().openNotification(recipient, 'feed:' + item, 'member-' + recipient));
   await notified(() =>
     alpha().feedbackFor(lead, item, { id: crypto.randomUUID(), body: 'A second thought.' }),
   );
@@ -171,7 +179,7 @@ it('upgrades a populated NA-37 chapter without replaying installed feed migratio
   expect(await alpha().feedbackFor(recipient, item, 'read')).toMatchObject([
     { body: 'Keep this discussion.' },
   ]);
-  expect(await alpha().openNotification(recipient, 'feed:' + item)).toEqual({
+  expect(await alpha().openNotification(recipient, 'feed:' + item, 'member-' + recipient)).toEqual({
     kind: 'session',
     id: 'alpha-outline',
   });
