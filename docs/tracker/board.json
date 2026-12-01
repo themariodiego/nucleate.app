@@ -6182,8 +6182,8 @@
       "source": "docs/stories/nucleate-app-epic-5-stories.md#story-52-write-and-update-playbooks",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-01T05:16",
-      "updates": 15,
+      "updated": "2026-12-01T08:10",
+      "updates": 18,
       "comments": [
         {
           "at": "2026-12-01T00:54",
@@ -6274,6 +6274,24 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "Started from 9956f08."
+        },
+        {
+          "at": "2026-12-01T07:24",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-01T07:24",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Owner-authorized third return from 9956f08. Test-first commit 85e78cb reproduced two read writes on the first open in development. Forward from Home also marked a newly posted group comment read, and withdrawing the last cheer made the previously opened profile inaccessible.\n\nThe verified source is dcf5121. Home and the bell share an in-flight read for one explicit open. A confirmed response saves the resolved subject for the originating member, chapter and router history entry in this tab. The pending request can finish after Back without navigating the member away. Forward and reload can open the subject even after the notification disappears. A later deliberate selection starts its own read. A refusal keeps Try again available. The destination still loads through its normal chapter and member checks.\n\nThe implementation is in apps/web/src/notifications/notification-entry.ts and notifications-screen.tsx. apps/web/src/app.tsx and shell/navigation.tsx identify the page underneath More, including history saved with the older router key. Opening, reloading or dismissing the sheet preserves that page’s read. The component retains the key that opened it while the bell redirects to its subject. Home keeps the original native entry and the existing conditional heading focus. docs/ARCHITECTURE.md records this behavior.\n\nThe tests are in e2e/notification-integration.spec.ts, e2e/playbook-notification.spec.ts and apps/web/src/notifications/notification-entry.test.ts. Two signed-in demo members added a cheer, posted a new comment or withdrew the last cheer through the interface. On desktop and phone, both entry points issued one read, preserved the record and unread count through Forward and reload, and sent a second read only on a fresh selection. The tests also exercise a late success after Back, the original entry ID, failure and retry, and intentional keyboard moves.\n\nI chose session storage for the per-entry answer so it follows one tab through reload without replacing the browser entry. Only the resolved subject kind and ID are stored under the scoped key. A browser that refuses session storage retains an acknowledged read in memory for same-document navigation. A hard reload in such a browser cannot recover the saved answer.\n\nRound 1 passed types and stopped at one lint finding. Round 2 passed types, lint and all 495 related tests. Its focused browser run passed 38 of 42. The four bell cases found the opening component observing the replacement history key and starting a second read. Round 3 on dcf5121 passed types, lint, all 495 related tests, all 42 focused browser cases, and all 1,100 unit and Worker tests.\n\nRound 3 also passed all 329 browser cases with one worker in 34.7 minutes and no retries. The backlog covered all 30 Must Haves, migrations matched the schema, all 185 isolation cases passed, both builds passed, and the shell used 175.0 KB of its 180 KB budget.\n\nI inspected Home, Notifications and the linked playbook at 390 and 1440 CSS pixels. The phone regression screenshots show the original member profile and its visible heading focus after feedback was withdrawn from either entry point. The builder recording passed all four criteria in 2.2 minutes with no close-up warnings. Frames scaled to 390 pixels showed the checked and unchecked items, the original and revised guide text, Version 4, the suggested change in the owner's inbox and guide, and the six-month review flag.\n\nTo check the return directly, open a cheer on your feed entry from Home or Notifications. Have a second demo member add a comment, then go Back, Forward and reload the record. The bell still shows the new comment unread until you choose its notification. With just one cheer, withdrawing it removes the notice while the same history entry still opens your profile."
+        },
+        {
+          "at": "2026-12-01T08:10",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Needs a person. The owner-authorized third correction passed 329 browser cases and design approved the changed Home and bell flow. Code review found that an account switch in another tab can consume the second member’s notification and save a receipt for the first. Verify the expected member when marking a notification as read, with coverage for both unread counts and the receipt. Full-story review found two earlier authoring defects: separate new-guide drafts overwrite one another across tabs, and a delayed publish closes an active More menu and takes keyboard focus. Preserve both drafts and the active menu with regression tests. One further build and review cycle covering these findings has been requested."
         }
       ]
     },
