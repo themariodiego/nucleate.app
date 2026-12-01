@@ -6178,12 +6178,12 @@
       "story": "5.2",
       "title": "Write and update playbooks",
       "parent": "NA-5",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-5-stories.md#story-52-write-and-update-playbooks",
       "criteria": 4,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-01T14:06",
-      "updates": 25,
+      "updated": "2026-12-01T14:14",
+      "updates": 31,
       "comments": [
         {
           "at": "2026-12-01T00:54",
@@ -6334,8 +6334,89 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In QA. Approved for independent QA after the amended owner-authorized review. Both reviewers accepted the four criteria. The draft, recipient, delayed publication and focus findings are resolved on 49a3e8a. Independent checks on final handoff 32ba84c passed types, lint, all 1,102 unit/Worker tests, all 347 desktop/phone cases exactly once, migrations, 185 isolation cases, both builds and a 172.8/180 KB shell. The route measured 6.4/60 KB. Nonblocking storage-exhaustion, bookmark focus, older More history and loading-card details are recorded in docs/reviews/na-42-review.md."
+        },
+        {
+          "at": "2026-12-01T14:13",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC1 — Preview and publish a formatted guide: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Preview and publish a formatted guide",
+              "path": "evidence/NA-42/ac1.webm",
+              "bytes": 1058945,
+              "url": "https://nucleate-app-evidence.pages.dev/na-42/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-01T14:13",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC2 — Compare two versions and restore one: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Compare two versions and restore one",
+              "path": "evidence/NA-42/ac2.webm",
+              "bytes": 3212483,
+              "url": "https://nucleate-app-evidence.pages.dev/na-42/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-01T14:13",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC3 — Send a suggestion to the owner: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Send a suggestion to the owner",
+              "path": "evidence/NA-42/ac3.webm",
+              "bytes": 741708,
+              "url": "https://nucleate-app-evidence.pages.dev/na-42/ac3.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-01T14:13",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC4 — Flag a guide at six months: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 4,
+              "result": "pass",
+              "label": "Flag a guide at six months",
+              "path": "evidence/NA-42/ac4.webm",
+              "bytes": 1095036,
+              "url": "https://nucleate-app-evidence.pages.dev/na-42/ac4.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-01T14:14",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "Independent QA passed all four criteria on 080c505. One exclusive run on freshly seeded demo data produced four MP4s. The proof in each held for at least two seconds and was readable at 1280 and 390 pixels wide.\n\nAC1 passed. The Welcome desk preview shows the Set up heading, Name tags bullet, Map link, checked Open the doors and unchecked Count seats before publication, and the published guide reopens with its title and owner.\nAC2 passed. The history compares “Meet your team” in version 1 with “Meet at reception” in version 2, then the guide reopens with the original heading and history shows version 4.\nAC3 passed. After “Suggestion sent,” the owner sees Nora Example’s unread notice and opens the guide to read “Add a quiet seating area.”\nAC4 passed. The owner sees the 12 October review date before six months and “Review due” on both the guide and library listing at the threshold, while another member sees the ordinary date.\n\nThe public gallery contains all four MP4s. Each download matched the judged original by SHA-256 and byte comparison. https://nucleate-app-evidence.pages.dev/na-42/\n\nTo record again with the local app running, run `pnpm seed && pnpm e2e:evidence e2e/na-42.spec.ts`."
+        },
+        {
+          "at": "2026-12-01T14:14",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-42/"
     },
     {
       "key": "NA-43",
