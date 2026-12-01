@@ -248,7 +248,7 @@ it('upgrades an installed mail queue without losing a pending delivery', async (
     storage.sql.exec('ALTER TABLE mail_queue DROP COLUMN retry_at');
     storage.sql.exec('DROP TABLE onboarding_progress');
     storage.sql.exec('DROP INDEX onboarding_xp_once');
-    for (const column of ['playbook_id', 'kind'])
+    for (const column of ['enabled', 'playbook_id', 'kind'])
       storage.sql.exec('ALTER TABLE onboarding_steps DROP COLUMN ' + column);
     for (const column of ['owner_id', 'reviewed_at', 'category', 'purpose'])
       storage.sql.exec('ALTER TABLE playbooks DROP COLUMN ' + column);

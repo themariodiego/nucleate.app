@@ -20,6 +20,7 @@ import { InvitationScreen, invitedTo } from './invitation-screen';
 import { PublicationScreen } from './feed/publication-screen';
 import { InvitationsScreen } from './invitations/invitations-screen';
 import { PersonScreen, ProfileScreen } from './profile/profile-screens';
+import { OnboardingScreen } from './onboarding-screen';
 import { SettingsScreen } from './settings/settings-screen';
 import { ChapterShell } from './shell/chapter-shell';
 import { isPlace } from './shell/navigation';
@@ -205,6 +206,11 @@ const invitations = createRoute({
   path: 'invitations',
   component: InvitationsScreen,
 });
+const onboarding = createRoute({
+  getParentRoute: () => chapter,
+  path: 'onboarding',
+  component: OnboardingScreen,
+});
 const settings = createRoute({
   getParentRoute: () => chapter,
   path: 'settings',
@@ -255,6 +261,7 @@ const routes = root.addChildren([
     profile,
     invitations,
     settings,
+    onboarding,
     teams,
     team,
     newTask,

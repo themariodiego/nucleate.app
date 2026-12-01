@@ -1,6 +1,7 @@
-import type { ChapterContents, Session } from '@nucleate/shared';
+import { checklistChange, type ChapterContents, type Session } from '@nucleate/shared';
 import { Hono, type Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
+import { clock } from '../clock';
 import { endSession, signedIn } from '../auth/session';
 import { unsubscribe } from '../auth/unsubscribe';
 import { invitation } from '../auth/invitation';
@@ -65,6 +66,31 @@ const chapter = new Hono<InChapter>()
   .get('/onboarding', async (c) => {
     const steps = await onboarding(c);
     return steps ? c.json(steps) : c.notFound();
+  })
+  .get('/onboarding/manage', async (c) => {
+    const report = await chapterStore(c.env, c.var.chapter).manageOnboarding(
+      c.var.userId,
+      clock.now(),
+    );
+    return report ? c.json(report) : c.body(null, 403);
+  })
+  .patch('/onboarding/manage', async (c) => {
+    const change = checklistChange.safeParse(await c.req.json().catch(() => undefined));
+    if (!change.success) return c.body(null, 400);
+    const report = await chapterStore(c.env, c.var.chapter).manageOnboarding(
+      c.var.userId,
+      clock.now(),
+      change.data,
+    );
+    if (!report) return c.body(null, 403);
+    return report === 'missing' ? c.notFound() : c.json(report);
+  })
+  .put('/onboarding/steps/:id/done', async (c) => {
+    const done = await chapterStore(c.env, c.var.chapter).tickCustom(
+      c.var.userId,
+      c.req.param('id'),
+    );
+    return done ? c.body(null, 204) : c.notFound();
   })
   .post('/playbooks/:id/read', async (c) => {
     // A verified legacy connection can be the member's fifth step even if they never opened Home.
