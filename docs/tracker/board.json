@@ -6752,13 +6752,26 @@
       "story": "6.1",
       "title": "See events",
       "parent": "NA-6",
-      "status": "New",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-61-see-events",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-01T19:56",
+      "updates": 2,
+      "comments": [
+        {
+          "at": "2026-12-01T19:56",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-12-01T19:56",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 51a776e."
+        }
+      ]
     },
     {
       "key": "NA-46",
