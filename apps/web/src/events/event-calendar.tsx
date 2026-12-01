@@ -20,7 +20,9 @@ export function EventCalendar({ chapter, id }: { chapter: string; id: string }) 
       link.download = 'event.ics';
       link.click();
       // Give the browser time to start reading the file before releasing it.
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      window.setTimeout(() => {
+        URL.revokeObjectURL(url);
+      }, 1000);
       setState('ready');
     } catch (error) {
       if (button.isConnected) setState(refusalOf(error));
