@@ -57,7 +57,13 @@ import { changed, isActive, seen, seenColumns } from './members';
 import { preferences, setPreference, deliver, pendingMail } from './mail';
 import { needsDigestSchedule, scheduleDigests } from './digest';
 import { connectionDates } from '../connector/records';
-import { checklist, manageOnboarding, tickCustom, stepDone } from './onboarding';
+import {
+  checklist,
+  manageOnboarding,
+  reconcileConnection,
+  tickCustom,
+  stepDone,
+} from './onboarding';
 import { notificationsFor } from './notifications';
 import { daysPass, nudgePass, snoozeTask, stillOnIt, type Nudged } from './nudges';
 import {
@@ -1176,7 +1182,7 @@ export class ChapterStore extends DurableObject<Env> {
       if (!this.#may(tx, userId, 'manage-onboarding')) return undefined;
       for (const connection of connections) {
         const member = this.#actor(tx, connection.userId);
-        if (member) stepDone(tx, member.id, 'claude', new Date(connection.at), undefined, now);
+        if (member) reconcileConnection(tx, member.id, new Date(connection.at), now);
       }
       return manageOnboarding(tx, now, change);
     });

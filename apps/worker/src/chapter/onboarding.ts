@@ -5,7 +5,7 @@ import {
   type Onboarding,
   type StepKind,
 } from '@nucleate/shared';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, sql } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
 import { onboardingProgress as progress, onboardingSteps as steps } from './schema';
 import { credit } from './xp';
@@ -38,6 +38,22 @@ export function stepDone(
   const matching = tx.select({ id: steps.id }).from(steps).where(where).all();
   if (!matching.length) return false;
   return mark(tx, memberId, matching, now, creditedAt);
+}
+
+/** Restore the original progress time if an earlier read or a later renewal already marked it. */
+export function reconcileConnection(tx: Transaction, memberId: string, at: Date, now: Date) {
+  if (stepDone(tx, memberId, 'claude', at, undefined, now)) return;
+  const connectorSteps = tx.select({ id: steps.id }).from(steps).where(eq(steps.kind, 'claude'));
+  tx.update(progress)
+    .set({ createdAt: at })
+    .where(
+      and(
+        eq(progress.memberId, memberId),
+        inArray(progress.stepId, connectorSteps),
+        gt(progress.createdAt, at),
+      ),
+    )
+    .run();
 }
 
 function mark(
