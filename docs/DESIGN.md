@@ -250,3 +250,5 @@ The symbol arrived as a vector file on 21 November 2026: `brand/nucleate/Nucleat
 ### Events
 
 The Events list shows upcoming dates first and past dates below. Each title opens the event’s description, start and end on the reader’s clock, time zone, venue, audience and available places. Availability uses black text on the yellow tint. Add to calendar downloads the event. If the session has ended, the action explains how to sign in again. A temporary download failure can be retried from the same card. The list reserves space for dated rows as it loads, and the detail card reserves space for the title, event facts and calendar action. All events returns to the list. An empty chapter says where its published events will appear. A failed read offers Try again.
+
+From Events a member can propose an event or open their own proposals. The form labels the estimate with the chapter currency and keeps the six fields through a reload in the same tab, scoped to the signed-in chapter member. Each proposal opens with its current status and dated lead comments, followed by the submitted details. A rough date reads as the same calendar day wherever the member opens it.

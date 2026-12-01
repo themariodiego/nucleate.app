@@ -74,7 +74,7 @@ function PlaceLink({
   const within =
     (place === 'board' && route === '/$chapter/task/$id') ||
     (place === 'board' && route === '/$chapter/task/new') ||
-    (place === 'events' && route === '/$chapter/events/$id') ||
+    (place === 'events' && route?.startsWith('/$chapter/events/')) ||
     (place === 'playbooks' && (route?.startsWith('/$chapter/playbooks/') ?? false)) ||
     (place === 'home' && route === '/$chapter/publications/$id');
   return (
@@ -132,7 +132,7 @@ export function useWhere() {
     place:
       (route?.startsWith('/$chapter/playbooks/') ?? false)
         ? 'playbooks'
-        : route === '/$chapter/events/$id'
+        : route?.startsWith('/$chapter/events/')
           ? 'events'
           : place,
     route,

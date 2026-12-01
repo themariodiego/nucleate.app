@@ -356,3 +356,7 @@ The lead report counts enabled steps for every active member. It lists unfinishe
 ### Scheduled events
 
 Migration `0026_scheduled_events` gives each chapter its own events and signups. Only an active chapter member can list published events, open their details or download their calendar file. Events remain upcoming until their end instant. The store counts confirmed signups against capacity and excludes waiting members. Publication dates, starts and ends are UTC instants. The calendar uses a stable chapter-and-event UID and UTC times in an RFC 5545 attachment. A feed publication with a matching published event links to its current details. Older publications without a schedule remain readable.
+
+### Member event proposals
+
+Migration `0027_member_proposals` records each idea in its chapter with its proposer's member ID. Active members can submit an idea, list their own proposals and read their own proposal details, including the status and chronological comments attributed to their chapter authors. The server assigns the owner and initial status. A submission ID makes a retry safe even after a review. A proposal keeps its rough date as a calendar day and its estimate as an integer number of minor units plus the currency in effect on submission. The chapter currency starts at DKK (answer A27). Changing it leaves earlier estimates in their original currency. The lead's settings controls and decision workflow belong to story 6.3.

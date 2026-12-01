@@ -72,6 +72,24 @@ export function EventsScreen() {
       <h1 {...useTitleTakesKeyboard()} className="text-title sm:text-title-lg">
         {text.places.events.name}
       </h1>
+      <div className="flex flex-wrap gap-x-24 gap-y-4">
+        <Link
+          className={titleLink}
+          to="/$chapter/events/proposals/new"
+          params={{ chapter: chapter.slug }}
+          state={{ pressed: 'ifUnclaimed' }}
+        >
+          {text.proposals.new}
+        </Link>
+        <Link
+          className={titleLink}
+          to="/$chapter/events/proposals"
+          params={{ chapter: chapter.slug }}
+          state={{ pressed: 'ifUnclaimed' }}
+        >
+          {text.proposals.mine}
+        </Link>
+      </div>
       {result.state === 'loading' ? (
         <EventsWaiting />
       ) : result.state === 'refused' ? (
