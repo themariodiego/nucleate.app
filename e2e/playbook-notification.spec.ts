@@ -1,3 +1,4 @@
+import { playbooksSchema } from '@nucleate/shared';
 import { expect } from '@playwright/test';
 import { test } from './support/evidence';
 import { gammaWith } from './support/gamma';
@@ -70,19 +71,12 @@ test('Home opens the guide in its existing history entry and a delayed suggestio
 });
 
 test('A changed sign-in refuses the original notice without recording a receipt @phone', async ({page}) => {
-  const gamma = await gammaWith(page, {carl:'coordinator', nora:'member'});
-  const make = async () => {
-    const id = crypto.randomUUID();
-    await gamma.send('POST',gamma.at + '/playbooks',{id,content:{title:'Welcome desk',category:'Events',purpose:'Welcome everyone.',body:'Open the door.'}});
-    return id;
-  };
-  const first = await make();
-  await gamma.signInAs('carl');
-  const second = await make();
+  // The unowned welcome guide sends the same suggestion to each active lead.
+  const gamma = await gammaWith(page, {carl:'lead', nora:'member'});
+  const [welcome] = playbooksSchema.parse(await (await gamma.send('GET', gamma.at + '/playbooks')).json());
+  if (!welcome) throw new Error('Missing welcome guide');
   await gamma.signInAs('nora');
-  for (const id of [first,second]) {
-    await gamma.send('PUT',gamma.at + '/playbooks/' + id + '/suggestions',{id:crypto.randomUUID(),body:'Leave an aisle clear.'},204);
-  }
+  await gamma.send('PUT',gamma.at + '/playbooks/' + welcome.id + '/suggestions',{id:crypto.randomUUID(),body:'Leave an aisle clear.'},204);
   const counts = async () => (await gamma.send('GET',gamma.at + '/notifications/count')).json();
   await gamma.signInAs('greta');
   await page.goto('/' + gamma.slug + '/notifications');
@@ -104,7 +98,7 @@ test('A changed sign-in refuses the original notice without recording a receipt 
   await gamma.signInAs('greta');
   await expect(counts()).resolves.toEqual({count:1});
   await page.reload();
-  await expect(page).toHaveURL('/' + gamma.slug + '/playbooks/' + first);
+  await expect(page).toHaveURL('/' + gamma.slug + '/playbooks/' + welcome.id);
   await expect(counts()).resolves.toEqual({count:0});
   expect(await receipts()).toHaveLength(1);
 });
