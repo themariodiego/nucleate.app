@@ -1128,6 +1128,22 @@ it('recovers a chapter grant that predates onboarding even when the member opens
   expect(done?.map((step) => step.kind)).toEqual(['profile', 'welcome', 'claude']);
 });
 
+it('recovers a verified historical renewal after its access tokens expired', async () => {
+  const { tokens, clientId, session } = await approvedBy('alpha.member1');
+  expect((await renewed(tokens.refresh_token, clientId)).status).toBe(200);
+  const chapter = env.CHAPTER.getByName('demo-alpha');
+  await runInDurableObject(chapter, (_, { storage }) => {
+    storage.sql.exec(
+      "DELETE FROM onboarding_progress WHERE step_id IN (SELECT id FROM onboarding_steps WHERE kind = 'claude')",
+    );
+  });
+  await env.DIRECTORY.exec("DELETE FROM connector_records WHERE key LIKE 'token:%'");
+  const response = await ask('/api/c/alpha/onboarding', { headers: { Cookie: session } });
+  expect(
+    onboardingSchema.parse(await response.json()).find((step) => step.kind === 'claude')?.done,
+  ).toBe(true);
+});
+
 it('recognizes only an issued token for this member and selected chapter', async () => {
   const user = 'demo-alpha.member1';
   await env.DIRECTORY.prepare('INSERT INTO memberships VALUES (?, ?, ?)')
