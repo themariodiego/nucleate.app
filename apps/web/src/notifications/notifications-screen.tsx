@@ -1,15 +1,17 @@
 import { liveEvents, timeZoneOrDevice } from '@nucleate/shared';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { Bell } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef } from 'react';
-import { api, useAnswer, useLive } from '../api';
-import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { api, memberChanged, useAnswer, useLive } from '../api';
+import { TitleTakesKeyboard, useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
 import { Card } from '../ui/card';
 import { NotLoaded } from '../ui/not-loaded';
+import { titleLink } from '../ui/title-link';
 import { MailPreferencesCard } from './mail-preferences';
 import { Button } from '../ui/button';
 import { Told } from './notifications-card';
+import { openedNotification, readNotificationOnce } from './notification-entry';
 
 const words = text.notifications;
 const read = 'notification-read';
@@ -82,44 +84,123 @@ export function NotificationsScreen() {
   );
 }
 
-export function OpenNotification({ id }: { id: string }) {
-  const { chapter } = useMe();
-  const answer = useAnswer(() => api.openNotification(chapter.slug, id));
-  const target = answer.state === 'ready' ? answer.data : undefined;
-  const navigate = useNavigate();
+/** Home links already point at the record. Mark the notice read before revealing that record. */
+export function NotificationDestination({ children }: { children: ReactNode }) {
+  const notice = useLocation({ select: ({ state }) => state.notification });
+  return notice ? (
+    <OpenNotification key={notice} id={notice}>
+      {children}
+    </OpenNotification>
+  ) : (
+    children
+  );
+}
+
+export function OpenNotification({
+  id,
+  forMember,
+  children,
+}: {
+  id: string;
+  forMember?: string | undefined;
+  children?: ReactNode;
+}) {
+  const { chapter, member } = useMe();
+  const router = useRouter();
+  // The bell replaces its entry with the record once read. Keep the entry that started the
+  // request even while the router publishes that replacement and the opener is still mounted.
+  const [entry] = useState(() => {
+    const state = router.history.location.state;
+    return typeof state.more === 'string' ? state.more : (state.__TSR_key ?? state.key);
+  });
+  const [recipient] = useState(() => {
+    const original = router.history.location.state.notificationMember;
+    return original && forMember && original !== forMember ? undefined : (forMember ?? original);
+  });
+  const sameMember = member.id === recipient;
+  const receipt = ['notification-read', chapter.slug, recipient, entry, id].join(':');
+  const [opened] = useState(() => (sameMember ? openedNotification(receipt) : undefined));
+  const answer = useAnswer(async () => {
+    // A reloaded history entry still belongs to the member who chose the notice.
+    if (!recipient || !sameMember) return null;
+    try {
+      return await readNotificationOnce(receipt, () =>
+        api.openNotification(chapter.slug, id, recipient),
+      );
+    } catch (error) {
+      if (memberChanged(error)) return null;
+      throw error;
+    }
+  });
+  const changed = answer.state === 'ready' && answer.data === null;
+  const target = opened ?? (answer.state === 'ready' ? (answer.data ?? undefined) : undefined);
+  const [openedAt] = useState(() => window.location.pathname);
+  const covered = useLocation({ select: ({ state }) => Boolean(state.more) });
+  const to =
+    target?.kind === 'task'
+      ? '/$chapter/task/$id'
+      : target?.kind === 'playbook'
+        ? '/$chapter/playbooks/$id'
+        : target?.kind === 'member'
+          ? '/$chapter/people/$id'
+          : '/$chapter/publications/$id';
+  const sameRecord =
+    children !== undefined &&
+    target !== undefined &&
+    router.buildLocation({ to, params: { chapter: chapter.slug, id: target.id } }).pathname ===
+      openedAt;
   const heading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
     if (document.activeElement === document.body) heading.current?.focus();
   }, []);
   useEffect(() => {
-    if (!target) return;
-    window.dispatchEvent(new Event(read));
-    void navigate({
-      to:
-        target.kind === 'task'
-          ? '/$chapter/task/$id'
-          : target.kind === 'member'
-            ? '/$chapter/people/$id'
-            : '/$chapter/publications/$id',
+    if (
+      !target ||
+      covered ||
+      window.location.pathname !== openedAt ||
+      (router.history.location.state.__TSR_key ?? router.history.location.state.key) !== entry
+    )
+      return;
+    if (!opened) window.dispatchEvent(new Event(read));
+    // Replacing an already-correct record URL can overwrite the Home entry during native Back.
+    if (sameRecord) return;
+    void router.navigate({
+      to,
       params: { chapter: chapter.slug, id: target.id },
       replace: true,
       state: document.activeElement === heading.current ? { pressed: 'ifUnclaimed' } : {},
     });
-  }, [target, navigate, chapter.slug]);
+  }, [target, router, to, chapter.slug, sameRecord, openedAt, opened, covered, entry]);
+  if (sameRecord) return <TitleTakesKeyboard value="ifUnclaimed">{children}</TitleTakesKeyboard>;
   return (
     <Card className="grid justify-items-start gap-16">
       <h1 ref={heading} tabIndex={-1} aria-live="polite" className="text-title-sm">
-        {answer.state === 'refused' ? words.openFailed : words.opening}
+        {!recipient || changed || answer.state === 'refused' ? words.openFailed : words.opening}
       </h1>
-      {answer.state === 'refused' && (
+      {!recipient && (
+        <>
+          <p>{words.unbound}</p>
+          <Link
+            to="/$chapter/notifications"
+            params={{ chapter: chapter.slug }}
+            state={{ pressed: true }}
+            className={titleLink}
+          >
+            {words.openInbox}
+          </Link>
+        </>
+      )}
+      {changed && recipient && <p>{words.changedMember}</p>}
+      {recipient && (changed || answer.state === 'refused') && (
         <Button
           variant="secondary"
           onClick={() => {
             heading.current?.focus();
-            answer.retry();
+            if (changed) window.location.reload();
+            else answer.retry();
           }}
         >
-          {text.load.retry}
+          {changed ? words.reload : text.load.retry}
         </Button>
       )}
     </Card>

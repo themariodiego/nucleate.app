@@ -52,6 +52,7 @@ const allowed = {
   'manage-teams': { roles: ['lead'] },
   'answer-join-requests': { roles: ['lead'], teamCoordinator: true },
   'change-settings': { roles: ['lead'] },
+  'publish-playbooks': { roles: ['lead', 'coordinator'] },
   'publish-tasks': { roles: ['lead', 'coordinator'] },
   'assign-tasks': { roles: ['lead', 'coordinator'] },
   'review-tasks': { roles: ['lead'], reviewer: true },

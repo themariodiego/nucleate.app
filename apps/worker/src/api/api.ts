@@ -13,6 +13,7 @@ import { invitations } from './invitations';
 import { live } from './live';
 import { notifications } from './notifications';
 import { people } from './people';
+import { playbooks } from './playbooks';
 import { profiles } from './profiles';
 import { settings } from './settings';
 import { tasks } from './tasks';
@@ -52,15 +53,10 @@ async function onboarding(c: Context<InChapter>, guide?: string) {
 
 const chapter = new Hono<InChapter>()
   .use(signedIn, inChapter)
-  // What the chapter holds of playbooks and onboarding steps, until they have routes of their own
-  // (Epic 5), and the titles of its published tasks, which `/tasks` now tells in full.
+  // The original contents summary also serves clients that only need titles.
   .get('/contents', async (c) => {
     const contents = await chapterStore(c.env, c.var.chapter).contentsFor(c.var.userId);
     return contents ? c.json<ChapterContents>(contents) : c.notFound();
-  })
-  .get('/playbooks', async (c) => {
-    const guides = await chapterStore(c.env, c.var.chapter).playbooksFor(c.var.userId);
-    return guides ? c.json(guides) : c.notFound();
   })
   .get('/onboarding', async (c) => {
     const steps = await onboarding(c);
@@ -76,6 +72,7 @@ const chapter = new Hono<InChapter>()
     );
     return read ? c.body(null, 204) : c.notFound();
   })
+  .route('/playbooks', playbooks)
   .route('/', profiles)
   .route('/', people)
   .route('/connector', consent)

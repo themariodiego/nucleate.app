@@ -162,6 +162,20 @@
       "when": 1796099714002,
       "tag": "0022_onboarding",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1796127513498,
+      "tag": "0023_playbook_publications",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1796127515048,
+      "tag": "0024_playbook_publication_audit",
+      "breakpoints": true
     }
   ]
 }

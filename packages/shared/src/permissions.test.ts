@@ -25,6 +25,7 @@ it('decides every action for every role, as the table says', () => {
     'answer-join-requests': [true, false, false],
     'change-settings': [true, false, false],
     'publish-tasks': [true, true, false],
+    'publish-playbooks': [true, true, false],
     'assign-tasks': [true, true, false],
     'review-tasks': [true, false, false],
     'edit-comments': [false, false, false],

@@ -73,7 +73,7 @@ function PlaceLink({
   const within =
     (place === 'board' && route === '/$chapter/task/$id') ||
     (place === 'board' && route === '/$chapter/task/new') ||
-    (place === 'playbooks' && route === '/$chapter/playbooks/$id') ||
+    (place === 'playbooks' && (route?.startsWith('/$chapter/playbooks/') ?? false)) ||
     (place === 'home' && route === '/$chapter/publications/$id');
   return (
     <Link
@@ -109,7 +109,7 @@ export function useMoreSheet() {
     show: () => {
       void router.navigate({
         href: location,
-        state: (now) => Object.assign({}, now, { more: true }),
+        state: (now) => ({ ...now, more: now.__TSR_key ?? now.key ?? true }),
         resetScroll: false,
       });
     },
@@ -125,7 +125,11 @@ export function useMoreSheet() {
 export function useWhere() {
   const { chapter = '', place } = useParams({ strict: false });
   const route = useMatches({ select: (matches) => matches.at(-1)?.routeId });
-  return { chapter, place: route === '/$chapter/playbooks/$id' ? 'playbooks' : place, route };
+  return {
+    chapter,
+    place: (route?.startsWith('/$chapter/playbooks/') ?? false) ? 'playbooks' : place,
+    route,
+  };
 }
 type Where = ReturnType<typeof useWhere>;
 

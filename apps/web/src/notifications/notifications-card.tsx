@@ -20,7 +20,7 @@ const words = text.notifications;
 type Notice = Notifications['notifications'][number];
 
 interface RowDetails {
-  told: Omit<Notification, 'id' | 'task'> | Extract<Notice, { kind: 'feed' }>;
+  told: Omit<Notification, 'id' | 'task'> | Extract<Notice, { subject: unknown }>;
   title: ReactNode;
   zone: string;
 }
@@ -33,12 +33,14 @@ function ToldDetails({ told, title, zone }: RowDetails) {
       <p className="leading-reading wrap-anywhere">
         {told.kind === 'feed'
           ? text.feed.activityOn(told.cheers, told.comments)
-          : words.told[told.kind](told.by)}{' '}
-        “{title}”{told.kind === 'feed' ? '.' : words.after(told.kind, told.to)}
+          : told.kind === 'suggestion'
+            ? text.playbooks.suggestedBy(told.by)
+            : words.told[told.kind](told.by)}{' '}
+        “{title}”{'subject' in told ? '.' : words.after(told.kind, told.to)}
       </p>
       <p className="text-body-sm text-ink-soft">
         <time dateTime={told.at}>{text.when(dayOf(at, zone), timeOfDay(at, zone))}</time>
-        {told.kind !== 'feed' && told.over && ` · ${words.over}`}
+        {'over' in told && told.over && ` · ${words.over}`}
       </p>
     </>
   );
@@ -71,21 +73,24 @@ export function Told({
   zone: string;
   fromBell?: boolean;
 }) {
-  const { chapter } = useMe();
-  const subject = told.kind === 'feed' ? told.subject : { ...told.task, kind: 'task' };
+  const { chapter, member } = useMe();
+  const subject = 'subject' in told ? told.subject : { ...told.task, kind: 'task' };
   const to =
     subject.kind === 'task'
       ? '/$chapter/task/$id'
-      : subject.kind === 'member'
-        ? '/$chapter/people/$id'
-        : '/$chapter/publications/$id';
+      : subject.kind === 'playbook'
+        ? '/$chapter/playbooks/$id'
+        : subject.kind === 'member'
+          ? '/$chapter/people/$id'
+          : '/$chapter/publications/$id';
   if (fromBell)
     return (
       <li>
         <Link
           to="/$chapter/notifications/$id"
           params={{ chapter: chapter.slug, id: told.id }}
-          state={{ pressed: true }}
+          search={{ recipient: member.id }}
+          state={{ pressed: true, notificationMember: member.id }}
           className="group grid min-h-control-dense grid-cols-1 gap-4 py-8"
         >
           <ToldDetails
@@ -113,7 +118,7 @@ export function Told({
         <Link
           to={to}
           params={{ chapter: chapter.slug, id: subject.id }}
-          state={{ pressed: true, notification: told.id }}
+          state={{ pressed: true, notification: told.id, notificationMember: member.id }}
           className="group grid min-h-control-dense grid-cols-1 gap-4 py-16 group-first/notice:pt-0 group-last/notice:pb-0 active:text-ink-soft"
         >
           {contents}

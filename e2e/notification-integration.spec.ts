@@ -81,3 +81,83 @@ test('Grouped feedback and task notices share the live bell, read state and Home
     await actor.close();
   }
 });
+
+for (const from of ['home', 'notifications']) {
+  for (const change of ['a new comment arrives', 'the last cheer is withdrawn']) {
+    test(`Reload and Forward preserve the record opened from ${from} when ${change} @phone`, async ({
+      page,
+      browser,
+    }) => {
+      const gamma = await gammaWith(page, { nora: 'member' });
+      const actor = await browser.newContext({ storageState: await page.context().storageState() });
+      try {
+        const home = '/' + gamma.slug + '/home';
+        const other = await actor.newPage();
+        await other.goto(home);
+        const feedRow = other.getByRole('listitem').filter({ hasText: 'Nora Example joined' });
+        const cheer = feedRow.getByRole('button', { name: /Cheer/ });
+        const toggle = async () => {
+          const saved = other.waitForResponse((r) => r.url().endsWith('/cheer') && r.ok());
+          await cheer.click();
+          await saved;
+        };
+        await toggle();
+        await gamma.signInAs('nora');
+        await page.goto('/' + gamma.slug + '/' + from);
+        const group = page.getByRole('link', { name: /cheer.*on.*Nora Example/ });
+        const profile = page.getByRole('heading', { name: names.nora, exact: true });
+        const bell = page.getByRole('banner').getByRole('link', { name: /^Notifications/ });
+        let reads = 0;
+        page.on('request', (r) => {
+          if (r.url().endsWith('/read')) reads++;
+        });
+        await group.press('Enter');
+        await expect(profile).toBeVisible();
+        await expect(bell).toHaveAccessibleName('Notifications, 0 unread');
+        expect.soft(reads).toBe(1);
+
+        const updated = change === 'a new comment arrives';
+        if (updated) {
+          await feedRow.getByRole('button', { name: /Comments/ }).click();
+          await feedRow.getByRole('textbox', { name: 'Add a comment' }).fill('Welcome aboard.');
+          await feedRow.getByRole('button', { name: 'Post comment' }).click();
+          await expect(bell).toHaveAccessibleName('Notifications, 1 unread');
+        } else {
+          await toggle();
+        }
+        await page.goBack();
+        await expect(page).toHaveURL('/' + gamma.slug + '/' + from);
+        if (updated) await expect(group).toContainText('1 cheer and 1 comment');
+        else await expect(group).toHaveCount(0);
+        await page.goForward();
+        await expect(profile).toBeVisible();
+        await expect(bell).toHaveAccessibleName(`Notifications, ${updated ? 1 : 0} unread`);
+        expect(reads).toBe(1);
+        await page.reload();
+        await expect(profile).toBeVisible();
+        await expect(bell).toHaveAccessibleName(`Notifications, ${updated ? 1 : 0} unread`);
+        expect(reads).toBe(1);
+
+        if (updated) {
+          await page.getByRole('button', { name: 'More', exact: true }).click();
+          await expect(page.getByRole('dialog', { name: 'More' })).toBeVisible();
+          await page.reload();
+          await page
+            .getByRole('dialog', { name: 'More' })
+            .getByRole('button', { name: 'Close' })
+            .click();
+          await expect(profile).toBeVisible();
+          await expect(bell).toHaveAccessibleName('Notifications, 1 unread');
+          expect(reads).toBe(1);
+          await page.goBack();
+          await group.press('Enter');
+          await expect(profile).toBeVisible();
+          await expect(bell).toHaveAccessibleName('Notifications, 0 unread');
+          expect(reads).toBe(2);
+        }
+      } finally {
+        await actor.close();
+      }
+    });
+  }
+}

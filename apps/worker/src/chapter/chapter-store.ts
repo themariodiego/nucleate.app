@@ -12,7 +12,8 @@ import {
   type Feed,
   type FeedPage,
   type Publication,
-  type Playbook,
+  type GuideContent,
+  type GuideChange,
   type InviteRefused,
   type MemberChange,
   type NewTask,
@@ -56,6 +57,14 @@ import { changed, isActive, seen, seenColumns } from './members';
 import { preferences, setPreference, deliver, pendingMail } from './mail';
 import { needsDigestSchedule, scheduleDigests } from './digest';
 import { checklist, stepDone } from './onboarding';
+import {
+  createGuide,
+  publishedGuides,
+  reviseGuide,
+  suggest,
+  suggestionsFor,
+  versionsOf,
+} from './playbooks';
 import { notificationsFor } from './notifications';
 import { daysPass, nudgePass, snoozeTask, stillOnIt, type Nudged } from './nudges';
 import {
@@ -74,6 +83,7 @@ import {
   onboardingSteps,
   photos,
   playbooks,
+  playbookSuggestions,
   publications,
   settings,
   submissions,
@@ -1059,6 +1069,13 @@ export class ChapterStore extends DurableObject<Env> {
       const actor = this.#actor(tx, userId);
       if (!actor) return undefined;
       return (
+        (tx
+          .select({ n: count() })
+          .from(playbookSuggestions)
+          .where(
+            and(eq(playbookSuggestions.recipient, actor.id), eq(playbookSuggestions.read, false)),
+          )
+          .get()?.n ?? 0) +
         unreadFeedbackCount(tx, actor.id) +
         (tx
           .select({ n: count() })
@@ -1069,10 +1086,27 @@ export class ChapterStore extends DurableObject<Env> {
     });
   }
 
-  openNotification(userId: string, id: string) {
+  openNotification(userId: string, id: string, expectedMember: string) {
     const found = this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
       if (!actor) return undefined;
+      if (actor.id !== expectedMember) return 'member-changed' as const;
+      if (id.startsWith('guide:')) {
+        const [notice] = tx
+          .update(playbookSuggestions)
+          .set({ read: true })
+          .where(
+            and(
+              eq(playbookSuggestions.recipient, actor.id),
+              eq(playbookSuggestions.id, id.slice('guide:'.length)),
+            ),
+          )
+          .returning({ id: playbookSuggestions.guideId })
+          .all();
+        return (
+          notice && { subject: { kind: 'playbook' as const, id: notice.id }, recipient: actor.id }
+        );
+      }
       if (id.startsWith('feed:')) {
         const subject = openFeedbackNotice(tx, actor.id, id.slice('feed:'.length));
         return subject && { subject, recipient: actor.id };
@@ -1090,6 +1124,7 @@ export class ChapterStore extends DurableObject<Env> {
         }
       );
     });
+    if (found === 'member-changed') return found;
     if (found) this.#notifyTabs(found.recipient);
     return found?.subject;
   }
@@ -1188,16 +1223,63 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /** Published guides belong to this store. Only an active member may read them. */
-  playbooksFor(userId: string): Playbook[] | undefined {
-    if (!this.memberOf(userId)) return undefined;
-    const { id, title, category, purpose, reviewedAt, body } = playbooks;
-    return this.#db
-      .select({ id, title, category, purpose, body, reviewedAt, owner: members.name })
-      .from(playbooks)
-      .leftJoin(members, eq(playbooks.ownerId, members.id))
-      .orderBy(title)
-      .all()
-      .map((guide) => ({ ...guide, reviewedAt: guide.reviewedAt?.toISOString() ?? null }));
+  playbooksFor(userId: string) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      return actor && publishedGuides(tx, actor);
+    });
+  }
+
+  guideVersions(userId: string, id: string) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      return can(actor, 'publish-playbooks') ? versionsOf(tx, id) : 'forbidden';
+    });
+  }
+
+  publishGuide(
+    userId: string,
+    id: string,
+    write: { content: GuideContent; expectedMember?: string | undefined } | GuideChange,
+    now: Date,
+  ) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (write.expectedMember !== undefined && actor.id !== write.expectedMember)
+        return 'member-changed';
+      if (!can(actor, 'publish-playbooks')) return 'forbidden';
+      return 'base' in write
+        ? reviseGuide(tx, actor, id, write, now)
+        : createGuide(tx, actor, id, write.content, now);
+    });
+  }
+
+  suggestGuideChange(
+    userId: string,
+    guideId: string,
+    id: string,
+    body: string,
+    now: Date,
+    expectedMember?: string,
+  ) {
+    const result = this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expectedMember !== undefined && actor.id !== expectedMember)
+        return { status: 'member-changed' as const, recipients: [] };
+      return suggest(tx, actor, guideId, id, body, now);
+    });
+    for (const recipient of result?.recipients ?? []) this.#notifyTabs(recipient);
+    return result?.status;
+  }
+
+  guideSuggestions(userId: string, id: string) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      return actor && suggestionsFor(tx, actor, id);
+    });
   }
 
   /**

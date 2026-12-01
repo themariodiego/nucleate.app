@@ -3,6 +3,8 @@ import {
   leaderboards,
   memberStatuses,
   mailKinds,
+  type GuideContent,
+  type GuidePublication,
   type MailMessage,
   notificationKinds,
   roles,
@@ -92,9 +94,46 @@ export const playbooks = sqliteTable('playbooks', {
   category: text().notNull().default('Getting started'),
   purpose: text().notNull().default('Find your first steps in the chapter.'),
   ownerId: text().references(() => members.id),
+  version: integer().notNull().default(1),
+  publication: text({ mode: 'json' }).$type<GuidePublication>(),
   reviewedAt: integer({ mode: 'timestamp_ms' }),
   createdAt,
 });
+
+// The current publication lives in playbooks. Publishing archives the displaced version first.
+export const playbookVersions = sqliteTable(
+  'playbook_versions',
+  {
+    guideId: text()
+      .notNull()
+      .references(() => playbooks.id, { onDelete: 'cascade' }),
+    version: integer().notNull(),
+    content: text({ mode: 'json' }).$type<GuideContent>().notNull(),
+    publication: text({ mode: 'json' }).$type<GuidePublication>(),
+  },
+  (row) => [primaryKey({ columns: [row.guideId, row.version] })],
+);
+
+// A suggestion doubles as an inbox item for each owner. Opening it retains the words on the guide.
+export const playbookSuggestions = sqliteTable(
+  'playbook_suggestions',
+  {
+    id: text().notNull(),
+    recipient: text()
+      .notNull()
+      .references(() => members.id),
+    guideId: text()
+      .notNull()
+      .references(() => playbooks.id, { onDelete: 'cascade' }),
+    byId: text()
+      .notNull()
+      .references(() => members.id),
+    body: text().notNull(),
+    read: integer({ mode: 'boolean' }).notNull().default(false),
+    createdAt,
+  },
+  (row) => [primaryKey({ columns: [row.id, row.recipient] })],
+);
 
 export const onboardingSteps = sqliteTable('onboarding_steps', {
   id,

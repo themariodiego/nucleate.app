@@ -21,6 +21,10 @@ import {
   peopleSchema,
   onboardingSchema,
   playbooksSchema,
+  versionsSchema,
+  suggestionsSchema,
+  type GuideChange,
+  type GuideContent,
   pendingInvitationsSchema,
   personSchema,
   sessionSchema,
@@ -67,6 +71,10 @@ class Refused extends Error {
 /** Why something that was asked of the server with `ask` did not come: a `Refusal`, whatever went wrong. */
 export const refusalOf = (error: unknown): Refusal =>
   error instanceof Refused ? error.refusal : 'failed';
+
+/** A draft's expected chapter member no longer matches the signed-in member. */
+export const memberChanged = (error: unknown) =>
+  error instanceof Refused && error.said?.status === 412;
 
 /** Whether the server answered at all, refusing: a request with no answer may have been carried out. */
 export const wasAnswered = (error: unknown) => error instanceof Refused && error.said !== undefined;
@@ -348,10 +356,12 @@ export const api = {
     };
     return count;
   },
-  openNotification: async (chapter: string, id: string) => {
+  openNotification: async (chapter: string, id: string, expectedMember: string) => {
     return notificationOpenedSchema.parse(
       await (
-        await ask(`/api/c/${chapter}/notifications/${encodeURIComponent(id)}/read`, 'POST')
+        await ask(`/api/c/${chapter}/notifications/${encodeURIComponent(id)}/read`, 'POST', {
+          expectedMember,
+        })
       ).json(),
     ).subject;
   },
@@ -362,6 +372,47 @@ export const api = {
   },
   playbooks: async (chapter: string) =>
     playbooksSchema.parse(await (await ask(`/api/c/${chapter}/playbooks`)).json()),
+  publishGuide: async (
+    chapter: string,
+    id: string,
+    write: GuideChange | { content: GuideContent },
+    expectedMember: string,
+  ) => {
+    const path = '/api/c/' + chapter + '/playbooks';
+    try {
+      if ('base' in write)
+        await ask(path + '/' + encodeURIComponent(id), 'PUT', { ...write, expectedMember });
+      else await ask(path, 'POST', { id, ...write, expectedMember });
+      return 'saved' as const;
+    } catch (error) {
+      if (error instanceof Refused && error.said?.status === 409) return 'conflict' as const;
+      throw error;
+    }
+  },
+  guideVersions: async (chapter: string, id: string) =>
+    versionsSchema.parse(
+      await (
+        await ask('/api/c/' + chapter + '/playbooks/' + encodeURIComponent(id) + '/versions')
+      ).json(),
+    ),
+  guideSuggestions: async (chapter: string, id: string) =>
+    suggestionsSchema.parse(
+      await (
+        await ask('/api/c/' + chapter + '/playbooks/' + encodeURIComponent(id) + '/suggestions')
+      ).json(),
+    ),
+  suggestGuideChange: (
+    chapter: string,
+    guide: string,
+    id: string,
+    body: string,
+    expectedMember: string,
+  ) =>
+    ask('/api/c/' + chapter + '/playbooks/' + encodeURIComponent(guide) + '/suggestions', 'PUT', {
+      id,
+      body,
+      expectedMember,
+    }),
   notifications: async (chapter: string, unread = false) =>
     notificationsSchema.parse(
       await (await ask(`/api/c/${chapter}/notifications${unread ? '?unread=1' : ''}`)).json(),

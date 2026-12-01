@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { ChapterStore } from '../chapter/chapter-store';
 import { askerHeader } from '../chapter/doors';
 import { clock } from '../clock';
+import { removeOnboarding } from './migration-fixtures';
 import { resetDemoData } from '../demo/demo';
 
 const alpha = () => env.CHAPTER.getByName('demo-alpha');
@@ -37,11 +38,15 @@ it('combines task notices and grouped feedback, keeps read history, and revives 
     cheers: 1,
     comments: 1,
   });
-  expect(await alpha().openNotification(lead, 'feed:' + item)).toBeUndefined();
+  expect(await alpha().openNotification(lead, 'feed:' + item, 'member-' + lead)).toBeUndefined();
   expect(
-    await env.CHAPTER.getByName('demo-beta').openNotification(recipient, 'feed:' + item),
+    await env.CHAPTER.getByName('demo-beta').openNotification(
+      recipient,
+      'feed:' + item,
+      'member-' + recipient,
+    ),
   ).toBeUndefined();
-  expect(await alpha().openNotification(recipient, 'feed:' + item)).toEqual({
+  expect(await alpha().openNotification(recipient, 'feed:' + item, 'member-' + recipient)).toEqual({
     kind: 'session',
     id: 'alpha-outline',
   });
@@ -58,13 +63,17 @@ it('combines task notices and grouped feedback, keeps read history, and revives 
   await alpha().feedbackFor(lead, item, { on: false }); // Only the new contribution is withdrawn.
   expect(await alpha().unreadCount(recipient)).toBe(1);
   const taskNotice = unread.find((n) => n.kind === 'mentioned');
-  expect(await alpha().openNotification(recipient, taskNotice?.id ?? '')).toEqual({
+  expect(
+    await alpha().openNotification(recipient, taskNotice?.id ?? '', 'member-' + recipient),
+  ).toEqual({
     kind: 'task',
     id: task,
   });
   expect(await alpha().unreadCount(recipient)).toBe(0);
   await alpha().changeMember(lead, member, { status: 'paused' }, now);
-  expect(await alpha().openNotification(recipient, 'feed:' + item)).toBeUndefined();
+  expect(
+    await alpha().openNotification(recipient, 'feed:' + item, 'member-' + recipient),
+  ).toBeUndefined();
 });
 
 it('opens each grouped subject and counts groups beyond the first hundred unread rows', async () => {
@@ -78,7 +87,7 @@ it('opens each grouped subject and counts groups beyond the first hundred unread
     ],
   ] as const) {
     await alpha().feedbackFor(owner === lead ? recipient : lead, id, { on: true });
-    expect(await alpha().openNotification(owner, 'feed:' + id)).toEqual(subject);
+    expect(await alpha().openNotification(owner, 'feed:' + id, 'member-' + owner)).toEqual(subject);
   }
   for (let n = 0; n < 101; n++) await mention();
   await alpha().feedbackFor(lead, item, { on: true });
@@ -111,7 +120,7 @@ it('invalidates the recipient bell for feedback writes, withdrawals and reads wi
     expect(await next).toBe(liveEvents.notifications);
   };
   await notified(() => alpha().feedbackFor(lead, item, { on: true }));
-  await notified(() => alpha().openNotification(recipient, 'feed:' + item));
+  await notified(() => alpha().openNotification(recipient, 'feed:' + item, 'member-' + recipient));
   await notified(() =>
     alpha().feedbackFor(lead, item, { id: crypto.randomUUID(), body: 'A second thought.' }),
   );
@@ -127,11 +136,17 @@ it('upgrades a populated NA-37 chapter without replaying installed feed migratio
   const feed = await alpha().feedFor(recipient);
   const before = await runInDurableObject(alpha(), (_: ChapterStore, { storage }) => {
     // Reconstruct the exact pre-NA-39 schema, retaining its installed migration ledger and data.
-    storage.sql.exec('DROP TABLE onboarding_progress');
-    storage.sql.exec('DROP INDEX onboarding_xp_once');
-    for (const column of ['playbook_id', 'kind'])
-      storage.sql.exec('ALTER TABLE onboarding_steps DROP COLUMN ' + column);
-    for (const column of ['owner_id', 'reviewed_at', 'category', 'purpose'])
+    removeOnboarding(storage.sql);
+    storage.sql.exec('DROP TABLE playbook_suggestions');
+    storage.sql.exec('DROP TABLE playbook_versions');
+    for (const column of [
+      'publication',
+      'version',
+      'owner_id',
+      'reviewed_at',
+      'category',
+      'purpose',
+    ])
       storage.sql.exec('ALTER TABLE playbooks DROP COLUMN ' + column);
     for (const table of ['mail_queue', 'mail_off', 'digest_schedule', 'mail_preference_revisions'])
       storage.sql.exec('DROP TABLE ' + table);
@@ -166,7 +181,7 @@ it('upgrades a populated NA-37 chapter without replaying installed feed migratio
   expect(await alpha().feedbackFor(recipient, item, 'read')).toMatchObject([
     { body: 'Keep this discussion.' },
   ]);
-  expect(await alpha().openNotification(recipient, 'feed:' + item)).toEqual({
+  expect(await alpha().openNotification(recipient, 'feed:' + item, 'member-' + recipient)).toEqual({
     kind: 'session',
     id: 'alpha-outline',
   });

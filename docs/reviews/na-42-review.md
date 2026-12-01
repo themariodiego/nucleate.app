@@ -1,6 +1,6 @@
 # NA-42 — Write and update playbooks
 
-**Verdict — Send back.** Reload and Forward now preserve newer feedback. The read request can still consume another signed-in member’s notice after an account switch. The owner-authorized third cycle was used. Two earlier authoring issues are also recorded below.
+**Verdict — Approved for QA.** The authorized review closed on the amended source after the independent code and design approvals. All 347 browser cases passed on the final handoff `32ba84c`.
 
 | Criterion | Coverage at first review |
 | --- | --- |
@@ -58,3 +58,26 @@ The builder reported 1,100 unit and Worker tests, 329 desktop and phone browser 
 - A successful delayed publish closes More and moves focus to the guide title while the author is using the menu. Preserve the active menu and keyboard position. Independent design reproduced this at both sizes. See `apps/web/src/playbooks/guide-editor.tsx`, function `publish`, and the screenshots `phone-publish-more-before.png` and `phone-publish-more-after.png` in `test-results/design/na-42/fresh-f2efd0c/`.
 
 **Should fix.** Older router entries can store `more: true`. Dismissing a reloaded legacy sheet can leave its underlying bell entry on “Opening notification…”. The wider review also suggested loading authoring modules when needed, keeping “Open guide” above the version comparison to avoid a layout jump, and shortening the restricted editor heading.
+
+## Review of the draft, recipient and focus corrections
+
+The current cycle began at `18d9a8e`. The first submission `d2d1d0d` passed all four acceptance tests, 337 full browser cases and 1,100 unit and Worker tests. It fixed separate creations, a normal click after an account switch, and a delayed publish while More or a navigation link was focused.
+
+The review also exercised four adjacent paths covered by the owner’s instruction to address blocking findings in this review:
+
+- Resuming the same local draft in two tabs allowed a stale snapshot to overwrite another change. Preserve both fields or make a conflicting version explicitly recoverable. See `apps/web/src/use-comment-draft.ts`, line 41.
+- A native new-tab open from a stale bell item lost its intended recipient. Confirm that the real link cannot mark the second member’s copy read. See `apps/web/src/notifications/notifications-screen.tsx`, line 107.
+- If the author focuses a link in the preview while publishing, the confirmation removes the link, leaving focus on the document body. Focus the confirmation's action only when the focused part of the preview disappears. See `phone-preview-link-after-published.png`.
+- Removing a draft in a second tab also removes its focused Resume link in the library. Move focus to another draft or Write a playbook only when necessary. See `desktop-library-draft-removed.png`.
+
+The screenshots for both keyboard findings are in `test-results/design/NA-42/current/`. The builder addressed these four paths within the same review. The same independent reviewers checked the amended behavior.
+
+### Verification of the amended source
+
+The same reviewers approved the completed correction. Separate creations retain their titles, bodies and IDs. Resuming the same guide in two tabs preserves independent field edits and makes conflicting values recoverable after reload. A native notification link carries the intended recipient. Wrong-account opens leave both members’ copies unread and store no successful receipt. A delayed publish now preserves More or other navigation focus and hands the keyboard to Open guide when a focused preview control disappears. Removing a focused draft in a second tab also produces a deliberate keyboard destination.
+
+The Playbooks area loads on demand. A bookmark, editor or version-history visit can open the route directly. A reader who tabs to navigation while the editor or history loads keeps that position. The design reviewer checked these flows at 390 × 844 and 1440 × 900 on `49a3e8a`. The final handoff `32ba84c` changed only the tracker. The four freshly seeded builder recordings passed.
+
+Two code follow-ups remain nonblocking. Under browser storage exhaustion, choosing between conflicting draft versions can keep prompting in the same tab. A bookmarked guide heading can still take focus after the reader moves during that guide’s data load. The design reviewer suggested matching the loading card’s button placement to the editor’s two actions. The earlier legacy More history compatibility note remains on the ticket.
+
+The independent verification on `32ba84c` passed typecheck, lint, formatting, all 1,102 unit and Worker tests, and all 347 desktop and phone browser cases. The five browser shards reproduced the complete inventory exactly once with zero skips, retries or failures. Backlog coverage was 30 of 30, all 185 isolation checks passed, and both builds and migrations passed. The shell measured 172.8 KB of 180 KB and Playbooks 6.4 KB of 60 KB.

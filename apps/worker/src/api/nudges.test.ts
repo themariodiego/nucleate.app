@@ -74,7 +74,7 @@ async function signedIn(person: string, chapter = person.split('.')[0]) {
       return notificationsSchema
         .parse(await answer.json())
         .notifications.map((n) =>
-          n.kind === 'feed' ? n.kind : `${n.kind} ${n.task.id}${n.over ? ' over' : ''}`,
+          'subject' in n ? n.kind : `${n.kind} ${n.task.id}${n.over ? ' over' : ''}`,
         );
     },
     /** Days pass in the chapter, as the local app's tests ask it, with the seed token. */
