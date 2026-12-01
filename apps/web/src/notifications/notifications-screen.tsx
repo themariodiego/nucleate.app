@@ -95,7 +95,10 @@ export function NotificationDestination({ children }: { children: ReactNode }) {
   );
 }
 
-type NotificationProps = { id: string; children?: ReactNode };
+interface NotificationProps {
+  id: string;
+  children?: ReactNode;
+}
 
 export function OpenNotification({ id, children }: NotificationProps) {
   const { chapter, member } = useMe();
