@@ -8,10 +8,11 @@ import { text } from './text';
 import { Card } from './ui/card';
 import { Icon } from './ui/icon';
 import { NotLoaded } from './ui/not-loaded';
-import { Bar, waitingBlock } from './ui/skeleton';
+import { Bar } from './ui/skeleton';
 
 const words = text.onboarding;
 const layout = 'grid grid-cols-1 gap-16';
+const header = 'flex flex-wrap items-baseline justify-between gap-8';
 const action =
   'inline-flex min-h-control-dense min-w-control-dense items-center py-8 underline underline-offset-4';
 
@@ -69,12 +70,21 @@ function Step({ step }: { step: Onboarding[number] }) {
 
 export const onboardingWaiting = (
   <Card aria-busy className={layout}>
-    <p aria-hidden className="text-title-sm">
-      <Bar>{words.title}</Bar>
-    </p>
-    <div aria-hidden className="grid gap-8">
+    <div aria-hidden className={header}>
+      <p className="text-title-sm">
+        <Bar>{words.title}</Bar>
+      </p>
+      <p className="text-body-sm">
+        <Bar>{words.progress(0, 5)}</Bar>
+      </p>
+    </div>
+    <div aria-hidden className="divide-y divide-line">
       {Array.from({ length: 5 }, (_, i) => (
-        <div key={i}>{waitingBlock('h-control-dense rounded-field')}</div>
+        <div key={i}>
+          <div className="flex min-h-control-dense items-center">
+            <span className="h-16 w-2/3 rounded-field bg-line" />
+          </div>
+        </div>
       ))}
     </div>
     <p className="sr-only">{text.load.waiting}</p>
@@ -92,7 +102,7 @@ export function OnboardingCard({ result }: { result: ReturnType<typeof useAnswer
   const steps = result.state === 'ready' ? result.data : [];
   return (
     <Card role="region" aria-labelledby="first-steps" className={layout}>
-      <div className="flex flex-wrap items-baseline justify-between gap-8">
+      <div className={header}>
         <h2 id="first-steps" className="text-title-sm">
           {words.title}
         </h2>
@@ -109,7 +119,7 @@ export function OnboardingCard({ result }: { result: ReturnType<typeof useAnswer
           {steps.map((step) => (
             <li key={step.id} className="flex min-h-control-dense items-center gap-12">
               <Icon icon={step.done ? Check : Circle} />
-              <div className="min-w-0 flex-1 wrap-anywhere">
+              <div className="grid min-h-control-dense min-w-0 flex-1 content-center justify-items-start wrap-anywhere">
                 <Step step={step} />
               </div>
               {step.done && <span className="text-caption text-ink-soft">{words.done}</span>}
