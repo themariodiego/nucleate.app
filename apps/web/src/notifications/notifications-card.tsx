@@ -89,6 +89,7 @@ export function Told({
         <Link
           to="/$chapter/notifications/$id"
           params={{ chapter: chapter.slug, id: told.id }}
+          search={{ recipient: member.id }}
           state={{ pressed: true, notificationMember: member.id }}
           className="group grid min-h-control-dense grid-cols-1 gap-4 py-8"
         >

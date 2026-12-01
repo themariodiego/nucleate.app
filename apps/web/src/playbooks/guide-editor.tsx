@@ -1,6 +1,5 @@
 import {
   guideContentSchema,
-  guideDraftSchema,
   guideLimits,
   type GuideContent,
   type Playbook,
@@ -9,16 +8,26 @@ import { useRef, useState } from 'react';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { api, memberChanged } from '../api';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
-import { useStoredDraft } from '../use-comment-draft';
 import { text } from '../text';
 import { Button } from '../ui/button';
+import { KeyboardPlace } from '../ui/keyboard-place';
 import { Card } from '../ui/card';
 import { Field, TextArea } from '../ui/field';
 import { GuideBody } from './guide-body';
+import { GuideDraftConflict } from './guide-draft-conflict';
 
-import { editorDraftKey, guideScope } from './guide-drafts';
+import {
+  changeGuideDraft,
+  clearGuideDraft,
+  editorDraftKey,
+  fieldVersions,
+  guideScope,
+  guideSnapshot,
+  latestGuideDraft,
+} from './guide-drafts';
 
 const words = text.playbooks;
+const fields = Object.keys(guideContentSchema.shape) as (keyof GuideContent)[];
 export function GuideEditor({ guide, slot = '' }: { guide?: Playbook; slot?: string }) {
   const { chapter, member } = useMe();
   const navigate = useNavigate();
@@ -33,7 +42,6 @@ export function GuideEditor({ guide, slot = '' }: { guide?: Playbook; slot?: str
       guide?.id,
     );
   });
-  const [kept, keep, clear] = useStoredDraft(key, guideDraftSchema);
   const [initial] = useState(() => ({
     id: guide?.id ?? crypto.randomUUID(),
     base: guide?.version ?? null,
@@ -42,7 +50,10 @@ export function GuideEditor({ guide, slot = '' }: { guide?: Playbook; slot?: str
       ? { title: guide.title, category: guide.category, purpose: guide.purpose, body: guide.body }
       : { title: '', category: '', purpose: '', body: '' },
   }));
-  const draft = kept ?? initial;
+  const [shown, show] = useState(() => guideSnapshot(key, initial));
+  const draft = shown.draft;
+  const conflictFocus = useRef<keyof GuideContent | null>(null);
+  const conflicts = fields.filter((name) => fieldVersions(shown, name).length > 1);
   const { content, id } = draft;
   const newer = guide && guide.version > (draft.base ?? 0);
   const mounted = useRef<HTMLDivElement>(null);
@@ -66,6 +77,16 @@ export function GuideEditor({ guide, slot = '' }: { guide?: Playbook; slot?: str
           params: { chapter: chapter.slug, place: 'playbooks' },
           state: { pressed: true },
         });
+  const writeField = (name: keyof GuideContent, value: string) => {
+    setError('');
+    setInvalid(invalid.filter((field) => field !== name));
+    const next = changeGuideDraft(key, shown, name, {
+      ...draft,
+      content: { ...content, [name]: value },
+    });
+    if (fieldVersions(next, name).length > 1) conflictFocus.current = name;
+    show(next);
+  };
   const field = (name: keyof GuideContent) => ({
     label: words[name],
     name,
@@ -73,19 +94,21 @@ export function GuideEditor({ guide, slot = '' }: { guide?: Playbook; slot?: str
     value: content[name],
     maxLength: guideLimits[name],
     required: true,
+    readOnly: conflicts.includes(name),
     onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-      setError('');
-      setInvalid(invalid.filter((field) => field !== name));
-      keep({
-        ...draft,
-        submissionId: crypto.randomUUID(),
-        content: { ...content, [name]: event.target.value },
-      });
+      writeField(name, event.target.value);
     },
   });
   const publish = async (trigger: HTMLButtonElement) => {
     const from = window.location.pathname;
     if (busy) return;
+    const latest = latestGuideDraft(key, shown);
+    if (latest.generation !== shown.generation) {
+      show(latest);
+      setPreview(false);
+      setError(words.reviewDraft);
+      return;
+    }
     setBusy(true);
     setError('');
     try {
@@ -96,7 +119,7 @@ export function GuideEditor({ guide, slot = '' }: { guide?: Playbook; slot?: str
         member.id,
       );
       if (result === 'saved') {
-        clear(draft.submissionId);
+        clearGuideDraft(key, shown);
         if (!trigger.isConnected) return;
         if (
           window.location.pathname === from &&
@@ -114,13 +137,15 @@ export function GuideEditor({ guide, slot = '' }: { guide?: Playbook; slot?: str
   };
   if (published)
     return (
-      <Card className="grid justify-items-start gap-16">
-        <h1 className="text-title wrap-anywhere sm:text-title-lg">{published.title}</h1>
-        <p role="status">{words.published}</p>
-        <Button onClick={() => void reader()}>{words.openGuide}</Button>
-      </Card>
+      <KeyboardPlace>
+        <Card className="grid justify-items-start gap-16">
+          <h1 className="text-title wrap-anywhere sm:text-title-lg">{published.title}</h1>
+          <p role="status">{words.published}</p>
+          <Button onClick={() => void reader()}>{words.openGuide}</Button>
+        </Card>
+      </KeyboardPlace>
     );
-  return (
+  const editor = (
     <Card ref={mounted} className="grid grid-cols-1 gap-24">
       <h1
         key={String(preview)}
@@ -141,7 +166,7 @@ export function GuideEditor({ guide, slot = '' }: { guide?: Playbook; slot?: str
               disabled={busy}
               onClick={() => {
                 mounted.current?.querySelector('h1')?.focus();
-                keep({ ...draft, base: guide.version, submissionId: crypto.randomUUID() });
+                show(changeGuideDraft(key, shown, 'base', { ...draft, base: guide.version }));
                 setPreview(false);
                 setError('');
               }}
@@ -180,21 +205,37 @@ export function GuideEditor({ guide, slot = '' }: { guide?: Playbook; slot?: str
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
-            const parsed = guideContentSchema.safeParse(content);
+            const latest = latestGuideDraft(key, shown);
+            show(latest);
+            const conflict = fields.find((name) => fieldVersions(latest, name).length > 1);
+            if (conflict) {
+              conflictFocus.current = conflict;
+              return;
+            }
+            const parsed = guideContentSchema.safeParse(latest.draft.content);
             if (!parsed.success) {
-              const names = (
-                Object.keys(guideContentSchema.shape) as (keyof GuideContent)[]
-              ).filter((name) => parsed.error.issues.some((issue) => issue.path[0] === name));
+              const names = fields.filter((name) =>
+                parsed.error.issues.some((issue) => issue.path[0] === name),
+              );
               setInvalid(names);
               const first = names[0] && event.currentTarget.elements.namedItem(names[0]);
               if (first instanceof HTMLElement) first.focus();
               return;
             }
-            keep({ ...draft, content: parsed.data });
+            show({ ...latest, draft: { ...latest.draft, content: parsed.data } });
             setError('');
             setPreview(true);
           }}
         >
+          {conflicts.map((name) => (
+            <GuideDraftConflict
+              key={name}
+              field={name}
+              values={fieldVersions(shown, name)}
+              focus={conflictFocus}
+              choose={writeField}
+            />
+          ))}
           <Field {...field('title')} />
           <Field {...field('category')} />
           <Field {...field('purpose')} />
@@ -204,7 +245,7 @@ export function GuideEditor({ guide, slot = '' }: { guide?: Playbook; slot?: str
             <Button
               variant="secondary"
               onClick={() => {
-                clear(draft.submissionId);
+                clearGuideDraft(key, shown);
                 void close();
               }}
             >
@@ -225,4 +266,5 @@ export function GuideEditor({ guide, slot = '' }: { guide?: Playbook; slot?: str
       )}
     </Card>
   );
+  return <KeyboardPlace>{editor}</KeyboardPlace>;
 }

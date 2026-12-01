@@ -7,6 +7,7 @@ import { TitleTakesKeyboard, useMe, useTitleTakesKeyboard } from '../shell/chapt
 import { text } from '../text';
 import { Card } from '../ui/card';
 import { NotLoaded } from '../ui/not-loaded';
+import { titleLink } from '../ui/title-link';
 import { MailPreferencesCard } from './mail-preferences';
 import { Button } from '../ui/button';
 import { Told } from './notifications-card';
@@ -95,7 +96,15 @@ export function NotificationDestination({ children }: { children: ReactNode }) {
   );
 }
 
-export function OpenNotification({ id, children }: { id: string; children?: ReactNode }) {
+export function OpenNotification({
+  id,
+  forMember,
+  children,
+}: {
+  id: string;
+  forMember?: string | undefined;
+  children?: ReactNode;
+}) {
   const { chapter, member } = useMe();
   const router = useRouter();
   // The bell replaces its entry with the record once read. Keep the entry that started the
@@ -104,13 +113,16 @@ export function OpenNotification({ id, children }: { id: string; children?: Reac
     const state = router.history.location.state;
     return typeof state.more === 'string' ? state.more : (state.__TSR_key ?? state.key);
   });
-  const [recipient] = useState(() => router.history.location.state.notificationMember ?? member.id);
+  const [recipient] = useState(() => {
+    const original = router.history.location.state.notificationMember;
+    return original && forMember && original !== forMember ? undefined : (forMember ?? original);
+  });
   const sameMember = member.id === recipient;
   const receipt = ['notification-read', chapter.slug, recipient, entry, id].join(':');
   const [opened] = useState(() => (sameMember ? openedNotification(receipt) : undefined));
   const answer = useAnswer(async () => {
     // A reloaded history entry still belongs to the member who chose the notice.
-    if (!sameMember) return null;
+    if (!recipient || !sameMember) return null;
     try {
       return await readNotificationOnce(receipt, () =>
         api.openNotification(chapter.slug, id, recipient),
@@ -163,10 +175,23 @@ export function OpenNotification({ id, children }: { id: string; children?: Reac
   return (
     <Card className="grid justify-items-start gap-16">
       <h1 ref={heading} tabIndex={-1} aria-live="polite" className="text-title-sm">
-        {changed || answer.state === 'refused' ? words.openFailed : words.opening}
+        {!recipient || changed || answer.state === 'refused' ? words.openFailed : words.opening}
       </h1>
-      {changed && <p>{words.changedMember}</p>}
-      {(changed || answer.state === 'refused') && (
+      {!recipient && (
+        <>
+          <p>{words.unbound}</p>
+          <Link
+            to="/$chapter/notifications"
+            params={{ chapter: chapter.slug }}
+            state={{ pressed: true }}
+            className={titleLink}
+          >
+            {words.openInbox}
+          </Link>
+        </>
+      )}
+      {changed && recipient && <p>{words.changedMember}</p>}
+      {recipient && (changed || answer.state === 'refused') && (
         <Button
           variant="secondary"
           onClick={() => {

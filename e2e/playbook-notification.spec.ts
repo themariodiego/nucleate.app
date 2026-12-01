@@ -97,18 +97,24 @@ test('A changed sign-in refuses the original notice without recording a receipt 
   const popup = page.context().waitForEvent('page');
   await row.click({ button: 'middle' });
   const native = await popup;
-  await expect(native.getByRole('heading', {name:'This notification could not be opened'})).toBeVisible();
-  expect(await native.evaluate(() => Object.keys(sessionStorage).filter(key => key.startsWith('notification-read:')))).toEqual([]);
-  await expect(counts()).resolves.toEqual({count:1});
+  await expect(
+    native.getByRole('heading', { name: 'This notification could not be opened' }),
+  ).toBeVisible();
+  expect(
+    await native.evaluate(() =>
+      Object.keys(sessionStorage).filter((key) => key.startsWith('notification-read:')),
+    ),
+  ).toEqual([]);
+  await expect(counts()).resolves.toEqual({ count: 1 });
   await gamma.signInAs('greta');
-  await expect(counts()).resolves.toEqual({count:1});
+  await expect(counts()).resolves.toEqual({ count: 1 });
   // A bookmarked older link without a recipient must never take its owner from the new session.
   const old = new URL(native.url());
   old.search = '';
   old.hash = '';
   await native.goto(old.href);
-  await expect(native.getByRole('link', {name:'Open Notifications'})).toBeVisible();
-  await expect(counts()).resolves.toEqual({count:1});
+  await expect(native.getByRole('link', { name: 'Open Notifications' })).toBeVisible();
+  await expect(counts()).resolves.toEqual({ count: 1 });
   await native.close();
   await gamma.signInAs('carl');
   const read = () => page.waitForResponse((r) => r.url().endsWith('/read'));
@@ -140,9 +146,9 @@ test('A changed sign-in refuses the original notice without recording a receipt 
   await expect(counts()).resolves.toEqual({ count: 1 });
   await page.goto('/' + gamma.slug + '/notifications');
   const currentPopup = page.context().waitForEvent('page');
-  await row.click({button:'middle'});
+  await row.click({ button: 'middle' });
   const current = await currentPopup;
   await expect(current).toHaveURL('/' + gamma.slug + '/playbooks/' + welcome.id);
-  await expect(counts()).resolves.toEqual({count:0});
+  await expect(counts()).resolves.toEqual({ count: 0 });
   await current.close();
 });

@@ -7,6 +7,7 @@ import { text } from '../text';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { Choice } from '../ui/choice';
+import { KeyboardPlace } from '../ui/keyboard-place';
 import { EmptyState } from '../ui/empty-state';
 import { Field } from '../ui/field';
 import { NotLoaded } from '../ui/not-loaded';
@@ -56,37 +57,39 @@ function Library({ guides }: { guides: Playbook[] }) {
         {text.places.playbooks.name}
       </h1>
       {can(member, 'publish-playbooks') && (
-        <div className="grid justify-items-start gap-16">
-          <Button
-            onClick={() =>
-              void navigate({
-                to: '/$chapter/playbooks/new',
-                params: { chapter: chapter.slug },
-                state: { pressed: true },
-                hash: crypto.randomUUID(),
-              })
-            }
-          >
-            {words.write}
-          </Button>
-          {drafts.length > 0 && (
-            <ul className="grid gap-8">
-              {drafts.map((draft) => (
-                <li key={draft.key}>
-                  <Link
-                    to="/$chapter/playbooks/new"
-                    params={{ chapter: chapter.slug }}
-                    hash={draft.slot}
-                    state={{ pressed: true }}
-                    className={titleLink}
-                  >
-                    {words.resumeDraft(draft.title.trim())}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        <KeyboardPlace>
+          <div className="grid justify-items-start gap-16">
+            <Button
+              onClick={() =>
+                void navigate({
+                  to: '/$chapter/playbooks/new',
+                  params: { chapter: chapter.slug },
+                  state: { pressed: true },
+                  hash: crypto.randomUUID(),
+                })
+              }
+            >
+              {words.write}
+            </Button>
+            {drafts.length > 0 && (
+              <ul className="grid gap-8">
+                {drafts.map((draft) => (
+                  <li key={draft.key}>
+                    <Link
+                      to="/$chapter/playbooks/new"
+                      params={{ chapter: chapter.slug }}
+                      hash={draft.slot}
+                      state={{ pressed: true }}
+                      className={titleLink}
+                    >
+                      {words.resumeDraft(draft.title.trim())}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </KeyboardPlace>
       )}
       {guides.length === 0 ? (
         <EmptyState>{words.empty}</EmptyState>

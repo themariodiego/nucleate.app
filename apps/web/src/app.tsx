@@ -200,9 +200,14 @@ const notificationList = createRoute({
 const notification = createRoute({
   getParentRoute: () => chapter,
   path: 'notifications/$id',
+  validateSearch: (search) => ({
+    recipient: typeof search.recipient === 'string' ? search.recipient : undefined,
+  }),
   component: () => {
-    const { id } = getRouteApi('/$chapter/notifications/$id').useParams();
-    return <OpenNotification key={id} id={id} />;
+    const route = getRouteApi('/$chapter/notifications/$id');
+    const { id } = route.useParams();
+    const { recipient } = route.useSearch();
+    return <OpenNotification key={id + ':' + (recipient ?? '')} id={id} forMember={recipient} />;
   },
 });
 const profile = createRoute({

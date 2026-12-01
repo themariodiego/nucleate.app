@@ -333,75 +333,92 @@ test('An open More menu keeps its keyboard position when a publication finishes 
   await expect(page.getByText('Prepare the seats.', { exact: true })).toBeVisible();
 });
 
-test('Two resume links merge different fields and keep both conflicting values through reload @phone', async ({page}) => {
+test('Two resume links merge different fields and keep both conflicting values through reload @phone', async ({
+  page,
+}) => {
   const gamma = await gammaWith(page);
   const library = '/' + gamma.slug + '/playbooks';
   await page.goto(library + '/new');
-  await page.getByLabel('Title',{exact:true}).fill('Welcome desk');
-  await page.getByLabel('Category',{exact:true}).fill('Events');
-  await page.getByLabel('Purpose',{exact:true}).fill('Welcome the chapter.');
+  await page.getByLabel('Title', { exact: true }).fill('Welcome desk');
+  await page.getByLabel('Category', { exact: true }).fill('Events');
+  await page.getByLabel('Purpose', { exact: true }).fill('Welcome the chapter.');
   await page.getByLabel('Guide text').fill('Set out the badges.');
   await page.goto(library);
   const other = await page.context().newPage();
   await other.goto(library);
-  for (const tab of [page,other]) {
-    await tab.getByRole('link',{name:/Resume draft.*Welcome desk/}).click();
-    await expect(tab.getByLabel('Title',{exact:true})).toHaveValue('Welcome desk');
+  for (const tab of [page, other]) {
+    await tab.getByRole('link', { name: /Resume draft.*Welcome desk/ }).click();
+    await expect(tab.getByLabel('Title', { exact: true })).toHaveValue('Welcome desk');
   }
-  await page.getByLabel('Title',{exact:true}).fill('Reception desk');
+  await page.getByLabel('Title', { exact: true }).fill('Reception desk');
   await other.getByLabel('Guide text').fill('Prepare the badges.');
   await page.reload();
-  await expect(page.getByLabel('Title',{exact:true})).toHaveValue('Reception desk');
+  await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Reception desk');
   await expect(page.getByLabel('Guide text')).toHaveValue('Prepare the badges.');
   await other.reload();
   await expect(other.getByLabel('Guide text')).toHaveValue('Prepare the badges.');
   await page.getByLabel('Guide text').fill('Sort by name.');
   await other.getByLabel('Guide text').fill('Sort by team.');
+  await expect(
+    other
+      .getByRole('group', { name: /Guide text.*two tabs/ })
+      .getByRole('button')
+      .first(),
+  ).toBeFocused();
   await other.reload();
-  const conflict = other.getByRole('group',{name:/Guide text.*two tabs/});
+  const conflict = other.getByRole('group', { name: /Guide text.*two tabs/ });
   await expect(conflict).toContainText('Sort by name.');
   await expect(conflict).toContainText('Sort by team.');
-  await conflict.getByRole('listitem').filter({hasText:'Sort by team.'}).getByRole('button',{name:'Keep this text'}).click();
+  await conflict
+    .getByRole('listitem')
+    .filter({ hasText: 'Sort by team.' })
+    .getByRole('button', { name: 'Keep this text' })
+    .click();
+  await expect(other.getByLabel('Guide text')).toBeFocused();
   await page.reload();
   await expect(page.getByLabel('Guide text')).toHaveValue('Sort by team.');
-  await expect(page.getByLabel('Title',{exact:true})).toHaveValue('Reception desk');
-  await expect(page.getByRole('group',{name:/Guide text.*two tabs/})).toHaveCount(0);
-  await page.getByRole('button',{name:'Preview'}).click();
+  await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Reception desk');
+  await expect(page.getByRole('group', { name: /Guide text.*two tabs/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Preview' }).click();
   await other.getByLabel('Guide text').fill('Use the updated team list.');
-  await page.getByRole('button',{name:'Publish', exact:true}).click();
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('changed in another tab');
   await expect(page.getByLabel('Guide text')).toHaveValue('Use the updated team list.');
-  await page.getByRole('button',{name:'Preview'}).click();
-  await page.getByRole('button',{name:'Publish',exact:true}).click();
-  await expect(page.getByText('Use the updated team list.',{exact:true})).toBeVisible();
+  await page.getByRole('button', { name: 'Preview' }).click();
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(page.getByText('Use the updated team list.', { exact: true })).toBeVisible();
 });
 
-test('Removing a focused resume link hands the keyboard to Write a playbook @phone', async ({page}) => {
+test('Removing a focused resume link hands the keyboard to Write a playbook @phone', async ({
+  page,
+}) => {
   const gamma = await gammaWith(page);
   const library = '/' + gamma.slug + '/playbooks';
   const writer = await page.context().newPage();
   await writer.goto(library + '/new');
-  await writer.getByLabel('Title',{exact:true}).fill('Welcome desk');
+  await writer.getByLabel('Title', { exact: true }).fill('Welcome desk');
   await page.goto(library);
-  const resume = page.getByRole('link',{name:/Resume draft.*Welcome desk/});
+  const resume = page.getByRole('link', { name: /Resume draft.*Welcome desk/ });
   await resume.focus();
-  await writer.getByRole('button',{name:'Cancel'}).click();
+  await writer.getByRole('button', { name: 'Cancel' }).click();
   await expect(resume).toHaveCount(0);
-  await expect(page.getByRole('button',{name:'Write a playbook'})).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Write a playbook' })).toBeFocused();
 });
 
-test('A removed preview link hands its keyboard to the published guide action @phone', async ({page}) => {
-  const gamma=await gammaWith(page);
-  const id=crypto.randomUUID();
-  await gamma.send('POST',gamma.at + '/playbooks',{id,content});
+test('A removed preview link hands its keyboard to the published guide action @phone', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page);
+  const id = crypto.randomUUID();
+  await gamma.send('POST', gamma.at + '/playbooks', { id, content });
   await page.goto('/' + gamma.slug + '/playbooks/' + id + '/edit');
   await page.getByLabel('Guide text').fill('[Room map](https://example.com/room)');
-  await page.getByRole('button',{name:'Preview'}).click();
-  const held=await holdAnswers(page,'**'+gamma.at+'/playbooks/'+id);
-  await page.getByRole('button',{name:'Publish',exact:true}).press('Enter');
+  await page.getByRole('button', { name: 'Preview' }).click();
+  const held = await holdAnswers(page, '**' + gamma.at + '/playbooks/' + id);
+  await page.getByRole('button', { name: 'Publish', exact: true }).press('Enter');
   await held.requested;
   await page.keyboard.press('Shift+Tab');
-  await expect(page.getByRole('link',{name:'Room map'})).toBeFocused();
+  await expect(page.getByRole('link', { name: 'Room map' })).toBeFocused();
   held.answer(true);
-  await expect(page.getByRole('button',{name:'Open guide'})).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Open guide' })).toBeFocused();
 });
