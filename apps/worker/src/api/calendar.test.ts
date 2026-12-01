@@ -21,7 +21,7 @@ it('round trips UTF-8, text delimiters and newlines in one RFC 5545 event', () =
     expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75);
   }
   const parse = (file: string) => {
-    const entry = new ICAL.Component(ICAL.parse(file)).getFirstSubcomponent('vevent');
+    const entry = ICAL.Component.fromString(file).getFirstSubcomponent('vevent');
     if (!entry) throw new Error('Missing calendar event');
     return new ICAL.Event(entry);
   };

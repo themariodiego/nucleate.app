@@ -87,7 +87,7 @@ test('AC3: download an importable calendar file for the event', async ({ page, a
     await link.click();
     const file = await downloading;
     expect(file.suggestedFilename()).toMatch(/\.ics$/i);
-    const component = new ICAL.Component(ICAL.parse(await readFile(await file.path(), 'utf8')));
+    const component = ICAL.Component.fromString(await readFile(await file.path(), 'utf8'));
     expect(component.name).toBe('vcalendar');
     expect(component.getFirstPropertyValue('version')).toBe('2.0');
     expect(component.getAllSubcomponents('vevent')).toHaveLength(1);
