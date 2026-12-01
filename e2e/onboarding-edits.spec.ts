@@ -46,6 +46,16 @@ test('a lost custom-step response preserves the scoped draft and retry ID', asyn
   await edit(page, slug);
   const field = page.getByLabel('New custom step');
   const add = page.getByRole('button', { name: 'Add step', exact: true });
+  const held = await holdAnswers(page, '**/onboarding/manage');
+  await field.fill(custom);
+  await add.press('Enter');
+  await held.requested;
+  await expect(page.getByRole('checkbox', { name: custom })).toBeVisible();
+  await expect(add).toBeFocused();
+  held.answer(false);
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: custom })).toHaveCount(0);
+  await expect(field).toHaveValue(custom);
   const ids: string[] = [];
   await page.route('**/onboarding/manage', async (route) => {
     if (route.request().method() !== 'PATCH') return route.continue();
@@ -55,7 +65,6 @@ test('a lost custom-step response preserves the scoped draft and retry ID', asyn
     if (ids.length === 1) await route.abort();
     else await route.fulfill({ response });
   });
-  await field.fill(custom);
   await add.press('Enter');
   await expect(page.getByRole('alert')).toBeVisible();
   await signInAs('nora');
