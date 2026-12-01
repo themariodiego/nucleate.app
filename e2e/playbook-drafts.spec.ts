@@ -422,3 +422,34 @@ test('A removed preview link hands its keyboard to the published guide action @p
   held.answer(true);
   await expect(page.getByRole('button', { name: 'Open guide' })).toBeFocused();
 });
+
+test('The editor keeps a shell control chosen while its code loads @phone', async ({ page, as }) => {
+  await as('alpha.coordinator');
+  const code = await holdAnswers(page, '**/src/playbooks/guide-editor.tsx*');
+  await page.goto('/alpha/playbooks/new', { waitUntil: 'commit' });
+  await code.requested;
+  const home = page.getByRole('link', { name: 'Home', exact: true }).first();
+  const board = page.getByRole('link', { name: 'Board', exact: true }).first();
+  await home.press('Tab');
+  await expect(board).toBeFocused();
+  code.answer(true);
+  await expect(page.getByRole('heading', { name: 'Write a playbook' })).toBeVisible();
+  await expect(board).toBeFocused();
+});
+
+test('Version history keeps a shell control chosen while the guide loads @phone', async ({ page, as }) => {
+  await as('alpha.coordinator');
+  await page.goto('/alpha/playbooks/demo-alpha-meetup');
+  const trigger = page.getByRole('button', { name: 'Version history' });
+  await expect(trigger).toBeVisible();
+  const guide = await holdAnswers(page, '**/api/c/alpha/playbooks');
+  await trigger.press('Enter');
+  await guide.requested;
+  const home = page.getByRole('link', { name: 'Home', exact: true }).first();
+  const board = page.getByRole('link', { name: 'Board', exact: true }).first();
+  await home.press('Tab');
+  await expect(board).toBeFocused();
+  guide.answer(true);
+  await expect(page.getByRole('heading', { name: 'Version history' })).toBeVisible();
+  await expect(board).toBeFocused();
+});
