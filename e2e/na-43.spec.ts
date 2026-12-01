@@ -2,7 +2,7 @@ import { meSchema, teamsSchema } from '@nucleate/shared';
 import { expect, type Page } from '@playwright/test';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import { atTheClient, connectorClient } from './support/connector-client';
-import { closeUp, test } from './support/evidence';
+import { closeUp, isRecorded, test } from './support/evidence';
 import { gammaWith, ownPage, startingTasks, welcomePlaybook } from './support/gamma';
 import { misfits } from './support/measure';
 
@@ -39,9 +39,13 @@ test('AC1: Home offers all five first steps on a phone', async ({ page }) => {
   });
   await test.step('Find the address to add in Claude', async () => {
     await checklist(page).getByText('Connect Claude', { exact: true }).click();
-    await expect(
-      closeUp(checklist(page).getByText(new URL('/mcp', page.url()).href)),
-    ).toBeVisible();
+    const address = checklist(page).getByText(new URL('/mcp', page.url()).href);
+    if (isRecorded(test.info())) {
+      await address.evaluate((element) => {
+        element.scrollIntoView({ block: 'center' });
+      });
+    }
+    await expect(closeUp(address)).toBeVisible();
   });
 });
 
