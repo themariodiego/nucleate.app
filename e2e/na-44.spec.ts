@@ -26,7 +26,10 @@ test('AC1: a lead configures the checklist and members tick custom steps', async
   });
   await test.step('Take Connect Claude off the checklist', async () => {
     await page.getByRole('checkbox', { name: 'Connect Claude' }).click();
-    await expect(closeUp(page.getByRole('checkbox', { name: 'Connect Claude' }))).not.toBeChecked();
+    await expect(page.getByRole('checkbox', { name: 'Connect Claude' })).not.toBeChecked();
+    await expect(
+      closeUp(page.locator('label').filter({ hasText: 'Connect Claude' })),
+    ).toBeVisible();
   });
   await signInAs('nora');
   await page.goto(`/${slug}/home`);

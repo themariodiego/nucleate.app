@@ -1,6 +1,7 @@
 import { can, stepTitle, type ChecklistChange, type OnboardingReport } from '@nucleate/shared';
 import { ArrowUp } from 'lucide-react';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { useKeptDraft } from './use-comment-draft';
 import { api, refusalOf, useAnswer } from './api';
 import { useMe, useTitleTakesKeyboard } from './shell/chapter';
 import { NotForYourRole } from './shell/places';
@@ -15,25 +16,53 @@ import { waitingLine } from './ui/skeleton';
 const words = text.onboarding;
 const layout = 'grid min-w-0 grid-cols-1 gap-16';
 
+type Steps = OnboardingReport['steps'];
+
+function pendingSteps(steps: Steps, change?: ChecklistChange): Steps {
+  if (!change) return steps;
+  if (change.kind === 'include')
+    return steps.map((step) =>
+      step.id === change.id ? { ...step, enabled: change.enabled } : step,
+    );
+  if (change.kind === 'add')
+    return steps.some((step) => step.id === change.id)
+      ? steps
+      : [...steps, { id: change.id, title: change.title.trim(), enabled: true }];
+  const moved = steps.find((step) => step.id === change.id);
+  const ordered = steps.filter((step) => step.id !== change.id);
+  const at = ordered.findIndex((step) => step.id === change.before);
+  if (!moved || at < 0) return steps;
+  ordered.splice(at, 0, moved);
+  return ordered;
+}
+
 function Editor({
-  steps,
+  steps: accepted,
   save,
 }: {
   steps: OnboardingReport['steps'];
   save: (change: ChecklistChange) => Promise<boolean>;
 }) {
-  const [title, setTitle] = useState('');
-  const [id, setId] = useState(() => crypto.randomUUID());
-  const [busy, setBusy] = useState(false);
+  const { chapter, member } = useMe();
+  const [draft, write, clearSubmitted] = useKeptDraft(`onboarding:${chapter.slug}:${member.id}`);
+  const title = draft?.text ?? '';
+  const [pending, setPending] = useState<ChecklistChange>();
+  const steps = pendingSteps(accepted, pending);
+  const focused = useRef<{ control: HTMLElement; row: HTMLLIElement } | undefined>(undefined);
+  // Reordering a keyed DOM node can blur its control even when the node survives the move.
+  useLayoutEffect(() => {
+    const was = focused.current;
+    if (!was || document.activeElement !== document.body) return;
+    const next = was.control.isConnected ? was.control : was.row.querySelector('input');
+    next?.focus();
+  }, [accepted, pending]);
   async function change(asked: ChecklistChange) {
-    setBusy(true);
+    if (pending) return;
+    setPending(asked);
     try {
-      if ((await save(asked)) && asked.kind === 'add') {
-        setTitle('');
-        setId(crypto.randomUUID());
-      }
+      if ((await save(asked)) && asked.kind === 'add') clearSubmitted(asked.id);
     } finally {
-      setBusy(false);
+      setPending(undefined);
     }
   }
   return (
@@ -41,10 +70,23 @@ function Editor({
       <summary className="min-h-control cursor-pointer content-center text-title-sm">
         {words.edit}
       </summary>
-      <fieldset disabled={busy} className={layout}>
+      <fieldset aria-busy={Boolean(pending) || undefined} className={layout}>
         <legend className="sr-only">{words.edit}</legend>
         <p className="text-body-sm text-ink-soft">{words.instructions}</p>
-        <ul className="divide-y divide-line">
+        <ul
+          className="divide-y divide-line"
+          onFocus={(event) => {
+            const row = event.target.closest('li');
+            if (row) focused.current = { control: event.target, row };
+          }}
+          onBlur={(event) => {
+            if (
+              event.relatedTarget instanceof Node &&
+              !event.currentTarget.contains(event.relatedTarget)
+            )
+              focused.current = undefined;
+          }}
+        >
           {steps.map(({ id, title, enabled }, index) => {
             const previous = steps[index - 1];
             return (
@@ -53,6 +95,7 @@ function Editor({
                   <input
                     className="size-20 shrink-0 accent-ink"
                     type="checkbox"
+                    aria-disabled={Boolean(pending) || undefined}
                     checked={enabled}
                     onChange={(event) =>
                       void change({ kind: 'include', id, enabled: event.target.checked })
@@ -64,6 +107,7 @@ function Editor({
                   <button
                     className="grid size-control-dense shrink-0 place-items-center rounded-control hover:bg-line"
                     type="button"
+                    aria-disabled={Boolean(pending) || undefined}
                     title={words.earlier(title)}
                     aria-label={words.earlier(title)}
                     onClick={() => void change({ kind: 'move', id, before: previous.id })}
@@ -79,8 +123,8 @@ function Editor({
           className={layout}
           onSubmit={(event) => {
             event.preventDefault();
-            if (stepTitle.safeParse(title).success && !busy)
-              void change({ kind: 'add', id, title });
+            if (draft?.submissionId && stepTitle.safeParse(title).success)
+              void change({ kind: 'add', id: draft.submissionId, title });
           }}
         >
           <Field
@@ -88,12 +132,15 @@ function Editor({
             value={title}
             maxLength={100}
             onChange={(event) => {
-              setTitle(event.target.value);
-              setId(crypto.randomUUID());
+              write({ text: event.target.value, mentions: [], submissionId: crypto.randomUUID() });
             }}
           />
           <div>
-            <Button type="submit" disabled={!stepTitle.safeParse(title).success}>
+            <Button
+              type="submit"
+              loading={pending?.kind === 'add'}
+              aria-disabled={Boolean(pending) || !stepTitle.safeParse(title).success}
+            >
               {words.add}
             </Button>
           </div>
@@ -114,9 +161,9 @@ function LeadReport({ chapter }: { chapter: string }) {
   const report = updated ?? (result.state === 'ready' ? result.data : undefined);
   const total = report?.steps.filter((step) => step.enabled).length ?? 0;
   async function save(change: ChecklistChange) {
+    setError(false);
     try {
       setUpdated(await api.onboardingReport(chapter, change));
-      setError(false);
       return true;
     } catch (reason) {
       setDenied(refusalOf(reason) === 'not-allowed');
@@ -130,7 +177,15 @@ function LeadReport({ chapter }: { chapter: string }) {
         <h1 {...title} className="text-title sm:text-title-lg">
           {words.chapter}
         </h1>
-        {report && <Editor steps={report.steps} save={save} />}
+        {report ? (
+          <Editor steps={report.steps} save={save} />
+        ) : (
+          result.state === 'loading' && (
+            <div aria-hidden className="min-h-control content-center">
+              {waitingLine(words.edit)}
+            </div>
+          )
+        )}
         {error && (
           <p className="text-body-sm text-red-ink" role="alert">
             {words.changeFailed}
@@ -180,7 +235,7 @@ function LeadReport({ chapter }: { chapter: string }) {
 export function OnboardingScreen() {
   const { chapter, member } = useMe();
   return can(member, 'manage-onboarding') ? (
-    <LeadReport key={chapter.slug} chapter={chapter.slug} />
+    <LeadReport key={`${chapter.slug}:${member.id}`} chapter={chapter.slug} />
   ) : (
     <NotForYourRole action="manage-onboarding" />
   );

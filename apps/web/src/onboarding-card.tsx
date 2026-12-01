@@ -17,9 +17,7 @@ const header = 'flex flex-wrap items-baseline justify-between gap-8';
 const action =
   'inline-flex min-h-control-dense min-w-control-dense items-center py-8 underline underline-offset-4';
 
-function Step({ step, refresh }: { step: Onboarding[number]; refresh: () => void }) {
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState(false);
+function Step({ step, tick }: { step: Onboarding[number]; tick: () => void }) {
   const {
     chapter: { slug: chapter },
   } = useMe();
@@ -33,33 +31,10 @@ function Step({ step, refresh }: { step: Onboarding[number]; refresh: () => void
   if (kind === 'custom')
     return (
       <>
-        <button
-          type="button"
-          className={action}
-          aria-disabled={saving}
-          onClick={() => {
-            // Keep the focused button available until KeyboardPlace receives the completed row.
-            if (saving) return;
-            setSaving(true);
-            setError(false);
-            void api
-              .tickCustom(chapter, step.id)
-              .then(refresh, () => {
-                setError(true);
-                refresh();
-              })
-              .finally(() => {
-                setSaving(false);
-              });
-          }}
-        >
-          {title}
+        <span>{title}</span>
+        <button type="button" className={action} aria-label={words.markStep(title)} onClick={tick}>
+          {words.mark}
         </button>
-        {error && (
-          <p role="alert" className="text-body-sm text-red-ink">
-            {words.changeFailed}
-          </p>
-        )}
       </>
     );
   if (kind === 'claude')
@@ -135,7 +110,21 @@ export function WaitingForOnboarding({ busy }: { busy?: boolean }) {
 }
 
 export function OnboardingCard({ result }: { result: ReturnType<typeof useAnswer<Onboarding>> }) {
+  const { chapter } = useMe();
   const refresh = result.refresh;
+  const [changes, setChanges] = useState<Record<string, 'pending' | 'saved' | 'failed'>>({});
+  async function tick(id: string) {
+    const show = (state: 'pending' | 'saved' | 'failed') =>
+      setChanges((before) => ({ ...before, [id]: state }));
+    show('pending');
+    try {
+      await api.tickCustom(chapter.slug, id);
+      show('saved');
+    } catch {
+      show('failed');
+    }
+    refresh();
+  }
   useEffect(() => {
     window.addEventListener('focus', refresh);
     return () => {
@@ -143,7 +132,18 @@ export function OnboardingCard({ result }: { result: ReturnType<typeof useAnswer
     };
   }, [refresh]);
   if (result.state === 'loading') return <WaitingForOnboarding busy />;
-  const steps = result.state === 'ready' ? result.data : [];
+  const accepted = result.state === 'ready' ? result.data : [];
+  // An acknowledged tick stays visible until a chapter read confirms it. Each step is independent.
+  const steps = accepted.map((step) =>
+    changes[step.id] === 'pending' || changes[step.id] === 'saved' ? { ...step, done: true } : step,
+  );
+  const confirmed = Object.keys(changes).filter(
+    (id) => changes[id] !== 'pending' && (accepted.find((step) => step.id === id)?.done ?? true),
+  );
+  if (confirmed.length)
+    setChanges((before) =>
+      Object.fromEntries(Object.entries(before).filter(([id]) => !confirmed.includes(id))),
+    );
   return (
     <Card role="region" aria-labelledby="first-steps" className={layout}>
       <div className={header}>
@@ -161,12 +161,21 @@ export function OnboardingCard({ result }: { result: ReturnType<typeof useAnswer
       ) : steps.length ? (
         <ul className="divide-y divide-line">
           {steps.map((step) => (
-            <li key={step.id} className="flex min-h-control-dense items-center gap-12">
+            <li
+              key={step.id}
+              aria-busy={changes[step.id] === 'pending' || undefined}
+              className="flex min-h-control-dense items-center gap-12"
+            >
               <Icon icon={step.done ? Check : Circle} />
               <div className="grid min-h-control-dense min-w-0 flex-1 content-center justify-items-start wrap-anywhere">
                 <KeyboardPlace>
-                  <Step step={step} refresh={refresh} />
+                  <Step step={step} tick={() => void tick(step.id)} />
                 </KeyboardPlace>
+                {changes[step.id] === 'failed' && !step.done && (
+                  <p role="alert" className="text-body-sm text-red-ink">
+                    {words.changeFailed}
+                  </p>
+                )}
               </div>
               {step.done && (
                 <span id={`complete-${step.id}`} className="text-caption text-ink-soft">

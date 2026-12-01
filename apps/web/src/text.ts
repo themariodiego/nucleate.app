@@ -112,6 +112,8 @@ export const text = {
     done: 'Complete',
     empty: 'Your chapter has no onboarding steps.',
     failed: 'Your first steps could not be loaded.',
+    mark: 'Mark complete',
+    markStep: (title: string) => `Mark complete: ${title}`,
     manage: 'Manage onboarding',
     chapter: 'Chapter onboarding',
     members: 'Member progress',
