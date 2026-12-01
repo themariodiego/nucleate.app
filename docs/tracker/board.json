@@ -6302,8 +6302,8 @@
       "source": "docs/stories/nucleate-app-epic-5-stories.md#story-54-see-who-needs-help-getting-started",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-01T09:43",
-      "updates": 5,
+      "updated": "2026-12-01T09:44",
+      "updates": 6,
       "comments": [
         {
           "at": "2026-12-01T05:16",
@@ -6334,6 +6334,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In Progress. Review return 1. Reconcile genuinely connected historical members in the lead report, with chapter/member scoping and a historical progress timestamp before the member returns to Home. Persist the custom-step draft and retry ID for the current member/chapter until a successful add. Show lead checklist edits and a member’s custom completion immediately, reconcile success, and roll back with a message on failure. Preserve intentional keyboard focus while lead controls save and when the focused member action becomes a completed row. Cover delayed and refused writes, keyboard behavior and lead-first recovery. See docs/reviews/na-44-review.md for screenshots and nonblocking suggestions."
+        },
+        {
+          "at": "2026-12-01T09:44",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 674793e."
         }
       ]
     },
