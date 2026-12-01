@@ -40,7 +40,9 @@ function Step({ step, refresh }: { step: Onboarding[number]; refresh: () => void
                 setError(true);
                 refresh();
               })
-              .finally(() => setSaving(false));
+              .finally(() => {
+                setSaving(false);
+              });
           }}
         >
           {title}
