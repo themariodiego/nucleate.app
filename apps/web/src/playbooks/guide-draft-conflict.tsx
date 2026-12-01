@@ -26,7 +26,7 @@ export function GuideDraftConflict({ field, values, focus, choose }: DraftConfli
       <p role="alert">{words.chooseDraft}</p>
       <ul className="grid gap-16">
         {values.map((value, index) => {
-          const label = field + '-choice-' + index;
+          const label = field + '-choice-' + String(index);
           return (
             <li key={value} className="grid justify-items-start gap-8">
               <p id={label} className="whitespace-pre-wrap wrap-anywhere">

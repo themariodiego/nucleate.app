@@ -34,7 +34,7 @@ beforeEach(() => {
       },
       removeItem: {
         value: (k: string) => {
-          delete data[k];
+          Reflect.deleteProperty(data, k);
         },
       },
     }),

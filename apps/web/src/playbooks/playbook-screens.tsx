@@ -1,6 +1,6 @@
 import { can, dayOf, searchKey, timeZoneOrDevice, type Playbook } from '@nucleate/shared';
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { api, useAnswer } from '../api';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
@@ -13,14 +13,28 @@ import { Field } from '../ui/field';
 import { NotLoaded } from '../ui/not-loaded';
 import { waitingBlock, waitingLine } from '../ui/skeleton';
 import { GuideBody } from './guide-body';
-import { GuideEditor } from './guide-editor';
 import { guideScope, savedCreations } from './guide-drafts';
-import { GuideHistory } from './guide-history';
 import { GuideSuggestions } from './guide-suggestions';
 import { titleLink } from '../ui/title-link';
 
 const words = text.playbooks;
 const titleStyle = 'text-title wrap-anywhere sm:text-title-lg';
+
+const GuideEditor = lazy(async () => ({ default: (await import('./guide-editor')).GuideEditor }));
+const GuideHistory = lazy(async () => ({
+  default: (await import('./guide-history')).GuideHistory,
+}));
+
+const loadingGuide = (
+  <Card aria-busy className="grid grid-cols-1 gap-24">
+    <div aria-hidden className="grid grid-cols-1 gap-16">
+      {waitingLine(text.places.playbooks.name, titleStyle)}
+      {waitingBlock('h-control rounded-field')}
+      {waitingLine(words.empty)}
+    </div>
+    <p className="sr-only">{text.load.waiting}</p>
+  </Card>
+);
 
 function Library({ guides }: { guides: Playbook[] }) {
   const { chapter, member } = useMe();
@@ -249,8 +263,15 @@ export function PlaybookScreen({ id, mode }: { id?: string; mode?: 'new' | 'edit
         </h1>
       </Card>
     );
-  if (mode === 'new') return <GuideEditor key={scope + ':' + slot} slot={slot} />;
-  return <PublishedScreen key={scope} id={id} mode={mode} />;
+  return (
+    <Suspense fallback={loadingGuide}>
+      {mode === 'new' ? (
+        <GuideEditor key={scope + ':' + slot} slot={slot} />
+      ) : (
+        <PublishedScreen key={scope} id={id} mode={mode} />
+      )}
+    </Suspense>
+  );
 }
 
 function PublishedScreen({
@@ -263,17 +284,7 @@ function PublishedScreen({
   const { chapter } = useMe();
   const answer = useAnswer(() => api.playbooks(chapter.slug));
   const heading = useTitleTakesKeyboard(answer.state === 'refused');
-  if (answer.state === 'loading')
-    return (
-      <Card aria-busy className="grid grid-cols-1 gap-24">
-        <div aria-hidden className="grid grid-cols-1 gap-16">
-          {waitingLine(text.places.playbooks.name, titleStyle)}
-          {waitingBlock('h-control rounded-field')}
-          {waitingLine(words.empty)}
-        </div>
-        <p className="sr-only">{text.load.waiting}</p>
-      </Card>
-    );
+  if (answer.state === 'loading') return loadingGuide;
   if (answer.state === 'ready') {
     if (!id) return <Library guides={answer.data} />;
     const guide = answer.data.find((entry) => entry.id === id);

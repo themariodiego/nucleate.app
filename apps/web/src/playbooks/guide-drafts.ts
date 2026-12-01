@@ -3,8 +3,17 @@ import { storedDraft } from '../use-comment-draft';
 
 type Draft = ReturnType<typeof guideDraftSchema.parse>;
 type Field = keyof GuideContent | 'base';
-type Edit = { key: string; field: Field; draft: Draft };
-type GuideSnapshot = { draft: Draft; edits: Edit[]; generation: string; memoryOnly?: boolean };
+interface Edit {
+  key: string;
+  field: Field;
+  draft: Draft;
+}
+interface GuideSnapshot {
+  draft: Draft;
+  edits: Edit[];
+  generation: string;
+  memoryOnly?: boolean;
+}
 export const guideScope = (chapter: string, member: string) => `guide:${chapter}:${member}`;
 const legacySlot = 'previous';
 const editSuffix = /~(title|category|purpose|body|base)~[0-9a-f-]{36}$/;
