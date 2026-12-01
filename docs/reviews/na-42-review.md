@@ -1,6 +1,6 @@
 # NA-42 — Write and update playbooks
 
-**Verdict — Send back, second review.** The first review’s six findings have been addressed. Changing the comparison selection while a restore is pending can still hide a failed restore.
+**Verdict — Needs a person.** After two returns, the design review approved the restore fix. One shared notification history problem still blocks code approval.
 
 | Criterion | Coverage at first review |
 | --- | --- |
@@ -34,3 +34,12 @@ Independent review on `339dc8e...926a5c6` approved AC1 through AC4 in code. AC2 
 **Must fix.** With v3 current, compare v1 and v2, start restoring v1, and change that column to v3 before the request returns. A refused write produces no visible or announced error at either tested width. Keep the error associated with its originating comparison column and identify the attempted version, or hold the associated selection while the request is pending. Screenshot in `test-results/design/NA-42/restore-changed-selection.desktop.png`.
 
 During the same request both restore buttons show spinners and announce busy. Give the active button progress feedback and prevent another restore from the other column. Both previous code suggestions remain optional. Design reported no nits.
+
+
+## Third review
+
+Two independent reviewers inspected `339dc8e...763372b`. All four story criteria have acceptable tests. Design verified errors stay in the originating column after changing either selection at phone and desktop widths. Only the active restore shows progress. Retry and navigation preserve intentional focus.
+
+**Must fix.** The Home link reveals its successfully opened record in place, but leaves the notification ID on the browser history entry. Reload and Forward then mark the notification read again. Updated grouped feedback can be consumed without the member opening it, and withdrawing a group's last cheer can make the record inaccessible from that entry. A phone browser check on this head measured cumulative read requests of 2 after opening, 4 after reloading and 6 after Forward in development mode. Consume the read once per entry while preserving Back and normal reload and Forward. Verify both changed and withdrawn feedback. See `apps/web/src/notifications/notifications-screen.tsx`, line 124.
+
+The reviewer also suggested conditional title focus after a delayed publish. Design noted that the history navigation could stay above its comparison during loading and the due flag could use noninteractive styling. The latest builder run passed all 321 browser cases and all 1,098 unit and Worker tests.
