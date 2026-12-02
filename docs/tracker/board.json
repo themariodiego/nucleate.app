@@ -7017,8 +7017,8 @@
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-64-sign-up-for-an-event",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-02T12:35",
-      "updates": 14,
+      "updated": "2026-12-02T12:41",
+      "updates": 15,
       "comments": [
         {
           "at": "2026-12-02T03:54",
@@ -7103,6 +7103,12 @@
           "author": "Product owner",
           "role": "Product Owner",
           "body": "Q82 and Q83 approved in the session. Take one additional correction cycle for the pending signup recovery and upgrade findings. Apply the shared chapter-member check and account-switch test, then proceed to independent review, QA and evidence publication."
+        },
+        {
+          "at": "2026-12-02T12:41",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started the owner-approved Q82/Q83 correction from d528aee. Targeted verification precedes integration of the NA-46 migration sequence and the full factory run."
         }
       ]
     },
