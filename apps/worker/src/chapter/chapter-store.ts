@@ -1025,6 +1025,31 @@ export class ChapterStore extends DurableObject<Env> {
     return result?.answer;
   }
 
+  /** Local seed fixture for an isolated chapter, owned by the active member who asks. */
+  crewWorkshop(userId: string, now: Date) {
+    if (this.env.ENVIRONMENT !== 'local') return false;
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return false;
+      tx.insert(events)
+        .values({
+          id: 'crew-workshop',
+          ownerId: actor.id,
+          title: 'Crew workshop',
+          description: 'Plan a chapter workshop together.',
+          location: 'Commons',
+          audience: 'Chapter members',
+          startsAt: now,
+          endsAt: new Date(now.getTime() + 3600000),
+          publishedAt: now,
+          capacity: 12,
+        })
+        .onConflictDoNothing()
+        .run();
+      return true;
+    });
+  }
+
   eventsFor(userId: string) {
     return this.#db.transaction((tx) => this.#actor(tx, userId) && eventsFor(tx, clock.now()));
   }

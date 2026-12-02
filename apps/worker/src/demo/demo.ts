@@ -163,6 +163,10 @@ const withSeedToken = holderOf('SEED_TOKEN');
  */
 const ofAChapter = new Hono<InChapter>()
   .use(signedIn, inChapter)
+  .post('/crew-workshop', async (c) => {
+    const made = await chapterStore(c.env, c.var.chapter).crewWorkshop(c.var.userId, clock.now());
+    return c.body(null, made ? 201 : 403);
+  })
   .post('/days-pass', async (c) => {
     const asked = daysPassSchema.safeParse(await c.req.json().catch(() => undefined));
     if (!asked.success) return c.body(null, 400);
