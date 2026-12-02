@@ -1,3 +1,4 @@
+import { newProposalSchema } from '@nucleate/shared';
 import { desktop } from '../scripts/lib/screens.mjs';
 import { changeInOtherTab, holdMemberResponse } from './support/member-tab';
 import { expect } from '@playwright/test';
@@ -99,9 +100,56 @@ test('A returned tab clears only the draft confirmed by a delayed submission rec
     await ready;
     const field = page.getByLabel('Title', { exact: true });
     await expect(field).toHaveValue(title);
+    await field.focus();
     if (editAgain) await field.fill('A new generation of the idea');
     old.release();
     await old.delivered;
     await expect(field).toHaveValue(editAgain ? 'A new generation of the idea' : '');
+    await expect(page.getByRole('link', { name: 'Open your proposal' })).toBeVisible();
+    await expect(field).toBeFocused();
   }
 });
+
+for (const switched of [false, true]) {
+  test(`The list ${switched ? 'keeps a replacement account covered' : 'shows the newly committed proposal'} after the editor closes @phone`, async ({
+    page,
+    as,
+  }) => {
+    await as('alpha.member2');
+    await fillProposal(page, true);
+    const url = '/api/c/alpha/proposals';
+    const posted = page.waitForRequest(
+      (request) => request.method() === 'POST' && request.url().endsWith(url),
+    );
+    const write = await holdMemberResponse(page, url, 'POST', { beforeCommit: !switched });
+    await page.getByRole('button', { name: 'Submit proposal' }).press('Enter');
+    expect(await write.held).toBe(switched ? 204 : undefined);
+    const { id } = newProposalSchema.parse((await posted).postDataJSON());
+    const saved = page.locator(`a[href="/alpha/events/proposals/${id}"]`);
+    await page.getByRole('link', { name: 'Your proposals' }).press('Enter');
+    const create = page.getByRole('link', { name: 'Propose an event', exact: true });
+    await expect(create).toBeVisible();
+    if (switched) {
+      await expect(saved).toBeVisible();
+      const other = await page.context().newPage();
+      await changeInOtherTab(other, { name: 'Agnes Example', chapter: 'alpha' });
+      const reload = page.getByRole('button', { name: 'Reload page' });
+      await expect(reload).toBeVisible();
+      await reload.focus();
+      write.release();
+      await write.delivered;
+      await expect(reload).toBeFocused();
+      await expect(saved).toHaveCount(0);
+      await reload.press('Enter');
+      await expect(create).toBeVisible();
+      await expect(saved).toHaveCount(0);
+    } else {
+      await expect(saved).toHaveCount(0);
+      await create.focus();
+      write.release();
+      await write.delivered;
+      await expect(saved).toHaveText(title);
+      await expect(create).toBeFocused();
+    }
+  });
+}
