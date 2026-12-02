@@ -13,6 +13,9 @@ test('Events opens proposals, registration and crew with the same event owner @p
     await page.getByRole('link', { name: title }).press('Enter');
     await expect(page.getByRole('heading', { name: title })).toBeVisible();
   };
+  const holder = page
+    .getByRole('list', { name: 'Crew roles' })
+    .getByText(names.nora, { exact: true });
   const openCrew = () => page.getByRole('link', { name: 'Event crew' }).press('Enter');
 
   await page.goto(events);
@@ -38,11 +41,11 @@ test('Events opens proposals, registration and crew with the same event owner @p
   await openCrew();
   await expect(page.getByLabel('Budget item')).toHaveCount(0);
   await page.getByRole('button', { name: 'Take role' }).press('Enter');
-  await expect(page.getByText(names.nora, { exact: true })).toBeVisible();
+  await expect(holder).toBeVisible();
 
   await signInAs('carl');
   await openEvent();
   await expect(page.getByRole('list', { name: 'Who’s coming' })).toContainText(names.nora);
   await openCrew();
-  await expect(page.getByText(names.nora, { exact: true })).toBeVisible();
+  await expect(holder).toBeVisible();
 });
