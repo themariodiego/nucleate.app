@@ -7070,13 +7070,26 @@
       "story": "6.3",
       "title": "Approve or decline a proposal",
       "parent": "NA-6",
-      "status": "New",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-63-approve-or-decline-a-proposal",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-02T18:42",
+      "updates": 2,
+      "comments": [
+        {
+          "at": "2026-12-02T18:42",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-12-02T18:42",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 422c138."
+        }
+      ]
     },
     {
       "key": "NA-48",
