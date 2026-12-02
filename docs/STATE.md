@@ -5,7 +5,7 @@ The orchestrator keeps this page true. It is the first thing a new session reads
 **Updated:** 2026-12-02 by the orchestrator
 **Phase:** 3. Epics 1–5 have been accepted. The four Playbooks and onboarding stories reached Done on main in [#12](https://github.com/themariodiego/nucleate.app/pull/12).
 **Current epic:** 6, Events, starts from accepted main at `ac6c18e`. [Draft PR #13](https://github.com/themariodiego/nucleate.app/pull/13)
-**Current stories:** NA-45 is In Acceptance. Q83 pauses Epic 6 after the same account-change failure appeared in NA-46, NA-48 and NA-49. The story branches contain their local fixes. NA-46 and NA-48 also await the extra correction cycles in Q81 and Q82. NA-49 passed its complete builder checks and three private recordings. Independent review and QA are pending. NA-47 and NA-50 are New. Decision S3 schedules NA-40 after this epic and NA-38 after Epic 8.
+**Current stories:** NA-45 is In Acceptance. The owner approved the shared returning-tab member check and regression test for NA-46, NA-48 and NA-49, and one additional correction each for NA-46 and NA-48. NA-47 and NA-50 are New. The independent reviews, QA recordings and whole-epic gate are pending.
 **Waiting for acceptance:** None.
 **Models:** This Codex Plus continuation uses Codex stage agents and high-effort independent QA.
 
@@ -13,11 +13,6 @@ The orchestrator keeps this page true. It is the first thing a new session reads
 
 Things only a person can do. Newest first. Remove a line when it is done.
 
-- [ ] Q83, Epic 6: authorize the shared returning-tab identity check and regression coverage for proposal drafts, owner rosters and crew budgets, along with the outstanding story corrections. NA-49’s focused tests reproduced both the privacy and draft-recovery behavior on desktop and phone. [Owner question](handoff/questions.md#q83--epic-6-checking-the-signed-in-member-when-a-tab-returns--2026-12-02)
-
-- [ ] Q82, NA-48: authorize one additional correction cycle for a promotion during signup recovery and reconciliation of inactive members’ future signups on upgrade. Independent design approved and all 415 browser cases passed. [Review](reviews/na-48-review.md) · [Owner question](handoff/questions.md#q82--na-48-one-additional-correction-cycle--2026-12-02)
-
-- [ ] Q81, NA-46: authorize one additional correction cycle for the four remaining draft recovery and keyboard findings. The build passed all 407 browser tests. [Review](reviews/na-46-review.md) · [Owner question](handoff/questions.md#q81--na-46-one-additional-correction-cycle--2026-12-02)
 
 - [ ] From the gate's design pass: every Alpha person is "… Example", so every avatar reads "AE". Say whether the ten demo people get distinct names (new films for the stories whose films show them).
 - [ ] From story 3.5 (`docs/reviews/na-32-review.md`): a wrong approval has no correction and no Undo. Say whether a lead may correct an approval (it needs a ledger kind of its own, since one task is credited once), and whether it is Epic 3's or Epic 8's. Also within A39's words: two different reviewers can each earn 5 XP on one task (one sends back fast, another approves fast).
@@ -58,6 +53,7 @@ One line per story or event, newest first: date, key, what happened, rounds, sen
 
 | Date | Key | What happened | Rounds | Send-backs |
 | --- | --- | --- | --- | --- |
+| 2026-12-02 | Epic 6 | The owner approved Q81–Q83. Resume with shared account verification and regression coverage, followed by the remaining story stages and gate. | — | — |
 | 2026-12-02 | NA-49 | In Progress under Q83. Crew roles, linked checklist tasks and budgets passed 393 browser cases, 1,144 unit and Worker tests and 202 isolation checks on `5a4c9ed`. The app shell was 178.6 KB. The filming change at `c1cb64e` passed types, lint, six story cases and three private recordings. The builder handoff is `eaf42ab`. The full factory result belongs to the product commit. | 6 | 0 |
 | 2026-12-02 | NA-48 | In Progress after review of `2cfa16b`. The two returns fixed local reminder timing, keyboard recovery, cross-device display and device-zone erasure. The build passed 415 browser cases and 1,142 unit and Worker tests. Design approved. Code review found a missed promotion during recovery and future places retained on upgrade. Q82 records the additional cycle. [Review](reviews/na-48-review.md) | 7 + 2 + 1 | 2 used |
 | 2026-12-02 | NA-46 | In Progress after independent review at `47efb65`. The two correction rounds addressed expired sessions, long lead names, and cross-tab draft privacy. All 407 browser cases, 1,140 unit and Worker tests, isolation and budgets passed. The review found remaining failure feedback, in-memory retention, caret and revised-currency focus issues. Q81 asks for one more cycle. [Review](reviews/na-46-review.md) | 5 + 1 + 1 | 2 used |

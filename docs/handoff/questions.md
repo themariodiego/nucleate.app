@@ -16,28 +16,6 @@ The product owner answers in this file or in the conversation. An answered quest
 
 These wait for the product owner. Asked and answered on 23 November 2026: Q11, Q18, Q20, Q22, Q33, Q37, Q49, Q52, Q53, Q54 and Q56 (answers A20 to A29); Q47, Q48, Q50, Q51, Q55, Q57 and Q59 were minor and are settled below. Q58 (renaming or deleting a team, withdrawing a request) would add a story, so it waits for the product owner. Q60, from the preview's move on 24 November 2026, asks how `dk.nucleate.app` reaches the production account of answer A24; it is needed before Epic 12. Q61 and Q62, from story 2.8 on 24 November 2026, ask what the chapter's history holds beside changes of settings (with an invited address or without), and three things a chapter's settings start with or allow; each is built one way meanwhile. Q63, from story 2.9 on 24 November 2026, asks whether the screen at another chapter's address should say "not found" in those words; it is minor and is built with the words the design guide has. Q19 needs an answer from HQ: who is responsible for members' data. Q64 to Q66, from story 3.1 on 26 November 2026, asked what a published task must have, what happens to a task after it is written, and who of a team may publish; answered the same day (A32 to A34). Q67, from the review of story 3.1, asks whether a reason is kept when a suggestion is decided against; it is minor and is settled below. Q68 and Q69, from story 3.2 on 26 November 2026 (a column's count under a filter; where a member's filter is kept), are minor and are settled below. Q70 and Q71, from story 3.3 (who may assign; whether a lead can take back or reassign a held task), were answered on 27 November 2026 (A35, A36), as was Q72 from story 3.4 (whether a task's reviewer is fixed when work is sent; A37, live as built), and Q73 and Q74 from story 3.5 (a lead beside the named reviewer; what a fast review is; A38, A39, both as built), and Q75 from story 3.6 (a lead deleting another's comment; A40, a lead may delete, listed in the history), and Q76 from story 3.7 (the nudges' hour, snooze and place; A41, as built), and Q77 from story 3.8 (changing a template in place; A42, as built for now). Q68 and Q69, from story 3.2 on 26 November 2026, ask what a column's count says under a filter, and whether a member's filter should follow them to another device; each is built one way meanwhile. Q70, from story 3.3 on 26 November 2026, asks whether a team coordinator who is a member may assign their own team's tasks; built the narrower way meanwhile. Q73 and Q74, from story 3.5 on 27 November 2026, ask whether a lead may review beside the named reviewer, and whether asking for changes earns the fast review's XP; each is built one way meanwhile. Q75, from story 3.6 on 27 November 2026, asks whether a lead may delete another member's comment on a task; built the narrower way meanwhile. Q76, from story 3.7 on 27 November 2026, asks whether the nudges' morning (nine by the chapter's clock), the snooze (a day, once) and where the question is answered (the task's page) stand; built so meanwhile. Q77, from story 3.8 on 28 November 2026, asks whether a template may be changed in place, or renamed, and whether the chapter's templates want a place of their own apart from the form's menu; built the smaller way meanwhile.
 
-### Q83 · Epic 6, checking the signed-in member when a tab returns · 2026-12-02
-
-**Question:** Resume Epic 6 with one shared check of the signed-in chapter member for private proposal drafts, event rosters and crew budgets, plus the additional corrections in Q81 and Q82?
-
-**Why it matters:** All three event stories initially displayed private information from a former session while the tab checked the current member. This was reproduced on local demo accounts. The evidence is in the NA-46 review, the NA-48 roster correction at `0201572`, and the NA-49 crew correction at `e783b68`. The implement skill pauses the epic when the same failure appears in three stories.
-
-**Recommended correction:** Share the code that hides private content on leaving a tab and verifies the expected chapter and member before showing it again. Keep each draft and pending write tied to its owner. Standardize the browser test that switches accounts while a read or write is held. Exercise all three screens for a replacement account and a returning owner, including a failed write, unavailable browser storage and keyboard focus.
-
-**Meanwhile:** The three local fixes are on their story branches. NA-49’s builder finished all seven checks on `5a4c9ed` and recorded three private films on `c1cb64e`. NA-47 and NA-50 have not started. Only NA-45 has reached independent QA and publication. PR #13 remains a draft.
-
-### Q82 · NA-48, one additional correction cycle · 2026-12-02
-
-**Question:** May the builder take one additional correction cycle for the signup recovery and upgrade findings at `2cfa16b`, followed by fresh review and QA?
-**Why it matters:** The two automatic returns allowed by the implement skill have been used. Design approved and all 415 browser cases passed. Code review found that a promotion during a pending recovery read can leave a member’s screen showing the waiting list, and a member paused or removed before the upgrade can still occupy a future place. The two regression cases and the expected behavior are in `docs/reviews/na-48-review.md`.
-**Meanwhile:** NA-48 stays In Progress on `story/na-48`. NA-49 can build crew roles, linked checklist tasks and budget totals against the existing event model. Recording day-of attendance in NA-50 also needs the registration and crew workflows.
-
-### Q81 · NA-46, one additional correction cycle · 2026-12-02
-
-**Question:** May the builder take one additional correction cycle for the four remaining proposal-draft recovery and keyboard findings in `docs/reviews/na-46-review.md`, followed by independent review and QA?
-**Why it matters:** The two automatic returns allowed by the implement skill have been used. The main proposal criteria and the cross-account privacy checks pass. Returning to the same draft can still lose a failure message, unsaved text when browser storage is unavailable, or keyboard position, and a currency change does not focus its revised estimate.
-**Meanwhile:** NA-46 stays In Progress on `story/na-46` and NA-47 awaits the proposal workflow. NA-48 can proceed using the published event and signup tables already verified in NA-45.
-
 ### Q63 · NA-27, the words of "not found" · 2026-11-24
 **Question:** Story 2.9 says: "Signed in to Alpha, when I change the address to a Beta page I see not found." The screen there, since stories 1.3 and 2.7, is one card that says "There is no chapter here for you", "Check the address, or go to the chapter you belong to." and offers "Go to your chapter" (`docs/DESIGN.md`, section 5). It never says the words "not found". Is that card what the criterion means?
 **Why it matters:** The words are the design guide's and are the same for a chapter one is not in and for an address that no chapter has, so that nothing tells the two apart. Other wording would change that card everywhere it shows, and the tests of four earlier stories that read it.
@@ -57,6 +35,35 @@ These wait for the product owner. Asked and answered on 23 November 2026: Q11, Q
 **Meanwhile:** Nothing built yet. Needed in Epic 12.
 
 ## Answered
+
+### A48 (was Q83) · Epic 6, checking the signed-in member when a tab returns · 2026-12-02
+
+**Question:** Resume Epic 6 with one shared check of the signed-in chapter member for private proposal drafts, event rosters and crew budgets, plus the additional corrections in Q81 and Q82?
+
+**Why it matters:** All three event stories initially displayed private information from a former session while the tab checked the current member. This was reproduced on local demo accounts. The evidence is in the NA-46 review, the NA-48 roster correction at `0201572`, and the NA-49 crew correction at `e783b68`. The implement skill pauses the epic when the same failure appears in three stories.
+
+**Recommended correction:** Share the code that hides private content on leaving a tab and verifies the expected chapter and member before showing it again. Keep each draft and pending write tied to its owner. Standardize the browser test that switches accounts while a read or write is held. Exercise all three screens for a replacement account and a returning owner, including a failed write, unavailable browser storage and keyboard focus.
+
+**Meanwhile:** The three local fixes are on their story branches. NA-49’s builder finished all seven checks on `5a4c9ed` and recorded three private films on `c1cb64e`. NA-47 and NA-50 have not started. Only NA-45 has reached independent QA and publication. PR #13 remains a draft.
+
+**Answer:** Approved on 2 December 2026. Implement one shared check of the signed-in chapter member before private content returns to a tab and standardize the account-switch browser test for proposal drafts, event rosters and crew budgets. Resume through independent review, QA, evidence publication and the whole-epic gate. The owner retains the main merge. Record new owner-only product questions with a non-blocking default.
+
+### A47 (was Q82) · NA-48, one additional correction cycle · 2026-12-02
+
+**Question:** May the builder take one additional correction cycle for the signup recovery and upgrade findings at `2cfa16b`, followed by fresh review and QA?
+**Why it matters:** The two automatic returns allowed by the implement skill have been used. Design approved and all 415 browser cases passed. Code review found that a promotion during a pending recovery read can leave a member’s screen showing the waiting list, and a member paused or removed before the upgrade can still occupy a future place. The two regression cases and the expected behavior are in `docs/reviews/na-48-review.md`.
+**Meanwhile:** NA-48 stays In Progress on `story/na-48`. NA-49 can build crew roles, linked checklist tasks and budget totals against the existing event model. Recording day-of attendance in NA-50 also needs the registration and crew workflows.
+
+**Answer:** Approved on 2 December 2026. Take one additional correction cycle for NA-48, then run independent review and QA and publish the evidence.
+
+### A46 (was Q81) · NA-46, one additional correction cycle · 2026-12-02
+
+**Question:** May the builder take one additional correction cycle for the four remaining proposal-draft recovery and keyboard findings in `docs/reviews/na-46-review.md`, followed by independent review and QA?
+**Why it matters:** The two automatic returns allowed by the implement skill have been used. The main proposal criteria and the cross-account privacy checks pass. Returning to the same draft can still lose a failure message, unsaved text when browser storage is unavailable, or keyboard position, and a currency change does not focus its revised estimate.
+**Meanwhile:** NA-46 stays In Progress on `story/na-46` and NA-47 awaits the proposal workflow. NA-48 can proceed using the published event and signup tables already verified in NA-45.
+
+**Answer:** Approved on 2 December 2026. Take one additional correction cycle for NA-46, then run independent review and QA and publish the evidence.
+
 
 ### A45 (was Q80) · NA-37, ordinary-member QA evidence · 2026-11-30
 
