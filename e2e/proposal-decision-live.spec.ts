@@ -17,7 +17,7 @@ for (const view of ['list', 'detail'] as const) {
       const review = gamma.at + '/proposal-reviews/' + id;
       await gamma.signInAs('carl');
       const context = await browser.newContext({
-        baseURL: test.info().project.use.baseURL,
+        baseURL: new URL(endpoint, test.info().project.use.baseURL).origin,
         storageState: await page.context().storageState(),
         viewport: page.viewportSize(),
       });
