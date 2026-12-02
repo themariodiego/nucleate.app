@@ -1,4 +1,13 @@
-import { displayBudget, editDraftSchema, type EditDraft, type EventDraft } from '@nucleate/shared';
+import {
+  dateIn,
+  timeZoneOrDevice,
+  timeOfDay,
+  momentOf,
+  displayBudget,
+  editDraftSchema,
+  type EditDraft,
+  type EventDraft,
+} from '@nucleate/shared';
 import { Link } from '@tanstack/react-router';
 import { useState, type RefObject } from 'react';
 import { useMe } from '../shell/chapter';
@@ -8,7 +17,10 @@ import { Field, TextArea } from '../ui/field';
 import { titleLink } from '../ui/title-link';
 
 const words = text.planning;
-type Changes = { base: number; values: Record<string, string> };
+interface Changes {
+  base: number;
+  values: Record<string, string>;
+}
 export function DraftEditor({
   draft,
   pending,
@@ -20,7 +32,9 @@ export function DraftEditor({
   edits: RefObject<Changes>;
   write: (change: EditDraft) => void;
 }) {
-  const { chapter } = useMe();
+  const { chapter, member } = useMe();
+  const zone = timeZoneOrDevice(member.timeZone);
+  const local = (instant: Date) => dateIn(instant, zone) + 'T' + timeOfDay(instant, zone);
   const [changes, setChanges] = useState(() => edits.current);
   const [invalid, setInvalid] = useState(false);
   const fields = changes.values;
@@ -29,7 +43,9 @@ export function DraftEditor({
   ) => ({
     value:
       fields[field] ??
-      String(draft[field]).slice(0, field === 'startsAt' || field === 'endsAt' ? 16 : undefined),
+      (field === 'startsAt' || field === 'endsAt'
+        ? local(new Date(draft[field]))
+        : String(draft[field])),
     onChange: (e: { target: { value: string } }) => {
       const next = {
         base: changes.base < 0 ? draft.version : changes.base,
@@ -44,8 +60,14 @@ export function DraftEditor({
     const instant = (field: 'startsAt' | 'endsAt') => {
       const value = fields[field];
       if (value === undefined) return draft[field];
-      const ms = Date.parse(value + 'Z');
-      return Number.isFinite(ms) ? new Date(ms).toISOString() : '';
+      if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(value)) return '';
+      const instant = momentOf(
+        value.slice(0, 10),
+        Number(value.slice(11, 13)),
+        zone,
+        Number(value.slice(14)),
+      );
+      return local(instant) === value ? instant.toISOString() : '';
     };
     const read = editDraftSchema.safeParse({
       expectedMember: draft.memberId,
@@ -97,8 +119,13 @@ export function DraftEditor({
             <TextArea label={words.description} maxLength={2000} {...control('description')} />
             <Field label={words.location} maxLength={500} {...control('location')} />
             <Field label={text.proposals.audience} maxLength={500} {...control('audience')} />
-            <Field label={words.starts} type="datetime-local" required {...control('startsAt')} />
-            <Field label={words.ends} type="datetime-local" required {...control('endsAt')} />
+            <Field
+              label={words.starts(zone)}
+              type="datetime-local"
+              required
+              {...control('startsAt')}
+            />
+            <Field label={words.ends(zone)} type="datetime-local" required {...control('endsAt')} />
             <Field
               label={words.capacity}
               type="number"
@@ -117,7 +144,13 @@ export function DraftEditor({
               <Button type="submit" variant="secondary" disabled={pending}>
                 {words.save}
               </Button>
-              <Button type="button" disabled={pending} onClick={() => save(true)}>
+              <Button
+                type="button"
+                disabled={pending}
+                onClick={() => {
+                  save(true);
+                }}
+              >
                 {words.publish}
               </Button>
             </div>

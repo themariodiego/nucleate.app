@@ -11,7 +11,10 @@ import type { Transaction } from './chapter-store';
 import { proposalFor } from './proposals';
 import { events, members, proposalComments, proposals, publications, settings } from './schema';
 
-type Actor = { id: string; role: Role };
+interface Actor {
+  id: string;
+  role: Role;
+}
 export type Desk = 'proposal-reviews' | 'event-drafts';
 const isLead = (actor: Actor) => can(actor, 'review-proposals');
 
@@ -40,8 +43,20 @@ export function reviewFor(tx: Transaction, actor: Actor, id: string) {
   if (!isLead(actor)) return;
   const row = tx.select().from(proposals).where(eq(proposals.id, id)).get();
   const proposal = row && proposalFor(tx, row.proposerId, id);
-  if (row && proposal)
-    return { ...proposal, memberId: actor.id, version: row.version, firstLeadId: row.firstLeadId };
+  if (!row || !proposal) return;
+  const proposer = tx
+    .select({ name: members.name })
+    .from(members)
+    .where(eq(members.id, row.proposerId))
+    .get();
+  return {
+    ...proposal,
+    proposer: proposer?.name ?? '',
+    doubleApproval: row.status === 'second' || requiresTwo(tx, row),
+    memberId: actor.id,
+    version: row.version,
+    firstLeadId: row.firstLeadId,
+  };
 }
 
 function budgetSettings(tx: Transaction) {
@@ -50,6 +65,14 @@ function budgetSettings(tx: Transaction) {
       .select({ currency: settings.currency, budgetLimitMinor: settings.budgetLimitMinor })
       .from(settings)
       .get() ?? startingSettings
+  );
+}
+
+function requiresTwo(tx: Transaction, row: { budgetMinor: number; currency: string }) {
+  const budget = budgetSettings(tx);
+  return (
+    row.budgetMinor > 0 &&
+    (budget.currency !== row.currency || row.budgetMinor > (budget.budgetLimitMinor ?? 0))
   );
 }
 
@@ -69,15 +92,11 @@ export function decide(tx: Transaction, actor: Actor, id: string, decision: Deci
   if (signature === row.lastDecision) return 'saved';
   if (decision.base !== row.version || row.status === 'approved' || row.status === 'declined')
     return 'conflict';
-  let status: typeof row.status;
+  let status: typeof proposals.$inferSelect.status;
   let firstLeadId = row.firstLeadId;
   if (decision.action === 'approve') {
     if (firstLeadId === actor.id) return 'conflict';
-    const budget = budgetSettings(tx);
-    const needsSecond =
-      row.budgetMinor > 0 &&
-      (budget.currency !== row.currency || row.budgetMinor > (budget.budgetLimitMinor ?? 0));
-    status = !firstLeadId && needsSecond ? 'second' : 'approved';
+    status = !firstLeadId && requiresTwo(tx, row) ? 'second' : 'approved';
     firstLeadId ??= actor.id;
     if (status === 'approved')
       tx.insert(events)

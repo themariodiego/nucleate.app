@@ -1,7 +1,11 @@
 import { dayOf, dayOfDate, displayBudget, type Proposal } from '@nucleate/shared';
+import { Link } from '@tanstack/react-router';
+import { useMe } from '../shell/chapter';
+import { titleLink } from '../ui/title-link';
 import { text } from '../text';
 const words = text.proposals;
 export function ProposalSummary({ proposal, zone }: { proposal: Proposal; zone: string }) {
+  const { chapter } = useMe();
   return (
     <>
       <div>
@@ -10,6 +14,16 @@ export function ProposalSummary({ proposal, zone }: { proposal: Proposal; zone: 
           {words.statuses[proposal.status]}
         </p>
       </div>
+      {proposal.eventId && (
+        <Link
+          className={titleLink}
+          to="/$chapter/events/drafts/{-$id}"
+          params={{ chapter: chapter.slug, id: proposal.eventId }}
+          state={{ pressed: 'ifUnclaimed' }}
+        >
+          {text.planning.openDraft}
+        </Link>
+      )}
       <section className="grid gap-8">
         <h2 className="text-title-sm">{words.comments}</h2>
         {proposal.comments.length ? (

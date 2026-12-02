@@ -335,10 +335,10 @@ const reviews = createRoute({
   getParentRoute: () => chapter,
   path: 'events/review/{-$id}',
   component: () => {
-    const { id, chapter: slug } = getRouteApi('/$chapter/events/review/{-$id}').useParams();
+    const { id } = getRouteApi('/$chapter/events/review/{-$id}').useParams();
     return (
       <Suspense fallback={<LoadingCard />}>
-        <PlanningPage key={slug + id} desk="proposal-reviews" id={id} />
+        <PlanningPage desk="proposal-reviews" id={id} />
       </Suspense>
     );
   },
@@ -347,10 +347,10 @@ const drafts = createRoute({
   getParentRoute: () => chapter,
   path: 'events/drafts/{-$id}',
   component: () => {
-    const { id, chapter: slug } = getRouteApi('/$chapter/events/drafts/{-$id}').useParams();
+    const { id } = getRouteApi('/$chapter/events/drafts/{-$id}').useParams();
     return (
       <Suspense fallback={<LoadingCard />}>
-        <PlanningPage key={slug + id} desk="event-drafts" id={id} />
+        <PlanningPage desk="event-drafts" id={id} />
       </Suspense>
     );
   },

@@ -1,8 +1,8 @@
-import { proposalListSchema } from '@nucleate/shared';
+import { chapterSettingsSchema, proposalListSchema } from '@nucleate/shared';
 import { expect, type Page } from '@playwright/test';
 import { closeUp, test } from './support/evidence';
 import { gammaWith } from './support/gamma';
-import { returnToMemberTab } from './support/member-tab';
+import { holdMemberResponse, returnToMemberTab } from './support/member-tab';
 
 type Gamma = Awaited<ReturnType<typeof gammaWith>>;
 
@@ -111,8 +111,9 @@ test('AC3: a budget above the chapter limit needs two different leads @phone', a
     await expect
       .poll(
         async () =>
-          (await (await gamma.send('GET', gamma.at + '/settings')).json()).settings
-            .budgetLimitMinor,
+          chapterSettingsSchema.parse(
+            await (await gamma.send('GET', gamma.at + '/settings')).json(),
+          ).settings.budgetLimitMinor,
       )
       .toBe(10000);
     await limit.scrollIntoViewIfNeeded();
@@ -120,7 +121,7 @@ test('AC3: a budget above the chapter limit needs two different leads @phone', a
   });
   await test.step('Read the estimate above that limit', async () => {
     await open(page, gamma, title);
-    await visible(page, 'DKK 100.01');
+    await visible(page, 'DKK 100.01');
   });
   await test.step('Record the first lead’s approval', async () => {
     await button(page, 'Approve proposal').click();
@@ -177,4 +178,36 @@ test('a review in a returning tab covers its private content during an account s
   });
   await expect(page.getByText(title, { exact: true })).toHaveCount(0);
   await expect(button(page, 'Approve proposal')).toHaveCount(0);
+});
+
+test('a decision from another lead wins over a stale open review', async ({ page, browser }) => {
+  const gamma = await gammaWith(page, { nora: 'lead', carl: 'member' });
+  const title = 'Orientation afternoon';
+  const id = await submit(gamma, title);
+  await gamma.signInAs('nora');
+  const second = await browser.newContext({
+    baseURL: test.info().project.use.baseURL ?? '',
+    storageState: await page.context().storageState(),
+  });
+  await gamma.signInAs('greta');
+  await open(page, gamma, title);
+  const held = await holdMemberResponse(page, '**/proposal-reviews/' + id, 'POST', {
+    beforeCommit: true,
+  });
+  try {
+    await page.getByLabel('Message to the proposer').fill('An earlier decision.');
+    await button(page, 'Decline proposal').click();
+    await held.held;
+    const other = await second.newPage();
+    await open(other, gamma, title);
+    await button(other, 'Approve proposal').click();
+    await expect(other.getByText('Approved', { exact: true })).toBeVisible();
+    held.release();
+    await expect(page.getByText('Approved', { exact: true })).toBeVisible();
+    await expect(page.getByText('An earlier decision.', { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Open event draft' })).toBeVisible();
+  } finally {
+    await held.remove();
+    await second.close();
+  }
 });

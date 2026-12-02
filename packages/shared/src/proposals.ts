@@ -33,6 +33,7 @@ export const proposalListSchema = z.object({
   proposals: z.array(summary),
 });
 export const proposalSchema = summary.extend({
+  eventId: z.string().optional(),
   memberId: z.string().min(1),
   ...fields,
   comments: z.array(

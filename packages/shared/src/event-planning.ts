@@ -12,6 +12,8 @@ export const planningListSchema = z.object({
 export const reviewSchema = proposalSchema.extend({
   version,
   firstLeadId: idInChapterSchema.nullable(),
+  proposer: z.string(),
+  doubleApproval: z.boolean(),
 });
 export const decisionSchema = z.discriminatedUnion('action', [
   z.strictObject({ ...identity, base: version, action: z.literal('approve') }),

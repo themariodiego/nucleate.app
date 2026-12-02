@@ -75,3 +75,15 @@ it('names the settings whose controls hold what is not saved, in the order of th
     'timeZone',
   ]);
 });
+
+it('binds an edited approval limit to its displayed currency and clears the limit when changing currency', () => {
+  expect(changeFrom({ budgetLimitMinor: '100.25' }, kept)).toEqual({
+    change: { budgetLimitMinor: 10025, expectedBudgetCurrency: 'DKK' },
+  });
+  expect(changeFrom({ currency: 'JPY', budgetLimitMinor: '125.50' }, kept)).toEqual({
+    wrong: { budgetLimitMinor: 'budget' },
+  });
+  expect(
+    changeFrom({ currency: 'JPY', budgetLimitMinor: '' }, { ...kept, budgetLimitMinor: 100 }),
+  ).toEqual({ change: { currency: 'JPY', budgetLimitMinor: null, expectedBudgetCurrency: 'DKK' } });
+});

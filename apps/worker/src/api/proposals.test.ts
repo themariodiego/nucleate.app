@@ -2,7 +2,12 @@ import { removeProposalDecisions } from './migration-fixtures';
 import { evictDurableObject, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { beforeEach, expect, it } from 'vitest';
-import { proposalListSchema, proposalSchema } from '@nucleate/shared';
+import {
+  feedSchema,
+  planningListSchema,
+  proposalListSchema,
+  proposalSchema,
+} from '@nucleate/shared';
 import worker from '../index';
 
 const origin = 'https://nucleate.test';
@@ -190,9 +195,9 @@ it('binds reviews to a lead, serializes decisions, snapshots the approved estima
   ]);
   expect(answers.map((r) => r.status)).toEqual([204, 409]);
   expect((await decision(other, second)).status).toBe(204);
-  const drafts = (await (await ask('/api/c/alpha/event-drafts', { headers: author })).json()) as {
-    items: { id: string; title: string }[];
-  };
+  const drafts = planningListSchema.parse(
+    await (await ask('/api/c/alpha/event-drafts', { headers: author })).json(),
+  );
   const owned = drafts.items.filter((d) => d.title === data.title);
   expect(owned).toHaveLength(1);
   const id = owned[0]?.id ?? '';
@@ -333,8 +338,6 @@ it('protects unpublished drafts, rejects crossed edits and publishes exactly one
   const publish = () => write('PUT', detail, lead, { ...fields, base: 1, publish: true });
   expect((await Promise.all([publish(), publish()])).map((r) => r.status)).toEqual([204, 204]);
   expect((await ask('/api/c/alpha/events/' + draftId, { headers: other })).ok).toBe(true);
-  const feed = (await (await ask('/api/c/alpha/feed', { headers: other })).json()) as {
-    items: { id: string }[];
-  };
+  const feed = feedSchema.parse(await (await ask('/api/c/alpha/feed', { headers: other })).json());
   expect(feed.items.filter((i) => i.id === 'publication-' + draftId)).toHaveLength(1);
 });

@@ -26,7 +26,10 @@ import { ProposalMemberChanged } from './proposal-sign-in';
 import { ProposalSummary } from './proposal-summary';
 
 const words = text.planning;
-type Props = { desk: 'proposal-reviews' | 'event-drafts'; id: string | undefined };
+interface Props {
+  desk: 'proposal-reviews' | 'event-drafts';
+  id: string | undefined;
+}
 
 function Workspace({ desk, id }: Props) {
   const { chapter, member } = useMe();
@@ -153,7 +156,9 @@ function Workspace({ desk, id }: Props) {
                 required
                 maxLength={160}
                 value={input}
-                onChange={(e) => setInput(e.target.value)}
+                onChange={(e) => {
+                  setInput(e.target.value);
+                }}
               />
               <Button type="submit" disabled={!input.trim() || pending}>
                 {words.create}
@@ -164,28 +169,46 @@ function Workspace({ desk, id }: Props) {
       )}
       {review && (
         <>
+          <p className="w-fit text-body-sm">{words.proposer(review.proposer || words.unnamed)}</p>
           <ProposalSummary proposal={review} zone={timeZoneOrDevice(member.timeZone)} />
           {review.status !== 'approved' && review.status !== 'declined' && (
             <section className="grid gap-16 border-t border-line pt-16">
+              {review.doubleApproval && <p className="text-body-sm">{words.needsSecond}</p>}
               <TextArea
                 label={words.message}
                 maxLength={2000}
                 value={input}
-                onChange={(e) => setInput(e.target.value)}
+                onChange={(e) => {
+                  setInput(e.target.value);
+                }}
               />
               <div className="flex flex-wrap gap-12">
                 <Button
                   disabled={pending || review.firstLeadId === member.id}
-                  onClick={() => decide('approve')}
+                  onClick={() => {
+                    decide('approve');
+                  }}
                 >
                   {words.approve}
                 </Button>
                 {review.status !== 'second' && (
-                  <Button variant="secondary" disabled={pending} onClick={() => decide('question')}>
+                  <Button
+                    variant="secondary"
+                    disabled={pending}
+                    onClick={() => {
+                      decide('question');
+                    }}
+                  >
                     {words.ask}
                   </Button>
                 )}
-                <Button variant="secondary" disabled={pending} onClick={() => decide('decline')}>
+                <Button
+                  variant="secondary"
+                  disabled={pending}
+                  onClick={() => {
+                    decide('decline');
+                  }}
+                >
                   {words.decline}
                 </Button>
               </div>
