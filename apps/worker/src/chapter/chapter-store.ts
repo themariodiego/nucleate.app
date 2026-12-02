@@ -217,6 +217,8 @@ function earliest(...times: (Date | undefined)[]) {
 /** One chapter's data and its open browser tabs. Code running for another chapter holds no handle to it. */
 export class ChapterStore extends DurableObject<Env> {
   readonly #db;
+  // Undefined until a committed pass, null when no event reminder or expiry is scheduled.
+  #eventWake: Date | null | undefined;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -230,13 +232,12 @@ export class ChapterStore extends DurableObject<Env> {
       if (alarm !== null) {
         // A chapter upgraded from task nudges can already have an alarm but no weekly schedules.
         // Preserve an earlier outstanding wake, including a retry of a delivery already queued.
-        const scheduled = this.#withNotices(now, (tx) =>
-          earliest(
-            needsDigestSchedule(tx) ? scheduleDigests(tx, now) : undefined,
-            remindAboutEvents(tx, now),
-          ),
-        );
-        const wake = this.#nextWake(scheduled, now);
+        const { digest, event } = this.#withNotices(now, (tx) => ({
+          digest: needsDigestSchedule(tx) ? scheduleDigests(tx, now) : undefined,
+          event: remindAboutEvents(tx, now),
+        }));
+        this.#eventWake = event ?? null;
+        const wake = this.#nextWake(earliest(digest, event), now);
         if (wake && wake.getTime() < alarm) await ctx.storage.setAlarm(wake);
       } else if (this.#holdsTasks() || this.#db.select({ id: members.id }).from(members).get()) {
         await this.#woken(this.#withNotices(now, (tx) => this.#pass(tx, now)));
@@ -513,13 +514,18 @@ export class ChapterStore extends DurableObject<Env> {
 
   /** Keeps what a member says of themselves here, whole, and answers it as it is kept now. */
   async saveProfile(userId: string, profile: Profile, now: Date): Promise<OwnProfile | undefined> {
-    await this.#write(userId, now, (tx, actor) => {
-      tx.update(members)
-        .set({ ...profile, updatedAt: now })
-        .where(eq(members.id, actor.id))
-        .run();
-      stepDone(tx, actor.id, 'profile', now);
-    });
+    await this.#write(
+      userId,
+      now,
+      (tx, actor) => {
+        tx.update(members)
+          .set({ ...profile, updatedAt: now })
+          .where(eq(members.id, actor.id))
+          .run();
+        stepDone(tx, actor.id, 'profile', now);
+      },
+      true,
+    );
     return this.profileOf(userId);
   }
 
@@ -707,22 +713,23 @@ export class ChapterStore extends DurableObject<Env> {
     userId: string,
     now: Date,
     change: (tx: Transaction, actor: typeof members.$inferSelect) => Answer,
+    eventTimesChanged = false,
   ): Promise<Answer | undefined> {
     const [answer, nudged] = this.#withNotices(now, (tx) => {
       const actor = this.#actor(tx, userId);
       if (!actor) return [undefined, undefined] as const;
-      return [change(tx, actor), this.#pass(tx, now)] as const;
+      return [change(tx, actor), this.#pass(tx, now, eventTimesChanged)] as const;
     });
     if (nudged) await this.#woken(nudged);
     return answer;
   }
 
-  /** Only tabs belonging to newly notified members learn that their unread list changed. */
+  /** Notify only members whose rows were added or whose event reminder receipts expired. */
   #withNotices<Answer>(now: Date, change: (tx: Transaction) => Answer): Answer {
     const listening = this.ctx.getWebSockets().length > 0;
     const { answer, recipients } = this.#db.transaction((tx) => {
       // Purge before recording rowids: SQLite may reuse the ID of the last deleted receipt.
-      const expired = expireEventReminders(tx, now);
+      const expired = this.#eventDue(now) ? expireEventReminders(tx, now) : [];
       const last = listening
         ? tx.get<{ notice: number; reminder: number }>(
             sql`SELECT (SELECT coalesce(max(rowid),0) FROM notifications) AS notice, (SELECT coalesce(max(rowid),0) FROM event_reminders) AS reminder`,
@@ -745,13 +752,18 @@ export class ChapterStore extends DurableObject<Env> {
     for (const socket of this.ctx.getWebSockets('bell:' + id)) socket.send(event);
   }
 
-  #pass(tx: Transaction, now: Date): Nudged {
+  #eventDue(now: Date) {
+    return this.#eventWake === undefined || (this.#eventWake !== null && this.#eventWake <= now);
+  }
+
+  #pass(tx: Transaction, now: Date, eventTimesChanged = true) {
     const nudge = nudgePass(tx, now);
     const digest = scheduleDigests(tx, now);
-    return {
-      moved: nudge.moved,
-      wake: earliest(nudge.wake, digest, remindAboutEvents(tx, now)),
-    };
+    const eventWake =
+      eventTimesChanged || this.#eventDue(now)
+        ? remindAboutEvents(tx, now)
+        : (this.#eventWake ?? undefined);
+    return { moved: nudge.moved, wake: earliest(nudge.wake, digest, eventWake), eventWake };
   }
 
   #nextWake(wake: Date | undefined, now: Date) {
@@ -766,7 +778,8 @@ export class ChapterStore extends DurableObject<Env> {
     return mail && (!wake || mail < wake) ? mail : wake;
   }
 
-  async #woken(state: Nudged, now = clock.now()): Promise<void> {
+  async #woken(state: Nudged & { eventWake: Date | undefined }, now = clock.now()): Promise<void> {
+    this.#eventWake = state.eventWake ?? null;
     const { moved } = state;
     const wake = this.#nextWake(state.wake, now);
     if (moved) this.broadcast(liveEvents.tasks);
@@ -1130,10 +1143,14 @@ export class ChapterStore extends DurableObject<Env> {
 
   async signup(userId: string, id: string, expected: string, joined: boolean, deviceZone?: string) {
     const now = clock.now();
-    const answer = await this.#write(userId, now, (tx, actor) =>
-      actor.id === expected
-        ? setSignup(tx, id, actor, joined, now, deviceZone)
-        : ('member-changed' as const),
+    const answer = await this.#write(
+      userId,
+      now,
+      (tx, actor) =>
+        actor.id === expected
+          ? setSignup(tx, id, actor, joined, now, deviceZone)
+          : ('member-changed' as const),
+      true,
     );
     if (answer && typeof answer !== 'string') this.broadcast(liveEvents.events);
     return answer;
@@ -1313,10 +1330,14 @@ export class ChapterStore extends DurableObject<Env> {
     now: Date,
   ): Promise<SettingsChanged | SettingsRefused | undefined> {
     // Through `#write`, since a new time zone moves the chapter's morning, and the alarm with it.
-    return this.#write(userId, now, (tx, actor) =>
-      can(actor, 'change-settings')
-        ? changeSettings(tx, actor.id, change, startedAs, now)
-        : undefined,
+    return this.#write(
+      userId,
+      now,
+      (tx, actor) =>
+        can(actor, 'change-settings')
+          ? changeSettings(tx, actor.id, change, startedAs, now)
+          : undefined,
+      change.timeZone !== undefined,
     );
   }
 

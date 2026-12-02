@@ -186,6 +186,11 @@ it('retains the next reminder across unrelated writes and recalculates it when d
 it('expires read and unread event reminder receipts at 90 days even when the alarm is late', async () => {
   const due = Date.parse('2037-03-30T09:00:00Z');
   const expires = due + 90 * 86_400_000;
+  // This chapter has no other time-based work. Its persisted alarm must name the receipt cutoff.
+  await runInDurableObject(store, (_, { storage: { sql } }) => {
+    sql.exec("INSERT OR IGNORE INTO mail_off(member_id, kind) SELECT id, 'digest' FROM members");
+    sql.exec("UPDATE tasks SET state = 'open', holder_id = NULL WHERE state = 'in progress'");
+  });
   await registration('member1', true);
   const notices = async (who: string, unread = false) => {
     const { notifications } = await (
@@ -202,6 +207,7 @@ it('expires read and unread event reminder receipts at 90 days even when the ala
   const wake = () => runInDurableObject(store, (chapter: ChapterStore) => chapter.alarm());
   vi.mocked(clock.now).mockReturnValue(new Date(due));
   await wake();
+  expect(await runInDurableObject(store, (_, { storage }) => storage.getAlarm())).toBe(expires);
   const [unread] = await notices('coordinator');
   const [read] = await notices('member1');
   if (!unread || !read) throw new Error('Expected both reminders');
@@ -222,6 +228,11 @@ it('expires read and unread event reminder receipts at 90 days even when the ala
   expect(await notices('member1', true)).toEqual([]);
 
   vi.mocked(clock.now).mockReturnValue(new Date(expires));
+  const receipts = () =>
+    runInDurableObject(store, (_, { storage: { sql } }) =>
+      sql.exec('SELECT id FROM event_reminders').toArray(),
+    );
+  expect(await receipts()).toHaveLength(2);
   expect(await notices('coordinator')).toEqual([]);
   expect(await notices('coordinator', true)).toEqual([]);
   expect(await notices('member1')).toEqual([]);
@@ -232,10 +243,7 @@ it('expires read and unread event reminder receipts at 90 days even when the ala
   await wake();
   await evictDurableObject(store);
   await wake();
-  const kept = await runInDurableObject(store, (_, { storage: { sql } }) =>
-    sql.exec('SELECT id FROM event_reminders').toArray(),
-  );
-  expect(kept).toEqual([]);
+  expect(await receipts()).toEqual([]);
   expect(await notices('coordinator')).toEqual([]);
 });
 
