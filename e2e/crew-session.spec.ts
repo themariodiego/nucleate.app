@@ -70,7 +70,7 @@ test('an ordinary focus return restores the owner’s field, selection and unsav
   const item = page.getByLabel('Budget item');
   await item.fill('Room supplies');
   await item.evaluate((node: HTMLInputElement) => {
-    node.setSelectionRange(2, 6);
+    node.setSelectionRange(2, 6, 'backward');
   });
   const read = await hold(page, 'GET');
   try {
@@ -83,8 +83,43 @@ test('an ordinary focus return restores the owner’s field, selection and unsav
   await expect(item).toBeFocused();
   await expect(item).toHaveValue('Room supplies');
   expect(
-    await item.evaluate((node: HTMLInputElement) => [node.selectionStart, node.selectionEnd]),
-  ).toEqual([2, 6]);
+    await item.evaluate((node: HTMLInputElement) => [
+      node.selectionStart,
+      node.selectionEnd,
+      node.selectionDirection,
+    ]),
+  ).toEqual([2, 6, 'backward']);
+});
+
+test('a late role receipt keeps a newer role and the draft written in another tab @phone', async ({
+  page,
+}) => {
+  const { visit, event } = await workshop(page);
+  await visit('nora');
+  await page.getByLabel('Role name').fill('Room host');
+  const write = await hold(page, 'PUT');
+  await page.getByRole('button', { name: 'Add role' }).press('Enter');
+  await write.intercepted;
+  const other = await page.context().newPage();
+  try {
+    await other.goto(event + '/crew');
+    await other.getByLabel('Role name').fill('');
+    await other.getByLabel('Role name').fill('Evening usher');
+    await other.getByRole('button', { name: 'Add role' }).press('Enter');
+    await expect(other.getByText('Evening usher', { exact: true })).toBeVisible();
+    await other.getByLabel('Role name').fill('Later draft');
+    await back(page);
+    await expect(page.getByText('Evening usher', { exact: true })).toBeVisible();
+    write.resume();
+    await expect(page.getByRole('button', { name: 'Add role' })).toBeEnabled();
+    await expect(page.getByText('Evening usher', { exact: true })).toBeVisible();
+    await expect(page.getByText('Room host', { exact: true })).toHaveCount(1);
+    await page.reload();
+    await expect(page.getByLabel('Role name')).toHaveValue('Later draft');
+  } finally {
+    write.resume();
+    await other.close();
+  }
 });
 
 test('a late uncertain save stays recoverable after the same owner returns @phone', async ({
