@@ -6892,8 +6892,8 @@
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-62-propose-an-event",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-02T02:36",
-      "updates": 10,
+      "updated": "2026-12-02T02:38",
+      "updates": 11,
       "comments": [
         {
           "at": "2026-12-01T23:14",
@@ -6954,6 +6954,12 @@
           "author": "Codex",
           "role": "AI Review",
           "body": "The first recovery works on its tested paths. Fresh independent review found a separate stale-shell read and loss of focus on account-change refusal. This is the second return. Preserve the existing coverage and verify privacy on the normal entry and recovery paths."
+        },
+        {
+          "at": "2026-12-02T02:38",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 85f355d. Addressing the second review return."
         }
       ]
     },
