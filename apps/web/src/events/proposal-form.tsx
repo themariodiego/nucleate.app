@@ -3,7 +3,6 @@ import {
   displayBudget,
   parseBudget,
   newProposalSchema,
-  proposalDraftSchema,
   proposalLimits,
 } from '@nucleate/shared';
 import { Link, useNavigate, useRouter } from '@tanstack/react-router';
@@ -15,7 +14,7 @@ import { Button } from '../ui/button';
 import { Field, TextArea } from '../ui/field';
 import { titleLink } from '../ui/title-link';
 import { ProposalMemberChanged, ProposalSignIn } from './proposal-sign-in';
-import { useStoredDraft } from '../use-comment-draft';
+import { useProposalDraft } from './use-proposal-draft';
 
 const words = text.proposals;
 const empty = { title: '', goal: '', audience: '', roughDate: '', needs: '', budget: '' };
@@ -33,12 +32,7 @@ export function ProposalForm({
   const { chapter } = useMe();
   const router = useRouter();
   const navigate = useNavigate();
-  const [saved, write, clear] = useStoredDraft(
-    'proposal:' + chapter.slug + ':' + memberId,
-    proposalDraftSchema,
-    undefined,
-    'sessionStorage',
-  );
+  const [saved, write, confirm] = useProposalDraft(chapter.slug, memberId);
   const draft = saved ?? { ...empty, currency };
   const changedCurrency = draft.currency !== currency;
   const budgetMinor = changedCurrency ? undefined : parseBudget(draft.budget, currency);
@@ -101,7 +95,7 @@ export function ProposalForm({
         budgetMinor,
         currency,
       });
-      clear(id);
+      confirm(id);
       if (!form.isConnected) return;
       if (
         router.history.location.state.more ||

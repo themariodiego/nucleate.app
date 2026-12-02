@@ -78,3 +78,30 @@ test('A currency change rechecks the proposal owner and leaves the earlier estim
   ).toBeVisible();
   await expect(page.getByLabel('Title', { exact: true })).toHaveValue(title);
 });
+
+test('A returned tab clears only the draft confirmed by a delayed submission receipt @phone', async ({
+  page,
+  as,
+}) => {
+  for (const editAgain of [false, true]) {
+    await as('alpha.member2');
+    await fillProposal(page);
+    const old = await holdProposalResponse(page, 'POST');
+    await page.getByRole('button', { name: 'Submit proposal' }).press('Enter');
+    expect(await old.status).toBe(204);
+    const ready = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'GET' && response.url().endsWith('/alpha/proposals'),
+    );
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    await ready;
+    const field = page.getByLabel('Title', { exact: true });
+    await expect(field).toHaveValue(title);
+    if (editAgain) await field.fill('A new generation of the idea');
+    old.release();
+    await old.delivered;
+    await expect(field).toHaveValue(editAgain ? 'A new generation of the idea' : '');
+  }
+});
