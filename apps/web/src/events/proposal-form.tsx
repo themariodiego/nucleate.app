@@ -31,14 +31,19 @@ export function ProposalForm() {
   const navigate = useNavigate();
   const [saved, write, confirm] = useProposalDraft(chapter.slug, memberId);
   const formRef = useRef<HTMLFormElement>(null);
-  const position = useRef<ProposalFocus | undefined>(undefined);
-  const focusBudget = useRef(false);
+  const position = useRef<{ draftId: string | undefined; field: ProposalFocus } | undefined>(
+    undefined,
+  );
+  const focusBudgetFor = useRef<string | undefined>(undefined);
   const activeWrite = useRef<symbol | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Failure>();
   const error = failure?.id === saved?.submissionId ? failure?.kind : undefined;
   const visit = useProposalList(() => {
-    if (formRef.current) position.current = positionIn(formRef.current);
+    if (formRef.current) {
+      const field = positionIn(formRef.current);
+      position.current = field ? { draftId: saved?.submissionId, field } : undefined;
+    }
     // The verified owner may edit again while an older submission is in transit.
     setBusy(false);
     setFailure((old) => (old?.kind === 'failed' ? old : undefined));
@@ -48,11 +53,17 @@ export function ProposalForm() {
     state.kind === 'ready' ? state.data.currency : (saved?.currency ?? startingCurrency);
   useLayoutEffect(() => {
     if (state.kind !== 'ready') return;
-    const next = focusBudget.current ? { name: 'budget' } : position.current;
+    const remembered = position.current;
+    const next =
+      focusBudgetFor.current && focusBudgetFor.current === saved?.submissionId
+        ? { name: 'budget' }
+        : remembered?.draftId === saved?.submissionId
+          ? remembered?.field
+          : undefined;
     if (next) resumePosition(formRef.current, next);
-    focusBudget.current = false;
+    focusBudgetFor.current = undefined;
     position.current = undefined;
-  }, [state]);
+  }, [state, saved?.submissionId]);
   const draft = saved ?? { ...empty, currency };
   const changedCurrency = draft.currency !== currency;
   const budgetMinor = changedCurrency ? undefined : parseBudget(draft.budget, currency);
@@ -141,13 +152,14 @@ export function ProposalForm() {
         setRecoverFocus(recover);
         const refusal = refusalOf(reason);
         if (currencyChanged) {
-          focusBudget.current = sameVisit
+          const focusEstimate = sameVisit
             ? recover
             : position.current !== undefined || !!positionIn(formRef.current);
+          focusBudgetFor.current = focusEstimate ? id : undefined;
           if (fresh.currency === currency) guard.check();
-          else if (focusBudget.current && formRef.current) {
-            resumePosition(formRef.current, { name: 'budget' });
-            focusBudget.current = false;
+          else if (focusEstimate && formRef.current) {
+            formRef.current.querySelector<HTMLInputElement>('[name="budget"]')?.focus();
+            focusBudgetFor.current = undefined;
           }
         } else if (sameVisit && refusal === 'signed-out') setFailure({ id, kind: 'signed-out' });
         else if (
