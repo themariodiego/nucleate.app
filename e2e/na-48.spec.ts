@@ -58,9 +58,11 @@ test('AC2: receive a reminder the day before the event', async ({ page }) => {
     await press(page, 'Sign up');
     await expect(myStatus(page, 'You’re going.')).toBeVisible();
   });
-  const startsAt = new Date(
-    (await page.locator('main time').first().getAttribute('datetime')) ?? '',
-  );
+  const startsAt = await test.step('Read the workshop date', async () => {
+    const time = page.locator('main time').first();
+    await expect(closeUp(time)).toBeVisible();
+    return new Date((await time.getAttribute('datetime')) ?? '');
+  });
   const due = momentOf(addDays(dateIn(startsAt, copenhagen), -1), 9, copenhagen);
   const advance = async (at: Date) => {
     const ran = await page.request.post(`/api/demo/c/${slug}/mail-at`, {
@@ -73,10 +75,12 @@ test('AC2: receive a reminder the day before the event', async ({ page }) => {
   await page.goto(`/${slug}/notifications`);
   const notice = page.getByRole('link', { name: /Event tomorrow.*Chapter workshop/ });
   await expect(page.getByRole('heading', { name: 'Notifications' })).toBeVisible();
+  await expect(page.getByText('You’re all caught up.')).toBeVisible();
   await expect(notice).toHaveCount(0);
   await test.step('The day before, Nora receives her reminder', async () => {
     await advance(due);
     await expect(closeUp(notice.locator('p').first())).toBeVisible();
+    await expect(closeUp(notice.locator('time'))).toHaveAttribute('datetime', due.toISOString());
   });
   await test.step('The reminder opens Nora’s workshop', async () => {
     await notice.press('Enter');

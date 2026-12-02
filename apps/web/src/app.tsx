@@ -310,7 +310,11 @@ const event = createRoute({
   path: 'events/$id',
   component: () => {
     const { id } = getRouteApi('/$chapter/events/$id').useParams();
-    return <EventScreen key={id} id={id} />;
+    return (
+      <NotificationDestination>
+        <EventScreen key={id} id={id} />
+      </NotificationDestination>
+    );
   },
 });
 const publication = createRoute({

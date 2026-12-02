@@ -13,6 +13,9 @@ import { text } from '../text';
 import { Card } from '../ui/card';
 import { EmptyState } from '../ui/empty-state';
 import { NotLoaded } from '../ui/not-loaded';
+import { Button } from '../ui/button';
+import { useEvent } from './use-event';
+import { oncePerGesture } from '../ui/keyboard';
 import { EventCalendar } from './event-calendar';
 import { EventWaiting, EventsWaiting } from './events-waiting';
 import { titleLink } from '../ui/title-link';
@@ -90,7 +93,20 @@ export function EventsScreen() {
 
 export function EventScreen({ id }: { id: string }) {
   const { chapter, member } = useMe();
-  const result = useAnswer(() => api.event(chapter.slug, id));
+  return <MemberEvent key={`${chapter.slug}:${member.id}:${id}`} id={id} />;
+}
+
+function MemberEvent({ id }: { id: string }) {
+  const { chapter, member } = useMe();
+  const {
+    answer: result,
+    pending,
+    message,
+    change,
+    read,
+    recoverFocus,
+    recover,
+  } = useEvent(chapter.slug, id, member.id);
   const titleRef = useTitleTakesKeyboard();
   const back = (
     <Link
@@ -111,11 +127,41 @@ export function EventScreen({ id }: { id: string }) {
   if (result.state === 'refused')
     return (
       <Card className="grid gap-16">
-        <h1 {...titleRef} className="text-title">
+        <h1 {...(!recover.current && titleRef)} className="text-title">
           {result.refusal === 'not-found' ? words.missing : text.places.events.name}
         </h1>
-        {result.refusal !== 'not-found' && (
-          <NotLoaded says={words.detailFailed} retry={result.retry} />
+        {result.refusal === 'signed-out' || result.refusal === 'member-changed' ? (
+          <>
+            <p role="alert">
+              {result.refusal === 'signed-out'
+                ? words.signInForSignup
+                : text.playbooks.memberChanged}
+            </p>
+            {result.refusal === 'signed-out' ? (
+              <a href="/" className={titleLink} ref={recoverFocus}>
+                {words.signInAgain}
+              </a>
+            ) : (
+              <Button ref={recoverFocus} onClick={() => window.location.reload()}>
+                {text.notifications.reload}
+              </Button>
+            )}
+          </>
+        ) : (
+          result.refusal !== 'not-found' && (
+            <div className="grid justify-items-start gap-8">
+              <p role="alert">{words.detailFailed}</p>
+              <Button
+                ref={recoverFocus}
+                onClick={() => {
+                  recover.current = true;
+                  void read();
+                }}
+              >
+                {text.load.retry}
+              </Button>
+            </div>
+          )
         )}
         {back}
       </Card>
@@ -161,6 +207,61 @@ export function EventScreen({ id }: { id: string }) {
           </dd>
         </div>
       </dl>
+      <section aria-label={words.registration} className="grid justify-items-start gap-8">
+        <p
+          role="status"
+          className="w-fit text-body-sm"
+          ref={!event.signupOpen ? recoverFocus : undefined}
+          tabIndex={!event.signupOpen ? -1 : undefined}
+        >
+          {event.signup === 'confirmed'
+            ? words.confirmed
+            : event.signup === 'waiting'
+              ? words.waiting
+              : message === 'cancelled'
+                ? words.cancelled
+                : !event.signupOpen
+                  ? words.closed
+                  : words.notSignedUp}
+        </p>
+        {message === 'check' && (
+          <p role="alert" className="text-body-sm">
+            {words.checked}
+          </p>
+        )}
+        {event.signupOpen && (
+          <Button
+            ref={recoverFocus}
+            variant={event.signup ? 'secondary' : 'primary'}
+            loading={pending}
+            {...oncePerGesture(() => void change(!event.signup))}
+          >
+            {event.signup === 'confirmed'
+              ? words.cancel
+              : event.signup === 'waiting'
+                ? words.leave
+                : event.placesLeft
+                  ? words.join
+                  : words.wait}
+          </Button>
+        )}
+      </section>
+      {event.attendees && (
+        <section className="grid gap-8">
+          <h2 className="w-fit text-title-sm">{words.attendees}</h2>
+          {event.attendees.length ? (
+            <ul aria-label={words.attendees} className="grid gap-4">
+              {event.attendees.map((person) => (
+                <li key={person.id} className="w-fit wrap-anywhere">
+                  {person.name || words.unnamed}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-body-sm text-ink-soft">{words.noAttendees}</p>
+          )}
+        </section>
+      )}
       <EventCalendar chapter={chapter.slug} id={event.id} />
       {back}
     </Card>

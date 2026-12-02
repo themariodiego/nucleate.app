@@ -30,7 +30,11 @@ export function EventCalendar({ chapter, id }: { chapter: string; id: string }) 
   }
   return (
     <div className="grid justify-items-start gap-8">
-      <Button loading={state === 'loading'} onClick={(event) => void download(event.currentTarget)}>
+      <Button
+        variant="secondary"
+        loading={state === 'loading'}
+        onClick={(event) => void download(event.currentTarget)}
+      >
         {words.calendar}
       </Button>
       {state !== 'ready' && state !== 'loading' && (

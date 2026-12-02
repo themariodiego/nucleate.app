@@ -1,7 +1,7 @@
 import {
   activitySchema,
   eventsSchema,
-  scheduledEventSchema,
+  eventDetailSchema,
   chapterSettingsSchema,
   commentEntrySchema,
   consentAnswerSchema,
@@ -90,7 +90,12 @@ const answerWithin = 20_000;
  * Asks the server one thing, sending `body` along if there is one: a file as it is, anything else
  * as JSON. Every answer but a good one becomes a `Refusal`.
  */
-export async function ask(path: string, method = 'GET', body?: unknown): Promise<Response> {
+export async function ask(
+  path: string,
+  method = 'GET',
+  body?: unknown,
+  headers?: Record<string, string>,
+): Promise<Response> {
   const sent =
     body instanceof Blob
       ? { headers: { 'Content-Type': body.type }, body }
@@ -104,7 +109,12 @@ export async function ask(path: string, method = 'GET', body?: unknown): Promise
   const limit = setTimeout(() => {
     stop.abort();
   }, answerWithin);
-  const response = await fetch(path, { method, ...sent, signal: stop.signal })
+  const response = await fetch(path, {
+    method,
+    ...sent,
+    ...(headers && { headers: { ...(sent && sent.headers), ...headers } }),
+    signal: stop.signal,
+  })
     .catch(() => undefined)
     .finally(() => {
       clearTimeout(limit);
@@ -339,8 +349,16 @@ export const api = {
     ),
   events: async (chapter: string) =>
     eventsSchema.parse(await (await ask(`/api/c/${chapter}/events`)).json()),
-  event: async (chapter: string, id: string) =>
-    scheduledEventSchema.parse(await (await ask(eventAt(chapter, id))).json()),
+  event: async (chapter: string, id: string, member: string) =>
+    eventDetailSchema.parse(
+      await (
+        await ask(eventAt(chapter, id), 'GET', undefined, { 'X-Expected-Member': member })
+      ).json(),
+    ),
+  signup: async (chapter: string, id: string, expectedMember: string, joined: boolean) =>
+    eventDetailSchema.parse(
+      await (await ask(eventAt(chapter, id) + '/signup', 'PUT', { expectedMember, joined })).json(),
+    ),
   calendar: async (chapter: string, id: string) =>
     (await ask(eventAt(chapter, id) + '/calendar')).blob(),
   publication: async (chapter: string, id: string) =>
