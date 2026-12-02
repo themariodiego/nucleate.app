@@ -6892,8 +6892,8 @@
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-62-propose-an-event",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-02T03:52",
-      "updates": 15,
+      "updated": "2026-12-02T12:35",
+      "updates": 16,
       "comments": [
         {
           "at": "2026-12-01T23:14",
@@ -6984,6 +6984,12 @@
           "author": "Codex",
           "role": "AI Review",
           "body": "Needs a person. The two automatic correction cycles are complete. Q81 asks for one additional build, independent review and QA cycle. All source is pushed; the four remaining issues are documented. NA-47 waits for this workflow. NA-48 can proceed from NA-45."
+        },
+        {
+          "at": "2026-12-02T12:35",
+          "author": "Product owner",
+          "role": "Product Owner",
+          "body": "Q81 and Q83 approved in the session. Take one additional correction cycle for the draft, recovery and keyboard findings. Apply the shared chapter-member check and account-switch test, then proceed to independent review, QA and evidence publication."
         }
       ]
     },
@@ -7007,13 +7013,98 @@
       "story": "6.4",
       "title": "Sign up for an event",
       "parent": "NA-6",
-      "status": "New",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-64-sign-up-for-an-event",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-02T12:35",
+      "updates": 14,
+      "comments": [
+        {
+          "at": "2026-12-02T03:54",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-12-02T03:54",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from ccf3b45."
+        },
+        {
+          "at": "2026-12-02T06:12",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-02T06:12",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Built from ccf3b45. Product changes end at 4f81b2a. AC1 covers one-tap signup, cancellation, the waiting list and promotion. AC2 shows the real alarm delivering a dated reminder and the notification opening the event. AC3 shows an ordinary member who owns an event seeing its confirmed attendees. Roster access follows event ownership, including when a chapter lead opens someone else’s event.\n\nThe chapter store serializes changes, orders ties by insertion order, and treats repeated join or leave requests as the same intended state. Registration closes at the start instant. A pause or removal releases the member’s future places. The owner sees confirmed names only, and the same controls stay mounted when switching tabs. An already-open owner tab conceals names until a fresh read confirms the same signed-in member. The chapter checks the expected member on both reads and writes.\n\nThe reminder appears in the bell and Home at 09:00 on the previous calendar day in the member’s time zone, falling back to the chapter zone. A member confirmed later that day receives it immediately. Migration 0027_event_reminders keeps one durable in-app receipt per event and member, including after cancellation or rejoining. The chapter’s existing alarm chooses the earliest event, nudge, digest or pending-mail wake. The local-only, token-protected sample event gives each browser test its own chapter and ordinary-member owner. NA-48 uses NA-45’s published events without importing proposal work.\n\nChanged the shared event and notification contracts, chapter events, alarm, membership and notification handling, API and isolation coverage, web client, event detail, loading state, catalogue, Home and bell destinations. Updated ARCHITECTURE and DESIGN. Tests are in e2e/na-48.spec.ts, e2e/event-registration.spec.ts, e2e/na-20.spec.ts and the worker event, migration, nudge and isolation suites. The change is 1,029 insertions and 58 deletions across 29 files before the migration and tracker files, in ordered commits under Q1.\n\nFactory rounds, in order (a stopped round ran no later checks).\n1. Typecheck passed. Lint caught a void-expression handler, test assertions and a returning-row type.\n2. Typecheck and lint passed. Two of 588 related checks failed on a closing socket and the table count.\n3. Typecheck passed. Lint rejected a flag whose update inside a callback it could not see. The transaction now returns that value.\n4. Typecheck, lint, 588 related checks, all six browser criterion cases and 1,138 unit/worker checks passed. Stopped the full browser run to cover the pending identity-check interval on tab return.\n5. The same first five checks passed. The full browser run passed 386/387. The trace showed an independent GET had already detected the expired session before the test could issue its signup PUT. The action fixture now forwards the actual browser body to the real chapter with the changed session and asserts its 401 or 412. All 24 boundary repetitions passed.\n6. The first five checks passed. Stopped the browser regression after the older event-loading test caught a late connection refresh replacing Try again. The recovery control now waits for an explicit retry. Ten repeated desktop and phone loading checks passed.\n7. All seven passed on 4f81b2a. Typecheck, lint, 588 related checks, all six story cases on desktop and phone, 1,138 unit/worker checks, all 387 browser cases in 40.3 minutes, and pnpm check, including migration replay, 200 isolation checks and a 178.9 KB shell of 180 KB. The earlier NA-16 browser check used its documented GitHub-run confirmation for an artifact unavailable to the local machine.\n\nCompared member and owner event detail, bell and Home screenshots at 390 and 1440 pixels. The three criterion recordings passed, used all named close-ups, and the 390-pixel frames show the promoted member’s status, reminder date and attendee’s name. The owner can try the seeded welcome event as a member and then as its lead, who owns it."
+        },
+        {
+          "at": "2026-12-02T06:21",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. First independent review return (700251c). Use the same effective time zone for the displayed event date and its day-before reminder when the member has no profile zone, including a date boundary. Preserve keyboard focus on the replacement status when a refresh or signup response closes registration. Focus the replacement heading or All events link when the event becomes unavailable during signup. See docs/reviews/na-48-review.md for screenshots and five additional suggestions."
+        },
+        {
+          "at": "2026-12-02T06:25",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started first review corrections from f48a740. The 66 independent design screenshots are preserved under /tmp/na48-review1/design."
+        },
+        {
+          "at": "2026-12-02T07:41",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-02T07:41",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Completed the first review return on 9b8c037, starting from f48a740.\n\nA member without a saved time zone now registers with the device clock shown on the event. The chapter retains that zone for a waiting member when a place opens, and an idempotent retry from a different device leaves it intact. A saved profile zone takes precedence. Registrations made before migration 0028, or by a client that did not send a device zone, keep the chapter fallback. The event list, detail and chapter alarm use those same rules. AC2 now signs up with no saved zone in Los Angeles for a Copenhagen chapter’s event shortly after midnight UTC. It checks the dates actually differ, that the notification is absent just before 09:00 on the previous local day, and that the delivered reminder opens the event. The Worker suite separately keeps the saved-profile and DST coverage.\n\nA live closure and a write refused after registration closes now transfer the disappearing signup control’s focus to the status. When the event disappears, All events takes focus and opens the event list on Enter. An already-focused calendar or chapter navigation control retains focus. An uncertain write is reconciled once. If that read fails, Try again stays available until the member chooses it. Closed waiting lists say the member did not get a place. The loading signup aligns with its action, room is reserved for an initial roster, and the calendar and All events precede the variable-length attendee list. Shared can() grants the roster only to the event owner, including a member who owns the event, and excludes a lead who does not. Existing coverage for an already-open roster and a replacement session remains part of the regression run.\n\nChanged the shared event contracts and permissions, nullable chapter migration 0028, chapter event/notification scheduling and API handling, web registration client, event detail and skeleton, notification row sizing, text catalogue and role-page typing. Updated ARCHITECTURE and DESIGN. Tests are in the event API, chapter migration and shared permissions suites and e2e/na-48.spec.ts, event-recovery.spec.ts and event-loading.spec.ts.\n\nTest-first checks reproduced the reminder-date error and the keyboard/reconciliation failures. All 28 repeated keyboard checks passed at 390 × 844 and 1440 × 900. A test fixture that fetched its own response while the page was closing now reads the event before it intercepts requests. The same browser assertions run against the same UI.\n\nFactory A ran typecheck, lint and 614 related checks successfully. Restarted before the browser runs to include the final recording scroll change on the tested commit.\nFactory B passed every step on 9b8c037. Typecheck, lint, 614 related checks, six story cases, 1,140 unit/worker checks, all 403 browser cases in 40.2 minutes, and pnpm check passed. The last check included migration replay, 200 isolation checks and the 179.1 KB compressed shell against the 180 KB limit. The earlier NA-16 browser check cited GitHub run 101 for its historical artifact because the local machine could not open the blob host.\n\nCompared member and owner detail, the bell, Home history, closed signup, unavailable event and expired waiting list at 390 and 1440 pixels. All three builder recordings passed with every named close-up. At 390 pixels the reminder film shows the event on Sunday, December 6 at 16:30 Los Angeles time and the notification on Saturday, December 5 at 09:00. The other films show the promoted member’s confirmation and the confirmed attendee’s name. The 66 independent review screenshots are preserved under /tmp/na48-review1/design, and builder recordings are under /tmp/na48-review1/builder. Independent review and QA publication are pending."
+        },
+        {
+          "at": "2026-12-02T07:51",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Second independent return, reviewed 715326d. Use the current device time zone for event display when the profile zone is unset, including after travelling. Retain the signup clock for scheduling reminders. Test the same signup from two device zones. Clear the captured device zone when a member is removed while preserving their past attendance. Design approved keyboard recovery and both layouts. See docs/reviews/na-48-review.md for four suggestions."
+        },
+        {
+          "at": "2026-12-02T07:53",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 3714c58. Reproducing current-device event display, erasure of retained signup zones, and the foreground and event-start transitions."
+        },
+        {
+          "at": "2026-12-02T09:14",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-02T09:14",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Completed the second review return from 3714c58.\n\nWith no profile zone, every event in the list and the detail is displayed on the current device’s clock. A real login registered in Los Angeles then opened the same confirmed event from a Tokyo browser context. Tokyo showed the next calendar date in both views. Saving Auckland in the profile then overrode the second device. The device zone captured when joining or waiting stays in chapter storage for the reminder. Event responses no longer include it. The chapter alarm still uses the saved profile zone, then the original signup zone, then the chapter fallback for older rows. Worker checks verify those alarm instants, including promotion after an idempotent retry from another zone.\n\nRemoving a member clears the device zone on every retained signup in the same transaction that removes access and releases future places. Migration 0029 applies the erasure to members removed before this change. Tests exercise both paths, keep status and creation time on confirmed past attendance and a waiting row at the start instant, and check that another member keeps their zone.\n\nAn open event drops its availability badge and registration action at the start instant. A focused signup moves to its closed status, and a member who chose the calendar keeps focus there. Server-side signup checks still decide writes. When the member returns during a held reconciliation, the page finishes the foreground identity check once that read resolves. The returning owner sees their attendees and keeps their calendar focus. A replacement member receives the recovery control and cannot see the previous owner’s names. Leaving the waiting list now confirms exactly what the member did.\n\nUpdated chapter membership removal, migration 0029 and the event query and response contract, web event timing, status and text, ARCHITECTURE and DESIGN, Worker migration/API coverage and browser travel and keyboard regressions. Extracted the existing local workshop setup so the story and travel tests exercise the same event. The previous Worker assertions for a signup zone in the display API now check durable alarm timing and that the private zone stays within the chapter.\n\nThe test-first run reproduced both erasure cases and six browser failures. An early targeted run found that the dev process needed a restart to load the custom migration, and a clock fixture relied on elapsed time across navigation. Restarting preserved the local database. The test now pauses at an absolute instant after the page opens and proves signup stays available until one millisecond before the start. All 30 repeated desktop and phone checks passed.\n\nFactory round 1 passed all seven steps on aeebb55. Typecheck and lint passed, 616 related checks and six story cases passed, and the full runs passed 1,142 unit/Worker tests and all 415 browser cases in 41.4 minutes. The final check passed migration replay and 200 isolation cases. The compressed shell is 179.3 KB of 180 KB. The existing NA-16 check cited GitHub run 101 for its historical artifact because the blob host was unreachable locally. Excluding tracker files and the 2,479-line generated migration snapshot, this return added 306 lines and removed 57 in 17 files.\n\nChecked the list, open and past details, signup, waitlist departure and clock transition at 390 and 1440 pixels. The same seeded booking reads Mon 7 Dec at 10:00 in Los Angeles and Tue 8 Dec at 03:00 in Tokyo. All three builder recordings passed with every named close-up. At 390 pixels the films show the promoted member’s confirmation, the Sunday event and Saturday 09:00 reminder, and the owner’s confirmed attendee. Raw builder recordings are preserved under /tmp/na48-return2-builder; independent review and QA publication are pending."
+        },
+        {
+          "at": "2026-12-02T09:27",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Needs a person. Both automatic returns are used. Independent design approved 2cfa16b; code review found two remaining cases. Preserve a promotion broadcast received while a lost signup response is being recovered, then refresh it. On upgrade, release future signups left by previously paused or removed members and promote eligible waiting members in order while preserving past attendance. Q82 asks for one additional correction cycle. See docs/reviews/na-48-review.md."
+        },
+        {
+          "at": "2026-12-02T12:35",
+          "author": "Product owner",
+          "role": "Product Owner",
+          "body": "Q82 and Q83 approved in the session. Take one additional correction cycle for the pending signup recovery and upgrade findings. Apply the shared chapter-member check and account-switch test, then proceed to independent review, QA and evidence publication."
+        }
+      ]
     },
     {
       "key": "NA-49",
@@ -7021,13 +7112,38 @@
       "story": "6.5",
       "title": "Run the event as a crew",
       "parent": "NA-6",
-      "status": "New",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-65-run-the-event-as-a-crew",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-02T12:35",
+      "updates": 4,
+      "comments": [
+        {
+          "at": "2026-12-02T09:31",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-12-02T09:31",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 0aa03ee."
+        },
+        {
+          "at": "2026-12-02T11:26",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Built on story/na-49 from 0aa03ee. The product commit is 5a4c9ed. This ticket stays In Progress under the orchestrator’s Epic 6 pause. No review or QA stage has begun.\n\nAn event’s actual owner manages roles, checklist tasks and the budget, even with an ordinary chapter membership. Every active chapter member can take an open role. Each role has one holder. The built-in Event setup checklist publishes two normal tasks, Prepare the room and Welcome attendees. A transaction and the event/item link prevent duplicate tasks. Each task links to its published event on the board and on the task page.\n\nThe event fixes its currency. Budget lines store integer minor units and can be edited with a comparison against the original version. Owners see planned and spent totals and the amount left or overspent. The approval amount is nullable. Estimates can be supplied by an approval transaction in events.approved_budget_minor and events.budget_currency. The crew API cannot grant or change an approval. Old events start in DKK with no estimate. The demo Poster exchange and the isolated workshop fixture have an explicit DKK 200.00 example. Owner budgets and drafts are private to the event owner.\n\nBefore implementation, all three AC tests reached a real event and failed on the missing crew entry point. The worker tests failed on the missing API and money contract. Later red cases reproduced the missing draft after reload, private fields remaining present during a held account check, lost keyboard selection and a missing late-save retry notice. On e783b68 all 20 targeted browser cases passed on desktop and phone, including held reads, late writes, account replacement and same-owner recovery without browser storage. The dedicated account tests use 390 and 1440 widths.\n\nFactory rounds\n1. Typecheck failed on two types. Lint collided with Playwright removing its output directory. Related tests passed 613 of 616 and identified the outdated migration count, table count and stranger response. The story run could not start because the local hot-reloaded Worker was returning 500. The developer server was restarted. Regression checks did not run.\n2. Typecheck passed. Lint reported ten findings. All 616 related tests passed. Four of six browser cases passed. The budget evidence locator also matched its Edit button and was narrowed to the exact line label. Regression checks did not run.\n3. Typecheck passed. Lint found formatting in the new draft-recovery test. All 618 related tests and six story cases passed. A standalone preliminary check also passed backlog, migrations, isolation and bundle limits. The three early builder films passed but two steps framed the whole screen. The board and budget steps were adjusted. Regression checks did not run in this round.\n4. Typecheck, lint, all 618 related tests, six story cases and all 1,144 unit and worker tests passed. The full browser run was interrupted after nine passing cases when the cross-story returning-tab issue was reproduced. The final check did not run in that round.\n5. On e783b68, typecheck, lint, all 618 related tests, six story cases and all 1,144 unit and worker tests passed. The full browser run discovered a 68 px jump between the event detail’s loading state and the loaded card. Its existing limit was under 27 px. The run was interrupted after preserving the trace to correct the missing crew-link placeholder. The last check was deferred to the corrected run.\n6. On product commit 5a4c9ed (5a4c9edec3d49cfea5033bb871457a0c9367ef97), all seven checks passed in order. Typecheck and lint passed. Related tests passed 618/618 across 48 files. All 6/6 story browser cases passed across desktop and phone. The full unit/worker suite passed 1,144/1,144 across 84 files. The full browser suite passed 393/393 in 40.3 minutes. The composite check passed the backlog with 72 stories, coverage of 30/30 Must Haves and no warnings, migration consistency, 202/202 isolation checks and bundle limits. The shell uses 178.6 of 180 KB and the new lazy crew panel uses 4.2 of 60 KB. After reserving the crew-link space, both existing event layout cases passed. Direct measurements found the loading and loaded cards had the same height at both 390 and 1440 pixels.\n\nChanged files include the shared crew money and permission contract, ChapterStore’s crew API and migration 0027_event_crew, normal task metadata, the demo fixture, the web crew screen, event navigation and loading state, the normal board and task page, and the worker and browser regression coverage. The storage and approval contracts are documented in docs/ARCHITECTURE.md. Q1 permits the migration, API and screen to ship in ordered commits.\n\nThe builder inspected the event detail, empty and populated owner views, member view, the direct-event budget with no estimate, board, linked task detail and recoverable read error at 390 and 1440 pixels. The sampled ready views fit their respective widths. The crew screen uses the existing chapter layout, type, link, control, status and focus styles.\n\nQ83 on the epic branch holds the next stage pending an owner decision on the common returning-tab correction for NA-46 drafts, NA-48 attendee details and NA-49 budget and draft privacy. Keep this story In Progress. Integrators must align the competing branch migration numbers/snapshots and connect NA-46/47’s approval transaction to the event currency and approved minor-unit amount. NA-48 registration stays on its own branch. Independent review, QA and publication remain pending.\n\nPrivate builder recordings were first captured on 5a4c9ed. The three passed, and the original MP4s remain in look/NA-49-builder/initial-films/. The initial task navigation shot showed the entire card because the heading spanned its width. Evidence-only commit c1cb64e retains the heading assertion and frames the task’s event link. Typecheck, lint and all six desktop and phone story tests passed on that commit. All three final recordings also passed without framing warnings. The private H.264 films are 1280×720. AC1 runs 22.20 seconds, AC2 runs 23.52 seconds and AC3 runs 24.20 seconds. Frames sampled at 390 pixels show Carl taking the desk, the board and task links to Crew workshop, and the DKK 120.20 spent, 150.30 planned, 200.00 approved and 79.80 left. The full factory result belongs to 5a4c9ed. Final MP4s, screenshots at both widths, frame sheets and factory logs are in the private local archive look/NA-49-builder.zip."
+        },
+        {
+          "at": "2026-12-02T12:35",
+          "author": "Product owner",
+          "role": "Product Owner",
+          "body": "Q83 approved in the session. Apply the shared signed-in chapter-member check and account-switch test to the crew budget before independent review and QA."
+        }
+      ]
     },
     {
       "key": "NA-50",

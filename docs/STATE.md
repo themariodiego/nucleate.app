@@ -5,7 +5,7 @@ The orchestrator keeps this page true. It is the first thing a new session reads
 **Updated:** 2026-12-02 by the orchestrator
 **Phase:** 3. Epics 1–5 have been accepted. The four Playbooks and onboarding stories reached Done on main in [#12](https://github.com/themariodiego/nucleate.app/pull/12).
 **Current epic:** 6, Events, starts from accepted main at `ac6c18e`. [Draft PR #13](https://github.com/themariodiego/nucleate.app/pull/13)
-**Current stories:** NA-45 is In Acceptance. NA-46 is In Progress on `story/na-46` and awaits Q81 after two automatic review returns. NA-47 depends on proposals. NA-48, Sign up for an event, can proceed from the event and signup tables in NA-45. Decision S3 schedules NA-40 after this epic and NA-38 after Epic 8.
+**Current stories:** NA-45 is In Acceptance. The owner approved the shared returning-tab member check and regression test for NA-46, NA-48 and NA-49, and one additional correction each for NA-46 and NA-48. NA-47 and NA-50 are New. The independent reviews, QA recordings and whole-epic gate are pending.
 **Waiting for acceptance:** None.
 **Models:** This Codex Plus continuation uses Codex stage agents and high-effort independent QA.
 
@@ -13,7 +13,6 @@ The orchestrator keeps this page true. It is the first thing a new session reads
 
 Things only a person can do. Newest first. Remove a line when it is done.
 
-- [ ] Q81, NA-46: authorize one additional correction cycle for the four remaining draft recovery and keyboard findings. The build passed all 407 browser tests. [Review](reviews/na-46-review.md) · [Owner question](handoff/questions.md#q81--na-46-one-additional-correction-cycle--2026-12-02)
 
 - [ ] From the gate's design pass: every Alpha person is "… Example", so every avatar reads "AE". Say whether the ten demo people get distinct names (new films for the stories whose films show them).
 - [ ] From story 3.5 (`docs/reviews/na-32-review.md`): a wrong approval has no correction and no Undo. Say whether a lead may correct an approval (it needs a ledger kind of its own, since one task is credited once), and whether it is Epic 3's or Epic 8's. Also within A39's words: two different reviewers can each earn 5 XP on one task (one sends back fast, another approves fast).
@@ -54,6 +53,9 @@ One line per story or event, newest first: date, key, what happened, rounds, sen
 
 | Date | Key | What happened | Rounds | Send-backs |
 | --- | --- | --- | --- | --- |
+| 2026-12-02 | Epic 6 | The owner approved Q81–Q83. Resume with shared account verification and regression coverage, followed by the remaining story stages and gate. | — | — |
+| 2026-12-02 | NA-49 | In Progress under Q83. Crew roles, linked checklist tasks and budgets passed 393 browser cases, 1,144 unit and Worker tests and 202 isolation checks on `5a4c9ed`. The app shell was 178.6 KB. The filming change at `c1cb64e` passed types, lint, six story cases and three private recordings. The builder handoff is `eaf42ab`. The full factory result belongs to the product commit. | 6 | 0 |
+| 2026-12-02 | NA-48 | In Progress after review of `2cfa16b`. The two returns fixed local reminder timing, keyboard recovery, cross-device display and device-zone erasure. The build passed 415 browser cases and 1,142 unit and Worker tests. Design approved. Code review found a missed promotion during recovery and future places retained on upgrade. Q82 records the additional cycle. [Review](reviews/na-48-review.md) | 7 + 2 + 1 | 2 used |
 | 2026-12-02 | NA-46 | In Progress after independent review at `47efb65`. The two correction rounds addressed expired sessions, long lead names, and cross-tab draft privacy. All 407 browser cases, 1,140 unit and Worker tests, isolation and budgets passed. The review found remaining failure feedback, in-memory retention, caret and revised-currency focus issues. Q81 asks for one more cycle. [Review](reviews/na-46-review.md) | 5 + 1 + 1 | 2 used |
 | 2026-12-02 | NA-45 | In Acceptance after a review return for the expired-session calendar download. Both independent reviewers approved. The review run passed 1,132 unit and Worker tests, 373 browser tests and 197 isolation checks. QA passed all three criteria and verified the original public films. Two independent readers validated the calendar file. Live import into the three named calendar apps remains a manual check. [Review](reviews/na-45-review.md) · [Videos](https://nucleate-app-evidence.pages.dev/na-45/) | 6 | 1 |
 | 2026-12-01 | Epic 6 | Preflight passed on `ac6c18e`. All 72 stories are linked, all 30 Must Have requirements have coverage, and the backlog has no warnings. App doctor passed and Chromium 153 opened the local app. | | |
