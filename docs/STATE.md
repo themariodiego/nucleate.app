@@ -5,7 +5,7 @@ The orchestrator keeps this page true. It is the first thing a new session reads
 **Updated:** 2026-12-02 by the orchestrator
 **Phase:** 3. Epics 1–5 have been accepted. The four Playbooks and onboarding stories reached Done on main in [#12](https://github.com/themariodiego/nucleate.app/pull/12).
 **Current epic:** 6, Events, starts from accepted main at `ac6c18e`. [Draft PR #13](https://github.com/themariodiego/nucleate.app/pull/13)
-**Current stories:** NA-45 is In Acceptance. NA-46 and NA-48 are In Progress after two automatic returns each, with Q81 and Q82 recorded. NA-47 depends on proposals. NA-49 can build on the existing event model. NA-50 needs crew and attendance. Decision S3 schedules NA-40 after this epic and NA-38 after Epic 8.
+**Current stories:** NA-45 is In Acceptance. NA-46 and NA-48 are In Progress after two automatic returns each, with Q81 and Q82 recorded. NA-47 depends on proposals. NA-49 remains In Progress on `story/na-49` under Q83 on the epic branch. All seven builder checks passed on `5a4c9ed`. Three private acceptance-criterion recordings passed on `c1cb64e`. NA-50 needs crew and attendance. Decision S3 schedules NA-40 after this epic and NA-38 after Epic 8.
 **Waiting for acceptance:** None.
 **Models:** This Codex Plus continuation uses Codex stage agents and high-effort independent QA.
 
