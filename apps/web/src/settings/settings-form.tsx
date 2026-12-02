@@ -83,8 +83,13 @@ export function SettingsForm({
     // Our own receipt acknowledges only the submitted values. A different chapter currency
     // invalidates amounts that were entered in the old unit, including their validation.
     if (kept.currency !== submittedCurrency) {
-      setTyped(({ currency: _currency, budgetLimitMinor: _limit, ...remaining }) => remaining);
-      setWrong(({ budgetLimitMinor: _limit, ...remaining }) => remaining);
+      setTyped((previous) => {
+        const remaining = { ...previous };
+        delete remaining.currency;
+        delete remaining.budgetLimitMinor;
+        return remaining;
+      });
+      setWrong((previous) => ({ ...previous, budgetLimitMinor: undefined }));
     }
   }
   const [tries, setTries] = useState(0);

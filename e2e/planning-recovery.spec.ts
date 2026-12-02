@@ -1,4 +1,9 @@
-import { draftSchema, planningListSchema, reviewSchema } from '@nucleate/shared';
+import {
+  chapterSettingsSchema,
+  draftSchema,
+  planningListSchema,
+  reviewSchema,
+} from '@nucleate/shared';
 import { expect, type Page } from '@playwright/test';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import { test } from './support/evidence';
@@ -379,18 +384,29 @@ test('a saved currency keeps its newer unsaved threshold in that currency @phone
   await expect(button(page, 'Save changes')).not.toHaveAttribute('aria-busy', 'true');
   await expect(amount).toHaveValue('125');
   await reply.remove();
-  expect((await (await gamma.send('GET', gamma.at + '/settings')).json()).settings).toMatchObject({
-    currency: 'JPY',
-    budgetLimitMinor: 100,
-  });
+  const kept = async () =>
+    chapterSettingsSchema.parse(await (await gamma.send('GET', gamma.at + '/settings')).json())
+      .settings;
+  expect(await kept()).toMatchObject({ currency: 'JPY', budgetLimitMinor: 100 });
   await button(page, 'Save changes').click();
-  await expect(page.getByText('Settings saved.').first()).toBeVisible();
-  await expect
-    .poll(
-      async () =>
-        (await (await gamma.send('GET', gamma.at + '/settings')).json()).settings.budgetLimitMinor,
-    )
-    .toBe(125);
+  await expect.poll(kept).toMatchObject({ currency: 'JPY', budgetLimitMinor: 125 });
+  // The same digits can denote a different amount in a new currency chosen during a save.
+  const currency = page.getByLabel('Event budget currency');
+  await currency.selectOption('EUR');
+  await page.getByLabel('Second approval above (EUR)').fill('10');
+  const second = await holdMemberResponse(page, gamma.at + '/settings', 'PATCH');
+  await button(page, 'Save changes').click();
+  expect(await second.held).toBe(200);
+  await currency.selectOption('DKK');
+  const dkk = page.getByLabel('Second approval above (DKK)');
+  await dkk.fill('10');
+  second.release();
+  await expect(button(page, 'Save changes')).not.toHaveAttribute('aria-busy', 'true');
+  await expect(dkk).toHaveValue('10');
+  await second.remove();
+  expect(await kept()).toMatchObject({ currency: 'EUR', budgetLimitMinor: 1000 });
+  await button(page, 'Save changes').click();
+  await expect.poll(kept).toMatchObject({ currency: 'DKK', budgetLimitMinor: 1000 });
 });
 
 test('a reversed draft schedule identifies the end field and long editable titles wrap @phone', async ({

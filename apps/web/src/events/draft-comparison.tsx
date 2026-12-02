@@ -43,10 +43,20 @@ export function DraftComparison({
       ))}
       {!published && (
         <div className="flex flex-wrap gap-12">
-          <Button variant="secondary" onClick={() => choose(true)}>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              choose(true);
+            }}
+          >
             {words.useEdits}
           </Button>
-          <Button variant="secondary" onClick={() => choose(false)}>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              choose(false);
+            }}
+          >
             {words.useSaved}
           </Button>
         </div>
