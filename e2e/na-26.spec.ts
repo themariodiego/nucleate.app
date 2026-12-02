@@ -955,6 +955,10 @@ for (const width of [320, phone.viewport.width, 1280]) {
     const controls = await placed(
       page.getByRole('form').locator('input, select, button[type="submit"]'),
     );
+    await expect(page.getByRole('combobox', { name: 'Event budget currency' })).toHaveValue('DKK');
+    await expect(page.getByRole('textbox', { name: 'Second approval above (DKK)' })).toHaveValue(
+      '',
+    );
     // The chapter name, four menus, four pills, the budget limit, three sizes and Save.
     expect(controls).toHaveLength(14);
     expect(grey).toEqual(expect.arrayContaining(controls));
