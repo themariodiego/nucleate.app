@@ -1,8 +1,29 @@
 import { holdAnswers } from './support/keyboard';
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { test } from './support/evidence';
 
 const path = '/alpha/events/alpha-welcome';
+// Fix the order at the server boundary: the tab has chosen the action before its session
+// changes. Forward its exact method and body using the new shared cookie jar. A focus read
+// cannot replace the button before the write under test, and the chapter still decides it.
+async function changeSessionBeforeWrite(page: Page, change: () => Promise<void>, expected: number) {
+  await page.route(
+    '/api/c/alpha/events/alpha-welcome/signup',
+    async (route) => {
+      await change();
+      const request = route.request();
+      const response = await page.request.fetch(request.url(), {
+        method: request.method(),
+        headers: { Origin: new URL(request.url()).origin, 'Content-Type': 'application/json' },
+        data: request.postData() ?? '',
+      });
+      expect(response.status()).toBe(expected);
+      await route.fulfill({ response });
+    },
+    { times: 1 },
+  );
+}
+
 test('An expired session offers sign-in from the attempted signup @phone', async ({
   page,
   as,
@@ -12,7 +33,7 @@ test('An expired session offers sign-in from the attempted signup @phone', async
   await page.goto(path);
   const join = page.getByRole('button', { name: 'Sign up', exact: true });
   await expect(join).toBeVisible();
-  await context.clearCookies();
+  await changeSessionBeforeWrite(page, () => context.clearCookies(), 401);
   await join.press('Enter');
   const signIn = page.getByRole('link', { name: 'Sign in again' });
   await expect(signIn).toBeFocused();
@@ -29,7 +50,7 @@ test('A replaced owner session cannot write from its old event or reopen its ros
   await page.goto(path);
   const roster = page.getByRole('heading', { name: 'Who’s coming' });
   await expect(roster).toBeVisible();
-  await as('alpha.member3');
+  await changeSessionBeforeWrite(page, () => as('alpha.member3'), 412);
   await page.getByRole('button', { name: 'Sign up', exact: true }).press('Enter');
   const reload = page.getByRole('button', { name: 'Reload page' });
   await expect(reload).toBeFocused();
