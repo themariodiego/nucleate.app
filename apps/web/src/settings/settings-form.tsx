@@ -72,23 +72,30 @@ export function SettingsForm({
   save: (change: SettingsChange) => Promise<boolean>;
 }) {
   // What the lead typed or chose and has not saved, as the controls hold it; the rest is as kept.
-  const [typed, setTyped] = useState<Typed>({});
+  const [input, setInput] = useState<{ values: Typed; currencyChoice: number }>({
+    values: {},
+    currencyChoice: 0,
+  });
+  const typed = input.values;
   // What is wrong with a setting as it stands in its control, in the words under its field.
   const [wrong, setWrong] = useState<Partial<Record<SettingName, string>>>({});
   const [previousCurrency, setPreviousCurrency] = useState(kept.currency);
-  const [submittedCurrency, setSubmittedCurrency] = useState<string>();
+  const [submittedBudget, setSubmittedBudget] = useState<{
+    currency?: string | undefined;
+    choice: number;
+  }>({ choice: 0 });
   if (previousCurrency !== kept.currency) {
     setPreviousCurrency(kept.currency);
-    setSubmittedCurrency(undefined);
-    // Our own receipt acknowledges only the submitted values. A different chapter currency
-    // invalidates amounts that were entered in the old unit, including their validation.
-    if (kept.currency !== submittedCurrency) {
-      setTyped((previous) => {
-        const remaining = { ...previous };
-        delete remaining.currency;
-        delete remaining.budgetLimitMinor;
-        return remaining;
-      });
+    // An unexpected chapter currency invalidates entries in the old unit. A choice made
+    // after the request owns its own denomination and amount, regardless of this reply.
+    if (
+      kept.currency !== submittedBudget.currency &&
+      input.currencyChoice === submittedBudget.choice
+    ) {
+      const values = { ...typed };
+      delete values.currency;
+      delete values.budgetLimitMinor;
+      setInput({ ...input, values });
       setWrong((previous) => {
         const remaining = { ...previous };
         delete remaining.budgetLimitMinor;
@@ -115,10 +122,13 @@ export function SettingsForm({
       (setting === 'budgetLimitMinor' ? amount : String(kept[setting])),
     onChange: (to: string | { target: { value: string } }) => {
       const value = typeof to === 'string' ? to : to.target.value;
-      setTyped((before) => ({
-        ...before,
-        ...(setting === 'currency' && { budgetLimitMinor: '' }),
-        [setting]: value,
+      setInput((before) => ({
+        currencyChoice: setting === 'currency' ? before.currencyChoice + 1 : before.currencyChoice,
+        values: {
+          ...before.values,
+          ...(setting === 'currency' && { budgetLimitMinor: '' }),
+          [setting]: value,
+        },
       }));
       // What was said of this setting was said of what stood here before.
       setWrong((before) => ({ ...before, [setting]: undefined }));
@@ -157,20 +167,22 @@ export function SettingsForm({
     setWrong({});
     underWay.current = true;
     setSaving(true);
-    setSubmittedCurrency(read.change.currency);
+    setSubmittedBudget({ currency: read.change.currency, choice: input.currencyChoice });
     void save(read.change)
       .then((saved) => {
         // The controls show what is kept from here on: a name without its outer spaces.
         if (saved)
-          setTyped((current) =>
-            Object.fromEntries(
-              Object.entries(current).filter(
+          setInput((current) => ({
+            ...current,
+            values: Object.fromEntries(
+              Object.entries(current.values).filter(
                 ([key, value]) =>
                   typed[key as SettingName] !== value ||
-                  (key === 'budgetLimitMinor' && current.currency !== typed.currency),
+                  ((key === 'currency' || key === 'budgetLimitMinor') &&
+                    current.currencyChoice !== input.currencyChoice),
               ),
             ),
-          );
+          }));
       })
       .finally(() => {
         underWay.current = false;
