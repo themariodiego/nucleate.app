@@ -28,3 +28,24 @@ test('The event list and detail reserve their space, and the detail can recover 
     expect(Math.abs((await height()) - waiting)).toBeLessThan(27);
   }
 });
+
+test('The owner’s signup and calendar stay aligned when the attendee list appears @phone', async ({
+  page,
+  as,
+}) => {
+  await as('alpha.lead');
+  const held = await holdAnswers(page, '/api/c/alpha/events/alpha-welcome');
+  await page.goto('/alpha/events/alpha-welcome');
+  await held.requested;
+  const block = (label: string) =>
+    page.locator('[aria-busy="true"] .h-control').filter({ hasText: label });
+  const join = await block('Sign up').boundingBox();
+  const calendar = await block('Add to calendar').boundingBox();
+  held.answer(true);
+  await expect(page.getByRole('list', { name: 'Who’s coming' })).toBeVisible();
+  const joined = await page.getByRole('button', { name: 'Sign up', exact: true }).boundingBox();
+  const settled = await page.getByRole('button', { name: 'Add to calendar' }).boundingBox();
+  expect(join && joined && Math.abs(join.x - joined.x)).toBe(0);
+  // Descriptions of different lengths can wrap by a line in either layout.
+  expect(calendar && settled && Math.abs(calendar.y - settled.y)).toBeLessThan(27);
+});

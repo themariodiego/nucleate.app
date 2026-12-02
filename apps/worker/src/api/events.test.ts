@@ -128,6 +128,10 @@ it('wakes on the prior local calendar day across DST and delivers one private re
       Date.parse('2037-03-30T00:00:00Z'),
     );
     sql.exec("UPDATE members SET time_zone='Europe/Copenhagen' WHERE id=?", member('coordinator'));
+    sql.exec(
+      "UPDATE signups SET device_zone='America/Los_Angeles' WHERE event_id='alpha-welcome' AND member_id=?",
+      member('coordinator'),
+    );
   });
   await registration('member1', true);
   const due = Date.parse('2037-03-29T07:00:00Z');

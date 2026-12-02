@@ -52,7 +52,7 @@ export function EventWaiting() {
         </div>
         <div className="grid justify-items-start gap-8">
           {waitingLine(words.notSignedUp)}
-          {waitingButton(words.join)}
+          <div>{waitingButton(words.join)}</div>
         </div>
         <div>{waitingButton(words.calendar)}</div>
         {waitingLine(words.all, 'flex min-h-control-dense items-center text-title-sm')}

@@ -5,6 +5,7 @@ import {
   timeZoneLabel,
   timeZoneOrDevice,
   type Events,
+  type EventDetail,
 } from '@nucleate/shared';
 import { Link } from '@tanstack/react-router';
 import { api, useAnswer } from '../api';
@@ -93,6 +94,14 @@ export function EventsScreen() {
   );
 }
 
+function signupStatus(event: EventDetail, cancelled: boolean) {
+  if (event.signup === 'waiting') return event.signupOpen ? words.waiting : words.closedWaiting;
+  if (event.signup === 'confirmed')
+    return event.signupOpen ? words.confirmed : words.closedConfirmed;
+  if (!event.signupOpen) return words.closed;
+  return cancelled ? words.cancelled : words.notSignedUp;
+}
+
 export function EventScreen({ id }: { id: string }) {
   const { chapter, member } = useMe();
   return <MemberEvent key={`${chapter.slug}:${member.id}:${id}`} id={id} />;
@@ -108,6 +117,8 @@ function MemberEvent({ id }: { id: string }) {
     change,
     read,
     recoverFocus,
+    signupButton,
+    retryButton,
     recover,
   } = useEvent(chapter.slug, id, member.id);
   const titleRef = useTitleTakesKeyboard();
@@ -117,13 +128,14 @@ function MemberEvent({ id }: { id: string }) {
       params={{ chapter: chapter.slug, place: 'events' }}
       state={{ pressed: 'ifUnclaimed' }}
       className={titleLink}
+      ref={result.state === 'refused' && result.refusal === 'not-found' ? recoverFocus : undefined}
     >
       {words.all}
     </Link>
   );
   if (result.state === 'loading')
     return (
-      <Card>
+      <Card className="mb-64">
         <EventWaiting />
       </Card>
     );
@@ -160,11 +172,11 @@ function MemberEvent({ id }: { id: string }) {
             <div className="grid justify-items-start gap-8">
               <p role="alert">{words.detailFailed}</p>
               <Button
-                ref={recoverFocus}
-                onClick={() => {
-                  recover.current = true;
-                  void read();
+                ref={(node) => {
+                  retryButton.current = node;
+                  recoverFocus(node);
                 }}
+                onClick={() => void read()}
               >
                 {text.load.retry}
               </Button>
@@ -222,15 +234,7 @@ function MemberEvent({ id }: { id: string }) {
           ref={!event.signupOpen ? recoverFocus : undefined}
           tabIndex={!event.signupOpen ? -1 : undefined}
         >
-          {event.signup === 'confirmed'
-            ? words.confirmed
-            : event.signup === 'waiting'
-              ? words.waiting
-              : message === 'cancelled'
-                ? words.cancelled
-                : !event.signupOpen
-                  ? words.closed
-                  : words.notSignedUp}
+          {signupStatus(event, message === 'cancelled')}
         </p>
         {message === 'check' && (
           <p role="alert" className="text-body-sm">
@@ -239,7 +243,10 @@ function MemberEvent({ id }: { id: string }) {
         )}
         {event.signupOpen && (
           <Button
-            ref={recoverFocus}
+            ref={(node) => {
+              signupButton.current = node;
+              recoverFocus(node);
+            }}
             variant={event.signup ? 'secondary' : 'primary'}
             loading={pending}
             {...oncePerGesture(() => void change(!event.signup))}
@@ -254,6 +261,8 @@ function MemberEvent({ id }: { id: string }) {
           </Button>
         )}
       </section>
+      <EventCalendar chapter={chapter.slug} id={event.id} />
+      {back}
       {event.attendees && (
         <section
           aria-hidden={!rosterVerified || undefined}
@@ -273,8 +282,6 @@ function MemberEvent({ id }: { id: string }) {
           )}
         </section>
       )}
-      <EventCalendar chapter={chapter.slug} id={event.id} />
-      {back}
     </Card>
   );
 }

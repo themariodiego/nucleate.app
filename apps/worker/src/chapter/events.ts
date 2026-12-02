@@ -3,7 +3,11 @@ import { and, count, eq, isNotNull, gt, sql } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
 import { events, members, signups } from './schema';
 import { settingsForTasks } from './settings';
-type Actor = { id: string; role: Role };
+
+interface Actor {
+  id: string;
+  role: Role;
+}
 
 /** An event stays in Upcoming while it is under way. Past events are newest first. */
 export function eventsFor(tx: Transaction, viewerId: string, now: Date): Events {

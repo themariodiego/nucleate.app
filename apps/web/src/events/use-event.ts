@@ -18,6 +18,8 @@ export function useEvent(chapter: string, id: string, member: string) {
   const version = useRef(0);
   const writing = useRef(false);
   const recover = useRef(false);
+  const signupButton = useRef<HTMLButtonElement | null>(null);
+  const retryButton = useRef<HTMLButtonElement | null>(null);
   const needsRetry = useRef(false);
   const refuse = useCallback((error: unknown) => {
     needsRetry.current = true;
@@ -27,6 +29,14 @@ export function useEvent(chapter: string, id: string, member: string) {
       refusal: memberChanged(error) ? 'member-changed' : refusalOf(error),
     });
   }, []);
+  const accept = useCallback((data: EventDetail) => {
+    const focused = document.activeElement;
+    recover.current = Boolean(
+      focused &&
+      (focused === retryButton.current || (!data.signupOpen && focused === signupButton.current)),
+    );
+    setAnswer({ state: 'ready', data });
+  }, []);
   const readAt = useCallback(
     async (request: number) => {
       const atVisit = visit.current;
@@ -34,14 +44,15 @@ export function useEvent(chapter: string, id: string, member: string) {
         const data = await api.event(chapter, id, member);
         if (request === version.current) {
           needsRetry.current = false;
-          setAnswer({ state: 'ready', data });
+          accept(data);
           setRosterVerified(foreground.current && atVisit === visit.current);
+          return data;
         }
       } catch (error) {
         if (request === version.current) refuse(error);
       }
     },
-    [chapter, id, member, refuse],
+    [accept, chapter, id, member, refuse],
   );
   const read = useCallback(async () => {
     if (!writing.current) await readAt(++version.current);
@@ -95,7 +106,7 @@ export function useEvent(chapter: string, id: string, member: string) {
     try {
       const data = await api.signup(chapter, id, member, joined);
       if (request !== version.current) return;
-      setAnswer({ state: 'ready', data });
+      accept(data);
       if (!joined) setMessage('cancelled');
     } catch (error) {
       if (request !== version.current) return;
@@ -104,9 +115,9 @@ export function useEvent(chapter: string, id: string, member: string) {
         return;
       }
       // A lost reply can follow a committed change. Read it back before offering another action.
-      setMessage('check');
-      recover.current = Boolean(document.activeElement?.closest('main'));
-      await readAt(request);
+      const latest = await readAt(request);
+      if (latest?.signupOpen && request === version.current) setMessage('check');
+      return;
     } finally {
       if (request === version.current) {
         writing.current = false;
@@ -120,5 +131,16 @@ export function useEvent(chapter: string, id: string, member: string) {
     recover.current = false;
     if (document.activeElement === document.body) node.focus();
   }
-  return { answer, pending, message, change, read, recoverFocus, recover, rosterVerified };
+  return {
+    answer,
+    pending,
+    message,
+    change,
+    read,
+    recoverFocus,
+    recover,
+    signupButton,
+    retryButton,
+    rosterVerified,
+  };
 }

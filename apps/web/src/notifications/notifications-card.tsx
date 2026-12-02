@@ -30,7 +30,7 @@ function ToldDetails({ told, title, zone }: RowDetails) {
   const at = new Date(told.at);
   return (
     <>
-      <p className="leading-reading wrap-anywhere">
+      <p className="w-fit leading-reading wrap-anywhere">
         {told.kind === 'event-reminder'
           ? text.events.reminder
           : told.kind === 'feed'

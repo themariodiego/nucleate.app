@@ -203,6 +203,8 @@ export const text = {
     notSignedUp: 'You haven’t signed up.',
     cancelled: 'Your signup was cancelled.',
     closed: 'Signups are closed.',
+    closedConfirmed: 'Signups are closed. Your place was confirmed.',
+    closedWaiting: 'The waiting list closed before you got a place.',
     join: 'Sign up',
     wait: 'Join waiting list',
     cancel: 'Cancel signup',
