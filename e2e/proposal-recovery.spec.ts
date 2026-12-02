@@ -1,10 +1,11 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from './support/evidence';
+import { holdAnswers } from './support/keyboard';
 
 const form = '/alpha/events/proposals/new';
 const title = 'Private exchange idea';
 
-async function expireDuringSubmit(page: Page) {
+async function fillProposal(page: Page) {
   await page.goto(form);
   await page.getByLabel('Title', { exact: true }).fill(title);
   await page.getByLabel('Goal', { exact: true }).fill('Help new volunteers learn.');
@@ -12,6 +13,10 @@ async function expireDuringSubmit(page: Page) {
   await page.getByLabel('Rough date').fill('2027-03-12');
   await page.getByLabel('What does it need?').fill('A meeting room');
   await page.getByLabel('Budget estimate (DKK)').fill('125.50');
+}
+
+async function expireDuringSubmit(page: Page) {
+  await fillProposal(page);
   await page.context().clearCookies();
   const refused = page.waitForResponse(
     (r) => r.url().endsWith('/api/c/alpha/proposals') && r.request().method() === 'POST',
@@ -116,5 +121,132 @@ test('An expired session offers sign-in for the proposal list and detail @phone'
     await expect(page.getByRole('alert')).toContainText('Your session has ended');
     await page.getByRole('link', { name: 'Sign in again' }).click();
     await expect(page.getByRole('heading', { name: 'Sign in to your chapter' })).toBeVisible();
+  }
+});
+
+async function changeInOtherTab(other: Page, name: string) {
+  await other.goto('/demo');
+  await other.getByRole('button', { name: new RegExp(name) }).click();
+  await expect(other).toHaveURL('/alpha/home');
+}
+
+test('An open chapter verifies the account before restoring a draft on normal form entry @phone', async ({
+  page,
+  as,
+}) => {
+  await as('alpha.member2');
+  await fillProposal(page);
+  await page.getByRole('link', { name: 'Your proposals' }).click();
+  await page.getByRole('link', { name: 'All events' }).click();
+  const other = await page.context().newPage();
+  await changeInOtherTab(other, 'Agnes Example');
+  await page.getByRole('link', { name: 'Propose an event', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Reload page' })).toBeVisible();
+  await expect(page.getByLabel('Title', { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Reload page' }).click();
+  await expect(page.getByLabel('Title', { exact: true })).toHaveValue('');
+  await page.getByLabel('Title', { exact: true }).fill('Agnes’s own draft');
+  await changeInOtherTab(other, 'Anton Example');
+  await expect(page.getByRole('button', { name: 'Reload page' })).toBeVisible();
+  await expect(page.getByLabel('Title', { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Reload page' }).click();
+  await expect(page.getByLabel('Title', { exact: true })).toHaveValue(title);
+});
+
+test('A proposal tab discards an earlier list answer and hides private detail when the account changes @phone', async ({
+  page,
+  as,
+}) => {
+  await as('alpha.member1');
+  const other = await page.context().newPage();
+  let release!: () => void;
+  let arrived!: () => void;
+  const gate = new Promise<void>((done) => {
+    release = done;
+  });
+  const held = new Promise<void>((done) => {
+    arrived = done;
+  });
+  await page.route(
+    '/api/c/alpha/proposals',
+    async (route) => {
+      const response = await route.fetch();
+      arrived();
+      await gate;
+      await route.fulfill({ response });
+    },
+    { times: 1 },
+  );
+  await page.goto('/alpha/events/proposals');
+  await held;
+  await changeInOtherTab(other, 'Agnes Example');
+  release();
+  await expect(page.getByRole('button', { name: 'Reload page' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Open lab afternoon' })).toHaveCount(0);
+
+  await changeInOtherTab(other, 'Alma Example');
+  await page.goto('/alpha/events/proposals/alpha-lab');
+  const comment = page.getByText('How many tables will you need?', { exact: true });
+  await expect(comment).toBeVisible();
+  await changeInOtherTab(other, 'Agnes Example');
+  await expect(comment).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'This proposal is unavailable' })).toBeVisible();
+});
+
+test('Returning to a proposal form hides the draft while the current account is checked @phone', async ({
+  page,
+  as,
+}) => {
+  await as('alpha.member2');
+  await fillProposal(page);
+  // A cookie can change without any other app window announcing the new session.
+  await as('alpha.member3');
+  const held = await holdAnswers(page, '/api/c/alpha/proposals');
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event('focus'));
+  });
+  await expect(page.getByLabel('Title', { exact: true })).toHaveCount(0);
+  await held.requested;
+  held.answer(true);
+  await expect(page.getByRole('button', { name: 'Reload page' })).toBeVisible();
+});
+
+test('A real account-change refusal explains itself at the keyboard and respects a later focus choice @phone', async ({
+  page,
+  as,
+}) => {
+  for (const moveOn of [false, true]) {
+    await as('alpha.member2');
+    await fillProposal(page);
+    await as('alpha.member3');
+    let release!: () => void;
+    let arrived!: () => void;
+    const gate = new Promise<void>((done) => {
+      release = done;
+    });
+    const refused = new Promise<void>((done) => {
+      arrived = done;
+    });
+    await page.route(
+      '/api/c/alpha/proposals',
+      async (route) => {
+        const response = await route.fetch();
+        expect(response.status()).toBe(412);
+        arrived();
+        await gate;
+        await route.fulfill({ response });
+      },
+      { times: 1 },
+    );
+    await page.getByRole('button', { name: 'Submit proposal' }).press('Enter');
+    await refused;
+    const elsewhere = page.getByRole('link', { name: 'Your proposals' });
+    if (moveOn) await page.keyboard.press('Tab');
+    if (moveOn) await expect(elsewhere).toBeFocused();
+    release();
+    const reload = page.getByRole('button', { name: 'Reload page' });
+    await expect(reload).toHaveAccessibleDescription(/sign-in has changed/i);
+    await expect(moveOn ? elsewhere : reload).toBeFocused();
+    await expect(page.getByLabel('Title', { exact: true })).toHaveCount(0);
   }
 });

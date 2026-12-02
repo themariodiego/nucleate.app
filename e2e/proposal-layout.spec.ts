@@ -49,3 +49,28 @@ test('The estimate explains currency precision and the member can read a long ti
     '12.50',
   );
 });
+
+test('The estimate explains the chapter maximum and the focused proposal link clears its status @phone', async ({
+  page,
+  as,
+}) => {
+  await as('alpha.member1');
+  await page.goto('/alpha/events/proposals/new');
+  await page.getByLabel('Budget estimate (DKK)').fill('10000000000.00');
+  await page.getByRole('button', { name: 'Submit proposal' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: /DKK.*9,999,999,999.99/ })).toBeVisible();
+  await page.getByRole('link', { name: 'Your proposals' }).click();
+  const link = page.getByRole('link', { name: 'Open lab afternoon' });
+  await link.focus();
+  expect(
+    await link.evaluate((el) => {
+      const status = el.nextElementSibling;
+      if (!status) return false;
+      const ring = getComputedStyle(el);
+      return (
+        status.getBoundingClientRect().top - el.getBoundingClientRect().bottom >
+        parseFloat(ring.outlineWidth) + parseFloat(ring.outlineOffset)
+      );
+    }),
+  ).toBe(true);
+});

@@ -71,10 +71,16 @@ it('keeps one proposal across retries and protects its content, owner and initia
   }
   expect((await post(headers, { ...submission(), currency: 'USD' })).status).toBe(409);
   const own = proposalListSchema.parse(await (await ask(path, { headers })).json());
+  expect(own).toHaveProperty('memberId', data.expectedMember);
   expect(own.proposals).toEqual([{ id: data.id, title: data.title, status: 'proposed' }]);
   const detail = async () =>
     proposalSchema.parse(await (await ask(path + '/' + data.id, { headers })).json());
-  expect(await detail()).toMatchObject({ ...fields, status: 'proposed', comments: [] });
+  expect(await detail()).toMatchObject({
+    ...fields,
+    memberId: data.expectedMember,
+    status: 'proposed',
+    comments: [],
+  });
   for (const person of ['member1', 'lead']) {
     const other = await who(person);
     expect((await ask(path + '/' + data.id, { headers: other })).status).toBe(404);
