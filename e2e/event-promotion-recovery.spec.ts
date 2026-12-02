@@ -166,8 +166,22 @@ test('The first event subscription recovers a promotion missed by the pending in
     subscribe();
     const confirmed = tab.getByText('You’re going.', { exact: true });
     await expect(confirmed).toBeVisible();
+    const arriving = tab.waitForResponse(
+      (response) => new URL(response.url()).pathname === endpoint,
+    );
     initial.release();
-    await initial.delivered;
+    expect(await (await arriving).json()).toMatchObject({ signup: 'waiting' });
+    // Let the browser render the older response. The verified promotion must still be on screen.
+    await tab.evaluate(
+      () =>
+        new Promise<void>((done) => {
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              done();
+            });
+          });
+        }),
+    );
     await expect(confirmed).toBeVisible();
     await expect(tab.getByRole('button', { name: 'Cancel signup' })).toBeVisible();
   } finally {

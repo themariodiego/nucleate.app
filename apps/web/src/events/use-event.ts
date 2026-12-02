@@ -101,7 +101,7 @@ export function useEvent(chapter: string, id: string, member: string) {
     else refresh();
   }
   useLive(chapter, {
-    onFirstOpen: refresh,
+    onFirstOpen: eventChanged,
     onReopen: eventChanged,
     onEvent: (event) => {
       if (event === liveEvents.events) eventChanged();
