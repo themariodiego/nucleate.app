@@ -50,7 +50,10 @@ export function SignInLinkScreen() {
     if (!signedIn) return;
     const consent = requestKept();
     if (consent) location.replace(consent);
-    else void proposalAfterSignIn().then((destination) => location.replace(destination ?? '/'));
+    else
+      void proposalAfterSignIn().then((destination) => {
+        location.replace(destination ?? '/');
+      });
   }, [signedIn]);
 
   if (lost) {

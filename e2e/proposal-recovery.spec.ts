@@ -86,7 +86,8 @@ test('A full 60-character lead name wraps inside the proposal comment at each wi
   const author = page.getByText(name, { exact: true });
   await expect(author).toBeVisible();
   const fits = await author.evaluate((element) => {
-    const card = document.querySelector('main > .rounded-card')!.getBoundingClientRect();
+    const card = element.closest('.rounded-card')?.getBoundingClientRect();
+    if (!card) return false;
     const words = document.createRange();
     words.selectNodeContents(element);
     return (

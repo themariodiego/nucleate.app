@@ -107,12 +107,10 @@ export function ProposalForm({ currency, refresh }: { currency: string; refresh:
       });
     } catch (reason) {
       if (refusalOf(reason) === 'signed-out') setError('signed-out');
+      else if (memberChanged(reason)) setError('member-changed');
       else {
-        if (memberChanged(reason)) setError('member-changed');
-        else {
-          setError('failed');
-          refresh();
-        }
+        setError('failed');
+        refresh();
       }
     } finally {
       setBusy(false);
@@ -120,7 +118,14 @@ export function ProposalForm({ currency, refresh }: { currency: string; refresh:
   }
   if (error === 'signed-out') return <ProposalSignIn item="new" editing />;
   if (error === 'member-changed')
-    return <NotLoaded says={words.memberChanged} retry={() => location.reload()} />;
+    return (
+      <NotLoaded
+        says={words.memberChanged}
+        retry={() => {
+          location.reload();
+        }}
+      />
+    );
   if (submitted)
     return (
       <div className="grid gap-8">

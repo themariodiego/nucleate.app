@@ -17,7 +17,9 @@ export function ProposalSignIn({ item, editing = false }: { item: string; editin
           if (editing && link && keyboardIsOnPage()) link.focus();
         }}
         className={titleLink}
-        onClick={() => keepProposalReturn(chapter.slug, member.id, item)}
+        onClick={() => {
+          keepProposalReturn(chapter.slug, member.id, item);
+        }}
       >
         {text.events.signInAgain}
       </a>

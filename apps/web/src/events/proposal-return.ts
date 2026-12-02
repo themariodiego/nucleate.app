@@ -19,7 +19,7 @@ export async function proposalAfterSignIn(): Promise<string | undefined> {
     sessionStorage.removeItem(key);
     const saved: unknown = JSON.parse(raw);
     if (!Array.isArray(saved)) return;
-    const [chapter, member, item]: unknown[] = saved;
+    const [chapter, member, item] = saved as unknown[];
     if (typeof chapter !== 'string' || typeof member !== 'string' || typeof item !== 'string')
       return;
     const me = await api.me(encodeURIComponent(chapter));
