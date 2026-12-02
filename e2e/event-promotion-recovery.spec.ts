@@ -1,7 +1,7 @@
 import { expect, type WebSocket } from '@playwright/test';
 import { liveEvents } from '@nucleate/shared';
 import { test as base } from './support/evidence';
-import { returnToMemberTab } from './support/member-tab';
+import { holdMemberResponse, returnToMemberTab } from './support/member-tab';
 import { workshop } from './support/workshop';
 
 const test = base.extend<{
@@ -125,4 +125,54 @@ test('A promotion arriving during foreground verification reaches the returning 
   await expect(page.getByText('You’re going.', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Cancel signup' })).toBeVisible();
   await expect(calendar).toBeFocused();
+});
+
+test('The first event subscription recovers a promotion missed by the pending initial read @phone', async ({
+  page,
+  browser,
+  fullWorkshop: { endpoint, nextEvent, cancelPlace },
+}) => {
+  const joined = nextEvent();
+  await page.getByRole('button', { name: 'Join waiting list' }).press('Enter');
+  await joined;
+  await expect(page.getByText('You’re on the waiting list.', { exact: true })).toBeVisible();
+
+  const returning = await browser.newContext({
+    baseURL: new URL(page.url()).origin,
+    storageState: await page.context().storageState(),
+    viewport: page.viewportSize(),
+  });
+  const tab = await returning.newPage();
+  let attempted!: () => void;
+  const connecting = new Promise<void>((resolve) => {
+    attempted = resolve;
+  });
+  let subscribe!: () => void;
+  const handshake = new Promise<void>((resolve) => {
+    subscribe = resolve;
+  });
+  const initial = await holdMemberResponse(tab, endpoint, 'GET');
+  try {
+    await tab.routeWebSocket('**/live', async (route) => {
+      attempted();
+      await handshake;
+      route.connectToServer();
+    });
+    await tab.goto(new URL(page.url()).pathname);
+    await Promise.all([initial.held, connecting]);
+    initial.letNewThrough();
+    // The true waiting snapshot is already captured. This tab has no subscription for the promotion.
+    await cancelPlace();
+    subscribe();
+    const confirmed = tab.getByText('You’re going.', { exact: true });
+    await expect(confirmed).toBeVisible();
+    initial.release();
+    await initial.delivered;
+    await expect(confirmed).toBeVisible();
+    await expect(tab.getByRole('button', { name: 'Cancel signup' })).toBeVisible();
+  } finally {
+    subscribe();
+    await initial.remove();
+    await returning.close();
+  }
 });
