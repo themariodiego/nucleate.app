@@ -1,4 +1,4 @@
-import { memberChanged } from './api';
+import { memberChanged, refusalOf } from './api';
 
 export interface MemberAnswer<T> {
   memberId: string;
@@ -47,8 +47,11 @@ export function createTabMember<T>(
       if (at === visit) accept(answer);
     } catch (error) {
       if (at !== visit) return;
-      owner++;
-      publish(memberChanged(error) ? { kind: 'changed' } : { kind: 'refused', error });
+      const changed = memberChanged(error);
+      // An unavailable check keeps receipts covered until Retry. A definitive refusal
+      // ends their ownership here, even if the original member signs in again later.
+      if (changed || refusalOf(error) !== 'failed') owner++;
+      publish(changed ? { kind: 'changed' } : { kind: 'refused', error });
     }
   }
   function check() {
@@ -72,10 +75,11 @@ export function createTabMember<T>(
       update: (answer: MemberAnswer<T>) => current() && accept(answer),
       /** Deliver an outcome in the verified view. A crossed write may need a post-commit read. */
       resume(deliver: (sameVisit: boolean, data: T) => void, refreshOnReturn = false) {
-        if (identity === owner && issued !== visit && refreshOnReturn) check();
+        if (identity === owner && issued !== visit && refreshOnReturn && state.kind !== 'refused')
+          check();
         return new Promise<boolean>((resolve, reject) => {
           const finish = () => {
-            if (identity === owner && state.kind === 'checking') return;
+            if (identity === owner && state.kind !== 'ready') return;
             waiting.delete(finish);
             if (identity !== owner || state.kind !== 'ready') {
               resolve(false);
