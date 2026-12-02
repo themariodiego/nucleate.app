@@ -955,8 +955,8 @@ for (const width of [320, phone.viewport.width, 1280]) {
     const controls = await placed(
       page.getByRole('form').locator('input, select, button[type="submit"]'),
     );
-    // A name, three menus, four pills, three sizes and the button.
-    expect(controls).toHaveLength(12);
+    // The chapter name, four menus, four pills, the budget limit, three sizes and Save.
+    expect(controls).toHaveLength(14);
     expect(grey).toEqual(expect.arrayContaining(controls));
   });
 }
