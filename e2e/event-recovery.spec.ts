@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from './support/evidence';
+import { holdMemberResponse, returnToMemberTab } from './support/member-tab';
 import { desktop } from '../scripts/lib/screens.mjs';
 
 test.beforeEach(async ({ page }, info) => {
@@ -156,37 +157,35 @@ for (const replaced of [false, true]) {
     await page.goto(path);
     const attendee = page.getByText('Aksel Example', { exact: true });
     await expect(attendee).toBeVisible();
-    const snapshot = (await (await page.request.get(endpoint)).json()) as object;
-    let arrived!: () => void, release!: () => void;
-    const requested = new Promise<void>((resolve) => {
-      arrived = resolve;
-    });
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
+    let armed!: (held: Awaited<ReturnType<typeof holdMemberResponse>>) => void;
+    const recovery = new Promise<Awaited<ReturnType<typeof holdMemberResponse>>>((resolve) => {
+      armed = resolve;
     });
     await page.route(endpoint + '/signup', async (write) => {
-      await page.route(
-        endpoint,
-        async (read) => {
-          arrived();
-          await gate;
-          await read.fulfill({ json: snapshot });
-        },
-        { times: 1 },
-      );
+      armed(await holdMemberResponse(page, endpoint, 'GET'));
       await write.abort();
     });
     await signup(page).press('Enter');
-    await requested;
+    const old = await recovery;
+    expect(await old.held).toBe(200);
+    old.letNewThrough();
     const calendar = page.getByRole('button', { name: 'Add to calendar' });
+    await calendar.focus();
     try {
-      await calendar.focus();
-      await page.evaluate(() => window.dispatchEvent(new Event('blur')));
-      if (replaced) await as('alpha.member3');
-      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-      await expect(attendee).toHaveCount(0);
+      await returnToMemberTab(page, {
+        url: endpoint,
+        ...(replaced && { switchAccount: { name: 'Agnes Example', chapter: 'alpha' } }),
+        covered: async () => {
+          await expect(attendee).toHaveCount(0);
+        },
+        whileHeld: async () => {
+          old.release();
+          await old.delivered;
+        },
+      });
     } finally {
-      release();
+      old.release();
+      await old.remove();
     }
     if (replaced) {
       await expect(page.getByRole('button', { name: 'Reload page' })).toBeFocused();

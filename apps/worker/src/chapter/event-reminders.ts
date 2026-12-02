@@ -37,7 +37,7 @@ export function remindAboutEvents(tx: Transaction, now: Date) {
   const deadlines = new Map<string, { day: string; due: Date }>();
   for (const row of rows) {
     const zone = row.zone ?? row.signupZone ?? chapterZone;
-    const key = row.start.getTime() + '/' + zone;
+    const key = `${row.start.getTime()}/${zone}`;
     let deadline = deadlines.get(key);
     if (!deadline) {
       const day = addDays(dateIn(row.start, zone), -1);

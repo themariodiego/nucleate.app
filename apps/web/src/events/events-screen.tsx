@@ -110,7 +110,8 @@ function MemberEvent({ id }: { id: string }) {
   const { chapter, member } = useMe();
   const {
     answer: result,
-    rosterVerified,
+    attendees,
+    checking,
     pending,
     message,
     change,
@@ -186,6 +187,7 @@ function MemberEvent({ id }: { id: string }) {
       </Card>
     );
   const event = result.data;
+  const roster = attendees ?? (checking ? event.attendees : undefined);
   const zone = timeZoneOrDevice(member.timeZone);
   const start = new Date(event.startsAt);
   const end = new Date(event.endsAt);
@@ -235,13 +237,13 @@ function MemberEvent({ id }: { id: string }) {
           ref={!event.signupOpen ? recoverFocus : undefined}
           tabIndex={!event.signupOpen ? -1 : undefined}
         >
-          {signupStatus(event, message)}
+          {checking ? words.checkingSignup : signupStatus(event, message)}
         </p>
         {event.signupOpen && (
           <p
-            role={message === 'check' ? 'alert' : undefined}
-            aria-hidden={message !== 'check' || undefined}
-            className={message === 'check' ? 'text-body-sm' : 'invisible text-body-sm'}
+            role={!checking && message === 'check' ? 'alert' : undefined}
+            aria-hidden={checking || message !== 'check' || undefined}
+            className={!checking && message === 'check' ? 'text-body-sm' : 'invisible text-body-sm'}
           >
             {words.checked}
           </p>
@@ -252,33 +254,36 @@ function MemberEvent({ id }: { id: string }) {
               signupButton.current = node;
               recoverFocus(node);
             }}
-            variant={event.signup ? 'secondary' : 'primary'}
-            loading={pending}
+            variant={checking || event.signup ? 'secondary' : 'primary'}
+            aria-disabled={checking}
+            loading={checking || pending}
             {...oncePerGesture(() => void change(!event.signup))}
           >
-            {event.signup === 'confirmed'
-              ? words.cancel
-              : event.signup === 'waiting'
-                ? words.leave
-                : event.placesLeft
-                  ? words.join
-                  : words.wait}
+            {checking
+              ? words.checkingSignup
+              : event.signup === 'confirmed'
+                ? words.cancel
+                : event.signup === 'waiting'
+                  ? words.leave
+                  : event.placesLeft
+                    ? words.join
+                    : words.wait}
           </Button>
         )}
       </section>
       <EventCalendar chapter={chapter.slug} id={event.id} />
       {back}
-      {event.attendees && (
+      {roster && (
         <section
-          aria-hidden={!rosterVerified || undefined}
-          className={`grid gap-8 ${rosterVerified ? '' : 'invisible'}`}
+          aria-hidden={checking || undefined}
+          className={`grid gap-8 ${checking ? 'invisible' : ''}`}
         >
           <h2 className="w-fit text-title-sm">{words.attendees}</h2>
-          {event.attendees.length ? (
+          {roster.length ? (
             <ul aria-label={words.attendees} className="grid gap-4">
-              {event.attendees.map((person) => (
+              {roster.map((person) => (
                 <li key={person.id} className="w-fit wrap-anywhere">
-                  {(rosterVerified && person.name) || words.unnamed}
+                  {(!checking && person.name) || words.unnamed}
                 </li>
               ))}
             </ul>

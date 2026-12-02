@@ -1,20 +1,17 @@
 import { liveEvents, type EventDetail } from '@nucleate/shared';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api, memberChanged, refusalOf, useLive, type Refusal } from '../api';
+import { useTabMember } from '../use-tab-member';
 
 type Answer =
   | { state: 'loading' }
   | { state: 'ready'; data: EventDetail }
   | { state: 'refused'; refusal: Refusal | 'member-changed' };
 
-/** A write supersedes earlier reads. A tab that changes identity must discard its private roster. */
 export function useEvent(chapter: string, id: string, member: string) {
   const [answer, setAnswer] = useState<Answer>({ state: 'loading' });
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<'cancelled' | 'left' | 'check' | null>(null);
-  const [rosterVerified, setRosterVerified] = useState(false);
-  const foreground = useRef(document.visibilityState === 'visible');
-  const visit = useRef(0);
   const changes = useRef(0);
   const version = useRef(0);
   const writing = useRef(false);
@@ -22,13 +19,18 @@ export function useEvent(chapter: string, id: string, member: string) {
   const signupButton = useRef<HTMLButtonElement | null>(null);
   const retryButton = useRef<HTMLButtonElement | null>(null);
   const needsRetry = useRef(false);
-  const refuse = useCallback((error: unknown) => {
+  const verify = useCallback(
+    async (slug: string, expected: string) => {
+      const data = await api.event(slug, id, expected);
+      return { memberId: data.viewerId, data };
+    },
+    [id],
+  );
+  const { state, guard } = useTabMember(chapter, member, verify);
+  const refuse = useCallback((refusal: Refusal | 'member-changed') => {
     needsRetry.current = true;
     recover.current = Boolean(document.activeElement?.closest('main'));
-    setAnswer({
-      state: 'refused',
-      refusal: memberChanged(error) ? 'member-changed' : refusalOf(error),
-    });
+    setAnswer({ state: 'refused', refusal });
   }, []);
   const accept = useCallback((received: EventDetail) => {
     const data =
@@ -40,10 +42,17 @@ export function useEvent(chapter: string, id: string, member: string) {
       focused &&
       (focused === retryButton.current || (!data.signupOpen && focused === signupButton.current)),
     );
+    needsRetry.current = false;
     setAnswer({ state: 'ready', data });
-    return data;
   }, []);
-  // An open tab can cross the start instant without a chapter event or a focus change.
+  // Keep the event's controls mounted through a foreground check. Only the guard's current
+  // ready state can reveal the roster, and only its owner ticket can deliver a write outcome.
+  useLayoutEffect(() => {
+    if (state.kind === 'ready') accept(state.data);
+    else if (state.kind === 'changed') refuse('member-changed');
+    else if (state.kind === 'refused') refuse(refusalOf(state.error));
+  }, [state, accept, refuse]);
+
   useEffect(() => {
     if (answer.state !== 'ready' || !answer.data.signupOpen) return;
     let timer: number;
@@ -58,59 +67,28 @@ export function useEvent(chapter: string, id: string, member: string) {
       window.clearTimeout(timer);
     };
   }, [accept, answer]);
-  const readAt = useCallback(
-    async (request: number) => {
-      const atVisit = visit.current;
-      try {
-        const data = await api.event(chapter, id, member);
-        if (request === version.current) {
-          needsRetry.current = false;
-          const accepted = accept(data);
-          setRosterVerified(foreground.current && atVisit === visit.current);
-          return accepted;
-        }
-      } catch (error) {
-        if (request === version.current) refuse(error);
-      }
-    },
-    [accept, chapter, id, member, refuse],
-  );
-  const read = useCallback(async () => {
-    if (!writing.current) await readAt(++version.current);
-  }, [readAt]);
-  // Keep the recovery control in place after a refusal. A socket opening or a returning
-  // window can refresh a loaded event, but retrying a failed read is an explicit action.
-  const refresh = useCallback(() => {
-    if (!needsRetry.current) void read();
-  }, [read]);
-  useEffect(() => {
-    void read();
-    // Other tabs share this session cookie. Hide the names while away, including while a
-    // returning tab waits for the server to confirm the same owner. Keep its controls mounted.
-    const cover = () => {
-      visit.current++;
-      foreground.current = false;
-      setRosterVerified(false);
-    };
-    const focus = () => {
-      cover();
-      foreground.current = document.visibilityState === 'visible';
-      refresh();
-    };
-    const visibility = () => {
-      if (document.hidden) cover();
-      else focus();
-    };
-    window.addEventListener('blur', cover);
-    window.addEventListener('focus', focus);
-    document.addEventListener('visibilitychange', visibility);
-    return () => {
-      version.current++;
-      window.removeEventListener('blur', cover);
-      window.removeEventListener('focus', focus);
-      document.removeEventListener('visibilitychange', visibility);
-    };
-  }, [read, refresh]);
+
+  async function readAt(ticket: NonNullable<ReturnType<typeof guard.ticket>>, request: number) {
+    try {
+      const result = await verify(chapter, member);
+      if (request === version.current) ticket.update(result);
+    } catch (error) {
+      if (request === version.current && ticket.current())
+        refuse(memberChanged(error) ? 'member-changed' : refusalOf(error));
+    }
+  }
+  async function read() {
+    // Checking a refused foreground verification starts a new owner-bound read.
+    const ticket = guard.ticket();
+    if (!ticket) {
+      guard.check();
+      return;
+    }
+    if (!writing.current) await readAt(ticket, ++version.current);
+  }
+  function refresh() {
+    if (guard.ticket() && !needsRetry.current && !writing.current) void read();
+  }
   function eventChanged() {
     changes.current++;
     refresh();
@@ -123,48 +101,50 @@ export function useEvent(chapter: string, id: string, member: string) {
     },
   });
   async function change(joined: boolean) {
-    if (writing.current) return;
+    const ticket = guard.ticket();
+    if (!ticket || writing.current || needsRetry.current) return;
     writing.current = true;
     const request = ++version.current;
-    let recoveryVisit: number | undefined;
-    let recoveredThrough = changes.current;
+    let checkedThrough: number | undefined;
+    let delivered = false;
     setPending(true);
     setMessage(null);
     try {
       const data = await api.signup(chapter, id, member, joined);
-      if (request !== version.current) return;
-      accept(data);
-      if (!joined)
-        setMessage(
-          answer.state === 'ready' && answer.data.signup === 'waiting' ? 'left' : 'cancelled',
-        );
+      const beforeVerification = changes.current;
+      delivered = await ticket.resume((sameVisit) => {
+        if (sameVisit) ticket.update({ memberId: data.viewerId, data });
+        else checkedThrough = beforeVerification;
+        if (!joined)
+          setMessage(
+            answer.state === 'ready' && answer.data.signup === 'waiting' ? 'left' : 'cancelled',
+          );
+      }, true);
     } catch (error) {
-      if (request !== version.current) return;
-      if (memberChanged(error) || refusalOf(error) !== 'failed') {
-        refuse(error);
+      const refusal = memberChanged(error) ? 'member-changed' : refusalOf(error);
+      if (refusal !== 'failed') {
+        await ticket.resume((sameVisit) => {
+          if (sameVisit) refuse(refusal);
+        });
         return;
       }
-      // A lost reply can follow a committed change. Read it back before offering another action.
-      recoveryVisit = visit.current;
-      recoveredThrough = changes.current;
-      const latest = await readAt(request);
-      if (latest?.signupOpen && request === version.current) setMessage('check');
+      // A lost reply can follow a committed change. Only broadcasts after the start of this
+      // read need a further read; a crossed visit is verified by the shared guard.
+      checkedThrough = changes.current;
+      if (ticket.current()) await readAt(ticket, request);
+      delivered = await ticket.resume((_sameVisit, fresh) => {
+        if (!needsRetry.current && fresh.signupOpen) setMessage('check');
+      }, true);
     } finally {
-      if (request === version.current) {
-        writing.current = false;
-        setPending(false);
-      }
+      writing.current = false;
+      setPending(false);
     }
-    // A successful write still needs its normal refresh. A reconciliation already read the
-    // event, unless the member returned to this tab while that read was pending.
     if (
-      request === version.current &&
+      delivered &&
       !needsRetry.current &&
-      (recoveryVisit === undefined ||
-        recoveredThrough !== changes.current ||
-        (foreground.current && recoveryVisit !== visit.current))
+      (checkedThrough === undefined || checkedThrough !== changes.current)
     )
-      await read();
+      refresh();
   }
   function recoverFocus(node: HTMLElement | null) {
     if (!node || !recover.current) return;
@@ -181,6 +161,7 @@ export function useEvent(chapter: string, id: string, member: string) {
     recover,
     signupButton,
     retryButton,
-    rosterVerified,
+    attendees: state.kind === 'ready' ? state.data.attendees : undefined,
+    checking: state.kind === 'checking',
   };
 }

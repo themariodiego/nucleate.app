@@ -367,7 +367,9 @@ it('releases future places left by inactive members on upgrade, promotes in FIFO
   expect(
     after
       .filter((row) => row.event_id !== 'alpha-social')
-      .some((row) => [member('member1'), member('coordinator')].includes(String(row.member_id))),
+      .some(
+        (row) => row.member_id === member('member1') || row.member_id === member('coordinator'),
+      ),
   ).toBe(false);
   expect(
     after.find((row) => row.event_id === 'alpha-welcome' && row.member_id === member('lead'))

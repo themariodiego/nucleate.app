@@ -1,4 +1,4 @@
-import { holdAnswers } from './support/keyboard';
+import { changeInOtherTab, returnToMemberTab } from './support/member-tab';
 import { expect, type Page } from '@playwright/test';
 import { test } from './support/evidence';
 
@@ -50,7 +50,18 @@ test('A replaced owner session cannot write from its old event or reopen its ros
   await page.goto(path);
   const roster = page.getByRole('heading', { name: 'Who’s coming' });
   await expect(roster).toBeVisible();
-  await changeSessionBeforeWrite(page, () => as('alpha.member3'), 412);
+  await changeSessionBeforeWrite(
+    page,
+    async () => {
+      const other = await page.context().newPage();
+      try {
+        await changeInOtherTab(other, { name: 'Agnes Example', chapter: 'alpha' });
+      } finally {
+        await other.close();
+      }
+    },
+    412,
+  );
   await page.getByRole('button', { name: 'Sign up', exact: true }).press('Enter');
   const reload = page.getByRole('button', { name: 'Reload page' });
   await expect(reload).toBeFocused();
@@ -64,37 +75,28 @@ for (const replaced of [false, true]) {
   test(`Returning to an event conceals the owner roster until ${replaced ? 'the replacement account is identified' : 'the same owner is verified'} @phone`, async ({
     page,
     as,
-    context,
   }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(window, 'localStorage', {
+        get() {
+          throw new DOMException('Unavailable', 'SecurityError');
+        },
+      });
+    });
     await as('alpha.lead');
     await page.goto(path);
     const roster = page.getByText('Aksel Example', { exact: true });
     await expect(roster).toBeVisible();
     const action = page.getByRole('button', { name: 'Sign up', exact: true });
     await action.focus();
-    const other = await context.newPage();
-    await other.goto('/demo');
-    const replacement = other.getByRole('button', { name: 'Agnes Example, member' });
-    await expect(replacement).toBeVisible();
-    // Headless tabs share cookies, but do not switch window focus like a headed browser.
-    await page.evaluate(() => window.dispatchEvent(new Event('blur')));
-    if (replaced) {
-      await replacement.click();
-      await expect(other).toHaveURL('/alpha/home');
-      await expect(
-        other
-          .getByRole('main')
-          .getByText('You are signed in as Agnes Example, a member of Alpha.', { exact: true }),
-      ).toBeVisible();
-    }
-    const held = await holdAnswers(page, '/api/c/alpha/events/alpha-welcome');
-    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-    await held.requested;
-    try {
-      await expect(roster).toHaveCount(0);
-    } finally {
-      held.answer(true);
-    }
+    await returnToMemberTab(page, {
+      url: '/api/c/alpha/events/alpha-welcome',
+      ...(replaced && { switchAccount: { name: 'Agnes Example', chapter: 'alpha' } }),
+      covered: async () => {
+        await expect(roster).toHaveCount(0);
+        await expect(page.getByText('You haven’t signed up.', { exact: true })).toHaveCount(0);
+      },
+    });
     if (replaced) {
       await expect(page.getByRole('button', { name: 'Reload page' })).toBeFocused();
       await expect(roster).toHaveCount(0);
@@ -102,6 +104,5 @@ for (const replaced of [false, true]) {
       await expect(roster).toBeVisible();
       await expect(action).toBeFocused();
     }
-    await other.close();
   });
 }

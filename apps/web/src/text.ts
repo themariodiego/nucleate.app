@@ -198,6 +198,7 @@ export const text = {
     places: (n: number) => (n === 1 ? '1 place left' : `${n} places left`),
     reminder: 'Event tomorrow:',
     registration: 'Your signup',
+    checkingSignup: 'Checking your signup…',
     confirmed: 'You’re going.',
     waiting: 'You’re on the waiting list.',
     notSignedUp: 'You haven’t signed up.',
