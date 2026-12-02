@@ -1,6 +1,6 @@
 # NA-47 · Approve or decline a proposal
 
-**Verdict — send back for the first correction.** Independent code and design reviewers examined the changes from `422c138` to `e1a0fca`. The build passed 494 browser cases before review. Both reviewers found that a successful save can discard newer edits.
+**Verdict — send back for a second correction.** Independent review of `e96ede6` found four remaining issues in overlapping edits, date validation and keyboard recovery. The reviewers confirmed coverage of all three acceptance criteria.
 
 | Criterion | Review |
 | --- | --- |
@@ -35,3 +35,24 @@
 Remove the trailing period from the unavailable-review heading. See `review-unavailable.phone.png`.
 
 Design inspected Events, the waiting queue, decisions, the proposer’s view, the draft list and editor, publication and chapter settings at 390 × 844 and 1440 × 900. It exercised keyboard operation, loading, empty and failed reads, validation, expiry and two-lead approval. The screenshots are under `test-results/design/na-47/`.
+
+## Review of the first correction
+
+The corrected build passed 508 distinct browser cases, 1,181 unit and Worker tests and 215 chapter-isolation checks on `e664895`. AC1 now identifies the selected proposal and proves all three decisions. AC2 opens the editable draft as the proposer. AC3 shows an empty draft list after the first approval and the available draft after the second distinct lead approves.
+
+### Must fix
+
+- A lead can publish a draft while its owner is editing. The owner's next save then conflicts, but the published view hides both the unsent values and the conflict message. Identify the publication and keep unsent values available to copy, including on reload. See `apps/web/src/events/draft-editor.tsx:113`.
+- Saving a new chapter currency and amount can clear a newer amount entered before the response returns. Saving JPY 100 and then typing 125 in JPY must leave 125 editable when the 100 receipt arrives. See `apps/web/src/settings/settings-form.tsx:84`.
+- Saving a complete draft whose end is before its start produces a generic publication checklist and leaves focus on Save draft. Mark Ends at invalid, explain that it must follow the start, and focus it. See `test-results/design/na-47-r1/invalid-end-time.phone.png` and its desktop counterpart.
+- Pressing Enter on Use my edits removes the focused button, drops keyboard focus to the document body and leaves no indication that a save is needed. Move focus to Save draft and announce the unsaved selection. See `test-results/design/na-47-r1/draft-conflict-feedback.phone.png` and `draft-after-use-edits.phone.png`.
+
+### Should fix
+
+- Normalize accepted time instants before comparing a retried draft save. The forms `12:00:00Z` and `12:00:00.000Z` represent the same instant. See `apps/worker/src/chapter/event-planning.ts:211`.
+- A proposal decision between the first HTTP snapshot and subscription can leave the proposer's list or detail showing old information. Use the first-subscription reconciliation on both screens. See `apps/web/src/events/proposal-page.tsx:37`.
+- Keep the decision/threshold and draft publication/recovery changes separately identifiable in the history and review notes. The story, including the direct-draft work assigned by Q10, exceeds 2,500 added lines outside snapshots and tracking.
+- Show both the saved and locally edited values together during a conflict and offer a way to choose the saved value. On a phone the local value otherwise sits outside the viewport while the saved value is displayed. See `draft-conflict-feedback.phone.png`.
+- Wrap the editable draft title so the owner can read a long title as it changes. See `draft-long-title.phone.png` and `draft-long-title.desktop.png`.
+
+Both reviews reported no nits. The design reviewer inspected the lead and member flows, settings, publication, failure and retry, and keyboard and conflict recovery at 390 × 844 and 1440 × 900.
