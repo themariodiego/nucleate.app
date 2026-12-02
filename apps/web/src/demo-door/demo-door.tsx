@@ -1,6 +1,7 @@
 import { demoPeopleSchema } from '@nucleate/shared';
 import { useEffect, useRef, useState } from 'react';
 import { ask, refusalOf, useAnswer } from '../api';
+import { announceSessionChange } from '../session-change';
 import { proposalAfterSignIn } from '../events/proposal-return';
 import { requestKept } from '../connector/pending';
 import { CouldNotLoad } from '../home-screen';
@@ -208,6 +209,7 @@ export default function DemoDoor() {
       // Back to the request to connect they came to sign in for, or straight to their chapter's
       // home: by the way in, its waiting card would come and go first.
       async () => {
+        announceSessionChange();
         location.assign(requestKept() ?? (await proposalAfterSignIn()) ?? `/${chapter}/home`);
       },
       (error: unknown) => {

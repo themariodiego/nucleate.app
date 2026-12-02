@@ -206,7 +206,8 @@ export const text = {
     open: 'Open your proposal',
     currencyFailed: 'The chapter currency could not be loaded.',
     saveFailed: 'The submission could not be confirmed. Your draft is here. Try again.',
-    memberChanged: 'Your sign-in has changed. Reload the page before submitting.',
+    memberChanged: 'Your sign-in has changed. Reload this page to continue.',
+    reload: 'Reload page',
     signInForDraft:
       'Your session has ended. Sign in with the same account to continue your proposal in this tab.',
     signInToRead: 'Your session has ended. Sign in again to continue.',

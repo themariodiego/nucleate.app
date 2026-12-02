@@ -8,6 +8,9 @@ import {
   type Proposal,
 } from '@nucleate/shared';
 import { Link } from '@tanstack/react-router';
+import { useLayoutEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { sessionChanges } from '../session-change';
 import { ask, useAnswer } from '../api';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
@@ -16,7 +19,7 @@ import { EmptyState } from '../ui/empty-state';
 import { NotLoaded } from '../ui/not-loaded';
 import { titleLink } from '../ui/title-link';
 import { ProposalForm } from './proposal-form';
-import { ProposalSignIn } from './proposal-sign-in';
+import { ProposalMemberChanged, ProposalSignIn } from './proposal-sign-in';
 import { ProposalWaiting } from './proposal-waiting';
 
 const words = text.proposals;
@@ -120,13 +123,20 @@ function Detail({ id }: { id: string }) {
     ),
   );
   if (result.state === 'loading') return <ProposalWaiting mode="detail" />;
+  const changed = result.state === 'ready' && result.data.memberId !== member.id;
   const missing = result.state === 'refused' && result.refusal === 'not-found';
   return (
     <Card className={layout}>
       <h1 {...heading} className={title}>
-        {result.state === 'ready' ? result.data.title : missing ? words.missing : words.detail}
+        {result.state === 'ready' && !changed
+          ? result.data.title
+          : missing
+            ? words.missing
+            : words.detail}
       </h1>
-      {result.state === 'ready' ? (
+      {changed ? (
+        <ProposalMemberChanged />
+      ) : result.state === 'ready' ? (
         <Summary proposal={result.data} zone={timeZoneOrDevice(member.timeZone)} />
       ) : result.refusal === 'signed-out' ? (
         <ProposalSignIn item={id} />
@@ -157,9 +167,12 @@ function Proposals({ mode }: { mode: 'form' | 'list' }) {
           says={mode === 'form' ? words.currencyFailed : words.listFailed}
           retry={result.retry}
         />
+      ) : result.data.memberId !== member.id ? (
+        <ProposalMemberChanged />
       ) : mode === 'form' ? (
         <ProposalForm
-          key={chapter.slug + ':' + member.id}
+          key={chapter.slug + ':' + result.data.memberId}
+          memberId={result.data.memberId}
           currency={result.data.currency}
           refresh={result.refresh}
         />
@@ -193,5 +206,29 @@ function Proposals({ mode }: { mode: 'form' | 'list' }) {
 export default function ProposalPage(
   props: { mode: 'form' | 'list' } | { mode: 'detail'; id: string },
 ) {
-  return props.mode === 'detail' ? <Detail id={props.id} /> : <Proposals mode={props.mode} />;
+  const [visit, setVisit] = useState({ visible: !document.hidden, generation: 0 });
+  useLayoutEffect(() => {
+    // Drop the private view and any in-flight read before this tab can show it again.
+    const recheck = () => {
+      flushSync(() => {
+        setVisit((v) => ({ visible: !document.hidden, generation: v.generation + 1 }));
+      });
+    };
+    const changes =
+      typeof BroadcastChannel === 'undefined' ? undefined : new BroadcastChannel(sessionChanges);
+    changes?.addEventListener('message', recheck);
+    window.addEventListener('focus', recheck);
+    document.addEventListener('visibilitychange', recheck);
+    return () => {
+      changes?.close();
+      window.removeEventListener('focus', recheck);
+      document.removeEventListener('visibilitychange', recheck);
+    };
+  }, []);
+  if (!visit.visible) return <ProposalWaiting mode={props.mode} />;
+  return props.mode === 'detail' ? (
+    <Detail key={visit.generation} id={props.id} />
+  ) : (
+    <Proposals key={visit.generation} mode={props.mode} />
+  );
 }

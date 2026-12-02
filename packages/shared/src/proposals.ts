@@ -22,8 +22,13 @@ export const newProposalSchema = z.strictObject({
 });
 export type NewProposal = z.infer<typeof newProposalSchema>;
 const summary = z.object({ id: z.string(), title: z.string(), status: z.enum(proposalStatuses) });
-export const proposalListSchema = z.object({ currency, proposals: z.array(summary) });
+export const proposalListSchema = z.object({
+  memberId: z.string().min(1),
+  currency,
+  proposals: z.array(summary),
+});
 export const proposalSchema = summary.extend({
+  memberId: z.string().min(1),
   ...fields,
   comments: z.array(
     z.object({ id: z.string(), author: z.string(), at: z.iso.datetime(), body: z.string() }),

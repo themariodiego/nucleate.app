@@ -17,7 +17,7 @@ export function proposalsFor(tx: Transaction, proposerId: string) {
     .where(eq(proposals.proposerId, proposerId))
     .orderBy(desc(createdAt), id)
     .all();
-  return { currency: currencyOf(tx), proposals: rows };
+  return { memberId: proposerId, currency: currencyOf(tx), proposals: rows };
 }
 
 export function proposalFor(tx: Transaction, proposerId: string, id: string): Proposal | undefined {
@@ -41,6 +41,7 @@ export function proposalFor(tx: Transaction, proposerId: string, id: string): Pr
     .all();
   const { title, goal, audience, roughDate, needs, budgetMinor, currency, status } = row;
   return {
+    memberId: proposerId,
     id,
     title,
     goal,

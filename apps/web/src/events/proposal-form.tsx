@@ -11,22 +11,29 @@ import { ask, memberChanged, refusalOf } from '../api';
 import { useMe } from '../shell/chapter';
 import { text } from '../text';
 import { Button } from '../ui/button';
-import { NotLoaded } from '../ui/not-loaded';
 import { Field, TextArea } from '../ui/field';
 import { titleLink } from '../ui/title-link';
-import { ProposalSignIn } from './proposal-sign-in';
+import { ProposalMemberChanged, ProposalSignIn } from './proposal-sign-in';
 import { useStoredDraft } from '../use-comment-draft';
 
 const words = text.proposals;
 const empty = { title: '', goal: '', audience: '', roughDate: '', needs: '', budget: '' };
 type FieldName = keyof typeof empty;
 
-export function ProposalForm({ currency, refresh }: { currency: string; refresh: () => void }) {
-  const { chapter, member } = useMe();
+export function ProposalForm({
+  currency,
+  memberId,
+  refresh,
+}: {
+  currency: string;
+  memberId: string;
+  refresh: () => void;
+}) {
+  const { chapter } = useMe();
   const router = useRouter();
   const navigate = useNavigate();
   const [saved, write, clear] = useStoredDraft(
-    'proposal:' + chapter.slug + ':' + member.id,
+    'proposal:' + chapter.slug + ':' + memberId,
     proposalDraftSchema,
     undefined,
     'sessionStorage',
@@ -35,6 +42,7 @@ export function ProposalForm({ currency, refresh }: { currency: string; refresh:
   const changedCurrency = draft.currency !== currency;
   const [invalid, setInvalid] = useState<FieldName[]>([]);
   const [error, setError] = useState<'signed-out' | 'member-changed' | 'failed'>();
+  const [recoverFocus, setRecoverFocus] = useState(false);
   const [busy, setBusy] = useState(false);
   const [submitted, setSubmitted] = useState('');
   const field = (name: FieldName) => ({
@@ -81,7 +89,7 @@ export function ProposalForm({ currency, refresh }: { currency: string; refresh:
     try {
       await ask(`/api/c/${chapter.slug}/proposals`, 'POST', {
         id,
-        expectedMember: member.id,
+        expectedMember: memberId,
         title,
         goal,
         audience,
@@ -106,6 +114,10 @@ export function ProposalForm({ currency, refresh }: { currency: string; refresh:
         state: { pressed: 'ifUnclaimed' },
       });
     } catch (reason) {
+      if (!form.isConnected) return;
+      setRecoverFocus(
+        form.contains(document.activeElement) || document.activeElement === document.body,
+      );
       if (refusalOf(reason) === 'signed-out') setError('signed-out');
       else if (memberChanged(reason)) setError('member-changed');
       else {
@@ -116,16 +128,8 @@ export function ProposalForm({ currency, refresh }: { currency: string; refresh:
       setBusy(false);
     }
   }
-  if (error === 'signed-out') return <ProposalSignIn item="new" editing />;
-  if (error === 'member-changed')
-    return (
-      <NotLoaded
-        says={words.memberChanged}
-        retry={() => {
-          location.reload();
-        }}
-      />
-    );
+  if (error === 'signed-out') return <ProposalSignIn item="new" editing focus={recoverFocus} />;
+  if (error === 'member-changed') return <ProposalMemberChanged focus={recoverFocus} />;
   if (submitted)
     return (
       <div className="grid gap-8">
