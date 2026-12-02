@@ -6,12 +6,14 @@ import {
 } from '@nucleate/shared';
 import { Link, useNavigate, useRouter } from '@tanstack/react-router';
 import { useState, type ChangeEvent, type SubmitEvent } from 'react';
-import { ask, memberChanged } from '../api';
+import { ask, memberChanged, refusalOf } from '../api';
 import { useMe } from '../shell/chapter';
 import { text } from '../text';
 import { Button } from '../ui/button';
+import { NotLoaded } from '../ui/not-loaded';
 import { Field, TextArea } from '../ui/field';
 import { titleLink } from '../ui/title-link';
+import { ProposalSignIn } from './proposal-sign-in';
 import { useStoredDraft } from '../use-comment-draft';
 
 const words = text.proposals;
@@ -31,7 +33,7 @@ export function ProposalForm({ currency, refresh }: { currency: string; refresh:
   const draft = saved ?? { ...empty, currency };
   const changedCurrency = draft.currency !== currency;
   const [invalid, setInvalid] = useState<FieldName[]>([]);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<'signed-out' | 'member-changed' | 'failed'>();
   const [busy, setBusy] = useState(false);
   const [submitted, setSubmitted] = useState('');
   const field = (name: FieldName) => ({
@@ -42,7 +44,7 @@ export function ProposalForm({ currency, refresh }: { currency: string; refresh:
     value: name === 'budget' && changedCurrency ? '' : draft[name],
     error: invalid.includes(name) ? words.required[name] : undefined,
     onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-      setError('');
+      setError(undefined);
       setInvalid(invalid.filter((f) => f !== name));
       write({
         ...draft,
@@ -70,7 +72,7 @@ export function ProposalForm({ currency, refresh }: { currency: string; refresh:
     }
     const { submissionId: id, title, goal, audience, roughDate, needs } = saved;
     setBusy(true);
-    setError('');
+    setError(undefined);
     try {
       await ask(`/api/c/${chapter.slug}/proposals`, 'POST', {
         id,
@@ -99,12 +101,21 @@ export function ProposalForm({ currency, refresh }: { currency: string; refresh:
         state: { pressed: 'ifUnclaimed' },
       });
     } catch (reason) {
-      setError(memberChanged(reason) ? words.memberChanged : words.saveFailed);
-      refresh();
+      if (refusalOf(reason) === 'signed-out') setError('signed-out');
+      else {
+        if (memberChanged(reason)) setError('member-changed');
+        else {
+          setError('failed');
+          refresh();
+        }
+      }
     } finally {
       setBusy(false);
     }
   }
+  if (error === 'signed-out') return <ProposalSignIn item="new" editing />;
+  if (error === 'member-changed')
+    return <NotLoaded says={words.memberChanged} retry={() => location.reload()} />;
   if (submitted)
     return (
       <div className="grid gap-8">
@@ -134,7 +145,7 @@ export function ProposalForm({ currency, refresh }: { currency: string; refresh:
       />
       {error && (
         <p role="alert" className="text-body-sm text-red-ink">
-          {error}
+          {words.saveFailed}
         </p>
       )}
       <div>

@@ -207,6 +207,9 @@ export const text = {
     currencyFailed: 'The chapter currency could not be loaded.',
     saveFailed: 'The submission could not be confirmed. Your draft is here. Try again.',
     memberChanged: 'Your sign-in has changed. Reload the page before submitting.',
+    signInForDraft:
+      'Your session has ended. Sign in with the same account to continue your proposal in this tab.',
+    signInToRead: 'Your session has ended. Sign in again to continue.',
     currencyChanged: (amount: string, code: string) =>
       `Your draft estimate was ${amount} ${code}. Enter it in the chapter’s current currency.`,
     required: {

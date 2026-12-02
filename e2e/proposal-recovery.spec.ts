@@ -97,3 +97,23 @@ test('A full 60-character lead name wraps inside the proposal comment at each wi
   });
   expect(fits).toBe(true);
 });
+
+test('An expired session offers sign-in for the proposal list and detail @phone', async ({
+  page,
+  as,
+}) => {
+  for (const detail of [false, true]) {
+    await as('alpha.member1');
+    await page.goto(detail ? '/alpha/events/proposals' : '/alpha/events');
+    const link = page.getByRole('link', {
+      name: detail ? 'Open lab afternoon' : 'Your proposals',
+      exact: true,
+    });
+    await expect(link).toBeVisible();
+    await page.context().clearCookies();
+    await link.click();
+    await expect(page.getByRole('alert')).toContainText('Your session has ended');
+    await page.getByRole('link', { name: 'Sign in again' }).click();
+    await expect(page.getByRole('heading', { name: 'Sign in to your chapter' })).toBeVisible();
+  }
+});

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, refusalOf, useAnswer } from './api';
 import { requestKept } from './connector/pending';
+import { proposalAfterSignIn } from './events/proposal-return';
 import { CouldNotLoad, Notice } from './home-screen';
 import { SignInScreen } from './sign-in-screen';
 import { text } from './text';
@@ -46,7 +47,10 @@ export function SignInLinkScreen() {
     if (answered) history.replaceState(null, '', location.pathname);
   }, [answered]);
   useEffect(() => {
-    if (signedIn) location.replace(requestKept() ?? '/');
+    if (!signedIn) return;
+    const consent = requestKept();
+    if (consent) location.replace(consent);
+    else void proposalAfterSignIn().then((destination) => location.replace(destination ?? '/'));
   }, [signedIn]);
 
   if (lost) {

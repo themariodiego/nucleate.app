@@ -16,6 +16,7 @@ import { EmptyState } from '../ui/empty-state';
 import { NotLoaded } from '../ui/not-loaded';
 import { titleLink } from '../ui/title-link';
 import { ProposalForm } from './proposal-form';
+import { ProposalSignIn } from './proposal-sign-in';
 import { ProposalWaiting } from './proposal-waiting';
 
 const words = text.proposals;
@@ -73,13 +74,13 @@ function Summary({ proposal, zone }: { proposal: Proposal; zone: string }) {
           <ul aria-label={words.comments} className="grid gap-12">
             {proposal.comments.map((c) => (
               <li key={c.id} className="grid justify-items-start gap-4">
-                <div className="flex flex-wrap gap-x-8 text-body-sm">
-                  <span>{c.author}</span>
+                <div className="flex min-w-0 max-w-full flex-wrap gap-x-8 text-body-sm">
+                  <span className="wrap-anywhere">{c.author}</span>
                   <time dateTime={c.at} className="text-ink-soft">
                     {dayOf(new Date(c.at), zone)}
                   </time>
                 </div>
-                <p className="w-fit whitespace-pre-wrap wrap-anywhere">{c.body}</p>
+                <p className="w-fit leading-reading whitespace-pre-wrap wrap-anywhere">{c.body}</p>
               </li>
             ))}
           </ul>
@@ -102,7 +103,7 @@ function Summary({ proposal, zone }: { proposal: Proposal; zone: string }) {
         ).map(([label, value]) => (
           <div key={label}>
             <dt className="text-body-sm text-ink-soft">{label}</dt>
-            <dd className="w-fit whitespace-pre-wrap wrap-anywhere">{value}</dd>
+            <dd className="w-fit leading-reading whitespace-pre-wrap wrap-anywhere">{value}</dd>
           </div>
         ))}
       </dl>
@@ -127,6 +128,8 @@ function Detail({ id }: { id: string }) {
       </h1>
       {result.state === 'ready' ? (
         <Summary proposal={result.data} zone={timeZoneOrDevice(member.timeZone)} />
+      ) : result.refusal === 'signed-out' ? (
+        <ProposalSignIn item={id} />
       ) : (
         !missing && <NotLoaded says={words.readFailed} retry={result.retry} />
       )}
@@ -147,7 +150,9 @@ function Proposals({ mode }: { mode: 'form' | 'list' }) {
       <h1 {...heading} className={title}>
         {mode === 'form' ? words.new : words.mine}
       </h1>
-      {result.state === 'refused' ? (
+      {result.state === 'refused' && result.refusal === 'signed-out' ? (
+        <ProposalSignIn item={mode === 'form' ? 'new' : ''} />
+      ) : result.state === 'refused' ? (
         <NotLoaded
           says={mode === 'form' ? words.currencyFailed : words.listFailed}
           retry={result.retry}
