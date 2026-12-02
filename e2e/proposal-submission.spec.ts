@@ -1,0 +1,80 @@
+import { expect } from '@playwright/test';
+import { test } from './support/evidence';
+import {
+  changeInOtherTab,
+  fillProposal,
+  form,
+  holdProposalResponse,
+  title,
+} from './support/proposals';
+
+test('A later receipt clears only the submitted draft and keeps the new account on its own screen @phone', async ({
+  page,
+  as,
+}) => {
+  await as('alpha.member2');
+  await fillProposal(page);
+  const old = await holdProposalResponse(page, 'POST');
+  await page.getByRole('button', { name: 'Submit proposal' }).press('Enter');
+  expect(await old.status).toBe(204);
+  const other = await page.context().newPage();
+  await changeInOtherTab(other, 'Agnes Example');
+  const reload = page.getByRole('button', { name: 'Reload page' });
+  await expect(reload).toBeVisible();
+  old.release();
+  await old.delivered;
+  await expect(page).toHaveURL(form);
+  await expect(reload).toBeVisible();
+  await reload.click();
+  const field = page.getByLabel('Title', { exact: true });
+  await expect(field).toHaveValue('');
+  await field.fill('A new member’s draft');
+  await changeInOtherTab(other, 'Anton Example');
+  await reload.click();
+  await expect(field).toHaveValue('');
+  await page.getByRole('link', { name: 'Your proposals' }).click();
+  await expect(page.getByRole('link', { name: title }).first()).toBeVisible();
+});
+
+test('Losing access to the chapter during submission hides the old draft and retains it for its owner @phone', async ({
+  page,
+  as,
+}) => {
+  await as('alpha.member2');
+  await fillProposal(page);
+  // A different chapter’s member is refused before the submission reaches this chapter’s store.
+  await as('beta.member2');
+  const response = page.waitForResponse(
+    (r) => r.request().method() === 'POST' && r.url().endsWith('/alpha/proposals'),
+  );
+  await page.getByRole('button', { name: 'Submit proposal' }).press('Enter');
+  expect((await response).status()).toBe(404);
+  await expect(page.getByRole('button', { name: 'Reload page' })).toBeFocused();
+  await expect(page.getByLabel('Title', { exact: true })).toHaveCount(0);
+  await as('alpha.member2');
+  await page.reload();
+  await expect(page.getByLabel('Title', { exact: true })).toHaveValue(title);
+});
+
+test('A currency change rechecks the proposal owner and leaves the earlier estimate for reference @phone', async ({
+  page,
+  as,
+}) => {
+  await as('alpha.member2');
+  await fillProposal(page);
+  await page.route('/api/c/alpha/proposals', async (route) => {
+    if (route.request().method() === 'POST') {
+      await route.fulfill({ status: 409, json: { refused: 'currency-changed' } });
+    } else {
+      const response = await route.fetch();
+      const list = (await response.json()) as Record<string, unknown>;
+      await route.fulfill({ response, json: { ...list, currency: 'JPY' } });
+    }
+  });
+  await page.getByRole('button', { name: 'Submit proposal' }).press('Enter');
+  await expect(page.getByLabel('Budget estimate (JPY)')).toHaveValue('');
+  await expect(
+    page.getByText('Your draft estimate was 125.50 DKK.', { exact: false }),
+  ).toBeVisible();
+  await expect(page.getByLabel('Title', { exact: true })).toHaveValue(title);
+});
