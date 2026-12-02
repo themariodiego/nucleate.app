@@ -1025,6 +1025,33 @@ export class ChapterStore extends DurableObject<Env> {
     return result?.answer;
   }
 
+  /** A fixed, single-place published event for isolated local browser fixtures. */
+  sampleEvent(userId: string) {
+    if (this.env.ENVIRONMENT !== 'local') return false;
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return false;
+      const now = clock.now();
+      const start = now.getTime() + 5 * 86_400_000;
+      tx.insert(events)
+        .values({
+          id: 'sample-workshop',
+          ownerId: actor.id,
+          title: 'Chapter workshop',
+          description: 'Meet the team and share your work.',
+          location: 'Commons',
+          audience: 'Members',
+          startsAt: new Date(start),
+          endsAt: new Date(start + 3_600_000),
+          publishedAt: now,
+          capacity: 1,
+        })
+        .onConflictDoNothing()
+        .run();
+      return true;
+    });
+  }
+
   eventsFor(userId: string) {
     return this.#db.transaction((tx) => this.#actor(tx, userId) && eventsFor(tx, clock.now()));
   }

@@ -66,3 +66,93 @@ it('serves the same UTC event as a calendar attachment and withholds unpublished
   for (const suffix of ['', '/alpha-welcome', '/alpha-welcome/calendar'])
     expect((await ask(path + suffix)).status).toBe(401);
 });
+
+const member = (who: string) => 'member-demo-alpha.' + who;
+async function session(who: string) {
+  const res = await ask('/api/demo/session/alpha.' + who, {
+    method: 'POST',
+    headers: { Origin: origin },
+  });
+  return { Cookie: res.headers.getSetCookie()[0]?.split(';')[0] ?? '', Origin: origin };
+}
+const route = path + '/alpha-welcome';
+async function registration(who: string, joined: boolean, expected = who, event = route) {
+  return ask(event + '/signup', {
+    method: 'PUT',
+    headers: await session(who),
+    body: JSON.stringify({ joined, expectedMember: member(expected) }),
+  });
+}
+
+it('serializes the final place, preserves equal-time queue order across retries, and gives names only to the owner', async () => {
+  await runInDurableObject(store, (_, { storage: { sql } }) =>
+    sql.exec("UPDATE events SET capacity=2 WHERE id='alpha-welcome'").toArray(),
+  );
+  const who = ['member1', 'member2'];
+  const results = await Promise.all(who.map((person) => registration(person, true)));
+  expect(results.map((r) => r.status)).toEqual([200, 200]);
+  const details = await Promise.all(
+    results.map((r) => r.json<{ signup: string; attendees?: unknown }>()),
+  );
+  expect(details.map((e) => e.signup).sort()).toEqual(['confirmed', 'waiting']);
+  expect(details.every((e) => e.attendees === undefined)).toBe(true);
+  const first = who[details.findIndex((e) => e.signup === 'waiting')]!;
+  const holder = who.find((person) => person !== first)!;
+  await registration('member3', true);
+  await registration(first, true);
+  await registration(holder, false);
+  await registration(holder, false);
+  const status = async (person: string) =>
+    (await ask(route, { headers: await session(person) })).json<{
+      signup: string;
+      attendees?: { id: string }[];
+    }>();
+  expect((await status(first)).signup).toBe('confirmed');
+  expect((await status('member3')).signup).toBe('waiting');
+  expect((await status('lead')).attendees?.map((a) => a.id).sort()).toEqual(
+    [member('coordinator'), member(first)].sort(),
+  );
+  expect((await registration('member3', false, first)).status).toBe(412);
+  expect((await status('member3')).signup).toBe('waiting');
+  expect((await registration('member3', true, 'member3', path + '/alpha-draft')).status).toBe(404);
+  expect((await registration('member3', true, 'member3', path + '/alpha-social')).status).toBe(409);
+});
+
+it('wakes on the prior local calendar day across DST and delivers one private reminder across eviction and repeated alarms', async () => {
+  const { evictDurableObject } = await import('cloudflare:test');
+  await runInDurableObject(store, (_, { storage: { sql } }) => {
+    sql.exec(
+      "UPDATE events SET capacity = 1, starts_at = ?, ends_at = ? WHERE id='alpha-welcome'",
+      Date.parse('2026-03-29T22:30:00Z'),
+      Date.parse('2026-03-30T00:00:00Z'),
+    );
+    sql.exec("UPDATE members SET time_zone='Europe/Copenhagen' WHERE id=?", member('coordinator'));
+  });
+  await registration('member1', true);
+  const due = Date.parse('2026-03-29T07:00:00Z');
+  expect(await runInDurableObject(store, (_, { storage }) => storage.getAlarm())).toBe(due);
+  const notices = async (who: string) =>
+    (
+      await (
+        await ask('/api/c/alpha/notifications', { headers: await session(who) })
+      ).json<{ notifications: { kind: string; id: string }[] }>()
+    ).notifications.filter((n) => n.kind === 'event-reminder');
+  vi.mocked(clock.now).mockReturnValue(new Date(due - 1));
+  await store.alarm();
+  expect(await notices('coordinator')).toHaveLength(0);
+  vi.mocked(clock.now).mockReturnValue(new Date(due));
+  await evictDurableObject(store);
+  await store.alarm();
+  await store.alarm();
+  const kept = await notices('coordinator');
+  expect(kept).toHaveLength(1);
+  expect(await notices('member1')).toHaveLength(0);
+  expect(
+    await store.openNotification('demo-alpha.member1', kept[0]!.id, member('member1')),
+  ).toBeUndefined();
+  expect(await store.unreadCount('demo-alpha.coordinator')).toBe(1);
+  expect(
+    await store.openNotification('demo-alpha.coordinator', kept[0]!.id, member('coordinator')),
+  ).toEqual({ kind: 'scheduled-event', id: 'alpha-welcome' });
+  expect(await store.unreadCount('demo-alpha.coordinator')).toBe(0);
+});
