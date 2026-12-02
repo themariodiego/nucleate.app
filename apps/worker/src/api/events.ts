@@ -1,3 +1,5 @@
+import { signupChangeSchema } from '@nucleate/shared';
+import { bodyOf } from './body';
 import { Hono } from 'hono';
 import { chapterStore } from '../chapter/doors';
 import type { InChapter } from './api';
@@ -14,6 +16,19 @@ export const events = new Hono<InChapter>()
       c.req.param('id'),
     );
     return event ? c.json(event) : c.notFound();
+  })
+  .put('/:id/signup', async (c) => {
+    const change = await bodyOf(c, signupChangeSchema);
+    if (!change) return c.body(null, 400);
+    const result = await chapterStore(c.env, c.var.chapter).signup(
+      c.var.userId,
+      c.req.param('id'),
+      change.expectedMember,
+      change.joined,
+    );
+    if (result === 'member-changed') return c.body(null, 412);
+    if (result === 'closed') return c.body(null, 409);
+    return result ? c.json(result) : c.notFound();
   })
   .get('/:id/calendar', async (c) => {
     const event = await chapterStore(c.env, c.var.chapter).eventFor(

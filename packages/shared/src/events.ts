@@ -1,3 +1,4 @@
+import { idInChapterSchema } from './teams';
 import { z } from './zod';
 
 const summary = z.object({
@@ -17,3 +18,15 @@ export const scheduledEventSchema = summary.extend({
 export type ScheduledEvent = z.infer<typeof scheduledEventSchema>;
 export const eventsSchema = z.object({ upcoming: z.array(summary), past: z.array(summary) });
 export type Events = z.infer<typeof eventsSchema>;
+
+export const signupChangeSchema = z.object({
+  expectedMember: idInChapterSchema,
+  joined: z.boolean(),
+});
+export const eventDetailSchema = scheduledEventSchema.extend({
+  viewerId: idInChapterSchema,
+  signupOpen: z.boolean(),
+  signup: z.enum(['confirmed', 'waiting']).nullable(),
+  attendees: z.array(z.object({ id: idInChapterSchema, name: z.string() })).optional(),
+});
+export type EventDetail = z.infer<typeof eventDetailSchema>;

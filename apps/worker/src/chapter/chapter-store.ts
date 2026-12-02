@@ -115,7 +115,7 @@ import {
   unreadFeedbackCount,
   type FeedbackAction,
 } from './feedback';
-import { eventsFor, eventFor } from './events';
+import { eventsFor, eventFor, setSignup, leaveFutureEvents } from './events';
 import { feedFor, publicationFor } from './feed';
 import {
   approveTask,
@@ -591,6 +591,7 @@ export class ChapterStore extends DurableObject<Env> {
       if (leavesNoLead(everybody, member, change)) return { refused: 'lastLead' };
       tx.update(members).set(changed(change, now)).where(eq(members.id, memberId)).run();
       if ('status' in change && change.status !== 'active') {
+        leaveFutureEvents(tx, memberId, now);
         tx.delete(mailQueue).where(eq(mailQueue.memberId, memberId)).run();
         tx.delete(digestSchedule).where(eq(digestSchedule.memberId, memberId)).run();
       }
@@ -614,6 +615,7 @@ export class ChapterStore extends DurableObject<Env> {
     // Somebody who can open the chapter no longer hears nothing more of it, from this moment.
     if (answer && 'person' in answer && 'status' in change && change.status !== 'active') {
       this.#closeTabsOf(memberId);
+      this.broadcast(liveEvents.events);
     }
     return answer;
   }
@@ -1057,7 +1059,21 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   eventFor(userId: string, id: string) {
-    return this.#db.transaction((tx) => this.#actor(tx, userId) && eventFor(tx, id));
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      return actor && eventFor(tx, id, actor.id, clock.now());
+    });
+  }
+
+  async signup(userId: string, id: string, expected: string, joined: boolean) {
+    const now = clock.now();
+    const answer = await this.#write(userId, now, (tx, actor) =>
+      actor.id === expected
+        ? setSignup(tx, id, actor.id, joined, now)
+        : ('member-changed' as const),
+    );
+    if (answer && typeof answer !== 'string') this.broadcast(liveEvents.events);
+    return answer;
   }
 
   publicationFor(userId: string, id: string): Publication | undefined {

@@ -1,7 +1,7 @@
-import type { Events, ScheduledEvent } from '@nucleate/shared';
-import { and, count, eq, isNotNull } from 'drizzle-orm';
+import type { Events, EventDetail } from '@nucleate/shared';
+import { and, count, eq, isNotNull, gt, sql } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
-import { events, signups } from './schema';
+import { events, members, signups } from './schema';
 
 /** An event stays in Upcoming while it is under way. Past events are newest first. */
 export function eventsFor(tx: Transaction, now: Date): Events {
@@ -21,7 +21,12 @@ export function eventsFor(tx: Transaction, now: Date): Events {
   return result;
 }
 
-export function eventFor(tx: Transaction, id: string): ScheduledEvent | undefined {
+export function eventFor(
+  tx: Transaction,
+  id: string,
+  viewerId: string,
+  now: Date,
+): EventDetail | undefined {
   const row = tx
     .select()
     .from(events)
@@ -36,6 +41,23 @@ export function eventFor(tx: Transaction, id: string): ScheduledEvent | undefine
       .get()?.n ?? 0;
   return {
     id,
+    viewerId,
+    signupOpen: row.startsAt > now,
+    signup:
+      tx
+        .select({ status: signups.status })
+        .from(signups)
+        .where(and(eq(signups.eventId, id), eq(signups.memberId, viewerId)))
+        .get()?.status ?? null,
+    ...(row.ownerId === viewerId && {
+      attendees: tx
+        .select({ id: members.id, name: members.name })
+        .from(signups)
+        .innerJoin(members, eq(signups.memberId, members.id))
+        .where(and(eq(signups.eventId, id), eq(signups.status, 'confirmed')))
+        .orderBy(members.name, members.id)
+        .all(),
+    }),
     title: row.title,
     description: row.description,
     location: row.location,
@@ -45,4 +67,60 @@ export function eventFor(tx: Transaction, id: string): ScheduledEvent | undefine
     endsAt: row.endsAt.toISOString(),
     placesLeft: Math.max(0, row.capacity - confirmed),
   };
+}
+
+/** Release the place and promote the longest-waiting eligible member in this transaction.
+ * SQLite rowid records insertion order when the clock gives two signups the same millisecond. */
+function leave(tx: Transaction, id: string, member: string) {
+  const removed = tx
+    .delete(signups)
+    .where(and(eq(signups.eventId, id), eq(signups.memberId, member)))
+    .returning({ status: signups.status })
+    .get();
+  if (removed?.status !== 'confirmed') return;
+  const next = tx
+    .select({ member: signups.memberId })
+    .from(signups)
+    .innerJoin(members, eq(members.id, signups.memberId))
+    .where(
+      and(eq(signups.eventId, id), eq(signups.status, 'waiting'), eq(members.status, 'active')),
+    )
+    .orderBy(signups.createdAt, sql`${signups}.rowid`)
+    .limit(1)
+    .get();
+  if (next)
+    tx.update(signups)
+      .set({ status: 'confirmed' })
+      .where(and(eq(signups.eventId, id), eq(signups.memberId, next.member)))
+      .run();
+}
+
+/** An inactive member releases future places, while past attendance stays on record. */
+export function leaveFutureEvents(tx: Transaction, member: string, now: Date) {
+  const rows = tx
+    .select({ id: events.id })
+    .from(signups)
+    .innerJoin(events, eq(events.id, signups.eventId))
+    .where(and(eq(signups.memberId, member), gt(events.startsAt, now)))
+    .all();
+  for (const { id } of rows) leave(tx, id, member);
+  return rows.length;
+}
+
+export function setSignup(tx: Transaction, id: string, member: string, joined: boolean, now: Date) {
+  const event = eventFor(tx, id, member, now);
+  if (!event) return undefined;
+  if (!event.signupOpen) return 'closed' as const;
+  if (joined === Boolean(event.signup)) return event;
+  if (joined)
+    tx.insert(signups)
+      .values({
+        eventId: id,
+        memberId: member,
+        status: event.placesLeft ? 'confirmed' : 'waiting',
+        createdAt: now,
+      })
+      .run();
+  else leave(tx, id, member);
+  return eventFor(tx, id, member, now);
 }
