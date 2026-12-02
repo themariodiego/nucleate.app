@@ -7070,12 +7070,12 @@
       "story": "6.3",
       "title": "Approve or decline a proposal",
       "parent": "NA-6",
-      "status": "In Progress",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-63-approve-or-decline-a-proposal",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-02T22:27",
-      "updates": 9,
+      "updated": "2026-12-02T23:45",
+      "updates": 11,
       "comments": [
         {
           "at": "2026-12-02T18:42",
@@ -7130,6 +7130,18 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "Started second correction from d22c985 after independent review of e96ede6."
+        },
+        {
+          "at": "2026-12-02T23:45",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-02T23:45",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Second independent review correction, from d22c985 after review of e96ede6. The three acceptance criteria and Q84–Q86 keep their existing scope. The correction adds 473 and removes 88 handwritten lines, including regression tests and the design note, outside the board.\n\nDecisions and budget settings. In 4061ce8, both proposer screens recheck their owner-bound HTTP read on the first subscription, reconnect and subsequent decision frames. A later verified read supersedes a held snapshot. Chapter Settings compares the submitted currency with the returned currency, acknowledges only the submitted input, and retains newer amounts in the currency in which they were entered. The regression saves JPY 100 while typing JPY 125, then changes currency while a second save is in flight with the same digits in both currencies. An unrelated lead’s change of currency still reloads the saved pair and retains the editor’s independent fields.\n\nDraft recovery and publication. In c20c369, the private editor pairs each edited field with the current saved value. The member can choose the saved values or use their edits against the latest version. Both choices return focus to Save draft and announce the outcome. Selecting the local version still needs a save. When another lead publishes first, the last verified private view explains the publication and offers the member’s unsent values in selectable read-only fields. They survive reload and are visible only to that verified member on that chapter and resource. The published event remains the chapter’s saved version. The title now wraps inside the shared multiline control. An end at or before its start identifies and focuses Ends at. Shared parsing canonicalizes the submitted instants to the stored millisecond representation. A retry with or without .000 receives the same receipt, and a one-millisecond difference still conflicts. No schema migration or new product-owner decision.\n\nTest-first evidence. On the reviewed implementation, the Worker returned 409 for an equivalent-instant retry. The browser lost JPY 125, hid the owner’s unsent edit after another lead published, left invalid-end focus on Save and did not present both versions and resolution choices. Both proposer screens missed the question committed before the first subscription. The initial socket test was adjusted to hold both the bell and proposal sockets against the real server. The two corrected reproductions failed on the missing “Question from a lead” status. Test commit 80b5499 captures these regressions. Follow-up commits d1fc11f, a015366, 3d6944f and 6eea62a type the fixture, exercise the denomination change and meet lint and formatting checks.\n\nFactory rounds\n1. Types passed. Lint caught shorthand void callbacks, unused destructuring and unparsed Worker settings in the regression. Later checks did not run.\n2. Type checking caught an explicitly undefined optional validation entry. Removed the entry under the strict optional-field settings. Later checks did not run.\n3. Types passed. ESLint passed. Prettier flagged the equivalent-instant fixture after its test input was corrected to use the API’s accepted timestamp format. Later checks did not run.\n4. All seven checks passed on 6eea62aec7a93c3c3ad0d68010785590002f3698. Types and lint passed. All 671 related tests in 51 files, 35 focused browser cases, and 1,181 full unit and Worker tests in 84 files passed. All 520 browser cases matched the unsharded test identities, including 409 desktop and 111 phone, with zero skipped, flaky or unexpected. A Cloud restart interrupted shard 2. Its partial output was archived and only that incomplete shard was rerun, followed by shards 3–8. The first 65 completed cases retained their original passing report. The backlog, migrations, all 215 isolation cases, release builds and bundle budgets passed. Compressed initial JavaScript is 176.6 KB of 180 KB, planning is 5.0 KB of 60 KB, and Settings is 4.2 KB of 60 KB. The full manifest is /tmp/na47-c2-browser-6eea62a/complete.json.\n\nPost-verification inspection. Reopened eight signed-in routes with pnpm look at 390 × 844 and 1440 × 900. Inspected 18 additional screenshots under look/na47-second-correction. They show both conflict values, keyboard focus on Save with its unsaved selection, the focused end field and associated chronology error, the wrapped editable title, the owner’s copyable value after another lead publishes, JPY 125 retained after confirming 100, and the approved proposer list and detail. The 16 axe WCAG A/AA checks across both sizes returned zero violations and zero incomplete checks.\n\nThe fresh private recording run passed all six cases. All 15 captioned acceptance steps received close-ups. The three MP4s and contact sheets with 34 frames scaled to 390 pixels are under look/na47-c2-private-films. Checked the selected proposal title, the first approval and second lead’s question, the proposer’s decline reason, editable goal and ownership, the empty draft list pending the second approval and the final DKK 100.01 approved draft. Independent QA owns publication."
         }
       ]
     },
