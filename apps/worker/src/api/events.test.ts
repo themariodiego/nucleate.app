@@ -164,6 +164,62 @@ it('wakes on the prior local calendar day across DST and delivers one private re
   expect(await store.unreadCount('demo-alpha.coordinator')).toBe(0);
 });
 
+it('expires read and unread event reminder receipts at 90 days even when the alarm is late', async () => {
+  const due = Date.parse('2037-03-30T09:00:00Z');
+  const expires = due + 90 * 86_400_000;
+  await registration('member1', true);
+  const notices = async (who: string, unread = false) => {
+    const { notifications } = await (
+      await ask('/api/c/alpha/notifications' + (unread ? '?unread=1' : ''), {
+        headers: await session(who),
+      })
+    ).json<{ notifications: { kind: string; id: string }[] }>();
+    return notifications.filter((n) => n.kind === 'event-reminder').map((n) => n.id);
+  };
+  const count = async () =>
+    (
+      await ask('/api/c/alpha/notifications/count', { headers: await session('coordinator') })
+    ).json();
+  const wake = () => runInDurableObject(store, (chapter: ChapterStore) => chapter.alarm());
+  vi.mocked(clock.now).mockReturnValue(new Date(due));
+  await wake();
+  const [unread] = await notices('coordinator');
+  const [read] = await notices('member1');
+  if (!unread || !read) throw new Error('Expected both reminders');
+  expect(unread).not.toBe(read);
+  expect(
+    await store.openNotification('demo-alpha.member1', unread, member('member1')),
+  ).toBeUndefined();
+  expect(await store.openNotification('demo-alpha.member1', read, member('member1'))).toMatchObject(
+    {
+      kind: 'scheduled-event',
+    },
+  );
+
+  vi.mocked(clock.now).mockReturnValue(new Date(expires - 1));
+  expect(await notices('coordinator', true)).toEqual([unread]);
+  expect(await count()).toEqual({ count: 1 });
+  expect(await notices('member1')).toEqual([read]);
+  expect(await notices('member1', true)).toEqual([]);
+
+  vi.mocked(clock.now).mockReturnValue(new Date(expires));
+  expect(await notices('coordinator')).toEqual([]);
+  expect(await notices('coordinator', true)).toEqual([]);
+  expect(await notices('member1')).toEqual([]);
+  expect(await count()).toEqual({ count: 0 });
+  expect(
+    await store.openNotification('demo-alpha.coordinator', unread, member('coordinator')),
+  ).toBeUndefined();
+  await wake();
+  await evictDurableObject(store);
+  await wake();
+  const kept = await runInDurableObject(store, (_, { storage: { sql } }) =>
+    sql.exec('SELECT id FROM event_reminders').toArray(),
+  );
+  expect(kept).toEqual([]);
+  expect(await notices('coordinator')).toEqual([]);
+});
+
 it('releases future places after a pause and excludes cancelled and inactive members at reminder time', async () => {
   await runInDurableObject(store, (_, { storage: { sql } }) =>
     sql.exec("UPDATE events SET capacity=1 WHERE id='alpha-welcome'").toArray(),
