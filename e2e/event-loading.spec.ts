@@ -21,7 +21,26 @@ test('The event list and detail reserve their space, and the detail can recover 
     if (detail) {
       await expect(card.getByText('This event could not be loaded.')).toBeVisible();
       await page.unroute(path);
-      await card.getByRole('button', { name: 'Try again' }).click();
+      const retry = card.getByRole('button', { name: 'Try again' });
+      const second = await holdAnswers(page, path);
+      let reads = 0;
+      page.on('request', (r) => {
+        if (new URL(r.url()).pathname === path) reads++;
+      });
+      await retry.press('Enter');
+      await second.requested;
+      try {
+        await expect(retry).toHaveAttribute('aria-busy', 'true');
+        await expect(retry).toBeDisabled();
+        await expect(retry.locator('[aria-hidden]')).toBeVisible();
+        await expect(retry).toBeFocused();
+        await page.keyboard.press('Enter');
+        await page.keyboard.press('Space');
+      } finally {
+        second.answer(true);
+      }
+      await expect(card.getByRole('button', { name: 'Sign up', exact: true })).toBeFocused();
+      expect(reads).toBe(1);
     }
     await expect(card.getByText('Winter welcome evening', { exact: true })).toBeVisible();
     // The title and description are variable. Allow one line of body text to wrap differently.

@@ -93,6 +93,7 @@ for (const replaced of [false, true]) {
     const roster = page.getByText('Aksel Example', { exact: true });
     await expect(roster).toBeVisible();
     const action = page.getByRole('button', { name: 'Sign up', exact: true });
+    const width = await action.evaluate((el) => el.getBoundingClientRect().width);
     await action.focus();
     await returnToMemberTab(page, {
       url: '/api/c/alpha/events/alpha-welcome',
@@ -100,6 +101,9 @@ for (const replaced of [false, true]) {
       covered: async () => {
         await expect(roster).toHaveCount(0);
         await expect(page.getByText('You haven’t signed up.', { exact: true })).toHaveCount(0);
+        const checking = page.getByRole('button', { name: 'Checking your signup…' });
+        await expect(checking).toBeVisible();
+        expect((await checking.boundingBox())?.width).toBeCloseTo(width, 0);
       },
     });
     if (replaced) {
