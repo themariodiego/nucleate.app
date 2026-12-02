@@ -1,9 +1,15 @@
 // A tab announces only that the session changed. Each listener asks its own chapter who signed in.
-export const sessionChanges = 'nucleate-session-changed';
+export function sessionChannel() {
+  try {
+    return new BroadcastChannel('nucleate-session-changed');
+  } catch {
+    // When cross-tab messaging is unavailable, proposal views still check on entry and resume.
+    return undefined;
+  }
+}
 
 export function announceSessionChange() {
-  if (typeof BroadcastChannel === 'undefined') return;
-  const channel = new BroadcastChannel(sessionChanges);
-  channel.postMessage(null);
-  channel.close();
+  const channel = sessionChannel();
+  channel?.postMessage(null);
+  channel?.close();
 }

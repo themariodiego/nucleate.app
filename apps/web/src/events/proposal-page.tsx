@@ -10,7 +10,7 @@ import {
 import { Link } from '@tanstack/react-router';
 import { useLayoutEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { sessionChanges } from '../session-change';
+import { sessionChannel } from '../session-change';
 import { ask, useAnswer } from '../api';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
@@ -123,21 +123,18 @@ function Detail({ id }: { id: string }) {
     ),
   );
   if (result.state === 'loading') return <ProposalWaiting mode="detail" />;
-  const changed = result.state === 'ready' && result.data.memberId !== member.id;
+  const proposal =
+    result.state === 'ready' && result.data.memberId === member.id ? result.data : undefined;
   const missing = result.state === 'refused' && result.refusal === 'not-found';
   return (
     <Card className={layout}>
       <h1 {...heading} className={title}>
-        {result.state === 'ready' && !changed
-          ? result.data.title
-          : missing
-            ? words.missing
-            : words.detail}
+        {proposal?.title ?? (missing ? words.missing : words.detail)}
       </h1>
-      {changed ? (
-        <ProposalMemberChanged />
+      {proposal ? (
+        <Summary proposal={proposal} zone={timeZoneOrDevice(member.timeZone)} />
       ) : result.state === 'ready' ? (
-        <Summary proposal={result.data} zone={timeZoneOrDevice(member.timeZone)} />
+        <ProposalMemberChanged />
       ) : result.refusal === 'signed-out' ? (
         <ProposalSignIn item={id} />
       ) : (
@@ -174,7 +171,7 @@ function Proposals({ mode }: { mode: 'form' | 'list' }) {
           key={chapter.slug + ':' + result.data.memberId}
           memberId={result.data.memberId}
           currency={result.data.currency}
-          refresh={result.refresh}
+          reloadCurrency={result.retry}
         />
       ) : result.data.proposals.length ? (
         <ul aria-label={words.mine} className="divide-y divide-line">
@@ -214,8 +211,7 @@ export default function ProposalPage(
         setVisit((v) => ({ visible: !document.hidden, generation: v.generation + 1 }));
       });
     };
-    const changes =
-      typeof BroadcastChannel === 'undefined' ? undefined : new BroadcastChannel(sessionChanges);
+    const changes = sessionChannel();
     changes?.addEventListener('message', recheck);
     window.addEventListener('focus', recheck);
     document.addEventListener('visibilitychange', recheck);

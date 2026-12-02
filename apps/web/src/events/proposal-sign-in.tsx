@@ -19,7 +19,9 @@ export function ProposalMemberChanged({ focus = false }: { focus?: boolean }) {
         ref={(button) => {
           if (focus && button && keyboardIsOnPage()) button.focus();
         }}
-        onClick={() => location.reload()}
+        onClick={() => {
+          location.reload();
+        }}
       >
         {text.proposals.reload}
       </Button>

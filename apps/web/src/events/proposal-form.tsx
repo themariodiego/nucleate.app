@@ -8,7 +8,7 @@ import {
 } from '@nucleate/shared';
 import { Link, useNavigate, useRouter } from '@tanstack/react-router';
 import { useState, type ChangeEvent, type SubmitEvent } from 'react';
-import { ask, memberChanged, refusalOf } from '../api';
+import { ask, memberChanged, proposalCurrencyChanged, refusalOf } from '../api';
 import { useMe } from '../shell/chapter';
 import { text } from '../text';
 import { Button } from '../ui/button';
@@ -24,11 +24,11 @@ type FieldName = keyof typeof empty;
 export function ProposalForm({
   currency,
   memberId,
-  refresh,
+  reloadCurrency,
 }: {
   currency: string;
   memberId: string;
-  refresh: () => void;
+  reloadCurrency: () => void;
 }) {
   const { chapter } = useMe();
   const router = useRouter();
@@ -117,16 +117,17 @@ export function ProposalForm({
         state: { pressed: 'ifUnclaimed' },
       });
     } catch (reason) {
+      const currencyChanged = await proposalCurrencyChanged(reason);
       if (!form.isConnected) return;
       setRecoverFocus(
         form.contains(document.activeElement) || document.activeElement === document.body,
       );
-      if (refusalOf(reason) === 'signed-out') setError('signed-out');
-      else if (memberChanged(reason)) setError('member-changed');
-      else {
-        setError('failed');
-        refresh();
-      }
+      const refusal = refusalOf(reason);
+      if (refusal === 'signed-out') setError('signed-out');
+      else if (memberChanged(reason) || refusal === 'not-found' || refusal === 'not-allowed')
+        setError('member-changed');
+      else if (currencyChanged) reloadCurrency();
+      else setError('failed');
     } finally {
       setBusy(false);
     }
