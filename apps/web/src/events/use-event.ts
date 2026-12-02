@@ -18,7 +18,9 @@ export function useEvent(chapter: string, id: string, member: string) {
   const version = useRef(0);
   const writing = useRef(false);
   const recover = useRef(false);
+  const needsRetry = useRef(false);
   const refuse = useCallback((error: unknown) => {
+    needsRetry.current = true;
     recover.current = Boolean(document.activeElement?.closest('main'));
     setAnswer({
       state: 'refused',
@@ -31,6 +33,7 @@ export function useEvent(chapter: string, id: string, member: string) {
       try {
         const data = await api.event(chapter, id, member);
         if (request === version.current) {
+          needsRetry.current = false;
           setAnswer({ state: 'ready', data });
           setRosterVerified(foreground.current && atVisit === visit.current);
         }
@@ -43,6 +46,11 @@ export function useEvent(chapter: string, id: string, member: string) {
   const read = useCallback(async () => {
     if (!writing.current) await readAt(++version.current);
   }, [readAt]);
+  // Keep the recovery control in place after a refusal. A socket opening or a returning
+  // window can refresh a loaded event, but retrying a failed read is an explicit action.
+  const refresh = useCallback(() => {
+    if (!needsRetry.current) void read();
+  }, [read]);
   useEffect(() => {
     void read();
     // Other tabs share this session cookie. Hide the names while away, including while a
@@ -55,7 +63,7 @@ export function useEvent(chapter: string, id: string, member: string) {
     const focus = () => {
       cover();
       foreground.current = document.visibilityState === 'visible';
-      void read();
+      refresh();
     };
     const visibility = () => {
       if (document.hidden) cover();
@@ -70,12 +78,12 @@ export function useEvent(chapter: string, id: string, member: string) {
       window.removeEventListener('focus', focus);
       document.removeEventListener('visibilitychange', visibility);
     };
-  }, [read]);
+  }, [read, refresh]);
   useLive(chapter, {
-    onFirstOpen: () => void read(),
-    onReopen: () => void read(),
+    onFirstOpen: refresh,
+    onReopen: refresh,
     onEvent: (event) => {
-      if (event === liveEvents.events) void read();
+      if (event === liveEvents.events) refresh();
     },
   });
   async function change(joined: boolean) {
