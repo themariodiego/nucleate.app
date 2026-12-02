@@ -1,8 +1,9 @@
+import { newProposalSchema } from '@nucleate/shared';
 import { expect } from '@playwright/test';
 import { desktop } from '../scripts/lib/screens.mjs';
 import { test } from './support/evidence';
 import { holdMemberResponse, returnToMemberTab } from './support/member-tab';
-import { fillProposal, title } from './support/proposals';
+import { fillProposal, form, title } from './support/proposals';
 
 const url = '/api/c/alpha/proposals';
 
@@ -52,7 +53,8 @@ test('Returning to a private draft keeps the unsaved value, field and selection 
 });
 
 for (const [outcome, expectation] of [
-  ['failed', 'shows the failure to its original owner'],
+  ['failed', 'keeps a refused write in its owner’s draft for retry'],
+  ['lost acknowledgement', 'retries a committed write whose acknowledgement was lost'],
   ['retry verification', 'keeps the failure until the owner can verify again'],
   ['edited', 'discards the failure after an edit'],
   ['another member', 'hides the failure and draft from a replacement member'],
@@ -64,8 +66,19 @@ for (const [outcome, expectation] of [
       .getByRole('alert')
       .filter({ hasText: 'The submission could not be confirmed' });
     await fillProposal(page, true);
-    const write = await holdMemberResponse(page, url, 'POST', { status: 503 });
-    await page.getByRole('button', { name: 'Submit proposal' }).press('Enter');
+    const lostAcknowledgement = outcome === 'lost acknowledgement';
+    const write = await holdMemberResponse(
+      page,
+      url,
+      'POST',
+      lostAcknowledgement ? { status: 503 } : { refuseBeforeCommit: 503 },
+    );
+    const posted = page.waitForRequest(
+      (request) => request.method() === 'POST' && request.url().endsWith(url),
+    );
+    const submit = page.getByRole('button', { name: 'Submit proposal' });
+    await submit.press('Enter');
+    const { id } = newProposalSchema.parse((await posted).postDataJSON());
     await write.held;
     await returnToMemberTab(page, {
       url,
@@ -107,6 +120,12 @@ for (const [outcome, expectation] of [
       await expect(alert).toHaveCount(0);
     } else {
       await expect(alert).toBeVisible();
+      const detail = `${url}/${id}`;
+      expect((await page.request.get(detail)).status()).toBe(lostAcknowledgement ? 200 : 404);
+      await submit.press('Enter');
+      await expect(page.getByRole('heading', { name: title })).toBeVisible();
+      await expect(page).toHaveURL(form.replace('/new', '/' + id));
+      expect((await page.request.get(detail)).status()).toBe(200);
     }
   });
 }
