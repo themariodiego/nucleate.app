@@ -58,10 +58,17 @@ const allowed = {
   'assign-tasks': { roles: ['lead', 'coordinator'] },
   'review-tasks': { roles: ['lead'], reviewer: true },
   'edit-comments': { roles: [], author: true },
+  'see-event-attendees': { roles: [], eventOwner: true },
   'delete-comments': { roles: ['lead'], author: true },
 } as const satisfies Record<
   string,
-  { roles: readonly Role[]; teamCoordinator?: true; reviewer?: true; author?: true }
+  {
+    roles: readonly Role[];
+    teamCoordinator?: true;
+    reviewer?: true;
+    author?: true;
+    eventOwner?: true;
+  }
 >;
 export type Action = keyof typeof allowed;
 export const actions = Object.keys(allowed) as Action[];
@@ -81,8 +88,16 @@ export type AuthorAction = {
   [A in Action]: (typeof allowed)[A] extends { author: true } ? A : never;
 }[Action];
 
+type EventOwnerAction = 'see-event-attendees';
+interface EventSubject {
+  owner: string;
+}
+
 /** The actions that are asked of nothing but the member's role. */
-export type RoleAction = Exclude<Action, TeamAction | ReviewAction | AuthorAction>;
+export type RoleAction = Exclude<
+  Action,
+  TeamAction | ReviewAction | AuthorAction | EventOwnerAction
+>;
 
 /**
  * Whether a member of a chapter may do something there. The one place that decides it: a chapter's
@@ -108,9 +123,14 @@ export function can(
   comment: CommentSubject,
 ): boolean;
 export function can(
+  actor: { id: string; role: Role },
+  action: EventOwnerAction,
+  event: EventSubject,
+): boolean;
+export function can(
   actor: { id?: string; role: Role },
   action: Action,
-  subject?: TeamSubject | ReviewSubject | CommentSubject,
+  subject?: TeamSubject | ReviewSubject | CommentSubject | EventSubject,
 ) {
   // Nobody reviews their own work, whatever their role: asked before the role is.
   if (subject && 'holder' in subject && subject.holder === actor.id) return false;
@@ -121,6 +141,8 @@ export function can(
   if (subject && 'reviewer' in subject && 'reviewer' in allowed[action]) {
     return Boolean(subject.reviewer && subject.reviewer === actor.id);
   }
+  if (subject && 'owner' in subject && 'eventOwner' in allowed[action])
+    return subject.owner === actor.id;
   if (subject && 'author' in subject && 'author' in allowed[action]) {
     return Boolean(subject.author && subject.author === actor.id);
   }

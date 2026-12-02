@@ -1,4 +1,5 @@
 export function removeEvents(sql: SqlStorage) {
+  sql.exec('DROP TABLE event_reminders');
   sql.exec('DROP TABLE proposal_comments');
   sql.exec('DROP TABLE proposals');
   sql.exec('ALTER TABLE settings DROP COLUMN currency');

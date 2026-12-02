@@ -197,6 +197,34 @@
       "when": 1796167074513,
       "tag": "0027_member_proposals",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "6",
+      "when": 1796183992781,
+      "tag": "0028_event_reminders",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "6",
+      "when": 1796193434620,
+      "tag": "0029_signup_device_zone",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "6",
+      "when": 1796198527355,
+      "tag": "0030_erase_removed_signup_zones",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "6",
+      "when": 1796215973486,
+      "tag": "0031_reconcile_inactive_event_signups",
+      "breakpoints": true
     }
   ]
 }

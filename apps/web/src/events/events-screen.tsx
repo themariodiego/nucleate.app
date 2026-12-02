@@ -47,7 +47,7 @@ export function EventScreen({ id }: { id: string }) {
   return (
     <Suspense
       fallback={
-        <Card>
+        <Card className="mb-64">
           <EventWaiting />
         </Card>
       }

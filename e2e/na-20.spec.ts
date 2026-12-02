@@ -106,7 +106,7 @@ test('AC3: the person who ran the command cannot open the chapter’s content af
   // asked as a page of the app asks, so that what answers is the route's own check of who is asking.
   const routes = ['GET /me', 'GET /contents', 'GET /connector/consent', 'POST /connector/consent']
     .concat('DELETE /connector/approvals', 'PUT /me', 'PUT /me/photo', 'DELETE /me/photo')
-    .concat('GET /people/a-member', 'GET /photos/a-photo')
+    .concat('GET /people/a-member', 'GET /photos/a-photo', 'PUT /events/sample-workshop/signup')
     .map((route) => route.split(' ') as [string, string]);
   const asked = (headers: Record<string, string> = {}) =>
     Promise.all(
