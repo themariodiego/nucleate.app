@@ -1,12 +1,7 @@
+import { changeInOtherTab, holdMemberResponse } from './support/member-tab';
 import { expect } from '@playwright/test';
 import { test } from './support/evidence';
-import {
-  changeInOtherTab,
-  fillProposal,
-  form,
-  holdProposalResponse,
-  title,
-} from './support/proposals';
+import { fillProposal, form, title } from './support/proposals';
 
 test('A later receipt clears only the submitted draft and keeps the new account on its own screen @phone', async ({
   page,
@@ -14,11 +9,11 @@ test('A later receipt clears only the submitted draft and keeps the new account 
 }) => {
   await as('alpha.member2');
   await fillProposal(page);
-  const old = await holdProposalResponse(page, 'POST');
+  const old = await holdMemberResponse(page, '/api/c/alpha/proposals', 'POST');
   await page.getByRole('button', { name: 'Submit proposal' }).press('Enter');
-  expect(await old.status).toBe(204);
+  expect(await old.held).toBe(204);
   const other = await page.context().newPage();
-  await changeInOtherTab(other, 'Agnes Example');
+  await changeInOtherTab(other, { name: 'Agnes Example', chapter: 'alpha' });
   const reload = page.getByRole('button', { name: 'Reload page' });
   await expect(reload).toBeVisible();
   old.release();
@@ -29,7 +24,7 @@ test('A later receipt clears only the submitted draft and keeps the new account 
   const field = page.getByLabel('Title', { exact: true });
   await expect(field).toHaveValue('');
   await field.fill('A new member’s draft');
-  await changeInOtherTab(other, 'Anton Example');
+  await changeInOtherTab(other, { name: 'Anton Example', chapter: 'alpha' });
   await reload.click();
   await expect(field).toHaveValue('');
   await page.getByRole('link', { name: 'Your proposals' }).click();
@@ -89,9 +84,9 @@ test('A returned tab clears only the draft confirmed by a delayed submission rec
   for (const editAgain of [false, true]) {
     await as('alpha.member2');
     await fillProposal(page);
-    const old = await holdProposalResponse(page, 'POST');
+    const old = await holdMemberResponse(page, '/api/c/alpha/proposals', 'POST');
     await page.getByRole('button', { name: 'Submit proposal' }).press('Enter');
-    expect(await old.status).toBe(204);
+    expect(await old.held).toBe(204);
     const ready = page.waitForResponse(
       (response) =>
         response.request().method() === 'GET' && response.url().endsWith('/alpha/proposals'),

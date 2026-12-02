@@ -2,16 +2,15 @@ import {
   dayOf,
   dayOfDate,
   displayBudget,
-  proposalListSchema,
   proposalSchema,
   timeZoneOrDevice,
   type Proposal,
 } from '@nucleate/shared';
 import { Link } from '@tanstack/react-router';
-import { useLayoutEffect, useState } from 'react';
-import { flushSync } from 'react-dom';
-import { sessionChannel } from '../session-change';
-import { ask, useAnswer } from '../api';
+import { useCallback } from 'react';
+import { ask, refusalOf } from '../api';
+import { useTabMember } from '../use-tab-member';
+import { ProposalIndex, ProposalLink, useProposalList, layout, title } from './proposal-index';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
 import { Card } from '../ui/card';
@@ -23,45 +22,6 @@ import { ProposalMemberChanged, ProposalSignIn } from './proposal-sign-in';
 import { ProposalWaiting } from './proposal-waiting';
 
 const words = text.proposals;
-const title = 'w-fit text-title wrap-anywhere sm:text-title-lg';
-const layout = 'grid min-w-0 grid-cols-1 gap-24';
-const pressed = { pressed: 'ifUnclaimed' } as const;
-
-function ProposalLink({ chapter, to }: { chapter: string; to: 'events' | 'list' | 'form' }) {
-  if (to === 'events')
-    return (
-      <Link
-        to="/$chapter/$place"
-        params={{ chapter, place: 'events' }}
-        state={pressed}
-        className={titleLink}
-      >
-        {text.events.all}
-      </Link>
-    );
-  if (to === 'list')
-    return (
-      <Link
-        to="/$chapter/events/proposals"
-        params={{ chapter }}
-        state={pressed}
-        className={titleLink}
-      >
-        {words.mine}
-      </Link>
-    );
-  return (
-    <Link
-      to="/$chapter/events/proposals/new"
-      params={{ chapter }}
-      state={pressed}
-      className={titleLink}
-    >
-      {words.new}
-    </Link>
-  );
-}
-
 function Summary({ proposal, zone }: { proposal: Proposal; zone: string }) {
   return (
     <>
@@ -117,15 +77,20 @@ function Summary({ proposal, zone }: { proposal: Proposal; zone: string }) {
 function Detail({ id }: { id: string }) {
   const { chapter, member } = useMe();
   const heading = useTitleTakesKeyboard();
-  const result = useAnswer(async () =>
-    proposalSchema.parse(
-      await (await ask(`/api/c/${chapter.slug}/proposals/${encodeURIComponent(id)}`)).json(),
-    ),
+  const read = useCallback(
+    async (slug: string) => {
+      const data = proposalSchema.parse(
+        await (await ask(`/api/c/${slug}/proposals/${encodeURIComponent(id)}`)).json(),
+      );
+      return { memberId: data.memberId, data };
+    },
+    [id],
   );
-  if (result.state === 'loading') return <ProposalWaiting mode="detail" />;
-  const proposal =
-    result.state === 'ready' && result.data.memberId === member.id ? result.data : undefined;
-  const missing = result.state === 'refused' && result.refusal === 'not-found';
+  const { state, guard } = useTabMember(chapter.slug, member.id, read);
+  if (state.kind === 'checking') return <ProposalWaiting mode="detail" />;
+  const proposal = state.kind === 'ready' ? state.data : undefined;
+  const refusal = state.kind === 'refused' && refusalOf(state.error);
+  const missing = refusal === 'not-found';
   return (
     <Card className={layout}>
       <h1 {...heading} className={title}>
@@ -133,53 +98,31 @@ function Detail({ id }: { id: string }) {
       </h1>
       {proposal ? (
         <Summary proposal={proposal} zone={timeZoneOrDevice(member.timeZone)} />
-      ) : result.state === 'ready' ? (
+      ) : state.kind === 'changed' ? (
         <ProposalMemberChanged />
-      ) : result.refusal === 'signed-out' ? (
+      ) : refusal === 'signed-out' ? (
         <ProposalSignIn item={id} />
       ) : (
-        !missing && <NotLoaded says={words.readFailed} retry={result.retry} />
+        !missing && <NotLoaded says={words.readFailed} retry={() => guard.check()} />
       )}
       <ProposalLink chapter={chapter.slug} to="list" />
     </Card>
   );
 }
 
-function Proposals({ mode }: { mode: 'form' | 'list' }) {
-  const { chapter, member } = useMe();
-  const heading = useTitleTakesKeyboard();
-  const result = useAnswer(async () =>
-    proposalListSchema.parse(await (await ask(`/api/c/${chapter.slug}/proposals`)).json()),
-  );
-  if (result.state === 'loading') return <ProposalWaiting mode={mode} />;
+function ProposalList() {
+  const { chapter } = useMe();
+  const visit = useProposalList();
+  const proposals = visit.state.kind === 'ready' ? visit.state.data.proposals : [];
   return (
-    <Card className={layout}>
-      <h1 {...heading} className={title}>
-        {mode === 'form' ? words.new : words.mine}
-      </h1>
-      {result.state === 'refused' && result.refusal === 'signed-out' ? (
-        <ProposalSignIn item={mode === 'form' ? 'new' : ''} />
-      ) : result.state === 'refused' ? (
-        <NotLoaded
-          says={mode === 'form' ? words.currencyFailed : words.listFailed}
-          retry={result.retry}
-        />
-      ) : result.data.memberId !== member.id ? (
-        <ProposalMemberChanged />
-      ) : mode === 'form' ? (
-        <ProposalForm
-          key={chapter.slug + ':' + result.data.memberId}
-          memberId={result.data.memberId}
-          currency={result.data.currency}
-          reloadCurrency={result.retry}
-        />
-      ) : result.data.proposals.length ? (
+    <ProposalIndex mode="list" visit={visit}>
+      {proposals.length ? (
         <ul aria-label={words.mine} className="divide-y divide-line">
-          {result.data.proposals.map((p) => (
+          {proposals.map((p) => (
             <li key={p.id} className="grid justify-items-start gap-8 py-8">
               <Link
                 className={titleLink}
-                state={pressed}
+                state={{ pressed: 'ifUnclaimed' }}
                 to="/$chapter/events/proposals/$id"
                 params={{ chapter: chapter.slug, id: p.id }}
               >
@@ -192,39 +135,16 @@ function Proposals({ mode }: { mode: 'form' | 'list' }) {
       ) : (
         <EmptyState>{words.empty}</EmptyState>
       )}
-      <div className="flex flex-wrap gap-x-24">
-        {mode === 'list' && <ProposalLink chapter={chapter.slug} to="form" />}
-        <ProposalLink chapter={chapter.slug} to={mode === 'form' ? 'list' : 'events'} />
-      </div>
-    </Card>
+    </ProposalIndex>
   );
 }
 
 export default function ProposalPage(
   props: { mode: 'form' | 'list' } | { mode: 'detail'; id: string },
 ) {
-  const [visit, setVisit] = useState({ visible: !document.hidden, generation: 0 });
-  useLayoutEffect(() => {
-    // Drop the private view and any in-flight read before this tab can show it again.
-    const recheck = () => {
-      flushSync(() => {
-        setVisit((v) => ({ visible: !document.hidden, generation: v.generation + 1 }));
-      });
-    };
-    const changes = sessionChannel();
-    changes?.addEventListener('message', recheck);
-    window.addEventListener('focus', recheck);
-    document.addEventListener('visibilitychange', recheck);
-    return () => {
-      changes?.close();
-      window.removeEventListener('focus', recheck);
-      document.removeEventListener('visibilitychange', recheck);
-    };
-  }, []);
-  if (!visit.visible) return <ProposalWaiting mode={props.mode} />;
-  return props.mode === 'detail' ? (
-    <Detail key={visit.generation} id={props.id} />
-  ) : (
-    <Proposals key={visit.generation} mode={props.mode} />
-  );
+  const { chapter, member } = useMe();
+  const owner = JSON.stringify([chapter.slug, member.id]);
+  if (props.mode === 'detail') return <Detail key={owner + props.id} id={props.id} />;
+  if (props.mode === 'form') return <ProposalForm key={owner} />;
+  return <ProposalList key={owner} />;
 }

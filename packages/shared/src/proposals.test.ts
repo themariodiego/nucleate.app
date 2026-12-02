@@ -1,15 +1,16 @@
 import { expect, it } from 'vitest';
-import { minorAmount, displayBudget, parseBudget } from './proposals';
+import { displayBudget, parseBudget } from './proposals';
 
 it('converts only exact decimal amounts in the currency’s minor units', () => {
-  expect(minorAmount('1.01', 'DKK')).toBe(101);
-  expect(minorAmount('0', 'DKK')).toBe(0);
-  expect(minorAmount('12.3', 'DKK')).toBe(1230);
-  expect(minorAmount('5', 'JPY')).toBe(5);
-  expect(minorAmount('0.009', 'KWD')).toBe(9);
-  for (const value of ['1.235', '1e2', '-1', '', '9999999999999999999'])
-    expect(minorAmount(value, 'DKK')).toBeUndefined();
-  expect(minorAmount('1.1', 'JPY')).toBeUndefined();
+  expect(parseBudget('1.01', 'DKK')).toBe(101);
+  expect(parseBudget('0', 'DKK')).toBe(0);
+  expect(parseBudget('12.3', 'DKK')).toBe(1230);
+  expect(parseBudget('5', 'JPY')).toBe(5);
+  expect(parseBudget('0.009', 'KWD')).toBe(9);
+  for (const value of ['1.235', '1e2', '-1', ''])
+    expect(parseBudget(value, 'DKK')).toBe('precision');
+  expect(parseBudget('9999999999999999999', 'DKK')).toBe('maximum');
+  expect(parseBudget('1.1', 'JPY')).toBe('precision');
   expect(displayBudget(12550, 'DKK').replace(/\s/g, ' ')).toBe('DKK 125.50');
   expect(displayBudget(12, 'JPY').replace(/\s/g, ' ')).toBe('JPY 12');
 });

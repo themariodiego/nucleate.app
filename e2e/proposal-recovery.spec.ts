@@ -1,14 +1,9 @@
+import { changeInOtherTab, holdMemberResponse } from './support/member-tab';
 import { expect, type Page } from '@playwright/test';
 import { test } from './support/evidence';
 import { holdAnswers } from './support/keyboard';
 
-import {
-  form,
-  title,
-  fillProposal,
-  changeInOtherTab,
-  holdProposalResponse,
-} from './support/proposals';
+import { form, title, fillProposal } from './support/proposals';
 
 async function expireDuringSubmit(page: Page) {
   await fillProposal(page);
@@ -128,14 +123,14 @@ test('An open chapter verifies the account before restoring a draft on normal fo
   await page.getByRole('link', { name: 'Your proposals' }).click();
   await page.getByRole('link', { name: 'All events' }).click();
   const other = await page.context().newPage();
-  await changeInOtherTab(other, 'Agnes Example');
+  await changeInOtherTab(other, { name: 'Agnes Example', chapter: 'alpha' });
   await page.getByRole('link', { name: 'Propose an event', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Reload page' })).toBeVisible();
   await expect(page.getByLabel('Title', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Reload page' }).click();
   await expect(page.getByLabel('Title', { exact: true })).toHaveValue('');
   await page.getByLabel('Title', { exact: true }).fill('Agnes’s own draft');
-  await changeInOtherTab(other, 'Anton Example');
+  await changeInOtherTab(other, { name: 'Anton Example', chapter: 'alpha' });
   await expect(page.getByRole('button', { name: 'Reload page' })).toBeVisible();
   await expect(page.getByLabel('Title', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Reload page' }).click();
@@ -148,11 +143,11 @@ test('A proposal tab discards an earlier list answer and hides private detail wh
 }) => {
   await as('alpha.member1');
   const other = await page.context().newPage();
-  const held = await holdProposalResponse(page, 'GET');
+  const held = await holdMemberResponse(page, '/api/c/alpha/proposals', 'GET');
   await page.goto('/alpha/events/proposals');
-  await held.status;
+  await held.held;
   held.letNewThrough();
-  await changeInOtherTab(other, 'Agnes Example');
+  await changeInOtherTab(other, { name: 'Agnes Example', chapter: 'alpha' });
   try {
     await expect(page.getByRole('button', { name: 'Reload page' })).toBeVisible();
   } finally {
@@ -161,11 +156,11 @@ test('A proposal tab discards an earlier list answer and hides private detail wh
   await held.delivered;
   await expect(page.getByRole('link', { name: 'Open lab afternoon' })).toHaveCount(0);
 
-  await changeInOtherTab(other, 'Alma Example');
+  await changeInOtherTab(other, { name: 'Alma Example', chapter: 'alpha' });
   await page.goto('/alpha/events/proposals/alpha-lab');
   const comment = page.getByText('How many tables will you need?', { exact: true });
   await expect(comment).toBeVisible();
-  await changeInOtherTab(other, 'Agnes Example');
+  await changeInOtherTab(other, { name: 'Agnes Example', chapter: 'alpha' });
   await expect(comment).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'This proposal is unavailable' })).toBeVisible();
 });
@@ -196,9 +191,9 @@ test('A real account-change refusal explains itself at the keyboard and respects
     await as('alpha.member2');
     await fillProposal(page);
     await as('alpha.member3');
-    const held = await holdProposalResponse(page, 'POST');
+    const held = await holdMemberResponse(page, '/api/c/alpha/proposals', 'POST');
     await page.getByRole('button', { name: 'Submit proposal' }).press('Enter');
-    expect(await held.status).toBe(412);
+    expect(await held.held).toBe(412);
     const elsewhere = page.getByRole('link', { name: 'Your proposals' });
     if (moveOn) await page.keyboard.press('Tab');
     if (moveOn) await expect(elsewhere).toBeFocused();

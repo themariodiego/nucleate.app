@@ -3,10 +3,11 @@ import {
   displayBudget,
   parseBudget,
   newProposalSchema,
+  startingCurrency,
   proposalLimits,
 } from '@nucleate/shared';
 import { Link, useNavigate, useRouter } from '@tanstack/react-router';
-import { useState, type ChangeEvent, type SubmitEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type ChangeEvent, type SubmitEvent } from 'react';
 import { ask, memberChanged, proposalCurrencyChanged, refusalOf } from '../api';
 import { useMe } from '../shell/chapter';
 import { text } from '../text';
@@ -14,32 +15,49 @@ import { Button } from '../ui/button';
 import { Field, TextArea } from '../ui/field';
 import { titleLink } from '../ui/title-link';
 import { ProposalMemberChanged, ProposalSignIn } from './proposal-sign-in';
+import { ProposalIndex, useProposalList } from './proposal-index';
+import { positionIn, resumePosition, type ProposalFocus } from './proposal-focus';
 import { useProposalDraft } from './use-proposal-draft';
 
 const words = text.proposals;
 const empty = { title: '', goal: '', audience: '', roughDate: '', needs: '', budget: '' };
 type FieldName = keyof typeof empty;
+type Failure = { id: string; kind: 'signed-out' | 'member-changed' | 'failed' };
 
-export function ProposalForm({
-  currency,
-  memberId,
-  reloadCurrency,
-}: {
-  currency: string;
-  memberId: string;
-  reloadCurrency: () => void;
-}) {
-  const { chapter } = useMe();
+export function ProposalForm() {
+  const { chapter, member } = useMe();
+  const memberId = member.id;
   const router = useRouter();
   const navigate = useNavigate();
   const [saved, write, confirm] = useProposalDraft(chapter.slug, memberId);
+  const formRef = useRef<HTMLFormElement>(null);
+  const position = useRef<ProposalFocus | undefined>(undefined);
+  const focusBudget = useRef(false);
+  const activeWrite = useRef<symbol | undefined>(undefined);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<Failure>();
+  const error = failure?.id === saved?.submissionId ? failure?.kind : undefined;
+  const visit = useProposalList(() => {
+    if (formRef.current) position.current = positionIn(formRef.current);
+    // The verified owner may edit again while an older submission is in transit.
+    setBusy(false);
+    setFailure((old) => (old?.kind === 'failed' ? old : undefined));
+  });
+  const { state, guard } = visit;
+  const currency =
+    state.kind === 'ready' ? state.data.currency : (saved?.currency ?? startingCurrency);
+  useLayoutEffect(() => {
+    if (state.kind !== 'ready') return;
+    const next = focusBudget.current ? { name: 'budget' } : position.current;
+    if (next) resumePosition(formRef.current, next);
+    focusBudget.current = false;
+    position.current = undefined;
+  }, [state]);
   const draft = saved ?? { ...empty, currency };
   const changedCurrency = draft.currency !== currency;
   const budgetMinor = changedCurrency ? undefined : parseBudget(draft.budget, currency);
   const [invalid, setInvalid] = useState<FieldName[]>([]);
-  const [error, setError] = useState<'signed-out' | 'member-changed' | 'failed'>();
   const [recoverFocus, setRecoverFocus] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [submitted, setSubmitted] = useState('');
   const field = (name: FieldName) => ({
     name,
@@ -55,7 +73,8 @@ export function ProposalForm({
           : words.budgetPrecision(currency, budgetFractionDigits(currency))
         : words.required[name],
     onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-      setError(undefined);
+      activeWrite.current = undefined;
+      setFailure(undefined);
       setInvalid(invalid.filter((f) => f !== name));
       write({
         ...draft,
@@ -67,7 +86,8 @@ export function ProposalForm({
   });
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    const ticket = guard.ticket();
+    if (busy || !ticket) return;
     const form = event.currentTarget;
     const wrong = (Object.keys(empty) as FieldName[]).filter((f) =>
       f === 'budget'
@@ -81,8 +101,10 @@ export function ProposalForm({
       return;
     }
     const { submissionId: id, title, goal, audience, roughDate, needs } = saved;
+    const attempt = Symbol();
+    activeWrite.current = attempt;
     setBusy(true);
-    setError(undefined);
+    setFailure(undefined);
     try {
       await ask(`/api/c/${chapter.slug}/proposals`, 'POST', {
         id,
@@ -96,7 +118,7 @@ export function ProposalForm({
         currency,
       });
       confirm(id);
-      if (!form.isConnected) return;
+      if (!ticket.current() || activeWrite.current !== attempt || !form.isConnected) return;
       if (
         router.history.location.state.more ||
         !(form.contains(document.activeElement) || document.activeElement === document.body)
@@ -112,59 +134,84 @@ export function ProposalForm({
       });
     } catch (reason) {
       const currencyChanged = await proposalCurrencyChanged(reason);
-      if (!form.isConnected) return;
-      setRecoverFocus(
-        form.contains(document.activeElement) || document.activeElement === document.body,
-      );
-      const refusal = refusalOf(reason);
-      if (refusal === 'signed-out') setError('signed-out');
-      else if (memberChanged(reason) || refusal === 'not-found' || refusal === 'not-allowed')
-        setError('member-changed');
-      else if (currencyChanged) reloadCurrency();
-      else setError('failed');
+      await ticket.resume((sameVisit, fresh) => {
+        if (activeWrite.current !== attempt) return;
+        const recover =
+          form.contains(document.activeElement) || document.activeElement === document.body;
+        setRecoverFocus(recover);
+        const refusal = refusalOf(reason);
+        if (currencyChanged) {
+          focusBudget.current = sameVisit
+            ? recover
+            : position.current !== undefined || !!positionIn(formRef.current);
+          if (fresh.currency === currency) guard.check();
+          else if (focusBudget.current && formRef.current) {
+            resumePosition(formRef.current, { name: 'budget' });
+            focusBudget.current = false;
+          }
+        } else if (sameVisit && refusal === 'signed-out') setFailure({ id, kind: 'signed-out' });
+        else if (
+          sameVisit &&
+          (memberChanged(reason) || refusal === 'not-found' || refusal === 'not-allowed')
+        )
+          setFailure({ id, kind: 'member-changed' });
+        else setFailure({ id, kind: 'failed' });
+      });
     } finally {
-      setBusy(false);
+      if (activeWrite.current === attempt) setBusy(false);
     }
   }
-  if (error === 'signed-out') return <ProposalSignIn item="new" editing focus={recoverFocus} />;
-  if (error === 'member-changed') return <ProposalMemberChanged focus={recoverFocus} />;
-  if (submitted)
+  function content() {
+    if (error === 'signed-out') return <ProposalSignIn item="new" editing focus={recoverFocus} />;
+    if (error === 'member-changed') return <ProposalMemberChanged focus={recoverFocus} />;
+    if (submitted)
+      return (
+        <div className="grid gap-8">
+          <p role="status">{words.submitted}</p>
+          <Link
+            className={titleLink}
+            state={{ pressed: 'ifUnclaimed' }}
+            to="/$chapter/events/proposals/$id"
+            params={{ chapter: chapter.slug, id: submitted }}
+          >
+            {words.open}
+          </Link>
+        </div>
+      );
     return (
-      <div className="grid gap-8">
-        <p role="status">{words.submitted}</p>
-        <Link
-          className={titleLink}
-          state={{ pressed: 'ifUnclaimed' }}
-          to="/$chapter/events/proposals/$id"
-          params={{ chapter: chapter.slug, id: submitted }}
-        >
-          {words.open}
-        </Link>
-      </div>
+      <form
+        ref={formRef}
+        className="grid grid-cols-1 gap-16"
+        onSubmit={(event) => void submit(event)}
+        noValidate
+      >
+        <TextArea {...field('title')} lines={1} maxLength={proposalLimits.title} />
+        <TextArea {...field('goal')} lines={1} maxLength={proposalLimits.goal} />
+        <TextArea {...field('audience')} lines={1} maxLength={proposalLimits.audience} />
+        <Field {...field('roughDate')} type="date" />
+        <TextArea {...field('needs')} lines={1} maxLength={proposalLimits.needs} />
+        <Field
+          {...field('budget')}
+          inputMode="decimal"
+          maxLength={20}
+          hint={changedCurrency ? words.currencyChanged(draft.budget, draft.currency) : undefined}
+        />
+        {error && (
+          <p role="alert" className="text-body-sm text-red-ink">
+            {words.saveFailed}
+          </p>
+        )}
+        <div>
+          <Button name="submitProposal" type="submit" loading={busy}>
+            {words.submit}
+          </Button>
+        </div>
+      </form>
     );
+  }
   return (
-    <form className="grid grid-cols-1 gap-16" onSubmit={(event) => void submit(event)} noValidate>
-      <TextArea {...field('title')} lines={1} maxLength={proposalLimits.title} />
-      <TextArea {...field('goal')} lines={1} maxLength={proposalLimits.goal} />
-      <TextArea {...field('audience')} lines={1} maxLength={proposalLimits.audience} />
-      <Field {...field('roughDate')} type="date" />
-      <TextArea {...field('needs')} lines={1} maxLength={proposalLimits.needs} />
-      <Field
-        {...field('budget')}
-        inputMode="decimal"
-        maxLength={20}
-        hint={changedCurrency ? words.currencyChanged(draft.budget, draft.currency) : undefined}
-      />
-      {error && (
-        <p role="alert" className="text-body-sm text-red-ink">
-          {words.saveFailed}
-        </p>
-      )}
-      <div>
-        <Button type="submit" loading={busy}>
-          {words.submit}
-        </Button>
-      </div>
-    </form>
+    <ProposalIndex mode="form" visit={visit}>
+      {state.kind === 'ready' && content()}
+    </ProposalIndex>
   );
 }

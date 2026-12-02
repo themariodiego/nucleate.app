@@ -73,12 +73,6 @@ export function parseBudget(typed: string, currency: string): number | 'precisio
   return minor <= proposalLimits.budgetMinor ? minor : 'maximum';
 }
 
-/** The validated estimate in minor units, for callers that only need the amount. */
-export function minorAmount(typed: string, currency: string): number | undefined {
-  const result = parseBudget(typed, currency);
-  return typeof result === 'number' ? result : undefined;
-}
-
 /** Show an estimate in the currency in which its proposer submitted it. */
 export function displayBudget(minor: number, currency: string): string {
   const formatter = money(currency);
