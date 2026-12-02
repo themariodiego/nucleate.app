@@ -1,4 +1,5 @@
-import { runInDurableObject } from 'cloudflare:test';
+import { removeProposalDecisions } from './migration-fixtures';
+import { evictDurableObject, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { beforeEach, expect, it } from 'vitest';
 import { proposalListSchema, proposalSchema } from '@nucleate/shared';
@@ -243,3 +244,97 @@ it.each([
     expect(await (await ask(path, { headers: lead })).json()).toMatchObject({ status });
   },
 );
+
+it('upgrades a populated 0031 chapter without altering event publication, review comments, ownership or currency', async () => {
+  const author = await who('member2'),
+    lead = await who('lead'),
+    data = submission();
+  await post(author, data);
+  await ask('/api/c/alpha/settings', {
+    headers: lead,
+    method: 'PATCH',
+    body: JSON.stringify({ name: 'Alpha events' }),
+  });
+  await runInDurableObject(store, (_, { storage: { sql } }) => {
+    removeProposalDecisions(sql);
+    sql.exec("UPDATE settings SET currency='JPY'");
+    sql.exec('DELETE FROM __drizzle_migrations WHERE created_at > ?', 1796215973486);
+  });
+  await evictDurableObject(store);
+  const review = await ask('/api/c/alpha/proposal-reviews/' + data.id, { headers: lead });
+  expect(await review.json()).toMatchObject({
+    title: data.title,
+    currency: 'DKK',
+    version: 0,
+    firstLeadId: null,
+    status: 'proposed',
+  });
+  expect(
+    await (await ask('/api/c/alpha/proposal-reviews/alpha-lab', { headers: lead })).json(),
+  ).toMatchObject({ comments: [{ body: 'How many tables will you need?' }] });
+  expect(
+    await (await ask('/api/c/alpha/event-drafts/alpha-draft', { headers: lead })).json(),
+  ).toMatchObject({
+    approvedBudgetMinor: null,
+    budgetCurrency: 'DKK',
+    ownerId: 'member-demo-alpha.lead',
+    publishedAt: null,
+  });
+  expect(await (await ask('/api/c/alpha/settings', { headers: lead })).json()).toMatchObject({
+    settings: { currency: 'JPY', budgetLimitMinor: null },
+  });
+  expect((await ask('/api/c/alpha/events/alpha-welcome', { headers: author })).ok).toBe(true);
+});
+
+it('protects unpublished drafts, rejects crossed edits and publishes exactly one feed entry', async () => {
+  const lead = await who('lead'),
+    other = await who('member1');
+  const expectedMember = 'member-demo-alpha.lead';
+  const id = crypto.randomUUID(),
+    draftId = 'draft-' + id;
+  const path = '/api/c/alpha/event-drafts';
+  const write = (method: string, path: string, headers: HeadersInit, body: unknown) =>
+    ask(path, { method, headers, body: JSON.stringify(body) });
+  const create = { id, title: 'Volunteer welcome', expectedMember };
+  expect(
+    (await write('POST', path, other, { ...create, expectedMember: 'member-demo-alpha.member1' }))
+      .status,
+  ).toBe(404);
+  expect((await write('POST', path, lead, create)).status).toBe(204);
+  expect((await write('POST', path, lead, create)).status).toBe(204);
+  const detail = path + '/' + draftId;
+  expect((await ask(detail, { headers: other })).status).toBe(404);
+  const fields = {
+    expectedMember,
+    base: 0,
+    publish: false,
+    title: 'New volunteers',
+    location: 'Room one',
+    description: 'Meet the team',
+    audience: 'Members',
+    capacity: 8,
+    startsAt: '2028-04-15T12:00:00.000Z',
+    endsAt: '2028-04-15T13:00:00.000Z',
+  };
+  expect((await write('PUT', detail, lead, fields)).status).toBe(204);
+  expect((await write('PUT', detail, lead, { ...fields, title: 'Stale title' })).status).toBe(409);
+  expect(
+    (
+      await write('PUT', detail, other, {
+        ...fields,
+        base: 1,
+        expectedMember: 'member-demo-alpha.member1',
+      })
+    ).status,
+  ).toBe(404);
+  expect(
+    (await write('PUT', detail, lead, { ...fields, base: 1, publish: true, capacity: 0 })).status,
+  ).toBe(400);
+  const publish = () => write('PUT', detail, lead, { ...fields, base: 1, publish: true });
+  expect((await Promise.all([publish(), publish()])).map((r) => r.status)).toEqual([204, 204]);
+  expect((await ask('/api/c/alpha/events/' + draftId, { headers: other })).ok).toBe(true);
+  const feed = (await (await ask('/api/c/alpha/feed', { headers: other })).json()) as {
+    items: { id: string }[];
+  };
+  expect(feed.items.filter((i) => i.id === 'publication-' + draftId)).toHaveLength(1);
+});

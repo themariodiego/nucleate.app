@@ -1,7 +1,7 @@
 import { z } from './zod';
 
 export const startingCurrency = 'DKK';
-export const proposalStatuses = ['proposed', 'question', 'approved', 'declined'] as const;
+export const proposalStatuses = ['proposed', 'question', 'second', 'approved', 'declined'] as const;
 export const proposalLimits = {
   title: 160,
   goal: 2000,

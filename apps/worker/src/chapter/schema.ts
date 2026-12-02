@@ -475,6 +475,7 @@ export const settings = sqliteTable('settings', {
   timeZone: text().notNull(),
   weekStart: text({ enum: weekDays }).notNull(),
   currency: text().notNull().default(startingCurrency),
+  budgetLimitMinor: integer(),
   accent: text({ enum: accents }).notNull(),
   leaderboard: text({ enum: leaderboards }).notNull(),
   xpSmall: integer().notNull(),
@@ -520,6 +521,9 @@ export const proposals = sqliteTable(
     roughDate: text().notNull(),
     budgetMinor: integer().notNull(),
     currency: text().notNull(),
+    version: integer().notNull().default(0),
+    firstLeadId: text().references(() => members.id),
+    lastDecision: text(),
     status: text({ enum: proposalStatuses }).notNull().default('proposed'),
     createdAt,
   },
@@ -545,6 +549,9 @@ export const proposalComments = sqliteTable(
 /** Scheduled events in this chapter. A draft has no publication time. */
 export const events = sqliteTable('events', {
   id,
+  approvedBudgetMinor: integer(),
+  budgetCurrency: text().notNull().default(startingCurrency),
+  version: integer().notNull().default(0),
   ownerId: text()
     .notNull()
     .references(() => members.id),

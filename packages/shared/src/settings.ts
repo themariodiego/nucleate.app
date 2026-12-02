@@ -1,5 +1,6 @@
 import { chapterNameSchema } from './chapter';
 import { timeZoneSchema } from './dates';
+import { proposalLimits, startingCurrency } from './proposals';
 import { z } from './zod';
 
 /** The days a chapter's week can start on, Monday first. */
@@ -50,6 +51,8 @@ const asSet = {
   weekStart: z.enum(weekDays),
   accent: z.enum(accents),
   leaderboard: z.enum(leaderboards),
+  currency: z.string().refine((code) => Intl.supportedValuesOf('currency').includes(code)),
+  budgetLimitMinor: z.int().min(0).max(proposalLimits.budgetMinor).nullable(),
   ...sizes,
 };
 
@@ -71,6 +74,8 @@ export type Settings = z.infer<typeof settingsSchema>;
  * guide's (docs/GAMIFICATION.md).
  */
 export const startingSettings: Omit<Settings, 'name'> = {
+  currency: startingCurrency,
+  budgetLimitMinor: null,
   timeZone: 'UTC',
   weekStart: 'monday',
   accent: 'green',
@@ -87,10 +92,11 @@ export const startingSettings: Omit<Settings, 'name'> = {
 export const settingsChangeSchema = z
   .strictObject(asSet)
   .partial()
-  .refine((change) => Object.keys(change).length > 0);
+  .extend({ expectedBudgetCurrency: z.string().optional() })
+  .refine((change) => Object.keys(change).some((k) => k !== 'expectedBudgetCurrency'));
 export type SettingsChange = z.infer<typeof settingsChangeSchema>;
 
-const value = z.union([z.string(), z.number()]);
+const value = z.union([z.string(), z.number(), z.null()]);
 
 /**
  * One change of one setting, as the history lists it: who made it, by the name they have in the
@@ -126,7 +132,7 @@ export const historyEntrySchema = z.union([settingChangedSchema, commentDeletedS
 export type HistoryEntry = z.infer<typeof historyEntrySchema>;
 
 /** Why a change of settings was not made: it would leave the XP of the three sizes out of order. */
-export const settingsRefusedSchema = z.object({ refused: z.literal('xpOrder') });
+export const settingsRefusedSchema = z.object({ refused: z.enum(['xpOrder', 'currencyChanged']) });
 export type SettingsRefused = z.infer<typeof settingsRefusedSchema>;
 
 /** How many changes the history answers at most: the newest. */
