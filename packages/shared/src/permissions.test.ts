@@ -106,3 +106,10 @@ it('names who may do each action by role, as `can` decides it for a team nobody 
   expect(whoMay('invite')).toEqual(['lead']);
   expect(whoMay('publish-tasks')).toEqual(['lead', 'coordinator']);
 });
+
+it('reserves the event roster for the owner, in every role', () => {
+  for (const role of roles) {
+    expect(can({ id: 'm1', role }, 'see-event-attendees', { owner: 'm1' })).toBe(true);
+    expect(can({ id: 'm2', role }, 'see-event-attendees', { owner: 'm1' })).toBe(false);
+  }
+});

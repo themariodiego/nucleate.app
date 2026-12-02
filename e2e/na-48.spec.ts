@@ -1,11 +1,13 @@
 import { expect, type Page } from '@playwright/test';
-import { momentOf, addDays, dateIn } from '@nucleate/shared';
+import { momentOf, addDays, dateIn, meSchema } from '@nucleate/shared';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { closeUp, test } from './support/evidence';
 import { gammaWith, copenhagen, names } from './support/gamma';
 
 const seed = { Authorization: `Bearer ${readSettings().SEED_TOKEN ?? ''}` };
 const title = 'Chapter workshop';
+const deviceZone = 'America/Los_Angeles';
+test.use({ timezoneId: deviceZone });
 async function workshop(page: Page) {
   const gamma = await gammaWith(page, { carl: 'member', nora: 'member' });
   await gamma.signInAs('carl');
@@ -63,7 +65,11 @@ test('AC2: receive a reminder the day before the event @phone', async ({ page })
     await expect(closeUp(time)).toBeVisible();
     return new Date((await time.getAttribute('datetime')) ?? '');
   });
-  const due = momentOf(addDays(dateIn(startsAt, copenhagen), -1), 9, copenhagen);
+  const me = meSchema.parse(await (await page.request.get(`/api/c/${slug}/me`)).json());
+  expect(me.member.timeZone).toBeNull();
+  expect(dateIn(startsAt, deviceZone)).toBe(addDays(dateIn(startsAt, copenhagen), -1));
+  await expect(page.getByText(/Los Angeles/)).toBeVisible();
+  const due = momentOf(addDays(dateIn(startsAt, deviceZone), -1), 9, deviceZone);
   const advance = async (at: Date) => {
     const ran = await page.request.post(`/api/demo/c/${slug}/mail-at`, {
       headers: seed,
@@ -79,7 +85,9 @@ test('AC2: receive a reminder the day before the event @phone', async ({ page })
   await expect(notice).toHaveCount(0);
   await test.step('The day before, Nora receives her reminder', async () => {
     await advance(due);
-    await expect(closeUp(notice.locator('p').first())).toBeVisible();
+    await expect(
+      closeUp(notice.getByText('Event tomorrow:', { exact: false }).first()),
+    ).toBeVisible();
     await expect(closeUp(notice.locator('time'))).toHaveAttribute('datetime', due.toISOString());
   });
   await test.step('The reminder opens Nora’s workshop', async () => {

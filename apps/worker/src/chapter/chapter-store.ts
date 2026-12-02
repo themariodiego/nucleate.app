@@ -1055,7 +1055,7 @@ export class ChapterStore extends DurableObject<Env> {
       const actor = this.#actor(tx, userId);
       if (!actor) return false;
       const now = clock.now();
-      const start = new Date(now.getTime() + 5 * 86_400_000).setUTCHours(12, 0, 0, 0);
+      const start = new Date(now.getTime() + 5 * 86_400_000).setUTCHours(0, 30, 0, 0);
       tx.insert(events)
         .values({
           id: 'sample-workshop',

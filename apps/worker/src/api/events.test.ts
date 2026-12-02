@@ -190,3 +190,47 @@ it('releases future places after a pause and excludes cancelled and inactive mem
     ),
   ).toEqual([{ member_id: member('member2') }]);
 });
+
+it('keeps the signup device clock through retry and promotion, and uses the chapter clock for older rows', async () => {
+  const zone = 'America/Los_Angeles';
+  await runInDurableObject(store, (_, { storage: { sql } }) => {
+    sql.exec(
+      "UPDATE events SET capacity=1,starts_at=?,ends_at=? WHERE id='alpha-welcome'",
+      Date.parse('2037-03-30T00:30:00Z'),
+      Date.parse('2037-03-30T02:00:00Z'),
+    );
+  });
+  const changed = await ask('/api/c/alpha/settings', {
+    method: 'PATCH',
+    headers: await session('lead'),
+    body: JSON.stringify({ timeZone: 'Europe/Copenhagen' }),
+  });
+  expect(changed.status).toBe(200);
+  const detail = async (who: string) =>
+    (await ask(route, { headers: await session(who) })).json<{
+      signup: string | null;
+      signupZone?: string;
+    }>();
+  expect((await detail('coordinator')).signupZone).toBe('Europe/Copenhagen');
+  const register = async (deviceZone: string) =>
+    ask(route + '/signup', {
+      method: 'PUT',
+      headers: await session('member1'),
+      body: JSON.stringify({ expectedMember: member('member1'), joined: true, deviceZone }),
+    });
+  expect((await register('Unknown/Zone')).status).toBe(400);
+  expect((await register(zone)).status).toBe(200);
+  expect((await register('Asia/Tokyo')).status).toBe(200);
+  expect(await detail('member1')).toMatchObject({ signup: 'waiting', signupZone: zone });
+  await registration('coordinator', false);
+  expect(await detail('member1')).toMatchObject({ signup: 'confirmed', signupZone: zone });
+  const listed = await (
+    await ask(path, { headers: await session('member1') })
+  ).json<{ upcoming: { id: string; signupZone?: string }[] }>();
+  expect(listed.upcoming.find((e) => e.id === 'alpha-welcome')?.signupZone).toBe(zone);
+  const due = Date.parse('2037-03-28T16:00:00Z');
+  expect(await runInDurableObject(store, (_, { storage }) => storage.getAlarm())).toBe(due);
+  vi.mocked(clock.now).mockReturnValue(new Date(due));
+  await runInDurableObject(store, (chapter: ChapterStore) => chapter.alarm());
+  expect(await store.unreadCount('demo-alpha.member1')).toBe(1);
+});
