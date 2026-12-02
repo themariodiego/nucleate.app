@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect, type WebSocket } from '@playwright/test';
 import { liveEvents } from '@nucleate/shared';
 import { test } from './support/evidence';
 import { workshop } from './support/workshop';
@@ -19,11 +19,21 @@ test('A promotion arriving during a lost response reaches the open waiting membe
     const confirmed = await first.newPage();
     await confirmed.goto(path);
     await expect(confirmed.getByRole('button', { name: 'Cancel signup' })).toBeVisible();
-    const connected = page.waitForEvent('websocket', (socket) =>
-      socket.url().endsWith('/' + slug + '/live'),
-    );
+    const sockets: WebSocket[] = [];
+    page.on('websocket', (socket) => {
+      if (socket.url().endsWith('/' + slug + '/live')) sockets.push(socket);
+    });
     await visit('nora');
-    const socket = await connected;
+    const nextEvent = () =>
+      Promise.any(
+        sockets
+          .filter((socket) => !socket.isClosed())
+          .map((socket) =>
+            socket.waitForEvent('framereceived', {
+              predicate: (frame) => frame.payload === liveEvents.events,
+            }),
+          ),
+      );
     const endpoint = at + '/events/sample-workshop';
     let arrived!: () => void, release!: () => void;
     const held = new Promise<void>((resolve) => {
@@ -49,12 +59,11 @@ test('A promotion arriving during a lost response reaches the open waiting membe
       await write.abort();
     });
     const waiting = page.getByRole('button', { name: 'Join waiting list' });
+    const joined = nextEvent();
     await waiting.press('Enter');
-    await held;
+    await Promise.all([held, joined]);
     try {
-      const changed = socket.waitForEvent('framereceived', {
-        predicate: (frame) => frame.payload === liveEvents.events,
-      });
+      const changed = nextEvent();
       await confirmed.getByRole('button', { name: 'Cancel signup' }).press('Enter');
       await expect(confirmed.getByText('Your signup was cancelled.')).toBeVisible();
       await changed;

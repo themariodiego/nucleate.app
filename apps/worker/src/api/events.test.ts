@@ -246,7 +246,14 @@ it.each(['removal', 'upgrade'])(
   'erases every retained signup zone on %s and preserves attendance',
   async (when) => {
     await runInDurableObject(store, (_, { storage: { sql } }) => {
-      sql.exec("UPDATE events SET starts_at=? WHERE id='alpha-welcome'", clock.now().getTime());
+      // A data migration uses the database clock. Make these retained rows historical for both clocks.
+      const cutoff = Math.min(Date.now(), clock.now().getTime());
+      sql.exec("UPDATE events SET starts_at=? WHERE id='alpha-welcome'", cutoff);
+      sql.exec(
+        "UPDATE events SET starts_at=?,ends_at=? WHERE id='alpha-social'",
+        cutoff - 7_200_000,
+        cutoff - 3_600_000,
+      );
       for (const [event, status] of [
         ['alpha-welcome', 'waiting'],
         ['alpha-social', 'confirmed'],
