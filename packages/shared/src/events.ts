@@ -6,7 +6,6 @@ const summary = z.object({
   id: z.string(),
   title: z.string(),
   startsAt: z.iso.datetime(),
-  signupZone: timeZoneSchema.optional(),
 });
 
 export const scheduledEventSchema = summary.extend({

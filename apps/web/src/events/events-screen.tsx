@@ -39,6 +39,7 @@ function Rows({
   empty: string;
 }) {
   const { chapter, member } = useMe();
+  const zone = timeZoneOrDevice(member.timeZone);
   return (
     <section className="grid gap-8">
       <h2 className="text-title-sm">{title}</h2>
@@ -47,10 +48,7 @@ function Rows({
           {events.map((event) => (
             <li key={event.id} className="grid justify-items-start py-8">
               <p className="text-body-sm text-ink-soft">
-                <When
-                  at={event.startsAt}
-                  zone={timeZoneOrDevice(member.timeZone ?? event.signupZone ?? null)}
-                />
+                <When at={event.startsAt} zone={zone} />
               </p>
               <Link
                 to="/$chapter/events/$id"
@@ -187,7 +185,7 @@ function MemberEvent({ id }: { id: string }) {
       </Card>
     );
   const event = result.data;
-  const zone = timeZoneOrDevice(member.timeZone ?? event.signupZone ?? null);
+  const zone = timeZoneOrDevice(member.timeZone);
   const start = new Date(event.startsAt);
   const end = new Date(event.endsAt);
   const sameDay = dateIn(start, zone) === dateIn(end, zone);

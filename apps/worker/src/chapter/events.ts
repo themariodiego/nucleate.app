@@ -2,7 +2,6 @@ import { can, type Events, type EventDetail, type Role } from '@nucleate/shared'
 import { and, count, eq, isNotNull, gt, sql } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
 import { events, members, signups } from './schema';
-import { settingsForTasks } from './settings';
 
 interface Actor {
   id: string;
@@ -10,24 +9,21 @@ interface Actor {
 }
 
 /** An event stays in Upcoming while it is under way. Past events are newest first. */
-export function eventsFor(tx: Transaction, viewerId: string, now: Date): Events {
+export function eventsFor(tx: Transaction, now: Date): Events {
   const { id, title, startsAt, endsAt } = events;
   const rows = tx
-    .select({ id, title, startsAt, endsAt, signup: signups.memberId, zone: signups.deviceZone })
+    .select({ id, title, startsAt, endsAt })
     .from(events)
-    .leftJoin(signups, and(eq(signups.eventId, id), eq(signups.memberId, viewerId)))
     .where(isNotNull(events.publishedAt))
     .orderBy(startsAt, id)
     .all();
   const result: Events = { upcoming: [], past: [] };
-  const chapterZone = settingsForTasks(tx).timeZone;
   for (const row of rows) {
     const group = row.endsAt > now ? result.upcoming : result.past;
     group.push({
       id: row.id,
       title: row.title,
       startsAt: row.startsAt.toISOString(),
-      ...(row.signup && { signupZone: row.zone ?? chapterZone }),
     });
   }
   result.past.reverse();
@@ -53,7 +49,7 @@ export function eventFor(
       .where(and(eq(signups.eventId, id), eq(signups.status, 'confirmed')))
       .get()?.n ?? 0;
   const signup = tx
-    .select({ status: signups.status, zone: signups.deviceZone })
+    .select({ status: signups.status })
     .from(signups)
     .where(and(eq(signups.eventId, id), eq(signups.memberId, actor.id)))
     .get();
@@ -62,7 +58,6 @@ export function eventFor(
     viewerId: actor.id,
     signupOpen: row.startsAt > now,
     signup: signup?.status ?? null,
-    ...(signup && { signupZone: signup.zone ?? settingsForTasks(tx).timeZone }),
     ...(can(actor, 'see-event-attendees', { owner: row.ownerId }) && {
       attendees: tx
         .select({ id: members.id, name: members.name })

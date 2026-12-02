@@ -204,6 +204,13 @@
       "when": 1796193434620,
       "tag": "0028_signup_device_zone",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "6",
+      "when": 1796198527355,
+      "tag": "0029_erase_removed_signup_zones",
+      "breakpoints": true
     }
   ]
 }

@@ -28,6 +28,7 @@ import m0025 from './0025_onboarding_configuration.sql';
 import m0026 from './0026_scheduled_events.sql';
 import m0027 from './0027_event_reminders.sql';
 import m0028 from './0028_signup_device_zone.sql';
+import m0029 from './0029_erase_removed_signup_zones.sql';
 
   export default {
     journal,
@@ -60,7 +61,8 @@ m0024,
 m0025,
 m0026,
 m0027,
-m0028
+m0028,
+m0029
     }
   }
   

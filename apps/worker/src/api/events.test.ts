@@ -215,7 +215,8 @@ it('keeps the signup device clock through retry and promotion, and uses the chap
       signup: string | null;
       signupZone?: string;
     }>();
-  expect((await detail('coordinator')).signupZone).toBe('Europe/Copenhagen');
+  const alarm = () => runInDurableObject(store, (_, { storage }) => storage.getAlarm());
+  expect(await alarm()).toBe(Date.parse('2037-03-29T07:00:00Z'));
   const register = async (deviceZone: string) =>
     ask(route + '/signup', {
       method: 'PUT',
@@ -225,13 +226,15 @@ it('keeps the signup device clock through retry and promotion, and uses the chap
   expect((await register('Unknown/Zone')).status).toBe(400);
   expect((await register(zone)).status).toBe(200);
   expect((await register('Asia/Tokyo')).status).toBe(200);
-  expect(await detail('member1')).toMatchObject({ signup: 'waiting', signupZone: zone });
+  expect((await detail('member1')).signup).toBe('waiting');
   await registration('coordinator', false);
-  expect(await detail('member1')).toMatchObject({ signup: 'confirmed', signupZone: zone });
+  const promoted = await detail('member1');
+  expect(promoted.signup).toBe('confirmed');
+  expect(promoted).not.toHaveProperty('signupZone');
   const listed = await (
     await ask(path, { headers: await session('member1') })
   ).json<{ upcoming: { id: string; signupZone?: string }[] }>();
-  expect(listed.upcoming.find((e) => e.id === 'alpha-welcome')?.signupZone).toBe(zone);
+  expect(listed.upcoming.find((e) => e.id === 'alpha-welcome')).not.toHaveProperty('signupZone');
   const due = Date.parse('2037-03-28T16:00:00Z');
   expect(await runInDurableObject(store, (_, { storage }) => storage.getAlarm())).toBe(due);
   vi.mocked(clock.now).mockReturnValue(new Date(due));
@@ -247,7 +250,7 @@ it.each(['removal', 'upgrade'])(
       for (const [event, status] of [
         ['alpha-welcome', 'waiting'],
         ['alpha-social', 'confirmed'],
-      ]) {
+      ] as const) {
         sql.exec(
           'INSERT INTO signups(event_id,member_id,status,created_at,device_zone) VALUES(?,?,?,1,?)',
           event,

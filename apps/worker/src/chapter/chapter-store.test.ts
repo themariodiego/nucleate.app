@@ -42,7 +42,7 @@ it('migrates when it wakes, and a second wake changes nothing', async () => {
   // and story 4.4 adds reads, mail schedules, preference generations and delivery backoff.
   // Epic 5 adds guide metadata, version history, attribution, onboarding progress and checklist configuration.
   // Stories 6.1 and 6.4 add scheduled events, places and private event reminders.
-  expect(first.applied).toHaveLength(29);
+  expect(first.applied).toHaveLength(30);
   expect(first.schema.map((entry) => entry.name)).toContain('event_reminders');
 
   await evictDurableObject(chapter);

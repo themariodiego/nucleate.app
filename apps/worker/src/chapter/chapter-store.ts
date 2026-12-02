@@ -614,6 +614,7 @@ export class ChapterStore extends DurableObject<Env> {
         tx.delete(digestSchedule).where(eq(digestSchedule.memberId, memberId)).run();
       }
       if ('status' in change && change.status === 'removed') {
+        tx.update(signups).set({ deviceZone: null }).where(eq(signups.memberId, memberId)).run();
         // Off every team, with their requests, and coordinating none: in the same transaction.
         for (const table of [photos, teamMembers, joinRequests]) {
           tx.delete(table).where(eq(table.memberId, memberId)).run();
@@ -1078,7 +1079,7 @@ export class ChapterStore extends DurableObject<Env> {
   eventsFor(userId: string) {
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
-      return actor && eventsFor(tx, actor.id, clock.now());
+      return actor && eventsFor(tx, clock.now());
     });
   }
 
