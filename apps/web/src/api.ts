@@ -82,6 +82,18 @@ export const refusalOf = (error: unknown): Refusal =>
 export const memberChanged = (error: unknown) =>
   error instanceof Refused && error.said?.status === 412;
 
+/** A proposal was refused because its estimate used the chapter’s previous currency. */
+export async function proposalCurrencyChanged(error: unknown) {
+  if (!(error instanceof Refused) || error.said?.status !== 409) return false;
+  const problem: unknown = await error.said.json().catch(() => undefined);
+  return (
+    typeof problem === 'object' &&
+    problem !== null &&
+    'refused' in problem &&
+    problem.refused === 'currency-changed'
+  );
+}
+
 /** Whether the server answered at all, refusing: a request with no answer may have been carried out. */
 export const wasAnswered = (error: unknown) => error instanceof Refused && error.said !== undefined;
 

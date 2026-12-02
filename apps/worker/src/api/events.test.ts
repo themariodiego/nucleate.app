@@ -272,7 +272,7 @@ it.each(['removal', 'upgrade'])(
       );
       if (when === 'upgrade') {
         sql.exec("UPDATE members SET status='removed' WHERE id=?", member('member1'));
-        // Replay migrations following 0028, the last schema before erasure applied to historical signups.
+        // Replay migrations following 0029, the last schema before erasure applied to historical signups.
         sql.exec('DELETE FROM __drizzle_migrations WHERE created_at > ?', 1796193434620);
       }
     });
@@ -343,7 +343,7 @@ it('releases future places left by inactive members on upgrade, promotes in FIFO
     add('alpha-poster', 'member1', 'waiting', 1);
     add('alpha-social', 'coordinator', 'confirmed', 1);
     add('alpha-social', 'member1', 'waiting', 2);
-    // This store last woke on 0029, before inactive future registrations were reconciled.
+    // This store last woke on 0030, before inactive future registrations were reconciled.
     sql.exec('DELETE FROM __drizzle_migrations WHERE created_at > ?', 1796198527355);
   });
   const readRows = () =>
