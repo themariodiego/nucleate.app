@@ -33,6 +33,9 @@ test('AC1: review waiting proposals, ask a question, decline with a reason or ap
     await open(page, gamma, title);
     await page.getByLabel('Message to the proposer').fill('Can we use the library?');
     await button(page, 'Ask a question').click();
+    const sent = page.getByText('Question sent.', { exact: true });
+    await expect(sent).toBeFocused();
+    await expect(sent).toBeInViewport();
     const recorded = page
       .getByRole('list', { name: 'Lead comments' })
       .getByText('Can we use the library?', { exact: true });
@@ -42,6 +45,9 @@ test('AC1: review waiting proposals, ask a question, decline with a reason or ap
   await test.step('Decline the proposal with a reason', async () => {
     await page.getByLabel('Message to the proposer').fill('The room is fully booked.');
     await button(page, 'Decline proposal').click();
+    const declined = page.getByText('Proposal declined.', { exact: true });
+    await expect(declined).toBeFocused();
+    await expect(declined).toBeInViewport();
     await visible(page, 'Declined');
   });
   await test.step('Read the decision as the proposer', async () => {
