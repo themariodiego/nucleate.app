@@ -7007,12 +7007,12 @@
       "story": "6.4",
       "title": "Sign up for an event",
       "parent": "NA-6",
-      "status": "In Progress",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-64-sign-up-for-an-event",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-02T07:53",
-      "updates": 10,
+      "updated": "2026-12-02T09:14",
+      "updates": 12,
       "comments": [
         {
           "at": "2026-12-02T03:54",
@@ -7073,6 +7073,18 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "Started from 3714c58. Reproducing current-device event display, erasure of retained signup zones, and the foreground and event-start transitions."
+        },
+        {
+          "at": "2026-12-02T09:14",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-02T09:14",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Completed the second review return from 3714c58.\n\nWith no profile zone, every event in the list and the detail is displayed on the current device’s clock. A real login registered in Los Angeles then opened the same confirmed event from a Tokyo browser context. Tokyo showed the next calendar date in both views. Saving Auckland in the profile then overrode the second device. The device zone captured when joining or waiting stays in chapter storage for the reminder. Event responses no longer include it. The chapter alarm still uses the saved profile zone, then the original signup zone, then the chapter fallback for older rows. Worker checks verify those alarm instants, including promotion after an idempotent retry from another zone.\n\nRemoving a member clears the device zone on every retained signup in the same transaction that removes access and releases future places. Migration 0029 applies the erasure to members removed before this change. Tests exercise both paths, keep status and creation time on confirmed past attendance and a waiting row at the start instant, and check that another member keeps their zone.\n\nAn open event drops its availability badge and registration action at the start instant. A focused signup moves to its closed status, and a member who chose the calendar keeps focus there. Server-side signup checks still decide writes. When the member returns during a held reconciliation, the page finishes the foreground identity check once that read resolves. The returning owner sees their attendees and keeps their calendar focus. A replacement member receives the recovery control and cannot see the previous owner’s names. Leaving the waiting list now confirms exactly what the member did.\n\nUpdated chapter membership removal, migration 0029 and the event query and response contract, web event timing, status and text, ARCHITECTURE and DESIGN, Worker migration/API coverage and browser travel and keyboard regressions. Extracted the existing local workshop setup so the story and travel tests exercise the same event. The previous Worker assertions for a signup zone in the display API now check durable alarm timing and that the private zone stays within the chapter.\n\nThe test-first run reproduced both erasure cases and six browser failures. An early targeted run found that the dev process needed a restart to load the custom migration, and a clock fixture relied on elapsed time across navigation. Restarting preserved the local database. The test now pauses at an absolute instant after the page opens and proves signup stays available until one millisecond before the start. All 30 repeated desktop and phone checks passed.\n\nFactory round 1 passed all seven steps on aeebb55. Typecheck and lint passed, 616 related checks and six story cases passed, and the full runs passed 1,142 unit/Worker tests and all 415 browser cases in 41.4 minutes. The final check passed migration replay and 200 isolation cases. The compressed shell is 179.3 KB of 180 KB. The existing NA-16 check cited GitHub run 101 for its historical artifact because the blob host was unreachable locally. Excluding tracker files and the 2,479-line generated migration snapshot, this return added 306 lines and removed 57 in 17 files.\n\nChecked the list, open and past details, signup, waitlist departure and clock transition at 390 and 1440 pixels. The same seeded booking reads Mon 7 Dec at 10:00 in Los Angeles and Tue 8 Dec at 03:00 in Tokyo. All three builder recordings passed with every named close-up. At 390 pixels the films show the promoted member’s confirmation, the Sunday event and Saturday 09:00 reminder, and the owner’s confirmed attendee. Raw builder recordings are preserved under /tmp/na48-return2-builder; independent review and QA publication are pending."
         }
       ]
     },
