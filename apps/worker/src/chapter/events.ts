@@ -109,6 +109,7 @@ export function leaveFutureEvents(tx: Transaction, member: string, now: Date) {
     .where(and(eq(signups.memberId, member), gt(events.startsAt, now)))
     .all();
   for (const { id } of rows) leave(tx, id, member);
+  return rows.length > 0;
 }
 
 export function setSignup(tx: Transaction, id: string, member: string, joined: boolean, now: Date) {

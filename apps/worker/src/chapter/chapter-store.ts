@@ -594,6 +594,7 @@ export class ChapterStore extends DurableObject<Env> {
     now: Date,
   ): Promise<{ userId: string; person: Person } | { refused: 'gone' | 'lastLead' } | undefined> {
     type Answer = { userId: string; person: Person } | { refused: 'gone' | 'lastLead' } | undefined;
+    let placesChanged = false;
     const answer = this.#db.transaction((tx): Answer => {
       if (!this.#may(tx, actor, 'manage-members')) return undefined;
       const everybody = tx.select().from(members).all();
@@ -605,7 +606,7 @@ export class ChapterStore extends DurableObject<Env> {
       if (leavesNoLead(everybody, member, change)) return { refused: 'lastLead' };
       tx.update(members).set(changed(change, now)).where(eq(members.id, memberId)).run();
       if ('status' in change && change.status !== 'active') {
-        leaveFutureEvents(tx, memberId, now);
+        placesChanged = leaveFutureEvents(tx, memberId, now);
         tx.delete(mailQueue).where(eq(mailQueue.memberId, memberId)).run();
         tx.delete(digestSchedule).where(eq(digestSchedule.memberId, memberId)).run();
       }
@@ -629,7 +630,7 @@ export class ChapterStore extends DurableObject<Env> {
     // Somebody who can open the chapter no longer hears nothing more of it, from this moment.
     if (answer && 'person' in answer && 'status' in change && change.status !== 'active') {
       this.#closeTabsOf(memberId);
-      this.broadcast(liveEvents.events);
+      if (placesChanged) this.broadcast(liveEvents.events);
     }
     return answer;
   }
@@ -1477,7 +1478,9 @@ export class ChapterStore extends DurableObject<Env> {
 
   /** Tells every open tab of this chapter that something changed. Only this chapter's tabs are here. */
   broadcast(event: string): void {
-    for (const socket of this.ctx.getWebSockets()) socket.send(event);
+    for (const socket of this.ctx.getWebSockets()) {
+      if (socket.readyState === WebSocket.OPEN) socket.send(event);
+    }
   }
 
   /** Closes the open tabs of one member, by their row: once they can open the chapter no longer. */

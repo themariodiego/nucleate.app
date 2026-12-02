@@ -131,7 +131,7 @@ it('takes a chapter back only for the start that made it, and only while nobody 
   expect([await rowsIn(unjoined), await rowsIn(joined)]).toEqual(before);
 
   expect(await unjoined.abandon(started ?? '')).toBe(true);
-  expect(await rowsIn(unjoined)).toEqual(Array.from({ length: 28 }, () => 0));
+  expect(await rowsIn(unjoined)).toEqual(Array.from({ length: 29 }, () => 0));
   expect(await unjoined.join(lead, now)).toBe(false);
 });
 
