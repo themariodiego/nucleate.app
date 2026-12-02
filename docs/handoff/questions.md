@@ -24,7 +24,7 @@ These wait for the product owner. Asked and answered on 23 November 2026: Q11, Q
 
 **Recommended correction:** Share the code that hides private content on leaving a tab and verifies the expected chapter and member before showing it again. Keep each draft and pending write tied to its owner. Standardize the browser test that switches accounts while a read or write is held. Exercise all three screens for a replacement account and a returning owner, including a failed write, unavailable browser storage and keyboard focus.
 
-**Meanwhile:** The three local fixes are on their story branches. The builder is verifying NA-49’s focused change. NA-47 and NA-50 have not started. Only NA-45 has reached independent QA and publication. PR #13 remains a draft.
+**Meanwhile:** The three local fixes are on their story branches. NA-49’s builder finished all seven checks on `5a4c9ed` and recorded three private films on `c1cb64e`. NA-47 and NA-50 have not started. Only NA-45 has reached independent QA and publication. PR #13 remains a draft.
 
 ### Q82 · NA-48, one additional correction cycle · 2026-12-02
 
