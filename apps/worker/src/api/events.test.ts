@@ -97,8 +97,9 @@ it('serializes the final place, preserves equal-time queue order across retries,
   );
   expect(details.map((e) => e.signup).sort()).toEqual(['confirmed', 'waiting']);
   expect(details.every((e) => e.attendees === undefined)).toBe(true);
-  const first = who[details.findIndex((e) => e.signup === 'waiting')]!;
-  const holder = who.find((person) => person !== first)!;
+  const first = who[details.findIndex((e) => e.signup === 'waiting')];
+  const holder = who.find((person) => person !== first);
+  if (!first || !holder) throw new Error('Expected one confirmed and one waiting member');
   await registration('member3', true);
   await registration(first, true);
   await registration(holder, false);
@@ -146,13 +147,15 @@ it('wakes on the prior local calendar day across DST and delivers one private re
   await runInDurableObject(store, (chapter: ChapterStore) => chapter.alarm());
   const kept = await notices('coordinator');
   expect(kept).toHaveLength(1);
+  const reminder = kept[0];
+  if (!reminder) throw new Error('Expected the reminder');
   expect(await notices('member1')).toHaveLength(0);
   expect(
-    await store.openNotification('demo-alpha.member1', kept[0]!.id, member('member1')),
+    await store.openNotification('demo-alpha.member1', reminder.id, member('member1')),
   ).toBeUndefined();
   expect(await store.unreadCount('demo-alpha.coordinator')).toBe(1);
   expect(
-    await store.openNotification('demo-alpha.coordinator', kept[0]!.id, member('coordinator')),
+    await store.openNotification('demo-alpha.coordinator', reminder.id, member('coordinator')),
   ).toEqual({ kind: 'scheduled-event', id: 'alpha-welcome' });
   expect(await store.unreadCount('demo-alpha.coordinator')).toBe(0);
 });

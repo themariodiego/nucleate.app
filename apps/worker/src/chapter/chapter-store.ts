@@ -1183,12 +1183,12 @@ export class ChapterStore extends DurableObject<Env> {
       if (!actor) return undefined;
       if (actor.id !== expectedMember) return 'member-changed' as const;
       if (id.startsWith('event:')) {
-        const notice = tx
+        const [notice] = tx
           .update(eventReminders)
           .set({ read: true })
           .where(and(eq(eventReminders.memberId, actor.id), eq(eventReminders.id, id.slice(6))))
           .returning({ id: eventReminders.eventId })
-          .get();
+          .all();
         return (
           notice && {
             subject: { kind: 'scheduled-event' as const, id: notice.id },

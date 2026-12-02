@@ -142,7 +142,12 @@ function MemberEvent({ id }: { id: string }) {
                 {words.signInAgain}
               </a>
             ) : (
-              <Button ref={recoverFocus} onClick={() => window.location.reload()}>
+              <Button
+                ref={recoverFocus}
+                onClick={() => {
+                  window.location.reload();
+                }}
+              >
                 {text.notifications.reload}
               </Button>
             )}
