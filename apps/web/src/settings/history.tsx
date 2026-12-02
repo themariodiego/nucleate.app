@@ -25,6 +25,7 @@ const choices: Partial<Record<SettingName, Record<string, string>>> = {
 
 /** What a setting was or became, as the settings page itself says it: a number, or words in quotation marks. */
 function valueWords(setting: SettingName, value: SettingChanged['from']): string {
+  if (value === null) return words.unset;
   if (typeof value === 'number') return String(value);
   if (setting === 'timeZone') return words.quoted(zoneWords(value));
   return words.quoted(choices[setting]?.[value] ?? value);

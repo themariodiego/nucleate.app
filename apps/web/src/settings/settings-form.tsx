@@ -1,5 +1,6 @@
 import {
   accents,
+  budgetFractionDigits,
   chapterNameMost,
   deviceTimeZone,
   isTimeZone,
@@ -43,6 +44,7 @@ const accentChoices = Object.fromEntries(
 
 /** What is said under a field whose setting cannot be saved as it stands. */
 function saysWhy(setting: SettingName, why: Wrong[SettingName]) {
+  if (why === 'budget') return words.budgetWrong;
   if (why === 'name') return words.noName;
   const ofTheOrder = why === 'order' && (setting === 'xpMedium' || setting === 'xpLarge');
   return ofTheOrder ? words.xpOrder[setting] : words.notXp(xpLimits.least, xpLimits.most);
@@ -79,12 +81,23 @@ export function SettingsForm({
   const [xpLabel, xpNote] = [useId(), useId()];
   const device = deviceTimeZone();
   const fresh: Typed = zoneSaved || !isTimeZone(device) ? {} : { timeZone: device };
+  const amount =
+    kept.budgetLimitMinor === null
+      ? ''
+      : String(kept.budgetLimitMinor / 10 ** budgetFractionDigits(kept.currency));
   const control = (setting: SettingName) => ({
     name: setting,
-    value: typed[setting] ?? fresh[setting] ?? String(kept[setting]),
+    value:
+      typed[setting] ??
+      fresh[setting] ??
+      (setting === 'budgetLimitMinor' ? amount : String(kept[setting])),
     onChange: (to: string | { target: { value: string } }) => {
       const value = typeof to === 'string' ? to : to.target.value;
-      setTyped((before) => ({ ...before, [setting]: value }));
+      setTyped((before) => ({
+        ...before,
+        ...(setting === 'currency' && { budgetLimitMinor: '' }),
+        [setting]: value,
+      }));
       // What was said of this setting was said of what stood here before.
       setWrong((before) => ({ ...before, [setting]: undefined }));
     },
@@ -174,6 +187,19 @@ export function SettingsForm({
         hint={words.leaderboardHint}
         options={words.leaderboards}
         {...control('leaderboard')}
+      />
+      <Choice
+        label={words.currency}
+        options={Object.fromEntries(Intl.supportedValuesOf('currency').map((code) => [code, code]))}
+        {...control('currency')}
+      />
+      <Field
+        label={words.budgetLimit(typed.currency ?? kept.currency)}
+        hint={words.budgetHint}
+        error={wrong.budgetLimitMinor}
+        errorNumber={tries}
+        inputMode="decimal"
+        {...control('budgetLimitMinor')}
       />
       <div
         role="group"

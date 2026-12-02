@@ -72,7 +72,9 @@ export function useSettings(chapter: string) {
       (answer) => {
         if ('refused' in answer) {
           // The order of the three sizes, against what the chapter has now: this page was behind.
-          showToast({ message: words.xpRefused });
+          showToast({
+            message: answer.refused === 'currencyChanged' ? words.currencyChanged : words.xpRefused,
+          });
           reload().catch(() => undefined);
           return false;
         }

@@ -78,6 +78,9 @@ class Refused extends Error {
 export const refusalOf = (error: unknown): Refusal =>
   error instanceof Refused ? error.refusal : 'failed';
 
+export const responseStatus = (error: unknown) =>
+  error instanceof Refused ? error.said?.status : undefined;
+
 /** A draft's expected chapter member no longer matches the signed-in member. */
 export const memberChanged = (error: unknown) =>
   error instanceof Refused && error.said?.status === 412;

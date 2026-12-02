@@ -45,6 +45,15 @@ export const formWaiting = (
       {line(words.accentHint)}
     </div>
     {choice(words.leaderboard, words.leaderboardHint)}
+    <div className="grid gap-8">
+      {line(words.currency)}
+      {block('h-control-dense rounded-field')}
+    </div>
+    <div className="grid gap-8">
+      {line(words.budgetLimit('DKK'))}
+      {block('h-control rounded-field')}
+      {line(words.budgetHint, 'text-body-sm')}
+    </div>
     <div className="grid grid-cols-1 gap-16">
       <div className="grid grid-cols-1 gap-4">
         {line(words.xp, 'text-body')}

@@ -1,4 +1,5 @@
 import {
+  parseBudget,
   settingNames,
   settingsChangeSchema,
   xpInOrderSchema,
@@ -15,11 +16,13 @@ const isSize = (setting: string) => sizes.some((size) => size === setting);
 export type Typed = Partial<Record<SettingName, string>>;
 
 /** Why what stands in a control cannot be the setting: no name, no XP, or less XP than a smaller task earns. */
-export type Wrong = Partial<Record<SettingName, 'name' | 'xp' | 'order'>>;
+export type Wrong = Partial<Record<SettingName, 'name' | 'xp' | 'order' | 'budget'>>;
 
 // XP is a whole number written in digits, and anything else no number at all.
-const carried = (typed: Typed) =>
+const carried = (typed: Typed, kept: Settings): [string, string | number | null][] =>
   Object.entries(typed).map(([setting, value]) => {
+    if (setting === 'budgetLimitMinor')
+      return [setting, value.trim() ? parseBudget(value, typed.currency ?? kept.currency) : null];
     const digits = /^\d+$/.test(value.trim()) ? Number(value) : Number.NaN;
     return [setting, isSize(setting) ? digits : value];
   });
@@ -53,9 +56,13 @@ export function changeFrom(
 ): { change: SettingsChange } | { wrong: Wrong } {
   const held = { ...fresh, ...typed };
   if (Object.keys(held).length === 0) return { change: {} };
-  const asked = settingsChangeSchema.safeParse(Object.fromEntries(carried(held)));
+  const asked = settingsChangeSchema.safeParse(Object.fromEntries(carried(held, kept)));
   if (!asked.success) {
-    return { wrong: wrongIn(asked.error, (setting) => (setting === 'name' ? 'name' : 'xp')) };
+    return {
+      wrong: wrongIn(asked.error, (setting) =>
+        setting === 'budgetLimitMinor' ? 'budget' : setting === 'name' ? 'name' : 'xp',
+      ),
+    };
   }
   const inOrder = xpInOrderSchema.safeParse({ ...kept, ...asked.data });
   if (!inOrder.success && sizes.some((size) => size in asked.data)) {
@@ -64,7 +71,13 @@ export function changeFrom(
   const differing = Object.entries(asked.data).filter(
     ([setting, value]) => setting in fresh || value !== kept[setting as SettingName],
   );
-  return { change: Object.fromEntries(differing) };
+  const change: SettingsChange = Object.fromEntries(differing);
+  if ('budgetLimitMinor' in change || 'currency' in change) {
+    change.expectedBudgetCurrency = kept.currency;
+    if (change.currency && 'budgetLimitMinor' in asked.data)
+      change.budgetLimitMinor = asked.data.budgetLimitMinor;
+  }
+  return { change };
 }
 
 /**
@@ -73,9 +86,7 @@ export function changeFrom(
  * (`fresh`). A name is compared without its outer spaces, as it would be kept.
  */
 export function unsavedIn(typed: Typed, kept: Settings, fresh: Typed = {}): SettingName[] {
-  const held = new Map<string, string | number>(
-    carried({ ...fresh, ...typed }).map(([setting, value]) => [String(setting), value ?? '']),
-  );
+  const held = new Map(carried({ ...fresh, ...typed }, kept));
   return settingNames.filter((setting) => {
     const value = held.get(setting);
     const asKept = typeof value === 'string' ? value.trim() : value;
