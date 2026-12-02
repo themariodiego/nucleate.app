@@ -58,7 +58,11 @@ test('AC1: review waiting proposals, ask a question, decline with a reason or ap
   await test.step('Ask the proposer about the venue', async () => {
     await page.getByLabel('Message to the proposer').fill('Can we use the library?');
     await button(page, 'Ask a question').click();
-    await visible(page, 'Can we use the library?');
+    const recorded = page
+      .getByRole('list', { name: 'Lead comments' })
+      .getByText('Can we use the library?', { exact: true });
+    await recorded.scrollIntoViewIfNeeded();
+    await expect(closeUp(recorded)).toBeVisible();
   });
   await test.step('Decline the proposal with a reason', async () => {
     await page.getByLabel('Message to the proposer').fill('The room is fully booked.');

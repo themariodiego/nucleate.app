@@ -42,7 +42,6 @@ import { NoPageHere, PlaceScreen } from './shell/places';
 import { SignInLinkScreen } from './sign-in-link-screen';
 import { SignInScreen } from './sign-in-screen';
 import { BoardScreen } from './tasks/board-screen';
-import { TaskScreen } from './tasks/task-screen';
 import { text } from './text';
 import { Centred } from './ui/centred';
 import { KeepPlaybookFocus, PlaybookLoading } from './playbooks/playbook-loading';
@@ -51,6 +50,16 @@ import { PeopleScreen } from './people/people-screen';
 import { TeamScreen } from './teams/team-screen';
 import { TeamsScreen } from './teams/teams-screen';
 
+const TaskDetail = lazy(async () => ({
+  default: (await import('./tasks/task-screen')).TaskScreen,
+}));
+function TaskScreen(props: ComponentProps<typeof TaskDetail>) {
+  return (
+    <Suspense fallback={<LoadingCard />}>
+      <TaskDetail {...props} />
+    </Suspense>
+  );
+}
 const SettingsScreen = lazy(async () => ({
   default: (await import('./settings/settings-screen')).SettingsScreen,
 }));
