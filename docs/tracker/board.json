@@ -7011,8 +7011,8 @@
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-64-sign-up-for-an-event",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-02T06:21",
-      "updates": 5,
+      "updated": "2026-12-02T06:25",
+      "updates": 6,
       "comments": [
         {
           "at": "2026-12-02T03:54",
@@ -7043,6 +7043,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In Progress. First independent review return (700251c). Use the same effective time zone for the displayed event date and its day-before reminder when the member has no profile zone, including a date boundary. Preserve keyboard focus on the replacement status when a refresh or signup response closes registration. Focus the replacement heading or All events link when the event becomes unavailable during signup. See docs/reviews/na-48-review.md for screenshots and five additional suggestions."
+        },
+        {
+          "at": "2026-12-02T06:25",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started first review corrections from f48a740. The 66 independent design screenshots are preserved under /tmp/na48-review1/design."
         }
       ]
     },
