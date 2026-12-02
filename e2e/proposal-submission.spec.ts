@@ -61,7 +61,7 @@ test('A currency change rechecks the proposal owner and leaves the earlier estim
   as,
 }) => {
   await as('alpha.member2');
-  await fillProposal(page);
+  await fillProposal(page, true);
   await page.route('/api/c/alpha/proposals', async (route) => {
     if (route.request().method() === 'POST') {
       await route.fulfill({ status: 409, json: { refused: 'currency-changed' } });
@@ -72,7 +72,10 @@ test('A currency change rechecks the proposal owner and leaves the earlier estim
     }
   });
   await page.getByRole('button', { name: 'Submit proposal' }).press('Enter');
-  await expect(page.getByLabel('Budget estimate (JPY)')).toHaveValue('');
+  const revised = page.getByLabel('Budget estimate (JPY)');
+  await expect(revised).toHaveValue('');
+  await expect(revised).toHaveAccessibleDescription(/Your draft estimate was 125.50 DKK/);
+  await expect(revised).toBeFocused();
   await expect(
     page.getByText('Your draft estimate was 125.50 DKK.', { exact: false }),
   ).toBeVisible();
