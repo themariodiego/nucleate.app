@@ -1,6 +1,6 @@
 # NA-48 · Sign up for an event
 
-**Verdict — send back after the second correction.** Independent design review approved the story on `2cfa16b`. Code review found two remaining cases where an open page or an upgraded chapter can report the wrong signup state. Both standard returns have been used. Q82 records the remaining work before QA.
+**Verdict — changes requested in the Q82 correction.** On product revision `0ceea76`, independent review found a missed promotion during foreground verification, event reminders retained past 90 days, and a retry button that accepts a second press before the first request finishes. The build remains in review while those findings are addressed.
 
 | Criterion | Test and finding |
 | --- | --- |
@@ -65,3 +65,21 @@ All three criteria had real browser coverage. The complete build passed 415 brow
 - The empty Home notification history lists task updates, cheers and comments. Mention event reminders there as well. Screenshot `test-results/design/na-48/home-empty.phone.png`.
 
 The story is In Progress. Independent approval checks, QA and publication follow correction of the two remaining findings.
+
+
+## Independent review of the Q82 correction
+
+The reviewers compared the story at `590b478` with the integrated epic at `2af2e69`. AC1 demonstrates signup, cancellation, waiting and promotion. AC2 checks the instant before and at the reminder's deadline on the previous local calendar day and follows it to the event. AC3 shows that the owner sees the confirmed attendee and the waiting member is excluded. The build passed all 481 desktop and phone cases before this review.
+
+### Must fix
+
+- A returning member can keep seeing “waiting” after receiving a place. A foreground read can capture the waiting state, then a different member can cancel while that response is in flight. The event update arrives while the tab lacks a verified member and the old response subsequently restores the obsolete state. Reconcile intervening updates before restoring the member's view. See `apps/web/src/events/use-event.ts:90`.
+- Reminder receipts remain in notification history and unread counts after the 90-day retention period. Expire the stored receipts and verify both views at the boundary. See `apps/worker/src/chapter/event-reminders.ts:51` and `docs/SECURITY_PRIVACY.md:48`.
+- On the event error screen, two Enter presses on “Try again” start two simultaneous requests. The button gives no busy feedback while the first request is held. Keep keyboard focus, show the busy state and suppress the second request. Observed at 390 × 844 and 1440 × 900 in `test-results/design/na-48-final/{phone,desktop}-retry-pending-second-press.png`.
+
+### Should fix
+
+- An unrelated chapter write scans future confirmed registrations to find the next reminder. Restrict scheduling work to relevant writes and alarms, or index the next deadline. See `apps/worker/src/chapter/event-reminders.ts:33`.
+- During foreground verification, the focused signup button widens from 108 to 230 pixels and its spinner moves 61 pixels away from the original center. Keep its width stable while foreground verification conceals the action. See `test-results/design/na-48-final/phone-owner-signup-focus.png` and `phone-owner-checking.png`.
+
+Design covered the Events list, signup and cancellation, waiting and promotion, registration closing, the owner's roster, calendar download, notification bell and Home reminders at both widths. Neither review reported a nit.
