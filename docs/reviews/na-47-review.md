@@ -1,6 +1,6 @@
 # NA-47 · Approve or decline a proposal
 
-**Verdict — send back for a second correction.** Independent review of `e96ede6` found four remaining issues in overlapping edits, date validation and keyboard recovery. The reviewers confirmed coverage of all three acceptance criteria.
+**Verdict — one settings amendment pending in the second correction.** Independent design review approved the corrected screens. Code review confirmed all three criteria and found one ordering in which a settings response still clears newer input.
 
 | Criterion | Review |
 | --- | --- |
@@ -56,3 +56,11 @@ The corrected build passed 508 distinct browser cases, 1,181 unit and Worker tes
 - Wrap the editable draft title so the owner can read a long title as it changes. See `draft-long-title.phone.png` and `draft-long-title.desktop.png`.
 
 Both reviews reported no nits. The design reviewer inspected the lead and member flows, settings, publication, failure and retry, and keyboard and conflict recovery at 390 × 844 and 1440 × 900.
+
+## Re-review of the second correction
+
+The corrected build on `6eea62a` passed 35 focused browser cases, 1,181 unit and Worker tests, 520 full browser cases and 215 isolation tests. Design approved the corrected behavior at both sizes. The reviewer verified that invalid chronology focuses Ends at and explains its error, both conflict choices focus Save draft and announce the result, and the owner can select private unsent edits when another lead publishes and recover them after reload.
+
+Code review confirmed all three criteria, equivalent-instant retries, first-subscription and reconnect updates on the proposer's list and detail, and preservation of later edits to the currency being saved. One overlapping settings case still needs an amendment. A lead who opened Settings in DKK submits only a chapter-name change after another lead changed the currency to JPY. While the name save is pending, the first lead explicitly chooses EUR and enters 125. The JPY response can discard both newer values. Preserve the explicit choice and amount, and verify that the next save persists EUR 125. See `apps/web/src/settings/settings-form.tsx:85`.
+
+Two non-blocking design notes remain. Long draft titles wrap, but Enter also inserts a hard line break. The published-event recovery label “Your edit to Who is it for?” could instead use the existing audience heading as part of its accessible name. See the phone and desktop captures `editable-title-enter` and `published-local-selected` under `test-results/design/na-47-r2/`.
