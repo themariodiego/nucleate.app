@@ -1,4 +1,5 @@
-import { runInDurableObject } from 'cloudflare:test';
+import type { ChapterStore } from '../chapter/chapter-store';
+import { runInDurableObject, evictDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { eventsSchema, scheduledEventSchema } from '@nucleate/shared';
@@ -12,7 +13,7 @@ const ask = (path: string, init?: RequestInit) =>
   worker.fetch(new Request(origin + path, init), env);
 let headers: HeadersInit;
 beforeEach(async () => {
-  vi.spyOn(clock, 'now').mockReturnValue(new Date('2026-03-26T14:00:00Z'));
+  vi.spyOn(clock, 'now').mockReturnValue(new Date('2037-03-26T14:00:00Z'));
   expect(
     (
       await ask('/api/demo/reset', {
@@ -119,17 +120,16 @@ it('serializes the final place, preserves equal-time queue order across retries,
 });
 
 it('wakes on the prior local calendar day across DST and delivers one private reminder across eviction and repeated alarms', async () => {
-  const { evictDurableObject } = await import('cloudflare:test');
   await runInDurableObject(store, (_, { storage: { sql } }) => {
     sql.exec(
       "UPDATE events SET capacity = 1, starts_at = ?, ends_at = ? WHERE id='alpha-welcome'",
-      Date.parse('2026-03-29T22:30:00Z'),
-      Date.parse('2026-03-30T00:00:00Z'),
+      Date.parse('2037-03-29T22:30:00Z'),
+      Date.parse('2037-03-30T00:00:00Z'),
     );
     sql.exec("UPDATE members SET time_zone='Europe/Copenhagen' WHERE id=?", member('coordinator'));
   });
   await registration('member1', true);
-  const due = Date.parse('2026-03-29T07:00:00Z');
+  const due = Date.parse('2037-03-29T07:00:00Z');
   expect(await runInDurableObject(store, (_, { storage }) => storage.getAlarm())).toBe(due);
   const notices = async (who: string) =>
     (
@@ -138,12 +138,12 @@ it('wakes on the prior local calendar day across DST and delivers one private re
       ).json<{ notifications: { kind: string; id: string }[] }>()
     ).notifications.filter((n) => n.kind === 'event-reminder');
   vi.mocked(clock.now).mockReturnValue(new Date(due - 1));
-  await store.alarm();
+  await runInDurableObject(store, (chapter: ChapterStore) => chapter.alarm());
   expect(await notices('coordinator')).toHaveLength(0);
   vi.mocked(clock.now).mockReturnValue(new Date(due));
   await evictDurableObject(store);
-  await store.alarm();
-  await store.alarm();
+  await runInDurableObject(store, (chapter: ChapterStore) => chapter.alarm());
+  await runInDurableObject(store, (chapter: ChapterStore) => chapter.alarm());
   const kept = await notices('coordinator');
   expect(kept).toHaveLength(1);
   expect(await notices('member1')).toHaveLength(0);
@@ -155,4 +155,35 @@ it('wakes on the prior local calendar day across DST and delivers one private re
     await store.openNotification('demo-alpha.coordinator', kept[0]!.id, member('coordinator')),
   ).toEqual({ kind: 'scheduled-event', id: 'alpha-welcome' });
   expect(await store.unreadCount('demo-alpha.coordinator')).toBe(0);
+});
+
+it('releases future places after a pause and excludes cancelled and inactive members at reminder time', async () => {
+  await runInDurableObject(store, (_, { storage: { sql } }) =>
+    sql.exec("UPDATE events SET capacity=1 WHERE id='alpha-welcome'").toArray(),
+  );
+  await registration('member1', true);
+  await registration('member2', true);
+  await registration('member1', false);
+  const paused = await ask('/api/c/alpha/people/' + member('coordinator'), {
+    method: 'PATCH',
+    headers: await session('lead'),
+    body: JSON.stringify({ status: 'paused' }),
+  });
+  expect(paused.status).toBe(200);
+  const detail = await (
+    await ask(route, { headers: await session('member2') })
+  ).json<{ signup: string }>();
+  expect(detail.signup).toBe('confirmed');
+  const oldView = await ask(route, {
+    headers: { ...(await session('member2')), 'X-Expected-Member': member('lead') },
+  });
+  expect(oldView.status).toBe(412);
+  expect(await oldView.text()).toBe('');
+  vi.mocked(clock.now).mockReturnValue(new Date('2037-03-30T12:00:00Z'));
+  await runInDurableObject(store, (chapter: ChapterStore) => chapter.alarm());
+  expect(
+    await runInDurableObject(store, (_, { storage: { sql } }) =>
+      sql.exec<{ member_id: string }>('SELECT member_id FROM event_reminders').toArray(),
+    ),
+  ).toEqual([{ member_id: member('member2') }]);
 });

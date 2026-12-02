@@ -1,4 +1,5 @@
 export function removeEvents(sql: SqlStorage) {
+  sql.exec('DROP TABLE event_reminders');
   sql.exec('DROP TABLE signups');
   sql.exec('DROP TABLE events');
 }

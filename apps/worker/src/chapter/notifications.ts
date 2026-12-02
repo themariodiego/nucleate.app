@@ -1,6 +1,7 @@
 import type { Notifications, notificationKinds } from '@nucleate/shared';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
+import { eventNotices } from './event-reminders';
 import { queueNotice } from './mail';
 import { suggestionNotices } from './playbooks';
 import { feedbackNotices } from './feedback';
@@ -104,6 +105,7 @@ export function notificationsFor(tx: Transaction, actor: Member, unread = false)
   return {
     notifications: [
       ...taskNotices,
+      ...eventNotices(tx, actor.id, most, unread),
       ...suggestionNotices(tx, actor.id, most, unread),
       ...feedbackNotices(tx, actor.id, most, unread),
     ]

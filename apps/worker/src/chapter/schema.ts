@@ -531,3 +531,20 @@ export const signups = sqliteTable(
   },
   (row) => [primaryKey({ columns: [row.eventId, row.memberId] })],
 );
+
+/** A recipient's reminder and its read receipt survive retries and a cancelled signup. */
+export const eventReminders = sqliteTable(
+  'event_reminders',
+  {
+    id,
+    eventId: text()
+      .notNull()
+      .references(() => events.id, { onDelete: 'cascade' }),
+    memberId: text()
+      .notNull()
+      .references(() => members.id),
+    createdAt,
+    read: integer({ mode: 'boolean' }).notNull().default(false),
+  },
+  (r) => [uniqueIndex('event_reminders_once').on(r.memberId, r.eventId)],
+);

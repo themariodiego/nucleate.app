@@ -14,7 +14,9 @@ export const events = new Hono<InChapter>()
     const event = await chapterStore(c.env, c.var.chapter).eventFor(
       c.var.userId,
       c.req.param('id'),
+      c.req.header('X-Expected-Member'),
     );
+    if (event === 'member-changed') return c.body(null, 412);
     return event ? c.json(event) : c.notFound();
   })
   .put('/:id/signup', async (c) => {
@@ -35,7 +37,7 @@ export const events = new Hono<InChapter>()
       c.var.userId,
       c.req.param('id'),
     );
-    if (!event) return c.notFound();
+    if (!event || event === 'member-changed') return c.notFound();
     return c.body(calendarFile(c.var.chapter.id, event), 200, {
       'Content-Type': 'text/calendar; charset=utf-8',
       'Content-Disposition': 'attachment; filename="event.ics"',

@@ -56,6 +56,7 @@ import {
 } from './comments';
 import { changed, isActive, seen, seenColumns } from './members';
 import { preferences, setPreference, deliver, pendingMail } from './mail';
+import { remindAboutEvents } from './event-reminders';
 import { needsDigestSchedule, scheduleDigests } from './digest';
 import { connectionDates } from '../connector/records';
 import {
@@ -93,6 +94,7 @@ import {
   playbooks,
   playbookSuggestions,
   publications,
+  eventReminders,
   events,
   signups,
   settings,
@@ -178,6 +180,7 @@ function empty(tx: Transaction): void {
     onboardingProgress,
     onboardingSteps,
     feedFeedback,
+    eventReminders,
     signups,
     events,
     publications,
@@ -198,6 +201,13 @@ function empty(tx: Transaction): void {
   }
 }
 
+function earliest(...times: (Date | undefined)[]) {
+  return times.reduce<Date | undefined>(
+    (first, at) => (at && (!first || at < first) ? at : first),
+    undefined,
+  );
+}
+
 /** One chapter's data and its open browser tabs. Code running for another chapter holds no handle to it. */
 export class ChapterStore extends DurableObject<Env> {
   readonly #db;
@@ -212,11 +222,15 @@ export class ChapterStore extends DurableObject<Env> {
       const alarm = await ctx.storage.getAlarm();
       const now = clock.now();
       if (alarm !== null) {
-        if (!this.#db.transaction(needsDigestSchedule)) return;
         // A chapter upgraded from task nudges can already have an alarm but no weekly schedules.
         // Preserve an earlier outstanding wake, including a retry of a delivery already queued.
-        const digest = this.#db.transaction((tx) => scheduleDigests(tx, now));
-        const wake = this.#nextWake(digest, now);
+        const scheduled = this.#withNotices((tx) =>
+          earliest(
+            needsDigestSchedule(tx) ? scheduleDigests(tx, now) : undefined,
+            remindAboutEvents(tx, now),
+          ),
+        );
+        const wake = this.#nextWake(scheduled, now);
         if (wake && wake.getTime() < alarm) await ctx.storage.setAlarm(wake);
       } else if (this.#holdsTasks() || this.#db.select({ id: members.id }).from(members).get()) {
         await this.#woken(this.#withNotices((tx) => this.#pass(tx, now)));
@@ -690,12 +704,15 @@ export class ChapterStore extends DurableObject<Env> {
     const listening = this.ctx.getWebSockets().length > 0;
     const { answer, recipients } = this.#db.transaction((tx) => {
       const last = listening
-        ? tx.get<{ n: number }>(sql`SELECT coalesce(max(rowid), 0) AS n FROM notifications`).n
-        : 0;
+        ? tx.get<{ notice: number; reminder: number }>(
+            sql`SELECT (SELECT coalesce(max(rowid),0) FROM notifications) AS notice, (SELECT coalesce(max(rowid),0) FROM event_reminders) AS reminder`,
+          )
+        : undefined;
       const answer = change(tx);
-      const recipients = listening
+      const recipients = last
         ? tx.all<{ id: string }>(
-            sql`SELECT DISTINCT member_id AS id FROM notifications WHERE rowid > ${last}`,
+            sql`SELECT DISTINCT member_id AS id FROM notifications WHERE rowid > ${last.notice}
+              UNION SELECT member_id FROM event_reminders WHERE rowid > ${last.reminder}`,
           )
         : [];
       return { answer, recipients };
@@ -713,7 +730,7 @@ export class ChapterStore extends DurableObject<Env> {
     const digest = scheduleDigests(tx, now);
     return {
       moved: nudge.moved,
-      wake: digest && (!nudge.wake || digest < nudge.wake) ? digest : nudge.wake,
+      wake: earliest(nudge.wake, digest, remindAboutEvents(tx, now)),
     };
   }
 
@@ -1034,7 +1051,7 @@ export class ChapterStore extends DurableObject<Env> {
       const actor = this.#actor(tx, userId);
       if (!actor) return false;
       const now = clock.now();
-      const start = now.getTime() + 5 * 86_400_000;
+      const start = new Date(now.getTime() + 5 * 86_400_000).setUTCHours(12, 0, 0, 0);
       tx.insert(events)
         .values({
           id: 'sample-workshop',
@@ -1058,10 +1075,12 @@ export class ChapterStore extends DurableObject<Env> {
     return this.#db.transaction((tx) => this.#actor(tx, userId) && eventsFor(tx, clock.now()));
   }
 
-  eventFor(userId: string, id: string) {
+  eventFor(userId: string, id: string, expected?: string) {
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
-      return actor && eventFor(tx, id, actor.id, clock.now());
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      return eventFor(tx, id, actor.id, clock.now());
     });
   }
 
@@ -1146,6 +1165,11 @@ export class ChapterStore extends DurableObject<Env> {
         unreadFeedbackCount(tx, actor.id) +
         (tx
           .select({ n: count() })
+          .from(eventReminders)
+          .where(and(eq(eventReminders.memberId, actor.id), eq(eventReminders.read, false)))
+          .get()?.n ?? 0) +
+        (tx
+          .select({ n: count() })
           .from(notifications)
           .where(and(eq(notifications.memberId, actor.id), eq(notifications.read, false)))
           .get()?.n ?? 0)
@@ -1158,6 +1182,20 @@ export class ChapterStore extends DurableObject<Env> {
       const actor = this.#actor(tx, userId);
       if (!actor) return undefined;
       if (actor.id !== expectedMember) return 'member-changed' as const;
+      if (id.startsWith('event:')) {
+        const notice = tx
+          .update(eventReminders)
+          .set({ read: true })
+          .where(and(eq(eventReminders.memberId, actor.id), eq(eventReminders.id, id.slice(6))))
+          .returning({ id: eventReminders.eventId })
+          .get();
+        return (
+          notice && {
+            subject: { kind: 'scheduled-event' as const, id: notice.id },
+            recipient: actor.id,
+          }
+        );
+      }
       if (id.startsWith('guide:')) {
         const [notice] = tx
           .update(playbookSuggestions)

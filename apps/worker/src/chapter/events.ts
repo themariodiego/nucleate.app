@@ -78,6 +78,11 @@ function leave(tx: Transaction, id: string, member: string) {
     .returning({ status: signups.status })
     .get();
   if (removed?.status !== 'confirmed') return;
+  // An owner may have reduced capacity since people registered.
+  const room = tx.get<{ available: number }>(
+    sql`SELECT capacity - (SELECT count(*) FROM signups WHERE event_id=${id} AND status='confirmed') AS available FROM events WHERE id=${id}`,
+  );
+  if (room.available <= 0) return;
   const next = tx
     .select({ member: signups.memberId })
     .from(signups)
@@ -104,7 +109,6 @@ export function leaveFutureEvents(tx: Transaction, member: string, now: Date) {
     .where(and(eq(signups.memberId, member), gt(events.startsAt, now)))
     .all();
   for (const { id } of rows) leave(tx, id, member);
-  return rows.length;
 }
 
 export function setSignup(tx: Transaction, id: string, member: string, joined: boolean, now: Date) {
