@@ -57,7 +57,7 @@ import {
 } from './comments';
 import { changed, isActive, seen, seenColumns } from './members';
 import { preferences, setPreference, deliver, pendingMail } from './mail';
-import { remindAboutEvents } from './event-reminders';
+import { currentEventReminder, expireEventReminders, remindAboutEvents } from './event-reminders';
 import { needsDigestSchedule, scheduleDigests } from './digest';
 import { connectionDates } from '../connector/records';
 import {
@@ -230,7 +230,7 @@ export class ChapterStore extends DurableObject<Env> {
       if (alarm !== null) {
         // A chapter upgraded from task nudges can already have an alarm but no weekly schedules.
         // Preserve an earlier outstanding wake, including a retry of a delivery already queued.
-        const scheduled = this.#withNotices((tx) =>
+        const scheduled = this.#withNotices(now, (tx) =>
           earliest(
             needsDigestSchedule(tx) ? scheduleDigests(tx, now) : undefined,
             remindAboutEvents(tx, now),
@@ -239,7 +239,7 @@ export class ChapterStore extends DurableObject<Env> {
         const wake = this.#nextWake(scheduled, now);
         if (wake && wake.getTime() < alarm) await ctx.storage.setAlarm(wake);
       } else if (this.#holdsTasks() || this.#db.select({ id: members.id }).from(members).get()) {
-        await this.#woken(this.#withNotices((tx) => this.#pass(tx, now)));
+        await this.#woken(this.#withNotices(now, (tx) => this.#pass(tx, now)));
       }
     });
   }
@@ -317,7 +317,7 @@ export class ChapterStore extends DurableObject<Env> {
         .run();
       return true;
     });
-    if (joined) await this.#woken(this.#withNotices((tx) => this.#pass(tx, now)));
+    if (joined) await this.#woken(this.#withNotices(now, (tx) => this.#pass(tx, now)));
     return joined;
   }
 
@@ -453,7 +453,7 @@ export class ChapterStore extends DurableObject<Env> {
       return true;
     });
     // Nobody holds anything now: whatever the store was to wake for went with the rest.
-    if (loaded) await this.#woken(this.#withNotices((tx) => this.#pass(tx, now)));
+    if (loaded) await this.#woken(this.#withNotices(now, (tx) => this.#pass(tx, now)));
     return loaded;
   }
 
@@ -642,7 +642,7 @@ export class ChapterStore extends DurableObject<Env> {
       return { userId: member.userId, person, placesChanged };
     });
     if (answer && 'person' in answer && 'status' in change) {
-      await this.#woken(this.#withNotices((tx) => this.#pass(tx, now)));
+      await this.#woken(this.#withNotices(now, (tx) => this.#pass(tx, now)));
     }
     // Somebody who can open the chapter no longer hears nothing more of it, from this moment.
     if (answer && 'person' in answer && 'status' in change && change.status !== 'active') {
@@ -708,7 +708,7 @@ export class ChapterStore extends DurableObject<Env> {
     now: Date,
     change: (tx: Transaction, actor: typeof members.$inferSelect) => Answer,
   ): Promise<Answer | undefined> {
-    const [answer, nudged] = this.#withNotices((tx) => {
+    const [answer, nudged] = this.#withNotices(now, (tx) => {
       const actor = this.#actor(tx, userId);
       if (!actor) return [undefined, undefined] as const;
       return [change(tx, actor), this.#pass(tx, now)] as const;
@@ -718,9 +718,11 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /** Only tabs belonging to newly notified members learn that their unread list changed. */
-  #withNotices<Answer>(change: (tx: Transaction) => Answer): Answer {
+  #withNotices<Answer>(now: Date, change: (tx: Transaction) => Answer): Answer {
     const listening = this.ctx.getWebSockets().length > 0;
     const { answer, recipients } = this.#db.transaction((tx) => {
+      // Purge before recording rowids: SQLite may reuse the ID of the last deleted receipt.
+      const expired = expireEventReminders(tx, now);
       const last = listening
         ? tx.get<{ notice: number; reminder: number }>(
             sql`SELECT (SELECT coalesce(max(rowid),0) FROM notifications) AS notice, (SELECT coalesce(max(rowid),0) FROM event_reminders) AS reminder`,
@@ -733,9 +735,9 @@ export class ChapterStore extends DurableObject<Env> {
               UNION SELECT member_id FROM event_reminders WHERE rowid > ${last.reminder}`,
           )
         : [];
-      return { answer, recipients };
+      return { answer, recipients: new Set([...expired, ...recipients].map(({ id }) => id)) };
     });
-    for (const { id } of recipients) this.#notifyTabs(id);
+    for (const id of recipients) this.#notifyTabs(id);
     return answer;
   }
 
@@ -785,7 +787,7 @@ export class ChapterStore extends DurableObject<Env> {
   // Only the final membership check and handoff of one email need to be ordered with a
   // change of preferences or a removal. Take the next job afresh after releasing that gate.
   async #deliverAt(now: Date): Promise<void> {
-    const pass = () => this.#withNotices((tx) => this.#pass(tx, now));
+    const pass = () => this.#withNotices(now, (tx) => this.#pass(tx, now));
     const state = pass();
     if (!this.#db.select({ id: mailQueue.id }).from(mailQueue).get()) {
       await this.#woken(state);
@@ -1208,7 +1210,13 @@ export class ChapterStore extends DurableObject<Env> {
         (tx
           .select({ n: count() })
           .from(eventReminders)
-          .where(and(eq(eventReminders.memberId, actor.id), eq(eventReminders.read, false)))
+          .where(
+            and(
+              eq(eventReminders.memberId, actor.id),
+              eq(eventReminders.read, false),
+              currentEventReminder(),
+            ),
+          )
           .get()?.n ?? 0) +
         (tx
           .select({ n: count() })
@@ -1228,7 +1236,13 @@ export class ChapterStore extends DurableObject<Env> {
         const [notice] = tx
           .update(eventReminders)
           .set({ read: true })
-          .where(and(eq(eventReminders.memberId, actor.id), eq(eventReminders.id, id.slice(6))))
+          .where(
+            and(
+              eq(eventReminders.memberId, actor.id),
+              eq(eventReminders.id, id.slice(6)),
+              currentEventReminder(),
+            ),
+          )
           .returning({ id: eventReminders.eventId })
           .all();
         return (
