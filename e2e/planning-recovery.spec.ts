@@ -368,6 +368,47 @@ test('another lead publishes while the owner has unsent edits, which remain avai
   await expect(mine).toHaveValue('The owner’s private alternative hall');
 });
 
+test('a newer explicit budget choice survives a name-only save reporting another lead’s currency @phone', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page, { nora: 'lead' });
+  const path = gamma.at + '/settings';
+  await page.goto('/' + gamma.slug + '/settings');
+  const currency = page.getByLabel('Event budget currency');
+  await expect(currency).toHaveValue('DKK');
+  await gamma.signInAs('nora');
+  await gamma.send('PATCH', path, { currency: 'JPY', budgetLimitMinor: 80 });
+  await gamma.signInAs('greta');
+  await page.getByLabel('Chapter name', { exact: true }).fill('Gamma volunteers');
+  const save = button(page, 'Save changes');
+  const reply = await holdMemberResponse(page, path, 'PATCH');
+  const sent = page.waitForRequest(
+    (r) => new URL(r.url()).pathname === path && r.method() === 'PATCH',
+  );
+  await save.click();
+  expect(await reply.held).toBe(200);
+  expect((await sent).postDataJSON()).toEqual({ name: 'Gamma volunteers' });
+  await currency.selectOption('EUR');
+  const euros = page.getByLabel('Second approval above (EUR)');
+  await euros.fill('125');
+  reply.release();
+  await expect(save).not.toHaveAttribute('aria-busy', 'true');
+  await expect(currency).toHaveValue('EUR');
+  await expect(euros).toHaveValue('125');
+  await reply.remove();
+  const kept = async () =>
+    chapterSettingsSchema.parse(await (await gamma.send('GET', path)).json()).settings;
+  expect(await kept()).toMatchObject({
+    name: 'Gamma volunteers',
+    currency: 'JPY',
+    budgetLimitMinor: 80,
+  });
+  await save.click();
+  await expect.poll(kept).toMatchObject({ currency: 'EUR', budgetLimitMinor: 12500 });
+  await page.reload();
+  await expect(euros).toHaveValue('125');
+});
+
 test('a saved currency keeps its newer unsaved threshold in that currency @phone', async ({
   page,
 }) => {
