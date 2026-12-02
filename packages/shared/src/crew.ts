@@ -5,6 +5,14 @@ const currency = z.string().regex(/^[A-Z]{3}$/);
 export const budgetMaximum = 999_999_999_999;
 const minor = z.int().min(0).max(budgetMaximum);
 const line = z.object({ id: z.uuid(), name: label, planned: minor, spent: minor });
+const draft = { id: z.uuid(), submissionId: z.uuid(), name: z.string().max(120) };
+export const roleDraftSchema = z.object(draft);
+export const budgetDraftSchema = z.object({
+  ...draft,
+  planned: z.string().max(24),
+  spent: z.string().max(24),
+  base: line.optional(),
+});
 const member = { expectedMember: z.string().min(1).max(128) };
 export const crewChange = z.discriminatedUnion('kind', [
   z.strictObject({ ...member, kind: z.literal('role'), id: z.uuid(), name: label }),

@@ -64,3 +64,20 @@ test('return from sign-in as the same member, or reopen safely for another @phon
   await expect(page.getByText('Another role', { exact: true })).toHaveCount(0);
   await expect(page.getByText('Greeter', { exact: true })).toBeVisible();
 });
+
+test('role and budget drafts survive reload only for their event owner @phone', async ({
+  page,
+}) => {
+  const { visit } = await workshop(page);
+  await visit('nora');
+  await page.getByLabel('Role name').fill('Evening host');
+  await page.getByLabel('Budget item').fill('Room supplies');
+  await page.getByLabel('Planned (DKK)').fill('10.2');
+  await page.reload();
+  await expect(page.getByLabel('Role name')).toHaveValue('Evening host');
+  await expect(page.getByLabel('Planned (DKK)')).toHaveValue('10.2');
+  await visit('carl');
+  await expect(page.getByText('Room supplies', { exact: true })).toHaveCount(0);
+  await visit('nora');
+  await expect(page.getByLabel('Budget item')).toHaveValue('Room supplies');
+});

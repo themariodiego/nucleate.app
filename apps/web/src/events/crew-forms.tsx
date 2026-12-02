@@ -1,11 +1,14 @@
 import {
   amountInMinor,
+  roleDraftSchema,
+  budgetDraftSchema,
   decimalAmount,
   showAmount,
   type Crew,
   type CrewChange,
 } from '@nucleate/shared';
 import { useId, useRef, useState } from 'react';
+import { useStoredDraft } from '../use-comment-draft';
 import { text } from '../text';
 import { Button } from '../ui/button';
 import { Field } from '../ui/field';
@@ -20,25 +23,30 @@ export type Save = (
   control: HTMLElement | null,
   success?: (focus: boolean) => void,
 ) => Promise<void>;
-export function RoleForm({ save, busy }: { save: Save; busy: boolean }) {
-  const [name, setName] = useState('');
-  const key = useRef(crypto.randomUUID());
+interface FormProps {
+  save: Save;
+  busy: boolean;
+  saving: boolean;
+  scope: string;
+}
+export function RoleForm({ save, busy, saving, scope }: FormProps) {
+  const [draft, write, clear] = useStoredDraft(scope + ':role', roleDraftSchema);
+  const name = draft?.name ?? '';
   const field = useRef<HTMLInputElement>(null);
   return (
     <form
       className="grid gap-12 justify-items-start"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!name.trim()) {
+        if (!draft || !name.trim()) {
           field.current?.focus();
           return;
         }
         void save(
-          { kind: 'role', id: key.current, name: name.trim() },
+          { kind: 'role', id: draft.id, name: name.trim() },
           document.activeElement as HTMLElement,
           (focus) => {
-            setName('');
-            key.current = crypto.randomUUID();
+            clear(draft.submissionId);
             if (focus) field.current?.focus();
           },
         );
@@ -47,41 +55,66 @@ export function RoleForm({ save, busy }: { save: Save; busy: boolean }) {
       <Field
         ref={field}
         label={w.name}
+        pattern={'.*\\S.*'}
         value={name}
         onChange={(e) => {
-          setName(e.target.value);
-          key.current = crypto.randomUUID();
+          write(
+            e.target.value
+              ? {
+                  id: draft?.id ?? crypto.randomUUID(),
+                  submissionId: crypto.randomUUID(),
+                  name: e.target.value,
+                }
+              : undefined,
+          );
         }}
         maxLength={120}
         required
         readOnly={busy}
       />
-      <Button type="submit" variant="secondary" aria-disabled={busy}>
+      <Button type="submit" variant="secondary" loading={saving} aria-disabled={busy}>
         {w.add}
       </Button>
     </form>
   );
 }
 
-export function BudgetPanel({ budget, save, busy }: { budget: Budget; save: Save; busy: boolean }) {
+export function BudgetPanel({ budget, save, busy, saving, scope }: FormProps & { budget: Budget }) {
   const { currency, lines, approved } = budget;
-  const [base, setBase] = useState<Line>();
-  const [name, setName] = useState('');
-  const [planned, setPlanned] = useState('');
-  const [spent, setSpent] = useState('');
+  const [draft, write, clear] = useStoredDraft(scope + ':budget:' + currency, budgetDraftSchema);
+  const { base, name = '', planned = '', spent = '' } = draft ?? {};
+  const change = (key: 'name' | 'planned' | 'spent', value: string) => {
+    const next = {
+      base,
+      name,
+      planned,
+      spent,
+      id: draft?.id ?? crypto.randomUUID(),
+      submissionId: crypto.randomUUID(),
+      [key]: value,
+    };
+    write(next.name || next.planned || next.spent || next.base ? next : undefined);
+    setInvalid('');
+  };
   const [invalid, setInvalid] = useState('');
   const first = useRef<HTMLInputElement>(null);
   const plan = useRef<HTMLInputElement>(null);
   const actual = useRef<HTMLInputElement>(null);
-  const key = useRef(crypto.randomUUID());
-  const edit = (line?: Line, focus = true) => {
-    setBase(line);
-    setName(line?.name ?? '');
-    setPlanned(line ? decimalAmount(line.planned, currency) : '');
-    setSpent(line ? decimalAmount(line.spent, currency) : '');
+  const edit = (line?: Line) => {
+    write(
+      line
+        ? {
+            base: line,
+            name: line.name,
+            planned: decimalAmount(line.planned, currency),
+            spent: decimalAmount(line.spent, currency),
+            id: line.id,
+            submissionId: crypto.randomUUID(),
+          }
+        : undefined,
+    );
     setInvalid('');
-    key.current = crypto.randomUUID();
-    if (focus) first.current?.focus();
+    first.current?.focus();
   };
   const total = (column: 'planned' | 'spent') => lines.reduce((sum, row) => sum + row[column], 0);
   const amount = (minor: number, kind: Parameters<typeof w.amount>[1]) =>
@@ -132,7 +165,7 @@ export function BudgetPanel({ budget, save, busy }: { budget: Budget; save: Save
         className="grid grid-cols-1 gap-12"
         onSubmit={(e) => {
           e.preventDefault();
-          if (!name.trim()) {
+          if (!draft || !name.trim()) {
             first.current?.focus();
             return;
           }
@@ -147,7 +180,7 @@ export function BudgetPanel({ budget, save, busy }: { budget: Budget; save: Save
           void save(
             {
               kind: 'line',
-              id: base?.id ?? key.current,
+              id: draft.id,
               name: name.trim(),
               planned: p,
               spent: s,
@@ -156,7 +189,8 @@ export function BudgetPanel({ budget, save, busy }: { budget: Budget; save: Save
             },
             document.activeElement as HTMLElement,
             (focus) => {
-              edit(undefined, focus);
+              clear(draft.submissionId);
+              if (focus) first.current?.focus();
             },
           );
         }}
@@ -164,13 +198,13 @@ export function BudgetPanel({ budget, save, busy }: { budget: Budget; save: Save
         <Field
           ref={first}
           label={w.item}
+          pattern={'.*\\S.*'}
           value={name}
           maxLength={120}
           required
           readOnly={busy}
           onChange={(e) => {
-            setName(e.target.value);
-            key.current = crypto.randomUUID();
+            change('name', e.target.value);
           }}
         />
         <div className="grid grid-cols-1 gap-12 sm:grid-cols-2">
@@ -184,9 +218,7 @@ export function BudgetPanel({ budget, save, busy }: { budget: Budget; save: Save
             readOnly={busy}
             error={invalid === 'planned' ? w.invalidMoney : undefined}
             onChange={(e) => {
-              setPlanned(e.target.value);
-              setInvalid('');
-              key.current = crypto.randomUUID();
+              change('planned', e.target.value);
             }}
           />
           <Field
@@ -199,14 +231,12 @@ export function BudgetPanel({ budget, save, busy }: { budget: Budget; save: Save
             readOnly={busy}
             error={invalid === 'spent' ? w.invalidMoney : undefined}
             onChange={(e) => {
-              setSpent(e.target.value);
-              setInvalid('');
-              key.current = crypto.randomUUID();
+              change('spent', e.target.value);
             }}
           />
         </div>
         <div className="flex flex-wrap gap-8">
-          <Button type="submit" variant="secondary" aria-disabled={busy}>
+          <Button type="submit" variant="secondary" loading={saving} aria-disabled={busy}>
             {base ? w.save : w.addLine}
           </Button>
           {base && (

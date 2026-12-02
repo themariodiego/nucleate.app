@@ -8,6 +8,7 @@ import { text } from '../text';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { NotLoaded } from '../ui/not-loaded';
+import { waitingLine } from '../ui/skeleton';
 import { titleLink } from '../ui/title-link';
 import { crewConflict, fetchCrew } from './crew-api';
 import { BudgetPanel, RoleForm, type Action, type Save } from './crew-forms';
@@ -31,7 +32,17 @@ export default function CrewScreen({ id }: { id: string }) {
         {text.events.crew}
       </h1>
       {result.state === 'loading' ? (
-        <p role="status">{text.load.waiting}</p>
+        <div aria-busy className="grid gap-16">
+          <div aria-hidden className="grid gap-16">
+            {waitingLine(w.roles, 'text-title-sm')}
+            {waitingLine(w.emptyRoles)}
+            {waitingLine(w.tasks, 'text-title-sm')}
+            {waitingLine(w.noTasks)}
+          </div>
+          <p role="status" className="sr-only">
+            {text.load.waiting}
+          </p>
+        </div>
       ) : result.state === 'refused' ? (
         result.refusal === 'not-found' ? (
           <p>{text.events.missing}</p>
@@ -70,7 +81,9 @@ type Problem =
 function Workspace({ id, initial }: { id: string; initial: Crew }) {
   const { chapter, member } = useMe();
   const [crew, setCrew] = useState(initial);
-  const [busy, setBusy] = useState(false);
+  const [active, setActive] = useState<Action>();
+  const busy = Boolean(active);
+  const scope = JSON.stringify([chapter.slug, member.id, id]);
   const [problem, setProblem] = useState<Problem>();
   const pending = useRef<
     | {
@@ -89,7 +102,7 @@ function Workspace({ id, initial }: { id: string; initial: Crew }) {
   const submit: Save = async (change, control, success) => {
     if (held.current || (pending.current && pending.current.change !== change)) return;
     held.current = true;
-    setBusy(true);
+    setActive(change);
     try {
       const updated = await fetchCrew(chapter.slug, id, { ...change, expectedMember: member.id });
       if (!here()) return;
@@ -144,7 +157,7 @@ function Workspace({ id, initial }: { id: string; initial: Crew }) {
       if (focus) notice.current?.focus();
     } finally {
       held.current = false;
-      setBusy(false);
+      setActive(undefined);
     }
   };
   if (problem === 'identity') return <IdentityChanged notice={notice} />;
@@ -218,6 +231,7 @@ function Workspace({ id, initial }: { id: string; initial: Crew }) {
                       dense
                       variant="secondary"
                       aria-disabled={blocked}
+                      loading={active?.kind === 'claim' && active.id === role.id}
                       onClick={(e) => void submit({ kind: 'claim', id: role.id }, e.currentTarget)}
                     >
                       {w.take}
@@ -229,7 +243,9 @@ function Workspace({ id, initial }: { id: string; initial: Crew }) {
           ) : (
             <p className="text-body-sm text-ink-soft">{w.emptyRoles}</p>
           )}
-          {crew.budget && <RoleForm save={submit} busy={blocked} />}
+          {crew.budget && (
+            <RoleForm scope={scope} save={submit} busy={blocked} saving={active?.kind === 'role'} />
+          )}
         </section>
         <section
           aria-label={w.tasks}
@@ -272,6 +288,7 @@ function Workspace({ id, initial }: { id: string; initial: Crew }) {
               <Button
                 variant="secondary"
                 aria-disabled={blocked}
+                loading={active?.kind === 'checklist'}
                 onClick={(e) => void submit({ kind: 'checklist' }, e.currentTarget)}
               >
                 {w.create}
@@ -283,7 +300,13 @@ function Workspace({ id, initial }: { id: string; initial: Crew }) {
         </section>
         {crew.budget && (
           <div className="border-t border-line pt-16">
-            <BudgetPanel budget={crew.budget} busy={blocked} save={submit} />
+            <BudgetPanel
+              scope={scope}
+              budget={crew.budget}
+              busy={blocked}
+              saving={active?.kind === 'line'}
+              save={submit}
+            />
           </div>
         )}
       </div>
