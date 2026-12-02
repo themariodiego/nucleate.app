@@ -144,3 +144,102 @@ it('snapshots the chapter currency so a settings change never relabels a submitt
   ).toBe('DKK');
   expect((await post(headers, { ...submission(), currency: 'JPY', budgetMinor: 0 })).ok).toBe(true);
 });
+
+it('binds reviews to a lead, serializes decisions, snapshots the approved estimate and keeps the draft private', async () => {
+  const author = await who('member2');
+  const lead = await who('lead');
+  const other = await who('member1');
+  const data = submission();
+  await post(author, data);
+  const review = '/api/c/alpha/proposal-reviews/' + data.id;
+  const decision = (headers: HeadersInit, body: unknown) =>
+    ask(review, { headers, method: 'POST', body: JSON.stringify(body) });
+  const approval = { expectedMember: 'member-demo-alpha.lead', base: 0, action: 'approve' };
+  expect((await ask(review, { headers: author })).status).toBe(404);
+  expect((await decision(other, approval)).ok).toBe(false);
+  expect((await decision(lead, { ...approval, expectedMember: data.expectedMember })).status).toBe(
+    412,
+  );
+  expect((await decision(lead, { ...approval, action: 'decline', message: ' ' })).status).toBe(400);
+  const first = await Promise.all([decision(lead, approval), decision(lead, approval)]);
+  expect(first.map((r) => r.status)).toEqual([204, 204]);
+  expect(await (await ask(review, { headers: lead })).json()).toMatchObject({
+    status: 'second',
+    version: 1,
+  });
+  await ask('/api/c/alpha/settings', {
+    headers: lead,
+    method: 'PATCH',
+    body: JSON.stringify({ currency: 'JPY', budgetLimitMinor: 999999 }),
+  });
+  expect((await decision(lead, { ...approval, base: 1 })).status).toBe(409);
+  expect(
+    (
+      await ask('/api/c/alpha/people/member-demo-alpha.member1', {
+        headers: lead,
+        method: 'PATCH',
+        body: JSON.stringify({ role: 'lead' }),
+      })
+    ).ok,
+  ).toBe(true);
+  const second = { ...approval, base: 1, expectedMember: 'member-demo-alpha.member1' };
+  const answers = await Promise.all([
+    decision(other, second),
+    decision(lead, { ...approval, base: 0, action: 'decline', message: 'Too late' }),
+  ]);
+  expect(answers.map((r) => r.status)).toEqual([204, 409]);
+  expect((await decision(other, second)).status).toBe(204);
+  const drafts = (await (await ask('/api/c/alpha/event-drafts', { headers: author })).json()) as {
+    items: { id: string; title: string }[];
+  };
+  const owned = drafts.items.filter((d) => d.title === data.title);
+  expect(owned).toHaveLength(1);
+  const id = owned[0]?.id ?? '';
+  expect(
+    await (await ask('/api/c/alpha/event-drafts/' + id, { headers: author })).json(),
+  ).toMatchObject({
+    ownerId: data.expectedMember,
+    approvedBudgetMinor: data.budgetMinor,
+    budgetCurrency: 'DKK',
+  });
+  expect((await ask('/api/c/alpha/events/' + id, { headers: author })).status).toBe(404);
+});
+
+it.each([
+  ['unset zero', null, 'DKK', 0, 'approved'],
+  ['equal', 100, 'DKK', 100, 'approved'],
+  ['above', 100, 'DKK', 101, 'second'],
+  ['different currency', 999999, 'JPY', 1, 'second'],
+] as const)(
+  'applies the budget threshold: %s',
+  async (_label, budgetLimitMinor, currency, budgetMinor, status) => {
+    const author = await who('member2'),
+      lead = await who('lead');
+    const data = { ...submission(), budgetMinor };
+    await post(author, data);
+    expect(
+      (
+        await ask('/api/c/alpha/settings', {
+          headers: lead,
+          method: 'PATCH',
+          body: JSON.stringify({ currency, budgetLimitMinor }),
+        })
+      ).ok,
+    ).toBe(true);
+    const path = '/api/c/alpha/proposal-reviews/' + data.id;
+    expect(
+      (
+        await ask(path, {
+          headers: lead,
+          method: 'POST',
+          body: JSON.stringify({
+            expectedMember: 'member-demo-alpha.lead',
+            base: 0,
+            action: 'approve',
+          }),
+        })
+      ).status,
+    ).toBe(204);
+    expect(await (await ask(path, { headers: lead })).json()).toMatchObject({ status });
+  },
+);

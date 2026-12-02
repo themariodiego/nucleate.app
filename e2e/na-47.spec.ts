@@ -1,0 +1,180 @@
+import { proposalListSchema } from '@nucleate/shared';
+import { expect, type Page } from '@playwright/test';
+import { closeUp, test } from './support/evidence';
+import { gammaWith } from './support/gamma';
+import { returnToMemberTab } from './support/member-tab';
+
+type Gamma = Awaited<ReturnType<typeof gammaWith>>;
+
+async function submit(gamma: Gamma, title: string, budgetMinor = 0) {
+  await gamma.signInAs('carl');
+  const { memberId } = proposalListSchema.parse(
+    await (await gamma.send('GET', gamma.at + '/proposals')).json(),
+  );
+  const id = crypto.randomUUID();
+  await gamma.send(
+    'POST',
+    gamma.at + '/proposals',
+    {
+      id,
+      title,
+      expectedMember: memberId,
+      goal: 'Share volunteer skills',
+      audience: 'Chapter volunteers',
+      roughDate: '2028-04-15',
+      needs: 'A meeting room',
+      currency: 'DKK',
+      budgetMinor,
+    },
+    204,
+  );
+  await gamma.signInAs('greta');
+  return id;
+}
+
+async function open(page: Page, gamma: Gamma, title: string, section = 'Review proposals') {
+  await page.goto('/' + gamma.slug + '/events');
+  await page.getByRole('link', { name: section, exact: true }).click();
+  await page.getByRole('link', { name: title, exact: true }).click();
+}
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const visible = async (page: Page, name: string) => {
+  const part = page.getByText(name, { exact: true }).last();
+  await part.scrollIntoViewIfNeeded();
+  await expect(closeUp(part)).toBeVisible();
+};
+
+test('AC1: review waiting proposals, ask a question, decline with a reason or approve @phone', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page, { carl: 'member' });
+  const title = 'Volunteer skills exchange';
+  const id = await submit(gamma, title);
+  await submit(gamma, 'Meet the volunteers');
+  await test.step('Choose a waiting proposal', async () => {
+    await open(page, gamma, title);
+    await visible(page, 'Share volunteer skills');
+  });
+  await test.step('Ask the proposer about the venue', async () => {
+    await page.getByLabel('Message to the proposer').fill('Can we use the library?');
+    await button(page, 'Ask a question').click();
+    await visible(page, 'Can we use the library?');
+  });
+  await test.step('Decline the proposal with a reason', async () => {
+    await page.getByLabel('Message to the proposer').fill('The room is fully booked.');
+    await button(page, 'Decline proposal').click();
+    await visible(page, 'Declined');
+  });
+  await test.step('Read the decision as the proposer', async () => {
+    await gamma.signInAs('carl');
+    await page.goto('/' + gamma.slug + '/events/proposals/' + id);
+    await visible(page, 'The room is fully booked.');
+  });
+  await test.step('Approve another waiting proposal', async () => {
+    await gamma.signInAs('greta');
+    await open(page, gamma, 'Meet the volunteers');
+    await button(page, 'Approve proposal').click();
+    await visible(page, 'Approved');
+  });
+});
+
+test('AC2: approval creates a private draft owned by the proposer @phone', async ({ page }) => {
+  const gamma = await gammaWith(page, { carl: 'member' });
+  const title = 'Volunteer welcome';
+  await submit(gamma, title);
+  await test.step('Approve the volunteer’s proposal', async () => {
+    await open(page, gamma, title);
+    await button(page, 'Approve proposal').click();
+    await visible(page, 'Approved');
+  });
+  await test.step('Find the unpublished event as its proposer', async () => {
+    await gamma.signInAs('carl');
+    await open(page, gamma, title, 'Event drafts');
+    await visible(page, 'Owner: Carl Example');
+  });
+  await test.step('Read the goal in the editable draft', async () => {
+    const field = page.getByLabel('Description', { exact: true });
+    await field.scrollIntoViewIfNeeded();
+    await expect(closeUp(field)).toHaveValue('Share volunteer skills');
+  });
+});
+
+test('AC3: a budget above the chapter limit needs two different leads @phone', async ({ page }) => {
+  const gamma = await gammaWith(page, { carl: 'member', nora: 'lead' });
+  const title = 'Volunteer workshop';
+  await submit(gamma, title, 10001);
+  await test.step('Set the chapter’s approval limit', async () => {
+    await page.goto('/' + gamma.slug + '/settings');
+    const limit = page.getByLabel('Second approval above (DKK)');
+    await limit.fill('100');
+    await button(page, 'Save changes').click();
+    await expect
+      .poll(
+        async () =>
+          (await (await gamma.send('GET', gamma.at + '/settings')).json()).settings
+            .budgetLimitMinor,
+      )
+      .toBe(10000);
+    await limit.scrollIntoViewIfNeeded();
+    await expect(closeUp(limit)).toHaveValue('100');
+  });
+  await test.step('Read the estimate above that limit', async () => {
+    await open(page, gamma, title);
+    await visible(page, 'DKK 100.01');
+  });
+  await test.step('Record the first lead’s approval', async () => {
+    await button(page, 'Approve proposal').click();
+    await visible(page, 'Awaiting a second lead');
+    await expect(button(page, 'Approve proposal')).toBeDisabled();
+  });
+  await test.step('Approve as a different chapter lead', async () => {
+    await gamma.signInAs('nora');
+    await open(page, gamma, title);
+    await button(page, 'Approve proposal').click();
+    await visible(page, 'Approved');
+  });
+});
+
+test('a lead starts, edits and publishes a draft into Events', async ({ page }) => {
+  const gamma = await gammaWith(page, { carl: 'member' });
+  const title = 'An evening of introductions';
+  await page.goto('/' + gamma.slug + '/events');
+  await page.getByRole('link', { name: 'Event drafts' }).click();
+  await page.getByLabel('Draft title').fill(title);
+  await button(page, 'Create draft').click();
+  await page.getByRole('link', { name: title }).click();
+  await page.getByLabel('Description', { exact: true }).fill('Meet the team.');
+  await page.getByLabel('Location', { exact: true }).fill('Main hall');
+  await page.getByLabel('Who is it for?').fill('All volunteers');
+  await page.getByLabel('Starts at (UTC)').fill('2028-05-01T10:00');
+  await page.getByLabel('Ends at (UTC)').fill('2028-05-01T12:00');
+  await page.getByLabel('Capacity').fill('15');
+  await button(page, 'Save draft').click();
+  await expect(page.getByText('Draft saved.', { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('Capacity')).toHaveValue('15');
+  await button(page, 'Publish event').click();
+  await expect(page.getByText('Event published.', { exact: true })).toBeVisible();
+  await gamma.signInAs('carl');
+  await page.goto('/' + gamma.slug + '/events');
+  await page.getByRole('link', { name: title }).click();
+  await expect(page.getByText('Main hall', { exact: true })).toBeVisible();
+});
+
+test('a review in a returning tab covers its private content during an account switch', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page, { carl: 'member' });
+  const title = 'Private welcome plan';
+  const id = await submit(gamma, title);
+  await open(page, gamma, title);
+  await returnToMemberTab(page, {
+    url: '**/proposal-reviews/' + id,
+    switchAccount: async () => gamma.signInAs('carl'),
+    covered: async () => {
+      await expect(page.getByText(title, { exact: true })).toHaveCount(0);
+    },
+  });
+  await expect(page.getByText(title, { exact: true })).toHaveCount(0);
+  await expect(button(page, 'Approve proposal')).toHaveCount(0);
+});
