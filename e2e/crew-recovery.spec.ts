@@ -50,7 +50,8 @@ test('return from sign-in as the same member, or reopen safely for another @phon
     'target',
     '_blank',
   );
-  await expect(role).toBeHidden();
+  await expect(role).toHaveCount(0);
+  await expect(page.getByText('DKK 200.00 approved', { exact: true })).toHaveCount(0);
   await signInAs('nora');
   await page.getByRole('button', { name: 'Try again' }).press('Enter');
   await expect(role).toBeFocused();
