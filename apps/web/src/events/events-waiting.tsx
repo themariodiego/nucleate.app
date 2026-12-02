@@ -27,7 +27,7 @@ export function EventsWaiting() {
   );
 }
 
-/** The detail card has its own title, description, four facts and two actions. */
+/** The detail card has its own title, description, four facts and three actions. */
 export function EventWaiting() {
   return (
     <div aria-busy>
@@ -50,6 +50,7 @@ export function EventWaiting() {
           ))}
           {waitingLine(words.availability, 'py-4 text-body-sm')}
         </div>
+        {waitingLine(words.crew, 'flex min-h-control-dense items-center text-title-sm')}
         <div>{waitingButton(words.calendar)}</div>
         {waitingLine(words.all, 'flex min-h-control-dense items-center text-title-sm')}
       </div>
