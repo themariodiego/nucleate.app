@@ -2,28 +2,12 @@ import { expect, type Page } from '@playwright/test';
 import { momentOf, addDays, dateIn, meSchema } from '@nucleate/shared';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { closeUp, test } from './support/evidence';
-import { gammaWith, copenhagen, names } from './support/gamma';
+import { copenhagen, names } from './support/gamma';
+import { title, workshop } from './support/workshop';
 
 const seed = { Authorization: `Bearer ${readSettings().SEED_TOKEN ?? ''}` };
-const title = 'Chapter workshop';
 const deviceZone = 'America/Los_Angeles';
 test.use({ timezoneId: deviceZone });
-async function workshop(page: Page) {
-  const gamma = await gammaWith(page, { carl: 'member', nora: 'member' });
-  await gamma.signInAs('carl');
-  const fixture = await page.request.post(`/api/demo/c/${gamma.slug}/sample-event`, {
-    headers: seed,
-  });
-  expect(fixture.status()).toBe(201);
-  const path = `/${gamma.slug}/events/sample-workshop`;
-  async function visit(who: keyof typeof names) {
-    await gamma.signInAs(who);
-    await page.goto(path);
-    await expect(page.getByRole('heading', { name: title })).toBeVisible();
-  }
-  return { ...gamma, visit, path };
-}
-
 const myStatus = (page: Page, words: string) => closeUp(page.getByText(words, { exact: true }));
 const press = (page: Page, name: string) =>
   page.getByRole('button', { name, exact: true }).press('Enter');

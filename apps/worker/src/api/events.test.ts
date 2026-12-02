@@ -238,3 +238,61 @@ it('keeps the signup device clock through retry and promotion, and uses the chap
   await runInDurableObject(store, (chapter: ChapterStore) => chapter.alarm());
   expect(await store.unreadCount('demo-alpha.member1')).toBe(1);
 });
+
+it.each(['removal', 'upgrade'])(
+  'erases every retained signup zone on %s and preserves attendance',
+  async (when) => {
+    await runInDurableObject(store, (_, { storage: { sql } }) => {
+      sql.exec("UPDATE events SET starts_at=? WHERE id='alpha-welcome'", clock.now().getTime());
+      for (const [event, status] of [
+        ['alpha-welcome', 'waiting'],
+        ['alpha-social', 'confirmed'],
+      ]) {
+        sql.exec(
+          'INSERT INTO signups(event_id,member_id,status,created_at,device_zone) VALUES(?,?,?,1,?)',
+          event,
+          member('member1'),
+          status,
+          'America/Los_Angeles',
+        );
+      }
+      sql.exec(
+        "UPDATE signups SET device_zone='Europe/Copenhagen' WHERE member_id=?",
+        member('coordinator'),
+      );
+      if (when === 'upgrade') {
+        sql.exec("UPDATE members SET status='removed' WHERE id=?", member('member1'));
+        // Replay migrations following 0028, the last schema before erasure applied to historical signups.
+        sql.exec('DELETE FROM __drizzle_migrations WHERE created_at > ?', 1796193434620);
+      }
+    });
+    if (when === 'upgrade') await evictDurableObject(store);
+    else {
+      const removed = await ask('/api/c/alpha/people/' + member('member1'), {
+        method: 'PATCH',
+        headers: await session('lead'),
+        body: JSON.stringify({ status: 'removed' }),
+      });
+      expect(removed.status).toBe(200);
+    }
+    const rows = await runInDurableObject(store, (_, { storage: { sql } }) => ({
+      kept: sql
+        .exec(
+          'SELECT event_id,status,created_at,device_zone FROM signups WHERE member_id=? ORDER BY event_id',
+          member('member1'),
+        )
+        .toArray(),
+      other: sql
+        .exec(
+          "SELECT device_zone FROM signups WHERE event_id='alpha-welcome' AND member_id=?",
+          member('coordinator'),
+        )
+        .one(),
+    }));
+    expect(rows.kept).toEqual([
+      { event_id: 'alpha-social', status: 'confirmed', created_at: 1, device_zone: null },
+      { event_id: 'alpha-welcome', status: 'waiting', created_at: 1, device_zone: null },
+    ]);
+    expect(rows.other.device_zone).toBe('Europe/Copenhagen');
+  },
+);

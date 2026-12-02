@@ -119,3 +119,81 @@ test('Moving to the chapter navigation during signup keeps its keyboard focus @p
   await expect(page.getByRole('heading', { name: 'This event is unavailable' })).toBeVisible();
   await expect(home).toBeFocused();
 });
+
+for (const held of ['signup', 'calendar']) {
+  test(`Registration closes on the open page at the start instant with focus on ${held} @phone`, async ({
+    page,
+    as,
+  }) => {
+    await as('alpha.member1');
+    const result = await page.request.get(endpoint);
+    const event = (await result.json()) as { startsAt: string };
+    const starts = Date.parse(event.startsAt);
+    await page.clock.install({ time: new Date(starts - 60_000) });
+    await page.clock.pauseAt(new Date(starts - 55_000));
+    await page.goto(path);
+    const calendar = page.getByRole('button', { name: 'Add to calendar' });
+    const button = signup(page);
+    await button.focus();
+    if (held === 'calendar') await calendar.focus();
+    await page.clock.fastForward(54_999);
+    await expect(button).toBeVisible();
+    await page.clock.fastForward(1);
+    const closed = page.getByText('Signups are closed.', { exact: true });
+    await expect(closed).toBeVisible();
+    await expect(button).toHaveCount(0);
+    await expect(page.getByText(/places? left/)).toHaveCount(0);
+    await expect(held === 'signup' ? closed : calendar).toBeFocused();
+  });
+}
+
+for (const replaced of [false, true]) {
+  test(`A foreground check after a held recovery read verifies the ${replaced ? 'replacement account' : 'returning owner'} @phone`, async ({
+    page,
+    as,
+  }) => {
+    await as('alpha.lead');
+    await page.goto(path);
+    const attendee = page.getByText('Aksel Example', { exact: true });
+    await expect(attendee).toBeVisible();
+    const snapshot = (await (await page.request.get(endpoint)).json()) as object;
+    let arrived!: () => void, release!: () => void;
+    const requested = new Promise<void>((resolve) => {
+      arrived = resolve;
+    });
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(endpoint + '/signup', async (write) => {
+      await page.route(
+        endpoint,
+        async (read) => {
+          arrived();
+          await gate;
+          await read.fulfill({ json: snapshot });
+        },
+        { times: 1 },
+      );
+      await write.abort();
+    });
+    await signup(page).press('Enter');
+    await requested;
+    const calendar = page.getByRole('button', { name: 'Add to calendar' });
+    try {
+      await calendar.focus();
+      await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+      if (replaced) await as('alpha.member3');
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+      await expect(attendee).toHaveCount(0);
+    } finally {
+      release();
+    }
+    if (replaced) {
+      await expect(page.getByRole('button', { name: 'Reload page' })).toBeFocused();
+      await expect(attendee).toHaveCount(0);
+    } else {
+      await expect(attendee).toBeVisible();
+      await expect(calendar).toBeFocused();
+    }
+  });
+}
