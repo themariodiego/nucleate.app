@@ -11,7 +11,7 @@ type Answer =
 export function useEvent(chapter: string, id: string, member: string) {
   const [answer, setAnswer] = useState<Answer>({ state: 'loading' });
   const [pending, setPending] = useState(false);
-  const [message, setMessage] = useState<'cancelled' | 'check' | null>(null);
+  const [message, setMessage] = useState<'cancelled' | 'left' | 'check' | null>(null);
   const [rosterVerified, setRosterVerified] = useState(false);
   const foreground = useRef(document.visibilityState === 'visible');
   const visit = useRef(0);
@@ -29,14 +29,34 @@ export function useEvent(chapter: string, id: string, member: string) {
       refusal: memberChanged(error) ? 'member-changed' : refusalOf(error),
     });
   }, []);
-  const accept = useCallback((data: EventDetail) => {
+  const accept = useCallback((received: EventDetail) => {
+    const data =
+      received.signupOpen && Date.parse(received.startsAt) <= Date.now()
+        ? { ...received, signupOpen: false }
+        : received;
     const focused = document.activeElement;
     recover.current = Boolean(
       focused &&
       (focused === retryButton.current || (!data.signupOpen && focused === signupButton.current)),
     );
     setAnswer({ state: 'ready', data });
+    return data;
   }, []);
+  // An open tab can cross the start instant without a chapter event or a focus change.
+  useEffect(() => {
+    if (answer.state !== 'ready' || !answer.data.signupOpen) return;
+    let timer: number;
+    const start = Date.parse(answer.data.startsAt);
+    const check = () => {
+      const remaining = start - Date.now();
+      if (remaining <= 0) accept(answer.data);
+      else timer = window.setTimeout(check, Math.min(remaining, 2_147_483_647));
+    };
+    check();
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [accept, answer]);
   const readAt = useCallback(
     async (request: number) => {
       const atVisit = visit.current;
@@ -44,9 +64,9 @@ export function useEvent(chapter: string, id: string, member: string) {
         const data = await api.event(chapter, id, member);
         if (request === version.current) {
           needsRetry.current = false;
-          accept(data);
+          const accepted = accept(data);
           setRosterVerified(foreground.current && atVisit === visit.current);
-          return data;
+          return accepted;
         }
       } catch (error) {
         if (request === version.current) refuse(error);
@@ -101,13 +121,17 @@ export function useEvent(chapter: string, id: string, member: string) {
     if (writing.current) return;
     writing.current = true;
     const request = ++version.current;
+    let recoveryVisit: number | undefined;
     setPending(true);
     setMessage(null);
     try {
       const data = await api.signup(chapter, id, member, joined);
       if (request !== version.current) return;
       accept(data);
-      if (!joined) setMessage('cancelled');
+      if (!joined)
+        setMessage(
+          answer.state === 'ready' && answer.data.signup === 'waiting' ? 'left' : 'cancelled',
+        );
     } catch (error) {
       if (request !== version.current) return;
       if (memberChanged(error) || refusalOf(error) !== 'failed') {
@@ -115,16 +139,23 @@ export function useEvent(chapter: string, id: string, member: string) {
         return;
       }
       // A lost reply can follow a committed change. Read it back before offering another action.
+      recoveryVisit = visit.current;
       const latest = await readAt(request);
       if (latest?.signupOpen && request === version.current) setMessage('check');
-      return;
     } finally {
       if (request === version.current) {
         writing.current = false;
         setPending(false);
       }
     }
-    if (request === version.current) await read();
+    // A successful write still needs its normal refresh. A reconciliation already read the
+    // event, unless the member returned to this tab while that read was pending.
+    if (
+      request === version.current &&
+      !needsRetry.current &&
+      (recoveryVisit === undefined || (foreground.current && recoveryVisit !== visit.current))
+    )
+      await read();
   }
   function recoverFocus(node: HTMLElement | null) {
     if (!node || !recover.current) return;

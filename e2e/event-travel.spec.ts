@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { dayOf, timeOfDay } from '@nucleate/shared';
+import { dayOf, timeOfDay, meSchema, profileSchema } from '@nucleate/shared';
 import { test } from './support/evidence';
 import { title, workshop } from './support/workshop';
 
@@ -10,11 +10,13 @@ test('The same registration shows the current device time in the list and the de
   browser,
   context,
 }) => {
-  const { visit, slug, path } = await workshop(page);
+  const { visit, slug, path, at, send } = await workshop(page);
   await visit('nora');
   await page.getByRole('button', { name: 'Sign up', exact: true }).press('Enter');
   await expect(page.getByText('You’re going.')).toBeVisible();
   await expect(page.getByText(/Los Angeles/)).toBeVisible();
+  const { member } = meSchema.parse(await (await page.request.get(at + '/me')).json());
+  expect(member.timeZone).toBeNull();
   const start = new Date((await page.locator('main time').first().getAttribute('datetime')) ?? '');
   const second = await browser.newContext({
     baseURL: new URL(page.url()).origin,
@@ -36,6 +38,13 @@ test('The same registration shows the current device time in the list and the de
     await expect(away.getByRole('button', { name: 'Cancel signup' })).toBeVisible();
     await expect(away.locator('main time').first()).toHaveText(tokyo);
     await expect(away.getByText(/Tokyo/)).toBeVisible();
+    // Saving a profile zone overrides the clocks of both devices.
+    await send('PUT', at + '/me', profileSchema.parse({ ...member, timeZone: 'Pacific/Auckland' }));
+    await away.reload();
+    await expect(away.getByText(/Auckland/)).toBeVisible();
+    await expect(away.locator('main time').first()).toHaveText(
+      dayOf(start, 'Pacific/Auckland') + ', ' + timeOfDay(start, 'Pacific/Auckland'),
+    );
   } finally {
     await second.close();
   }

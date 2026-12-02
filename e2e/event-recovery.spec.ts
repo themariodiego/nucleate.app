@@ -130,13 +130,13 @@ for (const held of ['signup', 'calendar']) {
     const event = (await result.json()) as { startsAt: string };
     const starts = Date.parse(event.startsAt);
     await page.clock.install({ time: new Date(starts - 60_000) });
-    await page.clock.pauseAt(new Date(starts - 55_000));
     await page.goto(path);
     const calendar = page.getByRole('button', { name: 'Add to calendar' });
     const button = signup(page);
     await button.focus();
     if (held === 'calendar') await calendar.focus();
-    await page.clock.fastForward(54_999);
+    await page.clock.pauseAt(new Date(starts - 1));
+    expect(await page.evaluate(() => Date.now())).toBe(starts - 1);
     await expect(button).toBeVisible();
     await page.clock.fastForward(1);
     const closed = page.getByText('Signups are closed.', { exact: true });

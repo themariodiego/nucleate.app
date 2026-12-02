@@ -92,12 +92,13 @@ export function EventsScreen() {
   );
 }
 
-function signupStatus(event: EventDetail, cancelled: boolean) {
+function signupStatus(event: EventDetail, message: ReturnType<typeof useEvent>['message']) {
   if (event.signup === 'waiting') return event.signupOpen ? words.waiting : words.closedWaiting;
   if (event.signup === 'confirmed')
     return event.signupOpen ? words.confirmed : words.closedConfirmed;
   if (!event.signupOpen) return words.closed;
-  return cancelled ? words.cancelled : words.notSignedUp;
+  if (message === 'left') return words.left;
+  return message === 'cancelled' ? words.cancelled : words.notSignedUp;
 }
 
 export function EventScreen({ id }: { id: string }) {
@@ -218,12 +219,14 @@ function MemberEvent({ id }: { id: string }) {
           <dt className="text-body-sm text-ink-soft">{words.audience}</dt>
           <dd className="w-fit">{event.audience}</dd>
         </div>
-        <div>
-          <dt className="sr-only">{words.availability}</dt>
-          <dd className="w-fit rounded-field bg-yellow-tint px-12 py-4 text-body-sm">
-            {words.places(event.placesLeft)}
-          </dd>
-        </div>
+        {event.signupOpen && (
+          <div>
+            <dt className="sr-only">{words.availability}</dt>
+            <dd className="w-fit rounded-field bg-yellow-tint px-12 py-4 text-body-sm">
+              {words.places(event.placesLeft)}
+            </dd>
+          </div>
+        )}
       </dl>
       <section aria-label={words.registration} className="grid justify-items-start gap-8">
         <p
@@ -232,7 +235,7 @@ function MemberEvent({ id }: { id: string }) {
           ref={!event.signupOpen ? recoverFocus : undefined}
           tabIndex={!event.signupOpen ? -1 : undefined}
         >
-          {signupStatus(event, message === 'cancelled')}
+          {signupStatus(event, message)}
         </p>
         {message === 'check' && (
           <p role="alert" className="text-body-sm">
