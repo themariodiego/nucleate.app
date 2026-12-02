@@ -12,6 +12,9 @@ export function useEvent(chapter: string, id: string, member: string) {
   const [answer, setAnswer] = useState<Answer>({ state: 'loading' });
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<'cancelled' | 'check' | null>(null);
+  const [rosterVerified, setRosterVerified] = useState(false);
+  const foreground = useRef(document.visibilityState === 'visible');
+  const visit = useRef(0);
   const version = useRef(0);
   const writing = useRef(false);
   const recover = useRef(false);
@@ -24,9 +27,13 @@ export function useEvent(chapter: string, id: string, member: string) {
   }, []);
   const readAt = useCallback(
     async (request: number) => {
+      const atVisit = visit.current;
       try {
         const data = await api.event(chapter, id, member);
-        if (request === version.current) setAnswer({ state: 'ready', data });
+        if (request === version.current) {
+          setAnswer({ state: 'ready', data });
+          setRosterVerified(foreground.current && atVisit === visit.current);
+        }
       } catch (error) {
         if (request === version.current) refuse(error);
       }
@@ -38,11 +45,30 @@ export function useEvent(chapter: string, id: string, member: string) {
   }, [readAt]);
   useEffect(() => {
     void read();
-    const focus = () => void read();
+    // Other tabs share this session cookie. Hide the names while away, including while a
+    // returning tab waits for the server to confirm the same owner. Keep its controls mounted.
+    const cover = () => {
+      visit.current++;
+      foreground.current = false;
+      setRosterVerified(false);
+    };
+    const focus = () => {
+      cover();
+      foreground.current = document.visibilityState === 'visible';
+      void read();
+    };
+    const visibility = () => {
+      if (document.hidden) cover();
+      else focus();
+    };
+    window.addEventListener('blur', cover);
     window.addEventListener('focus', focus);
+    document.addEventListener('visibilitychange', visibility);
     return () => {
       version.current++;
+      window.removeEventListener('blur', cover);
       window.removeEventListener('focus', focus);
+      document.removeEventListener('visibilitychange', visibility);
     };
   }, [read]);
   useLive(chapter, {
@@ -86,5 +112,5 @@ export function useEvent(chapter: string, id: string, member: string) {
     recover.current = false;
     if (document.activeElement === document.body) node.focus();
   }
-  return { answer, pending, message, change, read, recoverFocus, recover };
+  return { answer, pending, message, change, read, recoverFocus, recover, rosterVerified };
 }

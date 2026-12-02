@@ -100,6 +100,7 @@ function MemberEvent({ id }: { id: string }) {
   const { chapter, member } = useMe();
   const {
     answer: result,
+    rosterVerified,
     pending,
     message,
     change,
@@ -252,13 +253,16 @@ function MemberEvent({ id }: { id: string }) {
         )}
       </section>
       {event.attendees && (
-        <section className="grid gap-8">
+        <section
+          aria-hidden={!rosterVerified || undefined}
+          className={`grid gap-8 ${rosterVerified ? '' : 'invisible'}`}
+        >
           <h2 className="w-fit text-title-sm">{words.attendees}</h2>
           {event.attendees.length ? (
             <ul aria-label={words.attendees} className="grid gap-4">
               {event.attendees.map((person) => (
                 <li key={person.id} className="w-fit wrap-anywhere">
-                  {person.name || words.unnamed}
+                  {(rosterVerified && person.name) || words.unnamed}
                 </li>
               ))}
             </ul>

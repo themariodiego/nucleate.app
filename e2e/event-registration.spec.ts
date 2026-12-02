@@ -1,3 +1,4 @@
+import { holdAnswers } from './support/keyboard';
 import { expect } from '@playwright/test';
 import { test } from './support/evidence';
 
@@ -37,3 +38,39 @@ test('A replaced owner session cannot write from its old event or reopen its ros
   await expect(page.getByRole('button', { name: 'Sign up', exact: true })).toBeVisible();
   await expect(roster).toHaveCount(0);
 });
+
+for (const replaced of [false, true]) {
+  test(`Returning to an event conceals the owner roster until ${replaced ? 'the replacement account is identified' : 'the same owner is verified'} @phone`, async ({
+    page,
+    as,
+    context,
+  }) => {
+    await as('alpha.lead');
+    await page.goto(path);
+    const roster = page.getByText('Aksel Example', { exact: true });
+    await expect(roster).toBeVisible();
+    const action = page.getByRole('button', { name: 'Sign up', exact: true });
+    await action.focus();
+    const other = await context.newPage();
+    await other.goto('/alpha/home');
+    // Headless tabs share cookies, but do not switch window focus like a headed browser.
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    if (replaced) await as('alpha.member3');
+    const held = await holdAnswers(page, '/api/c/alpha/events/alpha-welcome');
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await held.requested;
+    try {
+      await expect(roster).toHaveCount(0);
+    } finally {
+      held.answer(true);
+    }
+    if (replaced) {
+      await expect(page.getByRole('button', { name: 'Reload page' })).toBeFocused();
+      await expect(roster).toHaveCount(0);
+    } else {
+      await expect(roster).toBeVisible();
+      await expect(action).toBeFocused();
+    }
+    await other.close();
+  });
+}
