@@ -321,6 +321,7 @@ export function reviewerOf(
  * the holder snoozed the nudges about it; both null otherwise.
  */
 export const taskSchema = z.object({
+  event: z.object({ id: z.string(), title: z.string() }).optional(),
   id: z.string(),
   title: z.string(),
   why: z.string(),

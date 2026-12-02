@@ -10,6 +10,7 @@ import {
   type ChapterContents,
   type ChapterSettings,
   type ChecklistChange,
+  type CrewChange,
   type Feed,
   type FeedPage,
   type Publication,
@@ -94,6 +95,9 @@ import {
   playbookSuggestions,
   publications,
   events,
+  eventRoles,
+  eventBudgetLines,
+  eventTasks,
   signups,
   settings,
   submissions,
@@ -115,6 +119,7 @@ import {
   unreadFeedbackCount,
   type FeedbackAction,
 } from './feedback';
+import { eventCrew } from './crew';
 import { eventsFor, eventFor } from './events';
 import { feedFor, publicationFor } from './feed';
 import {
@@ -178,6 +183,9 @@ function empty(tx: Transaction): void {
     onboardingProgress,
     onboardingSteps,
     feedFeedback,
+    eventRoles,
+    eventBudgetLines,
+    eventTasks,
     signups,
     events,
     publications,
@@ -1034,6 +1042,7 @@ export class ChapterStore extends DurableObject<Env> {
       tx.insert(events)
         .values({
           id: 'crew-workshop',
+          approvedBudgetMinor: 20000,
           ownerId: actor.id,
           title: 'Crew workshop',
           description: 'Plan a chapter workshop together.',
@@ -1048,6 +1057,16 @@ export class ChapterStore extends DurableObject<Env> {
         .run();
       return true;
     });
+  }
+
+  crewFor(userId: string, id: string, change?: CrewChange) {
+    const result = this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      return actor && eventCrew(tx, actor, id, change);
+    });
+    if (change?.kind === 'checklist' && result && typeof result !== 'string')
+      this.broadcast(liveEvents.tasks);
+    return result;
   }
 
   eventsFor(userId: string) {

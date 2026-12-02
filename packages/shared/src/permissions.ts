@@ -57,11 +57,12 @@ const allowed = {
   'publish-tasks': { roles: ['lead', 'coordinator'] },
   'assign-tasks': { roles: ['lead', 'coordinator'] },
   'review-tasks': { roles: ['lead'], reviewer: true },
+  'manage-event-crew': { roles: [], owner: true },
   'edit-comments': { roles: [], author: true },
   'delete-comments': { roles: ['lead'], author: true },
 } as const satisfies Record<
   string,
-  { roles: readonly Role[]; teamCoordinator?: true; reviewer?: true; author?: true }
+  { roles: readonly Role[]; teamCoordinator?: true; reviewer?: true; author?: true; owner?: true }
 >;
 export type Action = keyof typeof allowed;
 export const actions = Object.keys(allowed) as Action[];
@@ -82,7 +83,10 @@ export type AuthorAction = {
 }[Action];
 
 /** The actions that are asked of nothing but the member's role. */
-export type RoleAction = Exclude<Action, TeamAction | ReviewAction | AuthorAction>;
+export type RoleAction = Exclude<
+  Action,
+  TeamAction | ReviewAction | AuthorAction | 'manage-event-crew'
+>;
 
 /**
  * Whether a member of a chapter may do something there. The one place that decides it: a chapter's
@@ -91,6 +95,14 @@ export type RoleAction = Exclude<Action, TeamAction | ReviewAction | AuthorActio
  * asked for a task in review with the task, and one asked for a comment with the comment, the
  * same way.
  */
+interface EventSubject {
+  ownerId: string;
+}
+export function can(
+  actor: { id: string; role: Role },
+  action: 'manage-event-crew',
+  event: EventSubject,
+): boolean;
 export function can(actor: { role: Role }, action: RoleAction): boolean;
 export function can(
   actor: { id: string; role: Role },
@@ -110,10 +122,12 @@ export function can(
 export function can(
   actor: { id?: string; role: Role },
   action: Action,
-  subject?: TeamSubject | ReviewSubject | CommentSubject,
+  subject?: TeamSubject | ReviewSubject | CommentSubject | EventSubject,
 ) {
   // Nobody reviews their own work, whatever their role: asked before the role is.
   if (subject && 'holder' in subject && subject.holder === actor.id) return false;
+  if (action === 'manage-event-crew')
+    return Boolean(subject && 'ownerId' in subject && actor.id && actor.id === subject.ownerId);
   if (whoMay(action).includes(actor.role)) return true;
   if (subject && 'coordinator' in subject && 'teamCoordinator' in allowed[action]) {
     return Boolean(subject.coordinator && subject.coordinator === actor.id);

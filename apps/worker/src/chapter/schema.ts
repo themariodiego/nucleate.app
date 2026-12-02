@@ -515,6 +515,8 @@ export const events = sqliteTable('events', {
   endsAt: integer({ mode: 'timestamp_ms' }).notNull(),
   publishedAt: integer({ mode: 'timestamp_ms' }),
   capacity: integer().notNull(),
+  budgetCurrency: text().notNull().default('DKK'),
+  approvedBudgetMinor: integer(),
 });
 
 export const signups = sqliteTable(
@@ -530,4 +532,35 @@ export const signups = sqliteTable(
     createdAt,
   },
   (row) => [primaryKey({ columns: [row.eventId, row.memberId] })],
+);
+
+export const eventRoles = sqliteTable('event_roles', {
+  id,
+  eventId: text()
+    .notNull()
+    .references(() => events.id),
+  name: text().notNull(),
+  holderId: text().references(() => members.id),
+});
+export const eventBudgetLines = sqliteTable('event_budget_lines', {
+  id,
+  eventId: text()
+    .notNull()
+    .references(() => events.id),
+  name: text().notNull(),
+  planned: integer().notNull(),
+  spent: integer().notNull(),
+});
+export const eventTasks = sqliteTable(
+  'event_tasks',
+  {
+    taskId: text()
+      .primaryKey()
+      .references(() => tasks.id),
+    eventId: text()
+      .notNull()
+      .references(() => events.id),
+    item: text().notNull(),
+  },
+  (row) => [uniqueIndex('event_checklist_item').on(row.eventId, row.item)],
 );
