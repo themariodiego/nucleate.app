@@ -111,6 +111,7 @@ test('AC3: the event owner sees the confirmed attendees @phone', async ({ page }
   await test.step('Carl sees Greta on the attendee list', async () => {
     await visit('carl');
     const list = page.getByRole('list', { name: 'Who’s coming' });
+    await list.scrollIntoViewIfNeeded();
     await expect(closeUp(page.getByRole('heading', { name: 'Who’s coming' }))).toBeVisible();
     await expect(closeUp(list.getByRole('listitem'))).toHaveText(names.greta);
   });
