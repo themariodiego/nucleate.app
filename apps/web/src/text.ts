@@ -211,6 +211,7 @@ export const text = {
     signInForDraft:
       'Your session has ended. Sign in with the same account to continue your proposal in this tab.',
     signInToRead: 'Your session has ended. Sign in again to continue.',
+    budgetMaximum: (maximum: string) => `Enter an estimate of ${maximum} or less.`,
     budgetPrecision: (currency: string, digits: number) =>
       digits === 0
         ? `Enter a whole amount in ${currency}, such as 0 or 12.`

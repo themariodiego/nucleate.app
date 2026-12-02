@@ -179,7 +179,7 @@ function Proposals({ mode }: { mode: 'form' | 'list' }) {
       ) : result.data.proposals.length ? (
         <ul aria-label={words.mine} className="divide-y divide-line">
           {result.data.proposals.map((p) => (
-            <li key={p.id} className="grid justify-items-start py-8">
+            <li key={p.id} className="grid justify-items-start gap-8 py-8">
               <Link
                 className={titleLink}
                 state={pressed}

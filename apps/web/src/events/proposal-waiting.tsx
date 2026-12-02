@@ -15,7 +15,7 @@ export function ProposalWaiting({ mode }: { mode: ProposalMode }) {
       <div aria-hidden className="grid grid-cols-1 gap-24">
         {waitingLine(title, 'text-title sm:text-title-lg')}
         {mode === 'list' ? (
-          <div className="grid justify-items-start py-8">
+          <div className="grid justify-items-start gap-8 py-8">
             {waitingLine(words.detail, link)}
             {waitingLine(words.statuses.proposed)}
           </div>

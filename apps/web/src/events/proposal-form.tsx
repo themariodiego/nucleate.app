@@ -1,6 +1,7 @@
 import {
   budgetFractionDigits,
-  minorAmount,
+  displayBudget,
+  parseBudget,
   newProposalSchema,
   proposalDraftSchema,
   proposalLimits,
@@ -40,6 +41,7 @@ export function ProposalForm({
   );
   const draft = saved ?? { ...empty, currency };
   const changedCurrency = draft.currency !== currency;
+  const budgetMinor = changedCurrency ? undefined : parseBudget(draft.budget, currency);
   const [invalid, setInvalid] = useState<FieldName[]>([]);
   const [error, setError] = useState<'signed-out' | 'member-changed' | 'failed'>();
   const [recoverFocus, setRecoverFocus] = useState(false);
@@ -54,7 +56,9 @@ export function ProposalForm({
     error: !invalid.includes(name)
       ? undefined
       : name === 'budget' && draft.budget && !changedCurrency
-        ? words.budgetPrecision(currency, budgetFractionDigits(currency))
+        ? budgetMinor === 'maximum'
+          ? words.budgetMaximum(displayBudget(proposalLimits.budgetMinor, currency))
+          : words.budgetPrecision(currency, budgetFractionDigits(currency))
         : words.required[name],
     onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       setError(undefined);
@@ -71,14 +75,13 @@ export function ProposalForm({
     event.preventDefault();
     if (busy) return;
     const form = event.currentTarget;
-    const budgetMinor = changedCurrency ? undefined : minorAmount(draft.budget, currency);
     const wrong = (Object.keys(empty) as FieldName[]).filter((f) =>
       f === 'budget'
-        ? budgetMinor === undefined
+        ? typeof budgetMinor !== 'number'
         : !newProposalSchema.shape[f].safeParse(draft[f]).success,
     );
     setInvalid(wrong);
-    if (wrong.length || !saved || budgetMinor === undefined) {
+    if (wrong.length || !saved || typeof budgetMinor !== 'number') {
       const first = form.elements.namedItem(wrong[0] ?? 'title');
       if (first instanceof HTMLElement) first.focus();
       return;
