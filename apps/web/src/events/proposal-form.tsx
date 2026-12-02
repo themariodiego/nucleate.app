@@ -1,4 +1,5 @@
 import {
+  budgetFractionDigits,
   minorAmount,
   newProposalSchema,
   proposalDraftSchema,
@@ -42,7 +43,11 @@ export function ProposalForm({ currency, refresh }: { currency: string; refresh:
     required: true,
     readOnly: busy,
     value: name === 'budget' && changedCurrency ? '' : draft[name],
-    error: invalid.includes(name) ? words.required[name] : undefined,
+    error: !invalid.includes(name)
+      ? undefined
+      : name === 'budget' && draft.budget && !changedCurrency
+        ? words.budgetPrecision(currency, budgetFractionDigits(currency))
+        : words.required[name],
     onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       setError(undefined);
       setInvalid(invalid.filter((f) => f !== name));
@@ -132,9 +137,9 @@ export function ProposalForm({ currency, refresh }: { currency: string; refresh:
     );
   return (
     <form className="grid grid-cols-1 gap-16" onSubmit={(event) => void submit(event)} noValidate>
-      <Field {...field('title')} maxLength={proposalLimits.title} />
+      <TextArea {...field('title')} lines={1} maxLength={proposalLimits.title} />
       <TextArea {...field('goal')} lines={1} maxLength={proposalLimits.goal} />
-      <Field {...field('audience')} maxLength={proposalLimits.audience} />
+      <TextArea {...field('audience')} lines={1} maxLength={proposalLimits.audience} />
       <Field {...field('roughDate')} type="date" />
       <TextArea {...field('needs')} lines={1} maxLength={proposalLimits.needs} />
       <Field

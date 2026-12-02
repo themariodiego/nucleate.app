@@ -49,11 +49,14 @@ function money(code: string) {
   });
 }
 
+export const budgetFractionDigits = (currency: string) =>
+  money(currency).resolvedOptions().maximumFractionDigits ?? 0;
+
 /** Convert the typed decimal exactly, using the currency's own number of fraction digits. */
 export function minorAmount(typed: string, currency: string): number | undefined {
   const match = /^(\d+)(?:\.(\d+))?$/.exec(typed.trim());
   if (!match) return undefined;
-  const digits = money(currency).resolvedOptions().maximumFractionDigits ?? 0;
+  const digits = budgetFractionDigits(currency);
   const fraction = match[2] ?? '';
   if (fraction.length > digits) return undefined;
   const minor = Number((match[1] ?? '') + fraction.padEnd(digits, '0'));

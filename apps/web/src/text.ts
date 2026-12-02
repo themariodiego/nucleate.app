@@ -210,6 +210,10 @@ export const text = {
     signInForDraft:
       'Your session has ended. Sign in with the same account to continue your proposal in this tab.',
     signInToRead: 'Your session has ended. Sign in again to continue.',
+    budgetPrecision: (currency: string, digits: number) =>
+      digits === 0
+        ? `Enter a whole amount in ${currency}, such as 0 or 12.`
+        : `Enter an amount in ${currency} with up to ${digits} decimal ${digits === 1 ? 'place' : 'places'}, such as 0 or ${(12.5).toFixed(digits)}.`,
     currencyChanged: (amount: string, code: string) =>
       `Your draft estimate was ${amount} ${code}. Enter it in the chapter’s current currency.`,
     required: {
