@@ -1,6 +1,8 @@
 # NA-46 · Propose an event
 
-**Verdict — returned to In Progress.** Independent code and design review found two must-fix issues on `cc4e6bf`.
+**Verdict — returned to In Progress for a second correction.** Fresh code and design reviewers on `ef24947` found a stale-account draft read and a keyboard recovery issue. The expired-session return works for its tested paths.
+
+## First review at `cc4e6bf`
 
 | Criterion | Coverage |
 | --- | --- |
@@ -22,3 +24,17 @@
 - Let long title and audience inputs wrap so the member can check them on a phone. Screenshot `test-results/design/NA-46/form-long-title.phone.png`.
 
 The design reviewer checked Events, event detail, proposal creation, the member’s list and proposal detail at 390 × 844 and 1440 × 900. The builder’s full 377-case regression passed on `8b6fe6b`. This review returned the story before the approval regression.
+
+## Second review at `ef24947`
+
+Both criterion tests passed review. AC1 checks all submitted values, including the full date and currency. AC2 checks the status and the lead’s comment as the owner. The builder’s full regression passed 389 browser cases.
+
+### Must fix
+
+- A tab whose chapter shell still identifies the former member can open that member’s private draft after another tab switches the active account. The proposals read succeeds for the new member, but the form selects local storage using the old identity. Bind the read and draft display to the current, verified chapter member. Cover returning to the form in the original tab while a different account is signed in. See `apps/web/src/events/proposal-page.tsx`, line 162.
+- When a keyboard submission receives 412 because the account changed, the focused form disappears and focus falls to the document body. Focus the replacement recovery control and associate the explanation with it. Reproduced at both sizes using a real account switch. Screenshot `test-results/design/na-46/form-account-switch.phone.png`.
+
+### Should fix
+
+- An estimate above the allowed maximum currently gets decimal-precision advice even when its precision is correct. Explain the maximum in the chapter currency. See `apps/web/src/events/proposal-form.tsx`, line 50.
+- Give the focused proposal link enough clearance above the status text in the member’s list. Screenshot `test-results/design/na-46/list-focus.phone.png`.
