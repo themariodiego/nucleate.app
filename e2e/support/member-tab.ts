@@ -20,8 +20,8 @@ export async function holdMemberResponse(
     done = resolve;
   });
   let holding = true;
-  const handler = async (route: Route) => {
-    if (!holding || route.request().method() !== method) return route.fallback();
+  const pending = new Set<Promise<void>>();
+  const deliver = async (route: Route) => {
     const response = options.beforeCommit ? undefined : await route.fetch();
     arrived(response?.status());
     await gate;
@@ -31,6 +31,18 @@ export async function holdMemberResponse(
     );
     done();
   };
+  const handler = (route: Route) => {
+    if (!holding || route.request().method() !== method) return route.fallback();
+    const reply = deliver(route);
+    pending.add(reply);
+    return reply.finally(() => {
+      pending.delete(reply);
+    });
+  };
+  const release = () => {
+    holding = false;
+    resume();
+  };
   await page.route(url, handler);
   return {
     held,
@@ -38,11 +50,14 @@ export async function holdMemberResponse(
     letNewThrough() {
       holding = false;
     },
-    release() {
-      holding = false;
-      resume();
+    release,
+    async remove() {
+      release();
+      // Removing the page's last interceptor lets Chromium continue requests still held by it.
+      // Drain every captured reply, including a second focus read still fetching its response.
+      await Promise.all(pending);
+      await page.unroute(url, handler);
     },
-    remove: () => page.unroute(url, handler),
   };
 }
 
@@ -54,6 +69,7 @@ export async function changeInOtherTab(other: Page, account: { name: string; cha
 
 interface TabReturn {
   url: string;
+  verificationStatus?: number;
   switchAccount?: { name: string; chapter: string } | ((other: Page) => Promise<void>);
   covered: () => Promise<void>;
   whileHeld?: () => Promise<void>;
@@ -64,7 +80,9 @@ export async function returnToMemberTab(page: Page, options: TabReturn) {
   // Headless Chromium may keep several pages focused. Send the actual lifecycle events there too.
   await page.evaluate(() => window.dispatchEvent(new Event('blur')));
   const other = await page.context().newPage();
-  const read = await holdMemberResponse(page, options.url, 'GET');
+  const read = await holdMemberResponse(page, options.url, 'GET', {
+    ...(options.verificationStatus !== undefined && { status: options.verificationStatus }),
+  });
   try {
     await other.bringToFront();
     await options.covered();
@@ -79,7 +97,6 @@ export async function returnToMemberTab(page: Page, options: TabReturn) {
       await options.covered();
     }
   } finally {
-    read.release();
     await read.remove();
     await other.close();
   }
