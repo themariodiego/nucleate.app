@@ -29,8 +29,9 @@ test('a save keeps the newer draft field and a crossing save shows both values f
   await button(page, 'Save draft').click();
   expect(await reply.held).toBe(204);
   await location.fill('West hall');
-  await reply.remove();
+  reply.release();
   await expect(page.getByText('Draft saved.', { exact: true })).toBeVisible();
+  await reply.remove();
   await expect(location).toHaveValue('West hall');
   await page.reload();
   await expect(location).toHaveValue('West hall');
@@ -56,9 +57,10 @@ test('a save keeps the newer draft field and a crossing save shows both values f
     },
     204,
   );
-  await crossed.remove();
+  crossed.release();
   await expect(location).toHaveValue('West hall');
   await expect(page.getByText('East hall', { exact: true })).toBeVisible();
+  await crossed.remove();
   await button(page, 'Use my edits').click();
   await button(page, 'Save draft').click();
   const saved = page.getByText('Draft saved.', { exact: true });
@@ -109,10 +111,11 @@ test('a lost question receipt reconciles once across reload, without consuming t
   await button(page, 'Ask a question').click();
   expect(await reply.held).toBe(204);
   await message.fill('A separate follow-up.');
-  await reply.remove();
+  reply.release();
   await expect(
     page.getByRole('list', { name: 'Lead comments' }).getByText('Is the hall open?'),
   ).toBeVisible();
+  await reply.remove();
   await page.reload();
   await expect(message).toHaveValue('A separate follow-up.');
   await gamma.signInAs('nora');
@@ -231,9 +234,10 @@ test('the waiting layout, pending action, question and second approval give a vi
   const y = () => footer.evaluate((e) => e.getBoundingClientRect().top + scrollY);
   const waiting = await y();
   await expect(page.getByRole('button', { name: 'Approve proposal' })).toHaveCount(0);
-  await read.remove();
+  read.release();
   const approve = button(page, 'Approve proposal');
   await expect(approve).toBeVisible();
+  await read.remove();
   expect(Math.abs((await y()) - waiting)).toBeLessThan(190);
   await expect(page.getByText('Proposed by ' + name)).toBeVisible();
   const noOverflow = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
@@ -244,10 +248,12 @@ test('the waiting layout, pending action, question and second approval give a vi
   await held.held;
   await expect(approve).toHaveAttribute('aria-busy', 'true');
   await expect(button(page, 'Decline proposal')).not.toHaveAttribute('aria-busy', 'true');
-  await held.remove();
+  // Let the real follow-up GET finish before removing Chromium’s route interceptor.
+  held.release();
   const receipt = page.getByText('Approval recorded.', { exact: true });
   await expect(receipt).toBeFocused();
   await expect(receipt).toBeInViewport();
+  await held.remove();
   await gamma.signInAs('nora');
   await page.reload();
   await approve.press('Enter');
@@ -271,9 +277,10 @@ test('retry sends the original question after reload and a different lead cannot
   await button(page, 'Ask a question').click();
   await refusal.held;
   await message.fill('My separate follow-up');
-  await refusal.remove();
+  refusal.release();
   const retry = button(page, 'Retry previous change');
   await expect(retry).toBeVisible();
+  await refusal.remove();
   await gamma.signInAs('nora');
   await page.reload();
   await expect(message).toHaveValue('');
