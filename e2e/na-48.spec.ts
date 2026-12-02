@@ -26,7 +26,7 @@ const myStatus = (page: Page, words: string) => closeUp(page.getByText(words, { 
 const press = (page: Page, name: string) =>
   page.getByRole('button', { name, exact: true }).press('Enter');
 
-test('AC1: sign up, wait for a full event and take a cancelled place', async ({ page }) => {
+test('AC1: sign up, wait for a full event and take a cancelled place @phone', async ({ page }) => {
   const { visit } = await workshop(page);
   await visit('greta');
   await test.step('Greta takes the last place', async () => {
@@ -51,7 +51,7 @@ test('AC1: sign up, wait for a full event and take a cancelled place', async ({ 
   });
 });
 
-test('AC2: receive a reminder the day before the event', async ({ page }) => {
+test('AC2: receive a reminder the day before the event @phone', async ({ page }) => {
   const { visit, slug, path } = await workshop(page);
   await visit('nora');
   await test.step('Nora signs up for the workshop', async () => {
@@ -89,7 +89,7 @@ test('AC2: receive a reminder the day before the event', async ({ page }) => {
   });
 });
 
-test('AC3: the event owner sees the confirmed attendees', async ({ page }) => {
+test('AC3: the event owner sees the confirmed attendees @phone', async ({ page }) => {
   const { visit } = await workshop(page);
   await visit('greta');
   await test.step('Greta signs up for Carl’s event', async () => {
