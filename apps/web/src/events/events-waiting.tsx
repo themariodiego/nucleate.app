@@ -52,6 +52,7 @@ export function EventWaiting() {
         </div>
         <div className="grid justify-items-start gap-8">
           {waitingLine(words.notSignedUp)}
+          <p className="invisible text-body-sm">{words.checked}</p>
           <div>{waitingButton(words.join)}</div>
         </div>
         <div>{waitingButton(words.calendar)}</div>

@@ -197,3 +197,24 @@ for (const replaced of [false, true]) {
     }
   });
 }
+
+test('Checking a lost signup response keeps its focused action and calendar in place @phone', async ({
+  page,
+  as,
+}) => {
+  await as('alpha.member1');
+  await page.goto(path);
+  const button = signup(page);
+  await button.focus();
+  const calendar = page.getByRole('button', { name: 'Add to calendar' });
+  const top = (control: typeof button) =>
+    control.evaluate((node) => node.getBoundingClientRect().top + window.scrollY);
+  const original = [await top(button), await top(calendar)];
+  await page.route(endpoint + '/signup', (route) => route.abort());
+  await button.press('Enter');
+  await expect(page.getByRole('alert')).toHaveText(
+    'The change could not be confirmed. We checked your signup again.',
+  );
+  await expect(button).toBeFocused();
+  expect([await top(button), await top(calendar)]).toEqual(original);
+});

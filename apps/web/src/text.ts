@@ -636,7 +636,7 @@ export const text = {
     openFailed: 'This notification could not be opened',
     stopping: 'Updating email preferences…',
     // One line: what will be listed here.
-    none: 'Task updates, cheers and comments on your work will appear here.',
+    none: 'Event reminders, task updates, cheers and comments on your work will appear here.',
     notLoaded: 'The notifications could not be loaded.',
     // Each sentence has the task's title after it, in quotes, as a link, and `after` ends it: for
     // a task given to somebody else, with their name.

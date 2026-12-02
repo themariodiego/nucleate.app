@@ -237,8 +237,12 @@ function MemberEvent({ id }: { id: string }) {
         >
           {signupStatus(event, message)}
         </p>
-        {message === 'check' && (
-          <p role="alert" className="text-body-sm">
+        {event.signupOpen && (
+          <p
+            role={message === 'check' ? 'alert' : undefined}
+            aria-hidden={message !== 'check' || undefined}
+            className={message === 'check' ? 'text-body-sm' : 'invisible text-body-sm'}
+          >
             {words.checked}
           </p>
         )}

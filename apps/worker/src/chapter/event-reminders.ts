@@ -34,10 +34,17 @@ export function remindAboutEvents(tx: Transaction, now: Date) {
   let wake: Date | undefined;
   if (!rows.length) return wake;
   const chapterZone = settingsForTasks(tx).timeZone;
+  const deadlines = new Map<string, { day: string; due: Date }>();
   for (const row of rows) {
     const zone = row.zone ?? row.signupZone ?? chapterZone;
-    const day = addDays(dateIn(row.start, zone), -1);
-    const due = momentOf(day, nudgeRules.morningHour, zone);
+    const key = row.start.getTime() + '/' + zone;
+    let deadline = deadlines.get(key);
+    if (!deadline) {
+      const day = addDays(dateIn(row.start, zone), -1);
+      deadline = { day, due: momentOf(day, nudgeRules.morningHour, zone) };
+      deadlines.set(key, deadline);
+    }
+    const { day, due } = deadline;
     if (due > now) {
       if (!wake || due < wake) wake = due;
     } else if (dateIn(now, zone) === day) {
