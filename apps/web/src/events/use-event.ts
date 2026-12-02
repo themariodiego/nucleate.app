@@ -15,6 +15,7 @@ export function useEvent(chapter: string, id: string, member: string) {
   const [rosterVerified, setRosterVerified] = useState(false);
   const foreground = useRef(document.visibilityState === 'visible');
   const visit = useRef(0);
+  const changes = useRef(0);
   const version = useRef(0);
   const writing = useRef(false);
   const recover = useRef(false);
@@ -110,11 +111,15 @@ export function useEvent(chapter: string, id: string, member: string) {
       document.removeEventListener('visibilitychange', visibility);
     };
   }, [read, refresh]);
+  function eventChanged() {
+    changes.current++;
+    refresh();
+  }
   useLive(chapter, {
     onFirstOpen: refresh,
-    onReopen: refresh,
+    onReopen: eventChanged,
     onEvent: (event) => {
-      if (event === liveEvents.events) refresh();
+      if (event === liveEvents.events) eventChanged();
     },
   });
   async function change(joined: boolean) {
@@ -122,6 +127,7 @@ export function useEvent(chapter: string, id: string, member: string) {
     writing.current = true;
     const request = ++version.current;
     let recoveryVisit: number | undefined;
+    let recoveredThrough = changes.current;
     setPending(true);
     setMessage(null);
     try {
@@ -140,6 +146,7 @@ export function useEvent(chapter: string, id: string, member: string) {
       }
       // A lost reply can follow a committed change. Read it back before offering another action.
       recoveryVisit = visit.current;
+      recoveredThrough = changes.current;
       const latest = await readAt(request);
       if (latest?.signupOpen && request === version.current) setMessage('check');
     } finally {
@@ -153,7 +160,9 @@ export function useEvent(chapter: string, id: string, member: string) {
     if (
       request === version.current &&
       !needsRetry.current &&
-      (recoveryVisit === undefined || (foreground.current && recoveryVisit !== visit.current))
+      (recoveryVisit === undefined ||
+        recoveredThrough !== changes.current ||
+        (foreground.current && recoveryVisit !== visit.current))
     )
       await read();
   }
