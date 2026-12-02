@@ -1,11 +1,13 @@
 import { expect, type Page, type Route } from '@playwright/test';
 
-/** Hold real replies already fetched as the requester, or hold a write before it commits. */
+type HoldOptions = { beforeCommit?: boolean; status?: number } | { refuseBeforeCommit: number };
+
+/** A status overrides the reply to a real commit. A pre-commit refusal never sends the write. */
 export async function holdMemberResponse(
   page: Page,
   url: string,
   method: 'GET' | 'PUT' | 'POST',
-  options: { beforeCommit?: boolean; status?: number } = {},
+  options: HoldOptions = {},
 ) {
   let arrived!: (status?: number) => void;
   let resume!: () => void;
@@ -22,13 +24,19 @@ export async function holdMemberResponse(
   let holding = true;
   const pending = new Set<Promise<void>>();
   const deliver = async (route: Route) => {
-    const response = options.beforeCommit ? undefined : await route.fetch();
-    arrived(response?.status());
-    await gate;
-    const committed = response ?? (await route.fetch());
-    await route.fulfill(
-      options.status === undefined ? { response: committed } : { status: options.status },
-    );
+    if ('refuseBeforeCommit' in options) {
+      arrived();
+      await gate;
+      await route.fulfill({ status: options.refuseBeforeCommit });
+    } else {
+      const response = options.beforeCommit ? undefined : await route.fetch();
+      arrived(response?.status());
+      await gate;
+      const committed = response ?? (await route.fetch());
+      await route.fulfill(
+        options.status === undefined ? { response: committed } : { status: options.status },
+      );
+    }
     done();
   };
   const handler = (route: Route) => {
@@ -86,8 +94,11 @@ export async function returnToMemberTab(page: Page, options: TabReturn) {
   try {
     await other.bringToFront();
     await options.covered();
-    if (typeof options.switchAccount === 'function') await options.switchAccount(other);
-    else if (options.switchAccount) await changeInOtherTab(other, options.switchAccount);
+    if (options.switchAccount) {
+      if (typeof options.switchAccount === 'function') await options.switchAccount(other);
+      else await changeInOtherTab(other, options.switchAccount);
+      await options.covered();
+    }
     await page.bringToFront();
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     await read.held;
