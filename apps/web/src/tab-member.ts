@@ -1,0 +1,123 @@
+import { memberChanged } from './api';
+
+export interface MemberAnswer<T> {
+  memberId: string;
+  data: T;
+}
+export type ReadMember<T> = (chapter: string, expectedMember: string) => Promise<MemberAnswer<T>>;
+type State<T> =
+  | { kind: 'checking' }
+  | { kind: 'changed' }
+  | { kind: 'refused'; error: unknown }
+  | { kind: 'ready'; data: T };
+
+/** One authenticated resource in one chapter. A new read function or owner gets a fresh guard. */
+export function createTabMember<T>(
+  chapter: string,
+  member: string,
+  read: ReadMember<T>,
+  beforeCover?: () => void,
+) {
+  let state: State<T> = { kind: 'checking' };
+  let foreground = false;
+  let visit = 0;
+  let owner = 0;
+  const listeners = new Set<() => void>();
+  const waiting = new Set<() => void>();
+
+  function publish(next: State<T>) {
+    if (next.kind === 'checking' && state.kind === 'checking') return;
+    if (state.kind !== 'checking' && next.kind !== 'ready') beforeCover?.();
+    state = next;
+    for (const listener of listeners) listener();
+    for (const waiter of [...waiting]) waiter();
+  }
+  function accept(answer: MemberAnswer<T>) {
+    if (answer.memberId === member) {
+      publish({ kind: 'ready', data: answer.data });
+      return true;
+    }
+    owner++;
+    publish({ kind: 'changed' });
+    return false;
+  }
+  async function verify(at: number) {
+    try {
+      const answer = await read(chapter, member);
+      if (at === visit) accept(answer);
+    } catch (error) {
+      if (at !== visit) return;
+      owner++;
+      publish(memberChanged(error) ? { kind: 'changed' } : { kind: 'refused', error });
+    }
+  }
+  function check() {
+    if (!foreground) return;
+    const at = ++visit;
+    publish({ kind: 'checking' });
+    void verify(at);
+  }
+  function leave() {
+    foreground = false;
+    visit++;
+    publish({ kind: 'checking' });
+  }
+  function ticket() {
+    if (state.kind !== 'ready') return;
+    const issued = visit;
+    const identity = owner;
+    const current = () => issued === visit && owner === identity && state.kind === 'ready';
+    return {
+      current,
+      update: (answer: MemberAnswer<T>) => current() && accept(answer),
+      /** Deliver an outcome in the verified view. A crossed write may need a post-commit read. */
+      resume(deliver: (sameVisit: boolean, data: T) => void, refreshOnReturn = false) {
+        if (identity === owner && issued !== visit && refreshOnReturn) check();
+        return new Promise<boolean>((resolve, reject) => {
+          const finish = () => {
+            if (identity === owner && state.kind === 'checking') return;
+            waiting.delete(finish);
+            if (identity !== owner || state.kind !== 'ready') {
+              resolve(false);
+              return;
+            }
+            try {
+              deliver(issued === visit, state.data);
+              resolve(true);
+            } catch (error) {
+              reject(
+                error instanceof Error ? error : new Error('Pending work failed', { cause: error }),
+              );
+            }
+          };
+          waiting.add(finish);
+          finish();
+        });
+      },
+    };
+  }
+  return {
+    snapshot: () => state,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    check,
+    ticket,
+    enter() {
+      foreground = true;
+      check();
+    },
+    leave,
+    stop() {
+      // The old route's completions and waiters must never act on the next route.
+      foreground = false;
+      visit++;
+      owner++;
+      state = { kind: 'checking' };
+      for (const waiter of [...waiting]) waiter();
+    },
+  };
+}
