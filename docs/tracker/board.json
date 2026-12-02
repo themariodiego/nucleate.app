@@ -7007,12 +7007,12 @@
       "story": "6.4",
       "title": "Sign up for an event",
       "parent": "NA-6",
-      "status": "In Review",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-64-sign-up-for-an-event",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-02T06:12",
-      "updates": 4,
+      "updated": "2026-12-02T06:21",
+      "updates": 5,
       "comments": [
         {
           "at": "2026-12-02T03:54",
@@ -7037,6 +7037,12 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "Built from ccf3b45. Product changes end at 4f81b2a. AC1 covers one-tap signup, cancellation, the waiting list and promotion. AC2 shows the real alarm delivering a dated reminder and the notification opening the event. AC3 shows an ordinary member who owns an event seeing its confirmed attendees. Roster access follows event ownership, including when a chapter lead opens someone else’s event.\n\nThe chapter store serializes changes, orders ties by insertion order, and treats repeated join or leave requests as the same intended state. Registration closes at the start instant. A pause or removal releases the member’s future places. The owner sees confirmed names only, and the same controls stay mounted when switching tabs. An already-open owner tab conceals names until a fresh read confirms the same signed-in member. The chapter checks the expected member on both reads and writes.\n\nThe reminder appears in the bell and Home at 09:00 on the previous calendar day in the member’s time zone, falling back to the chapter zone. A member confirmed later that day receives it immediately. Migration 0027_event_reminders keeps one durable in-app receipt per event and member, including after cancellation or rejoining. The chapter’s existing alarm chooses the earliest event, nudge, digest or pending-mail wake. The local-only, token-protected sample event gives each browser test its own chapter and ordinary-member owner. NA-48 uses NA-45’s published events without importing proposal work.\n\nChanged the shared event and notification contracts, chapter events, alarm, membership and notification handling, API and isolation coverage, web client, event detail, loading state, catalogue, Home and bell destinations. Updated ARCHITECTURE and DESIGN. Tests are in e2e/na-48.spec.ts, e2e/event-registration.spec.ts, e2e/na-20.spec.ts and the worker event, migration, nudge and isolation suites. The change is 1,029 insertions and 58 deletions across 29 files before the migration and tracker files, in ordered commits under Q1.\n\nFactory rounds, in order (a stopped round ran no later checks).\n1. Typecheck passed. Lint caught a void-expression handler, test assertions and a returning-row type.\n2. Typecheck and lint passed. Two of 588 related checks failed on a closing socket and the table count.\n3. Typecheck passed. Lint rejected a flag whose update inside a callback it could not see. The transaction now returns that value.\n4. Typecheck, lint, 588 related checks, all six browser criterion cases and 1,138 unit/worker checks passed. Stopped the full browser run to cover the pending identity-check interval on tab return.\n5. The same first five checks passed. The full browser run passed 386/387. The trace showed an independent GET had already detected the expired session before the test could issue its signup PUT. The action fixture now forwards the actual browser body to the real chapter with the changed session and asserts its 401 or 412. All 24 boundary repetitions passed.\n6. The first five checks passed. Stopped the browser regression after the older event-loading test caught a late connection refresh replacing Try again. The recovery control now waits for an explicit retry. Ten repeated desktop and phone loading checks passed.\n7. All seven passed on 4f81b2a. Typecheck, lint, 588 related checks, all six story cases on desktop and phone, 1,138 unit/worker checks, all 387 browser cases in 40.3 minutes, and pnpm check, including migration replay, 200 isolation checks and a 178.9 KB shell of 180 KB. The earlier NA-16 browser check used its documented GitHub-run confirmation for an artifact unavailable to the local machine.\n\nCompared member and owner event detail, bell and Home screenshots at 390 and 1440 pixels. The three criterion recordings passed, used all named close-ups, and the 390-pixel frames show the promoted member’s status, reminder date and attendee’s name. The owner can try the seeded welcome event as a member and then as its lead, who owns it."
+        },
+        {
+          "at": "2026-12-02T06:21",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. First independent review return (700251c). Use the same effective time zone for the displayed event date and its day-before reminder when the member has no profile zone, including a date boundary. Preserve keyboard focus on the replacement status when a refresh or signup response closes registration. Focus the replacement heading or All events link when the event becomes unavailable during signup. See docs/reviews/na-48-review.md for screenshots and five additional suggestions."
         }
       ]
     },
