@@ -7,7 +7,9 @@ import {
   type Proposal,
 } from '@nucleate/shared';
 import { Link } from '@tanstack/react-router';
-import { useCallback } from 'react';
+import { useCallback, useLayoutEffect, useRef } from 'react';
+import { keyboardIsOnPage } from '../ui/keyboard';
+import { onProposalReceipt } from './use-proposal-draft';
 import { ask, refusalOf } from '../api';
 import { useTabMember } from '../use-tab-member';
 import { ProposalIndex, ProposalLink, useProposalList, layout, title } from './proposal-index';
@@ -111,8 +113,32 @@ function Detail({ id }: { id: string }) {
 }
 
 function ProposalList() {
-  const { chapter } = useMe();
-  const visit = useProposalList();
+  const { chapter, member } = useMe();
+  const linkToResume = useRef<string | undefined>(undefined);
+  const visit = useProposalList(() => {
+    const active = document.activeElement;
+    if (active instanceof HTMLAnchorElement && active.closest('main'))
+      linkToResume.current = active.href;
+  });
+  const { guard, state } = visit;
+  useLayoutEffect(
+    () =>
+      onProposalReceipt(chapter.slug, member.id, () => {
+        // The active list's last read may have preceded commit. The chapter decides which rows return.
+        const kind = guard.snapshot().kind;
+        if (kind === 'ready' || kind === 'checking') guard.check();
+      }),
+    [chapter.slug, member.id, guard],
+  );
+  useLayoutEffect(() => {
+    if (state.kind === 'checking') return;
+    const href = linkToResume.current;
+    linkToResume.current = undefined;
+    if (!href || state.kind !== 'ready') return;
+    if (!keyboardIsOnPage() && document.activeElement !== document.querySelector('main h1')) return;
+    const links = document.querySelectorAll<HTMLAnchorElement>('main a[href]');
+    [...links].find((link) => link.href === href)?.focus({ preventScroll: true });
+  }, [state]);
   const proposals = visit.state.kind === 'ready' ? visit.state.data.proposals : [];
   return (
     <ProposalIndex mode="list" visit={visit}>

@@ -1,6 +1,6 @@
 import { newProposalSchema } from '@nucleate/shared';
 import { desktop } from '../scripts/lib/screens.mjs';
-import { changeInOtherTab, holdMemberResponse } from './support/member-tab';
+import { changeInOtherTab, holdMemberResponse, returnToMemberTab } from './support/member-tab';
 import { expect } from '@playwright/test';
 import { test } from './support/evidence';
 import { fillProposal, form, title } from './support/proposals';
@@ -87,6 +87,9 @@ test('A returned tab clears only the draft confirmed by a delayed submission rec
   for (const editAgain of [false, true]) {
     await as('alpha.member2');
     await fillProposal(page);
+    const posted = page.waitForRequest(
+      (request) => request.method() === 'POST' && request.url().endsWith('/alpha/proposals'),
+    );
     const old = await holdMemberResponse(page, '/api/c/alpha/proposals', 'POST');
     await page.getByRole('button', { name: 'Submit proposal' }).press('Enter');
     expect(await old.held).toBe(204);
@@ -105,7 +108,12 @@ test('A returned tab clears only the draft confirmed by a delayed submission rec
     old.release();
     await old.delivered;
     await expect(field).toHaveValue(editAgain ? 'A new generation of the idea' : '');
-    await expect(page.getByRole('link', { name: 'Open your proposal' })).toBeVisible();
+    const { id } = newProposalSchema.parse((await posted).postDataJSON());
+    await expect(page.getByRole('link', { name: 'Open your proposal' })).toHaveAttribute(
+      'href',
+      `/alpha/events/proposals/${id}`,
+    );
+    await expect(page.getByRole('status').filter({ hasText: title })).toBeVisible();
     await expect(field).toBeFocused();
   }
 });
@@ -153,3 +161,29 @@ for (const switched of [false, true]) {
     }
   });
 }
+
+test('A receipt arriving behind the owner check returns the keyboard to the submitted form @phone', async ({
+  page,
+  as,
+}) => {
+  await as('alpha.member2');
+  await fillProposal(page, true);
+  const url = '/api/c/alpha/proposals';
+  const write = await holdMemberResponse(page, url, 'POST', { beforeCommit: true });
+  const submit = page.getByRole('button', { name: 'Submit proposal' });
+  await submit.press('Enter');
+  await write.held;
+  await returnToMemberTab(page, {
+    url,
+    covered: async () => {
+      await expect(submit).toHaveCount(0);
+    },
+    whileHeld: async () => {
+      write.release();
+      await write.delivered;
+    },
+  });
+  await expect(page.getByRole('link', { name: 'Open your proposal' })).toBeVisible();
+  await expect(page.getByLabel('Title', { exact: true })).toHaveValue('');
+  await expect(submit).toBeFocused();
+});
