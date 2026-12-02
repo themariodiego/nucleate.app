@@ -340,19 +340,27 @@ test('another lead publishes while the owner has unsent edits, which remain avai
   await button(page, 'Save draft').press('Enter');
   const notice = page.getByRole('alert').filter({ hasText: /published.*copy/i });
   await expect(notice).toBeFocused();
-  const mine = page.getByText('The owner’s private alternative hall', { exact: true });
-  await expect(mine).toBeVisible();
+  const mine = page.getByRole('textbox', { name: 'Your edit to Location' });
+  await expect(mine).toHaveValue('The owner’s private alternative hall');
+  await expect(mine).toHaveJSProperty('readOnly', true);
+  await mine.press('ControlOrMeta+a');
+  expect(
+    await mine.evaluate(
+      (el) =>
+        el instanceof HTMLTextAreaElement && el.value.slice(el.selectionStart, el.selectionEnd),
+    ),
+  ).toBe('The owner’s private alternative hall');
   await expect(page.getByText('Published hall', { exact: true })).toBeVisible();
   await expect(button(page, 'Save draft')).toHaveCount(0);
   await page.reload();
-  await expect(mine).toBeVisible();
+  await expect(mine).toHaveValue('The owner’s private alternative hall');
   await gamma.signInAs('nora');
   await page.reload();
   await expect(page.getByRole('link', { name: 'View published event' })).toBeVisible();
   await expect(mine).toHaveCount(0);
   await gamma.signInAs('greta');
   await page.reload();
-  await expect(mine).toBeVisible();
+  await expect(mine).toHaveValue('The owner’s private alternative hall');
 });
 
 test('a saved currency keeps its newer unsaved threshold in that currency @phone', async ({

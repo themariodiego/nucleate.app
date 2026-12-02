@@ -204,9 +204,9 @@ function Workspace({ desk, id }: PlanningRoute) {
           work={work.value}
           result={result}
           editing={work.editField}
-          rebase={() => {
-            work.rebase(draft.version);
-            setMessage('');
+          resolve={(keepEdits) => {
+            work.resolve(draft.version, keepEdits);
+            setMessage(keepEdits ? words.selectedEdits : words.selectedSaved);
           }}
           write={write}
         />

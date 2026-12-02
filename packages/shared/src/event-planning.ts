@@ -35,18 +35,20 @@ export const decisionSchema = z.discriminatedUnion('action', [
 export type Decision = z.infer<typeof decisionSchema>;
 export const createDraftSchema = z.strictObject({ ...identity, id: z.uuid(), title });
 export type CreateDraft = z.infer<typeof createDraftSchema>;
+// Persisted instants have millisecond precision. The API and tab receipts compare that same representation.
+const instant = z.iso.datetime().transform((value) => new Date(value).toISOString());
 const draftFields = {
   title,
   description: z.string().trim().max(2000),
   location: z.string().trim().max(500),
   audience: z.string().trim().max(500),
-  startsAt: z.iso.datetime(),
-  endsAt: z.iso.datetime(),
+  startsAt: instant,
+  endsAt: instant,
   capacity: z.int().min(0).max(100000),
 };
 export const editDraftSchema = z
   .strictObject({ ...identity, ...draftFields, base: version, publish: z.boolean() })
-  .refine((d) => Date.parse(d.endsAt) > Date.parse(d.startsAt))
+  .refine((d) => Date.parse(d.endsAt) > Date.parse(d.startsAt), { path: ['endsAt'] })
   .refine((d) => !d.publish || Boolean(d.location && d.audience && d.description && d.capacity));
 export type EditDraft = z.infer<typeof editDraftSchema>;
 export const draftSchema = z.object({

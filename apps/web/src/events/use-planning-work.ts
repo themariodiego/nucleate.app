@@ -107,8 +107,13 @@ export function usePlanningWork(key: string) {
   const release = () => {
     write({ ...current.current, pending: undefined });
   };
-  const rebase = (base: number) => {
-    write({ ...current.current, base, pending: undefined });
+  const resolve = (base: number, keepEdits: boolean) => {
+    write({
+      ...current.current,
+      base: keepEdits ? base : -1,
+      fields: keepEdits ? current.current.fields : {},
+      pending: undefined,
+    });
   };
-  return { value: current.current, editText, editField, start, finish, release, rebase };
+  return { value: current.current, editText, editField, start, finish, release, resolve };
 }
