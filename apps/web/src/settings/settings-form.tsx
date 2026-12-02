@@ -89,7 +89,11 @@ export function SettingsForm({
         delete remaining.budgetLimitMinor;
         return remaining;
       });
-      setWrong((previous) => ({ ...previous, budgetLimitMinor: undefined }));
+      setWrong((previous) => {
+        const remaining = { ...previous };
+        delete remaining.budgetLimitMinor;
+        return remaining;
+      });
     }
   }
   const [tries, setTries] = useState(0);
