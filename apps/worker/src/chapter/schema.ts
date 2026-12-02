@@ -549,6 +549,7 @@ export const proposalComments = sqliteTable(
 /** Scheduled events in this chapter. A draft has no publication time. */
 export const events = sqliteTable('events', {
   id,
+  creationTitle: text(),
   approvedBudgetMinor: integer(),
   budgetCurrency: text().notNull().default(startingCurrency),
   version: integer().notNull().default(0),

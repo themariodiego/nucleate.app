@@ -360,3 +360,29 @@ it('protects unpublished drafts, rejects crossed edits and publishes exactly one
   const feed = feedSchema.parse(await (await ask('/api/c/alpha/feed', { headers: other })).json());
   expect(feed.items.filter((i) => i.id === 'publication-' + draftId)).toHaveLength(1);
 });
+
+it('retains the title available for a direct draft upgraded from 0032', async () => {
+  const lead = await who('lead');
+  const path = '/api/c/alpha/event-drafts';
+  const input = {
+    id: crypto.randomUUID(),
+    expectedMember: 'member-demo-alpha.lead',
+    title: 'Room booking',
+  };
+  const create = (title: string) =>
+    ask(path, { headers: lead, method: 'POST', body: JSON.stringify({ ...input, title }) });
+  expect((await create(input.title)).status).toBe(204);
+  await runInDurableObject(store, (_, { storage: { sql } }) => {
+    sql.exec('ALTER TABLE events DROP COLUMN creation_title');
+    sql.exec(
+      'DELETE FROM __drizzle_migrations WHERE created_at > 1796237200170',
+    );
+  });
+  await evictDurableObject(store);
+  expect((await create(input.title)).status).toBe(204);
+  expect((await create('Another event')).status).toBe(409);
+  expect(await (await ask(path + '/draft-' + input.id, { headers: lead })).json()).toMatchObject({
+    title: input.title,
+    version: 0,
+  });
+});

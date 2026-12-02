@@ -56,6 +56,7 @@ export function reviewFor(tx: Transaction, actor: Actor, id: string) {
     memberId: actor.id,
     version: row.version,
     firstLeadId: row.firstLeadId,
+    lastDecision: row.lastDecision && (JSON.parse(row.lastDecision) as Decision).expectedMember === actor.id ? row.lastDecision : null,
   };
 }
 
@@ -90,6 +91,19 @@ export function decide(tx: Transaction, actor: Actor, id: string, decision: Deci
   // produce one comment, approval or draft. A different stale decision must be reviewed again.
   const signature = JSON.stringify(decision);
   if (signature === row.lastDecision) return 'saved';
+  if (decision.action === 'question' && decision.commentId) {
+    const existing = tx
+      .select()
+      .from(proposalComments)
+      .where(eq(proposalComments.id, decision.commentId))
+      .get();
+    if (existing)
+      return existing.authorId === actor.id &&
+        existing.proposalId === id &&
+        existing.body === decision.message
+        ? 'saved'
+        : 'conflict';
+  }
   if (decision.base !== row.version || row.status === 'approved' || row.status === 'declined')
     return 'conflict';
   let status: typeof proposals.$inferSelect.status;
@@ -112,11 +126,10 @@ export function decide(tx: Transaction, actor: Actor, id: string, decision: Deci
         })
         .run();
   } else {
-    if (row.status === 'second' && decision.action === 'question') return 'conflict';
-    status = decision.action === 'decline' ? 'declined' : 'question';
+    status = decision.action === 'decline' ? 'declined' : firstLeadId ? 'second' : 'question';
     tx.insert(proposalComments)
       .values({
-        id: crypto.randomUUID(),
+        id: (decision.action === 'question' && decision.commentId) || crypto.randomUUID(),
         proposalId: id,
         authorId: actor.id,
         createdAt: now,
@@ -139,7 +152,7 @@ export function draftFor(tx: Transaction, actor: Actor, id: string) {
     .where(eq(events.id, id))
     .get();
   if (!row || !can(actor, 'edit-event-drafts', { owner: row.event.ownerId })) return;
-  const { startsAt, endsAt, publishedAt, ...fields } = row.event;
+  const { startsAt, endsAt, publishedAt, creationTitle: _creationTitle, ...fields } = row.event;
   return {
     ...fields,
     memberId: actor.id,
@@ -155,11 +168,16 @@ export function createDraft(tx: Transaction, actor: Actor, input: CreateDraft, n
   if (!isLead(actor)) return;
   const id = 'draft-' + input.id;
   const existing = tx.select().from(events).where(eq(events.id, id)).get();
-  if (existing) return existing.ownerId === actor.id ? 'saved' : 'conflict';
+  if (existing)
+    return existing.ownerId === actor.id &&
+      (existing.creationTitle ?? existing.title) === input.title
+      ? 'saved'
+      : 'conflict';
   tx.insert(events)
     .values({
       id,
       title: input.title,
+      creationTitle: input.title,
       ownerId: actor.id,
       audience: '',
       description: '',

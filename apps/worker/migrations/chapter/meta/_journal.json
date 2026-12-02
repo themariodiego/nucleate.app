@@ -232,6 +232,13 @@
       "when": 1796237200170,
       "tag": "0032_proposal_decisions",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "6",
+      "when": 1796245190620,
+      "tag": "0033_direct_draft_receipt",
+      "breakpoints": true
     }
   ]
 }

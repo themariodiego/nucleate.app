@@ -1,7 +1,7 @@
 /** Restore exactly the populated schema immediately before 0032. */
 export function removeProposalDecisions(sql: SqlStorage) {
   for (const [table, columns] of Object.entries({
-    events: ['approved_budget_minor', 'budget_currency', 'version'],
+    events: ['creation_title', 'approved_budget_minor', 'budget_currency', 'version'],
     proposals: ['first_lead_id', 'last_decision', 'version'],
     settings: ['budget_limit_minor'],
   }))

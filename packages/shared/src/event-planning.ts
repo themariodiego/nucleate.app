@@ -14,13 +14,21 @@ export const reviewSchema = proposalSchema.extend({
   firstLeadId: idInChapterSchema.nullable(),
   proposer: z.string(),
   doubleApproval: z.boolean(),
+  lastDecision: z.string().nullable().optional(),
 });
 export const decisionSchema = z.discriminatedUnion('action', [
   z.strictObject({ ...identity, base: version, action: z.literal('approve') }),
   z.strictObject({
     ...identity,
     base: version,
-    action: z.enum(['question', 'decline']),
+    action: z.literal('question'),
+    commentId: z.uuid().optional(),
+    message: z.string().trim().min(1).max(2000),
+  }),
+  z.strictObject({
+    ...identity,
+    base: version,
+    action: z.literal('decline'),
     message: z.string().trim().min(1).max(2000),
   }),
 ]);
@@ -53,3 +61,18 @@ export const draftSchema = z.object({
   budgetCurrency: z.string(),
 });
 export type EventDraft = z.infer<typeof draftSchema>;
+
+/** One tab's editor and the exact request whose answer it may still need to reconcile. */
+const unsavedFields = z.record(z.string(), z.string());
+const planningWriteSchema = z.union([decisionSchema, createDraftSchema, editDraftSchema]);
+export type PlanningWrite = z.infer<typeof planningWriteSchema>;
+export const planningWorkSchema = z.object({
+  generation: z.uuid(),
+  text: z.string(),
+  fields: unsavedFields,
+  base: z.int(),
+  pending: z.object({
+    generation: z.uuid(), body: planningWriteSchema, fields: unsavedFields,
+  }).optional(),
+});
+export type PlanningWork = z.infer<typeof planningWorkSchema>;
