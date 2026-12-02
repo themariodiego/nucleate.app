@@ -106,7 +106,7 @@ export function useEvent(chapter: string, id: string, member: string) {
     writing.current = true;
     const request = ++version.current;
     let checkedThrough: number | undefined;
-    let delivered = false;
+    let delivered: boolean;
     setPending(true);
     setMessage(null);
     try {
@@ -139,11 +139,7 @@ export function useEvent(chapter: string, id: string, member: string) {
       writing.current = false;
       setPending(false);
     }
-    if (
-      delivered &&
-      !needsRetry.current &&
-      (checkedThrough === undefined || checkedThrough !== changes.current)
-    )
+    if (delivered && (checkedThrough === undefined || checkedThrough !== changes.current))
       refresh();
   }
   function recoverFocus(node: HTMLElement | null) {
