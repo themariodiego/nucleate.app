@@ -58,6 +58,7 @@ import {
   type TaskMove,
 } from '@nucleate/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { announceSessionChange } from './session-change';
 import { keepLive, type LiveHandlers } from './live';
 
 /** Why the server did not give what was asked for: nobody is signed in (401), it is not for this person's role (403), it is not there for this person (404), what was sent cannot be used (400), or it could not be reached or failed. */
@@ -262,6 +263,7 @@ export const api = {
     personSchema.parse(await (await ask(`/api/c/${chapter}/people/${id}`)).json()),
   signOut: async () => {
     await ask('/api/session', 'DELETE');
+    announceSessionChange();
   },
   /** Asks for a sign-in link to an email. The answer is the same whoever's email it is. */
   askForSignInLink: async (email: string) => {
@@ -270,6 +272,7 @@ export const api = {
   /** Signs this browser in with the token of a sign-in link. `not-found` is a link that no longer works. */
   openSignInLink: async (token: string) => {
     await ask('/api/sign-in', 'POST', { token });
+    announceSessionChange();
   },
   /** Who is invited to a chapter and has not joined yet. For a lead: `not-allowed` for anybody else. */
   invitations: async (chapter: string) =>
@@ -479,8 +482,13 @@ export const api = {
     }
   },
   /** Opens an invitation with its link's token: the chapter joined, and whether this browser is signed in now. `not-found` is one that no longer works. */
-  openInvitation: async (token: string) =>
-    invitationOpenedSchema.parse(await (await ask('/api/invitation', 'POST', { token })).json()),
+  openInvitation: async (token: string) => {
+    const opened = invitationOpenedSchema.parse(
+      await (await ask('/api/invitation', 'POST', { token })).json(),
+    );
+    if (opened.signedIn) announceSessionChange();
+    return opened;
+  },
   /** What a request to connect asks of the signed-in person in a chapter. `request` is the query the app that asks sent the browser with. */
   consent: async (chapter: string, request: string) =>
     consentSchema.parse(await (await ask(`/api/c/${chapter}/connector/consent${request}`)).json()),
