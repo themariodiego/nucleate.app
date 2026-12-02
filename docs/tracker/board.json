@@ -7074,8 +7074,8 @@
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-63-approve-or-decline-a-proposal",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-02T22:24",
-      "updates": 8,
+      "updated": "2026-12-02T22:27",
+      "updates": 9,
       "comments": [
         {
           "at": "2026-12-02T18:42",
@@ -7124,6 +7124,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In Progress. Second independent review returned NA-47. Keep unsent owner edits available when another lead publishes, including on reload. Retain a newer threshold typed in the confirmed currency while settings save. For an end before its start, identify and focus Ends at with its specific error. After choosing edits in a conflict, focus Save draft and explain that a save is still needed. Also address equivalent time instants on retry, opening-socket decision updates, conflict value comparison and full editable titles. All three criteria now have adequate coverage. See docs/reviews/na-47-review.md."
+        },
+        {
+          "at": "2026-12-02T22:27",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started second correction from d22c985 after independent review of e96ede6."
         }
       ]
     },
