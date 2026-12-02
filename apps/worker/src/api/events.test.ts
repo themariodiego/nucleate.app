@@ -42,7 +42,7 @@ it('lists published events through their end, with confirmed places only', async
   expect(welcome.placesLeft).toBe(3);
   await runInDurableObject(store, (_, { storage: { sql } }) => {
     sql.exec(
-      "INSERT INTO signups VALUES ('alpha-welcome', 'member-demo-alpha.member2', 'waiting', 1)",
+      "INSERT INTO signups (event_id,member_id,status,created_at) VALUES ('alpha-welcome', 'member-demo-alpha.member2', 'waiting', 1)",
     );
   });
   expect((await detail()).placesLeft).toBe(3);

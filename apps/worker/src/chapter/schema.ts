@@ -527,6 +527,7 @@ export const signups = sqliteTable(
       .notNull()
       .references(() => members.id),
     status: text({ enum: ['confirmed', 'waiting'] }).notNull(),
+    deviceZone: text(),
     createdAt,
   },
   (row) => [primaryKey({ columns: [row.eventId, row.memberId] })],

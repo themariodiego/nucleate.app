@@ -2,6 +2,7 @@ import {
   activitySchema,
   eventsSchema,
   eventDetailSchema,
+  timeZoneOrDevice,
   chapterSettingsSchema,
   commentEntrySchema,
   consentAnswerSchema,
@@ -357,7 +358,13 @@ export const api = {
     ),
   signup: async (chapter: string, id: string, expectedMember: string, joined: boolean) =>
     eventDetailSchema.parse(
-      await (await ask(eventAt(chapter, id) + '/signup', 'PUT', { expectedMember, joined })).json(),
+      await (
+        await ask(eventAt(chapter, id) + '/signup', 'PUT', {
+          expectedMember,
+          joined,
+          ...(joined && { deviceZone: timeZoneOrDevice(null) }),
+        })
+      ).json(),
     ),
   calendar: async (chapter: string, id: string) =>
     (await ask(eventAt(chapter, id) + '/calendar')).blob(),

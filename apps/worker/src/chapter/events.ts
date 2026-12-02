@@ -1,21 +1,30 @@
-import type { Events, EventDetail } from '@nucleate/shared';
+import { can, type Events, type EventDetail, type Role } from '@nucleate/shared';
 import { and, count, eq, isNotNull, gt, sql } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
 import { events, members, signups } from './schema';
+import { settingsForTasks } from './settings';
+type Actor = { id: string; role: Role };
 
 /** An event stays in Upcoming while it is under way. Past events are newest first. */
-export function eventsFor(tx: Transaction, now: Date): Events {
+export function eventsFor(tx: Transaction, viewerId: string, now: Date): Events {
   const { id, title, startsAt, endsAt } = events;
   const rows = tx
-    .select({ id, title, startsAt, endsAt })
+    .select({ id, title, startsAt, endsAt, signup: signups.memberId, zone: signups.deviceZone })
     .from(events)
+    .leftJoin(signups, and(eq(signups.eventId, id), eq(signups.memberId, viewerId)))
     .where(isNotNull(events.publishedAt))
     .orderBy(startsAt, id)
     .all();
   const result: Events = { upcoming: [], past: [] };
+  const chapterZone = settingsForTasks(tx).timeZone;
   for (const row of rows) {
     const group = row.endsAt > now ? result.upcoming : result.past;
-    group.push({ id: row.id, title: row.title, startsAt: row.startsAt.toISOString() });
+    group.push({
+      id: row.id,
+      title: row.title,
+      startsAt: row.startsAt.toISOString(),
+      ...(row.signup && { signupZone: row.zone ?? chapterZone }),
+    });
   }
   result.past.reverse();
   return result;
@@ -24,7 +33,7 @@ export function eventsFor(tx: Transaction, now: Date): Events {
 export function eventFor(
   tx: Transaction,
   id: string,
-  viewerId: string,
+  actor: Actor,
   now: Date,
 ): EventDetail | undefined {
   const row = tx
@@ -39,17 +48,18 @@ export function eventFor(
       .from(signups)
       .where(and(eq(signups.eventId, id), eq(signups.status, 'confirmed')))
       .get()?.n ?? 0;
+  const signup = tx
+    .select({ status: signups.status, zone: signups.deviceZone })
+    .from(signups)
+    .where(and(eq(signups.eventId, id), eq(signups.memberId, actor.id)))
+    .get();
   return {
     id,
-    viewerId,
+    viewerId: actor.id,
     signupOpen: row.startsAt > now,
-    signup:
-      tx
-        .select({ status: signups.status })
-        .from(signups)
-        .where(and(eq(signups.eventId, id), eq(signups.memberId, viewerId)))
-        .get()?.status ?? null,
-    ...(row.ownerId === viewerId && {
+    signup: signup?.status ?? null,
+    ...(signup && { signupZone: signup.zone ?? settingsForTasks(tx).timeZone }),
+    ...(can(actor, 'see-event-attendees', { owner: row.ownerId }) && {
       attendees: tx
         .select({ id: members.id, name: members.name })
         .from(signups)
@@ -112,8 +122,15 @@ export function leaveFutureEvents(tx: Transaction, member: string, now: Date) {
   return rows.length > 0;
 }
 
-export function setSignup(tx: Transaction, id: string, member: string, joined: boolean, now: Date) {
-  const event = eventFor(tx, id, member, now);
+export function setSignup(
+  tx: Transaction,
+  id: string,
+  actor: Actor,
+  joined: boolean,
+  now: Date,
+  deviceZone?: string,
+) {
+  const event = eventFor(tx, id, actor, now);
   if (!event) return undefined;
   if (!event.signupOpen) return 'closed' as const;
   if (joined === Boolean(event.signup)) return event;
@@ -121,11 +138,12 @@ export function setSignup(tx: Transaction, id: string, member: string, joined: b
     tx.insert(signups)
       .values({
         eventId: id,
-        memberId: member,
+        memberId: actor.id,
+        deviceZone: deviceZone ?? null,
         status: event.placesLeft ? 'confirmed' : 'waiting',
         createdAt: now,
       })
       .run();
-  else leave(tx, id, member);
-  return eventFor(tx, id, member, now);
+  else leave(tx, id, actor.id);
+  return eventFor(tx, id, actor, now);
 }

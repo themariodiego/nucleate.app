@@ -1076,7 +1076,10 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   eventsFor(userId: string) {
-    return this.#db.transaction((tx) => this.#actor(tx, userId) && eventsFor(tx, clock.now()));
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      return actor && eventsFor(tx, actor.id, clock.now());
+    });
   }
 
   eventFor(userId: string, id: string, expected?: string) {
@@ -1084,15 +1087,15 @@ export class ChapterStore extends DurableObject<Env> {
       const actor = this.#actor(tx, userId);
       if (!actor) return undefined;
       if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
-      return eventFor(tx, id, actor.id, clock.now());
+      return eventFor(tx, id, actor, clock.now());
     });
   }
 
-  async signup(userId: string, id: string, expected: string, joined: boolean) {
+  async signup(userId: string, id: string, expected: string, joined: boolean, deviceZone?: string) {
     const now = clock.now();
     const answer = await this.#write(userId, now, (tx, actor) =>
       actor.id === expected
-        ? setSignup(tx, id, actor.id, joined, now)
+        ? setSignup(tx, id, actor, joined, now, deviceZone)
         : ('member-changed' as const),
     );
     if (answer && typeof answer !== 'string') this.broadcast(liveEvents.events);

@@ -27,6 +27,7 @@ export const events = new Hono<InChapter>()
       c.req.param('id'),
       change.expectedMember,
       change.joined,
+      change.deviceZone,
     );
     if (result === 'member-changed') return c.body(null, 412);
     if (result === 'closed') return c.body(null, 409);

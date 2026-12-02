@@ -1,10 +1,12 @@
 import { idInChapterSchema } from './teams';
+import { timeZoneSchema } from './dates';
 import { z } from './zod';
 
 const summary = z.object({
   id: z.string(),
   title: z.string(),
   startsAt: z.iso.datetime(),
+  signupZone: timeZoneSchema.optional(),
 });
 
 export const scheduledEventSchema = summary.extend({
@@ -22,6 +24,7 @@ export type Events = z.infer<typeof eventsSchema>;
 export const signupChangeSchema = z.object({
   expectedMember: idInChapterSchema,
   joined: z.boolean(),
+  deviceZone: timeZoneSchema.optional(),
 });
 export const eventDetailSchema = scheduledEventSchema.extend({
   viewerId: idInChapterSchema,

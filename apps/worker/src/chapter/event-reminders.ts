@@ -12,6 +12,7 @@ export function remindAboutEvents(tx: Transaction, now: Date) {
       memberId: members.id,
       start: events.startsAt,
       zone: members.timeZone,
+      signupZone: signups.deviceZone,
     })
     .from(signups)
     .innerJoin(events, eq(events.id, signups.eventId))
@@ -34,7 +35,7 @@ export function remindAboutEvents(tx: Transaction, now: Date) {
   if (!rows.length) return wake;
   const chapterZone = settingsForTasks(tx).timeZone;
   for (const row of rows) {
-    const zone = row.zone ?? chapterZone;
+    const zone = row.zone ?? row.signupZone ?? chapterZone;
     const day = addDays(dateIn(row.start, zone), -1);
     const due = momentOf(day, nudgeRules.morningHour, zone);
     if (due > now) {
