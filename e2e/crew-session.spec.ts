@@ -108,7 +108,7 @@ test('a late role receipt keeps a newer role and the draft written in another ta
   }
 });
 
-test('a late uncertain save stays recoverable after the same owner returns @phone', async ({
+test('a committed role with a lost acknowledgement can be retried once the same owner returns @phone', async ({
   page,
 }) => {
   const { visit, at } = await workshop(page);
@@ -130,6 +130,7 @@ test('a late uncertain save stays recoverable after the same owner returns @phon
   });
   await expect(page.getByRole('alert')).toBeFocused();
   await expect(page.getByLabel('Role name')).toHaveValue('Evening host');
+  await expect(page.getByText('Evening host', { exact: true })).toHaveCount(1);
   await page.getByRole('button', { name: 'Try again' }).press('Enter');
   await expect(page.getByLabel('Role name')).toBeFocused();
   await expect(page.getByLabel('Role name')).toHaveValue('');
@@ -160,7 +161,7 @@ test('checklist completion arriving after an older read shows the committed task
   await expect(page.getByRole('button', { name: 'Create checklist tasks' })).toHaveCount(0);
 });
 
-test('a temporary member check failure keeps a late crew write for the returning owner @phone', async ({
+test('a temporary member check failure keeps a refused role draft for the returning owner @phone', async ({
   page,
 }) => {
   const { visit, at } = await workshop(page);
@@ -168,7 +169,7 @@ test('a temporary member check failure keeps a late crew write for the returning
   await visit('nora');
   const name = page.getByLabel('Role name');
   await name.fill('Closing host');
-  const write = await holdMemberResponse(page, url, 'PUT', { status: 503 });
+  const write = await holdMemberResponse(page, url, 'PUT', { refuseBeforeCommit: 503 });
   await page.getByRole('button', { name: 'Add role' }).press('Enter');
   await write.held;
   try {
@@ -187,10 +188,48 @@ test('a temporary member check failure keeps a late crew write for the returning
     await retry.press('Enter');
     await expect(name).toHaveValue('Closing host');
     await expect(page.getByRole('alert')).toBeFocused();
+    await expect(page.getByText('Closing host', { exact: true })).toHaveCount(0);
     await retry.press('Enter');
     await expect(name).toBeFocused();
     await expect(name).toHaveValue('');
     await expect(page.getByText('Closing host', { exact: true })).toHaveCount(1);
+  } finally {
+    write.release();
+  }
+});
+
+test('a refused private budget save leaves the verified total unchanged until the owner retries @phone', async ({
+  page,
+}) => {
+  const { visit, at } = await workshop(page);
+  const url = `${at}/events/crew-workshop/crew`;
+  await visit('nora');
+  const item = page.getByLabel('Budget item');
+  await item.fill('Room deposit');
+  await page.getByLabel('Planned (DKK)').fill('10');
+  await page.getByLabel('Spent (DKK)').fill('8.25');
+  const write = await holdMemberResponse(page, url, 'PUT', { refuseBeforeCommit: 503 });
+  await page.getByRole('button', { name: 'Add budget line' }).press('Enter');
+  await write.held;
+  try {
+    await returnToMemberTab(page, {
+      url,
+      covered: () => expect(item).toHaveCount(0),
+      whileHeld: async () => {
+        write.release();
+        await write.delivered;
+      },
+    });
+    await expect(page.getByRole('alert')).toBeFocused();
+    await expect(item).toHaveValue('Room deposit');
+    await expect(page.getByLabel('Spent (DKK)')).toHaveValue('8.25');
+    await expect(page.getByText('Room deposit', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('DKK 0.00 spent', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Try again' }).press('Enter');
+    await expect(item).toBeFocused();
+    await expect(item).toHaveValue('');
+    await expect(page.getByText('Room deposit', { exact: true })).toHaveCount(1);
+    await expect(page.getByText('DKK 8.25 spent', { exact: true })).toBeVisible();
   } finally {
     write.release();
   }
