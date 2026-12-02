@@ -7007,12 +7007,12 @@
       "story": "6.4",
       "title": "Sign up for an event",
       "parent": "NA-6",
-      "status": "In Review",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-64-sign-up-for-an-event",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-02T07:41",
-      "updates": 8,
+      "updated": "2026-12-02T07:51",
+      "updates": 9,
       "comments": [
         {
           "at": "2026-12-02T03:54",
@@ -7061,6 +7061,12 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "Completed the first review return on 9b8c037, starting from f48a740.\n\nA member without a saved time zone now registers with the device clock shown on the event. The chapter retains that zone for a waiting member when a place opens, and an idempotent retry from a different device leaves it intact. A saved profile zone takes precedence. Registrations made before migration 0028, or by a client that did not send a device zone, keep the chapter fallback. The event list, detail and chapter alarm use those same rules. AC2 now signs up with no saved zone in Los Angeles for a Copenhagen chapter’s event shortly after midnight UTC. It checks the dates actually differ, that the notification is absent just before 09:00 on the previous local day, and that the delivered reminder opens the event. The Worker suite separately keeps the saved-profile and DST coverage.\n\nA live closure and a write refused after registration closes now transfer the disappearing signup control’s focus to the status. When the event disappears, All events takes focus and opens the event list on Enter. An already-focused calendar or chapter navigation control retains focus. An uncertain write is reconciled once. If that read fails, Try again stays available until the member chooses it. Closed waiting lists say the member did not get a place. The loading signup aligns with its action, room is reserved for an initial roster, and the calendar and All events precede the variable-length attendee list. Shared can() grants the roster only to the event owner, including a member who owns the event, and excludes a lead who does not. Existing coverage for an already-open roster and a replacement session remains part of the regression run.\n\nChanged the shared event contracts and permissions, nullable chapter migration 0028, chapter event/notification scheduling and API handling, web registration client, event detail and skeleton, notification row sizing, text catalogue and role-page typing. Updated ARCHITECTURE and DESIGN. Tests are in the event API, chapter migration and shared permissions suites and e2e/na-48.spec.ts, event-recovery.spec.ts and event-loading.spec.ts.\n\nTest-first checks reproduced the reminder-date error and the keyboard/reconciliation failures. All 28 repeated keyboard checks passed at 390 × 844 and 1440 × 900. A test fixture that fetched its own response while the page was closing now reads the event before it intercepts requests. The same browser assertions run against the same UI.\n\nFactory A ran typecheck, lint and 614 related checks successfully. Restarted before the browser runs to include the final recording scroll change on the tested commit.\nFactory B passed every step on 9b8c037. Typecheck, lint, 614 related checks, six story cases, 1,140 unit/worker checks, all 403 browser cases in 40.2 minutes, and pnpm check passed. The last check included migration replay, 200 isolation checks and the 179.1 KB compressed shell against the 180 KB limit. The earlier NA-16 browser check cited GitHub run 101 for its historical artifact because the local machine could not open the blob host.\n\nCompared member and owner detail, the bell, Home history, closed signup, unavailable event and expired waiting list at 390 and 1440 pixels. All three builder recordings passed with every named close-up. At 390 pixels the reminder film shows the event on Sunday, December 6 at 16:30 Los Angeles time and the notification on Saturday, December 5 at 09:00. The other films show the promoted member’s confirmation and the confirmed attendee’s name. The 66 independent review screenshots are preserved under /tmp/na48-review1/design, and builder recordings are under /tmp/na48-review1/builder. Independent review and QA publication are pending."
+        },
+        {
+          "at": "2026-12-02T07:51",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Second independent return, reviewed 715326d. Use the current device time zone for event display when the profile zone is unset, including after travelling. Retain the signup clock for scheduling reminders. Test the same signup from two device zones. Clear the captured device zone when a member is removed while preserving their past attendance. Design approved keyboard recovery and both layouts. See docs/reviews/na-48-review.md for four suggestions."
         }
       ]
     },
