@@ -1,0 +1,53 @@
+# NA-46 · Propose an event
+
+**Verdict — In Progress, needs a person.** At `47efb65` the independent reviewers verified the main criteria and found four remaining failure-recovery and keyboard issues. NA-46 has completed its two automatic correction cycles. Q81 asks the owner to authorize another.
+
+## First review at `cc4e6bf`
+
+| Criterion | Coverage |
+| --- | --- |
+| Propose an event with six requested fields | AC1 submits all six fields as an ordinary member and checks the saved values after reload. |
+| See the proposal status and lead comments | AC2 opens a saved proposal as its owner and checks the status, lead’s name, and comment. |
+
+## Must fix
+
+- When a session expires during editing, submission returns 401. The form only offers another attempt, which will fail until the member signs in. Offer sign-in, preserve the draft for the returning member and cover the recovery in the browser. See `apps/web/src/events/proposal-form.tsx`, line 102.
+- A valid, unbroken 60-character lead name overflows the comment card at both widths and increases the 390 px page width to 536 px. Wrap the full name within the row. Screenshot `test-results/design/NA-46/detail-long-author.phone.png`.
+
+## Should fix
+
+- Offer sign-in on 401 for the proposal list and detail as well. See `apps/web/src/events/proposal-page.tsx`, line 150.
+- Assert the saved rough date’s full machine-readable year, month and day in AC1. See `e2e/na-46.spec.ts`, line 39.
+- Reserve space in the loading layouts for navigation, status and comments. The blank form grew 60 px on load, the one-row list grew 28 px and the detail card grew 83 px. Screenshots `test-results/design/NA-46/form-skeleton.desktop.png` and `form-ready.desktop.png`.
+- State the allowed precision on an invalid estimate, with an example for the selected currency. A DKK value of 100.123 currently gets a general estimate prompt. Screenshot `test-results/design/NA-46/form-budget-error.phone.png`.
+- Use the guide’s reading line height for long goals, needs and comments. Screenshot `test-results/design/NA-46/detail-long-text.phone.png`.
+- Let long title and audience inputs wrap so the member can check them on a phone. Screenshot `test-results/design/NA-46/form-long-title.phone.png`.
+
+The design reviewer checked Events, event detail, proposal creation, the member’s list and proposal detail at 390 × 844 and 1440 × 900. The builder’s full 377-case regression passed on `8b6fe6b`. This review returned the story before the approval regression.
+
+## Second review at `ef24947`
+
+Both criterion tests passed review. AC1 checks all submitted values, including the full date and currency. AC2 checks the status and the lead’s comment as the owner. The builder’s full regression passed 389 browser cases.
+
+### Must fix
+
+- A tab whose chapter shell still identifies the former member can open that member’s private draft after another tab switches the active account. The proposals read succeeds for the new member, but the form selects local storage using the old identity. Bind the read and draft display to the current, verified chapter member. Cover returning to the form in the original tab while a different account is signed in. See `apps/web/src/events/proposal-page.tsx`, line 162.
+- When a keyboard submission receives 412 because the account changed, the focused form disappears and focus falls to the document body. Focus the replacement recovery control and associate the explanation with it. Reproduced at both sizes using a real account switch. Screenshot `test-results/design/na-46/form-account-switch.phone.png`.
+
+### Should fix
+
+- An estimate above the allowed maximum currently gets decimal-precision advice even when its precision is correct. Explain the maximum in the chapter currency. See `apps/web/src/events/proposal-form.tsx`, line 50.
+- Give the focused proposal link enough clearance above the status text in the member’s list. Screenshot `test-results/design/na-46/list-focus.phone.png`.
+
+## Review after the second correction
+
+AC1 verifies the six submitted fields after reload. AC2 verifies the owner can revisit the status and the lead’s comment. The corrected build passed 407 browser cases and 1,140 unit and Worker tests. The new draft privacy checks passed. Both reviewers returned the story before an approval regression.
+
+### Must fix
+
+- A submission that fails while the member is in another tab loses its failure message when the rechecked form mounts. Keep the outcome scoped to its requesting chapter, member and submission ID, and surface it when that member returns. See `apps/web/src/events/proposal-form.tsx`, line 115.
+- When browser storage rejects a write, switching away and back discards a draft typed during this page visit. Retain the in-memory draft privately across the account check and show it only after confirming the same member and chapter. See `apps/web/src/events/proposal-page.tsx`, line 228.
+- Returning to an unchanged account moves keyboard focus from Budget estimate to the heading. Restore the original field and caret when appropriate so the member can continue typing. Verified in full Chromium at 390 × 844 and 1440 × 900. Screenshot `test-results/design/NA-46/form-tab-return.phone.png`.
+- After a currency change during keyboard submission, focus the revised budget field so its new currency and explanation are announced together. The reviewer observed focus on the heading at both widths. Screenshot `test-results/design/NA-46/form-currency-from-events.phone.png`.
+
+The code reviewer also suggested removing a public, test-only wrapper around the budget parser. See `packages/shared/src/proposals.ts`, line 77. All implementation and review history is on `story/na-46`. The current evidence is from the builder. Independent QA has not started.
