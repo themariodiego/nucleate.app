@@ -1,0 +1,29 @@
+# Epic 6 event integration staging
+
+`chore/epic-6-crew-integration` joins the NA-49 crew builder handoff at `1e82710` with proposal and registration staging at `284a1f4`. The verified candidate is `2304d18`. The three screens use the common chapter-member guard and browser helper from `aada2b8`. Story review and acceptance remain on their respective branches.
+
+## Product and data
+
+From the normal Events page, a member can start a proposal, reopen their proposals, open a scheduled event, sign up and open its crew. The event’s actual owner can see the roster and manage roles, checklist tasks and the budget. A registered member can claim an open crew role. The roster and budget stay owner-only after that member registers.
+
+The first 32 chapter SQL files and journal entries, from `0000` through `0031`, match proposal and registration staging. Drizzle regenerated `0032_event_crew` from the installed `0031` snapshot. It adds `event_roles`, `event_tasks` and `event_budget_lines` plus `events.budget_currency` and `events.approved_budget_minor`.
+
+SQLite 3.54.1 replayed the actual migrations against a populated `0031` database. All 31 prior tables retained their earlier columns and all eight seeded rows retained their values, including the proposal estimate and currency, comment, signup device zone and read reminder. The legacy event gained DKK currency and a null approval. The foreign-key check found no violations. The Worker upgrade tests also reopen chapters installed at `0026` and `0031` through the real migration entry point.
+
+NA-47’s approval transaction should populate the event’s fixed currency and approved estimate in minor units. When integrating that branch, keep its published migration and snapshot, then regenerate any remaining crew-only changes from the resulting schema. The approval transaction alone may record the approved amount.
+
+The standalone `:5249` database is preserved locally under `look/NA-49-standalone/state`. Its 93 files match the saved SHA-256 manifest. The integrated demo uses a separate fresh directory seeded with Alpha and Beta. Checks used synthetic accounts.
+
+## Verification
+
+The first normal-entry test also matched a member’s name in the navigation sheet. The corrected locator verifies the holder in the crew role list. All 92 desktop and phone cases subsequently passed on `a2c27da`. The combined shell on that revision measured 180.3 KB against a 180 KB limit.
+
+The crew runtime schema now loads through `@nucleate/shared/crew`. Scheduled-event requests reuse the central HTTP client from their lazy route, and the proposal currency refusal is decoded within the proposal form. All product copy remains in `apps/web/src/text.ts`.
+
+After merging the reviewed proposal receipt and focus changes, `check:budgets` at `17d1b35` inspected the demo link while the preview was still settling on the sign-in form. The logo was visible and the test subsequently filled the email field. Commit `2304d18` waits for that field before running the existing link, email, refusal and demo-door assertions.
+
+On `2304d18`, `pnpm typecheck` passed. All 15 focused crew API, permissions, money and Worker upgrade tests passed. The nine desktop and phone browser specs passed 104/104 in 11.0 minutes on one worker and the same app at `localhost:5249`. They cover all three private screens during account replacement, verified-owner draft and keyboard restoration, late or refused writes and the normal proposal, registration and crew entry points. The preview and production checks passed, including content security policy and the demo door.
+
+The production shell was 184,227 bytes compressed, 93 bytes below the 180 KB limit. The crew route measured 4.4 KB, proposals 4.1 KB, scheduled events 3.3 KB and the returning-member guard 1.0 KB. Each route has a 60 KB limit. The local server was stopped after testing.
+
+The private local archive `look/NA-49-integration.zip` holds the focused results, migration snapshots, before-and-after rows and a screenshot of the combined flow. The full integration factory, independent QA and public evidence remain separate stages.
