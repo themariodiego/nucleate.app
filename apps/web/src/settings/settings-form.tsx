@@ -76,19 +76,16 @@ export function SettingsForm({
   // What is wrong with a setting as it stands in its control, in the words under its field.
   const [wrong, setWrong] = useState<Partial<Record<SettingName, string>>>({});
   const [previousCurrency, setPreviousCurrency] = useState(kept.currency);
+  const [submittedCurrency, setSubmittedCurrency] = useState<string>();
   if (previousCurrency !== kept.currency) {
     setPreviousCurrency(kept.currency);
-    setTyped((previous) => {
-      const remaining = { ...previous };
-      delete remaining.currency;
-      delete remaining.budgetLimitMinor;
-      return remaining;
-    });
-    setWrong((previous) => {
-      const remaining = { ...previous };
-      delete remaining.budgetLimitMinor;
-      return remaining;
-    });
+    setSubmittedCurrency(undefined);
+    // Our own receipt acknowledges only the submitted values. A different chapter currency
+    // invalidates amounts that were entered in the old unit, including their validation.
+    if (kept.currency !== submittedCurrency) {
+      setTyped(({ currency: _currency, budgetLimitMinor: _limit, ...remaining }) => remaining);
+      setWrong(({ budgetLimitMinor: _limit, ...remaining }) => remaining);
+    }
   }
   const [tries, setTries] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -151,13 +148,18 @@ export function SettingsForm({
     setWrong({});
     underWay.current = true;
     setSaving(true);
+    setSubmittedCurrency(read.change.currency);
     void save(read.change)
       .then((saved) => {
         // The controls show what is kept from here on: a name without its outer spaces.
         if (saved)
           setTyped((current) =>
             Object.fromEntries(
-              Object.entries(current).filter(([key, value]) => typed[key as SettingName] !== value),
+              Object.entries(current).filter(
+                ([key, value]) =>
+                  typed[key as SettingName] !== value ||
+                  (key === 'budgetLimitMinor' && current.currency !== typed.currency),
+              ),
             ),
           );
       })

@@ -18,6 +18,21 @@ import { ProposalMemberChanged, ProposalSignIn } from './proposal-sign-in';
 import { ProposalWaiting } from './proposal-waiting';
 
 const words = text.proposals;
+/** Recheck the verified member after every subscription gap, including the first HTTP snapshot. */
+function useProposalDecisions(chapter: string, check: () => void) {
+  useLive(
+    chapter,
+    {
+      onFirstOpen: check,
+      onReopen: check,
+      onEvent: (event) => {
+        if (event === liveEvents.proposals) check();
+      },
+    },
+    true,
+  );
+}
+
 function Detail({ id }: { id: string }) {
   const { chapter, member } = useMe();
   const heading = useTitleTakesKeyboard();
@@ -31,16 +46,7 @@ function Detail({ id }: { id: string }) {
     [id],
   );
   const { state, guard } = useTabMember(chapter.slug, member.id, read);
-  useLive(
-    chapter.slug,
-    {
-      onReopen: guard.check,
-      onEvent: (event) => {
-        if (event === liveEvents.proposals) guard.check();
-      },
-    },
-    true,
-  );
+  useProposalDecisions(chapter.slug, guard.check);
   if (state.kind === 'checking') return <ProposalWaiting mode="detail" />;
   const proposal = state.kind === 'ready' ? state.data : undefined;
   const refusal = state.kind === 'refused' && refusalOf(state.error);
@@ -73,16 +79,7 @@ function ProposalList() {
       linkToResume.current = active.href;
   });
   const { guard, state } = visit;
-  useLive(
-    chapter.slug,
-    {
-      onReopen: guard.check,
-      onEvent: (event) => {
-        if (event === liveEvents.proposals) guard.check();
-      },
-    },
-    true,
-  );
+  useProposalDecisions(chapter.slug, guard.check);
   useLayoutEffect(
     () =>
       onProposalReceipt(chapter.slug, member.id, () => {
