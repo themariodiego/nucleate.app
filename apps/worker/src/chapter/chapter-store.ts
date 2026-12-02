@@ -18,6 +18,7 @@ import {
   type GuideChange,
   type InviteRefused,
   type MemberChange,
+  type NewProposal,
   type NewTask,
   type NewTemplate,
   type Submit,
@@ -57,6 +58,7 @@ import {
 } from './comments';
 import { changed, isActive, seen, seenColumns } from './members';
 import { preferences, setPreference, deliver, pendingMail } from './mail';
+import { remindAboutEvents } from './event-reminders';
 import { needsDigestSchedule, scheduleDigests } from './digest';
 import { connectionDates } from '../connector/records';
 import {
@@ -94,6 +96,9 @@ import {
   playbooks,
   playbookSuggestions,
   publications,
+  eventReminders,
+  proposals,
+  proposalComments,
   events,
   eventRoles,
   eventBudgetLines,
@@ -120,7 +125,8 @@ import {
   type FeedbackAction,
 } from './feedback';
 import { eventCrew } from './crew';
-import { eventsFor, eventFor } from './events';
+import { eventsFor, eventFor, setSignup, leaveFutureEvents } from './events';
+import { proposalsFor, proposalFor, submitProposal } from './proposals';
 import { feedFor, publicationFor } from './feed';
 import {
   approveTask,
@@ -186,6 +192,9 @@ function empty(tx: Transaction): void {
     eventRoles,
     eventBudgetLines,
     eventTasks,
+    eventReminders,
+    proposalComments,
+    proposals,
     signups,
     events,
     publications,
@@ -206,6 +215,13 @@ function empty(tx: Transaction): void {
   }
 }
 
+function earliest(...times: (Date | undefined)[]) {
+  return times.reduce<Date | undefined>(
+    (first, at) => (at && (!first || at < first) ? at : first),
+    undefined,
+  );
+}
+
 /** One chapter's data and its open browser tabs. Code running for another chapter holds no handle to it. */
 export class ChapterStore extends DurableObject<Env> {
   readonly #db;
@@ -220,11 +236,15 @@ export class ChapterStore extends DurableObject<Env> {
       const alarm = await ctx.storage.getAlarm();
       const now = clock.now();
       if (alarm !== null) {
-        if (!this.#db.transaction(needsDigestSchedule)) return;
         // A chapter upgraded from task nudges can already have an alarm but no weekly schedules.
         // Preserve an earlier outstanding wake, including a retry of a delivery already queued.
-        const digest = this.#db.transaction((tx) => scheduleDigests(tx, now));
-        const wake = this.#nextWake(digest, now);
+        const scheduled = this.#withNotices((tx) =>
+          earliest(
+            needsDigestSchedule(tx) ? scheduleDigests(tx, now) : undefined,
+            remindAboutEvents(tx, now),
+          ),
+        );
+        const wake = this.#nextWake(scheduled, now);
         if (wake && wake.getTime() < alarm) await ctx.storage.setAlarm(wake);
       } else if (this.#holdsTasks() || this.#db.select({ id: members.id }).from(members).get()) {
         await this.#woken(this.#withNotices((tx) => this.#pass(tx, now)));
@@ -404,7 +424,12 @@ export class ChapterStore extends DurableObject<Env> {
     news: (typeof publications.$inferInsert)[] = [],
     finished?: FinishedDemoTask,
     demoPlaybook?: typeof playbooks.$inferInsert,
-    schedule?: { events: (typeof events.$inferInsert)[]; signups: (typeof signups.$inferInsert)[] },
+    schedule?: {
+      events: (typeof events.$inferInsert)[];
+      signups: (typeof signups.$inferInsert)[];
+      proposal?: typeof proposals.$inferInsert;
+      comment?: typeof proposalComments.$inferInsert;
+    },
   ): Promise<boolean> {
     if (!['local', 'preview'].includes(this.env.ENVIRONMENT ?? '')) {
       throw new Error('Demo data is for the local app and the preview only.');
@@ -423,6 +448,8 @@ export class ChapterStore extends DurableObject<Env> {
       for (const person of people) if (person.name) stepDone(tx, person.id, 'profile', now);
       writeDemoTeams(tx, demoTeams, now);
       if (demoPlaybook) tx.insert(playbooks).values(demoPlaybook).run();
+      if (schedule?.proposal) tx.insert(proposals).values(schedule.proposal).run();
+      if (schedule?.comment) tx.insert(proposalComments).values(schedule.comment).run();
       if (schedule?.events.length) tx.insert(events).values(schedule.events).run();
       if (schedule?.signups.length) tx.insert(signups).values(schedule.signups).run();
       if (news.length) tx.insert(publications).values(news).run();
@@ -587,9 +614,13 @@ export class ChapterStore extends DurableObject<Env> {
     change: MemberChange,
     now: Date,
   ): Promise<{ userId: string; person: Person } | { refused: 'gone' | 'lastLead' } | undefined> {
-    type Answer = { userId: string; person: Person } | { refused: 'gone' | 'lastLead' } | undefined;
+    type Answer =
+      | { userId: string; person: Person; placesChanged: boolean }
+      | { refused: 'gone' | 'lastLead' }
+      | undefined;
     const answer = this.#db.transaction((tx): Answer => {
       if (!this.#may(tx, actor, 'manage-members')) return undefined;
+      let placesChanged = false;
       const everybody = tx.select().from(members).all();
       // Somebody who has not said their name is shown to nobody, and changed by nobody either.
       const member = everybody.find(({ id, name }) => id === memberId && name !== '');
@@ -599,10 +630,12 @@ export class ChapterStore extends DurableObject<Env> {
       if (leavesNoLead(everybody, member, change)) return { refused: 'lastLead' };
       tx.update(members).set(changed(change, now)).where(eq(members.id, memberId)).run();
       if ('status' in change && change.status !== 'active') {
+        placesChanged = leaveFutureEvents(tx, memberId, now);
         tx.delete(mailQueue).where(eq(mailQueue.memberId, memberId)).run();
         tx.delete(digestSchedule).where(eq(digestSchedule.memberId, memberId)).run();
       }
       if ('status' in change && change.status === 'removed') {
+        tx.update(signups).set({ deviceZone: null }).where(eq(signups.memberId, memberId)).run();
         // Off every team, with their requests, and coordinating none: in the same transaction.
         for (const table of [photos, teamMembers, joinRequests]) {
           tx.delete(table).where(eq(table.memberId, memberId)).run();
@@ -614,7 +647,7 @@ export class ChapterStore extends DurableObject<Env> {
       }
       const [person] = this.#seen(eq(members.id, memberId), true);
       if (!person) throw new Error('A member who was just changed is not there.');
-      return { userId: member.userId, person };
+      return { userId: member.userId, person, placesChanged };
     });
     if (answer && 'person' in answer && 'status' in change) {
       await this.#woken(this.#withNotices((tx) => this.#pass(tx, now)));
@@ -622,8 +655,9 @@ export class ChapterStore extends DurableObject<Env> {
     // Somebody who can open the chapter no longer hears nothing more of it, from this moment.
     if (answer && 'person' in answer && 'status' in change && change.status !== 'active') {
       this.#closeTabsOf(memberId);
+      if (answer.placesChanged) this.broadcast(liveEvents.events);
     }
-    return answer;
+    return answer && 'person' in answer ? { userId: answer.userId, person: answer.person } : answer;
   }
 
   /** The chapter's teams, for one of its members (`teams.ts`), and nothing for anybody else. */
@@ -696,12 +730,15 @@ export class ChapterStore extends DurableObject<Env> {
     const listening = this.ctx.getWebSockets().length > 0;
     const { answer, recipients } = this.#db.transaction((tx) => {
       const last = listening
-        ? tx.get<{ n: number }>(sql`SELECT coalesce(max(rowid), 0) AS n FROM notifications`).n
-        : 0;
+        ? tx.get<{ notice: number; reminder: number }>(
+            sql`SELECT (SELECT coalesce(max(rowid),0) FROM notifications) AS notice, (SELECT coalesce(max(rowid),0) FROM event_reminders) AS reminder`,
+          )
+        : undefined;
       const answer = change(tx);
-      const recipients = listening
+      const recipients = last
         ? tx.all<{ id: string }>(
-            sql`SELECT DISTINCT member_id AS id FROM notifications WHERE rowid > ${last}`,
+            sql`SELECT DISTINCT member_id AS id FROM notifications WHERE rowid > ${last.notice}
+              UNION SELECT member_id FROM event_reminders WHERE rowid > ${last.reminder}`,
           )
         : [];
       return { answer, recipients };
@@ -719,7 +756,7 @@ export class ChapterStore extends DurableObject<Env> {
     const digest = scheduleDigests(tx, now);
     return {
       moved: nudge.moved,
-      wake: digest && (!nudge.wake || digest < nudge.wake) ? digest : nudge.wake,
+      wake: earliest(nudge.wake, digest, remindAboutEvents(tx, now)),
     };
   }
 
@@ -1069,12 +1106,79 @@ export class ChapterStore extends DurableObject<Env> {
     return result;
   }
 
-  eventsFor(userId: string) {
-    return this.#db.transaction((tx) => this.#actor(tx, userId) && eventsFor(tx, clock.now()));
+  proposalsFor(userId: string) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      return actor && proposalsFor(tx, actor.id);
+    });
   }
 
-  eventFor(userId: string, id: string) {
-    return this.#db.transaction((tx) => this.#actor(tx, userId) && eventFor(tx, id));
+  proposalFor(userId: string, id: string) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      return actor && proposalFor(tx, actor.id, id);
+    });
+  }
+
+  submitProposal(userId: string, input: NewProposal) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      return actor && submitProposal(tx, actor.id, input, clock.now());
+    });
+  }
+
+  /** A fixed, single-place published event for isolated local browser fixtures. */
+  sampleEvent(userId: string) {
+    if (this.env.ENVIRONMENT !== 'local') return false;
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return false;
+      const now = clock.now();
+      const start = new Date(now.getTime() + 5 * 86_400_000).setUTCHours(0, 30, 0, 0);
+      tx.insert(events)
+        .values({
+          id: 'sample-workshop',
+          ownerId: actor.id,
+          title: 'Chapter workshop',
+          description: 'Meet the team and share your work.',
+          location: 'Commons',
+          audience: 'Members',
+          startsAt: new Date(start),
+          endsAt: new Date(start + 3_600_000),
+          publishedAt: now,
+          capacity: 1,
+        })
+        .onConflictDoNothing()
+        .run();
+      return true;
+    });
+  }
+
+  eventsFor(userId: string) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      return actor && eventsFor(tx, clock.now());
+    });
+  }
+
+  eventFor(userId: string, id: string, expected?: string) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return undefined;
+      if (expected !== undefined && actor.id !== expected) return 'member-changed' as const;
+      return eventFor(tx, id, actor, clock.now());
+    });
+  }
+
+  async signup(userId: string, id: string, expected: string, joined: boolean, deviceZone?: string) {
+    const now = clock.now();
+    const answer = await this.#write(userId, now, (tx, actor) =>
+      actor.id === expected
+        ? setSignup(tx, id, actor, joined, now, deviceZone)
+        : ('member-changed' as const),
+    );
+    if (answer && typeof answer !== 'string') this.broadcast(liveEvents.events);
+    return answer;
   }
 
   publicationFor(userId: string, id: string): Publication | undefined {
@@ -1147,6 +1251,11 @@ export class ChapterStore extends DurableObject<Env> {
         unreadFeedbackCount(tx, actor.id) +
         (tx
           .select({ n: count() })
+          .from(eventReminders)
+          .where(and(eq(eventReminders.memberId, actor.id), eq(eventReminders.read, false)))
+          .get()?.n ?? 0) +
+        (tx
+          .select({ n: count() })
           .from(notifications)
           .where(and(eq(notifications.memberId, actor.id), eq(notifications.read, false)))
           .get()?.n ?? 0)
@@ -1159,6 +1268,20 @@ export class ChapterStore extends DurableObject<Env> {
       const actor = this.#actor(tx, userId);
       if (!actor) return undefined;
       if (actor.id !== expectedMember) return 'member-changed' as const;
+      if (id.startsWith('event:')) {
+        const [notice] = tx
+          .update(eventReminders)
+          .set({ read: true })
+          .where(and(eq(eventReminders.memberId, actor.id), eq(eventReminders.id, id.slice(6))))
+          .returning({ id: eventReminders.eventId })
+          .all();
+        return (
+          notice && {
+            subject: { kind: 'scheduled-event' as const, id: notice.id },
+            recipient: actor.id,
+          }
+        );
+      }
       if (id.startsWith('guide:')) {
         const [notice] = tx
           .update(playbookSuggestions)
@@ -1440,7 +1563,9 @@ export class ChapterStore extends DurableObject<Env> {
 
   /** Tells every open tab of this chapter that something changed. Only this chapter's tabs are here. */
   broadcast(event: string): void {
-    for (const socket of this.ctx.getWebSockets()) socket.send(event);
+    for (const socket of this.ctx.getWebSockets()) {
+      if (socket.readyState === WebSocket.OPEN) socket.send(event);
+    }
   }
 
   /** Closes the open tabs of one member, by their row: once they can open the chapter no longer. */

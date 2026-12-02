@@ -131,6 +131,8 @@ beforeEach(async () => {
   // These tests assert the exact wake for task nudges. Members who opt out of the weekly
   // digest have no competing Monday alarm. The mail suite exercises both together.
   const chapter = env.CHAPTER.getByName('demo-alpha');
+  // The seeded event signup has its own durable reminder. Release it before checking task-only wakes.
+  await chapter.signup('demo-alpha.coordinator', 'alpha-welcome', alpha.coordinator, false);
   for (const person of await chapter.listMembers()) {
     await chapter.changeMailPreference(person.userId, 'digest', false);
   }

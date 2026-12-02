@@ -57,12 +57,19 @@ const allowed = {
   'publish-tasks': { roles: ['lead', 'coordinator'] },
   'assign-tasks': { roles: ['lead', 'coordinator'] },
   'review-tasks': { roles: ['lead'], reviewer: true },
-  'manage-event-crew': { roles: [], owner: true },
+  'manage-event-crew': { roles: [], eventOwner: true },
   'edit-comments': { roles: [], author: true },
+  'see-event-attendees': { roles: [], eventOwner: true },
   'delete-comments': { roles: ['lead'], author: true },
 } as const satisfies Record<
   string,
-  { roles: readonly Role[]; teamCoordinator?: true; reviewer?: true; author?: true; owner?: true }
+  {
+    roles: readonly Role[];
+    teamCoordinator?: true;
+    reviewer?: true;
+    author?: true;
+    eventOwner?: true;
+  }
 >;
 export type Action = keyof typeof allowed;
 export const actions = Object.keys(allowed) as Action[];
@@ -82,10 +89,15 @@ export type AuthorAction = {
   [A in Action]: (typeof allowed)[A] extends { author: true } ? A : never;
 }[Action];
 
+type EventOwnerAction = 'see-event-attendees' | 'manage-event-crew';
+interface EventSubject {
+  owner: string;
+}
+
 /** The actions that are asked of nothing but the member's role. */
 export type RoleAction = Exclude<
   Action,
-  TeamAction | ReviewAction | AuthorAction | 'manage-event-crew'
+  TeamAction | ReviewAction | AuthorAction | EventOwnerAction
 >;
 
 /**
@@ -95,14 +107,6 @@ export type RoleAction = Exclude<
  * asked for a task in review with the task, and one asked for a comment with the comment, the
  * same way.
  */
-interface EventSubject {
-  ownerId: string;
-}
-export function can(
-  actor: { id: string; role: Role },
-  action: 'manage-event-crew',
-  event: EventSubject,
-): boolean;
 export function can(actor: { role: Role }, action: RoleAction): boolean;
 export function can(
   actor: { id: string; role: Role },
@@ -120,14 +124,17 @@ export function can(
   comment: CommentSubject,
 ): boolean;
 export function can(
+  actor: { id: string; role: Role },
+  action: EventOwnerAction,
+  event: EventSubject,
+): boolean;
+export function can(
   actor: { id?: string; role: Role },
   action: Action,
   subject?: TeamSubject | ReviewSubject | CommentSubject | EventSubject,
 ) {
   // Nobody reviews their own work, whatever their role: asked before the role is.
   if (subject && 'holder' in subject && subject.holder === actor.id) return false;
-  if (action === 'manage-event-crew')
-    return Boolean(subject && 'ownerId' in subject && actor.id && actor.id === subject.ownerId);
   if (whoMay(action).includes(actor.role)) return true;
   if (subject && 'coordinator' in subject && 'teamCoordinator' in allowed[action]) {
     return Boolean(subject.coordinator && subject.coordinator === actor.id);
@@ -135,6 +142,8 @@ export function can(
   if (subject && 'reviewer' in subject && 'reviewer' in allowed[action]) {
     return Boolean(subject.reviewer && subject.reviewer === actor.id);
   }
+  if (subject && 'owner' in subject && 'eventOwner' in allowed[action])
+    return Boolean(actor.id && subject.owner === actor.id);
   if (subject && 'author' in subject && 'author' in allowed[action]) {
     return Boolean(subject.author && subject.author === actor.id);
   }

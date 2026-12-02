@@ -47,7 +47,7 @@ function view(tx: Transaction, event: Event, actor: Member): Crew {
     title: event.title,
     roles,
     tasks: linked,
-    budget: can(actor, 'manage-event-crew', event)
+    budget: can(actor, 'manage-event-crew', { owner: event.ownerId })
       ? {
           currency: event.budgetCurrency,
           approved: event.approvedBudgetMinor,
@@ -65,7 +65,8 @@ function update(
   now: Date,
 ): Failure | undefined {
   if (actor.id !== change.expectedMember) return 'identity';
-  if (change.kind !== 'claim' && !can(actor, 'manage-event-crew', event)) return 'forbidden';
+  if (change.kind !== 'claim' && !can(actor, 'manage-event-crew', { owner: event.ownerId }))
+    return 'forbidden';
   const eventId = event.id;
   switch (change.kind) {
     case 'role': {

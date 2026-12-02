@@ -2,6 +2,8 @@ import {
   accents,
   leaderboards,
   memberStatuses,
+  proposalStatuses,
+  startingCurrency,
   mailKinds,
   type GuideContent,
   type GuidePublication,
@@ -21,6 +23,7 @@ import {
   customType,
   integer,
   primaryKey,
+  index,
   sqliteTable,
   text,
   uniqueIndex,
@@ -471,6 +474,7 @@ export const settings = sqliteTable('settings', {
   name: text().notNull(),
   timeZone: text().notNull(),
   weekStart: text({ enum: weekDays }).notNull(),
+  currency: text().notNull().default(startingCurrency),
   accent: text({ enum: accents }).notNull(),
   leaderboard: text({ enum: leaderboards }).notNull(),
   xpSmall: integer().notNull(),
@@ -501,6 +505,43 @@ export const auditLog = sqliteTable('audit_log', {
   createdAt,
 });
 
+/** The proposer and the original currency stay with an idea throughout its review. */
+export const proposals = sqliteTable(
+  'proposals',
+  {
+    id,
+    proposerId: text()
+      .notNull()
+      .references(() => members.id, { onDelete: 'cascade' }),
+    title: text().notNull(),
+    goal: text().notNull(),
+    audience: text().notNull(),
+    needs: text().notNull(),
+    roughDate: text().notNull(),
+    budgetMinor: integer().notNull(),
+    currency: text().notNull(),
+    status: text({ enum: proposalStatuses }).notNull().default('proposed'),
+    createdAt,
+  },
+  (row) => [index('proposals_by_proposer').on(row.proposerId, row.createdAt)],
+);
+
+export const proposalComments = sqliteTable(
+  'proposal_comments',
+  {
+    id,
+    proposalId: text()
+      .notNull()
+      .references(() => proposals.id, { onDelete: 'cascade' }),
+    authorId: text()
+      .notNull()
+      .references(() => members.id, { onDelete: 'cascade' }),
+    body: text().notNull(),
+    createdAt,
+  },
+  (row) => [index('comments_by_proposal').on(row.proposalId, row.createdAt)],
+);
+
 /** Scheduled events in this chapter. A draft has no publication time. */
 export const events = sqliteTable('events', {
   id,
@@ -529,9 +570,27 @@ export const signups = sqliteTable(
       .notNull()
       .references(() => members.id),
     status: text({ enum: ['confirmed', 'waiting'] }).notNull(),
+    deviceZone: text(),
     createdAt,
   },
   (row) => [primaryKey({ columns: [row.eventId, row.memberId] })],
+);
+
+/** A recipient's reminder and its read receipt survive retries and a cancelled signup. */
+export const eventReminders = sqliteTable(
+  'event_reminders',
+  {
+    id,
+    eventId: text()
+      .notNull()
+      .references(() => events.id, { onDelete: 'cascade' }),
+    memberId: text()
+      .notNull()
+      .references(() => members.id),
+    createdAt,
+    read: integer({ mode: 'boolean' }).notNull().default(false),
+  },
+  (r) => [uniqueIndex('event_reminders_once').on(r.memberId, r.eventId)],
 );
 
 export const eventRoles = sqliteTable('event_roles', {

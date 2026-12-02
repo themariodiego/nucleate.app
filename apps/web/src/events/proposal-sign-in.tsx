@@ -1,0 +1,63 @@
+import { useId } from 'react';
+import { Button } from '../ui/button';
+import { useMe } from '../shell/chapter';
+import { text } from '../text';
+import { keyboardIsOnPage } from '../ui/keyboard';
+import { titleLink } from '../ui/title-link';
+import { keepProposalReturn } from './proposal-return';
+
+export function ProposalMemberChanged({ focus = false }: { focus?: boolean }) {
+  const explanation = useId();
+  return (
+    <div className="grid justify-items-start gap-16">
+      <p id={explanation} role="alert" className="text-body-sm text-ink-soft">
+        {text.proposals.memberChanged}
+      </p>
+      <Button
+        variant="secondary"
+        aria-describedby={explanation}
+        ref={(button) => {
+          if (focus && button && keyboardIsOnPage()) button.focus();
+        }}
+        onClick={() => {
+          location.reload();
+        }}
+      >
+        {text.proposals.reload}
+      </Button>
+    </div>
+  );
+}
+
+export function ProposalSignIn({
+  item,
+  editing = false,
+  focus = false,
+}: {
+  item: string;
+  editing?: boolean;
+  focus?: boolean;
+}) {
+  const explanation = useId();
+  const { chapter, member } = useMe();
+  return (
+    <div className="grid justify-items-start gap-8">
+      <p id={explanation} role="alert" className="text-body-sm text-ink-soft">
+        {editing ? text.proposals.signInForDraft : text.proposals.signInToRead}
+      </p>
+      <a
+        href="/"
+        aria-describedby={explanation}
+        ref={(link) => {
+          if (focus && link && keyboardIsOnPage()) link.focus();
+        }}
+        className={titleLink}
+        onClick={() => {
+          keepProposalReturn(chapter.slug, member.id, item);
+        }}
+      >
+        {text.events.signInAgain}
+      </a>
+    </div>
+  );
+}

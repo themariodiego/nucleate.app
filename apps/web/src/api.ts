@@ -1,7 +1,8 @@
 import {
   activitySchema,
   eventsSchema,
-  scheduledEventSchema,
+  eventDetailSchema,
+  timeZoneOrDevice,
   chapterSettingsSchema,
   commentEntrySchema,
   consentAnswerSchema,
@@ -84,6 +85,18 @@ export const conflictOf = (error: unknown) =>
 export const memberChanged = (error: unknown) =>
   error instanceof Refused && error.said?.status === 412;
 
+/** A proposal was refused because its estimate used the chapter’s previous currency. */
+export async function proposalCurrencyChanged(error: unknown) {
+  if (!(error instanceof Refused) || error.said?.status !== 409) return false;
+  const problem: unknown = await error.said.json().catch(() => undefined);
+  return (
+    typeof problem === 'object' &&
+    problem !== null &&
+    'refused' in problem &&
+    problem.refused === 'currency-changed'
+  );
+}
+
 /** Whether the server answered at all, refusing: a request with no answer may have been carried out. */
 export const wasAnswered = (error: unknown) => error instanceof Refused && error.said !== undefined;
 
@@ -94,7 +107,12 @@ const answerWithin = 20_000;
  * Asks the server one thing, sending `body` along if there is one: a file as it is, anything else
  * as JSON. Every answer but a good one becomes a `Refusal`.
  */
-export async function ask(path: string, method = 'GET', body?: unknown): Promise<Response> {
+export async function ask(
+  path: string,
+  method = 'GET',
+  body?: unknown,
+  headers?: Record<string, string>,
+): Promise<Response> {
   const sent =
     body instanceof Blob
       ? { headers: { 'Content-Type': body.type }, body }
@@ -108,7 +126,12 @@ export async function ask(path: string, method = 'GET', body?: unknown): Promise
   const limit = setTimeout(() => {
     stop.abort();
   }, answerWithin);
-  const response = await fetch(path, { method, ...sent, signal: stop.signal })
+  const response = await fetch(path, {
+    method,
+    ...sent,
+    ...(headers && { headers: { ...(sent && sent.headers), ...headers } }),
+    signal: stop.signal,
+  })
     .catch(() => undefined)
     .finally(() => {
       clearTimeout(limit);
@@ -345,8 +368,22 @@ export const api = {
     ),
   events: async (chapter: string) =>
     eventsSchema.parse(await (await ask(`/api/c/${chapter}/events`)).json()),
-  event: async (chapter: string, id: string) =>
-    scheduledEventSchema.parse(await (await ask(eventAt(chapter, id))).json()),
+  event: async (chapter: string, id: string, member: string) =>
+    eventDetailSchema.parse(
+      await (
+        await ask(eventAt(chapter, id), 'GET', undefined, { 'X-Expected-Member': member })
+      ).json(),
+    ),
+  signup: async (chapter: string, id: string, expectedMember: string, joined: boolean) =>
+    eventDetailSchema.parse(
+      await (
+        await ask(eventAt(chapter, id) + '/signup', 'PUT', {
+          expectedMember,
+          joined,
+          ...(joined && { deviceZone: timeZoneOrDevice(null) }),
+        })
+      ).json(),
+    ),
   calendar: async (chapter: string, id: string) =>
     (await ask(eventAt(chapter, id) + '/calendar')).blob(),
   publication: async (chapter: string, id: string) =>

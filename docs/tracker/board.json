@@ -6892,8 +6892,8 @@
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-62-propose-an-event",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-02T12:35",
-      "updates": 16,
+      "updated": "2026-12-02T12:40",
+      "updates": 17,
       "comments": [
         {
           "at": "2026-12-01T23:14",
@@ -6990,6 +6990,12 @@
           "author": "Product owner",
           "role": "Product Owner",
           "body": "Q81 and Q83 approved in the session. Take one additional correction cycle for the draft, recovery and keyboard findings. Apply the shared chapter-member check and account-switch test, then proceed to independent review, QA and evidence publication."
+        },
+        {
+          "at": "2026-12-02T12:40",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 8e880bf. Q81 and Q83 authorize the third correction and shared chapter-member check."
         }
       ]
     },
@@ -7017,8 +7023,8 @@
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-64-sign-up-for-an-event",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-02T12:35",
-      "updates": 14,
+      "updated": "2026-12-02T13:24",
+      "updates": 16,
       "comments": [
         {
           "at": "2026-12-02T03:54",
@@ -7103,6 +7109,18 @@
           "author": "Product owner",
           "role": "Product Owner",
           "body": "Q82 and Q83 approved in the session. Take one additional correction cycle for the pending signup recovery and upgrade findings. Apply the shared chapter-member check and account-switch test, then proceed to independent review, QA and evidence publication."
+        },
+        {
+          "at": "2026-12-02T12:41",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started the owner-approved Q82/Q83 correction from d528aee. Targeted verification precedes integration of the NA-46 migration sequence and the full factory run."
+        },
+        {
+          "at": "2026-12-02T13:24",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "The owner-approved Q82/Q83 correction is ready for integration at 7eefe1d. The story stays In Progress until NA-46 is integrated and the chapter migrations are reconciled.\n\nA held lost-response read now tracks intervening event broadcasts. The regression fills a real workshop, loses the waiting member’s reply, holds the authenticated waiting snapshot, cancels the confirmed member’s place from another browser context and observes the chapter’s WebSocket broadcast. The open page rereads and displays the newly confirmed place with keyboard focus on Cancel signup. Both widths passed on the shared guard.\n\nThe chapter data migration captures inactive future registrations at one database instant and releases them in its transaction. On events that released confirmed places, it promotes eligible waiting members up to available capacity by created time and SQLite insertion order. Historical attendance remains intact. Coverage includes paused and removed members, multiple releases, an equal-time tie, a still-waiting member, retained historical rows, the private owner roster and a second wake. Waking the chapter runs its usual reminder pass after migration. The existing zone-erasure tests now set historical dates against both the migration clock and the Worker test clock. All 32 focused Worker and migration checks passed on the migration increment. Three upgrade/erasure checks passed again on the shared consumer.\n\nMerged the common signed-in chapter member guard and account-switch fixture through aada2b8. The event screen uses a fresh authenticated event read for the expected chapter/member before showing names. It keeps controls mounted while checking, covers the earlier member’s signup status, and binds pending signup outcomes to the owner’s ticket. The prior local blur, visibility and visit tracking is gone. The real-tab tests cover the same owner, the replacement member, denied local storage, a failed write with a held recovery read, a refused-before-commit write with zero Worker writes, reauthentication and focus. Fifteen of sixteen combined desktop/phone cases passed in the first focused run. One desktop test measured an asynchronous trip through the demo door against the shorter UI assertion timeout. Its trace recorded the real 412 arriving at expiry. It now waits for and asserts that HTTP response before checking the focused recovery control. Both widths passed the adjusted test.\n\nThe reminder scheduler shares the computed deadline within one pass for attendees with the same start instant and effective zone. The registration area reserves room for lost-response feedback. All six focused browser checks for loading and fixed control positions passed on that increment. The empty Home history now mentions event reminders.\n\nIncluding the shared changes, this focused correction added 936 lines and removed 170 across 24 files before the tracker and generated 2,479-line snapshot. The provisional chapter migration is 0030_reconcile_inactive_event_signups. Reconcile its numbering with NA-46, run the seven-check factory, check the combined shell budget and record the story on the integrated head before returning it to independent review. The separate NA-48 demo server on port 5248 is stopped and its data is preserved."
         }
       ]
     },

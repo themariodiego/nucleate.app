@@ -30,12 +30,14 @@ function ToldDetails({ told, title, zone }: RowDetails) {
   const at = new Date(told.at);
   return (
     <>
-      <p className="leading-reading wrap-anywhere">
-        {told.kind === 'feed'
-          ? text.feed.activityOn(told.cheers, told.comments)
-          : told.kind === 'suggestion'
-            ? text.playbooks.suggestedBy(told.by)
-            : words.told[told.kind](told.by)}{' '}
+      <p className="w-fit leading-reading wrap-anywhere">
+        {told.kind === 'event-reminder'
+          ? text.events.reminder
+          : told.kind === 'feed'
+            ? text.feed.activityOn(told.cheers, told.comments)
+            : told.kind === 'suggestion'
+              ? text.playbooks.suggestedBy(told.by)
+              : words.told[told.kind](told.by)}{' '}
         “{title}”{'subject' in told ? '.' : words.after(told.kind, told.to)}
       </p>
       <p className="text-body-sm text-ink-soft">
@@ -76,13 +78,15 @@ export function Told({
   const { chapter, member } = useMe();
   const subject = 'subject' in told ? told.subject : { ...told.task, kind: 'task' };
   const to =
-    subject.kind === 'task'
-      ? '/$chapter/task/$id'
-      : subject.kind === 'playbook'
-        ? '/$chapter/playbooks/$id'
-        : subject.kind === 'member'
-          ? '/$chapter/people/$id'
-          : '/$chapter/publications/$id';
+    subject.kind === 'scheduled-event'
+      ? '/$chapter/events/$id'
+      : subject.kind === 'task'
+        ? '/$chapter/task/$id'
+        : subject.kind === 'playbook'
+          ? '/$chapter/playbooks/$id'
+          : subject.kind === 'member'
+            ? '/$chapter/people/$id'
+            : '/$chapter/publications/$id';
   if (fromBell)
     return (
       <li>

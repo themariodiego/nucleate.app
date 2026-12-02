@@ -41,8 +41,18 @@ it('migrates when it wakes, and a second wake changes nothing', async () => {
   // fourteenth, story 3.8 the fifteenth, story 4.1 the sixteenth, story 4.2 the seventeenth,
   // and story 4.4 adds reads, mail schedules, preference generations and delivery backoff.
   // Epic 5 adds guide metadata, version history, attribution, onboarding progress and checklist configuration.
-  // Story 6.1 adds scheduled events and places. Story 6.5 adds crew roles, linked tasks and budgets.
-  expect(first.applied).toHaveLength(28);
+  // Epic 6 adds scheduled events, proposals and review comments, registration, reminders and event crew.
+  expect(first.schema.map((entry) => entry.name)).toEqual(
+    expect.arrayContaining([
+      'proposals',
+      'proposal_comments',
+      'event_reminders',
+      'event_roles',
+      'event_budget_lines',
+      'event_tasks',
+    ]),
+  );
+  expect(first.applied).toHaveLength(33);
 
   await evictDurableObject(chapter);
   const second = await wake(chapter);

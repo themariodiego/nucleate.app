@@ -1,4 +1,4 @@
-import type { roles } from '@nucleate/shared';
+import { addDays, dateIn, startingCurrency, type roles } from '@nucleate/shared';
 
 /**
  * The domain of every demo person's email. Its last part is reserved for tests, so no mailbox can
@@ -235,5 +235,25 @@ export function demoSchedule(slug: string, now: Date, news: ReturnType<typeof de
       createdAt: now,
     },
   ];
-  return { events, signups };
+  const proposal = {
+    id: slug + '-lab',
+    proposerId: member('member1'),
+    title: slug === 'alpha' ? 'Open lab afternoon' : 'Volunteer welcome lunch',
+    goal: 'Introduce volunteers to the chapter.',
+    audience: 'New volunteers',
+    needs: 'A meeting room and tables',
+    roughDate: addDays(dateIn(now, 'UTC'), 21),
+    budgetMinor: 25000,
+    currency: startingCurrency,
+    status: 'question' as const,
+    createdAt: now,
+  };
+  const comment = {
+    id: slug + '-lab-question',
+    proposalId: proposal.id,
+    authorId: member('lead'),
+    body: 'How many tables will you need?',
+    createdAt: now,
+  };
+  return { events, signups, proposal, comment };
 }

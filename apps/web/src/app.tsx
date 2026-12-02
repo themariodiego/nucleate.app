@@ -29,6 +29,7 @@ import {
   NotificationDestination,
 } from './notifications/notifications-screen';
 import { InvitationScreen, invitedTo } from './invitation-screen';
+import { ProposalWaiting } from './events/proposal-waiting';
 import { EventScreen, EventsScreen } from './events/events-screen';
 import { PublicationScreen } from './feed/publication-screen';
 import { InvitationsScreen } from './invitations/invitations-screen';
@@ -51,6 +52,15 @@ import { TeamScreen } from './teams/team-screen';
 import { TeamsScreen } from './teams/teams-screen';
 
 const CrewScreen = lazy(() => import('./events/crew-screen'));
+const ProposalPage = lazy(() => import('./events/proposal-page'));
+function ProposalScreen(props: ComponentProps<typeof ProposalPage>) {
+  return (
+    <Suspense fallback={<ProposalWaiting mode={props.mode} />}>
+      <ProposalPage {...props} />
+    </Suspense>
+  );
+}
+
 const Playbooks = lazy(async () => ({
   default: (await import('./playbooks/playbook-screens')).PlaybookScreen,
 }));
@@ -306,12 +316,34 @@ const guideHistory = createRoute({
     return <PlaybookScreen key={id} id={id} mode="history" />;
   },
 });
+const myProposals = createRoute({
+  getParentRoute: () => chapter,
+  path: 'events/proposals',
+  component: () => <ProposalScreen mode="list" />,
+});
+const newProposal = createRoute({
+  getParentRoute: () => chapter,
+  path: 'events/proposals/new',
+  component: () => <ProposalScreen mode="form" />,
+});
+const proposalDetail = createRoute({
+  getParentRoute: () => chapter,
+  path: 'events/proposals/$id',
+  component: () => {
+    const { id } = getRouteApi('/$chapter/events/proposals/$id').useParams();
+    return <ProposalScreen key={id} mode="detail" id={id} />;
+  },
+});
 const event = createRoute({
   getParentRoute: () => chapter,
   path: 'events/$id',
   component: () => {
     const { id } = getRouteApi('/$chapter/events/$id').useParams();
-    return <EventScreen key={id} id={id} />;
+    return (
+      <NotificationDestination>
+        <EventScreen key={id} id={id} />
+      </NotificationDestination>
+    );
   },
 });
 const crew = createRoute({
@@ -357,6 +389,9 @@ const routes = root.addChildren([
     task,
     event,
     crew,
+    myProposals,
+    newProposal,
+    proposalDetail,
     publication,
     playbook,
     newGuide,

@@ -1,6 +1,10 @@
 export function removeEvents(sql: SqlStorage) {
   for (const table of ['event_tasks', 'event_roles', 'event_budget_lines'])
     sql.exec('DROP TABLE ' + table);
+  sql.exec('DROP TABLE event_reminders');
+  sql.exec('DROP TABLE proposal_comments');
+  sql.exec('DROP TABLE proposals');
+  sql.exec('ALTER TABLE settings DROP COLUMN currency');
   sql.exec('DROP TABLE signups');
   sql.exec('DROP TABLE events');
 }

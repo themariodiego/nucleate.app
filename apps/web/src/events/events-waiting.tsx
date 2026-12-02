@@ -50,6 +50,11 @@ export function EventWaiting() {
           ))}
           {waitingLine(words.availability, 'py-4 text-body-sm')}
         </div>
+        <div className="grid justify-items-start gap-8">
+          {waitingLine(words.notSignedUp)}
+          <p className="invisible text-body-sm">{words.checked}</p>
+          <div>{waitingButton(words.join)}</div>
+        </div>
         {waitingLine(words.crew, 'flex min-h-control-dense items-center text-title-sm')}
         <div>{waitingButton(words.calendar)}</div>
         {waitingLine(words.all, 'flex min-h-control-dense items-center text-title-sm')}

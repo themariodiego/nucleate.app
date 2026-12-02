@@ -1,4 +1,4 @@
-import { whoMay, type Action, type AuthorAction, type Me, type TeamAction } from '@nucleate/shared';
+import { whoMay, type Me, type ReviewAction, type RoleAction } from '@nucleate/shared';
 import { useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { Notice } from '../home-screen';
@@ -107,7 +107,7 @@ export function NotForYourRole({
    * requests is its team coordinator as well as a lead, which no role says. Nor one asked of a
    * comment, which is its author's whatever their role: no page is for that.
    */
-  action: Exclude<Action, TeamAction | AuthorAction | 'manage-event-crew'>;
+  action: RoleAction | ReviewAction;
   /** The server refused what the shell let through: the role the shell knows is no longer true. */
   saidByTheServer?: boolean;
 }) {
