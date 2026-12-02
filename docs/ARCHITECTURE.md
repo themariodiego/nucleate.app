@@ -258,6 +258,8 @@ This flow is small enough to own. Write it with care and test every branch. Do n
 - **Installable and offline:** a manifest and a service worker that caches the shell and the person's last-read tasks and playbooks. Writes made offline queue and replay, or fail loudly.
 - **States:** every data view has a skeleton, an empty state and an error state from the first commit of that view.
 
+Private event screens use `useTabMember` to check the member on entry and each return. The screen supplies an authenticated read of its resource in the expected chapter. The guard keeps the view covered until that response identifies the expected member. Losing focus or visibility invalidates earlier reads immediately. A pending write can deliver its outcome after the same owner is verified again and can request a new read if its commit crossed the return.
+
 ## 8. The Claude connector
 
 Built in story 1.6 as a spike with one tool; Epic 11 builds the rest on it. What was found is in `docs/spikes/na-18-connector.md`.
