@@ -211,6 +211,11 @@ function Workspace({ desk, id }: PlanningRoute) {
           write={write}
         />
       )}
+      {data && pending && (
+        <p role="status" className="w-fit text-body-sm">
+          {words.pending[pending]}
+        </p>
+      )}
       {data && receipt && !pending && (
         <Button variant="secondary" onClick={() => void perform(receipt)}>
           {words.retryPrevious}

@@ -30,7 +30,9 @@ test('a save keeps the newer draft field and a crossing save shows both values f
   expect(await reply.held).toBe(204);
   await location.fill('West hall');
   reply.release();
-  await expect(page.getByText('Draft saved.', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText('Earlier changes saved. Your newer edits are still unsaved.', { exact: true }),
+  ).toBeVisible();
   await reply.remove();
   await expect(location).toHaveValue('West hall');
   await page.reload();
@@ -201,6 +203,11 @@ test('a later direct draft survives the earlier creation receipt after leaving a
   await page.getByRole('link', { name: 'All events' }).click();
   await page.getByRole('link', { name: 'Event drafts' }).click();
   await expect(field).toHaveValue('A separate meeting');
+  await expect(
+    page.getByText('Your previous draft was created. Your new title is still here.', {
+      exact: true,
+    }),
+  ).toBeVisible();
   await reply.remove();
   await expect(page.getByRole('link', { name: 'The first gathering' })).toHaveCount(1);
   await expect(field).toHaveValue('A separate meeting');
@@ -247,6 +254,7 @@ test('the waiting layout, pending action, question and second approval give a vi
   await approve.press('Enter');
   await held.held;
   await expect(approve).toHaveAttribute('aria-busy', 'true');
+  await expect(page.getByRole('status').filter({ hasText: 'Recording approval…' })).toBeVisible();
   await expect(button(page, 'Decline proposal')).not.toHaveAttribute('aria-busy', 'true');
   // Let the real follow-up GET finish before removing Chromium’s route interceptor.
   held.release();

@@ -85,7 +85,7 @@ export function usePlanningWork(key: string) {
   };
   const finish = (receipt: Receipt) => {
     const work = current.current;
-    if (work.pending?.submissionId !== receipt.submissionId) return;
+    if (work.pending?.submissionId !== receipt.submissionId) return false;
     const fields = Object.fromEntries(
       Object.entries(work.fields).filter(([key, value]) => receipt.fields[key] !== value),
     );
@@ -99,6 +99,10 @@ export function usePlanningWork(key: string) {
       submissionId:
         work.submissionId === receipt.submissionId ? crypto.randomUUID() : work.submissionId,
     });
+    return (
+      Object.keys(fields).length > 0 ||
+      (work.submissionId !== receipt.submissionId && Boolean(work.text))
+    );
   };
   const release = () => {
     write({ ...current.current, pending: undefined });

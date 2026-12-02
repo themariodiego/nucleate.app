@@ -37,7 +37,7 @@ export function usePlanningWorkspace(chapter: string, member: string, { desk, id
   const { state, guard } = useTabMember(chapter, member, verify);
   const work = usePlanningWork(JSON.stringify(['planning', chapter, member, desk, id ?? '']));
   const [message, setMessage] = useState('');
-  const [pending, setPending] = useState<string>();
+  const [pending, setPending] = useState<keyof typeof words.pending>();
   const busy = useRef(false);
   const result = useRef<HTMLParagraphElement>(null);
   const activating = useRef<Element | null>(null);
@@ -50,13 +50,13 @@ export function usePlanningWorkspace(chapter: string, member: string, { desk, id
   };
   const success = (receipt: Receipt) => {
     const action = actionOf(receipt.body);
-    work.finish(receipt);
+    const newer = work.finish(receipt);
     const messages = {
       approve: words.approved,
       decline: words.declined,
-      question: words.asked,
-      create: words.created,
-      save: words.saved,
+      question: newer ? words.earlierQuestion : words.asked,
+      create: newer ? words.earlierCreation : words.created,
+      save: newer ? words.earlierSaved : words.saved,
       publish: words.published,
     };
     say(messages[action]);
