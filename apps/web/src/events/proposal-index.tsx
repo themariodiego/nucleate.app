@@ -85,7 +85,7 @@ export function ProposalIndex({
         ) : (
           <NotLoaded
             says={mode === 'form' ? words.currencyFailed : words.listFailed}
-            retry={() => guard.check()}
+            retry={guard.check}
           />
         )
       ) : state.kind === 'changed' ? (

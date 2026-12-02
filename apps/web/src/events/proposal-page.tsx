@@ -103,7 +103,7 @@ function Detail({ id }: { id: string }) {
       ) : refusal === 'signed-out' ? (
         <ProposalSignIn item={id} />
       ) : (
-        !missing && <NotLoaded says={words.readFailed} retry={() => guard.check()} />
+        !missing && <NotLoaded says={words.readFailed} retry={guard.check} />
       )}
       <ProposalLink chapter={chapter.slug} to="list" />
     </Card>
