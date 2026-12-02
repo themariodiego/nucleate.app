@@ -7084,12 +7084,12 @@
       "story": "6.4",
       "title": "Sign up for an event",
       "parent": "NA-6",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-64-sign-up-for-an-event",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-02T18:35",
-      "updates": 20,
+      "updated": "2026-12-02T18:40",
+      "updates": 25,
       "comments": [
         {
           "at": "2026-12-02T03:54",
@@ -7210,8 +7210,72 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In QA. Independent code and design review approved the Q82 amendments. The returning member sees intervening promotions, retries keep focus and send one request, and reminders expire after 90 days. All seven checks passed on 4e2b7ba, including 485 desktop and phone cases, 1,161 unit and Worker tests and 204 isolation tests. No review findings remain. Independent QA can record the three criteria."
+        },
+        {
+          "at": "2026-12-02T18:40",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC1 — Signup, cancellation and promotion from the waiting list: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Signup, cancellation and promotion from the waiting list",
+              "path": "evidence/NA-48/ac1.webm",
+              "bytes": 1190278,
+              "url": "https://nucleate-app-evidence.pages.dev/na-48/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-02T18:40",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC2 — Reminder the day before the workshop: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Reminder the day before the workshop",
+              "path": "evidence/NA-48/ac2.webm",
+              "bytes": 1159894,
+              "url": "https://nucleate-app-evidence.pages.dev/na-48/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-02T18:40",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC3 — The owner sees confirmed attendees: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "The owner sees confirmed attendees",
+              "path": "evidence/NA-48/ac3.webm",
+              "bytes": 502754,
+              "url": "https://nucleate-app-evidence.pages.dev/na-48/ac3.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-02T18:40",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "Independent QA recorded all three criteria once on fresh demo data at 7d408fb. The three Playwright evidence tests passed. I inspected the 1280 × 720 originals and 390-pixel frames and measured each proving close-up on screen for at least two seconds.\n\nAC1 passed. Greta takes the last place, Nora joins the waiting list, Greta cancels, and Nora’s status reads “You’re going” from 27.00 to 29.36 seconds.\nAC2 passed. The workshop is on Sunday 6 December in Los Angeles, and Nora’s reminder shows Saturday 5 December at 09:00 from 17.84 to 20.40 seconds. Its link opens the workshop.\nAC3 passed. Carl’s “Who’s coming” list shows Greta Example from 15.40 to 17.84 seconds after Greta signs up and Nora joins the waiting list.\n\nThe three published MP4s match the independent originals byte for byte. Watch the recordings at https://nucleate-app-evidence.pages.dev/na-48/\n\nRecord again with `pnpm seed && pnpm e2e:evidence e2e/na-48.spec.ts`."
+        },
+        {
+          "at": "2026-12-02T18:40",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. All three acceptance criteria passed independent QA. The published recordings are ready for the product owner."
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-48/"
     },
     {
       "key": "NA-49",
