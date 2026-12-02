@@ -202,6 +202,7 @@ function Workspace({ desk, id }: PlanningRoute) {
           draft={draft}
           pending={pending ?? (receipt ? 'unconfirmed' : undefined)}
           work={work.value}
+          result={result}
           editing={work.editField}
           rebase={() => {
             work.rebase(draft.version);
@@ -215,11 +216,18 @@ function Workspace({ desk, id }: PlanningRoute) {
           {words.retryPrevious}
         </Button>
       )}
-      {data && message && (
-        <p ref={result} tabIndex={-1} role="status" className="w-fit text-body-sm">
-          {message}
-        </p>
-      )}
+      {data &&
+        message &&
+        !(
+          draft &&
+          message === words.conflict &&
+          work.value.base >= 0 &&
+          work.value.base !== draft.version
+        ) && (
+          <p ref={result} tabIndex={-1} role="status" className="w-fit text-body-sm">
+            {message}
+          </p>
+        )}
       <div className="flex flex-wrap gap-x-24">
         {id && (
           <Link

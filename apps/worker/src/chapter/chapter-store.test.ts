@@ -45,7 +45,8 @@ it('migrates when it wakes, and a second wake changes nothing', async () => {
   expect(first.schema.map((entry) => entry.name)).toEqual(
     expect.arrayContaining(['proposals', 'proposal_comments', 'event_reminders']),
   );
-  expect(first.applied).toHaveLength(33);
+  // Migration 0033 retains the title that identifies an original direct-draft creation.
+  expect(first.applied).toHaveLength(34);
 
   await evictDurableObject(chapter);
   const second = await wake(chapter);

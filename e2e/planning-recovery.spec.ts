@@ -212,7 +212,7 @@ test('the waiting layout, pending action, question and second approval give a vi
   const gamma = await gammaWith(page, { carl: 'member', nora: 'lead' });
   const id = await submit(gamma, 'Volunteer forum', 1);
   await gamma.signInAs('carl');
-  const name = 'Volunteer'.repeat(6);
+  const name = 'Member'.repeat(10);
   await gamma.send('PUT', gamma.at + '/me', {
     name,
     line: '',
@@ -256,4 +256,37 @@ test('the waiting layout, pending action, question and second approval give a vi
   await expect(page.getByText('Owner: ' + name)).toBeVisible();
   expect(await noOverflow()).toBe(true);
   await expectNoAccessibilityViolations(page);
+});
+
+test('retry sends the original question after reload and a different lead cannot see its unsent successor', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page, { carl: 'member', nora: 'lead' });
+  const id = await submit(gamma, 'Open house');
+  const api = gamma.at + '/proposal-reviews/' + id;
+  await page.goto('/' + gamma.slug + '/events/review/' + id);
+  const message = page.getByLabel('Message to the proposer');
+  await message.fill('Will there be refreshments?');
+  const refusal = await holdMemberResponse(page, api, 'POST', { refuseBeforeCommit: 503 });
+  await button(page, 'Ask a question').click();
+  await refusal.held;
+  await message.fill('My separate follow-up');
+  await refusal.remove();
+  const retry = button(page, 'Retry previous change');
+  await expect(retry).toBeVisible();
+  await gamma.signInAs('nora');
+  await page.reload();
+  await expect(message).toHaveValue('');
+  await expect(retry).toHaveCount(0);
+  await gamma.signInAs('greta');
+  await page.reload();
+  await expect(message).toHaveValue('My separate follow-up');
+  await retry.click();
+  await expect(
+    page.getByRole('list', { name: 'Lead comments' }).getByText('Will there be refreshments?'),
+  ).toBeVisible();
+  await expect(message).toHaveValue('My separate follow-up');
+  await expect(retry).toHaveCount(0);
+  const review = reviewSchema.parse(await (await gamma.send('GET', api)).json());
+  expect(review.comments.map((c) => c.body)).toEqual(['Will there be refreshments?']);
 });

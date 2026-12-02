@@ -10,7 +10,7 @@ import {
   type PlanningWork,
 } from '@nucleate/shared';
 import { Link } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useState, type RefObject } from 'react';
 import { useMe } from '../shell/chapter';
 import { text } from '../text';
 import { Button } from '../ui/button';
@@ -24,6 +24,7 @@ export function DraftEditor({
   work,
   editing,
   rebase,
+  result,
   write,
 }: {
   draft: EventDraft;
@@ -31,6 +32,7 @@ export function DraftEditor({
   work: PlanningWork;
   editing: (field: string, value: string, version: number) => void;
   rebase: () => void;
+  result: RefObject<HTMLParagraphElement | null>;
   write: (change: EditDraft) => void;
 }) {
   const { chapter, member } = useMe();
@@ -148,8 +150,10 @@ export function DraftEditor({
               {...control('capacity')}
             />
             {conflict && (
-              <section className="grid gap-8" aria-label={words.conflict}>
-                <p role="alert">{words.conflict}</p>
+              <section className="grid gap-8" aria-label={words.storedValues}>
+                <p role="alert" tabIndex={-1} ref={result}>
+                  {words.conflict}
+                </p>
                 <p className="text-title-sm">{words.storedValues}</p>
                 <dl className="grid gap-8">
                   {(Object.keys(names) as FieldName[])
