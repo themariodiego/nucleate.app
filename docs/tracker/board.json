@@ -6888,12 +6888,12 @@
       "story": "6.2",
       "title": "Propose an event",
       "parent": "NA-6",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-62-propose-an-event",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-02T15:56",
-      "updates": 20,
+      "updated": "2026-12-02T16:03",
+      "updates": 24,
       "comments": [
         {
           "at": "2026-12-01T23:14",
@@ -7014,8 +7014,55 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In QA. Approved on 10c43af by independent code and design reviewers after the Q81 and Q83 corrections. All seven independent checks passed, including 431 browser, 1,148 unit/Worker and 201 isolation cases. The submitted proposal refreshes the current owner’s list, the returning editor retains its receipt and later draft, and a restored keyboard link is visible at both sizes. One nonblocking title line-break suggestion is recorded in docs/reviews/na-46-review.md. Ready for independent QA recording."
+        },
+        {
+          "at": "2026-12-02T16:01",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC1 — Submit all six event proposal fields: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Submit all six event proposal fields",
+              "path": "evidence/NA-46/ac1.webm",
+              "bytes": 2489549,
+              "url": "https://nucleate-app-evidence.pages.dev/na-46/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-02T16:01",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC2 — Reopen a proposal and read its status and lead comment: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Reopen a proposal and read its status and lead comment",
+              "path": "evidence/NA-46/ac2.webm",
+              "bytes": 966327,
+              "url": "https://nucleate-app-evidence.pages.dev/na-46/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-02T16:03",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "Independent QA on 10c43af. Both criteria passed in a single recording after resetting the local Alpha and Beta demo chapters.\n\nAC1 passed. The submitted “Volunteer skills exchange” proposal shows its goal of practicing how to explain a project, its audience of new volunteers, Friday 12 March 2027, a room and a projector, and DKK 125.50. https://nucleate-app-evidence.pages.dev/na-46/ac1.mp4\n\nAC2 passed. Reopening “Open lab afternoon” shows the status “Question from a lead” and Asta Example’s comment “How many tables will you need?” https://nucleate-app-evidence.pages.dev/na-46/ac2.mp4\n\nInspected the 1280 × 720 MP4s and their frames at 390 pixels wide. Each proving close-up held for at least two seconds. The MP4s run 41.76 and 21.16 seconds. Both public downloads matched the original recordings byte for byte and served a partial request for seeking. The local originals and results.json are archived under evidence/NA-46/originals/ and the publication files under evidence/gallery/.\n\nTo record again from this checkout, run `pnpm seed` followed by `pnpm e2e:evidence e2e/na-46.spec.ts` with the local app on port 5246. Watch the two criteria at https://nucleate-app-evidence.pages.dev/na-46/."
+        },
+        {
+          "at": "2026-12-02T16:03",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. Both criteria passed independent QA. The published recordings are ready for product-owner acceptance."
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-46/"
     },
     {
       "key": "NA-47",
