@@ -1,6 +1,6 @@
 # NA-48 · Sign up for an event
 
-**Verdict — changes requested in the Q82 correction.** On product revision `0ceea76`, independent review found a missed promotion during foreground verification, event reminders retained past 90 days, and a retry button that accepts a second press before the first request finishes. The build remains in review while those findings are addressed.
+**Verdict — approved for independent QA.** Code review approved the complete correction on `4e2b7ba`. Design approved the retry, account protection and focus at both phone and desktop sizes. All seven independent checks passed on the final revision.
 
 | Criterion | Test and finding |
 | --- | --- |
@@ -83,3 +83,28 @@ The reviewers compared the story at `590b478` with the integrated epic at `2af2e
 - During foreground verification, the focused signup button widens from 108 to 230 pixels and its spinner moves 61 pixels away from the original center. Keep its width stable while foreground verification conceals the action. See `test-results/design/na-48-final/phone-owner-signup-focus.png` and `phone-owner-checking.png`.
 
 Design covered the Events list, signup and cancellation, waiting and promotion, registration closing, the owner's roster, calendar download, notification bell and Home reminders at both widths. Neither review reported a nit.
+
+## Re-review of the amendments
+
+The initial foreground-promotion regression failed on the previous build at both widths. It held the returning member's authenticated “waiting” response while a cancellation promoted that member. The corrected page rechecks the place under the same member's identity before restoring the signup controls. The retry button now shows a spinner, ignores repeated Enter and Space presses, and retains keyboard focus.
+
+The independent design reviewer approved the updated UI on `e12966c` at 390 × 844 and 1440 × 900. On successful retry focus moved to Sign up. A temporary refusal returned focus to Try again. An expired session, replacement account or unavailable event each put focus on the appropriate recovery action. The focused signup control remained 108 × 52 pixels in the same position while verification hid the former owner's signup status and attendee names, including from the accessibility tree. See `test-results/design/na-48-amended/phone-retry-pending.png`, `phone-owner-checking-same.png` and `desktop-owner-replacement.png`.
+
+The code re-review on `b0cfc01` confirmed that expired receipts cannot appear in history, unread counts or the notification link at the 90-day boundary. An alarm deletes the rows even if the chapter sits idle. An unrelated chapter write reuses the next reminder deadline, and a write at the deadline still delivers the reminder once. The reviewer found one further timing case. A cancellation between the initial HTTP snapshot and the first WebSocket subscription can change the place before this tab starts receiving broadcasts. The regression reproduced at both widths. First connection now triggers the same member-bound recheck used for reconnects and event changes. The test releases the older waiting response after the confirmed place is visible and verifies the older response cannot overwrite it.
+
+The code reviewer approved `4e2b7ba`, including the first-subscription ordering and member scope. Both independent reviewers closed all must-fix and should-fix findings. Neither reported nits.
+
+
+## Independent verification on `4e2b7ba`
+
+| Check | Result |
+| --- | --- |
+| Types, lint and formatting | Passed. |
+| Related tests | 633 passed across 47 files. |
+| NA-48 browser criteria | All six passed across desktop and phone. |
+| Unit and Worker tests | 1,161 passed across 84 files. |
+| Full browser suite | 485 passed in 50.3 minutes, with zero skipped, flaky or unexpected cases. |
+| Backlog, migrations and chapter isolation | Passed, including 204 isolation checks. |
+| Production and preview builds | Passed. The compressed shell was 179.3 KB of 180 KB. The scheduled-event route was 3.3 KB and the returning-member check was 1.0 KB, each of 60 KB. |
+
+The three private builder films were recorded on `b0cfc01` and inspected in 35 phone-width frames. The last amendment changed when the initial subscription checks for a promotion. Its dedicated regression failed before the change at both widths and passed four repeat runs after it.

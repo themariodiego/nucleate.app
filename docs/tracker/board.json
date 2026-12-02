@@ -7084,12 +7084,12 @@
       "story": "6.4",
       "title": "Sign up for an event",
       "parent": "NA-6",
-      "status": "In Review",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-64-sign-up-for-an-event",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-02T17:21",
-      "updates": 19,
+      "updated": "2026-12-02T18:35",
+      "updates": 20,
       "comments": [
         {
           "at": "2026-12-02T03:54",
@@ -7204,6 +7204,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "Independent review of 590b478 requested amendments to the owner-approved Q82 correction. Replay promotions that arrive during foreground member verification. Expire event reminders after 90 days across storage, unread count and history. Show a busy state and suppress duplicate keyboard retries on event load failure. The detailed review also records unrelated reminder scans and a shifting signup button. Both reviewers will recheck the amendments before QA."
+        },
+        {
+          "at": "2026-12-02T18:35",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Independent code and design review approved the Q82 amendments. The returning member sees intervening promotions, retries keep focus and send one request, and reminders expire after 90 days. All seven checks passed on 4e2b7ba, including 485 desktop and phone cases, 1,161 unit and Worker tests and 204 isolation tests. No review findings remain. Independent QA can record the three criteria."
         }
       ]
     },
