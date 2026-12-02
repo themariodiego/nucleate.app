@@ -1,0 +1,183 @@
+import { draftSchema, planningListSchema, reviewSchema } from '@nucleate/shared';
+import { expect, type Page } from '@playwright/test';
+import { test } from './support/evidence';
+import { gammaWith } from './support/gamma';
+import { holdMemberResponse, returnToMemberTab } from './support/member-tab';
+import { button, open, submit } from './support/planning';
+
+async function draft(page: Page) {
+  const gamma = await gammaWith(page, { nora: 'lead' });
+  const list = gamma.at + '/event-drafts';
+  const { memberId } = planningListSchema.parse(await (await gamma.send('GET', list)).json());
+  const id = crypto.randomUUID();
+  await gamma.send('POST', list, { id, expectedMember: memberId, title: 'New season' }, 204);
+  const api = list + '/draft-' + id;
+  const url = '/' + gamma.slug + '/events/drafts/draft-' + id;
+  await page.goto(url);
+  await expect(page.getByLabel('Location', { exact: true })).toBeVisible();
+  return { gamma, api, url, memberId };
+}
+
+test('a save keeps the newer draft field and a crossing save shows both values for reconciliation @phone', async ({
+  page,
+}) => {
+  const { gamma, api } = await draft(page);
+  const location = page.getByLabel('Location', { exact: true });
+  await location.fill('North hall');
+  const reply = await holdMemberResponse(page, api, 'PUT');
+  await button(page, 'Save draft').click();
+  expect(await reply.held).toBe(204);
+  await location.fill('West hall');
+  await reply.remove();
+  await expect(page.getByText('Draft saved.', { exact: true })).toBeVisible();
+  await expect(location).toHaveValue('West hall');
+  await page.reload();
+  await expect(location).toHaveValue('West hall');
+  const crossed = await holdMemberResponse(page, api, 'PUT', { beforeCommit: true });
+  await button(page, 'Save draft').click();
+  await crossed.held;
+  const { memberId, version, title, description, audience, startsAt, endsAt, capacity } =
+    draftSchema.parse(await (await gamma.send('GET', api)).json());
+  await gamma.send(
+    'PUT',
+    api,
+    {
+      expectedMember: memberId,
+      base: version,
+      publish: false,
+      title,
+      description,
+      audience,
+      startsAt,
+      endsAt,
+      capacity,
+      location: 'East hall',
+    },
+    204,
+  );
+  await crossed.remove();
+  await expect(location).toHaveValue('West hall');
+  await expect(page.getByText('East hall', { exact: true })).toBeVisible();
+  await button(page, 'Use my edits').click();
+  await button(page, 'Save draft').click();
+  const saved = page.getByText('Draft saved.', { exact: true });
+  await expect(saved).toBeFocused();
+  await expect(saved).toBeInViewport();
+  expect(draftSchema.parse(await (await gamma.send('GET', api)).json()).location).toBe('West hall');
+});
+
+test('review text, a direct draft title and editor values return only to their verified member and resource', async ({
+  page,
+}) => {
+  const { gamma, url } = await draft(page);
+  const loc = page.getByLabel('Location', { exact: true });
+  await loc.fill('Private event edit');
+  await page.reload();
+  await expect(loc).toHaveValue('Private event edit');
+  await gamma.signInAs('nora');
+  await page.reload();
+  await expect(loc).toHaveValue('');
+  await gamma.signInAs('greta');
+  await page.goto(url);
+  await expect(loc).toHaveValue('Private event edit');
+  const list = '/' + gamma.slug + '/events/drafts';
+  await page.goto(list);
+  const title = page.getByLabel('Draft title');
+  await title.fill('First lead’s unpublished draft');
+  await page.reload();
+  await expect(title).toHaveValue('First lead’s unpublished draft');
+  await gamma.signInAs('nora');
+  await page.reload();
+  await expect(title).toHaveValue('');
+  await gamma.signInAs('greta');
+  await page.reload();
+  await expect(title).toHaveValue('First lead’s unpublished draft');
+});
+
+test('a lost question receipt reconciles once across reload, without consuming the next review message @phone', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page, { carl: 'member', nora: 'lead' });
+  const id = await submit(gamma, 'Volunteer forum');
+  const url = '/' + gamma.slug + '/events/review/' + id;
+  await page.goto(url);
+  const message = page.getByLabel('Message to the proposer');
+  await message.fill('Is the hall open?');
+  const api = gamma.at + '/proposal-reviews/' + id;
+  const reply = await holdMemberResponse(page, api, 'POST', { status: 503 });
+  await button(page, 'Ask a question').click();
+  expect(await reply.held).toBe(204);
+  await message.fill('A separate follow-up.');
+  await reply.remove();
+  await expect(
+    page.getByRole('list', { name: 'Lead comments' }).getByText('Is the hall open?'),
+  ).toBeVisible();
+  await page.reload();
+  await expect(message).toHaveValue('A separate follow-up.');
+  await gamma.signInAs('nora');
+  await page.reload();
+  await expect(message).toHaveValue('');
+  await gamma.signInAs('greta');
+  await page.reload();
+  await expect(message).toHaveValue('A separate follow-up.');
+  await button(page, 'Ask a question').click();
+  await expect(
+    page.getByRole('list', { name: 'Lead comments' }).getByText('A separate follow-up.'),
+  ).toBeVisible();
+  const review = reviewSchema.parse(await (await gamma.send('GET', api)).json());
+  expect(review.comments.map((c) => c.body)).toEqual([
+    'Is the hall open?',
+    'A separate follow-up.',
+  ]);
+});
+
+test('a lead keeps their independent settings edits when the currency changes @phone', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page);
+  await page.goto('/' + gamma.slug + '/settings');
+  const name = page.getByLabel('Chapter name', { exact: true });
+  await name.fill('Gamma volunteers');
+  const amount = page.getByLabel('Second approval above (DKK)');
+  await amount.fill('1.234');
+  await button(page, 'Save changes').click();
+  await expect(amount).toHaveAccessibleDescription(/2 decimal places/);
+  await amount.fill('125');
+  await gamma.send('PATCH', gamma.at + '/settings', { currency: 'JPY', budgetLimitMinor: 80 });
+  await button(page, 'Save changes').click();
+  await expect(page.getByLabel('Second approval above (JPY)')).toHaveValue('80');
+  await expect(name).toHaveValue('Gamma volunteers');
+  await button(page, 'Save changes').click();
+  await page.reload();
+  await expect(name).toHaveValue('Gamma volunteers');
+});
+
+test('a lead can return from an expired review and correct a missing decision message with the keyboard @phone', async ({
+  page,
+  as,
+}) => {
+  await as('alpha.lead');
+  const url = '/alpha/events/review/alpha-lab';
+  await page.goto(url);
+  await button(page, 'Decline proposal').press('Enter');
+  const field = page.getByLabel('Message to the proposer');
+  await expect(field).toBeFocused();
+  await expect(field).toHaveAccessibleDescription(/question.*declin|declin.*question/i);
+  await field.fill('My pending question');
+  await expect(field).not.toHaveAttribute('aria-invalid', 'true');
+  await returnToMemberTab(page, {
+    url: '**/proposal-reviews/alpha-lab',
+    switchAccount: async () => {
+      await page.context().clearCookies();
+    },
+    covered: async () => {
+      await expect(field).toHaveCount(0);
+    },
+  });
+  const sign = page.getByRole('link', { name: /sign in/i });
+  await sign.click();
+  await page.goto('/demo');
+  await page.getByRole('button').filter({ hasText: 'Asta Example' }).click();
+  await expect(page).toHaveURL(url);
+  await expect(field).toHaveValue('My pending question');
+});

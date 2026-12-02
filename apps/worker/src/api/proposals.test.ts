@@ -189,12 +189,28 @@ it('binds reviews to a lead, serializes decisions, snapshots the approved estima
     ).ok,
   ).toBe(true);
   const second = { ...approval, base: 1, expectedMember: 'member-demo-alpha.member1' };
+  const question = {
+    ...second,
+    action: 'question',
+    message: 'Who has the keys?',
+    commentId: crypto.randomUUID(),
+  };
+  expect((await decision(other, question)).status).toBe(204);
+  expect(await (await ask(review, { headers: lead })).json()).toMatchObject({
+    status: 'second',
+    firstLeadId: approval.expectedMember,
+    version: 2,
+    comments: [{ id: question.commentId, body: question.message }],
+  });
+  expect((await decision(lead, { ...approval, base: 2 })).status).toBe(409);
+  second.base = 2;
   const answers = await Promise.all([
     decision(other, second),
     decision(lead, { ...approval, base: 0, action: 'decline', message: 'Too late' }),
   ]);
   expect(answers.map((r) => r.status)).toEqual([204, 409]);
   expect((await decision(other, second)).status).toBe(204);
+  expect((await decision(other, question)).status).toBe(204);
   const drafts = planningListSchema.parse(
     await (await ask('/api/c/alpha/event-drafts', { headers: author })).json(),
   );
@@ -307,6 +323,7 @@ it('protects unpublished drafts, rejects crossed edits and publishes exactly one
   ).toBe(404);
   expect((await write('POST', path, lead, create)).status).toBe(204);
   expect((await write('POST', path, lead, create)).status).toBe(204);
+  expect((await write('POST', path, lead, { ...create, title: 'Another title' })).status).toBe(409);
   const detail = path + '/' + draftId;
   expect((await ask(detail, { headers: other })).status).toBe(404);
   const fields = {
@@ -322,6 +339,8 @@ it('protects unpublished drafts, rejects crossed edits and publishes exactly one
     endsAt: '2028-04-15T13:00:00.000Z',
   };
   expect((await write('PUT', detail, lead, fields)).status).toBe(204);
+  expect((await write('POST', path, lead, create)).status).toBe(204);
+  expect((await write('POST', path, lead, { ...create, title: fields.title })).status).toBe(409);
   expect((await write('PUT', detail, lead, { ...fields, title: 'Stale title' })).status).toBe(409);
   expect(
     (

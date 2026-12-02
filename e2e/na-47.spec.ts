@@ -1,43 +1,10 @@
-import { chapterSettingsSchema, proposalListSchema } from '@nucleate/shared';
+import { chapterSettingsSchema } from '@nucleate/shared';
 import { expect, type Page } from '@playwright/test';
 import { closeUp, test } from './support/evidence';
 import { gammaWith } from './support/gamma';
 import { holdMemberResponse, returnToMemberTab } from './support/member-tab';
 
-type Gamma = Awaited<ReturnType<typeof gammaWith>>;
-
-async function submit(gamma: Gamma, title: string, budgetMinor = 0) {
-  await gamma.signInAs('carl');
-  const { memberId } = proposalListSchema.parse(
-    await (await gamma.send('GET', gamma.at + '/proposals')).json(),
-  );
-  const id = crypto.randomUUID();
-  await gamma.send(
-    'POST',
-    gamma.at + '/proposals',
-    {
-      id,
-      title,
-      expectedMember: memberId,
-      goal: 'Share volunteer skills',
-      audience: 'Chapter volunteers',
-      roughDate: '2028-04-15',
-      needs: 'A meeting room',
-      currency: 'DKK',
-      budgetMinor,
-    },
-    204,
-  );
-  await gamma.signInAs('greta');
-  return id;
-}
-
-async function open(page: Page, gamma: Gamma, title: string, section = 'Review proposals') {
-  await page.goto('/' + gamma.slug + '/events');
-  await page.getByRole('link', { name: section, exact: true }).click();
-  await page.getByRole('link', { name: title, exact: true }).click();
-}
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+import { submit, open, button } from './support/planning';
 const visible = async (page: Page, name: string) => {
   const part = page.getByText(name, { exact: true }).last();
   await part.scrollIntoViewIfNeeded();
@@ -47,15 +14,23 @@ const visible = async (page: Page, name: string) => {
 test('AC1: review waiting proposals, ask a question, decline with a reason or approve @phone', async ({
   page,
 }) => {
-  const gamma = await gammaWith(page, { carl: 'member' });
+  const gamma = await gammaWith(page, { carl: 'member', nora: 'lead' });
   const title = 'Volunteer skills exchange';
-  const id = await submit(gamma, title);
+  const id = await submit(gamma, title, 1);
   await submit(gamma, 'Meet the volunteers');
   await test.step('Choose a waiting proposal', async () => {
-    await open(page, gamma, title);
-    await visible(page, 'Share volunteer skills');
+    await page.goto('/' + gamma.slug + '/events');
+    await page.getByRole('link', { name: 'Review proposals' }).click();
+    await expect(closeUp(page.getByRole('link', { name: title, exact: true }))).toBeVisible();
   });
-  await test.step('Ask the proposer about the venue', async () => {
+  await test.step('Record the first approval', async () => {
+    await page.getByRole('link', { name: title }).click();
+    await button(page, 'Approve proposal').click();
+    await visible(page, 'Awaiting a second lead');
+  });
+  await test.step('Ask for clarification as the second lead', async () => {
+    await gamma.signInAs('nora');
+    await open(page, gamma, title);
     await page.getByLabel('Message to the proposer').fill('Can we use the library?');
     await button(page, 'Ask a question').click();
     const recorded = page
@@ -132,11 +107,22 @@ test('AC3: a budget above the chapter limit needs two different leads @phone', a
     await visible(page, 'Awaiting a second lead');
     await expect(button(page, 'Approve proposal')).toBeDisabled();
   });
+  await test.step('Check the proposer’s drafts before the second approval', async () => {
+    await gamma.signInAs('carl');
+    await page.goto('/' + gamma.slug + '/events/drafts');
+    await visible(page, 'There are no event drafts here yet.');
+    await expect(page.getByRole('link', { name: title })).toHaveCount(0);
+  });
   await test.step('Approve as a different chapter lead', async () => {
     await gamma.signInAs('nora');
     await open(page, gamma, title);
     await button(page, 'Approve proposal').click();
     await visible(page, 'Approved');
+  });
+  await test.step('Open the approved draft as its proposer', async () => {
+    await gamma.signInAs('carl');
+    await open(page, gamma, title, 'Event drafts');
+    await visible(page, 'Owner: Carl Example');
   });
 });
 
