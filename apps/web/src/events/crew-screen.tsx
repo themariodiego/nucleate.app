@@ -2,7 +2,7 @@ import { type Crew } from '@nucleate/shared';
 import { Link } from '@tanstack/react-router';
 import { useRef, useState, type Ref } from 'react';
 import { flushSync } from 'react-dom';
-import { memberChanged, refusalOf, useAnswer } from '../api';
+import { memberChanged, refusalOf } from '../api';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
 import { Button } from '../ui/button';
@@ -10,8 +10,9 @@ import { Card } from '../ui/card';
 import { NotLoaded } from '../ui/not-loaded';
 import { waitingLine } from '../ui/skeleton';
 import { titleLink } from '../ui/title-link';
+import { useCrewAccess } from './crew-access';
 import { crewConflict, fetchCrew } from './crew-api';
-import { BudgetPanel, RoleForm, type Action, type Save } from './crew-forms';
+import { BudgetPanel, RoleForm, useCrewDrafts, type Action, type Save } from './crew-forms';
 
 const w = text.crew;
 function SignIn() {
@@ -24,14 +25,14 @@ function SignIn() {
 
 export default function CrewScreen({ id }: { id: string }) {
   const { chapter, member } = useMe();
-  const result = useAnswer(() => fetchCrew(chapter.slug, id));
+  const access = useCrewAccess(chapter.slug, id, member.id);
   const title = useTitleTakesKeyboard();
   return (
     <Card className="grid grid-cols-1 gap-24">
       <h1 {...title} className="text-title sm:text-title-lg">
         {text.events.crew}
       </h1>
-      {result.state === 'loading' ? (
+      {access.status === 'checking' ? (
         <div aria-busy className="grid gap-16">
           <div aria-hidden className="grid gap-16">
             {waitingLine(w.roles, 'text-title-sm')}
@@ -43,23 +44,20 @@ export default function CrewScreen({ id }: { id: string }) {
             {text.load.waiting}
           </p>
         </div>
-      ) : result.state === 'refused' ? (
-        result.refusal === 'not-found' ? (
-          <p>{text.events.missing}</p>
-        ) : (
-          <>
-            {result.refusal === 'signed-out' && <SignIn />}
-            <NotLoaded
-              says={result.refusal === 'signed-out' ? w.signedOut : w.loadFailed}
-              retry={result.retry}
-            />
-          </>
-        )
-      ) : result.data.memberId !== member.id ? (
+      ) : access.status === 'identity' ? (
         <IdentityChanged />
-      ) : (
-        <Workspace key={member.id} initial={result.data} id={id} />
-      )}
+      ) : access.status === 'not-found' ? (
+        <p>{text.events.missing}</p>
+      ) : access.status !== 'ready' ? (
+        <>
+          {access.status === 'signed-out' && <SignIn />}
+          <NotLoaded
+            says={access.status === 'signed-out' ? w.signedOut : w.loadFailed}
+            retry={access.check}
+          />
+        </>
+      ) : null}
+      {access.crew && <Workspace key={member.id} crew={access.crew} access={access} id={id} />}
     </Card>
   );
 }
@@ -70,7 +68,7 @@ function IdentityChanged({ notice }: { notice?: Ref<HTMLParagraphElement> }) {
       <p ref={notice} tabIndex={-1} role="alert">
         {w.identity}
       </p>
-      <a className={titleLink} href={location.pathname}>
+      <a className={titleLink} data-crew-focus="recovery" href={location.pathname}>
         {w.reopen}
       </a>
     </div>
@@ -78,13 +76,23 @@ function IdentityChanged({ notice }: { notice?: Ref<HTMLParagraphElement> }) {
 }
 type Problem =
   'signedOut' | 'identity' | 'taken' | 'changed' | 'maximum' | 'denied' | 'failed' | 'missing';
-function Workspace({ id, initial }: { id: string; initial: Crew }) {
+function Workspace({
+  id,
+  crew,
+  access,
+}: {
+  id: string;
+  crew: Crew;
+  access: ReturnType<typeof useCrewAccess>;
+}) {
   const { chapter, member } = useMe();
-  const [crew, setCrew] = useState(initial);
+  const { setCrew } = access;
   const [active, setActive] = useState<Action>();
   const busy = Boolean(active);
   const scope = JSON.stringify([chapter.slug, member.id, id]);
+  const drafts = useCrewDrafts(scope, crew.budget?.currency ?? 'none');
   const [problem, setProblem] = useState<Problem>();
+  const refusedAt = useRef(0);
   const pending = useRef<
     | {
         change: Action;
@@ -101,25 +109,40 @@ function Workspace({ id, initial }: { id: string; initial: Crew }) {
   const here = () => root.current !== null;
   const submit: Save = async (change, control, success) => {
     if (held.current || (pending.current && pending.current.change !== change)) return;
+    const ticket = access.revision.current;
+    const actionFocus = () => {
+      const active = document.activeElement;
+      return (
+        active === control ||
+        (active instanceof HTMLElement &&
+          Boolean(control?.dataset.crewFocus) &&
+          active.dataset.crewFocus === control?.dataset.crewFocus) ||
+        notice.current?.parentElement?.contains(active) === true
+      );
+    };
     held.current = true;
     setActive(change);
     try {
       const updated = await fetchCrew(chapter.slug, id, { ...change, expectedMember: member.id });
-      if (!here()) return;
-      const focus =
-        document.activeElement === control ||
-        notice.current?.parentElement?.contains(document.activeElement) === true;
+      if (!(await access.afterReturn(ticket, true))) return;
+      const focus = actionFocus();
       pending.current = undefined;
       flushSync(() => {
-        setCrew(updated);
+        if (ticket === access.revision.current) setCrew(updated);
         setProblem(undefined);
       });
       success?.(focus);
+      if (focus && (change.kind === 'line' || change.kind === 'role'))
+        root.current
+          ?.querySelector<HTMLElement>(
+            `[data-crew-focus="${change.kind === 'role' ? 'role' : 'item'}"]`,
+          )
+          ?.focus();
       if (focus && change.kind === 'claim') roles.current.get(change.id)?.focus();
       if (focus && change.kind === 'checklist') taskLink.current?.focus();
     } catch (error) {
-      if (!here()) return;
       const conflict = await crewConflict(error);
+      if (!(await access.afterReturn(ticket, false))) return;
       const refusal = refusalOf(error);
       const reasons = {
         'signed-out': 'signedOut',
@@ -131,26 +154,11 @@ function Workspace({ id, initial }: { id: string; initial: Crew }) {
       const why = memberChanged(error) ? 'identity' : (conflict ?? reasons[refusal]);
       if (why === 'signedOut' || why === 'failed') pending.current = { change, control, success };
       else pending.current = undefined;
-      if (conflict) {
-        try {
-          const fresh = await fetchCrew(chapter.slug, id);
-          if (!here()) return;
-          if (fresh.memberId !== member.id) {
-            flushSync(() => {
-              setProblem('identity');
-            });
-            if (document.activeElement === document.body) notice.current?.focus();
-            return;
-          }
-          setCrew(fresh);
-        } catch {
-          /* The edit is kept, and a reload can read the latest entry. */
-        }
-      }
+      const beforeRefresh = actionFocus();
+      if (conflict && !(await access.refresh())) return;
       if (!here()) return;
-      const focus =
-        document.activeElement === control ||
-        notice.current?.parentElement?.contains(document.activeElement);
+      const focus = actionFocus() || (beforeRefresh && document.activeElement === document.body);
+      refusedAt.current = access.revision.current;
       flushSync(() => {
         setProblem(why);
       });
@@ -160,9 +168,12 @@ function Workspace({ id, initial }: { id: string; initial: Crew }) {
       setActive(undefined);
     }
   };
+  if (access.status !== 'ready') return null;
   if (problem === 'identity') return <IdentityChanged notice={notice} />;
   const blocked = busy || Boolean(pending.current);
-  const hidden = problem === 'signedOut' || problem === 'denied' || problem === 'missing';
+  const resumed = problem === 'signedOut' && access.revision.current !== refusedAt.current;
+  const hidden =
+    (problem === 'signedOut' && !resumed) || problem === 'denied' || problem === 'missing';
   const display = (el: HTMLElement | null, id: string) => {
     if (el) roles.current.set(id, el);
     else roles.current.delete(id);
@@ -179,13 +190,14 @@ function Workspace({ id, initial }: { id: string; initial: Crew }) {
       </Link>
       {problem && (
         <div className="grid justify-items-start gap-8">
-          <p role="alert" ref={notice} tabIndex={-1}>
-            {problem === 'missing' ? text.events.missing : w[problem]}
+          <p data-crew-focus="notice" role="alert" ref={notice} tabIndex={-1}>
+            {resumed ? w.resumed : problem === 'missing' ? text.events.missing : w[problem]}
           </p>
-          {problem === 'signedOut' && <SignIn />}
+          {problem === 'signedOut' && !resumed && <SignIn />}
           {pending.current ? (
             <Button
               variant="secondary"
+              data-crew-focus="retry"
               loading={busy}
               onClick={() => {
                 const entry = pending.current;
@@ -217,6 +229,7 @@ function Workspace({ id, initial }: { id: string; initial: Crew }) {
                   <div className="grid gap-4">
                     <strong className="w-fit wrap-anywhere">{role.name}</strong>
                     <span
+                      data-crew-focus={role.holder === null ? undefined : 'claim-' + role.id}
                       ref={(el) => {
                         display(el, role.id);
                       }}
@@ -230,6 +243,7 @@ function Workspace({ id, initial }: { id: string; initial: Crew }) {
                     <Button
                       dense
                       variant="secondary"
+                      data-crew-focus={'claim-' + role.id}
                       aria-disabled={blocked}
                       loading={active?.kind === 'claim' && active.id === role.id}
                       onClick={(e) => void submit({ kind: 'claim', id: role.id }, e.currentTarget)}
@@ -244,7 +258,12 @@ function Workspace({ id, initial }: { id: string; initial: Crew }) {
             <p className="text-body-sm text-ink-soft">{w.emptyRoles}</p>
           )}
           {crew.budget && (
-            <RoleForm scope={scope} save={submit} busy={blocked} saving={active?.kind === 'role'} />
+            <RoleForm
+              state={drafts.role}
+              save={submit}
+              busy={blocked}
+              saving={active?.kind === 'role'}
+            />
           )}
         </section>
         <section
@@ -258,6 +277,7 @@ function Workspace({ id, initial }: { id: string; initial: Crew }) {
                 {crew.tasks.map((task, index) => (
                   <li key={task.id}>
                     <Link
+                      data-crew-focus={index === 0 ? 'checklist' : undefined}
                       ref={index === 0 ? taskLink : undefined}
                       to="/$chapter/task/$id"
                       params={{ chapter: chapter.slug, id: task.id }}
@@ -286,6 +306,7 @@ function Workspace({ id, initial }: { id: string; initial: Crew }) {
                 {w.templateHelp}
               </p>
               <Button
+                data-crew-focus="checklist"
                 variant="secondary"
                 aria-disabled={blocked}
                 loading={active?.kind === 'checklist'}
@@ -301,7 +322,7 @@ function Workspace({ id, initial }: { id: string; initial: Crew }) {
         {crew.budget && (
           <div className="border-t border-line pt-16">
             <BudgetPanel
-              scope={scope}
+              state={drafts.budget}
               budget={crew.budget}
               busy={blocked}
               saving={active?.kind === 'line'}

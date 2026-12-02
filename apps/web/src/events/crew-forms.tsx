@@ -23,14 +23,19 @@ export type Save = (
   control: HTMLElement | null,
   success?: (focus: boolean) => void,
 ) => Promise<void>;
+export function useCrewDrafts(scope: string, currency: string) {
+  const role = useStoredDraft(scope + ':role', roleDraftSchema);
+  const budget = useStoredDraft(scope + ':budget:' + currency, budgetDraftSchema);
+  return { role, budget };
+}
 interface FormProps {
   save: Save;
   busy: boolean;
   saving: boolean;
-  scope: string;
 }
-export function RoleForm({ save, busy, saving, scope }: FormProps) {
-  const [draft, write, clear] = useStoredDraft(scope + ':role', roleDraftSchema);
+type Drafts = ReturnType<typeof useCrewDrafts>;
+export function RoleForm({ save, busy, saving, state }: FormProps & { state: Drafts['role'] }) {
+  const [draft, write, clear] = state;
   const name = draft?.name ?? '';
   const field = useRef<HTMLInputElement>(null);
   return (
@@ -54,6 +59,7 @@ export function RoleForm({ save, busy, saving, scope }: FormProps) {
     >
       <Field
         ref={field}
+        data-crew-focus="role"
         label={w.name}
         pattern={'.*\\S.*'}
         value={name}
@@ -72,16 +78,28 @@ export function RoleForm({ save, busy, saving, scope }: FormProps) {
         required
         readOnly={busy}
       />
-      <Button type="submit" variant="secondary" loading={saving} aria-disabled={busy}>
+      <Button
+        data-crew-focus="add-role"
+        type="submit"
+        variant="secondary"
+        loading={saving}
+        aria-disabled={busy}
+      >
         {w.add}
       </Button>
     </form>
   );
 }
 
-export function BudgetPanel({ budget, save, busy, saving, scope }: FormProps & { budget: Budget }) {
+export function BudgetPanel({
+  budget,
+  save,
+  busy,
+  saving,
+  state,
+}: FormProps & { budget: Budget; state: Drafts['budget'] }) {
   const { currency, lines, approved } = budget;
-  const [draft, write, clear] = useStoredDraft(scope + ':budget:' + currency, budgetDraftSchema);
+  const [draft, write, clear] = state;
   const { base, name = '', planned = '', spent = '' } = draft ?? {};
   const change = (key: 'name' | 'planned' | 'spent', value: string) => {
     const next = {
@@ -197,6 +215,7 @@ export function BudgetPanel({ budget, save, busy, saving, scope }: FormProps & {
       >
         <Field
           ref={first}
+          data-crew-focus="item"
           label={w.item}
           pattern={'.*\\S.*'}
           value={name}
@@ -211,6 +230,7 @@ export function BudgetPanel({ budget, save, busy, saving, scope }: FormProps & {
           <Field
             ref={plan}
             inputMode="decimal"
+            data-crew-focus="planned"
             label={w.field(w.planned, currency)}
             value={planned}
             maxLength={24}
@@ -224,6 +244,7 @@ export function BudgetPanel({ budget, save, busy, saving, scope }: FormProps & {
           <Field
             ref={actual}
             inputMode="decimal"
+            data-crew-focus="spent"
             label={w.field(w.spent, currency)}
             value={spent}
             maxLength={24}
@@ -236,7 +257,13 @@ export function BudgetPanel({ budget, save, busy, saving, scope }: FormProps & {
           />
         </div>
         <div className="flex flex-wrap gap-8">
-          <Button type="submit" variant="secondary" loading={saving} aria-disabled={busy}>
+          <Button
+            data-crew-focus="save-line"
+            type="submit"
+            variant="secondary"
+            loading={saving}
+            aria-disabled={busy}
+          >
             {base ? w.save : w.addLine}
           </Button>
           {base && (

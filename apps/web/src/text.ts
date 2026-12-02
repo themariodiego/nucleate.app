@@ -212,6 +212,7 @@ export const text = {
       'Enter a nonnegative amount in the event currency with the correct number of decimal places.',
     signedOut: 'Your session has ended. Sign in, then return to this tab to continue.',
     signIn: 'Sign in in a new tab',
+    resumed: 'You’re signed in again. Retry your change.',
     identity: 'The signed-in member has changed. Reopen the event for this account.',
     reopen: 'Reopen event',
     denied: 'You no longer have permission to change this event.',
