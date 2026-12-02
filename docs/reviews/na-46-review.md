@@ -1,6 +1,6 @@
 # NA-46 · Propose an event
 
-**Verdict — returned to In Progress for a second correction.** Fresh code and design reviewers on `ef24947` found a stale-account draft read and a keyboard recovery issue. The expired-session return works for its tested paths.
+**Verdict — In Progress, needs a person.** At `47efb65` the independent reviewers verified the main criteria and found four remaining failure-recovery and keyboard issues. NA-46 has completed its two automatic correction cycles. Q81 asks the owner to authorize another.
 
 ## First review at `cc4e6bf`
 
@@ -38,3 +38,16 @@ Both criterion tests passed review. AC1 checks all submitted values, including t
 
 - An estimate above the allowed maximum currently gets decimal-precision advice even when its precision is correct. Explain the maximum in the chapter currency. See `apps/web/src/events/proposal-form.tsx`, line 50.
 - Give the focused proposal link enough clearance above the status text in the member’s list. Screenshot `test-results/design/na-46/list-focus.phone.png`.
+
+## Review after the second correction
+
+AC1 verifies the six submitted fields after reload. AC2 verifies the owner can revisit the status and the lead’s comment. The corrected build passed 407 browser cases and 1,140 unit and Worker tests. The new draft privacy checks passed. Both reviewers returned the story before an approval regression.
+
+### Must fix
+
+- A submission that fails while the member is in another tab loses its failure message when the rechecked form mounts. Keep the outcome scoped to its requesting chapter, member and submission ID, and surface it when that member returns. See `apps/web/src/events/proposal-form.tsx`, line 115.
+- When browser storage rejects a write, switching away and back discards a draft typed during this page visit. Retain the in-memory draft privately across the account check and show it only after confirming the same member and chapter. See `apps/web/src/events/proposal-page.tsx`, line 228.
+- Returning to an unchanged account moves keyboard focus from Budget estimate to the heading. Restore the original field and caret when appropriate so the member can continue typing. Verified in full Chromium at 390 × 844 and 1440 × 900. Screenshot `test-results/design/NA-46/form-tab-return.phone.png`.
+- After a currency change during keyboard submission, focus the revised budget field so its new currency and explanation are announced together. The reviewer observed focus on the heading at both widths. Screenshot `test-results/design/NA-46/form-currency-from-events.phone.png`.
+
+The code reviewer also suggested removing a public, test-only wrapper around the budget parser. See `packages/shared/src/proposals.ts`, line 77. All implementation and review history is on `story/na-46`. The current evidence is from the builder. Independent QA has not started.
