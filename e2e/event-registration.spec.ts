@@ -52,10 +52,20 @@ for (const replaced of [false, true]) {
     const action = page.getByRole('button', { name: 'Sign up', exact: true });
     await action.focus();
     const other = await context.newPage();
-    await other.goto('/alpha/home');
+    await other.goto('/demo');
+    const replacement = other.getByRole('button', { name: 'Agnes Example, member' });
+    await expect(replacement).toBeVisible();
     // Headless tabs share cookies, but do not switch window focus like a headed browser.
     await page.evaluate(() => window.dispatchEvent(new Event('blur')));
-    if (replaced) await as('alpha.member3');
+    if (replaced) {
+      await replacement.click();
+      await expect(other).toHaveURL('/alpha/home');
+      await expect(
+        other
+          .getByRole('main')
+          .getByText('You are signed in as Agnes Example, a member of Alpha.', { exact: true }),
+      ).toBeVisible();
+    }
     const held = await holdAnswers(page, '/api/c/alpha/events/alpha-welcome');
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     await held.requested;
