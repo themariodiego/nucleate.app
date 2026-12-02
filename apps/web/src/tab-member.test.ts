@@ -1,4 +1,5 @@
 import { expect, it, vi } from 'vitest';
+import { ask } from './api';
 import { createTabMember, type MemberAnswer, type ReadMember } from './tab-member';
 
 function deferred<T>() {
@@ -9,6 +10,15 @@ function deferred<T>() {
     reject = no;
   });
   return { promise, resolve, reject };
+}
+
+async function refusal(status: number) {
+  const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response(null, { status }));
+  try {
+    return await ask('/api/c/alpha/me').catch((error: unknown) => error);
+  } finally {
+    fetch.mockRestore();
+  }
 }
 
 const owned = (data: string, memberId = 'ada') => ({ data, memberId });
@@ -79,7 +89,7 @@ it.each(['switch', 'refusal', 'unmount'] as const)(
     const resumed = ticket?.resume(outcome);
     guard.enter();
     if (ending === 'switch') reads[1]?.resolve(owned('another member', 'ben'));
-    if (ending === 'refusal') reads[1]?.reject(new Error('signed out'));
+    if (ending === 'refusal') reads[1]?.reject(await refusal(401));
     if (ending === 'unmount') guard.stop();
     await expect(resumed).resolves.toBe(false);
     guard.enter();
@@ -105,3 +115,35 @@ it('checks the returned owner of an in-visit update and cancels other tickets on
   expect(guard.snapshot()).toEqual({ kind: 'changed' });
   expect(await ticket?.resume(outcome)).toBe(false);
 });
+
+it.each(['owner', 'replacement'] as const)(
+  'a failed return check keeps outcomes covered until Retry identifies the %s',
+  async (returning) => {
+    const { guard, reads } = tab();
+    guard.enter();
+    reads[0]?.resolve(owned('private draft'));
+    await reads[0]?.promise;
+    const ticket = guard.ticket();
+    guard.leave();
+    const failed = vi.fn();
+    const failedWhileAway = ticket?.resume(failed);
+    guard.enter();
+    const unavailable = await refusal(503);
+    reads[1]?.reject(unavailable);
+    await reads[1]?.promise.catch(() => undefined);
+    expect(guard.snapshot()).toEqual({ kind: 'refused', error: unavailable });
+    const saved = vi.fn();
+    const committedAfterFailure = ticket?.resume(saved, true);
+    expect(reads).toHaveLength(2);
+    expect(failed).not.toHaveBeenCalled();
+    expect(saved).not.toHaveBeenCalled();
+    guard.check();
+    const same = returning === 'owner';
+    reads[2]?.resolve(owned('fresh after retry', same ? 'ada' : 'ben'));
+    expect(await Promise.all([failedWhileAway, committedAfterFailure])).toEqual([same, same]);
+    for (const deliver of [failed, saved]) {
+      if (same) expect(deliver).toHaveBeenCalledExactlyOnceWith(false, 'fresh after retry');
+      else expect(deliver).not.toHaveBeenCalled();
+    }
+  },
+);
