@@ -299,3 +299,73 @@ it.each(['removal', 'upgrade'])(
     expect(rows.other.device_zone).toBe('Europe/Copenhagen');
   },
 );
+
+it('releases future places left by inactive members on upgrade, promotes in FIFO order and leaves history intact', async () => {
+  const now = Date.now();
+  vi.mocked(clock.now).mockReturnValue(new Date(now));
+  await runInDurableObject(store, (_, { storage: { sql } }) => {
+    sql.exec(
+      "UPDATE events SET capacity=2,starts_at=?,ends_at=? WHERE id='alpha-welcome'",
+      now + 172_800_000,
+      now + 176_400_000,
+    );
+    sql.exec(
+      "UPDATE events SET starts_at=?,ends_at=? WHERE id='alpha-social'",
+      now - 172_800_000,
+      now - 169_200_000,
+    );
+    sql.exec(
+      "UPDATE events SET starts_at=?,ends_at=? WHERE id='alpha-poster'",
+      now + 432_000_000,
+      now + 435_600_000,
+    );
+    sql.exec("UPDATE members SET status='removed' WHERE id=?", member('coordinator'));
+    sql.exec("UPDATE members SET status='paused' WHERE id=?", member('member1'));
+    const add = (event: string, who: string, status: string, at: number) =>
+      sql.exec(
+        'INSERT INTO signups(event_id,member_id,status,created_at) VALUES(?,?,?,?)',
+        event,
+        member(who),
+        status,
+        at,
+      );
+    add('alpha-welcome', 'member1', 'confirmed', 1);
+    add('alpha-welcome', 'member3', 'waiting', 11);
+    add('alpha-welcome', 'lead', 'waiting', 11);
+    add('alpha-welcome', 'member2', 'waiting', 10);
+    add('alpha-poster', 'member1', 'waiting', 1);
+    add('alpha-social', 'coordinator', 'confirmed', 1);
+    add('alpha-social', 'member1', 'waiting', 2);
+    // This store last woke on 0029, before inactive future registrations were reconciled.
+    sql.exec('DELETE FROM __drizzle_migrations WHERE created_at > ?', 1796198527355);
+  });
+  const readRows = () =>
+    runInDurableObject(store, (_, { storage: { sql } }) =>
+      sql
+        .exec(
+          'SELECT event_id,member_id,status,created_at FROM signups ORDER BY event_id,created_at,rowid',
+        )
+        .toArray(),
+    );
+  const before = await readRows();
+  const history = before.filter((row) => row.event_id === 'alpha-social');
+  await evictDurableObject(store);
+  const owner = await (
+    await ask(route, { headers: await session('lead') })
+  ).json<{ placesLeft: number; attendees: { id: string }[] }>();
+  expect(owner.placesLeft).toBe(0);
+  expect(owner.attendees.map((p) => p.id).sort()).toEqual([member('member2'), member('member3')]);
+  const after = await readRows();
+  expect(after.filter((row) => row.event_id === 'alpha-social')).toEqual(history);
+  expect(
+    after
+      .filter((row) => row.event_id !== 'alpha-social')
+      .some((row) => [member('member1'), member('coordinator')].includes(String(row.member_id))),
+  ).toBe(false);
+  expect(
+    after.find((row) => row.event_id === 'alpha-welcome' && row.member_id === member('lead'))
+      ?.status,
+  ).toBe('waiting');
+  await evictDurableObject(store);
+  expect(await readRows()).toEqual(after);
+});
