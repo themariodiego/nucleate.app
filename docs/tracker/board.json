@@ -6888,12 +6888,12 @@
       "story": "6.2",
       "title": "Propose an event",
       "parent": "NA-6",
-      "status": "In Progress",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-62-propose-an-event",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-02T01:32",
-      "updates": 6,
+      "updated": "2026-12-02T02:31",
+      "updates": 8,
       "comments": [
         {
           "at": "2026-12-01T23:14",
@@ -6930,6 +6930,18 @@
           "author": "Codex",
           "role": "AI Review",
           "body": "Both criterion tests cover the principal member flows. Independent code and design review returned the story for sign-in/draft recovery and a phone overflow. See docs/reviews/na-46-review.md for all findings and screenshot locations."
+        },
+        {
+          "at": "2026-12-02T02:31",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-02T02:31",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Review return 1, from c891831 through 0928532.\n\nBoth must-fix issues and all six suggestions from docs/reviews/na-46-review.md have been addressed. When a real submission receives HTTP 401, the edited form leaves the screen and “Sign in again” becomes available. Submission fields stay in their original tab under the chapter and member’s key. After a successful sign-in, the app verifies the current member with that chapter before returning to the form. Another account takes its ordinary way in, with a blank form of its own. Submitting the recovered draft clears that generation. The list, detail and initial form read also offer sign-in after 401. The calendar keeps its existing sign-in and retry behavior.\n\nA valid 60-character name now wraps in the actual comment card on both phone and desktop. Goals, needs and comments use the reading line height. The title and audience fields grow as text wraps. The estimate explains the currency’s decimal precision and shows a matching example. The loading cards now reserve the navigation, status, comment and form actions. AC1 asserts the saved calendar day as datetime=\"2027-03-12\" as well as reading the displayed date.\n\nTest-first results. Against the reviewed build, both real cookie-expiry tests reached a 401 and then failed to find a way to sign in. The first long-name check compared the text to a row that was itself overflowing. Tightening it to compare the rendered text with the card reproduced the defect at both widths. The layout and wrapping tests also failed before their respective changes. Focused runs after correction passed ten cases for session recovery, identity isolation, lead names and the existing calendar, and sixteen cases for both acceptance criteria, read-side session expiry, layout, validation and private draft recovery across the two widths.\n\nDecisions. The return destination lives in sessionStorage in the original tab and contains the chapter, member and proposal item without any field values. It is consumed after sign-in. A mismatching account, a missing membership or an unavailable identity check follows the ordinary sign-in path. An ordinary member can return manually to their form in the original tab if a mail app opens the link in another tab. The browser test signs in through the app’s actual email form and demo inbox. A writer whose session has already been replaced with another account sees a reload prompt on a 412. A slow save respects keyboard focus the member moved outside the form. Loading layouts reserve one list row and one lead comment; extra rows and wrapped content grow as they arrive. Currency precision comes from the same currency rules used to parse the estimate.\n\nFiles for this return. Under apps/web/src: events/proposal-{form,page,return,sign-in,waiting}, demo-door/demo-door.tsx, sign-in-link-screen.tsx and text.ts. Shared currency helper in packages/shared/src/proposals.ts. Browser coverage in e2e/{na-46,proposal-layout,proposal-recovery}.spec.ts. The sign-in and recovery interaction is recorded in docs/DESIGN.md.\n\nReview order. b95b10b adds the regressions and full-date assertion. 927997c implements identity-checked recovery and wraps the lead’s name. cdc9f3f reserves the layout and updates the inputs, precision feedback and tests. 0928532 makes the callback and storage typing explicit. The return changes 13 files, adding 335 lines and removing 51, before the tracker update.\n\nProduct owner walk-through. As Alpha member 2, submit a proposal after the session expires. Follow “Sign in again”, open the emailed link as the same member in that tab and submit the recovered draft. A different Alpha member will go home and can open a blank form from Events. On a proposal detail, a long unbroken lead name now stays inside the card with the full comment beneath it.\n\nReturn factory round 1 on 0928532. Types passed, lint/format passed, 564 related tests passed, all four phone and desktop story cases passed, all 1,139 unit and worker tests passed, all 389 browser cases passed, and pnpm check passed. The shell is 178.5 KB against 180 KB. Event proposals are 2.6 KB and scheduled events are 1.6 KB against their 60 KB budgets.\n\nVisual verification at 390 and 1440 pixels. Inspected Events, scheduled event detail, proposals list/form/detail, unavailable and empty states, loading, read failures, validation and the sign-in prompt. Retry recovered on all three proposal views at both widths. The 60-character lead name wraps inside the card above the whole comment, the audience field expands over multiple lines, DKK feedback shows two decimal places, and the expired-session screen shows the sign-in action with no typed fields. The seeded list, form and detail cards each kept the same measured height between loading and ready on both widths. Both acceptance-criterion recordings passed in a dedicated run. The recording reported no close-up warnings. Frames scaled to 390 pixels show the proposed date, needs and budget, and the lead’s status, name and question."
         }
       ]
     },
