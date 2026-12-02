@@ -1,9 +1,14 @@
 import { expect } from '@playwright/test';
+import { desktop } from '../scripts/lib/screens.mjs';
 import { test } from './support/evidence';
 import { holdMemberResponse, returnToMemberTab } from './support/member-tab';
 import { fillProposal, title } from './support/proposals';
 
 const url = '/api/c/alpha/proposals';
+
+test.beforeEach(async ({ page }, testInfo) => {
+  if (testInfo.project.name === 'verify') await page.setViewportSize(desktop.viewport);
+});
 
 test('Returning to a private draft keeps the unsaved value, field and selection when storage refuses writes @phone', async ({
   page,
@@ -11,10 +16,11 @@ test('Returning to a private draft keeps the unsaved value, field and selection 
 }) => {
   await as('alpha.member2');
   await page.addInitScript(() => {
-    const write = Storage.prototype.setItem;
+    const sessionWrite = sessionStorage.setItem.bind(sessionStorage);
+    const localWrite = localStorage.setItem.bind(localStorage);
     Storage.prototype.setItem = function (key, value) {
       if (key.startsWith('proposal:')) throw new DOMException('Storage full', 'QuotaExceededError');
-      write.call(this, key, value);
+      (this === sessionStorage ? sessionWrite : localWrite)(key, value);
     };
   });
   await fillProposal(page, true);
@@ -45,35 +51,56 @@ test('Returning to a private draft keeps the unsaved value, field and selection 
   await expect(budget).toHaveCount(0);
 });
 
-test('A failed submission follows only its requesting draft through the owner check @phone', async ({
-  page,
-  as,
-}) => {
-  await as('alpha.member2');
-  const field = page.getByLabel('Title', { exact: true });
-  const alert = page
-    .getByRole('alert')
-    .filter({ hasText: 'The submission could not be confirmed' });
-  for (const edit of [false, true]) {
+for (const [outcome, expectation] of [
+  ['failed', 'shows the failure to its original owner'],
+  ['retry verification', 'keeps the failure until the owner can verify again'],
+  ['edited', 'discards the failure after an edit'],
+  ['another member', 'hides the failure and draft from a replacement member'],
+] as const) {
+  test(`A delayed proposal submission ${expectation} @phone`, async ({ page, as }) => {
+    await as('alpha.member2');
+    const field = page.getByLabel('Title', { exact: true });
+    const alert = page
+      .getByRole('alert')
+      .filter({ hasText: 'The submission could not be confirmed' });
     await fillProposal(page, true);
     const write = await holdMemberResponse(page, url, 'POST', { status: 503 });
     await page.getByRole('button', { name: 'Submit proposal' }).press('Enter');
     await write.held;
     await returnToMemberTab(page, {
       url,
+      ...(outcome === 'retry verification' && { verificationStatus: 503 }),
+      ...(outcome === 'another member' && {
+        switchAccount: { name: 'Agnes Example', chapter: 'alpha' },
+      }),
       covered: async () => {
         await expect(field).toHaveCount(0);
         await expect(alert).toHaveCount(0);
       },
       whileHeld: async () => {
-        if (!edit) {
+        if (outcome !== 'edited') {
           write.release();
           await write.delivered;
         }
       },
     });
+    if (outcome === 'another member') {
+      const reload = page.getByRole('button', { name: 'Reload page' });
+      await expect(reload).toBeVisible();
+      await expect(alert).toHaveCount(0);
+      await reload.click();
+      await expect(field).toHaveValue('');
+      await expect(alert).toHaveCount(0);
+      return;
+    }
+    if (outcome === 'retry verification') {
+      const retry = page.getByRole('button', { name: 'Try again' });
+      await expect(retry).toBeVisible();
+      await expect(field).toHaveCount(0);
+      await retry.click();
+    }
     await expect(field).toHaveValue(title);
-    if (edit) {
+    if (outcome === 'edited') {
       await field.fill('Edited while the previous submission was pending');
       write.release();
       await write.delivered;
@@ -81,5 +108,5 @@ test('A failed submission follows only its requesting draft through the owner ch
     } else {
       await expect(alert).toBeVisible();
     }
-  }
-});
+  });
+}

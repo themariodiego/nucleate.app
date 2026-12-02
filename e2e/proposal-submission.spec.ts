@@ -1,3 +1,4 @@
+import { desktop } from '../scripts/lib/screens.mjs';
 import { changeInOtherTab, holdMemberResponse } from './support/member-tab';
 import { expect } from '@playwright/test';
 import { test } from './support/evidence';
@@ -55,6 +56,7 @@ test('A currency change rechecks the proposal owner and leaves the earlier estim
   page,
   as,
 }) => {
+  if (test.info().project.name === 'verify') await page.setViewportSize(desktop.viewport);
   await as('alpha.member2');
   await fillProposal(page, true);
   await page.route('/api/c/alpha/proposals', async (route) => {

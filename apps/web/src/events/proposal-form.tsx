@@ -22,7 +22,10 @@ import { useProposalDraft } from './use-proposal-draft';
 const words = text.proposals;
 const empty = { title: '', goal: '', audience: '', roughDate: '', needs: '', budget: '' };
 type FieldName = keyof typeof empty;
-type Failure = { id: string; kind: 'signed-out' | 'member-changed' | 'failed' };
+interface Failure {
+  id: string;
+  kind: 'signed-out' | 'member-changed' | 'failed';
+}
 
 export function ProposalForm() {
   const { chapter, member } = useMe();

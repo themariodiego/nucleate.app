@@ -1,7 +1,10 @@
 import { keyboardIsOnPage } from '../ui/keyboard';
 
 type Selection = [number, number, 'forward' | 'backward' | 'none'];
-export type ProposalFocus = { name: string; selection?: Selection };
+export interface ProposalFocus {
+  name: string;
+  selection?: Selection;
+}
 
 /** The editor leaves the DOM for account verification. Keep only the owner's keyboard position. */
 export function positionIn(form: HTMLFormElement | null): ProposalFocus | undefined {
