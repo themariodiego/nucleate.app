@@ -1,4 +1,4 @@
-import { changeInOtherTab, returnToMemberTab } from './support/member-tab';
+import { changeInOtherTab, holdMemberResponse, returnToMemberTab } from './support/member-tab';
 import { expect, type Page } from '@playwright/test';
 import { test } from './support/evidence';
 
@@ -62,7 +62,12 @@ test('A replaced owner session cannot write from its old event or reopen its ros
     },
     412,
   );
+  const refused = page.waitForResponse(
+    (response) =>
+      response.url().endsWith(path + '/signup') && response.request().method() === 'PUT',
+  );
   await page.getByRole('button', { name: 'Sign up', exact: true }).press('Enter');
+  expect((await refused).status()).toBe(412);
   const reload = page.getByRole('button', { name: 'Reload page' });
   await expect(reload).toBeFocused();
   await expect(roster).toHaveCount(0);
@@ -104,5 +109,57 @@ for (const replaced of [false, true]) {
       await expect(roster).toBeVisible();
       await expect(action).toBeFocused();
     }
+  });
+}
+
+for (const replaced of [false, true]) {
+  test(`A signup refused before commit stays with the ${replaced ? 'previous member' : 'returning owner'} @phone`, async ({
+    page,
+    as,
+  }) => {
+    await as('alpha.lead');
+    await page.goto(path);
+    const attendee = page.getByText('Aksel Example', { exact: true });
+    await expect(attendee).toBeVisible();
+    const url = '/api/c/alpha/events/alpha-welcome';
+    const held = await holdMemberResponse(page, url + '/signup', 'PUT', {
+      refuseBeforeCommit: 503,
+    });
+    await page.getByRole('button', { name: 'Sign up', exact: true }).press('Enter');
+    await held.held;
+    const calendar = page.getByRole('button', { name: 'Add to calendar' });
+    await calendar.focus();
+    try {
+      await returnToMemberTab(page, {
+        url,
+        ...(replaced && { switchAccount: { name: 'Agnes Example', chapter: 'alpha' } }),
+        covered: async () => {
+          await expect(attendee).toHaveCount(0);
+        },
+        whileHeld: async () => {
+          held.release();
+          await held.delivered;
+        },
+      });
+    } finally {
+      held.release();
+      await held.remove();
+    }
+    if (replaced) {
+      await expect(page.getByRole('button', { name: 'Reload page' })).toBeFocused();
+      await expect(attendee).toHaveCount(0);
+      await expect(
+        page.getByText('The change could not be confirmed. We checked your signup again.'),
+      ).toHaveCount(0);
+    } else {
+      await expect(attendee).toBeVisible();
+      await expect(calendar).toBeFocused();
+      await expect(page.getByRole('alert')).toHaveText(
+        'The change could not be confirmed. We checked your signup again.',
+      );
+    }
+    const result = await page.request.get(url);
+    expect(result.ok()).toBe(true);
+    expect(((await result.json()) as { signup: string | null }).signup).toBeNull();
   });
 }
