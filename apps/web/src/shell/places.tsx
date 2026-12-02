@@ -107,7 +107,7 @@ export function NotForYourRole({
    * requests is its team coordinator as well as a lead, which no role says. Nor one asked of a
    * comment, which is its author's whatever their role: no page is for that.
    */
-  action: Exclude<Action, TeamAction | AuthorAction>;
+  action: Exclude<Action, TeamAction | AuthorAction | 'manage-event-crew'>;
   /** The server refused what the shell let through: the role the shell knows is no longer true. */
   saidByTheServer?: boolean;
 }) {

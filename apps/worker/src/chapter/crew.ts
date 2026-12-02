@@ -114,12 +114,11 @@ function update(
       const { id, name, planned, spent, before } = change;
       const row = tx.select().from(eventBudgetLines).where(eq(eventBudgetLines.id, id)).get();
       if (row && row.eventId !== eventId) return 'changed';
-      if (row && row.name === name && row.planned === planned && row.spent === spent) return;
+      if (row?.name === name && row.planned === planned && row.spent === spent) return;
       if (row || before) {
         if (
           !row ||
-          !before ||
-          before.id !== id ||
+          before?.id !== id ||
           before.name !== row.name ||
           before.planned !== row.planned ||
           before.spent !== row.spent

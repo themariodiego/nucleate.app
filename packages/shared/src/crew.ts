@@ -35,7 +35,7 @@ export function amountInMinor(typed: string, currency: string) {
   const match = /^(\d+)(?:\.(\d+))?$/.exec(typed.trim());
   const digits = places(currency);
   const fraction = match?.[2] ?? '';
-  if (!match || fraction.length > digits) return undefined;
+  if (!match?.[1] || fraction.length > digits) return undefined;
   const amount = Number(match[1] + fraction.padEnd(digits, '0'));
   return Number.isSafeInteger(amount) && amount <= budgetMaximum ? amount : undefined;
 }

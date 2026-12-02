@@ -55,7 +55,7 @@ it('limits management to the actual event owner and atomically gives a role to o
   const claim = { kind: 'claim', id: added.id };
   const results = await Promise.all([lead.write(claim), member.write(claim)]);
   expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
-  expect((await (results[0]?.ok ? lead : member).write(claim)).status).toBe(200);
+  expect((await (results[0].ok ? lead : member).write(claim)).status).toBe(200);
   const view = crewSchema.parse(await (await member.read()).json());
   expect(view.roles).toHaveLength(1);
   expect(view.roles[0]?.holder).toBeTruthy();
@@ -115,4 +115,21 @@ it('keeps the approved snapshot fixed, scopes budget lines and distinguishes mis
     sql.exec("UPDATE events SET approved_budget_minor = 0 WHERE id = 'alpha-poster'");
   });
   expect((await budget())?.approved).toBe(0);
+});
+
+it('checks stale spent edits and caps each total before writing', async () => {
+  const owner = await signed('alpha.member1');
+  const first = { id: crypto.randomUUID(), name: 'Badges', planned: 1000, spent: 80 };
+  const line = { kind: 'line', currency: 'DKK', ...first };
+  expect((await owner.write(line)).status).toBe(200);
+  const edit = { ...line, before: first, spent: 50 };
+  expect((await owner.write(edit)).status).toBe(200);
+  expect((await owner.write(edit)).status).toBe(200);
+  expect((await owner.write({ ...edit, spent: 90 })).status).toBe(409);
+  expect(
+    (await owner.write({ ...line, id: crypto.randomUUID(), planned: 999_999_999_999 })).status,
+  ).toBe(409);
+  expect(crewSchema.parse(await (await owner.read()).json()).budget?.lines).toEqual([
+    { ...first, spent: 50 },
+  ]);
 });

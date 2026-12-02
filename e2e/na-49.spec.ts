@@ -1,27 +1,8 @@
-import { expect, type Page } from '@playwright/test';
-import { readSettings } from '../scripts/lib/local-settings.mjs';
+import { expect } from '@playwright/test';
+import { workshop, title } from './support/crew-workshop';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import { closeUp, test } from './support/evidence';
-import { gammaWith, names, type Who } from './support/gamma';
-
-const title = 'Crew workshop';
-async function workshop(page: Page) {
-  const chapter = await gammaWith(page, { nora: 'member', carl: 'member' });
-  await chapter.signInAs('nora');
-  const sample = await page.request.post(`/api/demo/c/${chapter.slug}/crew-workshop`, {
-    headers: { Authorization: `Bearer ${readSettings().SEED_TOKEN ?? ''}` },
-  });
-  expect(sample.status()).toBe(201);
-  const event = `/${chapter.slug}/events/crew-workshop`;
-  async function visit(who: Who) {
-    await chapter.signInAs(who);
-    await page.goto(event);
-    await expect(page.getByRole('heading', { name: title })).toBeVisible();
-    await page.getByRole('link', { name: 'Event crew' }).press('Enter');
-    await expect(page.getByRole('heading', { name: 'Event crew' })).toBeFocused();
-  }
-  return { ...chapter, visit, event };
-}
+import { names } from './support/gamma';
 
 test('AC1: an owner adds a crew role and a member takes it @phone', async ({ page }) => {
   const { visit } = await workshop(page);
@@ -57,9 +38,12 @@ test('AC2: checklist tasks appear on the board linked to the event @phone', asyn
     await page.getByRole('link', { name: 'Open event tasks on the board' }).press('Enter');
     const card = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: task }) });
     const back = card.getByRole('link', { name: title });
+    await back.scrollIntoViewIfNeeded();
     await expect(closeUp(back)).toHaveAttribute('href', event);
-    await card.getByRole('link', { name: task }).press('Enter');
-    await expect(page.getByRole('heading', { name: task })).toBeVisible();
+  });
+  await test.step('Open the room setup task', async () => {
+    await page.getByRole('link', { name: task }).press('Enter');
+    await expect(closeUp(page.getByRole('heading', { name: task }))).toBeVisible();
   });
   await test.step('Follow the task back to its event', async () => {
     await page.getByRole('link', { name: title }).press('Enter');
@@ -84,13 +68,14 @@ test('AC3: planned and spent totals compared with the approved estimate @phone',
       const line = page
         .getByRole('listitem')
         .filter({ has: page.getByText(label, { exact: true }) });
-      await expect(closeUp(line.getByText(label))).toBeVisible();
+      await expect(closeUp(line.getByText(label, { exact: true }))).toBeVisible();
       await expect(line).toContainText(planned);
       await expect(line).toContainText(spent);
     });
   }
   await test.step('Compare spending with the approved estimate', async () => {
     await page.reload();
+    await page.getByText('DKK 79.80 left', { exact: true }).scrollIntoViewIfNeeded();
     await expect(closeUp(page.getByText('DKK 120.20 spent', { exact: true }))).toBeVisible();
     await expect(page.getByText('DKK 150.30 planned', { exact: true })).toBeVisible();
     await expect(closeUp(page.getByText('DKK 200.00 approved', { exact: true }))).toBeVisible();

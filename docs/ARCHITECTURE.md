@@ -356,3 +356,9 @@ The lead report counts enabled steps for every active member. It lists unfinishe
 ### Scheduled events
 
 Migration `0026_scheduled_events` gives each chapter its own events and signups. Only an active chapter member can list published events, open their details or download their calendar file. Events remain upcoming until their end instant. The store counts confirmed signups against capacity and excludes waiting members. Publication dates, starts and ends are UTC instants. The calendar uses a stable chapter-and-event UID and UTC times in an RFC 5545 attachment. A feed publication with a matching published event links to its current details. Older publications without a schedule remain readable.
+
+### Event crew and budget
+
+Migration `0027_event_crew` adds crew roles, links from checklist items to real board tasks, and budget lines to each chapter store. The owner of a published event can manage its crew and budget regardless of chapter role. Other active members can see the roles and tasks and claim an open role. Each change includes the expected member and runs in one transaction. A checklist item produces one task per event. Role and line submissions have stable IDs, and a budget edit compares its original values before writing.
+
+The event fixes its currency in `events.budget_currency`. The approval transaction can store the approved estimate in `events.approved_budget_minor` in that currency. A null estimate means no approval is recorded. Directly created events default to DKK, with no estimate. The crew API cannot change either field. The owner enters planned and spent amounts in the event currency. Budget lines and the approval use nonnegative integer minor units with at most 999,999,999,999 minor units in each total.

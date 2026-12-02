@@ -50,6 +50,7 @@ import { PeopleScreen } from './people/people-screen';
 import { TeamScreen } from './teams/team-screen';
 import { TeamsScreen } from './teams/teams-screen';
 
+const CrewScreen = lazy(() => import('./events/crew-screen'));
 const Playbooks = lazy(async () => ({
   default: (await import('./playbooks/playbook-screens')).PlaybookScreen,
 }));
@@ -313,6 +314,18 @@ const event = createRoute({
     return <EventScreen key={id} id={id} />;
   },
 });
+const crew = createRoute({
+  getParentRoute: () => chapter,
+  path: 'events/$id/crew',
+  component: () => {
+    const { id } = getRouteApi('/$chapter/events/$id/crew').useParams();
+    return (
+      <Suspense fallback={<p role="status">{text.load.waiting}</p>}>
+        <CrewScreen key={id} id={id} />
+      </Suspense>
+    );
+  },
+});
 const publication = createRoute({
   getParentRoute: () => chapter,
   path: 'publications/$id',
@@ -343,6 +356,7 @@ const routes = root.addChildren([
     newTask,
     task,
     event,
+    crew,
     publication,
     playbook,
     newGuide,

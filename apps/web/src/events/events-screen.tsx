@@ -161,6 +161,14 @@ export function EventScreen({ id }: { id: string }) {
           </dd>
         </div>
       </dl>
+      <Link
+        to="/$chapter/events/$id/crew"
+        params={{ chapter: chapter.slug, id }}
+        state={{ pressed: 'ifUnclaimed' }}
+        className={titleLink}
+      >
+        {words.crew}
+      </Link>
       <EventCalendar chapter={chapter.slug} id={event.id} />
       {back}
     </Card>
