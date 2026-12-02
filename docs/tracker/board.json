@@ -7011,8 +7011,8 @@
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-64-sign-up-for-an-event",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-02T07:51",
-      "updates": 9,
+      "updated": "2026-12-02T07:53",
+      "updates": 10,
       "comments": [
         {
           "at": "2026-12-02T03:54",
@@ -7067,6 +7067,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In Progress. Second independent return, reviewed 715326d. Use the current device time zone for event display when the profile zone is unset, including after travelling. Retain the signup clock for scheduling reminders. Test the same signup from two device zones. Clear the captured device zone when a member is removed while preserving their past attendance. Design approved keyboard recovery and both layouts. See docs/reviews/na-48-review.md for four suggestions."
+        },
+        {
+          "at": "2026-12-02T07:53",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 3714c58. Reproducing current-device event display, erasure of retained signup zones, and the foreground and event-start transitions."
         }
       ]
     },
