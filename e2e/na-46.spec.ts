@@ -39,6 +39,7 @@ test('AC1: propose an event with its purpose, audience, date, needs and budget @
       const fact = page.getByText(value, { exact: !value.startsWith('Fri') });
       await fact.scrollIntoViewIfNeeded();
       await expect(closeUp(fact)).toBeVisible();
+      if (value.startsWith('Fri')) await expect(fact).toHaveAttribute('datetime', '2027-03-12');
     });
   }
   await expect(page.getByText('Awaiting review', { exact: true })).toBeVisible();
