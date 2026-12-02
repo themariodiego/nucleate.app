@@ -43,7 +43,8 @@ test('AC2: checklist tasks appear on the board linked to the event @phone', asyn
   });
   await test.step('Open the room setup task', async () => {
     await page.getByRole('link', { name: task }).press('Enter');
-    await expect(closeUp(page.getByRole('heading', { name: task }))).toBeVisible();
+    await expect(page.getByRole('heading', { name: task })).toBeVisible();
+    await expect(closeUp(page.getByRole('link', { name: title }))).toHaveAttribute('href', event);
   });
   await test.step('Follow the task back to its event', async () => {
     await page.getByRole('link', { name: title }).press('Enter');
