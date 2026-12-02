@@ -85,6 +85,7 @@ const ofBeta: Record<string, string> = {
   people: 'member-demo-beta.member1',
   publications: 'beta-welcome',
   events: 'beta-welcome',
+  proposals: 'beta-lab',
   playbooks: 'demo-beta-meetup',
   feed: 'publication-beta-welcome',
   members: 'member-demo-beta.member1',
@@ -100,6 +101,17 @@ const ofBeta: Record<string, string> = {
 const taken: Record<string, () => unknown> = {
   'POST /api/c/:chapter/notifications/:id/read': () => ({
     expectedMember: 'member-demo-alpha.lead',
+  }),
+  'POST /api/c/:chapter/proposals': () => ({
+    id: crypto.randomUUID(),
+    expectedMember: 'member-demo-alpha.lead',
+    title: 'Desk',
+    goal: 'Welcome visitors',
+    audience: 'Members',
+    roughDate: '2027-03-12',
+    needs: 'A table',
+    budgetMinor: 0,
+    currency: 'DKK',
   }),
   'POST /api/c/:chapter/playbooks': () => ({
     id: crypto.randomUUID(),
@@ -435,6 +447,9 @@ it('asks the routes of every story so far, and a tool', () => {
       'POST /api/c/:chapter/tasks/:id/submit',
       'GET /api/c/:chapter/notifications',
       'GET /api/c/:chapter/feed',
+      'GET /api/c/:chapter/proposals',
+      'POST /api/c/:chapter/proposals',
+      'GET /api/c/:chapter/proposals/:id',
       'GET /api/c/:chapter/events',
       'GET /api/c/:chapter/events/:id',
       'GET /api/c/:chapter/events/:id/calendar',

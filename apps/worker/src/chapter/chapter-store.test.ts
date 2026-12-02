@@ -41,8 +41,11 @@ it('migrates when it wakes, and a second wake changes nothing', async () => {
   // fourteenth, story 3.8 the fifteenth, story 4.1 the sixteenth, story 4.2 the seventeenth,
   // and story 4.4 adds reads, mail schedules, preference generations and delivery backoff.
   // Epic 5 adds guide metadata, version history, attribution, onboarding progress and checklist configuration.
-  // Story 6.1 adds scheduled events and places.
-  expect(first.applied).toHaveLength(27);
+  // Stories 6.1 and 6.2 add scheduled events, places, proposals and review comments.
+  expect(first.schema.map((entry) => entry.name)).toEqual(
+    expect.arrayContaining(['proposals', 'proposal_comments']),
+  );
+  expect(first.applied).toHaveLength(28);
 
   await evictDurableObject(chapter);
   const second = await wake(chapter);
@@ -130,7 +133,7 @@ it('takes a chapter back only for the start that made it, and only while nobody 
   expect([await rowsIn(unjoined), await rowsIn(joined)]).toEqual(before);
 
   expect(await unjoined.abandon(started ?? '')).toBe(true);
-  expect(await rowsIn(unjoined)).toEqual(Array.from({ length: 28 }, () => 0));
+  expect(await rowsIn(unjoined)).toEqual(Array.from({ length: 30 }, () => 0));
   expect(await unjoined.join(lead, now)).toBe(false);
 });
 

@@ -1,6 +1,6 @@
 # NA-46 · Propose an event
 
-**Verdict — In Progress, needs a person.** At `47efb65` the independent reviewers verified the main criteria and found four remaining failure-recovery and keyboard issues. NA-46 has completed its two automatic correction cycles. Q81 asks the owner to authorize another.
+**Verdict — approved for QA at `10c43af`.** The owner-authorized correction preserved private drafts and submission outcomes across verified tab returns. Code and design reviewers independently approved the final list refresh, receipt and keyboard behavior. Both criteria have passing tests.
 
 ## First review at `cc4e6bf`
 
@@ -51,3 +51,30 @@ AC1 verifies the six submitted fields after reload. AC2 verifies the owner can r
 - After a currency change during keyboard submission, focus the revised budget field so its new currency and explanation are announced together. The reviewer observed focus on the heading at both widths. Screenshot `test-results/design/NA-46/form-currency-from-events.phone.png`.
 
 The code reviewer also suggested removing a public, test-only wrapper around the budget parser. See `packages/shared/src/proposals.ts`, line 77. All implementation and review history is on `story/na-46`. The current evidence is from the builder. Independent QA has not started.
+
+## Owner-approved correction at `b4089df`
+
+Independent code review confirmed that AC1 verifies all six stored fields after reload and AC2 verifies the owner’s status and the lead’s comment and name. The builder’s seven checks passed on product commit `24bed04`, including 419 browser, 1,148 unit and Worker, and 201 isolation cases. The shell measured 178.7 KB. Twelve focused tab cases distinguished refused writes from committed writes with a lost reply.
+
+The independent design reviewer approved the events list, event detail, private proposals list, form and detail, sign-in and demo inbox at 390 × 844 and 1440 × 900. They exercised all four statuses, comments, validation, submission, retry, draft recovery, currency changes, account changes and keyboard use. One nonblocking suggestion remains: prevent Enter from adding a hard line break to a title. Screenshot `test-results/design/na-46/form-title-enter.phone.png`.
+
+**Required receipt correction.** When the member submits and immediately opens Your proposals, the list can load before the write commits. The form’s success handler then exits on unmount and the list stays stale. Refresh that member’s active list after the confirmation and verify with a held pre-commit request. See `apps/web/src/events/proposal-form.tsx:135`.
+
+**Related suggestion.** If the same member switches tabs during a successful submission, show a receipt and link without moving their keyboard focus or overwriting newer edits. See `apps/web/src/events/proposal-form.tsx:134`.
+
+## Final review of the delayed receipt and visible focus
+
+Code review approved `727752f`. A confirmed submission refreshes the submitting member’s mounted list through the authenticated chapter read. A returning member sees the receipt and link alongside their newer draft. Tests distinguish a write refused before commit from a successful write whose reply was lost.
+
+Design review of a 30-item list at `727752f` found a remaining keyboard issue. During verification the page shortened and scrolled to the top. The correct link regained DOM focus but was more than 2,800 pixels below the viewport. The fix at `10c43af` brings a restored link into view and preserves a different control and scroll position deliberately chosen by the member. On both a real tab return and a delayed receipt, the independent design reviewer saw the full 2-pixel focus ring before the next keypress at 390 × 844 and 1440 × 900. Screenshots are in `test-results/design/na-46-visibility/`.
+
+The independent code reviewer approved the final revision. AC1 submits all six fields and verifies their saved values after reload. AC2 verifies status, lead attribution and comment. On a delayed submission, the member’s list receives the new proposal without a reload. Only the title-field line-break suggestion remains nonblocking.
+
+| Independent check on `10c43af` | Result |
+| --- | --- |
+| Types and lint | Passed |
+| Related tests and desktop/phone criterion cases | 573 and 4 passed |
+| Full unit and Worker suite | 1,148 passed |
+| Full browser suite | 431 passed in 52.7 minutes |
+| Backlog, migrations, isolation and build budgets | Passed, including 201 isolation cases |
+| Shell and lazy proposal route | 178.7 KB of 180 KB and 4.7 KB of 60 KB |
