@@ -67,12 +67,19 @@ const unsavedFields = z.record(z.string(), z.string());
 const planningWriteSchema = z.union([decisionSchema, createDraftSchema, editDraftSchema]);
 export type PlanningWrite = z.infer<typeof planningWriteSchema>;
 export const planningWorkSchema = z.object({
-  generation: z.uuid(),
+  submissionId: z.uuid(),
   text: z.string(),
   fields: unsavedFields,
   base: z.int(),
-  pending: z.object({
-    generation: z.uuid(), body: planningWriteSchema, fields: unsavedFields,
-  }).optional(),
+  pending: z
+    .object({
+      submissionId: z.uuid(),
+      body: planningWriteSchema,
+      fields: unsavedFields,
+    })
+    .optional(),
 });
 export type PlanningWork = z.infer<typeof planningWorkSchema>;
+
+export type PlanningList = z.infer<typeof planningListSchema>;
+export type ProposalReview = z.infer<typeof reviewSchema>;

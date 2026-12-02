@@ -33,14 +33,7 @@ function Settings({ chapter }: { chapter: Me['chapter'] }) {
           <p className="text-body-sm break-words text-ink-soft">{words.whatFor(chapter.name)}</p>
           {waiting && <p className="sr-only">{text.load.waiting}</p>}
         </div>
-        {kept && (
-          <SettingsForm
-            key={kept.settings.currency}
-            kept={kept.settings}
-            zoneSaved={kept.timeZoneSaved}
-            save={change}
-          />
-        )}
+        {kept && <SettingsForm kept={kept.settings} zoneSaved={kept.timeZoneSaved} save={change} />}
         {waiting && formWaiting}
         {!kept && loaded.state === 'refused' && (
           <NotLoaded says={words.notLoaded} retry={loaded.retry} />

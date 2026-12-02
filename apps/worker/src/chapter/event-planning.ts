@@ -56,7 +56,10 @@ export function reviewFor(tx: Transaction, actor: Actor, id: string) {
     memberId: actor.id,
     version: row.version,
     firstLeadId: row.firstLeadId,
-    lastDecision: row.lastDecision && (JSON.parse(row.lastDecision) as Decision).expectedMember === actor.id ? row.lastDecision : null,
+    lastDecision:
+      row.lastDecision && (JSON.parse(row.lastDecision) as Decision).expectedMember === actor.id
+        ? row.lastDecision
+        : null,
   };
 }
 
@@ -129,7 +132,8 @@ export function decide(tx: Transaction, actor: Actor, id: string, decision: Deci
     status = decision.action === 'decline' ? 'declined' : firstLeadId ? 'second' : 'question';
     tx.insert(proposalComments)
       .values({
-        id: (decision.action === 'question' && decision.commentId) || crypto.randomUUID(),
+        id:
+          (decision.action === 'question' ? decision.commentId : undefined) ?? crypto.randomUUID(),
         proposalId: id,
         authorId: actor.id,
         createdAt: now,
@@ -152,9 +156,18 @@ export function draftFor(tx: Transaction, actor: Actor, id: string) {
     .where(eq(events.id, id))
     .get();
   if (!row || !can(actor, 'edit-event-drafts', { owner: row.event.ownerId })) return;
-  const { startsAt, endsAt, publishedAt, creationTitle: _creationTitle, ...fields } = row.event;
+  const { startsAt, endsAt, publishedAt } = row.event;
   return {
-    ...fields,
+    id: row.event.id,
+    ownerId: row.event.ownerId,
+    title: row.event.title,
+    description: row.event.description,
+    location: row.event.location,
+    audience: row.event.audience,
+    capacity: row.event.capacity,
+    version: row.event.version,
+    approvedBudgetMinor: row.event.approvedBudgetMinor,
+    budgetCurrency: row.event.budgetCurrency,
     memberId: actor.id,
     owner: row.owner,
     startsAt: startsAt.toISOString(),

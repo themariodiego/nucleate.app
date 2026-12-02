@@ -43,8 +43,9 @@ const accentChoices = Object.fromEntries(
 ) as Record<Accent, { name: string; fill: string }>;
 
 /** What is said under a field whose setting cannot be saved as it stands. */
-function saysWhy(setting: SettingName, why: Wrong[SettingName]) {
-  if (why === 'budget') return words.budgetWrong;
+function saysWhy(setting: SettingName, why: Wrong[SettingName], currency: string) {
+  if (why === 'budget')
+    return text.proposals.budgetPrecision(currency, budgetFractionDigits(currency));
   if (why === 'name') return words.noName;
   const ofTheOrder = why === 'order' && (setting === 'xpMedium' || setting === 'xpLarge');
   return ofTheOrder ? words.xpOrder[setting] : words.notXp(xpLimits.least, xpLimits.most);
@@ -74,6 +75,21 @@ export function SettingsForm({
   const [typed, setTyped] = useState<Typed>({});
   // What is wrong with a setting as it stands in its control, in the words under its field.
   const [wrong, setWrong] = useState<Partial<Record<SettingName, string>>>({});
+  const [previousCurrency, setPreviousCurrency] = useState(kept.currency);
+  if (previousCurrency !== kept.currency) {
+    setPreviousCurrency(kept.currency);
+    setTyped((previous) => {
+      const remaining = { ...previous };
+      delete remaining.currency;
+      delete remaining.budgetLimitMinor;
+      return remaining;
+    });
+    setWrong((previous) => {
+      const remaining = { ...previous };
+      delete remaining.budgetLimitMinor;
+      return remaining;
+    });
+  }
   const [tries, setTries] = useState(0);
   const [saving, setSaving] = useState(false);
   const underWay = useRef(false);
@@ -125,7 +141,7 @@ export function SettingsForm({
       const found = settingNames.filter((setting) => read.wrong[setting]);
       const sentences = found.map((setting): [SettingName, string] => [
         setting,
-        saysWhy(setting, read.wrong[setting]),
+        saysWhy(setting, read.wrong[setting], typed.currency ?? kept.currency),
       ]);
       setWrong(Object.fromEntries(sentences));
       const first = form.current?.elements.namedItem(found[0] ?? '');
@@ -138,7 +154,12 @@ export function SettingsForm({
     void save(read.change)
       .then((saved) => {
         // The controls show what is kept from here on: a name without its outer spaces.
-        if (saved) setTyped({});
+        if (saved)
+          setTyped((current) =>
+            Object.fromEntries(
+              Object.entries(current).filter(([key, value]) => typed[key as SettingName] !== value),
+            ),
+          );
       })
       .finally(() => {
         underWay.current = false;

@@ -31,10 +31,12 @@ export function ProposalMemberChanged({ focus = false }: { focus?: boolean }) {
 
 export function ProposalSignIn({
   item,
+  section = 'proposals',
   editing = false,
   focus = false,
 }: {
   item: string;
+  section?: 'proposals' | 'review' | 'drafts';
   editing?: boolean;
   focus?: boolean;
 }) {
@@ -53,7 +55,7 @@ export function ProposalSignIn({
         }}
         className={titleLink}
         onClick={() => {
-          keepProposalReturn(chapter.slug, member.id, item);
+          keepProposalReturn(chapter.slug, member.id, item, section);
         }}
       >
         {text.events.signInAgain}

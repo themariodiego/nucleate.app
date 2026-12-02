@@ -1,9 +1,10 @@
 import { draftSchema, planningListSchema, reviewSchema } from '@nucleate/shared';
 import { expect, type Page } from '@playwright/test';
+import { expectNoAccessibilityViolations } from './support/accessibility';
 import { test } from './support/evidence';
 import { gammaWith } from './support/gamma';
 import { holdMemberResponse, returnToMemberTab } from './support/member-tab';
-import { button, open, submit } from './support/planning';
+import { button, submit } from './support/planning';
 
 async function draft(page: Page) {
   const gamma = await gammaWith(page, { nora: 'lead' });
@@ -180,4 +181,79 @@ test('a lead can return from an expired review and correct a missing decision me
   await page.getByRole('button').filter({ hasText: 'Asta Example' }).click();
   await expect(page).toHaveURL(url);
   await expect(field).toHaveValue('My pending question');
+});
+
+test('a later direct draft survives the earlier creation receipt after leaving and returning to Events @phone', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page, { nora: 'lead' });
+  const url = '/' + gamma.slug + '/events/drafts';
+  await page.goto(url);
+  const field = page.getByLabel('Draft title');
+  await field.fill('The first gathering');
+  const reply = await holdMemberResponse(page, gamma.at + '/event-drafts', 'POST');
+  await button(page, 'Create draft').click();
+  expect(await reply.held).toBe(204);
+  await field.fill('A separate meeting');
+  await page.getByRole('link', { name: 'All events' }).click();
+  await page.getByRole('link', { name: 'Event drafts' }).click();
+  await expect(field).toHaveValue('A separate meeting');
+  await reply.remove();
+  await expect(page.getByRole('link', { name: 'The first gathering' })).toHaveCount(1);
+  await expect(field).toHaveValue('A separate meeting');
+  await button(page, 'Create draft').click();
+  await expect(page.getByRole('link', { name: 'A separate meeting' })).toHaveCount(1);
+  await expect(field).toHaveValue('');
+});
+
+test('the waiting layout, pending action, question and second approval give a visible keyboard result with long names @phone', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page, { carl: 'member', nora: 'lead' });
+  const id = await submit(gamma, 'Volunteer forum', 1);
+  await gamma.signInAs('carl');
+  const name = 'Volunteer'.repeat(6);
+  await gamma.send('PUT', gamma.at + '/me', {
+    name,
+    line: '',
+    work: '',
+    skills: [],
+    wants: [],
+    timeZone: null,
+    showEmail: false,
+  });
+  await gamma.signInAs('greta');
+  const api = gamma.at + '/proposal-reviews/' + id;
+  const read = await holdMemberResponse(page, api, 'GET');
+  await page.goto('/' + gamma.slug + '/events/review/' + id);
+  await read.held;
+  const footer = page.getByRole('link', { name: 'All events' });
+  const y = () => footer.evaluate((e) => e.getBoundingClientRect().top + scrollY);
+  const waiting = await y();
+  await expect(page.getByRole('button', { name: 'Approve proposal' })).toHaveCount(0);
+  await read.remove();
+  const approve = button(page, 'Approve proposal');
+  await expect(approve).toBeVisible();
+  expect(Math.abs((await y()) - waiting)).toBeLessThan(190);
+  await expect(page.getByText('Proposed by ' + name)).toBeVisible();
+  const noOverflow = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+  expect(await noOverflow()).toBe(true);
+  await expectNoAccessibilityViolations(page);
+  const held = await holdMemberResponse(page, api, 'POST', { beforeCommit: true });
+  await approve.press('Enter');
+  await held.held;
+  await expect(approve).toHaveAttribute('aria-busy', 'true');
+  await expect(button(page, 'Decline proposal')).not.toHaveAttribute('aria-busy', 'true');
+  await held.remove();
+  const receipt = page.getByText('Approval recorded.', { exact: true });
+  await expect(receipt).toBeFocused();
+  await expect(receipt).toBeInViewport();
+  await gamma.signInAs('nora');
+  await page.reload();
+  await approve.press('Enter');
+  await expect(receipt).toBeFocused();
+  await page.getByRole('link', { name: 'Open event draft' }).click();
+  await expect(page.getByText('Owner: ' + name)).toBeVisible();
+  expect(await noOverflow()).toBe(true);
+  await expectNoAccessibilityViolations(page);
 });

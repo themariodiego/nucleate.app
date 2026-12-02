@@ -7,9 +7,10 @@ import {
   editDraftSchema,
   type EditDraft,
   type EventDraft,
+  type PlanningWork,
 } from '@nucleate/shared';
 import { Link } from '@tanstack/react-router';
-import { useState, type RefObject } from 'react';
+import { useState } from 'react';
 import { useMe } from '../shell/chapter';
 import { text } from '../text';
 import { Button } from '../ui/button';
@@ -17,46 +18,55 @@ import { Field, TextArea } from '../ui/field';
 import { titleLink } from '../ui/title-link';
 
 const words = text.planning;
-interface Changes {
-  base: number;
-  values: Record<string, string>;
-}
 export function DraftEditor({
   draft,
   pending,
-  edits,
+  work,
+  editing,
+  rebase,
   write,
 }: {
   draft: EventDraft;
-  pending: boolean;
-  edits: RefObject<Changes>;
+  pending: string | undefined;
+  work: PlanningWork;
+  editing: (field: string, value: string, version: number) => void;
+  rebase: () => void;
   write: (change: EditDraft) => void;
 }) {
   const { chapter, member } = useMe();
   const zone = timeZoneOrDevice(member.timeZone);
   const local = (instant: Date) => dateIn(instant, zone) + 'T' + timeOfDay(instant, zone);
-  const [changes, setChanges] = useState(() => edits.current);
   const [invalid, setInvalid] = useState(false);
-  const fields = changes.values;
+  const fields = work.fields;
+  const conflict = work.base >= 0 && work.base !== draft.version && !work.pending;
+  const names = {
+    title: text.proposals.title,
+    description: words.description,
+    location: words.location,
+    audience: text.proposals.audience,
+    startsAt: words.starts(zone),
+    endsAt: words.ends(zone),
+    capacity: words.capacity,
+  };
+  type FieldName = keyof typeof names;
+  const saved = (field: FieldName) =>
+    field === 'startsAt' || field === 'endsAt'
+      ? local(new Date(draft[field]))
+      : String(draft[field]);
   const control = (
     field: 'title' | 'description' | 'location' | 'audience' | 'startsAt' | 'endsAt' | 'capacity',
   ) => ({
-    value:
-      fields[field] ??
-      (field === 'startsAt' || field === 'endsAt'
-        ? local(new Date(draft[field]))
-        : String(draft[field])),
+    readOnly:
+      pending === 'publish' ||
+      (work.pending && 'publish' in work.pending.body && work.pending.body.publish),
+    value: fields[field] ?? saved(field),
     onChange: (e: { target: { value: string } }) => {
-      const next = {
-        base: changes.base < 0 ? draft.version : changes.base,
-        values: { ...fields, [field]: e.target.value },
-      };
-      edits.current = next;
-      setChanges(next);
+      editing(field, e.target.value, draft.version);
       setInvalid(false);
     },
   });
   const save = (publish: boolean) => {
+    if (conflict || pending) return;
     const instant = (field: 'startsAt' | 'endsAt') => {
       const value = fields[field];
       if (value === undefined) return draft[field];
@@ -71,7 +81,7 @@ export function DraftEditor({
     };
     const read = editDraftSchema.safeParse({
       expectedMember: draft.memberId,
-      base: changes.base < 0 ? draft.version : changes.base,
+      base: work.base < 0 ? draft.version : work.base,
       publish,
       title: control('title').value,
       description: control('description').value,
@@ -89,7 +99,9 @@ export function DraftEditor({
   };
   return (
     <>
-      <p className="w-fit text-body-sm">{words.owner(draft.owner || words.unnamed)}</p>
+      <p className="w-fit max-w-full text-body-sm wrap-anywhere">
+        {words.owner(draft.owner || words.unnamed)}
+      </p>
       {draft.approvedBudgetMinor !== null && (
         <dl>
           <dt className="text-body-sm text-ink-soft">{words.approvedBudget}</dt>
@@ -135,18 +147,45 @@ export function DraftEditor({
               required
               {...control('capacity')}
             />
+            {conflict && (
+              <section className="grid gap-8" aria-label={words.conflict}>
+                <p role="alert">{words.conflict}</p>
+                <p className="text-title-sm">{words.storedValues}</p>
+                <dl className="grid gap-8">
+                  {(Object.keys(names) as FieldName[])
+                    .filter((key) => key in fields)
+                    .map((key) => (
+                      <div key={key}>
+                        <dt className="text-body-sm text-ink-soft">{names[key]}</dt>
+                        <dd className="whitespace-pre-wrap wrap-anywhere">
+                          {saved(key) || words.emptyValue}
+                        </dd>
+                      </div>
+                    ))}
+                </dl>
+                <Button variant="secondary" onClick={rebase}>
+                  {words.useEdits}
+                </Button>
+              </section>
+            )}
             {invalid && (
               <p role="alert" className="text-body-sm text-red-ink">
                 {words.invalid}
               </p>
             )}
             <div className="flex flex-wrap gap-12">
-              <Button type="submit" variant="secondary" disabled={pending}>
+              <Button
+                type="submit"
+                variant="secondary"
+                aria-disabled={Boolean(pending) || conflict}
+                loading={pending === 'save'}
+              >
                 {words.save}
               </Button>
               <Button
                 type="button"
-                disabled={pending}
+                aria-disabled={Boolean(pending) || conflict}
+                loading={pending === 'publish'}
                 onClick={() => {
                   save(true);
                 }}
