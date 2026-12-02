@@ -63,7 +63,12 @@ test('a save keeps the newer draft field and a crossing save shows both values f
   await expect(location).toHaveValue('West hall');
   await expect(page.getByText('East hall', { exact: true })).toBeVisible();
   await crossed.remove();
-  await button(page, 'Use my edits').click();
+  const comparison = page.getByRole('region', { name: 'Compare changes' });
+  await expect(comparison.getByText('West hall', { exact: true })).toBeVisible();
+  await expect(comparison.getByText('East hall', { exact: true })).toBeVisible();
+  await button(page, 'Use my edits').press('Enter');
+  await expect(button(page, 'Save draft')).toBeFocused();
+  await expect(page.getByRole('status').filter({ hasText: /save.*apply/i })).toBeInViewport();
   await button(page, 'Save draft').click();
   const saved = page.getByText('Draft saved.', { exact: true });
   await expect(saved).toBeFocused();
@@ -304,4 +309,145 @@ test('retry sends the original question after reload and a different lead cannot
   await expect(retry).toHaveCount(0);
   const review = reviewSchema.parse(await (await gamma.send('GET', api)).json());
   expect(review.comments.map((c) => c.body)).toEqual(['Will there be refreshments?']);
+});
+
+test('another lead publishes while the owner has unsent edits, which remain available to copy @phone', async ({
+  page,
+}) => {
+  const { gamma, api } = await draft(page);
+  const location = page.getByLabel('Location', { exact: true });
+  await location.fill('The owner’s private alternative hall');
+  await gamma.signInAs('nora');
+  const d = draftSchema.parse(await (await gamma.send('GET', api)).json());
+  await gamma.send(
+    'PUT',
+    api,
+    {
+      expectedMember: d.memberId,
+      base: d.version,
+      publish: true,
+      title: d.title,
+      description: 'Meet the volunteers',
+      location: 'Published hall',
+      audience: 'Volunteers',
+      capacity: 7,
+      startsAt: d.startsAt,
+      endsAt: d.endsAt,
+    },
+    204,
+  );
+  await gamma.signInAs('greta');
+  await button(page, 'Save draft').press('Enter');
+  const notice = page.getByRole('alert').filter({ hasText: /published.*copy/i });
+  await expect(notice).toBeFocused();
+  const mine = page.getByText('The owner’s private alternative hall', { exact: true });
+  await expect(mine).toBeVisible();
+  await expect(page.getByText('Published hall', { exact: true })).toBeVisible();
+  await expect(button(page, 'Save draft')).toHaveCount(0);
+  await page.reload();
+  await expect(mine).toBeVisible();
+  await gamma.signInAs('nora');
+  await page.reload();
+  await expect(page.getByRole('link', { name: 'View published event' })).toBeVisible();
+  await expect(mine).toHaveCount(0);
+  await gamma.signInAs('greta');
+  await page.reload();
+  await expect(mine).toBeVisible();
+});
+
+test('a saved currency keeps its newer unsaved threshold in that currency @phone', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page);
+  await page.goto('/' + gamma.slug + '/settings');
+  await page.getByLabel('Event budget currency').selectOption('JPY');
+  const amount = page.getByLabel('Second approval above (JPY)');
+  await amount.fill('100');
+  const reply = await holdMemberResponse(page, gamma.at + '/settings', 'PATCH');
+  await button(page, 'Save changes').click();
+  expect(await reply.held).toBe(200);
+  await amount.fill('125');
+  reply.release();
+  await expect(button(page, 'Save changes')).not.toHaveAttribute('aria-busy', 'true');
+  await expect(amount).toHaveValue('125');
+  await reply.remove();
+  expect((await (await gamma.send('GET', gamma.at + '/settings')).json()).settings).toMatchObject({
+    currency: 'JPY',
+    budgetLimitMinor: 100,
+  });
+  await button(page, 'Save changes').click();
+  await expect(page.getByText('Settings saved.').first()).toBeVisible();
+  await expect
+    .poll(
+      async () =>
+        (await (await gamma.send('GET', gamma.at + '/settings')).json()).settings.budgetLimitMinor,
+    )
+    .toBe(125);
+});
+
+test('a reversed draft schedule identifies the end field and long editable titles wrap @phone', async ({
+  page,
+}) => {
+  await draft(page);
+  await page.getByLabel('Description', { exact: true }).fill('Forum for volunteers');
+  await page.getByLabel('Location', { exact: true }).fill('Town hall');
+  await page.getByLabel('Who is it for?').fill('All members');
+  await page.getByLabel('Capacity', { exact: true }).fill('6');
+  await page.getByLabel(/Starts at/).fill('2028-04-15T14:00');
+  const end = page.getByLabel(/Ends at/);
+  await end.fill('2028-04-15T13:00');
+  await button(page, 'Save draft').press('Enter');
+  await expect(end).toBeFocused();
+  await expect(end).toHaveAttribute('aria-invalid', 'true');
+  await expect(end).toHaveAccessibleDescription(/after the start/i);
+  await end.fill('2028-04-15T15:00');
+  await expect(end).not.toHaveAttribute('aria-invalid', 'true');
+  const title = page.getByLabel('Title', { exact: true });
+  await title.fill('Workshop'.repeat(20));
+  expect(
+    await title.evaluate(
+      (el) =>
+        el instanceof HTMLTextAreaElement &&
+        el.scrollWidth <= el.clientWidth &&
+        el.scrollHeight <= el.clientHeight + 2,
+    ),
+  ).toBe(true);
+  await button(page, 'Save draft').press('Enter');
+  await expect(page.getByText('Draft saved.', { exact: true })).toBeFocused();
+});
+
+test('using the saved values releases the local conflict without another write @phone', async ({
+  page,
+}) => {
+  const { gamma, api } = await draft(page);
+  const location = page.getByLabel('Location', { exact: true });
+  await location.fill('Local hall');
+  const d = draftSchema.parse(await (await gamma.send('GET', api)).json());
+  await gamma.send(
+    'PUT',
+    api,
+    {
+      expectedMember: d.memberId,
+      base: d.version,
+      publish: false,
+      title: d.title,
+      description: d.description,
+      location: 'Kept hall',
+      audience: d.audience,
+      capacity: d.capacity,
+      startsAt: d.startsAt,
+      endsAt: d.endsAt,
+    },
+    204,
+  );
+  await button(page, 'Save draft').click();
+  await button(page, 'Use saved values').press('Enter');
+  await expect(location).toHaveValue('Kept hall');
+  await expect(button(page, 'Save draft')).toBeFocused();
+  await expect(page.getByRole('status').filter({ hasText: /saved values/i })).toBeVisible();
+  await page.reload();
+  await expect(location).toHaveValue('Kept hall');
+  expect(draftSchema.parse(await (await gamma.send('GET', api)).json()).version).toBe(
+    d.version + 1,
+  );
 });

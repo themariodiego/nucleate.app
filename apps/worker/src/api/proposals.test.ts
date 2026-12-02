@@ -339,6 +339,12 @@ it('protects unpublished drafts, rejects crossed edits and publishes exactly one
     endsAt: '2028-04-15T13:00:00.000Z',
   };
   expect((await write('PUT', detail, lead, fields)).status).toBe(204);
+  const equivalent = { ...fields, startsAt: '2028-04-15T12:00:00Z', endsAt: '2028-04-15T13:00:00Z' };
+  expect((await write('PUT', detail, lead, equivalent)).status).toBe(204);
+  expect(
+    (await write('PUT', detail, lead, { ...equivalent, startsAt: '2028-04-15T12:00:00.001Z' }))
+      .status,
+  ).toBe(409);
   expect((await write('POST', path, lead, create)).status).toBe(204);
   expect((await write('POST', path, lead, { ...create, title: fields.title })).status).toBe(409);
   expect((await write('PUT', detail, lead, { ...fields, title: 'Stale title' })).status).toBe(409);
