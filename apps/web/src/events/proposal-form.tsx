@@ -38,7 +38,9 @@ export function ProposalForm() {
     undefined,
   );
   const focusBudgetFor = useRef<string | undefined>(undefined);
-  const activeWrite = useRef<symbol | undefined>(undefined);
+  const activeWrite = useRef<{ id: string; edited: boolean; confirmed: boolean } | undefined>(
+    undefined,
+  );
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Failure>();
   const error = failure?.id === saved?.submissionId ? failure?.kind : undefined;
@@ -57,12 +59,14 @@ export function ProposalForm() {
   useLayoutEffect(() => {
     if (state.kind !== 'ready') return;
     const remembered = position.current;
-    const next =
-      focusBudgetFor.current && focusBudgetFor.current === saved?.submissionId
-        ? { name: 'budget' }
-        : remembered?.draftId === saved?.submissionId
-          ? remembered?.field
-          : undefined;
+    const write = activeWrite.current;
+    let next: ProposalFocus | undefined;
+    if (focusBudgetFor.current && focusBudgetFor.current === saved?.submissionId)
+      next = { name: 'budget' };
+    else if (remembered?.draftId === saved?.submissionId) next = remembered?.field;
+    // A confirmed draft is now empty. Restore its control without applying the old text selection.
+    else if (remembered && !saved && write?.confirmed && write.id === remembered.draftId)
+      next = { name: remembered.field.name };
     if (next) resumePosition(formRef.current, next);
     focusBudgetFor.current = undefined;
     position.current = undefined;
@@ -72,7 +76,7 @@ export function ProposalForm() {
   const budgetMinor = changedCurrency ? undefined : parseBudget(draft.budget, currency);
   const [invalid, setInvalid] = useState<FieldName[]>([]);
   const [recoverFocus, setRecoverFocus] = useState(false);
-  const [submitted, setSubmitted] = useState('');
+  const [submitted, setSubmitted] = useState<{ id: string; title: string; keepEditing: boolean }>();
   const field = (name: FieldName) => ({
     name,
     label: name === 'budget' ? words.budget(currency) : words[name],
@@ -87,7 +91,7 @@ export function ProposalForm() {
           : words.budgetPrecision(currency, budgetFractionDigits(currency))
         : words.required[name],
     onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-      activeWrite.current = undefined;
+      if (activeWrite.current) activeWrite.current.edited = true;
       setFailure(undefined);
       setInvalid(invalid.filter((f) => f !== name));
       write({
@@ -115,9 +119,10 @@ export function ProposalForm() {
       return;
     }
     const { submissionId: id, title, goal, audience, roughDate, needs } = saved;
-    const attempt = Symbol();
+    const attempt = { id, edited: false, confirmed: false };
     activeWrite.current = attempt;
     setBusy(true);
+    setSubmitted(undefined);
     setFailure(undefined);
     try {
       await ask(`/api/c/${chapter.slug}/proposals`, 'POST', {
@@ -131,13 +136,20 @@ export function ProposalForm() {
         budgetMinor,
         currency,
       });
+      attempt.confirmed = true;
       confirm(id);
-      if (!ticket.current() || activeWrite.current !== attempt || !form.isConnected) return;
+      if (!ticket.current() || !form.isConnected) {
+        await ticket.resume(() => {
+          if (activeWrite.current === attempt) setSubmitted({ id, title, keepEditing: true });
+        });
+        return;
+      }
+      if (activeWrite.current !== attempt) return;
       if (
         router.history.location.state.more ||
         !(form.contains(document.activeElement) || document.activeElement === document.body)
       ) {
-        setSubmitted(id);
+        setSubmitted({ id, title, keepEditing: false });
         return;
       }
       await navigate({
@@ -149,7 +161,7 @@ export function ProposalForm() {
     } catch (reason) {
       const currencyChanged = await proposalCurrencyChanged(reason);
       await ticket.resume((sameVisit, fresh) => {
-        if (activeWrite.current !== attempt) return;
+        if (activeWrite.current !== attempt || attempt.edited) return;
         const recover =
           form.contains(document.activeElement) || document.activeElement === document.body;
         setRecoverFocus(recover);
@@ -179,20 +191,22 @@ export function ProposalForm() {
   function content() {
     if (error === 'signed-out') return <ProposalSignIn item="new" editing focus={recoverFocus} />;
     if (error === 'member-changed') return <ProposalMemberChanged focus={recoverFocus} />;
-    if (submitted)
-      return (
-        <div className="grid gap-8">
-          <p role="status">{words.submitted}</p>
-          <Link
-            className={titleLink}
-            state={{ pressed: 'ifUnclaimed' }}
-            to="/$chapter/events/proposals/$id"
-            params={{ chapter: chapter.slug, id: submitted }}
-          >
-            {words.open}
-          </Link>
-        </div>
-      );
+    const receipt = submitted && (
+      <div className="grid gap-8">
+        <p role="status" className="wrap-anywhere">
+          {words.submitted} {submitted.title}
+        </p>
+        <Link
+          className={titleLink}
+          state={{ pressed: 'ifUnclaimed' }}
+          to="/$chapter/events/proposals/$id"
+          params={{ chapter: chapter.slug, id: submitted.id }}
+        >
+          {words.open}
+        </Link>
+      </div>
+    );
+    if (submitted && !submitted.keepEditing) return receipt;
     return (
       <form
         ref={formRef}
@@ -221,6 +235,7 @@ export function ProposalForm() {
             {words.submit}
           </Button>
         </div>
+        {receipt}
       </form>
     );
   }

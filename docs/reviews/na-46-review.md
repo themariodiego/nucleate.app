@@ -1,6 +1,6 @@
 # NA-46 · Propose an event
 
-**Verdict — In Progress, needs a person.** At `47efb65` the independent reviewers verified the main criteria and found four remaining failure-recovery and keyboard issues. NA-46 has completed its two automatic correction cycles. Q81 asks the owner to authorize another.
+**Verdict — correction under independent review.** The owner authorized Q81 and Q83. Design approved the revised form at `b4089df`. Code review verified both criteria and identified one more path for a delayed submission receipt. The review remains open until the submitting member’s list updates correctly.
 
 ## First review at `cc4e6bf`
 
@@ -51,3 +51,13 @@ AC1 verifies the six submitted fields after reload. AC2 verifies the owner can r
 - After a currency change during keyboard submission, focus the revised budget field so its new currency and explanation are announced together. The reviewer observed focus on the heading at both widths. Screenshot `test-results/design/NA-46/form-currency-from-events.phone.png`.
 
 The code reviewer also suggested removing a public, test-only wrapper around the budget parser. See `packages/shared/src/proposals.ts`, line 77. All implementation and review history is on `story/na-46`. The current evidence is from the builder. Independent QA has not started.
+
+## Owner-approved correction at `b4089df`
+
+Independent code review confirmed that AC1 verifies all six stored fields after reload and AC2 verifies the owner’s status and the lead’s comment and name. The builder’s seven checks passed on product commit `24bed04`, including 419 browser, 1,148 unit and Worker, and 201 isolation cases. The shell measured 178.7 KB. Twelve focused tab cases distinguished refused writes from committed writes with a lost reply.
+
+The independent design reviewer approved the events list, event detail, private proposals list, form and detail, sign-in and demo inbox at 390 × 844 and 1440 × 900. They exercised all four statuses, comments, validation, submission, retry, draft recovery, currency changes, account changes and keyboard use. One nonblocking suggestion remains: prevent Enter from adding a hard line break to a title. Screenshot `test-results/design/na-46/form-title-enter.phone.png`.
+
+**Required receipt correction.** When the member submits and immediately opens Your proposals, the list can load before the write commits. The form’s success handler then exits on unmount and the list stays stale. Refresh that member’s active list after the confirmation and verify with a held pre-commit request. See `apps/web/src/events/proposal-form.tsx:135`.
+
+**Related suggestion.** If the same member switches tabs during a successful submission, show a receipt and link without moving their keyboard focus or overwriting newer edits. See `apps/web/src/events/proposal-form.tsx:134`.
