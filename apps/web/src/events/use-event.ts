@@ -19,6 +19,10 @@ export function useEvent(chapter: string, id: string, member: string) {
   const signupButton = useRef<HTMLButtonElement | null>(null);
   const retryButton = useRef<HTMLButtonElement | null>(null);
   const needsRetry = useRef(false);
+  const coveredWidth = useRef<number | undefined>(undefined);
+  const beforeCover = useCallback(() => {
+    coveredWidth.current = signupButton.current?.getBoundingClientRect().width;
+  }, []);
   const verify = useCallback(
     async (slug: string, expected: string) => {
       const data = await api.event(slug, id, expected);
@@ -26,7 +30,7 @@ export function useEvent(chapter: string, id: string, member: string) {
     },
     [id],
   );
-  const { state, guard } = useTabMember(chapter, member, verify);
+  const { state, guard } = useTabMember(chapter, member, verify, beforeCover);
   const refuse = useCallback((refusal: Refusal | 'member-changed') => {
     needsRetry.current = true;
     recover.current = Boolean(document.activeElement?.closest('main'));
@@ -80,8 +84,8 @@ export function useEvent(chapter: string, id: string, member: string) {
   async function read() {
     // Checking a refused foreground verification starts a new owner-bound read.
     const ticket = guard.ticket();
-    if (!ticket) {
-      guard.check();
+    if (!ticket || needsRetry.current) {
+      if (guard.snapshot().kind !== 'checking') guard.check();
       return;
     }
     if (!writing.current) await readAt(ticket, ++version.current);
@@ -91,7 +95,10 @@ export function useEvent(chapter: string, id: string, member: string) {
   }
   function eventChanged() {
     changes.current++;
-    refresh();
+    // A foreground read may already have captured the old signup. A fresh verification
+    // invalidates that response. A hidden tab checks on its next entry.
+    if (guard.snapshot().kind === 'checking') guard.check();
+    else refresh();
   }
   useLive(chapter, {
     onFirstOpen: refresh,
@@ -156,6 +163,7 @@ export function useEvent(chapter: string, id: string, member: string) {
     recoverFocus,
     recover,
     signupButton,
+    coveredWidth,
     retryButton,
     attendees: state.kind === 'ready' ? state.data.attendees : undefined,
     checking: state.kind === 'checking',
