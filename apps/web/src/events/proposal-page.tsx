@@ -137,7 +137,8 @@ function ProposalList() {
     if (!href || state.kind !== 'ready') return;
     if (!keyboardIsOnPage() && document.activeElement !== document.querySelector('main h1')) return;
     const links = document.querySelectorAll<HTMLAnchorElement>('main a[href]');
-    [...links].find((link) => link.href === href)?.focus({ preventScroll: true });
+    // The short loading card can reset the page scroll. Let focus reveal the restored link.
+    [...links].find((link) => link.href === href)?.focus();
   }, [state]);
   const proposals = visit.state.kind === 'ready' ? visit.state.data.proposals : [];
   return (
