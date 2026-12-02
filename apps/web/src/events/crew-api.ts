@@ -1,4 +1,4 @@
-import { crewSchema, type CrewChange } from '@nucleate/shared';
+import { crewSchema, type CrewChange } from '@nucleate/shared/crew';
 import { ask, conflictOf } from '../api';
 export async function fetchCrew(chapter: string, id: string, change?: CrewChange) {
   const path = `/api/c/${encodeURIComponent(chapter)}/events/${encodeURIComponent(id)}/crew`;

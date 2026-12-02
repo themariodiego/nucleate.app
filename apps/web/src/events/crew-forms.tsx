@@ -6,7 +6,7 @@ import {
   showAmount,
   type Crew,
   type CrewChange,
-} from '@nucleate/shared';
+} from '@nucleate/shared/crew';
 import { useId, useRef, useState } from 'react';
 import { useStoredDraft } from '../use-comment-draft';
 import { text } from '../text';

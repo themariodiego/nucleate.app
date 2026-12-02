@@ -1,8 +1,5 @@
 import {
   activitySchema,
-  eventsSchema,
-  eventDetailSchema,
-  timeZoneOrDevice,
   chapterSettingsSchema,
   commentEntrySchema,
   consentAnswerSchema,
@@ -84,18 +81,6 @@ export const conflictOf = (error: unknown) =>
 /** A draft's expected chapter member no longer matches the signed-in member. */
 export const memberChanged = (error: unknown) =>
   error instanceof Refused && error.said?.status === 412;
-
-/** A proposal was refused because its estimate used the chapter’s previous currency. */
-export async function proposalCurrencyChanged(error: unknown) {
-  if (!(error instanceof Refused) || error.said?.status !== 409) return false;
-  const problem: unknown = await error.said.json().catch(() => undefined);
-  return (
-    typeof problem === 'object' &&
-    problem !== null &&
-    'refused' in problem &&
-    problem.refused === 'currency-changed'
-  );
-}
 
 /** Whether the server answered at all, refusing: a request with no answer may have been carried out. */
 export const wasAnswered = (error: unknown) => error instanceof Refused && error.said !== undefined;
@@ -366,26 +351,6 @@ export const api = {
         )
       ).json(),
     ),
-  events: async (chapter: string) =>
-    eventsSchema.parse(await (await ask(`/api/c/${chapter}/events`)).json()),
-  event: async (chapter: string, id: string, member: string) =>
-    eventDetailSchema.parse(
-      await (
-        await ask(eventAt(chapter, id), 'GET', undefined, { 'X-Expected-Member': member })
-      ).json(),
-    ),
-  signup: async (chapter: string, id: string, expectedMember: string, joined: boolean) =>
-    eventDetailSchema.parse(
-      await (
-        await ask(eventAt(chapter, id) + '/signup', 'PUT', {
-          expectedMember,
-          joined,
-          ...(joined && { deviceZone: timeZoneOrDevice(null) }),
-        })
-      ).json(),
-    ),
-  calendar: async (chapter: string, id: string) =>
-    (await ask(eventAt(chapter, id) + '/calendar')).blob(),
   publication: async (chapter: string, id: string) =>
     publicationSchema.parse(
       await (await ask(`/api/c/${chapter}/feed/publications/${encodeURIComponent(id)}`)).json(),
@@ -513,9 +478,6 @@ export const api = {
       await (await ask(`/api/c/${chapter}/connector/consent`, 'POST', decision)).json(),
     ),
 };
-
-const eventAt = (chapter: string, id: string) =>
-  `/api/c/${chapter}/events/${encodeURIComponent(id)}`;
 
 /** Where a photo that an answer names is shown from. */
 export const photoAt = (chapter: string, photo: string | null) =>

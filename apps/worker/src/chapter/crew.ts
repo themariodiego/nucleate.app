@@ -1,4 +1,5 @@
-import { budgetMaximum, can, type Crew, type CrewChange } from '@nucleate/shared';
+import { can } from '@nucleate/shared';
+import { budgetMaximum, type Crew, type CrewChange } from '@nucleate/shared/crew';
 import { and, eq, isNotNull } from 'drizzle-orm';
 import { clock } from '../clock';
 import type { Transaction } from './chapter-store';

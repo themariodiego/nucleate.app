@@ -1,4 +1,5 @@
-import { crewChange, signupChangeSchema } from '@nucleate/shared';
+import { signupChangeSchema } from '@nucleate/shared';
+import { crewChange } from '@nucleate/shared/crew';
 import { bodyOf } from './body';
 import { Hono } from 'hono';
 import { chapterStore } from '../chapter/doors';

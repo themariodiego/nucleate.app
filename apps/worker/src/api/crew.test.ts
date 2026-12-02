@@ -1,7 +1,8 @@
 import { runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { beforeEach, expect, it } from 'vitest';
-import { crewSchema, tasksSchema } from '@nucleate/shared';
+import { tasksSchema } from '@nucleate/shared';
+import { crewSchema } from '@nucleate/shared/crew';
 import worker from '../index';
 
 const origin = 'https://nucleate.test';
