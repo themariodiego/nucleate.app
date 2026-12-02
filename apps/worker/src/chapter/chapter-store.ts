@@ -593,10 +593,13 @@ export class ChapterStore extends DurableObject<Env> {
     change: MemberChange,
     now: Date,
   ): Promise<{ userId: string; person: Person } | { refused: 'gone' | 'lastLead' } | undefined> {
-    type Answer = { userId: string; person: Person } | { refused: 'gone' | 'lastLead' } | undefined;
-    let placesChanged = false;
+    type Answer =
+      | { userId: string; person: Person; placesChanged: boolean }
+      | { refused: 'gone' | 'lastLead' }
+      | undefined;
     const answer = this.#db.transaction((tx): Answer => {
       if (!this.#may(tx, actor, 'manage-members')) return undefined;
+      let placesChanged = false;
       const everybody = tx.select().from(members).all();
       // Somebody who has not said their name is shown to nobody, and changed by nobody either.
       const member = everybody.find(({ id, name }) => id === memberId && name !== '');
@@ -622,7 +625,7 @@ export class ChapterStore extends DurableObject<Env> {
       }
       const [person] = this.#seen(eq(members.id, memberId), true);
       if (!person) throw new Error('A member who was just changed is not there.');
-      return { userId: member.userId, person };
+      return { userId: member.userId, person, placesChanged };
     });
     if (answer && 'person' in answer && 'status' in change) {
       await this.#woken(this.#withNotices((tx) => this.#pass(tx, now)));
@@ -630,9 +633,9 @@ export class ChapterStore extends DurableObject<Env> {
     // Somebody who can open the chapter no longer hears nothing more of it, from this moment.
     if (answer && 'person' in answer && 'status' in change && change.status !== 'active') {
       this.#closeTabsOf(memberId);
-      if (placesChanged) this.broadcast(liveEvents.events);
+      if (answer.placesChanged) this.broadcast(liveEvents.events);
     }
-    return answer;
+    return answer && 'person' in answer ? { userId: answer.userId, person: answer.person } : answer;
   }
 
   /** The chapter's teams, for one of its members (`teams.ts`), and nothing for anybody else. */
