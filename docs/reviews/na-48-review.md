@@ -1,11 +1,11 @@
 # NA-48 · Sign up for an event
 
-**Verdict — send back after the first correction.** The independent design reviewer approved the keyboard recovery and both layouts on `715326d`. Code review found that travelling changes which clock the event should display and that removing a member retains device-zone data on past attendance.
+**Verdict — send back after the second correction.** Independent design review approved the story on `2cfa16b`. Code review found two remaining cases where an open page or an upgraded chapter can report the wrong signup state. Both standard returns have been used. Q82 records the remaining work before QA.
 
 | Criterion | Test and finding |
 | --- | --- |
 | Sign up, cancel, wait and receive a released place | AC1 shows two members taking the available place, joining the waiting list, cancelling and receiving the released place. |
-| Receive a reminder the day before | AC2 checks just before and at the scheduled time and opens the event from the notification. It covers a saved member time zone. |
+| Receive a reminder the day before | AC2 checks just before and at the scheduled time and opens the event from the notification. The corrected test covers a device-zone date boundary with no saved profile zone. |
 | The owner sees who is coming | AC3 verifies that an ordinary member who owns the event can see the confirmed attendee. The waiting member is excluded. |
 
 ## First review at `700251c`
@@ -45,3 +45,23 @@ All three criteria had real browser coverage. The updated reminder test shows an
 - When a waiting member leaves, confirm “You left the waiting list” so the feedback matches the action. Screenshot `test-results/design/na-48/left-waiting-list.phone.png`.
 
 Neither reviewer reported nits. The second return precedes the independent approval regression and QA recording.
+
+## Review of the second correction at `2cfa16b`
+
+All three criteria had real browser coverage. The complete build passed 415 browser cases, 1,142 unit and Worker tests, 200 isolation cases and migration replay. The shell measured 179.3 KB against 180 KB. The independent design reviewer approved signup, cancellation, promotion, reminders, owner roster, keyboard focus and the event-start transition at 390 × 844 and 1440 × 900.
+
+### Must fix
+
+- **A promotion during recovery can be lost on the open page.** If the signup response is lost, the page reads the state back. A cancellation can promote the waiting member while that recovery response is held. The hook discards the live update and can display “waiting” even after the member has the place. Remember intervening event updates and reread once recovery settles. Cover a promotion during a held recovery read. See `apps/web/src/events/use-event.ts:156`.
+- **Reconcile future places in an upgraded chapter.** Earlier versions could leave a future signup behind when a member was paused or removed. Those rows still occupy places and can appear on the owner’s roster because the new cleanup only runs on a subsequent membership change. Reconcile existing future registrations and promote eligible waiting members in order, preserving past attendance. Cover a chapter upgraded with such rows. See `apps/worker/src/chapter/events.ts:49`.
+
+### Should fix
+
+- Reuse a reminder deadline for attendees sharing the same event start and zone within one alarm scheduling pass. See `apps/worker/src/chapter/event-reminders.ts:39`.
+- Reserve room for the lost-response message. Its appearance displaces the focused signup action and calendar control by 44 pixels. Screenshot `test-results/design/na-48/signup-checked.phone.png`.
+
+### Nit
+
+- The empty Home notification history lists task updates, cheers and comments. Mention event reminders there as well. Screenshot `test-results/design/na-48/home-empty.phone.png`.
+
+The story is In Progress. Independent approval checks, QA and publication follow correction of the two remaining findings.

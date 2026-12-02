@@ -5,13 +5,15 @@ The orchestrator keeps this page true. It is the first thing a new session reads
 **Updated:** 2026-12-02 by the orchestrator
 **Phase:** 3. Epics 1–5 have been accepted. The four Playbooks and onboarding stories reached Done on main in [#12](https://github.com/themariodiego/nucleate.app/pull/12).
 **Current epic:** 6, Events, starts from accepted main at `ac6c18e`. [Draft PR #13](https://github.com/themariodiego/nucleate.app/pull/13)
-**Current stories:** NA-45 is In Acceptance. NA-46 is In Progress on `story/na-46` and awaits Q81 after two automatic review returns. NA-47 depends on proposals. NA-48, Sign up for an event, can proceed from the event and signup tables in NA-45. Decision S3 schedules NA-40 after this epic and NA-38 after Epic 8.
+**Current stories:** NA-45 is In Acceptance. NA-46 and NA-48 are In Progress after two automatic returns each, with Q81 and Q82 recorded. NA-47 depends on proposals. NA-49 can build on the existing event model. NA-50 needs crew and attendance. Decision S3 schedules NA-40 after this epic and NA-38 after Epic 8.
 **Waiting for acceptance:** None.
 **Models:** This Codex Plus continuation uses Codex stage agents and high-effort independent QA.
 
 ## Needs a human
 
 Things only a person can do. Newest first. Remove a line when it is done.
+
+- [ ] Q82, NA-48: authorize one additional correction cycle for a promotion during signup recovery and reconciliation of inactive members’ future signups on upgrade. Independent design approved and all 415 browser cases passed. [Review](reviews/na-48-review.md) · [Owner question](handoff/questions.md#q82--na-48-one-additional-correction-cycle--2026-12-02)
 
 - [ ] Q81, NA-46: authorize one additional correction cycle for the four remaining draft recovery and keyboard findings. The build passed all 407 browser tests. [Review](reviews/na-46-review.md) · [Owner question](handoff/questions.md#q81--na-46-one-additional-correction-cycle--2026-12-02)
 
@@ -54,6 +56,7 @@ One line per story or event, newest first: date, key, what happened, rounds, sen
 
 | Date | Key | What happened | Rounds | Send-backs |
 | --- | --- | --- | --- | --- |
+| 2026-12-02 | NA-48 | In Progress after review of `2cfa16b`. The two returns fixed local reminder timing, keyboard recovery, cross-device display and device-zone erasure. The build passed 415 browser cases and 1,142 unit and Worker tests. Design approved. Code review found a missed promotion during recovery and future places retained on upgrade. Q82 records the additional cycle. [Review](reviews/na-48-review.md) | 7 + 2 + 1 | 2 used |
 | 2026-12-02 | NA-46 | In Progress after independent review at `47efb65`. The two correction rounds addressed expired sessions, long lead names, and cross-tab draft privacy. All 407 browser cases, 1,140 unit and Worker tests, isolation and budgets passed. The review found remaining failure feedback, in-memory retention, caret and revised-currency focus issues. Q81 asks for one more cycle. [Review](reviews/na-46-review.md) | 5 + 1 + 1 | 2 used |
 | 2026-12-02 | NA-45 | In Acceptance after a review return for the expired-session calendar download. Both independent reviewers approved. The review run passed 1,132 unit and Worker tests, 373 browser tests and 197 isolation checks. QA passed all three criteria and verified the original public films. Two independent readers validated the calendar file. Live import into the three named calendar apps remains a manual check. [Review](reviews/na-45-review.md) · [Videos](https://nucleate-app-evidence.pages.dev/na-45/) | 6 | 1 |
 | 2026-12-01 | Epic 6 | Preflight passed on `ac6c18e`. All 72 stories are linked, all 30 Must Have requirements have coverage, and the backlog has no warnings. App doctor passed and Chromium 153 opened the local app. | | |
