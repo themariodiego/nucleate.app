@@ -4,6 +4,7 @@ import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { eventsSchema, scheduledEventSchema } from '@nucleate/shared';
 import { clock } from '../clock';
+import * as reminders from '../chapter/event-reminders';
 import worker from '../index';
 
 const origin = 'https://nucleate.test';
@@ -162,6 +163,24 @@ it('wakes on the prior local calendar day across DST and delivers one private re
     await store.openNotification('demo-alpha.coordinator', reminder.id, member('coordinator')),
   ).toEqual({ kind: 'scheduled-event', id: 'alpha-welcome' });
   expect(await store.unreadCount('demo-alpha.coordinator')).toBe(0);
+});
+
+it('retains the next reminder across unrelated writes and recalculates it when due', async () => {
+  const scans = vi.spyOn(reminders, 'remindAboutEvents');
+  await registration('member1', true);
+  expect(scans).toHaveBeenCalled();
+  scans.mockClear();
+  const preference = (generation: number) =>
+    store.applyMailPreference('demo-alpha.member1', 'mention', false, generation);
+  await preference(1);
+  expect(scans).not.toHaveBeenCalled();
+
+  vi.mocked(clock.now).mockReturnValue(new Date('2037-03-30T09:00:00Z'));
+  await preference(2);
+  expect(scans).toHaveBeenCalledOnce();
+  expect(await store.unreadCount('demo-alpha.coordinator')).toBe(1);
+  await preference(3);
+  expect(scans).toHaveBeenCalledOnce();
 });
 
 it('expires read and unread event reminder receipts at 90 days even when the alarm is late', async () => {
