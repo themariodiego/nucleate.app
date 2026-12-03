@@ -41,12 +41,19 @@ it('migrates when it wakes, and a second wake changes nothing', async () => {
   // fourteenth, story 3.8 the fifteenth, story 4.1 the sixteenth, story 4.2 the seventeenth,
   // and story 4.4 adds reads, mail schedules, preference generations and delivery backoff.
   // Epic 5 adds guide metadata, version history, attribution, onboarding progress and checklist configuration.
-  // Epic 6 adds scheduled events, proposals and review comments, registration and reminders.
+  // Epic 6 adds scheduled events, proposals and review comments, registration, reminders and event crew.
   expect(first.schema.map((entry) => entry.name)).toEqual(
-    expect.arrayContaining(['proposals', 'proposal_comments', 'event_reminders']),
+    expect.arrayContaining([
+      'proposals',
+      'proposal_comments',
+      'event_reminders',
+      'event_roles',
+      'event_budget_lines',
+      'event_tasks',
+    ]),
   );
-  // Migration 0033 retains the title that identifies an original direct-draft creation.
-  expect(first.applied).toHaveLength(34);
+  // Migration 0035 releases inactive crew members’ future assignments.
+  expect(first.applied).toHaveLength(36);
 
   await evictDurableObject(chapter);
   const second = await wake(chapter);
@@ -134,7 +141,7 @@ it('takes a chapter back only for the start that made it, and only while nobody 
   expect([await rowsIn(unjoined), await rowsIn(joined)]).toEqual(before);
 
   expect(await unjoined.abandon(started ?? '')).toBe(true);
-  expect(await rowsIn(unjoined)).toEqual(Array.from({ length: 31 }, () => 0));
+  expect(await rowsIn(unjoined)).toEqual(Array.from({ length: 34 }, () => 0));
   expect(await unjoined.join(lead, now)).toBe(false);
 });
 

@@ -1,3 +1,4 @@
+import { scheduledEvents } from './scheduled-event-api';
 import {
   dateIn,
   dayOf,
@@ -8,7 +9,7 @@ import {
   type EventDetail as ScheduledEventDetail,
 } from '@nucleate/shared';
 import { Link } from '@tanstack/react-router';
-import { api, useAnswer } from '../api';
+import { useAnswer } from '../api';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
 import { Card } from '../ui/card';
@@ -70,7 +71,7 @@ function Rows({
 
 export function EventList() {
   const { chapter } = useMe();
-  const result = useAnswer(() => api.events(chapter.slug));
+  const result = useAnswer(() => scheduledEvents.events(chapter.slug));
   return result.state === 'loading' ? (
     <EventsWaiting />
   ) : result.state === 'refused' ? (
@@ -271,6 +272,14 @@ function MemberEvent({ id }: { id: string }) {
           </Button>
         )}
       </section>
+      <Link
+        to="/$chapter/events/$id/crew"
+        params={{ chapter: chapter.slug, id }}
+        state={{ pressed: 'ifUnclaimed' }}
+        className={titleLink}
+      >
+        {words.crew}
+      </Link>
       <EventCalendar chapter={chapter.slug} id={event.id} />
       {back}
       {roster && (

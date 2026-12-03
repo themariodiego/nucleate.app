@@ -598,3 +598,34 @@ export const eventReminders = sqliteTable(
   },
   (r) => [uniqueIndex('event_reminders_once').on(r.memberId, r.eventId)],
 );
+
+export const eventRoles = sqliteTable('event_roles', {
+  id,
+  eventId: text()
+    .notNull()
+    .references(() => events.id),
+  name: text().notNull(),
+  holderId: text().references(() => members.id),
+});
+export const eventBudgetLines = sqliteTable('event_budget_lines', {
+  id,
+  eventId: text()
+    .notNull()
+    .references(() => events.id),
+  name: text().notNull(),
+  planned: integer().notNull(),
+  spent: integer().notNull(),
+});
+export const eventTasks = sqliteTable(
+  'event_tasks',
+  {
+    taskId: text()
+      .primaryKey()
+      .references(() => tasks.id),
+    eventId: text()
+      .notNull()
+      .references(() => events.id),
+    item: text().notNull(),
+  },
+  (row) => [uniqueIndex('event_checklist_item').on(row.eventId, row.item)],
+);

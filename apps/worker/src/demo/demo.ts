@@ -163,6 +163,10 @@ const withSeedToken = holderOf('SEED_TOKEN');
  */
 const ofAChapter = new Hono<InChapter>()
   .use(signedIn, inChapter)
+  .post('/crew-workshop', async (c) => {
+    const made = await chapterStore(c.env, c.var.chapter).crewWorkshop(c.var.userId, clock.now());
+    return c.body(null, made ? 201 : 403);
+  })
   .post('/sample-event', async (c) => {
     const created = await chapterStore(c.env, c.var.chapter).sampleEvent(c.var.userId);
     return c.body(null, created ? 201 : 403);

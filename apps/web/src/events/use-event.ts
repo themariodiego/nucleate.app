@@ -1,6 +1,7 @@
+import { scheduledEvents } from './scheduled-event-api';
 import { liveEvents, type EventDetail } from '@nucleate/shared';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { api, memberChanged, refusalOf, useLive, type Refusal } from '../api';
+import { memberChanged, refusalOf, useLive, type Refusal } from '../api';
 import { useTabMember } from '../use-tab-member';
 
 type Answer =
@@ -25,7 +26,7 @@ export function useEvent(chapter: string, id: string, member: string) {
   }, []);
   const verify = useCallback(
     async (slug: string, expected: string) => {
-      const data = await api.event(slug, id, expected);
+      const data = await scheduledEvents.event(slug, id, expected);
       return { memberId: data.viewerId, data };
     },
     [id],
@@ -117,7 +118,7 @@ export function useEvent(chapter: string, id: string, member: string) {
     setPending(true);
     setMessage(null);
     try {
-      const data = await api.signup(chapter, id, member, joined);
+      const data = await scheduledEvents.signup(chapter, id, member, joined);
       const beforeVerification = changes.current;
       delivered = await ticket.resume((sameVisit) => {
         if (sameVisit) ticket.update({ memberId: data.viewerId, data });

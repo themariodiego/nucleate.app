@@ -10,6 +10,7 @@ import {
   type ChapterContents,
   type ChapterSettings,
   type ChecklistChange,
+  type CrewChange,
   type Feed,
   type FeedPage,
   type Publication,
@@ -99,6 +100,9 @@ import {
   proposals,
   proposalComments,
   events,
+  eventRoles,
+  eventBudgetLines,
+  eventTasks,
   signups,
   settings,
   submissions,
@@ -120,6 +124,7 @@ import {
   unreadFeedbackCount,
   type FeedbackAction,
 } from './feedback';
+import { eventCrew, releaseFutureRoles } from './crew';
 import { eventsFor, eventFor, setSignup, leaveFutureEvents } from './events';
 import type { CreateDraft, Decision, EditDraft } from '@nucleate/shared';
 import {
@@ -194,6 +199,9 @@ function empty(tx: Transaction): void {
     onboardingProgress,
     onboardingSteps,
     feedFeedback,
+    eventRoles,
+    eventBudgetLines,
+    eventTasks,
     eventReminders,
     proposalComments,
     proposals,
@@ -639,6 +647,7 @@ export class ChapterStore extends DurableObject<Env> {
       tx.update(members).set(changed(change, now)).where(eq(members.id, memberId)).run();
       if ('status' in change && change.status !== 'active') {
         placesChanged = leaveFutureEvents(tx, memberId, now);
+        releaseFutureRoles(tx, memberId, now);
         tx.delete(mailQueue).where(eq(mailQueue.memberId, memberId)).run();
         tx.delete(digestSchedule).where(eq(digestSchedule.memberId, memberId)).run();
       }
@@ -1085,6 +1094,46 @@ export class ChapterStore extends DurableObject<Env> {
     });
     if (result?.recipient) this.#notifyTabs(result.recipient);
     return result?.answer;
+  }
+
+  /** Local seed fixture for an isolated chapter, owned by the active member who asks. */
+  crewWorkshop(userId: string, now: Date) {
+    if (this.env.ENVIRONMENT !== 'local') return false;
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return false;
+      tx.insert(events)
+        .values({
+          id: 'crew-workshop',
+          approvedBudgetMinor: 20000,
+          ownerId: actor.id,
+          title: 'Crew workshop',
+          description: 'Plan a chapter workshop together.',
+          location: 'Commons',
+          audience: 'Chapter members',
+          startsAt: now,
+          endsAt: new Date(now.getTime() + 3600000),
+          publishedAt: now,
+          capacity: 12,
+        })
+        .onConflictDoNothing()
+        .run();
+      return true;
+    });
+  }
+
+  crewFor(userId: string, id: string, request?: string | CrewChange) {
+    const change = typeof request === 'string' ? undefined : request;
+    const expected = typeof request === 'string' ? request : change?.expectedMember;
+    const result = this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return;
+      if (expected !== undefined && actor.id !== expected) return 'identity' as const;
+      return eventCrew(tx, actor, id, change);
+    });
+    if (change?.kind === 'checklist' && result && typeof result !== 'string')
+      this.broadcast(liveEvents.tasks);
+    return result;
   }
 
   proposalsFor(userId: string) {

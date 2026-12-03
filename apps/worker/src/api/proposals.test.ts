@@ -1,4 +1,4 @@
-import { removeProposalDecisions } from './migration-fixtures';
+import { removeCrew, removeProposalDecisions } from './migration-fixtures';
 import { evictDurableObject, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { beforeEach, expect, it } from 'vitest';
@@ -383,6 +383,7 @@ it('retains the title available for a direct draft upgraded from 0032', async ()
     ask(path, { headers: lead, method: 'POST', body: JSON.stringify({ ...input, title }) });
   expect((await create(input.title)).status).toBe(204);
   await runInDurableObject(store, (_, { storage: { sql } }) => {
+    removeCrew(sql);
     sql.exec('ALTER TABLE events DROP COLUMN creation_title');
     sql.exec('DELETE FROM __drizzle_migrations WHERE created_at > 1796237200170');
   });

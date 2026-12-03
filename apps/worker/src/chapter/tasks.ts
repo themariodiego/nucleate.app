@@ -26,6 +26,8 @@ import { tell } from './notifications';
 import { questionOf } from './quiet';
 import {
   members,
+  events,
+  eventTasks,
   playbooks,
   submissions,
   taskEvents,
@@ -192,7 +194,13 @@ function submissionOf(tx: Transaction, taskId: string) {
  * they snoozed the nudges about it. Who could review is read once for every task told together
  * (`reviewers`).
  */
-export function told(tx: Transaction, row: Row, reader: Member, who = reviewers(tx)): Task {
+export function told(
+  tx: Transaction,
+  row: Row,
+  reader: Member,
+  who = reviewers(tx),
+  event = eventLinks(tx).where(eq(eventTasks.taskId, row.id)).get()?.event ?? null,
+): Task {
   const { id, title, why, done, teamId, size, due, playbookId, state, example } = row;
   const suggestedBy = row.suggestedBy ? nameOf(tx, row.suggestedBy) : null;
   const held = isHeld(state) && row.holderId ? row.holderId : null;
@@ -201,6 +209,7 @@ export function told(tx: Transaction, row: Row, reader: Member, who = reviewers(
   const said = { id, title, why, done, teamId, size, due, playbookId, state, example };
   return {
     ...said,
+    ...(event && { event }),
     suggestedBy,
     yours: row.suggestedBy === reader.id,
     holder: didIt ? shownMember(tx, didIt) : null,
@@ -237,6 +246,11 @@ function handedInAt(tx: Transaction): Map<string, number> {
  * chapter's templates (story 3.8) go to a member who may publish, who alone starts a task from one.
  */
 export function tasksFor(tx: Transaction, actor: Member): Tasks {
+  const linked = new Map(
+    eventLinks(tx)
+      .all()
+      .map((row) => [row.taskId, row.event]),
+  );
   // Tasks written at one moment, as a chapter's first three are, in the order they were written.
   const rows = tx
     .select()
@@ -266,7 +280,7 @@ export function tasksFor(tx: Transaction, actor: Member): Tasks {
   const shown = [...onBoard, ...offBoard];
   const who = reviewers(tx);
   return {
-    tasks: shown.map((row) => told(tx, row, actor, who)),
+    tasks: shown.map((row) => told(tx, row, actor, who, linked.get(row.id) ?? null)),
     teams: tx.select({ id: teams.id, name: teams.name }).from(teams).orderBy(teams.nameKey).all(),
     playbooks: tx
       .select({ id: playbooks.id, title: playbooks.title })
@@ -673,4 +687,11 @@ export function writeFinishedDemoTask(
       createdAt: approved,
     })
     .run();
+}
+
+function eventLinks(tx: Transaction) {
+  return tx
+    .select({ taskId: eventTasks.taskId, event: { id: events.id, title: events.title } })
+    .from(eventTasks)
+    .innerJoin(events, eq(events.id, eventTasks.eventId));
 }

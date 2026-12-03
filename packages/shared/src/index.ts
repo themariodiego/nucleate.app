@@ -368,3 +368,5 @@ export {
   type Events,
   type ScheduledEvent,
 } from './events';
+
+export type { Crew, CrewChange } from './crew';

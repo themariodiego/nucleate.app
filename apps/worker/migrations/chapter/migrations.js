@@ -33,6 +33,8 @@ import m0030 from './0030_erase_removed_signup_zones.sql';
 import m0031 from './0031_reconcile_inactive_event_signups.sql';
 import m0032 from './0032_proposal_decisions.sql';
 import m0033 from './0033_direct_draft_receipt.sql';
+import m0034 from './0034_event_crew.sql';
+import m0035 from './0035_release_inactive_event_roles.sql';
 
   export default {
     journal,
@@ -70,7 +72,9 @@ m0029,
 m0030,
 m0031,
 m0032,
-m0033
+m0033,
+m0034,
+m0035
     }
   }
   

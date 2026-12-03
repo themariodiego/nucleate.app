@@ -8,7 +8,7 @@ import {
 } from '@nucleate/shared';
 import { Link, useNavigate, useRouter } from '@tanstack/react-router';
 import { useLayoutEffect, useRef, useState, type ChangeEvent, type SubmitEvent } from 'react';
-import { ask, memberChanged, proposalCurrencyChanged, refusalOf } from '../api';
+import { ask, conflictOf, memberChanged, refusalOf } from '../api';
 import { useMe } from '../shell/chapter';
 import { text } from '../text';
 import { Button } from '../ui/button';
@@ -25,6 +25,19 @@ type FieldName = keyof typeof empty;
 interface Failure {
   id: string;
   kind: 'signed-out' | 'member-changed' | 'failed';
+}
+
+/** A proposal was refused because its estimate used the chapter’s previous currency. */
+async function proposalCurrencyChanged(error: unknown) {
+  const response = conflictOf(error);
+  if (!response) return false;
+  const problem: unknown = await response.json().catch(() => undefined);
+  return (
+    typeof problem === 'object' &&
+    problem !== null &&
+    'refused' in problem &&
+    problem.refused === 'currency-changed'
+  );
 }
 
 export function ProposalForm() {

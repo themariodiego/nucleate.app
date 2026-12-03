@@ -57,6 +57,7 @@ const allowed = {
   'publish-tasks': { roles: ['lead', 'coordinator'] },
   'assign-tasks': { roles: ['lead', 'coordinator'] },
   'review-tasks': { roles: ['lead'], reviewer: true },
+  'manage-event-crew': { roles: [], eventOwner: true },
   'edit-comments': { roles: [], author: true },
   'review-proposals': { roles: ['lead'] },
   'edit-event-drafts': { roles: ['lead'], eventOwner: true },
@@ -90,7 +91,9 @@ export type AuthorAction = {
   [A in Action]: (typeof allowed)[A] extends { author: true } ? A : never;
 }[Action];
 
-type EventOwnerAction = 'see-event-attendees' | 'edit-event-drafts';
+type EventOwnerAction = {
+  [A in Action]: (typeof allowed)[A] extends { eventOwner: true } ? A : never;
+}[Action];
 interface EventSubject {
   owner: string;
 }
@@ -144,7 +147,7 @@ export function can(
     return Boolean(subject.reviewer && subject.reviewer === actor.id);
   }
   if (subject && 'owner' in subject && 'eventOwner' in allowed[action])
-    return subject.owner === actor.id;
+    return Boolean(actor.id && subject.owner === actor.id);
   if (subject && 'author' in subject && 'author' in allowed[action]) {
     return Boolean(subject.author && subject.author === actor.id);
   }

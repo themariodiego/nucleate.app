@@ -5,7 +5,9 @@ import { actions, can, roles, whoMay } from './permissions';
 // coordinates, of somebody else's task that names no reviewer and of somebody else's comment: what
 // the role alone decides.
 const byRoleAlone = (role: (typeof roles)[number], action: (typeof actions)[number]) =>
-  action === 'see-event-attendees' || action === 'edit-event-drafts'
+  action === 'see-event-attendees' ||
+  action === 'edit-event-drafts' ||
+  action === 'manage-event-crew'
     ? can({ id: 'm1', role }, action, { owner: 'm2' })
     : action === 'answer-join-requests'
       ? can({ id: 'm1', role }, action, { coordinator: null })
@@ -22,6 +24,7 @@ it('decides every action for every role, as the table says', () => {
   // In the order of the roles: a lead, a coordinator, a member.
   expect(table).toEqual({
     invite: [true, false, false],
+    'manage-event-crew': [false, false, false],
     'manage-members': [true, false, false],
     'manage-teams': [true, false, false],
     'answer-join-requests': [true, false, false],
@@ -110,6 +113,13 @@ it('names who may do each action by role, as `can` decides it for a team nobody 
   }
   expect(whoMay('invite')).toEqual(['lead']);
   expect(whoMay('publish-tasks')).toEqual(['lead', 'coordinator']);
+});
+
+it('gives crew management to the event owner for every chapter role', () => {
+  for (const role of roles) {
+    expect(can({ id: 'owner', role }, 'manage-event-crew', { owner: 'owner' })).toBe(true);
+    expect(can({ id: 'other', role }, 'manage-event-crew', { owner: 'owner' })).toBe(false);
+  }
 });
 
 it('reserves the event roster for the owner, in every role', () => {

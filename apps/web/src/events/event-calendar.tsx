@@ -1,6 +1,7 @@
+import { scheduledEvents } from './scheduled-event-api';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
-import { api, refusalOf, type Refusal } from '../api';
+import { refusalOf, type Refusal } from '../api';
 import { text } from '../text';
 import { Button } from '../ui/button';
 import { titleLink } from '../ui/title-link';
@@ -12,7 +13,7 @@ export function EventCalendar({ chapter, id }: { chapter: string; id: string }) 
   async function download(button: HTMLButtonElement) {
     setState('loading');
     try {
-      const file = await api.calendar(chapter, id);
+      const file = await scheduledEvents.calendar(chapter, id);
       if (!button.isConnected) return;
       const url = URL.createObjectURL(file);
       const link = document.createElement('a');

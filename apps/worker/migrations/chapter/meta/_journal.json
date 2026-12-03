@@ -239,6 +239,20 @@
       "when": 1796245190620,
       "tag": "0033_direct_draft_receipt",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "6",
+      "when": 1796259953870,
+      "tag": "0034_event_crew",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "6",
+      "when": 1796265096753,
+      "tag": "0035_release_inactive_event_roles",
+      "breakpoints": true
     }
   ]
 }

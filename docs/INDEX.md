@@ -35,6 +35,7 @@ Start here. Read the document that answers your question, not all of them. Keep 
 | `docs/tracker/board.md` | Where every story stands (generated; read it on a phone) |
 | `docs/STATE.md` | Where the build is right now and what needs a person |
 | `docs/handoff/questions.md` | Open questions for the product owner, with the choice made meanwhile |
+| [Epic 6 event integration](handoff/epic-6-events-integration.md) | Which combined proposal, registration and crew revision passed the member checks and migration replay |
 | `docs/reviews/` | One review file per story |
 | `docs/gates/` | One gate report per epic |
 | `docs/spikes/` | What was learned from the Epic 1 spikes |

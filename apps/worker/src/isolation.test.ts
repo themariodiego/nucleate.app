@@ -101,6 +101,10 @@ const ofBeta: Record<string, string> = {
  * says nothing of its own; one that then answers 400 fails its test, which says to add it.
  */
 const taken: Record<string, () => unknown> = {
+  'PUT /api/c/:chapter/events/:id/crew': () => ({
+    kind: 'checklist',
+    expectedMember: 'member-demo-alpha.lead',
+  }),
   'POST /api/c/:chapter/proposal-reviews/:id': () => ({
     expectedMember: 'member-demo-alpha.lead',
     action: 'approve',
@@ -488,6 +492,9 @@ it('asks the routes of every story so far, and a tool', () => {
       'GET /api/c/:chapter/events',
       'GET /api/c/:chapter/events/:id',
       'GET /api/c/:chapter/events/:id/calendar',
+      'GET /api/c/:chapter/events/:id/crew',
+      'PUT /api/c/:chapter/events/:id/crew',
+      'POST /api/demo/c/:chapter/crew-workshop',
       'PUT /api/c/:chapter/events/:id/signup',
       'POST /api/demo/c/:chapter/sample-event',
       'POST /api/c/:chapter/playbooks',

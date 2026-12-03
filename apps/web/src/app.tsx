@@ -29,6 +29,7 @@ import {
   NotificationDestination,
 } from './notifications/notifications-screen';
 import { InvitationScreen, invitedTo } from './invitation-screen';
+import { CrewOpening } from './events/crew-waiting';
 import { ProposalWaiting } from './events/proposal-waiting';
 import { EventScreen, EventsScreen } from './events/events-screen';
 import { PublicationScreen } from './feed/publication-screen';
@@ -50,6 +51,7 @@ import { PeopleScreen } from './people/people-screen';
 import { TeamScreen } from './teams/team-screen';
 import { TeamsScreen } from './teams/teams-screen';
 
+const CrewScreen = lazy(() => import('./events/crew-screen'));
 const TaskDetail = lazy(async () => ({
   default: (await import('./tasks/task-screen')).TaskScreen,
 }));
@@ -394,6 +396,18 @@ const event = createRoute({
     );
   },
 });
+const crew = createRoute({
+  getParentRoute: () => chapter,
+  path: 'events/$id/crew',
+  component: () => {
+    const { id } = getRouteApi('/$chapter/events/$id/crew').useParams();
+    return (
+      <Suspense fallback={<CrewOpening />}>
+        <CrewScreen key={id} id={id} />
+      </Suspense>
+    );
+  },
+});
 const publication = createRoute({
   getParentRoute: () => chapter,
   path: 'publications/$id',
@@ -424,6 +438,7 @@ const routes = root.addChildren([
     newTask,
     task,
     event,
+    crew,
     myProposals,
     reviews,
     drafts,
