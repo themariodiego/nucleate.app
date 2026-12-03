@@ -466,32 +466,38 @@ it('keeps redeemed memberships in a separate lead list until they finish naming 
     memberId: named.id,
   });
   const waiting = () => chapter.awaitingName(lead.userId, lead.id);
-  expect(await waiting()).toEqual({
-    memberId: lead.id,
-    members: [{ id: arrival.id, email: arrival.email }],
-  });
+  const list = await waiting();
+  if (!list || list === 'identity') throw new Error('The lead could not see the registration.');
+  const reference = list.members[0]?.reference;
+  expect(reference).toEqual(expect.any(String));
+  expect(reference).not.toBe(arrival.id);
+  expect(list).toEqual({ memberId: lead.id, members: [{ id: arrival.id, reference }] });
+  const original = { expectedMember: lead.id, reference: reference! };
   expect(await chapter.awaitingName(named.userId, named.id)).toBeUndefined();
   expect(await chapter.awaitingName(lead.userId, named.id)).toBe('identity');
   expect(await chapter.peopleFor(named.userId)).not.toContainEqual(
     expect.objectContaining({ id: arrival.id }),
   );
   expect(
-    await chapter.changeMember(lead.userId, arrival.id, { status: 'removed' }, now, named.id),
+    await chapter.changeMember(lead.userId, arrival.id, { status: 'removed' }, now, {
+      ...original,
+      expectedMember: named.id,
+    }),
   ).toEqual({ refused: 'identity' });
   const removed = await chapter.changeMember(
     lead.userId,
     arrival.id,
     { status: 'removed' },
     now,
-    lead.id,
+    original,
   );
   expect(removed).toMatchObject({ person: { status: 'removed', name: '' } });
   expect(await waiting()).toEqual({ memberId: lead.id, members: [] });
   expect(
-    await chapter.changeMember(lead.userId, arrival.id, { status: 'removed' }, now, lead.id),
+    await chapter.changeMember(lead.userId, arrival.id, { status: 'removed' }, now, original),
   ).toEqual(removed);
   expect(
-    await chapter.changeMember(lead.userId, named.id, { status: 'removed' }, now, lead.id),
+    await chapter.changeMember(lead.userId, named.id, { status: 'removed' }, now, original),
   ).toEqual({ refused: 'gone' });
   expect(await chapter.personFor(lead.userId, named.id)).toMatchObject({ name: 'Nora Example' });
   const result = await chapter.invite(
@@ -505,6 +511,23 @@ it('keeps redeemed memberships in a separate lead list until they finish naming 
   expect(
     await chapter.join({ userId: arrival.userId, email: arrival.email, invitationId }, now),
   ).toBe(true);
+  const next = await waiting();
+  if (!next || next === 'identity') throw new Error('The renewed registration is missing.');
+  expect(next.members).toHaveLength(1);
+  expect(next.members[0]?.reference).not.toBe(reference);
+  expect(
+    await chapter.changeMember(lead.userId, arrival.id, { status: 'removed' }, now, original),
+  ).toEqual({ refused: 'gone' });
+  expect(await waiting()).toEqual(next);
+  const receipts = await runInDurableObject(chapter, (_, { storage }) =>
+    storage.sql
+      .exec("SELECT member_id, detail, created_at FROM audit_log WHERE kind = 'membership-removed'")
+      .toArray(),
+  );
+  expect(receipts).toHaveLength(1);
+  expect(receipts[0]?.member_id).toBe(lead.id);
+  expect(JSON.parse(String(receipts[0]?.detail))).toEqual({ targetId: arrival.id, reference });
+  expect(receipts[0]?.created_at).toBe(now.getTime());
   await chapter.saveProfile(
     arrival.userId,
     {
@@ -520,7 +543,7 @@ it('keeps redeemed memberships in a separate lead list until they finish naming 
   );
   expect(await waiting()).toEqual({ memberId: lead.id, members: [] });
   expect(
-    await chapter.changeMember(lead.userId, arrival.id, { status: 'removed' }, now, lead.id),
+    await chapter.changeMember(lead.userId, arrival.id, { status: 'removed' }, now, original),
   ).toEqual({ refused: 'gone' });
   expect(await chapter.crewFor(arrival.userId, 'crew-workshop')).toMatchObject({
     memberId: arrival.id,

@@ -25,18 +25,40 @@ test('a lead can revoke a redeemed invitation while the new member is naming the
     await expect(newMember.getByRole('heading', { name: 'Welcome to Gamma' })).toBeVisible();
     await page.goto('/' + gamma.slug + '/people');
     const address = page.getByText(email, { exact: true });
-    await expect(address).toBeVisible();
+    const list = page.getByRole('heading', { name: 'Awaiting a name' }).locator('..').locator('..');
+    const registration = list.getByText(/^Registration [a-f0-9-]+$/i);
+    await expect(registration).toBeVisible();
+    await expect(address).toHaveCount(0);
+    const label = await registration.innerText();
+    await list.getByRole('button', { name: 'Remove ' + label }).press('Enter');
+    const confirm = list.getByRole('button', { name: 'Confirm removal' });
+    await expect(confirm).toBeFocused();
     await returnToMemberTab(page, {
       url: gamma.at + '/people?awaitingName=1',
-      covered: () => expect(address).toHaveCount(0),
+      covered: () => expect(registration).toHaveCount(0),
+    });
+    await expect(confirm).toBeFocused();
+    await returnToMemberTab(page, {
+      url: gamma.at + '/people?awaitingName=1',
+      covered: () => expect(registration).toHaveCount(0),
       switchAccount: () => gamma.signInAs('carl'),
     });
-    await expect(address).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Reload page' })).toBeFocused();
     await gamma.signInAs('greta');
     await page.reload();
-    await page.getByRole('button', { name: 'Remove ' + email }).press('Enter');
-    await page.getByRole('button', { name: 'Confirm removal' }).press('Enter');
+    await list.getByRole('button', { name: 'Remove ' + label }).press('Enter');
+    const target = gamma.at + '/people/*';
+    await page.route(target, (route) =>
+      route.request().method() === 'PATCH' ? route.fulfill({ status: 503 }) : route.fallback(),
+    );
+    await confirm.press('Enter');
+    await expect(list.getByRole('alert')).toContainText(/remove/);
+    const retry = list.getByRole('button', { name: 'Try again' });
+    await expect(retry).toBeFocused();
+    await page.unroute(target);
+    await retry.press('Enter');
     await expect(page.getByText('Membership removed.')).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Search by name or skill' })).toBeFocused();
     await expect(address).toHaveCount(0);
     await newMember.reload();
     await expect(newMember.getByRole('heading', { name: 'Welcome to Gamma' })).toHaveCount(0);

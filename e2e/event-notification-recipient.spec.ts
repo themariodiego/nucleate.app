@@ -47,13 +47,44 @@ for (const place of ['home', 'notifications']) {
         await count.remove();
       }
     }
+    await notice.focus();
     await returnWithCount();
+    await expect(notice).toBeFocused();
     await expect(notice).toBeVisible();
     await expect(bell).toHaveAccessibleName('Notifications, 1 unread');
     await returnWithCount(true);
     await covered();
+    await expect(page.getByRole('link', { name: 'Reload page' })).toBeFocused();
     await page.reload();
     await expect(bell).toHaveAccessibleName('Notifications, 0 unread');
     await expect(notice).toHaveCount(0);
   });
 }
+
+test('a preference save survives the same recipient returning before its commit @phone', async ({
+  page,
+}) => {
+  const chapter = await workshop(page);
+  await chapter.visit('nora');
+  await page.goto('/' + chapter.slug + '/notifications');
+  const pref = page.getByRole('checkbox', { name: 'Mentions' });
+  await expect(pref).toBeChecked();
+  const held = await holdMemberResponse(page, chapter.at + '/notifications/preferences', 'PUT', {
+    beforeCommit: true,
+  });
+  try {
+    await pref.press('Space');
+    await held.held;
+    await returnToMemberTab(page, {
+      url: chapter.at + '/notifications?unread=1',
+      covered: () => expect(pref).toHaveCount(0),
+    });
+    await expect(pref).toBeFocused();
+  } finally {
+    await held.remove();
+  }
+  await expect(pref).not.toBeChecked();
+  await expect(pref).not.toHaveAttribute('aria-disabled', 'true');
+  await page.reload();
+  await expect(pref).not.toBeChecked();
+});
