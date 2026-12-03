@@ -3,7 +3,7 @@ import { expect } from '@playwright/test';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { test } from './support/evidence';
 import { gammaWith } from './support/gamma';
-import { returnToMemberTab } from './support/member-tab';
+import { holdMemberResponse, returnToMemberTab } from './support/member-tab';
 
 test('a lead matches two invitations to their unfinished registrations and removes only the intended one @phone', async ({
   page,
@@ -25,6 +25,13 @@ test('a lead matches two invitations to their unfinished registrations and remov
       await expect(label).toBeVisible();
       const reference = await label.innerText();
       references.push(reference);
+      if (email === emails[1]) {
+        const resent = page.waitForResponse((response) => response.url().endsWith('/resend'));
+        await row.getByRole('button', { name: 'Send again to ' + email }).press('Enter');
+        expect((await resent).status()).toBe(204);
+        await page.reload();
+        await expect(label).toHaveText(reference);
+      }
       const letters = await page.request.get('/api/demo/outbox?to=' + email, {
         headers: { Authorization: 'Bearer ' + (readSettings().SEED_TOKEN ?? '') },
       });
@@ -55,7 +62,9 @@ test('a lead matches two invitations to their unfinished registrations and remov
         url: chapter.at + '/people?awaitingName=1',
         covered: () => expect(confirm).toHaveCount(0),
         whileHeld: async () => {
-          await page.evaluate(() => window.scrollTo(0, 0));
+          await page.evaluate(() => {
+            window.scrollTo(0, 0);
+          });
           if (chooseSearch) await search.focus();
         },
       });
@@ -73,8 +82,18 @@ test('a lead matches two invitations to their unfinished registrations and remov
     await expect(retry).toBeInViewport({ ratio: 1 });
     await expect(registration.getByRole('alert')).toBeInViewport({ ratio: 1 });
     await page.unroute(target);
-    await retry.press('Enter');
-    await expect(page.getByText('Membership removed.')).toBeVisible();
+    const save = await holdMemberResponse(page, target, 'PATCH', { beforeCommit: true });
+    try {
+      await retry.press('Enter');
+      await save.held;
+      const bell = page.getByRole('banner').getByRole('link', { name: /Notifications/ });
+      await bell.focus();
+      save.release();
+      await expect(page.getByText('Membership removed.')).toBeVisible();
+      await expect(bell).toBeFocused();
+    } finally {
+      await save.remove();
+    }
     await expect(page.getByText(first, { exact: true })).toBeVisible();
     await expect(page.getByText(second, { exact: true })).toHaveCount(0);
     const [retained, removed] = contexts;
