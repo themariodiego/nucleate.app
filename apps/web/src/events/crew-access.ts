@@ -1,4 +1,6 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { liveEvents } from '@nucleate/shared';
+import { useLive } from '../api';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTabMember } from '../use-tab-member';
 import { keyboardIsOnPage } from '../ui/keyboard';
 import { fetchCrew } from './crew-api';
@@ -25,7 +27,7 @@ export function useCrewAccess(chapter: string, id: string, member: string) {
     if (!(active instanceof HTMLElement) || !active.dataset.crewFocus) return;
     const saved: Place = { key: active.dataset.crewFocus };
     if (
-      active instanceof HTMLInputElement &&
+      (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) &&
       active.selectionStart !== null &&
       active.selectionEnd !== null
     )
@@ -45,6 +47,22 @@ export function useCrewAccess(chapter: string, id: string, member: string) {
   );
   const { state, guard } = useTabMember(chapter, member, read, rememberPlace);
   const crew = state.kind === 'ready' ? state.data : undefined;
+  useLive(chapter, {
+    onFirstOpen: guard.check,
+    onReopen: guard.check,
+    onEvent: (event) => {
+      if (event === liveEvents.eventProgress || event === liveEvents.events) guard.check();
+    },
+  });
+  const boundary = crew?.nextBoundary;
+  useEffect(() => {
+    if (!boundary) return;
+    const timer = window.setTimeout(
+      guard.check,
+      Math.min(2147483647, Math.max(0, Date.parse(boundary) - Date.now()) + 100),
+    );
+    return () => clearTimeout(timer);
+  }, [boundary, guard]);
   // The writer stays mounted during a check so a browser without storage keeps its draft. Only
   // the fixed currency used in its storage key is retained. The guard supplies all visible data.
   const [lastCurrency, setLastCurrency] = useState<string>();
@@ -83,7 +101,10 @@ export function useCrewAccess(chapter: string, id: string, member: string) {
     const visible = document.elementFromPoint(bounds.left + bounds.width / 2, middle);
     if (bounds.top < 0 || bounds.bottom > innerHeight || !control.contains(visible))
       control.scrollIntoView({ block: 'center' });
-    if (control instanceof HTMLInputElement && saved.selection) {
+    if (
+      (control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement) &&
+      saved.selection
+    ) {
       const { start, end, direction } = saved.selection;
       control.setSelectionRange(start, end, direction);
     }

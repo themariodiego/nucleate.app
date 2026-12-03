@@ -1,5 +1,6 @@
 import {
   dayOf,
+  liveEvents,
   timeOfDay,
   timeZoneOrDevice,
   type Award,
@@ -9,7 +10,7 @@ import {
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation } from '@tanstack/react-router';
 import { FeedActions } from './feed-actions';
-import { api, photoAt, useAnswer } from '../api';
+import { api, photoAt, useAnswer, useLive } from '../api';
 import { useMe } from '../shell/chapter';
 import { text } from '../text';
 import { Avatar } from '../ui/avatar';
@@ -48,7 +49,13 @@ function News({ item }: { item: FeedItem }) {
   const person = item.kind === 'member' || item.kind === 'onboarding';
   const link = (
     <Link
-      to={person ? '/$chapter/people/$id' : '/$chapter/publications/$id'}
+      to={
+        person
+          ? '/$chapter/people/$id'
+          : item.kind === 'wrap-up'
+            ? '/$chapter/events/$id/crew'
+            : '/$chapter/publications/$id'
+      }
       params={{ chapter: chapter.slug, id: item.subject.id }}
       state={{ pressed: true }}
       className={inSentence}
@@ -65,7 +72,12 @@ function News({ item }: { item: FeedItem }) {
     );
   return (
     <>
-      {(item.kind === 'event' ? words.published : words.shared)(item.by.name)} “{link}”.
+      {(item.kind === 'event'
+        ? words.published
+        : item.kind === 'wrap-up'
+          ? words.wrapped
+          : words.shared)(item.by.name)}{' '}
+      “{link}”.
     </>
   );
 }
@@ -91,13 +103,26 @@ function Finished({ item, zone }: { item: FeedItem; zone: string }) {
 
 /** One of the reader's own awards: the XP with what earned it, the task's title leading to the task. */
 function Earned({ award }: { award: Award }) {
+  const { chapter } = useMe();
   return (
     <li className="text-body-sm leading-reading wrap-anywhere">
       {words.earned[award.kind](award.xp)}
       {award.kind !== 'onboarding' && (
         <>
           {' '}
-          “<TaskLink task={award.task} />
+          “
+          {award.kind === 'event-crew' ? (
+            <Link
+              to="/$chapter/events/$id/crew"
+              params={{ chapter: chapter.slug, id: award.event.id }}
+              state={{ pressed: true }}
+              className={inSentence}
+            >
+              {award.event.title}
+            </Link>
+          ) : (
+            <TaskLink task={award.task} />
+          )}
           ”.
         </>
       )}
@@ -203,6 +228,13 @@ export function FeedCard({ onboarded }: { onboarded: boolean }) {
   const { chapter, member } = useMe();
   const loaded = useAnswer(() => api.feed(chapter.slug));
   const refresh = loaded.refresh;
+  useLive(chapter.slug, {
+    onFirstOpen: refresh,
+    onReopen: refresh,
+    onEvent: (event) => {
+      if (event === liveEvents.eventProgress) refresh();
+    },
+  });
   useEffect(() => {
     if (onboarded) refresh();
   }, [onboarded, refresh]);

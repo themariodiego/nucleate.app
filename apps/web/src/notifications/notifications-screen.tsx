@@ -137,15 +137,17 @@ export function OpenNotification({
   const [openedAt] = useState(() => window.location.pathname);
   const covered = useLocation({ select: ({ state }) => Boolean(state.more) });
   const to =
-    target?.kind === 'scheduled-event'
-      ? '/$chapter/events/$id'
-      : target?.kind === 'task'
-        ? '/$chapter/task/$id'
-        : target?.kind === 'playbook'
-          ? '/$chapter/playbooks/$id'
-          : target?.kind === 'member'
-            ? '/$chapter/people/$id'
-            : '/$chapter/publications/$id';
+    target?.kind === 'wrap-up'
+      ? '/$chapter/events/$id/crew'
+      : target?.kind === 'scheduled-event'
+        ? '/$chapter/events/$id'
+        : target?.kind === 'task'
+          ? '/$chapter/task/$id'
+          : target?.kind === 'playbook'
+            ? '/$chapter/playbooks/$id'
+            : target?.kind === 'member'
+              ? '/$chapter/people/$id'
+              : '/$chapter/publications/$id';
   const sameRecord =
     children !== undefined &&
     target !== undefined &&

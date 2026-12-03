@@ -78,15 +78,17 @@ export function Told({
   const { chapter, member } = useMe();
   const subject = 'subject' in told ? told.subject : { ...told.task, kind: 'task' };
   const to =
-    subject.kind === 'scheduled-event'
-      ? '/$chapter/events/$id'
-      : subject.kind === 'task'
-        ? '/$chapter/task/$id'
-        : subject.kind === 'playbook'
-          ? '/$chapter/playbooks/$id'
-          : subject.kind === 'member'
-            ? '/$chapter/people/$id'
-            : '/$chapter/publications/$id';
+    subject.kind === 'wrap-up'
+      ? '/$chapter/events/$id/crew'
+      : subject.kind === 'scheduled-event'
+        ? '/$chapter/events/$id'
+        : subject.kind === 'task'
+          ? '/$chapter/task/$id'
+          : subject.kind === 'playbook'
+            ? '/$chapter/playbooks/$id'
+            : subject.kind === 'member'
+              ? '/$chapter/people/$id'
+              : '/$chapter/publications/$id';
   if (fromBell)
     return (
       <li>

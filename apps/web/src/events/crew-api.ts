@@ -15,7 +15,10 @@ export async function crewConflict(error: unknown) {
   return data &&
     typeof data === 'object' &&
     'refused' in data &&
-    (data.refused === 'taken' || data.refused === 'maximum')
+    (data.refused === 'taken' ||
+      data.refused === 'maximum' ||
+      data.refused === 'closed' ||
+      data.refused === 'published')
     ? data.refused
     : 'changed';
 }

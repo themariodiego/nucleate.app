@@ -13,6 +13,8 @@ import { useCrewAccess } from './crew-access';
 import { crewConflict, fetchCrew } from './crew-api';
 import { BudgetPanel, RoleForm, useCrewDrafts, type Action, type Save } from './crew-forms';
 
+import { EventProgress } from './event-wrap';
+
 const w = text.crew;
 function SignIn() {
   return (
@@ -88,7 +90,16 @@ function IdentityChanged({ notice }: { notice?: Ref<HTMLParagraphElement> }) {
   );
 }
 type Problem =
-  'signedOut' | 'identity' | 'taken' | 'changed' | 'maximum' | 'denied' | 'failed' | 'missing';
+  | 'signedOut'
+  | 'identity'
+  | 'taken'
+  | 'changed'
+  | 'maximum'
+  | 'denied'
+  | 'failed'
+  | 'missing'
+  | 'closed'
+  | 'published';
 function Workspace({
   id,
   currency,
@@ -164,6 +175,8 @@ function Workspace({
             )
             ?.focus();
         if (focus && change.kind === 'claim') roles.current.get(change.id)?.focus();
+        if (focus && change.kind === 'wrap')
+          root.current?.querySelector<HTMLElement>('[data-crew-focus="publish-wrap"]')?.focus();
         if (focus && change.kind === 'checklist') taskLink.current?.focus();
       }, true);
     } catch (error) {
@@ -263,6 +276,7 @@ function Workspace({
         {crew.title}
       </Link>
       {issue}
+      <EventProgress crew={crew} save={submit} busy={blocked} draft={drafts.wrap} />
       <div className="grid grid-cols-1 gap-24">
         <section
           aria-label={w.roles}
@@ -289,7 +303,7 @@ function Workspace({
                       {role.holder === null ? w.open : role.holder || w.assigned}
                     </span>
                   </div>
-                  {role.holder === null && (
+                  {crew.rolesOpen && role.holder === null && (
                     <Button
                       dense
                       variant="secondary"
@@ -307,7 +321,7 @@ function Workspace({
           ) : (
             <p className="text-body-sm text-ink-soft">{w.emptyRoles}</p>
           )}
-          {crew.budget && (
+          {crew.budget && crew.rolesOpen && (
             <RoleForm
               state={drafts.role}
               save={submit}
