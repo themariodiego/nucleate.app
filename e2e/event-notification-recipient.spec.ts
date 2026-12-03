@@ -1,0 +1,44 @@
+import { addDays, dateIn, momentOf } from '@nucleate/shared';
+import { expect } from '@playwright/test';
+import { readSettings } from '../scripts/lib/local-settings.mjs';
+import { test } from './support/evidence';
+import { returnToMemberTab } from './support/member-tab';
+import { workshop } from './support/workshop';
+
+const zone = 'America/Los_Angeles';
+test.use({ timezoneId: zone });
+for (const place of ['home', 'notifications']) {
+  test(`the signed-in recipient sees their reminder and unread count on ${place} @phone`, async ({
+    page,
+  }) => {
+    const chapter = await workshop(page);
+    await chapter.visit('nora');
+    await page.getByRole('button', { name: 'Sign up', exact: true }).press('Enter');
+    await expect(page.getByText('You’re going.')).toBeVisible();
+    const start = await page.locator('main time').first().getAttribute('datetime');
+    const due = momentOf(addDays(dateIn(new Date(start ?? ''), zone), -1), 9, zone);
+    const clock = await page.request.post('/api/demo/c/' + chapter.slug + '/mail-at', {
+      headers: { Authorization: 'Bearer ' + (readSettings().SEED_TOKEN ?? '') },
+      data: { at: due.toISOString() },
+    });
+    expect(clock.status()).toBe(204);
+    await page.goto('/' + chapter.slug + '/' + place);
+    const notice = page.getByRole('link', { name: /Event tomorrow.*Chapter workshop/ });
+    const bell = page.getByRole('banner').getByRole('link', { name: /Notifications/ });
+    await expect(notice).toBeVisible();
+    await expect(bell).toHaveAccessibleName('Notifications, 1 unread');
+    const url = chapter.at + '/notifications' + (place === 'home' ? '' : '?unread=1');
+    const covered = async () => {
+      await expect(notice).toHaveCount(0);
+      await expect(bell).toHaveAccessibleName('Notifications');
+    };
+    await returnToMemberTab(page, { url, covered });
+    await expect(notice).toBeVisible();
+    await expect(bell).toHaveAccessibleName('Notifications, 1 unread');
+    await returnToMemberTab(page, { url, covered, switchAccount: () => chapter.signInAs('carl') });
+    await covered();
+    await page.reload();
+    await expect(bell).toHaveAccessibleName('Notifications, 0 unread');
+    await expect(notice).toHaveCount(0);
+  });
+}

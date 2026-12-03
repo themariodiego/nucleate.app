@@ -453,6 +453,45 @@ it.each(['paused', 'removed'] as const)(
   },
 );
 
+it('keeps redeemed memberships in a separate lead list until they finish naming their profile', async () => {
+  const chapter = newChapter();
+  const lead = leading('Asta Example');
+  const arrival = { ...member(''), email: 'arrival@nucleate.test' };
+  const named = member('Nora Example');
+  await chapter.loadDemo([lead, arrival, named], now);
+  await chapter.crewWorkshop(lead.userId, now);
+  expect(await chapter.crewFor(arrival.userId, 'sample-workshop')).toBeUndefined();
+  expect(await chapter.crewFor(named.userId, 'sample-workshop')).toMatchObject({
+    memberId: named.id,
+  });
+  const waiting = () => chapter.awaitingName(lead.userId, lead.id);
+  expect(await waiting()).toEqual({
+    memberId: lead.id,
+    members: [{ id: arrival.id, email: arrival.email }],
+  });
+  expect(await chapter.awaitingName(named.userId, named.id)).toBeUndefined();
+  expect(await chapter.awaitingName(lead.userId, named.id)).toBe('identity');
+  expect(await chapter.peopleFor(named.userId)).not.toContainEqual(
+    expect.objectContaining({ id: arrival.id }),
+  );
+  const removed = await chapter.changeMember(
+    lead.userId,
+    arrival.id,
+    { status: 'removed' },
+    now,
+    lead.id,
+  );
+  expect(removed).toMatchObject({ person: { status: 'removed', name: '' } });
+  expect(await waiting()).toEqual({ memberId: lead.id, members: [] });
+  expect(
+    await chapter.changeMember(lead.userId, arrival.id, { status: 'removed' }, now, lead.id),
+  ).toEqual(removed);
+  expect(
+    await chapter.changeMember(lead.userId, named.id, { status: 'removed' }, now, lead.id),
+  ).toEqual({ refused: 'gone' });
+  expect(await chapter.personFor(lead.userId, named.id)).toMatchObject({ name: 'Nora Example' });
+});
+
 it('changes nobody who has not said their name yet: nothing is written, and the answer is gone', async () => {
   const chapter = newChapter();
   const [asta, nora] = [leading('Asta Example'), member('')];
