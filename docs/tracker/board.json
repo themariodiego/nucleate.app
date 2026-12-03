@@ -7426,12 +7426,12 @@
       "story": "6.5",
       "title": "Run the event as a crew",
       "parent": "NA-6",
-      "status": "In Progress",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-65-run-the-event-as-a-crew",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-03T03:58",
-      "updates": 12,
+      "updated": "2026-12-03T05:23",
+      "updates": 14,
       "comments": [
         {
           "at": "2026-12-02T09:31",
@@ -7504,6 +7504,18 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In Progress. Second independent review returned NA-49. A stale budget line from another tab can never save because retry uses the old baseline. Preserve local edits, show the current saved values and let the owner reconcile changes without retyping. Make the discard-and-edit action fit the short and long labels at phone and desktop sizes. Keep an invalid amount’s error and aria-invalid after the same owner returns until the value changes. The reviewers confirmed every original finding and all three acceptance criteria."
+        },
+        {
+          "at": "2026-12-03T05:23",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-03T05:23",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Second formal correction. The review base for the story is 0bb0b13. The prior handoff was ec4a1d7, and independent review returned it at ef8c91e. The new test-first commit is 5be2856 and the corrected product is eddcd37. Earlier rounds and their evidence remain in the preceding comments.\n\nTwo tabs editing the same line now keep their own original line and typed fields across a reload. The working copy includes the line ID and is scoped to the chapter, event, member and currency. Opening a fresh tab can still resume the most recent unfinished work. A receipt clears the exact generation sent. A verified read showing a changed line offers a comparison of the current and local amounts. Use my edits keeps fields the owner changed and takes the latest saved values for the other fields. Use saved values restores the entire current line. Both choices leave the form open, focus a visible result and require an explicit save to write to the chapter. The existing Worker transaction checks the new baseline again. A replacement account sees no fields or comparison from the previous owner.\n\nBudget validation remains with the draft when the same owner returns. Editing another field or entering another invalid amount retains the message and aria-invalid. Fixing the amount clears both. A confirmation to discard a draft and edit a named line uses the available column width and retains full, focusable labels for ordinary multiword and long unbroken names.\n\nAll six original reproductions failed at the reviewed head. The comparison was missing after a genuine stale save, the validation message disappeared after a verified return, and the right edge of the discard action exceeded the phone and desktop limits by 157 px and 99 px. The first focused run passed 12/12, including the prior row-switch, late-acknowledgement and focus cases. The refined two-width run passed 8/8, including a second real outcome in which the Worker committed, its acknowledgement was lost and a later competing update reached the Worker before the retry. Unit coverage includes overlapping amounts, remote-only changes, equivalent currency decimals, identical simultaneous edits and line identity. No Worker schema or migration changed.\n\nThe seven checks passed on product commit eddcd37. Types and lint passed, 684/684 related tests passed across 53 files, and the six story cases passed. The full unit and Worker run passed 1,203/1,203 across 88 files. The first browser run stopped after an external GitHub HTTP 503 when NA-16 AC1 requested the jobs for workflow run 110. That shard finished 78 passed and one failed. The trace and full report are in /tmp/na49-integrated-eddcd37-factory/external-503/. A fresh live read retrieved the run and its job. With the product and tests unchanged, rerunning the complete shard passed 79/79, including the live GitHub check. The eight accepted serial shards match the unsharded manifest with 566/566 (432 desktop, 134 phone), zero skipped, zero flaky and zero unexpected. The exact-head reports and manifest are under /tmp/na49-integrated-eddcd37-factory/. Backlog, fresh migration replay and schema checks passed. Chapter isolation passed 220/220. Preview and production checks passed. The shell is 177.7/180 KB and the crew screen is 5.4/60 KB.\n\nPrivate evidence is under look/NA-49-correction-eddcd37/. There are 14 new review-condition screenshots at each viewport, in addition to settled owner, member, Board, task, approval, legacy and failure views. At 390 px the confirmation actions were 318 px wide, with heights of 59 px for the ordinary label and 120 px for the unbroken label. At 1440 px they were 376 px wide, with heights of 59 and 100 px respectively. The focused controls and complete text fit the column. The captures also show the retained invalid input, two versions of each affected amount, both reconciliation outcomes, and a covered return before confirming a changed account.\n\nAll three rebuilt private acceptance films passed with captioned close-ups (24.76, 30.20 and 30.16 seconds). Frames at 390 px show the claimed role from both accounts, both generated Board backlinks, each planned and spent amount, and the final approved balance. The MP4s are in the films/ subdirectory. The protected-workspace and comparison changes are in crew-forms.tsx, crew-screen.tsx, crew-budget-changes.ts, draft-comparison.tsx, use-comment-draft.ts and the budget draft schema. The new browser regression spec is e2e/crew-budget-conflict.spec.ts. The storage choice and reconciliation rules are in docs/ARCHITECTURE.md. There are no outstanding owner decisions."
         }
       ]
     },
