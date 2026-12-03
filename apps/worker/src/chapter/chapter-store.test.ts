@@ -51,10 +51,11 @@ it('migrates when it wakes, and a second wake changes nothing', async () => {
       'event_budget_lines',
       'event_tasks',
       'event_wraps',
+      'event_attendance',
     ]),
   );
-  // Migration 0036 adds attendance, published wrap-ups and event-linked XP.
-  expect(first.applied).toHaveLength(37);
+  // Migration 0037 moves recorded attendance out of cancellable signups.
+  expect(first.applied).toHaveLength(38);
 
   await evictDurableObject(chapter);
   const second = await wake(chapter);
@@ -142,7 +143,7 @@ it('takes a chapter back only for the start that made it, and only while nobody 
   expect([await rowsIn(unjoined), await rowsIn(joined)]).toEqual(before);
 
   expect(await unjoined.abandon(started ?? '')).toBe(true);
-  expect(await rowsIn(unjoined)).toEqual(Array.from({ length: 35 }, () => 0));
+  expect(await rowsIn(unjoined)).toEqual(Array.from({ length: 36 }, () => 0));
   expect(await unjoined.join(lead, now)).toBe(false);
 });
 
