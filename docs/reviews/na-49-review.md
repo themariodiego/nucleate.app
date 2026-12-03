@@ -1,11 +1,11 @@
 # NA-49 · Run the event as a crew
 
-**Verdict — one creation-recovery amendment pending.** Design approved the corrected budget layouts and keyboard interactions. Code review confirmed all three criteria and the handling of conflicting changes to existing lines. One case involving a lost creation reply still needs correction.
+**Approved for QA.** Both reviewers approved the final product commit `f80c5a3`. The final review and verification results appear below.
 
 | Criterion | Review |
 | --- | --- |
 | The event owner adds roles and members claim them | AC1 verifies the assignment from both the owner's and the member's accounts. |
-| Event checklist tasks appear on the board linked to the event | AC2 verifies two generated tasks inside the crew workspace but only checks the first card's backlink on the board. |
+| Event checklist tasks appear on the board linked to the event | AC2 verifies both generated cards on the Board and follows their links to the event. |
 | Planned and spent amounts are totaled against the approved estimate | AC3 approves a proposal, publishes its event, records two lines and verifies the totals and remaining budget after reload. |
 
 ## First independent review
@@ -56,3 +56,22 @@ The new tests reproduced conflicting edits by two owner tabs. The second correct
 Code review confirmed all three criteria and identified one remaining case on creation. Add can commit and lose its reply. If another owner tab changes that newly created line before the first retries, the server returns a conflict. The creation draft has no original line for comparison and stays in an Add/retry loop after reload. Recognize the committed creation by its stable ID, leave the later changes intact and give the owner an accurate recovery outcome. See `apps/web/src/events/crew-budget-changes.ts:17`.
 
 Design approved the confirmation wrapping, focus rings and restored validation at 390 × 844 and 1440 × 900. Both ways to resolve a conflict worked by keyboard. One optional improvement would focus the conflict notice if verification first discovers a conflict on return. The notice after Use my edits could also say “Save changes” to match the button. See `test-results/design/na-49-r2/return-to-changed-row-phone.png` and `conflict-keep-result-phone.png`.
+
+## Final creation receipt
+
+The red regression reproduced a successful Add whose reply was lost, followed by another tab renaming or editing that new line. An attempted recovery could repeatedly return a conflict after reload. The correction confirms the creation by its stable line ID in a verified member read, keeps the other tab's later saved values and distinguishes a request refused before it reached the Worker. If the owner typed new values while the request was pending, they can compare them and choose what to save.
+
+The independent code reviewer approved `f80c5a3`, including original member scope, pre-commit refusal, post-commit lost acknowledgement, and the three criteria. The independent design reviewer approved the creation confirmation and new-input comparison at both widths. On the phone, Continue moved to an empty new budget field. With newer edits, the reviewer reconciled DKK 45.25 planned with the second tab's DKK 20.75 spent and verified that both remained on one line. See `test-results/design/na-49-r2/creation-confirmed-phone.png`, `creation-edit-choice-phone.png` and `creation-applied-phone.png`. No further findings on this amendment.
+
+The refreshed private films on the same commit show the role assignment, each of the two Board cards linking to the event, and both budget lines' values. The summary shows DKK 150.30 planned and 120.20 spent against the approved 200.37, leaving DKK 80.17. The build's frame inspection checked each film at 390 pixels. Independent QA records the gallery versions.
+
+### Independent verification on f80c5a3
+
+| Check | Result |
+| --- | --- |
+| TypeScript and lint | Both passed |
+| Related tests | 687 passed |
+| Story acceptance | 6 desktop and phone cases passed |
+| Full unit and Worker suite | 1,206 passed |
+| Full browser suite | 435 desktop and 137 phone cases passed across eight shards, matching the unsharded list. Zero skipped, flaky or unexpected results. |
+| Repository checks | Passed, including 220 isolation tests, migrations, and bundle budgets. Shell 177.7 of 180 KB, crew route 5.8 of 60 KB. |

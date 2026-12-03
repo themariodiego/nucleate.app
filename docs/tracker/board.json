@@ -7426,12 +7426,12 @@
       "story": "6.5",
       "title": "Run the event as a crew",
       "parent": "NA-6",
-      "status": "In Review",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-65-run-the-event-as-a-crew",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-03T05:26",
-      "updates": 15,
+      "updated": "2026-12-03T06:52",
+      "updates": 16,
       "comments": [
         {
           "at": "2026-12-02T09:31",
@@ -7522,6 +7522,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "Design approved the second correction. Code confirmed the three criteria and conflict recovery for existing budget lines. A related in-review amendment remains for creation: after a committed Add loses its reply and a second owner tab changes the new line, recognize the creation by its stable ID and preserve the later values. Independent re-review and full regression precede QA."
+        },
+        {
+          "at": "2026-12-03T06:52",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Independent code and design review approved f80c5a3. All seven checks passed, including 572 distinct browser cases, 1206 unit and Worker tests, and 220 isolation tests. QA can record and publish the three criteria."
         }
       ]
     },
