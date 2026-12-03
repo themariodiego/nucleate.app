@@ -10,6 +10,17 @@ import { z } from './zod';
 export const peopleSchema = z.object({ people: z.array(personSchema) });
 export type People = z.infer<typeof peopleSchema>;
 
+/** The lead's private management list; it never contributes contact details to the directory. */
+export const awaitingNameSchema = z.object({
+  memberId: z.string(),
+  members: z.array(z.object({ id: z.string(), email: z.string().nullable() })),
+});
+export const removeAwaitingNameSchema = z.strictObject({
+  status: z.literal('removed'),
+  awaitingName: z.literal(true),
+  expectedMember: z.string().min(1),
+});
+
 /** What a lead changes of a member: their role, or where their membership stands. One at a time. */
 export const memberChangeSchema = z.union([
   z.strictObject({ role: z.enum(roles) }),

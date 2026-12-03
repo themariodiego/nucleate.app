@@ -575,8 +575,8 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /** Members as the other members see them (`seen`), with a photo's name and never the photo. */
-  #seen(where: ReturnType<typeof and>, toLead: boolean): Person[] {
-    const named = and(ne(members.name, ''), where);
+  #seen(where: ReturnType<typeof and>, toLead: boolean, includeUnnamed = false): Person[] {
+    const named = includeUnnamed ? where : and(ne(members.name, ''), where);
     const rows = this.#db
       .select(seenColumns)
       .from(members)
@@ -619,6 +619,22 @@ export class ChapterStore extends DurableObject<Env> {
     return people.sort((one, other) => one.name.localeCompare(other.name, 'en'));
   }
 
+  awaitingName(userId: string, expected: string) {
+    return this.#db.transaction((tx) => {
+      const lead = this.#actor(tx, userId);
+      if (!lead) return;
+      if (lead.id !== expected) return 'identity' as const;
+      if (!lead.name || !can(lead, 'manage-members')) return;
+      const waiting = tx
+        .select({ id: members.id, email: members.email })
+        .from(members)
+        .where(and(eq(members.name, ''), ne(members.status, 'removed')))
+        .orderBy(members.email, members.id)
+        .all();
+      return { memberId: lead.id, members: waiting };
+    });
+  }
+
   /**
    * Changes one member's role, or where their membership stands, for a member who may (by the one
    * permissions function), and nothing at all for anybody else. In one transaction, so of two
@@ -635,21 +651,42 @@ export class ChapterStore extends DurableObject<Env> {
     memberId: string,
     change: MemberChange,
     now: Date,
-  ): Promise<{ userId: string; person: Person } | { refused: 'gone' | 'lastLead' } | undefined> {
+    awaitingNameFor?: string,
+  ): Promise<
+    { userId: string; person: Person } | { refused: 'gone' | 'lastLead' | 'identity' } | undefined
+  > {
     type Answer =
       | { userId: string; person: Person; placesChanged: boolean }
-      | { refused: 'gone' | 'lastLead' }
+      | { refused: 'gone' | 'lastLead' | 'identity' }
       | undefined;
     const answer = this.#db.transaction((tx): Answer => {
-      if (!this.#may(tx, actor, 'manage-members')) return undefined;
+      const lead = this.#actor(tx, actor);
+      if (!lead?.name || !can(lead, 'manage-members')) return;
+      if (awaitingNameFor !== undefined && awaitingNameFor !== lead.id)
+        return { refused: 'identity' };
       let placesChanged = false;
       const everybody = tx.select().from(members).all();
-      // Somebody who has not said their name is shown to nobody, and changed by nobody either.
-      const member = everybody.find(({ id, name }) => id === memberId && name !== '');
+      // Recheck the name inside the removal transaction: a person may have completed setup since the list opened.
+      const member = everybody.find((row) => row.id === memberId);
+      const removeBeforeName = awaitingNameFor !== undefined;
+      if (
+        !member ||
+        (removeBeforeName
+          ? member.name || !('status' in change && change.status === 'removed')
+          : !member.name)
+      )
+        return { refused: 'gone' };
       const again =
         member?.status === 'removed' && 'status' in change && change.status === 'removed';
       if (!member || (member.status === 'removed' && !again)) return { refused: 'gone' };
-      if (leavesNoLead(everybody, member, change)) return { refused: 'lastLead' };
+      if (
+        leavesNoLead(
+          everybody.filter((row) => row.name),
+          member,
+          change,
+        )
+      )
+        return { refused: 'lastLead' };
       tx.update(members).set(changed(change, now)).where(eq(members.id, memberId)).run();
       if ('status' in change && change.status !== 'active') {
         placesChanged = leaveFutureEvents(tx, memberId, now);
@@ -668,7 +705,8 @@ export class ChapterStore extends DurableObject<Env> {
           .where(eq(teams.coordinatorId, memberId))
           .run();
       }
-      const [person] = this.#seen(eq(members.id, memberId), true);
+      // The private removal receipt can include the unnamed row after its contact details were erased.
+      const [person] = this.#seen(eq(members.id, memberId), true, removeBeforeName);
       if (!person) throw new Error('A member who was just changed is not there.');
       return { userId: member.userId, person, placesChanged };
     });
@@ -1135,6 +1173,7 @@ export class ChapterStore extends DurableObject<Env> {
       const actor = this.#actor(tx, userId);
       if (!actor) return;
       if (expected !== undefined && actor.id !== expected) return 'identity' as const;
+      if (!actor.name) return;
       return eventCrew(tx, actor, id, change);
     });
     if (

@@ -460,8 +460,8 @@ it('keeps redeemed memberships in a separate lead list until they finish naming 
   const named = member('Nora Example');
   await chapter.loadDemo([lead, arrival, named], now);
   await chapter.crewWorkshop(lead.userId, now);
-  expect(await chapter.crewFor(arrival.userId, 'sample-workshop')).toBeUndefined();
-  expect(await chapter.crewFor(named.userId, 'sample-workshop')).toMatchObject({
+  expect(await chapter.crewFor(arrival.userId, 'crew-workshop')).toBeUndefined();
+  expect(await chapter.crewFor(named.userId, 'crew-workshop')).toMatchObject({
     memberId: named.id,
   });
   const waiting = () => chapter.awaitingName(lead.userId, lead.id);

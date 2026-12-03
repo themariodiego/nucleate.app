@@ -1135,6 +1135,14 @@ export const text = {
   // A chapter's people, for its members, and what a lead changes of one of them.
   people: {
     title: 'People',
+    awaitingName: 'Awaiting a name',
+    awaitingHelp: 'These members opened their invitation and have yet to finish their profile.',
+    removeAwaiting: (address: string) => `Remove ${address}`,
+    removeMembership: 'Remove',
+    confirmAwaiting: 'Confirm removal',
+    cancelAwaiting: 'Cancel',
+    membershipRemoved: 'Membership removed.',
+    removeFailed: 'The membership could not be removed. Check the current list and try again.',
     whatFor: (chapter: string) => `Everyone in ${chapter}, and what they are good at.`,
     search: 'Search by name or skill',
     listOf: (chapter: string) => `People in ${chapter}`,
