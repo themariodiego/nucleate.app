@@ -181,6 +181,7 @@ export const text = {
     checkIn: 'Check-in',
     savingCheckIn: 'Saving check-in…',
     checkInClosed: 'Check-in has closed.',
+    unconfirmedCheckIn: 'Your last check-in change could not be confirmed.',
     attendees: 'Confirmed attendees',
     noAttendees: 'No confirmed attendees yet.',
     checked: (n: number) => `${n} checked in`,

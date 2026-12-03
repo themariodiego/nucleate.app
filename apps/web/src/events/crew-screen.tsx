@@ -121,6 +121,7 @@ function Workspace({
   const scope = JSON.stringify([chapter.slug, member.id, id]);
   const drafts = useCrewDrafts(scope, currency);
   const [problem, setProblem] = useState<Problem>();
+  const [unconfirmedCheckIn, setUnconfirmedCheckIn] = useState(false);
   const refusedVisit = useRef<(() => boolean) | undefined>(undefined);
   const pending = useRef<Entry | undefined>(undefined);
   const notice = useRef<HTMLParagraphElement>(null);
@@ -132,6 +133,16 @@ function Workspace({
   // A matching line ID can likewise settle a lost budget creation receipt.
   useLayoutEffect(() => {
     const entry = pending.current ?? held.current;
+    // A verified closed roster ends the opportunity to retry. Its final count is authoritative
+    // even if an individual write succeeded and its reply was lost.
+    if (entry?.change.kind === 'attendance' && crew?.rolesOpen === false) {
+      pending.current = undefined;
+      held.current = undefined;
+      setActive(undefined);
+      setProblem(undefined);
+      setUnconfirmedCheckIn(true);
+      return;
+    }
     const wrap = crew?.wrapUp;
     if (entry?.change.kind === 'wrap' && wrap) {
       const { attended, worked, change } = entry.change;
@@ -249,21 +260,19 @@ function Workspace({
     if (el) roles.current.set(id, el);
     else roles.current.delete(id);
   };
+  const actionNotice = pending.current?.change.kind;
+  const noticePrefix =
+    actionNotice === 'attendance' ? 'attendee-' : actionNotice === 'wrap' ? 'wrap-' : '';
   const issue = problem && (
     <div className="grid justify-items-start gap-8">
-      <p
-        data-crew-focus={pending.current?.change.kind === 'wrap' ? 'wrap-notice' : 'notice'}
-        role="alert"
-        ref={notice}
-        tabIndex={-1}
-      >
+      <p data-crew-focus={noticePrefix + 'notice'} role="alert" ref={notice} tabIndex={-1}>
         {resumed ? w.resumed : problem === 'missing' ? text.events.missing : w[problem]}
       </p>
       {problem === 'signedOut' && !resumed && <SignIn />}
       {pending.current ? (
         <Button
           variant="secondary"
-          data-crew-focus={pending.current.change.kind === 'wrap' ? 'wrap-retry' : 'retry'}
+          data-crew-focus={noticePrefix + 'retry'}
           loading={busy}
           onClick={() => {
             const entry = pending.current;
@@ -306,6 +315,8 @@ function Workspace({
           className="w-fit text-body-sm"
         >
           {w.checkInClosed}
+          {unconfirmedCheckIn && ' ' + w.unconfirmedCheckIn}
+          {unconfirmedCheckIn && crew.wrapCount !== null && ' ' + w.checked(crew.wrapCount) + '.'}
         </p>
       )}
       <EventProgress crew={crew} save={submit} busy={blocked} saving={active} draft={drafts.wrap} />

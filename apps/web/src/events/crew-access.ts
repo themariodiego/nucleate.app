@@ -103,7 +103,12 @@ export function useCrewAccess(chapter: string, id: string, member: string) {
       ? (card.current?.querySelector<HTMLElement>('[data-crew-focus="wrap-draft"]') ??
         card.current?.querySelector<HTMLElement>('[data-crew-focus="publish-wrap"]'))
       : undefined;
+    const closedCheckIn =
+      state.kind === 'ready' && !state.data.rolesOpen && key.startsWith('attendee-')
+        ? card.current?.querySelector<HTMLElement>('[data-crew-focus="check-in-status"]')
+        : undefined;
     const control =
+      closedCheckIn ??
       successor ??
       (confirmation && replaced
         ? confirmation

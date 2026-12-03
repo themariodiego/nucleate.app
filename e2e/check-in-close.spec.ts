@@ -48,7 +48,9 @@ for (const receipt of ['refused', 'lost', 'in flight'] as const) {
       await expect(outcome).toBeFocused();
       await expect(retry).toHaveCount(0);
       await expect(howMany).toBeEditable();
-      await expect(howMany).toHaveValue(receipt === 'lost' ? '1' : '0');
+      const recorded = receipt === 'lost' ? '1' : '0';
+      await expect(outcome).toContainText(recorded + ' checked in.');
+      await expect(howMany).toHaveValue(recorded);
       await page.keyboard.press('Tab');
       await expect(howMany).toBeFocused();
       await worked.fill('Found the room.');
