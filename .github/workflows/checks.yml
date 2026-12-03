@@ -24,9 +24,9 @@ jobs:
     name: Checks
     # The system a builder's cloud session has, so both machines draw and cut videos alike.
     runs-on: ubuntu-24.04
-    # At Epic 5 a slower runner reached 277 of 364 browser cases in the job's first 45 minutes.
-    # Allow time for the rest of the single-worker suite and its failure artifacts.
-    timeout-minutes: 65
+    # The 572-case Epic 6 suite outgrew 65 minutes even with a cached browser.
+    # Budget for the full single-worker run and for uploading failure artifacts.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -125,7 +125,7 @@ describe('every workflow', () => {
 
   it('ends every job after minutes, not hours, on the system a builder’s session has', () => {
     // Checks also runs the full browser suite one case at a time.
-    const mostMinutes = (/** @type {string} */ named) => (named === 'checks.yml checks' ? 65 : 20);
+    const mostMinutes = (/** @type {string} */ named) => (named === 'checks.yml checks' ? 90 : 20);
     for (const { named, head } of jobs) {
       expect(head, named).toMatch(/^runs-on: ubuntu-24\.04$/m);
       const [, minutes] = /^timeout-minutes: (\d+)$/m.exec(head) ?? [];
