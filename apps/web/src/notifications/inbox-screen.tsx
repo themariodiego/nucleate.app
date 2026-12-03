@@ -1,5 +1,5 @@
 import { timeZoneOrDevice } from '@nucleate/shared';
-import { useLayoutEffect } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { api } from '../api';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
@@ -20,13 +20,19 @@ export function NotificationsScreen() {
   const { chapter, member } = useMe();
   const { remember, restore } = useMemberFocus();
   const { state: rows, guard } = useUnread(chapter.slug, member.id, unreadFor, remember);
+  const inbox = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    restore(rows.kind);
+    restore(rows.kind, (key) => {
+      if (!key.startsWith('unread-')) return false;
+      const next = inbox.current?.querySelector<HTMLElement>('[data-member-focus]');
+      next?.focus();
+      return Boolean(next);
+    });
   }, [rows, restore]);
   const keyboard = useTitleTakesKeyboard();
   return (
     <>
-      <Card className="grid gap-16">
+      <Card ref={inbox} className="grid gap-16">
         <h1 {...keyboard} className="text-title sm:text-title-lg">
           {words.title}
         </h1>
@@ -42,7 +48,9 @@ export function NotificationsScreen() {
               ))}
             </ul>
           ) : (
-            <p>{words.caughtUp}</p>
+            <p data-member-focus="unread-empty" tabIndex={-1}>
+              {words.caughtUp}
+            </p>
           ))}
       </Card>
       <MailPreferencesCard

@@ -3,7 +3,7 @@ import { useLayoutEffect, useState } from 'react';
 import { useRecipient } from './use-recipient';
 import { Link } from '@tanstack/react-router';
 import { Bar } from '../ui/skeleton';
-import { api, memberChanged, useAnswer } from '../api';
+import { api, responseStatus, useAnswer } from '../api';
 import { useMe } from '../shell/chapter';
 import { text } from '../text';
 import { Card } from '../ui/card';
@@ -13,6 +13,10 @@ import { Centred } from '../ui/centred';
 const words = text.notifications;
 // Returning to this route can mount a new form before its predecessor's write finishes.
 const preferenceReceipts = new EventTarget();
+function recipientDenied(error: unknown) {
+  const status = responseStatus(error);
+  return status === 401 || status === 404 || status === 412;
+}
 const readPreferences = async (chapter: string, memberId: string) => ({
   memberId,
   data: await api.mailPreferences(chapter, memberId),
@@ -59,12 +63,12 @@ export function MailPreferencesCard({
     } catch (error) {
       // A lost reply may have committed. A general read failure keeps the last known value
       // in this verified visit. A changed identity covers the entire recipient view.
-      let changed = memberChanged(error);
+      let changed = recipientDenied(error);
       if (!changed) {
         try {
           saved = await api.mailPreferences(chapter.slug, member.id);
         } catch (readError) {
-          changed = memberChanged(readError);
+          changed = recipientDenied(readError);
         }
       }
       if (changed) {

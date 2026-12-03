@@ -96,7 +96,7 @@ export function Told({
     return (
       <li>
         <Link
-          data-member-focus={told.id}
+          data-member-focus={'unread-' + told.id}
           to="/$chapter/notifications/$id"
           params={{ chapter: chapter.slug, id: told.id }}
           search={{ recipient: member.id }}
