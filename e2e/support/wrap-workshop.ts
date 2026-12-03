@@ -37,5 +37,5 @@ export async function wrapWorkshop(page: Page, phase: 'day' | 'ended') {
     await page.getByRole('link', { name: 'Event crew' }).press('Enter');
     await expect(page.getByRole('heading', { name: 'Event crew' })).toBeFocused();
   }
-  return { ...gamma, event, url, visit };
+  return { ...gamma, event, url, visit, fixture };
 }

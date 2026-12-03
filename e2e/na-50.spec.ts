@@ -12,7 +12,10 @@ async function writeWrap(page: Page) {
   await page.getByLabel('What to change').fill(change);
 }
 
-test('AC1: on the day a crew member ticks in a confirmed attendee @phone', async ({ page }) => {
+test('AC1: on the day a crew member ticks in a confirmed attendee @phone', async ({
+  page,
+  isMobile,
+}) => {
   const chapter = await wrapWorkshop(page, 'day');
   await chapter.visit('carl');
   const present = page.getByRole('checkbox', { name: names.greta });
@@ -22,7 +25,8 @@ test('AC1: on the day a crew member ticks in a confirmed attendee @phone', async
     await expect(page.getByRole('checkbox', { name: names.nora })).toHaveCount(0);
   });
   await test.step('Mark Greta present at the door', async () => {
-    await present.press('Space');
+    if (isMobile) await page.getByText(names.greta, { exact: true }).tap();
+    else await present.press('Space');
     await expect(closeUp(page.getByText('1 checked in', { exact: true }))).toBeVisible();
     await expect(present).toBeChecked();
   });

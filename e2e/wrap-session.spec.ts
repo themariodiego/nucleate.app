@@ -101,6 +101,10 @@ test('a second owner tab can publish without discarding the first tab’s privat
     },
   });
   await expect(page.getByText('The signs helped.', { exact: true })).toBeVisible();
-  await page.getByText('Your unpublished draft', { exact: true }).press('Enter');
+  const retained = page.getByText('Your unpublished draft', { exact: true });
+  await expect(retained).toBeFocused();
+  await retained.press('Enter');
   await expect(page.getByText('What worked: Room for more tables.', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Discard this draft' }).press('Enter');
+  await expect(page.getByRole('heading', { name: 'Event wrap-up' })).toBeFocused();
 });

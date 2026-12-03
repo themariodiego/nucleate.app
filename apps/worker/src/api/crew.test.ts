@@ -350,3 +350,45 @@ it('publishes once at the end, credits distinct holders and preserves the existi
   expect((await feed(crew)).xp).toBe(before.xp + 15);
   expect((await feed(owner)).mine.filter((a) => a.kind === 'event-crew')).toHaveLength(0);
 });
+
+it('releases a checked-in reservation and promotes the waiter while retaining who actually came', async () => {
+  const now = new Date('2030-03-01T10:00:00Z');
+  const clockAt = vi.spyOn(clock, 'now').mockReturnValue(now);
+  const owner = await signed('alpha.member1');
+  const guest = await signed('alpha.member2');
+  const waiter = await signed('alpha.lead');
+  const signup = path.replace('/crew', '/signup');
+  const end = new Date(+now + 120 * 60_000);
+  await runInDurableObject(env.CHAPTER.getByName('demo-alpha'), (_, { storage: { sql } }) => {
+    sql.exec(
+      "UPDATE events SET starts_at=?, ends_at=?, capacity=1 WHERE id='alpha-poster'",
+      +now + 60_000,
+      +end,
+    );
+  });
+  expect(await (await guest.write({ joined: true }, signup)).json()).toMatchObject({
+    signup: 'confirmed',
+  });
+  expect(await (await waiter.write({ joined: true }, signup)).json()).toMatchObject({
+    signup: 'waiting',
+  });
+  const tick = { kind: 'attendance', attendee: guest.id, present: true };
+  expect((await owner.write(tick)).ok).toBe(true);
+  expect(await (await guest.write({ joined: false }, signup)).json()).toMatchObject({
+    signup: null,
+    placesLeft: 0,
+  });
+  expect(await (await waiter.read(path.replace('/crew', ''))).json()).toMatchObject({
+    signup: 'confirmed',
+  });
+  expect(await (await owner.read()).json()).toMatchObject({
+    checkIn: [{ id: waiter.id, present: false }],
+  });
+  expect((await owner.write(tick)).status).toBe(404);
+  const rejoined = await guest.write({ joined: true }, signup);
+  expect(await rejoined.json()).toMatchObject({ signup: 'waiting' });
+  expect((await owner.write(tick)).status).toBe(404);
+  expect((await guest.write({ joined: false }, signup)).ok).toBe(true);
+  clockAt.mockReturnValue(end);
+  expect(await (await owner.read()).json()).toMatchObject({ wrapCount: 1 });
+});
