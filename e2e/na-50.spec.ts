@@ -79,9 +79,17 @@ test('AC3: publishing puts the wrap-up in the feed and credits the crew @phone',
     await expect(closeUp(award)).toBeVisible();
     await expect(award).toContainText('Chapter workshop');
   });
-  await test.step('The chapter can open the wrap-up from its feed', async () => {
-    const item = page.getByRole('listitem').filter({ hasText: 'Nora Example wrapped up' });
-    await item.getByRole('link', { name: 'Chapter workshop' }).press('Enter');
+  const item = page.getByRole('listitem').filter({ hasText: 'Nora Example wrapped up' });
+  const eventLink = item.getByRole('link', { name: 'Chapter workshop' });
+  await test.step('See Nora’s wrap-up in the chapter feed', async () => {
+    const news = item
+      .locator('p')
+      .filter({ has: page.getByRole('link', { name: 'Chapter workshop' }) });
+    await news.scrollIntoViewIfNeeded();
+    await expect(closeUp(news)).toHaveText('Nora Example wrapped up “Chapter workshop”.');
+  });
+  await test.step('Open the lessons from the feed', async () => {
+    await eventLink.press('Enter');
     await expect(closeUp(page.getByText(worked, { exact: true }))).toBeVisible();
   });
 });
