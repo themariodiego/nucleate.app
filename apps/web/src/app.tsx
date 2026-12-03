@@ -23,12 +23,13 @@ import { ConsentScreen } from './connector/consent-screen';
 import { requestKept } from './connector/pending';
 import { CouldNotLoad, HomeScreen, Notice, SignOut } from './home-screen';
 import { OpenNotification, NotificationDestination } from './notifications/notifications-screen';
-import { invitedTo } from './session-change';
+import { SignInScreen } from './sign-in-screen';
+import { SignInLinkScreen } from './sign-in-link-screen';
+import { InvitationScreen, invitedTo } from './invitation-screen';
 import { CrewOpening } from './events/crew-waiting';
 import { ProposalWaiting } from './events/proposal-waiting';
 import { EventScreen, EventsScreen } from './events/events-screen';
 import { PublicationScreen } from './feed/publication-screen';
-import { OnboardingScreen } from './onboarding-screen';
 import { Card } from './ui/card';
 import { ChapterShell } from './shell/chapter-shell';
 import { isPlace } from './shell/navigation';
@@ -95,7 +96,6 @@ function PlaybookScreen(props: ComponentProps<typeof Playbooks>) {
  * that they signed in for; anyone else gets the sign-in screen.
  */
 function Start() {
-  const { SignInScreen } = getRouteApi('/').useLoaderData();
   const session = useAnswer(api.session);
   const navigate = useNavigate();
   const chapters = session.state === 'ready' ? session.data.chapters : undefined;
@@ -207,12 +207,7 @@ function Person(): ReactNode {
 
 // Each route is made apart from the tree: made inside `addChildren`, a route loses its address's
 // type to the list's.
-const start = createRoute({
-  getParentRoute: () => root,
-  path: '/',
-  loader: () => import('./sign-in-screen'),
-  component: Start,
-});
+const start = createRoute({ getParentRoute: () => root, path: '/', component: Start });
 const consent = createRoute({
   getParentRoute: () => root,
   path: 'authorize',
@@ -227,20 +222,12 @@ const unsubscribe = createRoute({
 const signIn = createRoute({
   getParentRoute: () => root,
   path: 'sign-in',
-  loader: () => import('./sign-in-link-screen'),
-  component: () => {
-    const { SignInLinkScreen } = getRouteApi('/sign-in').useLoaderData();
-    return <SignInLinkScreen />;
-  },
+  component: SignInLinkScreen,
 });
 const invitation = createRoute({
   getParentRoute: () => root,
   path: 'invitation',
-  loader: () => import('./invitation-screen'),
-  component: () => {
-    const { InvitationScreen } = getRouteApi('/invitation').useLoaderData();
-    return <InvitationScreen />;
-  },
+  component: InvitationScreen,
 });
 const chapterHome = createRoute({
   getParentRoute: () => chapter,
@@ -306,7 +293,11 @@ const invitations = createRoute({
 const onboarding = createRoute({
   getParentRoute: () => chapter,
   path: 'onboarding',
-  component: OnboardingScreen,
+  loader: () => import('./onboarding-screen'),
+  component: () => {
+    const { OnboardingScreen } = getRouteApi('/$chapter/onboarding').useLoaderData();
+    return <OnboardingScreen />;
+  },
 });
 const settings = createRoute({
   getParentRoute: () => chapter,
