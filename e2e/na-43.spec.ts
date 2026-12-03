@@ -117,7 +117,7 @@ test('AC3: completing the checklist earns one award and one feed line', async ({
     .getByText('Nora Example finished onboarding.');
   const beforeCompletion = async () => {
     await expect(checklist(page)).toContainText('4 of 5 complete');
-    const total = page.getByText('You have 0 XP.', { exact: true });
+    const total = page.getByText('You have 0 XP.', { exact: true }).filter({ visible: true });
     await total.scrollIntoViewIfNeeded();
     await expect(closeUp(total)).toBeVisible();
     await expect(award).toHaveCount(0);
