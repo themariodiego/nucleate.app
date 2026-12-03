@@ -242,7 +242,7 @@ test('Two tabs for the same author keep distinct new guides through reload and p
     await expect(tab.getByLabel('Guide text')).toHaveValue(body);
     await tab.getByRole('button', { name: 'Preview' }).click();
     await tab.getByRole('button', { name: 'Publish', exact: true }).click();
-    await expect(tab.getByRole('heading', { name: title, exact: true })).toBeVisible();
+    await expect(tab.getByRole('heading', { level: 1, name: title, exact: true })).toBeVisible();
   }
   const published = playbooksSchema.parse(
     await (await gamma.send('GET', gamma.at + '/playbooks')).json(),
