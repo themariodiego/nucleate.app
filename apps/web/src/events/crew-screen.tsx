@@ -276,7 +276,13 @@ function Workspace({
         {crew.title}
       </Link>
       {issue}
-      <EventProgress crew={crew} save={submit} busy={blocked} draft={drafts.wrap} />
+      <EventProgress
+        crew={crew}
+        save={submit}
+        busy={blocked}
+        saving={active?.kind}
+        draft={drafts.wrap}
+      />
       <div className="grid grid-cols-1 gap-24">
         <section
           aria-label={w.roles}

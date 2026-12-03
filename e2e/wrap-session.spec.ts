@@ -2,18 +2,30 @@ import { expect } from '@playwright/test';
 import { test } from './support/evidence';
 import { names } from './support/gamma';
 import { wrapWorkshop } from './support/wrap-workshop';
-import { returnToMemberTab } from './support/member-tab';
+import { holdMemberResponse, returnToMemberTab } from './support/member-tab';
 
 test('a crew roster is covered while its member is being checked @phone', async ({ page }) => {
   const chapter = await wrapWorkshop(page, 'day');
   await chapter.visit('carl');
   const tick = page.getByRole('checkbox', { name: names.greta });
   await expect(tick).toBeVisible();
-  await returnToMemberTab(page, {
-    url: chapter.url,
-    switchAccount: () => chapter.signInAs('greta'),
-    covered: () => expect(tick).toHaveCount(0),
-  });
+  const write = await holdMemberResponse(page, chapter.url, 'PUT', { beforeCommit: true });
+  try {
+    await tick.press('Space');
+    await write.held;
+    await expect(page.getByText('Saving check-in…')).toBeVisible();
+    await returnToMemberTab(page, {
+      url: chapter.url,
+      switchAccount: () => chapter.signInAs('greta'),
+      covered: () => expect(tick).toHaveCount(0),
+      whileHeld: async () => {
+        write.release();
+        await write.delivered;
+      },
+    });
+  } finally {
+    write.release();
+  }
   await page.getByRole('link', { name: 'Reopen event' }).press('Enter');
   await expect(page.getByRole('heading', { name: 'Crew roles' })).toBeVisible();
   await expect(tick).toHaveCount(0);

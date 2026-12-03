@@ -2,16 +2,17 @@ import type { Crew } from '@nucleate/shared/crew';
 import { text } from '../text';
 import { Button } from '../ui/button';
 import { Field, TextArea } from '../ui/field';
-import type { Save, useCrewDrafts } from './crew-forms';
+import type { Action, Save, useCrewDrafts } from './crew-forms';
 
 const w = text.crew;
 interface Props {
   crew: Crew;
   save: Save;
   busy: boolean;
+  saving: Action['kind'] | undefined;
   draft: ReturnType<typeof useCrewDrafts>['wrap'];
 }
-export function EventProgress({ crew, save, busy, draft: [draft, write, clear] }: Props) {
+export function EventProgress({ crew, save, busy, saving, draft: [draft, write, clear] }: Props) {
   const { checkIn, wrapCount, wrapUp } = crew;
   const section = 'grid grid-cols-1 gap-12 border-t border-line pt-16';
   if (checkIn)
@@ -19,7 +20,9 @@ export function EventProgress({ crew, save, busy, draft: [draft, write, clear] }
       <section className={section} aria-label={w.checkIn}>
         <h2 className="w-fit text-title-sm">{w.checkIn}</h2>
         <p className="w-fit text-body-sm text-ink-soft" role="status">
-          {w.checked(checkIn.filter((p) => p.present).length)}
+          {saving === 'attendance'
+            ? w.savingCheckIn
+            : w.checked(checkIn.filter((p) => p.present).length)}
         </p>
         {checkIn.length ? (
           <ul aria-label={w.attendees} className="divide-y divide-line">
@@ -40,7 +43,7 @@ export function EventProgress({ crew, save, busy, draft: [draft, write, clear] }
                         );
                     }}
                   />
-                  <span className="w-fit">{person.name}</span>
+                  <span className="w-fit">{person.name || text.events.unnamed}</span>
                 </label>
               </li>
             ))}
@@ -147,7 +150,12 @@ export function EventProgress({ crew, save, busy, draft: [draft, write, clear] }
           />
         ))}
         <div>
-          <Button type="submit" data-crew-focus="publish-wrap" aria-disabled={busy}>
+          <Button
+            type="submit"
+            data-crew-focus="publish-wrap"
+            loading={saving === 'wrap'}
+            aria-disabled={busy}
+          >
             {w.publishWrap}
           </Button>
         </div>
