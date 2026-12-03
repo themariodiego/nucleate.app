@@ -9,7 +9,7 @@ import {
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { api, useLive } from '../api';
-import { useTabMember } from '../use-tab-member';
+import { useRecipient } from './use-recipient';
 import { NotLoaded } from '../ui/not-loaded';
 import { Bar } from '../ui/skeleton';
 import { useMe } from '../shell/chapter';
@@ -158,11 +158,6 @@ export function WaitingForNotifications({ busy }: { busy?: boolean }) {
   );
 }
 
-/**
- * What the member has been told, on Home (story 3.3, answer A4): a plain list, newest first, of
- * the tasks assigned to them and the suggestions of theirs that were published, each leading to
- * the task. The bell, emails, the digest and the settings are story 4.4's.
- */
 export function RecipientChanged() {
   return (
     <p role="status">
@@ -178,6 +173,11 @@ const readHistory = async (chapter: string, memberId: string) => ({
   data: await api.notifications(chapter, false, memberId),
 });
 
+/**
+ * What the member has been told, on Home (story 3.3, answer A4): a plain list, newest first, of
+ * the tasks assigned to them and the suggestions of theirs that were published, each leading to
+ * the task. The bell, emails, the digest and the settings are story 4.4's.
+ */
 export function NotificationsCard({
   refreshSteps,
   refreshFeed,
@@ -186,9 +186,9 @@ export function NotificationsCard({
   refreshFeed: () => void;
 }) {
   const { chapter, member } = useMe();
-  const { state: loaded, guard } = useTabMember(chapter.slug, member.id, readHistory);
+  const { state: loaded, guard, refresh } = useRecipient(chapter.slug, member.id, readHistory);
   const refreshHome = () => {
-    guard.check();
+    refresh();
     refreshSteps();
     refreshFeed();
   };
@@ -197,7 +197,7 @@ export function NotificationsCard({
     {
       onEvent: (event) => {
         if (event === liveEvents.eventProgress) refreshFeed();
-        if (event === liveEvents.notifications) guard.check();
+        if (event === liveEvents.notifications) refresh();
         if (event === liveEvents.onboarding || event === liveEvents.tasks) refreshSteps();
       },
       onFirstOpen: refreshHome,

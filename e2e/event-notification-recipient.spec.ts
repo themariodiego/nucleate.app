@@ -17,16 +17,19 @@ for (const place of ['home', 'notifications']) {
     await expect(page.getByText('You’re going.')).toBeVisible();
     const start = await page.locator('main time').first().getAttribute('datetime');
     const due = momentOf(addDays(dateIn(new Date(start ?? ''), zone), -1), 9, zone);
+    await page.goto('/' + chapter.slug + '/' + place);
+    const preference = page.getByRole('checkbox', { name: 'Mentions' });
+    if (place === 'notifications') await preference.focus();
     const clock = await page.request.post('/api/demo/c/' + chapter.slug + '/mail-at', {
       headers: { Authorization: 'Bearer ' + (readSettings().SEED_TOKEN ?? '') },
       data: { at: due.toISOString() },
     });
     expect(clock.status()).toBe(204);
-    await page.goto('/' + chapter.slug + '/' + place);
     const notice = page.getByRole('link', { name: /Event tomorrow.*Chapter workshop/ });
     const bell = page.getByRole('banner').getByRole('link', { name: /Notifications/ });
     await expect(notice).toBeVisible();
     await expect(bell).toHaveAccessibleName('Notifications, 1 unread');
+    if (place === 'notifications') await expect(preference).toBeFocused();
     const url = chapter.at + '/notifications' + (place === 'home' ? '' : '?unread=1');
     const covered = async () => {
       await expect(notice).toHaveCount(0);

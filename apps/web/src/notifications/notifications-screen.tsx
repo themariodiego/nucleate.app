@@ -12,7 +12,7 @@ import { MailPreferencesCard } from './mail-preferences';
 import { Button } from '../ui/button';
 import { RecipientChanged, Told } from './notifications-card';
 import { openedNotification, readNotificationOnce } from './notification-entry';
-import { useTabMember } from '../use-tab-member';
+import { useRecipient } from './use-recipient';
 import type { ReadMember } from '../tab-member';
 
 const words = text.notifications;
@@ -28,8 +28,8 @@ const unreadFor = async (chapter: string, memberId: string) => ({
 });
 
 function useUnread<T>(chapter: string, member: string, question: ReadMember<T>) {
-  const view = useTabMember(chapter, member, question);
-  const refresh = view.guard.check;
+  const view = useRecipient(chapter, member, question);
+  const { refresh } = view;
   useLive(
     chapter,
     {
@@ -45,13 +45,13 @@ function useUnread<T>(chapter: string, member: string, question: ReadMember<T>) 
 }
 
 export function NotificationBell({ chapter, member }: { chapter: string; member: string }) {
-  const { state: count, guard } = useUnread(chapter, member, countFor);
+  const { state: count, refresh } = useUnread(chapter, member, countFor);
   useEffect(() => {
-    window.addEventListener(read, guard.check);
+    window.addEventListener(read, refresh);
     return () => {
-      window.removeEventListener(read, guard.check);
+      window.removeEventListener(read, refresh);
     };
-  }, [guard]);
+  }, [refresh]);
   return (
     <Link
       to="/$chapter/notifications"
