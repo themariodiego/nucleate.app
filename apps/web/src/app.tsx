@@ -59,18 +59,6 @@ function TaskScreen(props: ComponentProps<typeof TaskDetail>) {
     </Suspense>
   );
 }
-const InvitationsScreen = lazy(async () => ({
-  default: (await import('./invitations/invitations-screen')).InvitationsScreen,
-}));
-const ProfileScreen = lazy(async () => ({
-  default: (await import('./profile/profile-screens')).ProfileScreen,
-}));
-const PersonScreen = lazy(async () => ({
-  default: (await import('./profile/profile-screens')).PersonScreen,
-}));
-const PeopleScreen = lazy(async () => ({
-  default: (await import('./people/people-screen')).PeopleScreen,
-}));
 const SettingsScreen = lazy(async () => ({
   default: (await import('./settings/settings-screen')).SettingsScreen,
 }));
@@ -168,6 +156,7 @@ const place = createRoute({ getParentRoute: () => chapter, path: '$place', compo
 const person = createRoute({
   getParentRoute: () => chapter,
   path: 'people/$id',
+  loader: () => import('./profile/profile-screens'),
   component: Person,
 });
 
@@ -211,12 +200,12 @@ function Team(): ReactNode {
   return <TeamScreen key={id} id={id} />;
 }
 function Person(): ReactNode {
-  const { id } = getRouteApi('/$chapter/people/$id').useParams();
+  const route = getRouteApi('/$chapter/people/$id');
+  const { id } = route.useParams();
+  const { PersonScreen } = route.useLoaderData();
   return (
     <NotificationDestination>
-      <Suspense fallback={<LoadingCard />}>
-        <PersonScreen key={id} id={id} />
-      </Suspense>
+      <PersonScreen key={id} id={id} />
     </NotificationDestination>
   );
 }
@@ -286,20 +275,20 @@ const notification = createRoute({
 const profile = createRoute({
   getParentRoute: () => chapter,
   path: 'profile',
-  component: () => (
-    <Suspense fallback={<LoadingCard />}>
-      <ProfileScreen />
-    </Suspense>
-  ),
+  loader: () => import('./profile/profile-screens'),
+  component: () => {
+    const { ProfileScreen } = getRouteApi('/$chapter/profile').useLoaderData();
+    return <ProfileScreen />;
+  },
 });
 const invitations = createRoute({
   getParentRoute: () => chapter,
   path: 'invitations',
-  component: () => (
-    <Suspense fallback={<LoadingCard />}>
-      <InvitationsScreen />
-    </Suspense>
-  ),
+  loader: () => import('./invitations/invitations-screen'),
+  component: () => {
+    const { InvitationsScreen } = getRouteApi('/$chapter/invitations').useLoaderData();
+    return <InvitationsScreen />;
+  },
 });
 const onboarding = createRoute({
   getParentRoute: () => chapter,
@@ -437,11 +426,11 @@ const publication = createRoute({
 const peopleOfChapter = createRoute({
   getParentRoute: () => chapter,
   path: 'people',
-  component: () => (
-    <Suspense fallback={<LoadingCard />}>
-      <PeopleScreen />
-    </Suspense>
-  ),
+  loader: () => import('./people/people-screen'),
+  component: () => {
+    const { PeopleScreen } = getRouteApi('/$chapter/people').useLoaderData();
+    return <PeopleScreen />;
+  },
 });
 const routes = root.addChildren([
   start,
