@@ -24,9 +24,9 @@ jobs:
     name: Checks
     # The system a builder's cloud session has, so both machines draw and cut videos alike.
     runs-on: ubuntu-24.04
-    # The 572-case Epic 6 suite outgrew 65 minutes even with a cached browser.
-    # Budget for the full single-worker run and for uploading failure artifacts.
-    timeout-minutes: 90
+    # One Epic 6 run reached case 524 of 610 in 90 minutes after a 25-minute package install.
+    # Budget for the remaining phone cases and for uploading failure artifacts.
+    timeout-minutes: 110
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
