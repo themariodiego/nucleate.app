@@ -8,7 +8,7 @@ export function FirstSignInWaiting({ chapter, member }: Me) {
   return (
     <Page busy>
       <Card className="grid grid-cols-1 gap-24">
-        <div className="grid gap-8">
+        <div className="grid grid-cols-1 gap-8">
           <h1 className="text-title break-words sm:text-title-lg">
             {text.profile.welcome(chapter.name)}
           </h1>

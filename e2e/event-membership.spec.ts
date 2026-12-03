@@ -3,6 +3,7 @@ import { expect } from '@playwright/test';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { test } from './support/evidence';
 import { gammaWith, names, ownPage } from './support/gamma';
+import { misfits } from './support/measure';
 import { holdMemberResponse, returnToMemberTab } from './support/member-tab';
 import { wrapWorkshop } from './support/wrap-workshop';
 
@@ -11,9 +12,10 @@ test('a lead can revoke a redeemed invitation while the new member is naming the
   browser,
 }) => {
   const gamma = await gammaWith(page, { carl: 'member' });
-  const email = 'arrival.' + gamma.slug + '@nucleate.test';
+  const email = 'bartholomew.sample.' + gamma.slug + '@biochemistry.university.test';
   await gamma.send('POST', gamma.at + '/invitations', { people: [{ email, role: 'member' }] }, 201);
-  const waiting = await browser.newContext();
+  const viewport = page.viewportSize();
+  const waiting = await browser.newContext({ viewport });
   try {
     const newMember = await waiting.newPage();
     const letters = await page.request.get('/api/demo/outbox?to=' + email, {
@@ -31,15 +33,24 @@ test('a lead can revoke a redeemed invitation while the new member is naming the
     });
     await newMember.goto(link);
     const heading = newMember.getByRole('heading', { name: 'Welcome to Gamma' });
+    async function expectCardToFit(state: 'loading' | 'ready') {
+      for (const width of [320, 390, 1440]) {
+        await newMember.setViewportSize({ width, height: 844 });
+        expect(await misfits(newMember), 'Welcome ' + state + ' at ' + width).toEqual([]);
+      }
+      if (viewport) await newMember.setViewportSize(viewport);
+    }
     try {
       await expect(newMember.locator('main[aria-busy="true"]').getByRole('status')).toHaveText(
         'Loading',
       );
       await expect(heading).toBeVisible();
+      await expectCardToFit('loading');
     } finally {
       release();
     }
     await expect(newMember.getByRole('textbox', { name: 'Name', exact: true })).toBeFocused();
+    await expectCardToFit('ready');
     await expect(heading).toBeVisible();
     await page.goto('/' + gamma.slug + '/people');
     const address = page.getByText(email, { exact: true });
