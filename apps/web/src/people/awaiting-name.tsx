@@ -1,11 +1,13 @@
 import { awaitingNameSchema } from '@nucleate/shared';
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { ask } from '../api';
 import { text } from '../text';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { NotLoaded } from '../ui/not-loaded';
 import { oncePerGesture } from '../ui/keyboard';
+import { useMemberFocus } from '../ui/member-focus';
+import { MemberChanged } from '../ui/member-changed';
 import { useToast } from '../ui/toast';
 import { useTabMember } from '../use-tab-member';
 
@@ -27,41 +29,56 @@ export function AwaitingName({
   member: string;
   returnFocus: () => void;
 }) {
-  const { state, guard } = useTabMember(chapter, member, read);
+  const { remember, restore } = useMemberFocus();
+  const { state, guard } = useTabMember(chapter, member, read, remember);
   const [chosen, setChosen] = useState<string>();
-  const [saving, setSaving] = useState(false);
+  const [saving, setSaving] = useState<string>();
+  const [failed, setFailed] = useState<string>();
   const toast = useToast();
-  async function remove(id: string) {
+  useLayoutEffect(() => {
+    restore(state.kind, () => {
+      returnFocus();
+      return true;
+    });
+  }, [state, restore, returnFocus]);
+  async function remove(id: string, reference: string) {
     const ticket = guard.ticket();
     if (!ticket || saving) return;
-    setSaving(true);
+    setSaving(reference);
     try {
       await ask('/api/c/' + chapter + '/people/' + encodeURIComponent(id), 'PATCH', {
         status: 'removed',
         awaitingName: true,
         expectedMember: member,
+        reference,
       });
       await ticket.resume(() => {
         setChosen(undefined);
+        setFailed(undefined);
         returnFocus();
         toast({ message: words.membershipRemoved });
         guard.check();
       });
     } catch {
       await ticket.resume(() => {
-        setChosen(undefined);
-        returnFocus();
-        toast({ message: words.removeFailed });
+        setFailed(reference);
+        // If another tab already removed or replaced this registration, the verified list wins.
         guard.check();
       });
     } finally {
-      setSaving(false);
+      setSaving(undefined);
     }
   }
+  if (state.kind === 'changed')
+    return (
+      <Card>
+        <MemberChanged />
+      </Card>
+    );
   if (state.kind === 'refused')
     return (
       <Card>
-        <NotLoaded says={words.notLoaded} retry={guard.check} />
+        <NotLoaded says={words.awaitingReadFailed} retry={guard.check} />
       </Card>
     );
   if (state.kind !== 'ready' || !state.data.length) return null;
@@ -72,38 +89,60 @@ export function AwaitingName({
         <p className="text-body-sm text-ink-soft">{words.awaitingHelp}</p>
       </div>
       <ul className="divide-y divide-line">
-        {state.data.map(({ id, email }) => (
-          <li key={id} className="flex flex-wrap items-center justify-between gap-12 py-12">
-            <span className="min-w-0 wrap-anywhere">{email ?? id}</span>
-            <div className="flex flex-wrap gap-8">
-              <Button
-                variant={chosen === id ? 'primary' : 'secondary'}
-                aria-label={chosen === id ? undefined : words.removeAwaiting(email ?? id)}
-                loading={saving && chosen === id}
-                aria-disabled={saving}
-                {...oncePerGesture(() => {
-                  if (chosen === id) void remove(id);
-                  else setChosen(id);
-                })}
-              >
-                {chosen === id ? words.confirmAwaiting : words.removeMembership}
-              </Button>
-              {chosen === id && (
-                <Button
-                  variant="quiet"
-                  aria-disabled={saving}
-                  onClick={(e) => {
-                    const first = e.currentTarget.previousElementSibling;
-                    if (first instanceof HTMLElement) first.focus();
-                    setChosen(undefined);
-                  }}
-                >
-                  {words.cancelAwaiting}
-                </Button>
+        {state.data.map(({ id, reference }) => {
+          const label = words.registration(reference);
+          const retry = failed === reference;
+          const armed = chosen === reference;
+          return (
+            <li key={reference} className="grid gap-8 py-12">
+              <div className="flex flex-wrap items-center justify-between gap-12">
+                <span className="min-w-0 wrap-anywhere">{label}</span>
+                <div className="flex flex-wrap gap-8">
+                  <Button
+                    data-member-focus={reference}
+                    variant={armed ? 'primary' : 'secondary'}
+                    aria-label={armed || retry ? undefined : words.removeAwaiting(label)}
+                    loading={saving === reference}
+                    aria-disabled={Boolean(saving)}
+                    {...oncePerGesture(() => {
+                      if (armed || retry) void remove(id, reference);
+                      else {
+                        setFailed(undefined);
+                        setChosen(reference);
+                      }
+                    })}
+                  >
+                    {retry
+                      ? text.load.retry
+                      : armed
+                        ? words.confirmAwaiting
+                        : words.removeMembership}
+                  </Button>
+                  {armed && (
+                    <Button
+                      variant="quiet"
+                      data-member-focus={reference + '-cancel'}
+                      aria-disabled={Boolean(saving)}
+                      onClick={(e) => {
+                        const first = e.currentTarget.previousElementSibling;
+                        if (first instanceof HTMLElement) first.focus();
+                        setChosen(undefined);
+                        setFailed(undefined);
+                      }}
+                    >
+                      {words.cancelAwaiting}
+                    </Button>
+                  )}
+                </div>
+              </div>
+              {retry && (
+                <p role="alert" className="text-body-sm">
+                  {words.removeFailed}
+                </p>
               )}
-            </div>
-          </li>
-        ))}
+            </li>
+          );
+        })}
       </ul>
     </Card>
   );
