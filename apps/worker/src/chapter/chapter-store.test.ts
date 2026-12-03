@@ -453,6 +453,24 @@ it.each(['paused', 'removed'] as const)(
   },
 );
 
+it('reads and writes mail settings only for the verified recipient and keeps unbound callers working', async () => {
+  const chapter = newChapter();
+  const nora = member('Nora Example');
+  const carl = member('Carl Example');
+  await chapter.loadDemo([nora, carl], now);
+  const before = await chapter.mailPreferences(carl.userId, carl.id);
+  expect(before?.mention).toBe(true);
+  expect(await chapter.mailPreferences(carl.userId, nora.id)).toBeUndefined();
+  expect(
+    await chapter.changeMailPreference(carl.userId, 'mention', false, nora.id),
+  ).toBeUndefined();
+  expect(await chapter.mailPreferences(carl.userId)).toEqual(before);
+  expect(
+    (await chapter.changeMailPreference(nora.userId, 'mention', false, nora.id))?.mention,
+  ).toBe(false);
+  expect((await chapter.mailPreferences(nora.userId))?.mention).toBe(false);
+});
+
 it('keeps redeemed memberships in a separate lead list until they finish naming their profile', async () => {
   const chapter = newChapter();
   const lead = leading('Asta Example');
@@ -484,6 +502,19 @@ it('keeps redeemed memberships in a separate lead list until they finish naming 
       expectedMember: named.id,
     }),
   ).toEqual({ refused: 'identity' });
+  // Refusing the audit insert must leave the registration present and usable.
+  await runInDurableObject(chapter, (_, { storage }) => {
+    storage.sql.exec(
+      "CREATE TRIGGER refuse_receipt BEFORE INSERT ON audit_log WHEN NEW.kind = 'membership-removed' BEGIN SELECT RAISE(ABORT, 'receipt unavailable'); END",
+    );
+  });
+  await expect(
+    chapter.changeMember(lead.userId, arrival.id, { status: 'removed' }, now, original),
+  ).rejects.toThrow();
+  expect(await waiting()).toEqual(list);
+  await runInDurableObject(chapter, (_, { storage }) => {
+    storage.sql.exec('DROP TRIGGER refuse_receipt');
+  });
   const removed = await chapter.changeMember(
     lead.userId,
     arrival.id,
@@ -494,7 +525,13 @@ it('keeps redeemed memberships in a separate lead list until they finish naming 
   expect(removed).toMatchObject({ person: { status: 'removed', name: '' } });
   expect(await waiting()).toEqual({ memberId: lead.id, members: [] });
   expect(
-    await chapter.changeMember(lead.userId, arrival.id, { status: 'removed' }, now, original),
+    await chapter.changeMember(
+      lead.userId,
+      arrival.id,
+      { status: 'removed' },
+      new Date(now.getTime() + 60000),
+      original,
+    ),
   ).toEqual(removed);
   expect(
     await chapter.changeMember(lead.userId, named.id, { status: 'removed' }, now, original),

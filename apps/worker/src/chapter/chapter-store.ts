@@ -1376,15 +1376,21 @@ export class ChapterStore extends DurableObject<Env> {
     });
   }
 
-  mailPreferences(userId: string) {
+  mailPreferences(userId: string, expected?: string) {
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
-      return actor && preferences(tx, actor.id);
+      if (!actor || (expected !== undefined && actor.id !== expected)) return;
+      return preferences(tx, actor.id);
     });
   }
 
-  async changeMailPreference(userId: string, kind: MailKind, enabled: boolean) {
-    if (!this.memberOf(userId)) return undefined;
+  async changeMailPreference(userId: string, kind: MailKind, enabled: boolean, expected?: string) {
+    const actor = this.#db
+      .select({ id: members.id })
+      .from(members)
+      .where(activeMember(userId))
+      .get();
+    if (!actor || (expected !== undefined && actor.id !== expected)) return;
     const chapterId = this.ctx.id.name;
     if (!chapterId) throw new Error('Missing chapter identity');
     const intent = await requestMailPreference(this.env, chapterId, userId, kind, enabled);

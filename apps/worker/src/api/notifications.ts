@@ -23,20 +23,23 @@ export const notifications = new Hono<InChapter>()
   })
   .get('/preferences', async (c) => {
     await applyPendingMailStops(c.env, c.var.chapter, c.var.userId);
-    const prefs = await chapterStore(c.env, c.var.chapter).mailPreferences(c.var.userId);
-    return prefs ? c.json(prefs) : c.notFound();
+    const expected = c.req.header('X-Expected-Member');
+    const prefs = await chapterStore(c.env, c.var.chapter).mailPreferences(c.var.userId, expected);
+    return prefs ? c.json(prefs) : expected ? c.body(null, 412) : c.notFound();
   })
   .put('/preferences', async (c) => {
     const value = mailPreferenceSchema.safeParse(await c.req.json().catch(() => null));
     if (!value.success) return c.body(null, 400);
     await applyPendingMailStops(c.env, c.var.chapter, c.var.userId);
     const { kind, enabled } = value.data;
+    const expected = c.req.header('X-Expected-Member');
     const prefs = await chapterStore(c.env, c.var.chapter).changeMailPreference(
       c.var.userId,
       kind,
       enabled,
+      expected,
     );
-    return prefs ? c.json(prefs) : c.notFound();
+    return prefs ? c.json(prefs) : expected ? c.body(null, 412) : c.notFound();
   })
   .get('/count', async (c) => {
     const expected = c.req.header('X-Expected-Member');
