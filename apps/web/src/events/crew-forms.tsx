@@ -8,6 +8,7 @@ import {
   type CrewChange,
 } from '@nucleate/shared/crew';
 import { useId, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useStoredDraft } from '../use-comment-draft';
 import { text } from '../text';
 import { Button } from '../ui/button';
@@ -26,7 +27,8 @@ export type Save = (
 export function useCrewDrafts(scope: string, currency: string) {
   const role = useStoredDraft(scope + ':role', roleDraftSchema);
   const budget = useStoredDraft(scope + ':budget:' + currency, budgetDraftSchema);
-  return { role, budget };
+  const switching = useState<Line>();
+  return { role, budget, switching };
 }
 interface FormProps {
   save: Save;
@@ -97,7 +99,8 @@ export function BudgetPanel({
   busy,
   saving,
   state,
-}: FormProps & { budget: Budget; state: Drafts['budget'] }) {
+  switching,
+}: FormProps & { budget: Budget; state: Drafts['budget']; switching: Drafts['switching'] }) {
   const { currency, lines, approved } = budget;
   const [draft, write, clear] = state;
   const { base, name = '', planned = '', spent = '' } = draft ?? {};
@@ -111,6 +114,7 @@ export function BudgetPanel({
       submissionId: crypto.randomUUID(),
       [key]: value,
     };
+    setRequested(undefined);
     write(next.name || next.planned || next.spent || next.base ? next : undefined);
     setInvalid('');
   };
@@ -118,7 +122,10 @@ export function BudgetPanel({
   const first = useRef<HTMLInputElement>(null);
   const plan = useRef<HTMLInputElement>(null);
   const actual = useRef<HTMLInputElement>(null);
+  const [requested, setRequested] = switching;
+  const keep = useRef<HTMLButtonElement>(null);
   const edit = (line?: Line) => {
+    setRequested(undefined);
     write(
       line
         ? {
@@ -134,6 +141,24 @@ export function BudgetPanel({
     setInvalid('');
     first.current?.focus();
   };
+  const choose = (line: Line) => {
+    if (base?.id === line.id) {
+      setRequested(undefined);
+      first.current?.focus();
+      return;
+    }
+    const dirty =
+      draft &&
+      (name !== base?.name ||
+        planned !== decimalAmount(base.planned, currency) ||
+        spent !== decimalAmount(base.spent, currency));
+    if (dirty) {
+      flushSync(() => {
+        setRequested(line);
+      });
+      keep.current?.focus();
+    } else edit(line);
+  };
   const total = (column: 'planned' | 'spent') => lines.reduce((sum, row) => sum + row[column], 0);
   const amount = (minor: number, kind: Parameters<typeof w.amount>[1]) =>
     w.amount(showAmount(minor, currency), kind);
@@ -145,7 +170,7 @@ export function BudgetPanel({
         {w.budget}
       </h2>
       <div className="grid grid-cols-1 gap-4 rounded-field bg-canvas p-16">
-        <strong className="w-fit text-title-sm">{amount(total('spent'), 'spent')}</strong>
+        <span className="w-fit text-title-sm">{amount(total('spent'), 'spent')}</span>
         <span className="w-fit">{amount(total('planned'), 'planned')}</span>
         <span className="w-fit">
           {approved === null ? w.noApproval : amount(approved, 'approved')}
@@ -158,16 +183,17 @@ export function BudgetPanel({
         <ul aria-label={w.budget} className="divide-y divide-line">
           {lines.map((line) => (
             <li key={line.id} className="grid justify-items-start gap-4 py-8">
-              <strong className="w-fit wrap-anywhere">{line.name}</strong>
+              <span className="w-fit wrap-anywhere">{line.name}</span>
               <span className="text-body-sm">
                 {amount(line.planned, 'planned')} · {amount(line.spent, 'spent')}
               </span>
               <Button
                 dense
+                data-crew-focus={'edit-' + line.id}
                 variant="secondary"
                 aria-disabled={busy}
                 onClick={() => {
-                  edit(line);
+                  choose(line);
                 }}
                 wrapLabel
               >
@@ -178,6 +204,35 @@ export function BudgetPanel({
         </ul>
       ) : (
         <p className="text-body-sm text-ink-soft">{w.noLines}</p>
+      )}
+      {requested && (
+        <div className="grid justify-items-start gap-8">
+          <p role="status">{w.unsaved}</p>
+          <div className="flex max-w-full flex-wrap gap-8">
+            <Button
+              ref={keep}
+              data-crew-focus="keep-draft"
+              variant="secondary"
+              onClick={() => {
+                setRequested(undefined);
+                first.current?.focus();
+              }}
+            >
+              {w.keepEditing}
+            </Button>
+            <Button
+              variant="quiet"
+              wrapLabel
+              aria-disabled={busy}
+              data-crew-focus={'discard-for-' + requested.id}
+              onClick={() => {
+                edit(requested);
+              }}
+            >
+              {w.discardFor(requested.name)}
+            </Button>
+          </div>
+        </div>
       )}
       <form
         className="grid grid-cols-1 gap-12"
@@ -195,6 +250,7 @@ export function BudgetPanel({
             return;
           }
           setInvalid('');
+          setRequested(undefined);
           void save(
             {
               kind: 'line',
@@ -236,7 +292,7 @@ export function BudgetPanel({
             maxLength={24}
             required
             readOnly={busy}
-            error={invalid === 'planned' ? w.invalidMoney : undefined}
+            error={invalid === 'planned' ? w.invalidMoney(decimalAmount(123, currency)) : undefined}
             onChange={(e) => {
               change('planned', e.target.value);
             }}
@@ -250,7 +306,7 @@ export function BudgetPanel({
             maxLength={24}
             required
             readOnly={busy}
-            error={invalid === 'spent' ? w.invalidMoney : undefined}
+            error={invalid === 'spent' ? w.invalidMoney(decimalAmount(123, currency)) : undefined}
             onChange={(e) => {
               change('spent', e.target.value);
             }}
@@ -269,6 +325,7 @@ export function BudgetPanel({
           {base && (
             <Button
               variant="secondary"
+              data-crew-focus="cancel-line"
               onClick={() => {
                 edit();
               }}

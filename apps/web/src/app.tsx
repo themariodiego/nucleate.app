@@ -29,6 +29,7 @@ import {
   NotificationDestination,
 } from './notifications/notifications-screen';
 import { InvitationScreen, invitedTo } from './invitation-screen';
+import { CrewOpening } from './events/crew-waiting';
 import { ProposalWaiting } from './events/proposal-waiting';
 import { EventScreen, EventsScreen } from './events/events-screen';
 import { PublicationScreen } from './feed/publication-screen';
@@ -401,7 +402,7 @@ const crew = createRoute({
   component: () => {
     const { id } = getRouteApi('/$chapter/events/$id/crew').useParams();
     return (
-      <Suspense fallback={<p role="status">{text.load.waiting}</p>}>
+      <Suspense fallback={<CrewOpening />}>
         <CrewScreen key={id} id={id} />
       </Suspense>
     );

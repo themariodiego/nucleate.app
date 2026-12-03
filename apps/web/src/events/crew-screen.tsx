@@ -7,7 +7,7 @@ import { text } from '../text';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { NotLoaded } from '../ui/not-loaded';
-import { waitingLine } from '../ui/skeleton';
+import { CrewWaiting } from './crew-waiting';
 import { titleLink } from '../ui/title-link';
 import { useCrewAccess } from './crew-access';
 import { crewConflict, fetchCrew } from './crew-api';
@@ -22,32 +22,42 @@ function SignIn() {
   );
 }
 
+function AllEvents() {
+  const { chapter } = useMe();
+  return (
+    <Link
+      to="/$chapter/$place"
+      params={{ chapter: chapter.slug, place: 'events' }}
+      state={{ pressed: 'ifUnclaimed' }}
+      className={titleLink}
+    >
+      {text.events.all}
+    </Link>
+  );
+}
+
 export default function CrewScreen({ id }: { id: string }) {
   const { chapter, member } = useMe();
   const access = useCrewAccess(chapter.slug, id, member.id);
   const title = useTitleTakesKeyboard();
   const refusal = access.state.kind === 'refused' ? refusalOf(access.state.error) : undefined;
   return (
-    <Card className="grid grid-cols-1 gap-24">
+    <Card
+      ref={access.card}
+      className={`grid grid-cols-1 content-start gap-24 ${access.state.kind === 'checking' ? 'h-(--crew-height) overflow-hidden' : ''}`}
+    >
       <h1 {...title} className="text-title sm:text-title-lg">
         {text.events.crew}
       </h1>
       {access.state.kind === 'checking' ? (
-        <div aria-busy className="grid gap-16">
-          <div aria-hidden className="grid gap-16">
-            {waitingLine(w.roles, 'text-title-sm')}
-            {waitingLine(w.emptyRoles)}
-            {waitingLine(w.tasks, 'text-title-sm')}
-            {waitingLine(w.noTasks)}
-          </div>
-          <p role="status" className="sr-only">
-            {text.load.waiting}
-          </p>
-        </div>
+        <CrewWaiting />
       ) : access.state.kind === 'changed' ? (
         <IdentityChanged />
       ) : refusal === 'not-found' ? (
-        <p>{text.events.missing}</p>
+        <>
+          <p>{text.events.missing}</p>
+          <AllEvents />
+        </>
       ) : refusal ? (
         <>
           {refusal === 'signed-out' && <SignIn />}
@@ -55,6 +65,7 @@ export default function CrewScreen({ id }: { id: string }) {
             says={refusal === 'signed-out' ? w.signedOut : w.loadFailed}
             retry={access.guard.check}
           />
+          <AllEvents />
         </>
       ) : null}
       {access.currency && (
@@ -213,12 +224,19 @@ function Workspace({
       )}
     </div>
   );
-  if (hidden) return <div ref={root}>{issue}</div>;
+  if (hidden)
+    return (
+      <div ref={root} className="grid justify-items-start gap-12">
+        {issue}
+        <AllEvents />
+      </div>
+    );
   return (
     <div ref={root} className="grid grid-cols-1 gap-24">
       <Link
         to="/$chapter/events/$id"
         params={{ chapter: chapter.slug, id }}
+        data-crew-focus="event"
         state={{ pressed: 'ifUnclaimed' }}
         className={titleLink}
       >
@@ -238,15 +256,15 @@ function Workspace({
                   key={role.id}
                   className="flex flex-wrap items-center justify-between gap-8 py-8"
                 >
-                  <div className="grid gap-4">
-                    <strong className="w-fit wrap-anywhere">{role.name}</strong>
+                  <div className="grid min-w-0 max-w-full grid-cols-1 gap-4">
+                    <span className="w-fit text-title-sm wrap-anywhere">{role.name}</span>
                     <span
                       data-crew-focus={role.holder === null ? undefined : 'claim-' + role.id}
                       ref={(el) => {
                         display(el, role.id);
                       }}
                       tabIndex={-1}
-                      className="w-fit text-body-sm text-ink-soft"
+                      className="w-fit max-w-full text-body-sm wrap-anywhere text-ink-soft"
                     >
                       {role.holder === null ? w.open : role.holder || w.assigned}
                     </span>
@@ -289,7 +307,7 @@ function Workspace({
                 {crew.tasks.map((task, index) => (
                   <li key={task.id}>
                     <Link
-                      data-crew-focus={index === 0 ? 'checklist' : undefined}
+                      data-crew-focus={index === 0 ? 'checklist' : 'task-' + task.id}
                       ref={index === 0 ? taskLink : undefined}
                       to="/$chapter/task/$id"
                       params={{ chapter: chapter.slug, id: task.id }}
@@ -304,6 +322,7 @@ function Workspace({
               <Link
                 to="/$chapter/$place"
                 params={{ chapter: chapter.slug, place: 'board' }}
+                data-crew-focus="board"
                 state={{ pressed: 'ifUnclaimed' }}
                 className={titleLink}
               >
@@ -313,7 +332,7 @@ function Workspace({
           ) : crew.budget ? (
             <>
               <p>
-                <strong>{w.template}</strong>
+                <span className="text-title-sm">{w.template}</span>
                 <br />
                 {w.templateHelp}
               </p>
@@ -335,6 +354,7 @@ function Workspace({
           <div className="border-t border-line pt-16">
             <BudgetPanel
               state={drafts.budget}
+              switching={drafts.switching}
               budget={crew.budget}
               busy={blocked}
               saving={active?.kind === 'line'}

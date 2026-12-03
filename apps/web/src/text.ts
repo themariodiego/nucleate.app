@@ -199,6 +199,9 @@ export const text = {
     save: 'Save changes',
     cancel: 'Cancel',
     edit: (name: string) => `Edit ${name}`,
+    unsaved: 'You have unsaved budget changes.',
+    keepEditing: 'Keep editing',
+    discardFor: (name: string) => `Discard draft and edit ${name}`,
     field: (name: string, currency: string) => `${name} (${currency})`,
     amount: (money: string, kind: 'planned' | 'spent' | 'approved' | 'left' | 'over') =>
       `${money} ${kind}`,
@@ -208,8 +211,7 @@ export const text = {
     taken: 'Another member took this role.',
     changed: 'The saved details changed. Check the latest entry before trying again.',
     maximum: 'The event budget exceeds the supported total.',
-    invalidMoney:
-      'Enter a nonnegative amount in the event currency with the correct number of decimal places.',
+    invalidMoney: (example: string) => `Enter a nonnegative amount such as ${example}.`,
     signedOut: 'Your session has ended. Sign in, then return to this tab to continue.',
     signIn: 'Sign in in a new tab',
     resumed: 'You’re signed in again. Retry your change.',

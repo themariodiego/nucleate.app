@@ -104,7 +104,7 @@ export function TaskFacts({
           to="/$chapter/events/$id"
           params={{ chapter: chapter.slug, id: task.event.id }}
           state={{ pressed: 'ifUnclaimed' }}
-          className={`min-h-control-dense inline-flex items-center break-words ${inSentence}`}
+          className={`inline-flex min-h-control-dense min-w-control-dense max-w-full items-center wrap-anywhere ${inSentence}`}
         >
           {task.event.title}
         </Link>

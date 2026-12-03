@@ -13,8 +13,14 @@ interface Place {
 }
 
 export function useCrewAccess(chapter: string, id: string, member: string) {
+  const card = useRef<HTMLDivElement>(null);
   const place = useRef<Place | undefined>(undefined);
   const rememberPlace = useCallback(() => {
+    if (card.current)
+      card.current.style.setProperty(
+        '--crew-height',
+        `${card.current.getBoundingClientRect().height}px`,
+      );
     const active = document.activeElement;
     if (!(active instanceof HTMLElement) || !active.dataset.crewFocus) return;
     const saved: Place = { key: active.dataset.crewFocus };
@@ -53,8 +59,16 @@ export function useCrewAccess(chapter: string, id: string, member: string) {
     place.current = undefined;
     if (!keyboardIsOnPage()) return;
     const key = state.kind === 'ready' ? saved.key : 'recovery';
-    const control = document.querySelector<HTMLElement>(`[data-crew-focus="${CSS.escape(key)}"]`);
-    control?.focus();
+    const control = card.current?.querySelector<HTMLElement>(
+      `[data-crew-focus="${CSS.escape(key)}"]`,
+    );
+    if (!control) return;
+    control.focus({ preventScroll: true });
+    const bounds = control.getBoundingClientRect();
+    const middle = Math.max(0, Math.min(innerHeight - 1, bounds.top + bounds.height / 2));
+    const visible = document.elementFromPoint(bounds.left + bounds.width / 2, middle);
+    if (bounds.top < 0 || bounds.bottom > innerHeight || !control.contains(visible))
+      control.scrollIntoView({ block: 'center' });
     if (control instanceof HTMLInputElement && saved.selection) {
       const { start, end, direction } = saved.selection;
       control.setSelectionRange(start, end, direction);
@@ -63,6 +77,7 @@ export function useCrewAccess(chapter: string, id: string, member: string) {
   return {
     state,
     guard,
+    card,
     crew,
     currency: state.kind === 'changed' ? undefined : (currency ?? lastCurrency),
   };
