@@ -7601,12 +7601,12 @@
       "story": "6.6",
       "title": "Check people in and wrap up",
       "parent": "NA-6",
-      "status": "In Progress",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-03T06:59",
-      "updates": 2,
+      "updated": "2026-12-03T11:13",
+      "updates": 4,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -7619,6 +7619,18 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "Started from 22a3ebb."
+        },
+        {
+          "at": "2026-12-03T11:13",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-03T11:13",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Built against 22a3ebb. The red story spec failed for all three missing interactions before implementation. e2e/na-50.spec.ts now covers a crew member checking in a confirmed signup on a phone, the owner saving the count and two lessons after the event, and publication of the chapter feed entry and the crew’s XP. e2e/wrap-session.spec.ts also covers a pending write across a real browser account change, protected drafts and focus, live publication in a second browser, and a competing owner tab.\n\nThe active event owner or a member holding a crew role can mark confirmed signups present and undo a tick. Waitlisted, cancelled and unrelated members are excluded. The window runs from midnight on the event’s start date in the chapter’s time zone to its scheduled end, including overnight or multi-day events. At the end the roster closes, role claims are fixed, and the owner’s report starts with the number checked in. The owner can include walk-ins or correct that final count and writes up to 600 characters for each required lesson. Private text is scoped to the member, event and current tab, survives reload, and is covered during membership verification. A different draft remains available to its owner after another tab publishes.\n\nOnly the event owner can publish the report. The chapter store records a single final wrap-up and credits each distinct role holder 15 XP in the same transaction. Multiple roles still earn 15 XP. An owner earns XP by holding a role. A matching retry succeeds without extra awards, and a conflicting second publication preserves the first. The wrap-up has its own chapter feed item, event link, cheers and comments. Feedback on the original event announcement stays attached to that announcement. Home and an already open crew tab can see publication without a manual reload.\n\nThe main changes are the chapter’s additive migration 0036 after 0035, chapter/event-wrap.ts, crew.ts, feed.ts and xp.ts, shared crew/permission/award definitions, events/event-wrap.tsx and crew-access.ts, Home, feed and notification links, Beta demo seed, and browser, Worker and upgrade coverage. The populated upgrade test checks historical awards, prior event signups, role holders and the original chapter feed. The API test separately verifies that cheers and comments survive publication. The original migrations through 0035 are unchanged. The schema, server work and product screens are split into separate commits for review. docs/ARCHITECTURE.md and docs/GAMIFICATION.md document the rules. Q87 and Q88 in docs/handoff/questions.md ask whether attendance corrections should extend past the end and whether a final role list or published notes should be editable.\n\nTry the seeded Beta chapter. Open Volunteer open house as Bjarke Sample and tick Birk Sample. Then open Meet the outreach team as Bodil Sample, write the two lessons and publish. Bjarke’s Home shows the new event entry and his 15 XP award.\nFactory rounds (the numbers refer to the seven checks in the builder loop):\n\n1. Typecheck passed. Lint found six issues. Tightened types and removed redundant branches.\n2. Typecheck passed. Lint found one unsafe matcher in the announcement-feedback test. Replaced it with typed assertions.\n3. Typecheck and lint passed. Related tests found an expected historical ledger row missing its new nullable event field. The test now verifies that old task awards retain their values and have a null event reference.\n4. Checks 1–5 passed. A phone-size recording review prompted a separate close-up for the feed announcement. The browser regression run was interrupted in the first shard to make that change.\n5. Checks 1–5 passed. The whole browser run caught a 124.34 px shift during crew loading, over the existing 110 px limit. Adjusted the reserved layout and checked the original test at both widths.\n6. Checks 1–5 passed. A Playbooks regression test left a published editor early because its locator also matched an unsaved preview heading. The trace showed the list read racing the pending publication. It now waits for the published h1 before checking both tabs’ guides.\n7. Checks 1–5 passed. An onboarding regression tried to scroll invisible placeholder text for “You have 0 XP.” The archived trace identified the hidden element. The same test now scrolls the visible total, preserving its checks of award count, feed count and focus. Two targeted repetitions passed.\n8. All seven checks passed on ba600e5. Typecheck and lint passed. All 681 related tests, six desktop and phone story cases, and 1,209 full unit and Worker tests passed. The eight serial Playwright shards matched all 586 identities in the unsharded inventory (442 desktop, 144 phone, zero skipped, flaky or unexpected). The backlog and database migration checks passed, as did all 220 chapter-isolation tests, the preview and nameless builds and the bundle budgets. The shell measured 178.2 KB compressed of 180 KB, and the crew route 7.0 KB of 60 KB.\n\nI inspected seven seeded states at both 390 and 1440 pixels. A touch on Birk’s 52 CSS-pixel row updated his status and the count. The keyboard could publish the completed form, both lessons remained readable, Bjarke’s Home showed the single award and new chapter entry, and Bodil’s notification linked its cheer to the report. The three final private recordings passed without missed close-ups or framing warnings. At 390 pixels the first shows the tick after reopening, the second shows the count and both lessons, and the third shows Carl’s 15 XP, the separate feed line and the linked wrap-up. Originals, screenshots, the recording log, inspected frames and notes are in look/na-50-films/factory-ba600e5/ in the story checkout. The three MP4s run 23.88, 21.56 and 29.40 seconds. Beta and Alpha are freshly reseeded for a hands-on review."
         }
       ]
     },
