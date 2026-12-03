@@ -7426,12 +7426,12 @@
       "story": "6.5",
       "title": "Run the event as a crew",
       "parent": "NA-6",
-      "status": "In Review",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-65-run-the-event-as-a-crew",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-03T02:18",
-      "updates": 8,
+      "updated": "2026-12-03T02:28",
+      "updates": 9,
       "comments": [
         {
           "at": "2026-12-02T09:31",
@@ -7480,6 +7480,12 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "Integrated builder handoff. Review story/na-49 against 0bb0b13, the accepted NA-45 through NA-48 epic head. The product, migrations and tests passed on 7749cc4. The six standalone rounds on the original NA-45 base, the shared A48 correction (formerly Q83), and the rehearsal on 2304d18 are earlier evidence.\n\nThe merge at f83c9c2 retained the lead review and publication flow, chapter budget settings, registration, the owner roster, first-live-connection and foreground recovery, and the 90-day reminder schedule. A published event’s actual owner, including an ordinary member, can manage roles and budget lines and create two real checklist tasks. Other active chapter members may claim an open role. Each role has one holder. Tasks link to the event in their crew list, the board and task detail. The roster and budget stay private to the owner. Only the approval transaction records the approved amount.\n\nThe original 34 migration SQL files and their 34 snapshots match 0bb0b13 byte for byte. All old journal entries are identical. Drizzle generated 0034_event_crew from 0033. It adds event_roles, event_tasks and event_budget_lines, plus the unique event/item index. It uses the event currency and approved amount that the approval transaction already stores. A populated 0033 replay preserved complete proposal, event and feed rows after the actual approval and publication of a KWD 95.007 proposal. It also preserved a direct JPY event without an approved amount. Separate populated 0026 and 0031 upgrades preserved earlier board, signup, proposal and reminder data. The retained reminder fixture was moved within the chapter’s accepted 90-day retention period.\n\nThe crew read now sends X-Expected-Member. A replacement member’s GET returned 200 before the change. It now returns an empty 412 before reading the crew. The focused API file passed 5/5. The shared tab guard conceals owner-only data during verification, restores draft, focus and selection on verified-owner return even without storage, and handles refused or delayed writes. Concurrent claims, checklist generation and idempotent line edits have Worker coverage. An ordinary proposer in the story’s budget test receives a real DKK 200.37 lead approval, publishes, records DKK 150.30 planned and DKK 120.20 spent, and sees DKK 80.17 left.\n\nTypes and lint passed in integrated round 1 (cc5cc74). Related tests passed 667/668. The existing chapter-abandon check expected 31 empty tables. The integrated schema returned all 34 empty. Stages 4–7 did not run. The updated assertion checks all 34 tables.\nAll seven checks passed in integrated round 2 (7749cc4). Types and lint passed, along with 668/668 related tests across 50 files and 6/6 story cases. The full suites passed 1,196/1,196 unit and Worker tests across 87 files and 550/550 browser cases (424 desktop and 126 phone). Eight serial one-worker shards exactly matched the unsharded list, with zero skipped, flaky or unexpected results. Backlog, empty migration replay, schema drift, 220/220 isolation cases, and preview/production checks passed. Compressed shell 177.3/180 KB, crew route 4.5/60 KB.\n\nChanges cover the lazy Events and crew UI, signed chapter API, chapter schema/store and task links, permission matrix and shared crew validation, migration fixtures, and Worker/browser tests. Owner decisions already settled in A48 and the PRD apply. The demo sample remains available for isolated retries. Approval evidence uses the actual proposal workflow. The original 93-file standalone DB and 64-file combined rehearsal DB remain in separate private look/ archives with verified SHA-256 manifests.\n\nThe private local evidence directory is look/NA-49-integrated-7749cc4/. The 390 and 1440 px captures cover the empty and filled crew, member view, published event, linked task and board, unavailable response, missing estimate and real approval. The owner’s KWD budget shows 7.503 spent and 87.504 left. Each of the three private builder MP4s passed with close-ups. Inspection of frames scaled to a 390 px screen confirmed the role holder, task/event links and actual approved, planned, spent and remaining amounts are readable. The factory logs and eight per-shard JSON results are under /tmp/na49-integrated-7749cc4-factory/. The two earlier local database archives remain intact. Independent review and QA are the next stages."
+        },
+        {
+          "at": "2026-12-03T02:28",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Independent review returned NA-49. Release future crew assignments on member pause or removal. Preserve an unsaved budget line when choosing Edit on another row. Show both generated board cards and their correct event links. Make long event/member names wrap and short event links at least 44 by 44 pixels. Restore visible focus and scroll to the same budget row when the verified owner returns. Use the specified Regular type weight. The review also covers loading geometry, unavailable navigation, shared currency rules and readable line-amount evidence. See docs/reviews/na-49-review.md."
         }
       ]
     },
