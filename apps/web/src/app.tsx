@@ -33,7 +33,6 @@ import { CrewOpening } from './events/crew-waiting';
 import { ProposalWaiting } from './events/proposal-waiting';
 import { EventScreen, EventsScreen } from './events/events-screen';
 import { PublicationScreen } from './feed/publication-screen';
-import { InvitationsScreen } from './invitations/invitations-screen';
 import { PersonScreen, ProfileScreen } from './profile/profile-screens';
 import { OnboardingScreen } from './onboarding-screen';
 import { Card } from './ui/card';
@@ -61,6 +60,9 @@ function TaskScreen(props: ComponentProps<typeof TaskDetail>) {
     </Suspense>
   );
 }
+const InvitationsScreen = lazy(async () => ({
+  default: (await import('./invitations/invitations-screen')).InvitationsScreen,
+}));
 const PeopleScreen = lazy(async () => ({
   default: (await import('./people/people-screen')).PeopleScreen,
 }));
@@ -282,7 +284,11 @@ const profile = createRoute({
 const invitations = createRoute({
   getParentRoute: () => chapter,
   path: 'invitations',
-  component: InvitationsScreen,
+  component: () => (
+    <Suspense fallback={<LoadingCard />}>
+      <InvitationsScreen />
+    </Suspense>
+  ),
 });
 const onboarding = createRoute({
   getParentRoute: () => chapter,

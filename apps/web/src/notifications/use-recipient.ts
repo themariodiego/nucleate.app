@@ -9,7 +9,10 @@ export function useRecipient<T>(chapter: string, member: string, read: ReadMembe
   const latest = useRef(0);
   const refresh = useCallback(() => {
     const ticket = guard.ticket();
-    if (!ticket) return guard.check();
+    if (!ticket) {
+      guard.check();
+      return;
+    }
     const order = ++latest.current;
     void read(chapter, member).then(
       (answer) => {
