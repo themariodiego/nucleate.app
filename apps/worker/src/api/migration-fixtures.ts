@@ -1,4 +1,12 @@
+export function removeWrap(sql: SqlStorage) {
+  sql.exec('DROP TABLE event_wraps');
+  sql.exec('DROP INDEX event_crew_xp_once');
+  sql.exec('ALTER TABLE xp_ledger DROP COLUMN event_id');
+  sql.exec('ALTER TABLE signups DROP COLUMN present');
+}
+
 export function removeCrew(sql: SqlStorage) {
+  removeWrap(sql);
   for (const table of ['event_tasks', 'event_roles', 'event_budget_lines'])
     sql.exec('DROP TABLE ' + table);
 }

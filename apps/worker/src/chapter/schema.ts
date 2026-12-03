@@ -316,10 +316,12 @@ export const xpLedger = sqliteTable(
     amount: integer().notNull(),
     kind: text({ enum: xpKinds }).notNull(),
     taskId: text().references(() => tasks.id),
+    eventId: text().references(() => events.id),
     reason: text().notNull().default(''),
     createdAt,
   },
   (row) => [
+    uniqueIndex('event_crew_xp_once').on(row.kind, row.eventId, row.memberId),
     uniqueIndex('xp_ledger_once').on(row.kind, row.taskId, row.memberId),
     uniqueIndex('onboarding_xp_once')
       .on(row.memberId)
@@ -577,6 +579,7 @@ export const signups = sqliteTable(
       .references(() => members.id),
     status: text({ enum: ['confirmed', 'waiting'] }).notNull(),
     deviceZone: text(),
+    present: integer({ mode: 'boolean' }).notNull().default(false),
     createdAt,
   },
   (row) => [primaryKey({ columns: [row.eventId, row.memberId] })],
@@ -598,6 +601,16 @@ export const eventReminders = sqliteTable(
   },
   (r) => [uniqueIndex('event_reminders_once').on(r.memberId, r.eventId)],
 );
+
+export const eventWraps = sqliteTable('event_wraps', {
+  eventId: text()
+    .primaryKey()
+    .references(() => events.id),
+  attended: integer().notNull(),
+  worked: text().notNull(),
+  change: text().notNull(),
+  publishedAt: integer({ mode: 'timestamp_ms' }).notNull(),
+});
 
 export const eventRoles = sqliteTable('event_roles', {
   id,

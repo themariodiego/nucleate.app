@@ -1,6 +1,7 @@
 import { evictDurableObject, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { removeWrap } from './migration-fixtures';
 import { clock } from '../clock';
 import { feedSchema, tasksSchema } from '@nucleate/shared';
 import { crewSchema } from '@nucleate/shared/crew';
@@ -169,7 +170,11 @@ it.each(['paused', 'removed'] as const)(
     if (!owner || !holder || !replacement) throw Error('missing members');
     const future = role();
     await runInDurableObject(store, (_, { storage: { sql } }) => {
-      sql.exec("UPDATE events SET starts_at=? WHERE id='alpha-poster'", now.getTime() + 1);
+      sql.exec(
+        "UPDATE events SET starts_at=?, ends_at=? WHERE id='alpha-poster'",
+        now.getTime() + 1,
+        now.getTime() + 3600000,
+      );
       sql.exec("UPDATE events SET starts_at=? WHERE id='alpha-welcome'", now.getTime());
       sql.exec(
         "INSERT INTO event_roles (id,event_id,name,holder_id) VALUES ('history','alpha-welcome','Host',?)",
@@ -217,6 +222,7 @@ it('opens a 0034 chapter by releasing only previously inactive holders of future
           member,
         );
     }
+    removeWrap(sql);
     sql.exec(
       'DELETE FROM __drizzle_migrations WHERE created_at > (SELECT created_at FROM __drizzle_migrations ORDER BY created_at LIMIT 1 OFFSET 34)',
     );
@@ -239,14 +245,14 @@ it('opens a 0034 chapter by releasing only previously inactive holders of future
 });
 
 it('checks in confirmed attendees only between chapter midnight and the end, for crew or owner', async () => {
+  const timing = vi.spyOn(clock, 'now').mockReturnValue(new Date('2030-01-03T22:59:59Z'));
   const owner = await signed('alpha.member1');
   const crew = await signed('alpha.member2');
   const guest = await signed('alpha.lead');
   const elsewhere = await signed('beta.lead');
-  const timing = vi.spyOn(clock, 'now');
   const start = new Date('2030-01-04T22:00:00Z');
   const end = new Date('2030-01-05T01:00:00Z');
-  const chapter = env.CHAPTER.getByName('chapter-demo-alpha');
+  const chapter = env.CHAPTER.getByName('demo-alpha');
   await runInDurableObject(chapter, (_, { storage: { sql } }) => {
     sql.exec(
       "UPDATE events SET starts_at=?, ends_at=?, capacity=1 WHERE id='alpha-poster'",

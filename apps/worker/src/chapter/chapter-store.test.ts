@@ -50,10 +50,11 @@ it('migrates when it wakes, and a second wake changes nothing', async () => {
       'event_roles',
       'event_budget_lines',
       'event_tasks',
+      'event_wraps',
     ]),
   );
-  // Migration 0035 releases inactive crew members’ future assignments.
-  expect(first.applied).toHaveLength(36);
+  // Migration 0036 adds attendance, published wrap-ups and event-linked XP.
+  expect(first.applied).toHaveLength(37);
 
   await evictDurableObject(chapter);
   const second = await wake(chapter);
@@ -141,7 +142,7 @@ it('takes a chapter back only for the start that made it, and only while nobody 
   expect([await rowsIn(unjoined), await rowsIn(joined)]).toEqual(before);
 
   expect(await unjoined.abandon(started ?? '')).toBe(true);
-  expect(await rowsIn(unjoined)).toEqual(Array.from({ length: 34 }, () => 0));
+  expect(await rowsIn(unjoined)).toEqual(Array.from({ length: 35 }, () => 0));
   expect(await unjoined.join(lead, now)).toBe(false);
 });
 
