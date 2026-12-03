@@ -7426,12 +7426,12 @@
       "story": "6.5",
       "title": "Run the event as a crew",
       "parent": "NA-6",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-65-run-the-event-as-a-crew",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-03T06:52",
-      "updates": 16,
+      "updated": "2026-12-03T06:57",
+      "updates": 21,
       "comments": [
         {
           "at": "2026-12-02T09:31",
@@ -7528,8 +7528,72 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In QA. Independent code and design review approved f80c5a3. All seven checks passed, including 572 distinct browser cases, 1206 unit and Worker tests, and 220 isolation tests. QA can record and publish the three criteria."
+        },
+        {
+          "at": "2026-12-03T06:56",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC1 — The owner adds a role and a member takes it: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "The owner adds a role and a member takes it",
+              "path": "evidence/NA-49/ac1.webm",
+              "bytes": 928603,
+              "url": "https://nucleate-app-evidence.pages.dev/na-49/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-03T06:56",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC2 — Checklist tasks link from the board to Crew workshop: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Checklist tasks link from the board to Crew workshop",
+              "path": "evidence/NA-49/ac2.webm",
+              "bytes": 1681158,
+              "url": "https://nucleate-app-evidence.pages.dev/na-49/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-03T06:56",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC3 — Budget lines and totals against the approved estimate: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Budget lines and totals against the approved estimate",
+              "path": "evidence/NA-49/ac3.webm",
+              "bytes": 1679475,
+              "url": "https://nucleate-app-evidence.pages.dev/na-49/ac3.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-03T06:57",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "Independent QA recorded all three criteria in one Playwright evidence run against freshly seeded demo data at http://localhost:5249 on product commit f80c5a3. All three passed. Each film was inspected at 1280 × 720 and at 390 pixels wide. The close-ups below stayed readable for at least two seconds. Playwright reported no framing warnings, skipped cases, failures or retries.\n\nAC1 passed. Welcome desk is Open at 9.40–11.52 seconds, Carl Example takes it at 15.48–17.68 seconds, and the event owner sees Carl on the same desk at 21.48–23.64 seconds. https://nucleate-app-evidence.pages.dev/na-49/ac1.mp4\n\nAC2 passed. The checklist creates Prepare the room and Welcome attendees, each Board entry shows a Crew workshop link (13.52–16.08 and 17.88–20.48 seconds), and following the room task’s link opens that event. https://nucleate-app-evidence.pages.dev/na-49/ac2.mp4\n\nAC3 passed. Room hire shows DKK 125.20 planned and 100.05 spent, Name badges shows DKK 25.10 planned and 20.15 spent, and the summary at 28.36–31.28 seconds shows DKK 150.30 planned, 120.20 spent, 200.37 approved and 80.17 left. https://nucleate-app-evidence.pages.dev/na-49/ac3.mp4\n\nThe story gallery is at https://nucleate-app-evidence.pages.dev/na-49/. The original MP4 and WebM films, the recording report and the sampled frames are retained in evidence/NA-49/. Frames cover every two seconds of the films and every 0.2 seconds of the closing two seconds, plus the last frame.\n\nTo record again in this checkout, run APP_ORIGIN=http://localhost:5249 pnpm seed && APP_ORIGIN=http://localhost:5249 E2E_OUTPUT=test-results/qa-na-49-rerun pnpm e2e:evidence e2e/na-49.spec.ts.\n\nThe three public MP4 downloads matched the SHA-256 digests of the original recordings. The public gallery retained all 34 earlier stories and 122 film entries. It now lists 35 stories and 125 films."
+        },
+        {
+          "at": "2026-12-03T06:57",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. All three acceptance criteria passed independent QA. The published films are ready for product-owner acceptance."
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-49/"
     },
     {
       "key": "NA-50",
