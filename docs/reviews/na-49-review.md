@@ -1,6 +1,6 @@
 # NA-49 · Run the event as a crew
 
-**Verdict — send back for a second correction.** Independent reviewers confirmed all three acceptance criteria and the original crew, focus, layout and membership fixes. Remaining issues concern concurrent edits to the same budget line and the row-switch confirmation.
+**Verdict — one creation-recovery amendment pending.** Design approved the corrected budget layouts and keyboard interactions. Code review confirmed all three criteria and the handling of conflicting changes to existing lines. One case involving a lost creation reply still needs correction.
 
 | Criterion | Review |
 | --- | --- |
@@ -48,3 +48,11 @@ All three criteria have direct browser evidence. AC1 shows role creation, claim 
 Keep validation feedback after a verified owner returns to the tab. In the current build, an invalid DKK amount of `1.111` and the field's focus are restored, but its error and invalid state disappear before the owner changes it. See `invalid-before-return-phone.png` and `invalid-after-return-phone.png`.
 
 Code and design reported no nits. Design verified the original long event and member names, minimum target dimensions, type weight, keyboard and scroll recovery, missing-event navigation and DKK, JPY and KWD amount handling at both widths.
+
+## Re-review of the second correction
+
+The new tests reproduced conflicting edits by two owner tabs. The second correction preserves the other tab’s stored changes until the verified owner chooses and saves a version, including across reload. All 566 cases passed in the final browser run on `eddcd37`, alongside 1,203 unit and Worker tests and 220 isolation cases. An earlier attempt at one group encountered a GitHub 503 looking up a historical workflow; all 79 cases in that group passed on the unchanged revision when GitHub responded.
+
+Code review confirmed all three criteria and identified one remaining case on creation. Add can commit and lose its reply. If another owner tab changes that newly created line before the first retries, the server returns a conflict. The creation draft has no original line for comparison and stays in an Add/retry loop after reload. Recognize the committed creation by its stable ID, leave the later changes intact and give the owner an accurate recovery outcome. See `apps/web/src/events/crew-budget-changes.ts:17`.
+
+Design approved the confirmation wrapping, focus rings and restored validation at 390 × 844 and 1440 × 900. Both ways to resolve a conflict worked by keyboard. One optional improvement would focus the conflict notice if verification first discovers a conflict on return. The notice after Use my edits could also say “Save changes” to match the button. See `test-results/design/na-49-r2/return-to-changed-row-phone.png` and `conflict-keep-result-phone.png`.
