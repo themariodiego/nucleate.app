@@ -1,4 +1,4 @@
-import { dateIn, outboxSchema } from '@nucleate/shared';
+import { awaitingNameSchema, dateIn, outboxSchema } from '@nucleate/shared';
 import { expect } from '@playwright/test';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { test } from './support/evidence';
@@ -154,5 +154,61 @@ test('the owner reads recorded reservations in the past tense once signups close
     await page.goto('/' + chapter.slug + '/events/sample-workshop');
     await expect(page.getByRole('heading', { name: heading })).toBeVisible();
     await expect(page.getByText(empty, { exact: true })).toBeVisible();
+  }
+});
+
+test('a lead can retry the unfinished list and returns to Search if a registration is gone @phone', async ({
+  page,
+  browser,
+}) => {
+  const gamma = await gammaWith(page, { carl: 'member' });
+  const email = 'waiting.' + gamma.slug + '@nucleate.test';
+  await gamma.send('POST', gamma.at + '/invitations', { people: [{ email, role: 'member' }] }, 201);
+  const { SEED_TOKEN } = readSettings();
+  const inbox = await page.request.get('/api/demo/outbox?to=' + email, {
+    headers: { Authorization: 'Bearer ' + (SEED_TOKEN ?? '') },
+  });
+  const link = outboxSchema.parse(await inbox.json())[0]?.link;
+  if (!link) throw new Error('The synthetic invitation did not arrive.');
+  const context = await browser.newContext();
+  try {
+    const arrival = await context.newPage();
+    await arrival.goto(link);
+    await expect(arrival.getByRole('textbox', { name: 'Name', exact: true })).toBeFocused();
+    const listUrl = gamma.at + '/people?awaitingName=1';
+    await page.route(listUrl, (route) => route.fulfill({ status: 503 }));
+    await page.goto('/' + gamma.slug + '/people');
+    const error = page.getByText('The list of members awaiting a name could not be loaded.');
+    await expect(error).toBeVisible();
+    await expect(page.getByText(names.carl, { exact: true })).toBeVisible();
+    await page.unroute(listUrl);
+    const loaded = page.waitForResponse((r) => r.url().endsWith(listUrl) && r.ok());
+    await error.locator('..').getByRole('button', { name: 'Try again' }).press('Enter');
+    const list = awaitingNameSchema.parse(await (await loaded).json());
+    const row = list.members[0];
+    if (!row) throw new Error('The redeemed registration is missing.');
+    await page.getByRole('button', { name: 'Remove Registration ' + row.reference }).press('Enter');
+    const confirm = page.getByRole('button', { name: 'Confirm removal' });
+    await expect(confirm).toBeFocused();
+    await returnToMemberTab(page, {
+      url: listUrl,
+      covered: () => expect(confirm).toHaveCount(0),
+      switchAccount: async (other) => {
+        const reply = await other.request.patch(gamma.at + '/people/' + row.id, {
+          headers: ownPage(),
+          data: {
+            status: 'removed',
+            awaitingName: true,
+            reference: row.reference,
+            expectedMember: list.memberId,
+          },
+        });
+        expect(reply.status()).toBe(200);
+      },
+    });
+    await expect(page.getByRole('searchbox', { name: 'Search by name or skill' })).toBeFocused();
+    await expect(page.getByText('Registration ' + row.reference, { exact: true })).toHaveCount(0);
+  } finally {
+    await context.close();
   }
 });
