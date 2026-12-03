@@ -20,7 +20,7 @@ These wait for the product owner. Asked and answered on 23 November 2026: Q11, Q
 
 **Question** Should a person who has opened an invitation also see their registration reference on the first-sign-in screen so they can tell a lead which registration is theirs?
 
-**Working default** The chapter lead sees a different opaque reference for each redemption in People. The person signing in sees their own address on their welcome screen. Redeemed addresses stay out of the lead’s management list and removal audit.
+**Working default** The lead sees a registration reference beside each pending invitation. The same reference follows that invitation into the lead’s unfinished-membership list and the invited person’s own welcome screen. Two unfinished registrations can therefore be distinguished using the earlier invitation or by asking the holder for their reference. The holder can also read a reference assigned during a past migration. The lead’s list and removal audit keep redeemed addresses private.
 
 ### Q87 · NA-50, event-day attendance · 2026-12-03
 

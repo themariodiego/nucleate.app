@@ -4,6 +4,22 @@ import { Card } from '../ui/card';
 import { Page } from '../ui/page';
 import { Bar } from '../ui/skeleton';
 
+export function WelcomeDetails({ chapter, member }: Me) {
+  return (
+    <>
+      <p className="text-body break-words">
+        {text.home.signedInAs(member.email, text.role[member.role], chapter.name)}
+      </p>
+      {member.registrationReference && (
+        <p className="text-body-sm wrap-anywhere text-ink-soft">
+          {text.people.registration(member.registrationReference)}
+        </p>
+      )}
+      <p className="text-body-sm text-ink-soft">{text.profile.whoYouAre(chapter.name)}</p>
+    </>
+  );
+}
+
 export function FirstSignInWaiting({ chapter, member }: Me) {
   return (
     <Page busy>
@@ -12,10 +28,7 @@ export function FirstSignInWaiting({ chapter, member }: Me) {
           <h1 className="text-title break-words sm:text-title-lg">
             {text.profile.welcome(chapter.name)}
           </h1>
-          <p className="text-body break-words">
-            {text.home.signedInAs(member.email, text.role[member.role], chapter.name)}
-          </p>
-          <p className="text-body-sm text-ink-soft">{text.profile.whoYouAre(chapter.name)}</p>
+          <WelcomeDetails chapter={chapter} member={member} />
         </div>
         <div aria-hidden className="grid gap-24">
           <div className="flex items-center gap-16">

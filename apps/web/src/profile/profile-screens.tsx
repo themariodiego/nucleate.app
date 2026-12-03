@@ -12,6 +12,7 @@ import { Card } from '../ui/card';
 import { Tag } from '../ui/tag';
 import { Page } from '../ui/page';
 import { ProfileForm } from './profile-form';
+import { WelcomeDetails } from './first-sign-in-waiting';
 
 const words = text.profile;
 
@@ -61,10 +62,7 @@ export function FirstSignIn({
           </ProfileForm>
         }
       >
-        <p className="text-body break-words">
-          {text.home.signedInAs(member.email, text.role[member.role], chapter.name)}
-        </p>
-        <p className="text-body-sm text-ink-soft">{words.whoYouAre(chapter.name)}</p>
+        <WelcomeDetails chapter={chapter} member={member} />
       </FormCard>
     </Page>
   );

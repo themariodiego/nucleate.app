@@ -35,7 +35,7 @@ function TitleCard({ says, children }: { says: ReactNode; children?: ReactNode }
 
 /** One person who is invited and has not joined: who, as what, for how long, and the two things a lead can do. */
 function Row({
-  invited: { email, role, daysLeft },
+  invited: { id, email, role, daysLeft },
   onSendAgain,
   onCancel,
 }: {
@@ -55,6 +55,9 @@ function Row({
           ) : (
             <span className="text-ink">{words.expired}</span>
           )}
+        </span>
+        <span className="text-body-sm wrap-anywhere text-ink-soft">
+          {text.people.registration(id)}
         </span>
       </div>
       <div className="flex flex-wrap gap-8">

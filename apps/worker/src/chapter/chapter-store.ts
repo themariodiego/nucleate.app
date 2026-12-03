@@ -335,14 +335,14 @@ export class ChapterStore extends DurableObject<Env> {
           role: invited.role,
           email,
           updatedAt: now,
-          redemptionRef: crypto.randomUUID(),
+          redemptionRef: invited.id,
         };
         tx.update(members).set(back).where(eq(members.id, before.id)).run();
         return true;
       }
       const member = {
         id: crypto.randomUUID(),
-        redemptionRef: crypto.randomUUID(),
+        redemptionRef: invited.id,
         userId,
         name: '',
         email,
@@ -531,10 +531,35 @@ export class ChapterStore extends DurableObject<Env> {
 
   /** A member's own profile here, with their photo's name and never the photo itself. */
   profileOf(userId: string): OwnProfile | undefined {
-    const { id, name, role, status, email, line, work, skills, wants, timeZone, showEmail } =
-      members;
+    const {
+      id,
+      name,
+      role,
+      status,
+      email,
+      line,
+      work,
+      skills,
+      wants,
+      timeZone,
+      showEmail,
+      redemptionRef,
+    } = members;
     const found = this.#db
-      .select({ id, name, role, status, email, line, work, skills, wants, timeZone, showEmail })
+      .select({
+        id,
+        name,
+        role,
+        status,
+        email,
+        line,
+        work,
+        skills,
+        wants,
+        timeZone,
+        showEmail,
+        redemptionRef,
+      })
       .from(members)
       .where(activeMember(userId))
       .get();
@@ -543,7 +568,13 @@ export class ChapterStore extends DurableObject<Env> {
       .select({ id: photos.id })
       .from(photos)
       .where(eq(photos.memberId, found.id));
-    return { ...found, email: found.email ?? '', photo: photo.get()?.id ?? null };
+    const { redemptionRef: reference, ...profile } = found;
+    return {
+      ...profile,
+      email: profile.email ?? '',
+      photo: photo.get()?.id ?? null,
+      ...(!profile.name && reference ? { registrationReference: reference } : {}),
+    };
   }
 
   /** A member's own profile here (`profileOf`), with the accent their chapter's screens are drawn in. */

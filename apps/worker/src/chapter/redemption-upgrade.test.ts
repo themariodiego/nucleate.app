@@ -32,6 +32,11 @@ it('gives distinct stable references to unfinished memberships from before redem
   expect(list.members.map((row) => row.id)).toEqual(['first', 'second']);
   expect(new Set(list.members.map((row) => row.reference)).size).toBe(2);
   expect(list.members).toEqual(list.members.map(({ id, reference }) => ({ id, reference })));
+  for (const { id, reference } of list.members) {
+    expect((await chapter.profileOf(id))?.registrationReference).toBe(reference);
+    expect(await chapter.personFor('lead', id)).toBeUndefined();
+  }
+  expect(await chapter.profileOf('lead')).not.toHaveProperty('registrationReference');
   await evictDurableObject(chapter);
   expect(await read()).toEqual(list);
 });
