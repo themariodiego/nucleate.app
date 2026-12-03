@@ -1,5 +1,9 @@
 # Epic 6 event integration
 
+The first formal crew correction is `365ee69`, based on the review of `de192ff`. Migration `0035_release_inactive_event_roles` reopens future roles for active members to claim when a holder is paused or removed. Roles on events that have started keep their holder. All SQL and snapshots through `0034` are unchanged. Owners can keep an unsaved budget draft when switching rows, and the verified owner returns to the same keyboard target. The corrected build passed 558 browser cases, 1,199 unit and Worker tests and 220 isolation cases.
+
+## Initial integrated build
+
 The NA-49 builder verified `7749cc4` against `0bb0b13`, which includes the accepted proposal, review, publication and registration flows. Migration `0034_event_crew` adds roles, budget lines and checklist links after the accepted `0033_direct_draft_receipt`. The 34 earlier SQL files and their snapshots match the review base byte for byte. The lead’s approval transaction stores the estimate on the event. A directly created event retains its own currency and an empty approved amount.
 
 A populated upgrade preserved the proposal, published event and feed rows for a KWD 95.007 approval, and a direct JPY publication kept its empty estimate. A member also published an approved event and compared actual spending against its DKK 200.37 estimate through the normal crew screen. The full factory passed 550 browser cases, 1,196 unit and Worker tests and 220 chapter isolation cases. The compressed production shell measured 177.3 KB and the crew route 4.5 KB.
