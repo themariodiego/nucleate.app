@@ -1,6 +1,6 @@
 # NA-49 · Run the event as a crew
 
-**Verdict — send back for the first correction.** Independent code and design reviewers read the changes from `0bb0b13` and inspected the crew workspace in `de192ff`. The build passed 550 browser cases on `7749cc4`. Both reviewers found that a keyboard user loses their place when returning to a budget row.
+**Verdict — send back for a second correction.** Independent reviewers confirmed all three acceptance criteria and the original crew, focus, layout and membership fixes. Remaining issues concern concurrent edits to the same budget line and the row-switch confirmation.
 
 | Criterion | Review |
 | --- | --- |
@@ -33,3 +33,18 @@
 Give a currency-specific precision example when a budget amount is invalid. See `budget-invalid-phone.png`.
 
 Design inspected event detail, the crew views for owners and members, the Board and checklist task detail at 390 × 844 and 1440 × 900. Its independent screenshots are under `test-results/design/na-49/`.
+
+## Review of the first correction
+
+All three criteria have direct browser evidence. AC1 shows role creation, claim and the owner's view, alongside Worker and upgrade coverage for inactive holders. AC2 now checks both event links on the Board. AC3 verifies each planned and spent amount and the combined balance against a real approved proposal. The build passed 558 browser cases, 1,199 unit and Worker tests and 220 isolation checks on `365ee69`.
+
+### Must fix
+
+- **Concurrent edits to one budget line.** If another tab changes the same line, the list updates but the editor continues using its old baseline on every retry. Choosing Edit on that line returns early because its ID matches. An owner has to cancel and retype the changes, including after reload. Preserve local edits and provide a way to reconcile them with the current values. Cover two tabs editing different fields of the same line. See `apps/web/src/events/crew-forms.tsx:145`.
+- **Row-switch confirmation.** With an ordinary label such as “Refreshments for event volunteers”, the discard-and-edit button is 476 pixels wide in a 318-pixel phone column and can also extend beyond the desktop card. Let its complete label and focus ring fit both layouts. See `test-results/design/na-49-r1/budget-switch-everyday-phone.png` and its desktop counterpart.
+
+### Should fix
+
+Keep validation feedback after a verified owner returns to the tab. In the current build, an invalid DKK amount of `1.111` and the field's focus are restored, but its error and invalid state disappear before the owner changes it. See `invalid-before-return-phone.png` and `invalid-after-return-phone.png`.
+
+Code and design reported no nits. Design verified the original long event and member names, minimum target dimensions, type weight, keyboard and scroll recovery, missing-event navigation and DKK, JPY and KWD amount handling at both widths.
