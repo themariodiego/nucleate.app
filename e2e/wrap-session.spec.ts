@@ -105,6 +105,16 @@ test('a second owner tab can publish without discarding the first tab’s privat
   await expect(retained).toBeFocused();
   await retained.press('Enter');
   await expect(page.getByText('What worked: Room for more tables.', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Discard this draft' }).press('Enter');
+  const discard = page.getByRole('button', { name: 'Discard this draft' });
+  await discard.focus();
+  await returnToMemberTab(page, {
+    url: chapter.url,
+    covered: async () => {
+      await expect(discard).toHaveCount(0);
+      await expect(page.getByText('What worked: Room for more tables.')).toHaveCount(0);
+    },
+  });
+  await expect(discard).toBeFocused();
+  await discard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Event wrap-up' })).toBeFocused();
 });

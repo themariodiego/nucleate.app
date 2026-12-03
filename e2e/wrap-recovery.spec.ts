@@ -61,7 +61,11 @@ test('an invalid headcount explains its whole-number range and keeps both lesson
   const chapter = await wrapWorkshop(page, 'ended');
   await chapter.visit('nora');
   const count = page.getByLabel('How many came');
+  const lesson = page.getByLabel('What worked');
+  const lessonTop = () => lesson.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+  const initialTop = await lessonTop();
   await count.fill('-1');
+  expect(await lessonTop()).toBe(initialTop);
   await page.getByLabel('What worked').fill('Everyone found the room.');
   await page.getByLabel('What to change').fill('Add another door sign.');
   await page.getByRole('button', { name: 'Publish wrap-up' }).press('Enter');

@@ -296,6 +296,33 @@ it('checks in confirmed attendees only between chapter midnight and the end, for
   expect(await (await owner.read()).json()).toMatchObject({ checkIn: null, wrapCount: 1 });
 });
 
+it('opens on the first real instant of an event date that skips local midnight', async () => {
+  const opens = Date.parse('2026-09-06T04:00:00Z'); // Santiago jumps from 23:59 to 01:00.
+  const ends = opens + 12 * 3_600_000;
+  const clockAt = vi.spyOn(clock, 'now').mockReturnValue(new Date(opens - 1));
+  const owner = await signed('alpha.member1');
+  const lead = await signed('alpha.lead');
+  const zone = await ask('/api/c/alpha/settings', {
+    method: 'PATCH',
+    headers: lead.headers,
+    body: JSON.stringify({ timeZone: 'America/Santiago' }),
+  });
+  expect(zone.ok).toBe(true);
+  await runInDurableObject(env.CHAPTER.getByName('demo-alpha'), (_, { storage: { sql } }) => {
+    sql.exec(
+      "UPDATE events SET starts_at=?, ends_at=? WHERE id='alpha-poster'",
+      ends - 3_600_000,
+      ends,
+    );
+  });
+  for (const time of [opens - 60_000, opens - 1, opens, opens + 1]) {
+    clockAt.mockReturnValue(new Date(time));
+    const view = crewSchema.parse(await (await owner.read()).json());
+    expect(view.nextBoundaryInMs).toBe((time < opens ? opens : ends) - time);
+    expect(view.checkIn === null).toBe(time < opens);
+  }
+});
+
 it('publishes once at the end, credits distinct holders and preserves the existing event publication and feedback', async () => {
   const owner = await signed('alpha.lead');
   const crew = await signed('alpha.member2');
