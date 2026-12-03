@@ -7070,12 +7070,12 @@
       "story": "6.3",
       "title": "Approve or decline a proposal",
       "parent": "NA-6",
-      "status": "In Acceptance",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-63-approve-or-decline-a-proposal",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-03T01:01",
-      "updates": 18,
+      "updated": "2026-12-03T16:37",
+      "updates": 19,
       "comments": [
         {
           "at": "2026-12-02T18:42",
@@ -7217,6 +7217,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-12-03T16:37",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Acceptance -> In Progress. Whole-epic design gate returned NA-47. Publishing a draft with a missing location or out-of-range capacity leaves focus on Publish and does not identify the field requiring correction. Follow the existing inline date-error pattern for all publication fields and identify the first invalid field on submission. This story will also address the medium security finding for an approval-threshold edit across a browser account switch, including recipient verification on return and a server-side expected editor. Queued after the in-flight NA-50 gate correction. See docs/reviews/epic-6-design-review.md and docs/reviews/epic-6-security-review.md."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-47/"
