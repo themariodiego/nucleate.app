@@ -157,7 +157,77 @@ test('opening wrap-up feedback from Home reads it once and preserves newer activ
     await expect(report).toBeVisible();
     await expect(bell).toHaveAccessibleName('Notifications, 1 unread');
     expect(reads).toBe(1);
+    await page.goBack();
+    await expect(page).toHaveURL(home);
+    await page
+      .getByRole('list', { name: 'Notifications' })
+      .getByRole('link', { name: /cheer/ })
+      .press('Enter');
+    await expect(report).toBeVisible();
+    await expect(bell).toHaveAccessibleName('Notifications, 0 unread');
+    expect(reads).toBe(2);
   } finally {
     await viewer.close();
   }
+});
+
+test('an owner with no different draft receives the published report’s heading @phone', async ({
+  page,
+}) => {
+  const chapter = await wrapWorkshop(page, 'ended');
+  await chapter.visit('nora');
+  const field = page.getByLabel('What worked');
+  await field.focus();
+  await returnToMemberTab(page, {
+    url: chapter.url,
+    covered: () => expect(field).toHaveCount(0),
+    switchAccount: async (other) => {
+      await other.goto(chapter.event + '/crew');
+      await other.getByLabel('What worked').fill('The room was ready.');
+      await other.getByLabel('What to change').fill('Print more signs.');
+      await other.getByRole('button', { name: 'Publish wrap-up' }).press('Enter');
+      await expect(other.getByText('The room was ready.', { exact: true })).toBeVisible();
+    },
+  });
+  await expect(page.getByText('Your unpublished draft')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Event wrap-up' })).toBeFocused();
+});
+
+test('a roster response held across its cutoff stays covered when the owner returns @phone', async ({
+  page,
+}) => {
+  const chapter = await wrapWorkshop(page, 'day');
+  await page.clock.install({ time: new Date(Date.now() - 86_400_000) });
+  await chapter.visit('nora');
+  const tick = page.getByRole('checkbox', { name: names.greta });
+  await tick.focus();
+  // Observe any private row that re-enters the document after its real deadline, even briefly.
+  const exposed: string[] = [];
+  await page.exposeFunction('sawExpiredRow', () => exposed.push('row'));
+  await returnToMemberTab(page, {
+    url: chapter.url,
+    covered: () => expect(tick).toHaveCount(0),
+    whileHeld: async () => {
+      await chapter.fixture('?phase=ended');
+      await page.clock.fastForward(2 * 60 * 60_000);
+      await page.evaluate(() => {
+        const record = (window as unknown as { sawExpiredRow: () => Promise<void> }).sawExpiredRow;
+        new MutationObserver((mutations) => {
+          for (const mutation of mutations)
+            for (const node of mutation.addedNodes)
+              if (
+                node instanceof Element &&
+                (node.matches('input[type=checkbox]') || node.querySelector('input[type=checkbox]'))
+              )
+                void record();
+        }).observe(document.querySelector('main') ?? document.body, {
+          childList: true,
+          subtree: true,
+        });
+      });
+    },
+  });
+  await expect(page.getByRole('status').filter({ hasText: 'Check-in has closed.' })).toBeFocused();
+  await expect(tick).toHaveCount(0);
+  expect(exposed).toEqual([]);
 });
