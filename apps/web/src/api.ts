@@ -370,8 +370,12 @@ export const api = {
     ),
   stopMail: async (token: string) =>
     (await ask('/api/unsubscribe', 'POST', { token })).headers.get('X-Chapter-Slug'),
-  unreadCount: async (chapter: string) => {
-    const { count } = (await (await ask(`/api/c/${chapter}/notifications/count`)).json()) as {
+  unreadCount: async (chapter: string, expected: string) => {
+    const { count } = (await (
+      await ask(`/api/c/${chapter}/notifications/count`, 'GET', undefined, {
+        'X-Expected-Member': expected,
+      })
+    ).json()) as {
       count: number;
     };
     return count;
@@ -442,9 +446,13 @@ export const api = {
       body,
       expectedMember,
     }),
-  notifications: async (chapter: string, unread = false) =>
+  notifications: async (chapter: string, unread: boolean, expected: string) =>
     notificationsSchema.parse(
-      await (await ask(`/api/c/${chapter}/notifications${unread ? '?unread=1' : ''}`)).json(),
+      await (
+        await ask(`/api/c/${chapter}/notifications${unread ? '?unread=1' : ''}`, 'GET', undefined, {
+          'X-Expected-Member': expected,
+        })
+      ).json(),
     ).notifications,
   /** A chapter's settings with the history of their changes. For a lead: `not-allowed` for anybody else. */
   settings: async (chapter: string) =>

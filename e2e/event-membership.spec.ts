@@ -109,7 +109,7 @@ test('the owner reads recorded reservations in the past tense once signups close
   for (const [phase, heading, empty] of [
     ['', 'Who’s coming', 'Nobody has signed up yet.'],
     ['?phase=ended', 'Who signed up', 'Nobody signed up.'],
-  ]) {
+  ] as const) {
     expect((await page.request.post(fixture + phase, { headers: seed })).status()).toBe(201);
     await page.goto('/' + chapter.slug + '/events/sample-workshop');
     await expect(page.getByRole('heading', { name: heading })).toBeVisible();

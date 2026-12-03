@@ -2,7 +2,7 @@ import { addDays, dateIn, momentOf } from '@nucleate/shared';
 import { expect } from '@playwright/test';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { test } from './support/evidence';
-import { returnToMemberTab } from './support/member-tab';
+import { holdMemberResponse, returnToMemberTab } from './support/member-tab';
 import { workshop } from './support/workshop';
 
 const zone = 'America/Los_Angeles';
@@ -32,10 +32,22 @@ for (const place of ['home', 'notifications']) {
       await expect(notice).toHaveCount(0);
       await expect(bell).toHaveAccessibleName('Notifications');
     };
-    await returnToMemberTab(page, { url, covered });
+    async function returnWithCount(changeAccount = false) {
+      const count = await holdMemberResponse(page, chapter.at + '/notifications/count', 'GET');
+      try {
+        await returnToMemberTab(page, {
+          url,
+          covered,
+          ...(changeAccount && { switchAccount: () => chapter.signInAs('carl') }),
+        });
+      } finally {
+        await count.remove();
+      }
+    }
+    await returnWithCount();
     await expect(notice).toBeVisible();
     await expect(bell).toHaveAccessibleName('Notifications, 1 unread');
-    await returnToMemberTab(page, { url, covered, switchAccount: () => chapter.signInAs('carl') });
+    await returnWithCount(true);
     await covered();
     await page.reload();
     await expect(bell).toHaveAccessibleName('Notifications, 0 unread');

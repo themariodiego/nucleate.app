@@ -823,6 +823,7 @@ export const text = {
     unbound: 'Open this item from your own notifications.',
     changedMember:
       'Switch back to the account that opened this notification, then reload the page.',
+    recipientChanged: 'Your sign-in changed.',
     reload: 'Reload page',
     openFailed: 'This notification could not be opened',
     stopping: 'Updating email preferences…',

@@ -8,13 +8,14 @@ import {
 } from '@nucleate/shared';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { api, useAnswer, useLive } from '../api';
+import { api, useLive } from '../api';
+import { useTabMember } from '../use-tab-member';
 import { NotLoaded } from '../ui/not-loaded';
 import { Bar } from '../ui/skeleton';
 import { useMe } from '../shell/chapter';
 import { text } from '../text';
 import { Card } from '../ui/card';
-import { inSentence } from '../ui/title-link';
+import { inSentence, titleLink } from '../ui/title-link';
 
 const words = text.notifications;
 type Notice = Notifications['notifications'][number];
@@ -162,6 +163,21 @@ export function WaitingForNotifications({ busy }: { busy?: boolean }) {
  * the tasks assigned to them and the suggestions of theirs that were published, each leading to
  * the task. The bell, emails, the digest and the settings are story 4.4's.
  */
+export function RecipientChanged() {
+  return (
+    <p role="status">
+      {words.recipientChanged}{' '}
+      <a href={location.pathname} className={titleLink}>
+        {words.reload}
+      </a>
+    </p>
+  );
+}
+const readHistory = async (chapter: string, memberId: string) => ({
+  memberId,
+  data: await api.notifications(chapter, false, memberId),
+});
+
 export function NotificationsCard({
   refreshSteps,
   refreshFeed,
@@ -170,9 +186,9 @@ export function NotificationsCard({
   refreshFeed: () => void;
 }) {
   const { chapter, member } = useMe();
-  const loaded = useAnswer(() => api.notifications(chapter.slug));
+  const { state: loaded, guard } = useTabMember(chapter.slug, member.id, readHistory);
   const refreshHome = () => {
-    loaded.refresh();
+    guard.check();
     refreshSteps();
     refreshFeed();
   };
@@ -181,7 +197,7 @@ export function NotificationsCard({
     {
       onEvent: (event) => {
         if (event === liveEvents.eventProgress) refreshFeed();
-        if (event === liveEvents.notifications) loaded.refresh();
+        if (event === liveEvents.notifications) guard.check();
         if (event === liveEvents.onboarding || event === liveEvents.tasks) refreshSteps();
       },
       onFirstOpen: refreshHome,
@@ -190,12 +206,13 @@ export function NotificationsCard({
     true,
   );
   const zone = timeZoneOrDevice(member.timeZone);
-  if (loaded.state === 'loading') return <WaitingForNotifications busy />;
+  if (loaded.kind === 'checking') return <WaitingForNotifications busy />;
   return (
     <Card className="grid grid-cols-1 gap-16">
       <h2 className="text-title-sm">{words.title}</h2>
-      {loaded.state === 'refused' && <NotLoaded says={words.notLoaded} retry={loaded.retry} />}
-      {loaded.state === 'ready' &&
+      {loaded.kind === 'changed' && <RecipientChanged />}
+      {loaded.kind === 'refused' && <NotLoaded says={words.notLoaded} retry={guard.check} />}
+      {loaded.kind === 'ready' &&
         (loaded.data.length === 0 ? (
           nothingYet
         ) : (

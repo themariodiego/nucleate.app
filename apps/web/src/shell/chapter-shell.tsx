@@ -106,7 +106,7 @@ export function ChapterShell({ chapter }: { chapter: string }) {
             <Logo />
           </div>
           {ready ? (
-            <NotificationBell key={chapter} chapter={chapter} />
+            <NotificationBell key={ready.member.id} chapter={chapter} member={ready.member.id} />
           ) : (
             <span aria-hidden className="h-control-dense sm:hidden" />
           )}

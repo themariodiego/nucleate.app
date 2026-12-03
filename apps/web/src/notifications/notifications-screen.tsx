@@ -10,45 +10,58 @@ import { NotLoaded } from '../ui/not-loaded';
 import { titleLink } from '../ui/title-link';
 import { MailPreferencesCard } from './mail-preferences';
 import { Button } from '../ui/button';
-import { Told } from './notifications-card';
+import { RecipientChanged, Told } from './notifications-card';
 import { openedNotification, readNotificationOnce } from './notification-entry';
+import { useTabMember } from '../use-tab-member';
+import type { ReadMember } from '../tab-member';
 
 const words = text.notifications;
 const read = 'notification-read';
-function useUnread<T>(chapter: string, question: () => Promise<T>) {
-  const answer = useAnswer(question);
+// A successful bound read has verified this recipient inside the chapter transaction.
+const countFor = async (chapter: string, memberId: string) => ({
+  memberId,
+  data: await api.unreadCount(chapter, memberId),
+});
+const unreadFor = async (chapter: string, memberId: string) => ({
+  memberId,
+  data: await api.notifications(chapter, true, memberId),
+});
+
+function useUnread<T>(chapter: string, member: string, question: ReadMember<T>) {
+  const view = useTabMember(chapter, member, question);
+  const refresh = view.guard.check;
   useLive(
     chapter,
     {
       onEvent: (event) => {
-        if (event === liveEvents.notifications) answer.refresh();
+        if (event === liveEvents.notifications) refresh();
       },
-      onFirstOpen: answer.refresh,
-      onReopen: answer.refresh,
+      onFirstOpen: refresh,
+      onReopen: refresh,
     },
     true,
   );
-  return answer;
+  return view;
 }
 
-export function NotificationBell({ chapter }: { chapter: string }) {
-  const count = useUnread(chapter, () => api.unreadCount(chapter));
+export function NotificationBell({ chapter, member }: { chapter: string; member: string }) {
+  const { state: count, guard } = useUnread(chapter, member, countFor);
   useEffect(() => {
-    window.addEventListener(read, count.refresh);
+    window.addEventListener(read, guard.check);
     return () => {
-      window.removeEventListener(read, count.refresh);
+      window.removeEventListener(read, guard.check);
     };
-  }, [count.refresh]);
+  }, [guard]);
   return (
     <Link
       to="/$chapter/notifications"
       params={{ chapter }}
       state={{ pressed: true }}
-      aria-label={count.state === 'ready' ? words.count(count.data) : words.title}
+      aria-label={count.kind === 'ready' ? words.count(count.data) : words.title}
       className="inline-flex min-h-control-dense min-w-control-dense flex-col items-center justify-center self-end rounded-control bg-surface hover:bg-line sm:min-h-control sm:min-w-control sm:flex-row sm:gap-4 sm:px-8"
     >
       <Bell className="size-24" strokeWidth={1.5} aria-hidden />
-      {count.state === 'ready' && count.data > 0 && (
+      {count.kind === 'ready' && count.data > 0 && (
         <span className="text-body-sm">{count.data > 99 ? '99+' : count.data}</span>
       )}
     </Link>
@@ -57,7 +70,7 @@ export function NotificationBell({ chapter }: { chapter: string }) {
 
 export function NotificationsScreen() {
   const { chapter, member } = useMe();
-  const rows = useUnread(chapter.slug, () => api.notifications(chapter.slug, true));
+  const { state: rows, guard } = useUnread(chapter.slug, member.id, unreadFor);
   const keyboard = useTitleTakesKeyboard();
   return (
     <>
@@ -66,9 +79,10 @@ export function NotificationsScreen() {
           {words.title}
         </h1>
         <h2 className="text-title-sm">{words.unread}</h2>
-        {rows.state === 'loading' && <p role="status">{text.load.waiting}</p>}
-        {rows.state === 'refused' && <NotLoaded says={words.notLoaded} retry={rows.retry} />}
-        {rows.state === 'ready' &&
+        {rows.kind === 'changed' && <RecipientChanged />}
+        {rows.kind === 'checking' && <p role="status">{text.load.waiting}</p>}
+        {rows.kind === 'refused' && <NotLoaded says={words.notLoaded} retry={guard.check} />}
+        {rows.kind === 'ready' &&
           (rows.data.length ? (
             <ul aria-label={words.unread} className="divide-y divide-line">
               {rows.data.map((told) => (
@@ -79,7 +93,7 @@ export function NotificationsScreen() {
             <p>{words.caughtUp}</p>
           ))}
       </Card>
-      <MailPreferencesCard />
+      {rows.kind === 'ready' && <MailPreferencesCard />}
     </>
   );
 }

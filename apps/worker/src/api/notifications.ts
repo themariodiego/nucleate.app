@@ -12,11 +12,14 @@ import type { InChapter } from './api';
  */
 export const notifications = new Hono<InChapter>()
   .get('/', async (c) => {
+    const expected = c.req.header('X-Expected-Member');
     const answer = await chapterStore(c.env, c.var.chapter).notificationsFor(
       c.var.userId,
       c.req.query('unread') === '1',
+      expected,
     );
-    return answer ? c.json<Notifications>(answer) : c.notFound();
+    if (!answer) return expected ? c.body(null, 412) : c.notFound();
+    return c.json<Notifications>(answer);
   })
   .get('/preferences', async (c) => {
     await applyPendingMailStops(c.env, c.var.chapter, c.var.userId);
@@ -36,8 +39,10 @@ export const notifications = new Hono<InChapter>()
     return prefs ? c.json(prefs) : c.notFound();
   })
   .get('/count', async (c) => {
-    const count = await chapterStore(c.env, c.var.chapter).unreadCount(c.var.userId);
-    return count === undefined ? c.notFound() : c.json({ count });
+    const expected = c.req.header('X-Expected-Member');
+    const count = await chapterStore(c.env, c.var.chapter).unreadCount(c.var.userId, expected);
+    if (count === undefined) return expected ? c.body(null, 412) : c.notFound();
+    return c.json({ count });
   })
   .post('/:id/read', async (c) => {
     const read = await bodyOf(c, notificationReadSchema);

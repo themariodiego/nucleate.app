@@ -677,8 +677,8 @@ export class ChapterStore extends DurableObject<Env> {
       )
         return { refused: 'gone' };
       const again =
-        member?.status === 'removed' && 'status' in change && change.status === 'removed';
-      if (!member || (member.status === 'removed' && !again)) return { refused: 'gone' };
+        member.status === 'removed' && 'status' in change && change.status === 'removed';
+      if (member.status === 'removed' && !again) return { refused: 'gone' };
       if (
         leavesNoLead(
           everybody.filter((row) => row.name),
@@ -1328,10 +1328,11 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /** What a member has been told (`notifications.ts`): their own, newest first, and nothing for anybody else. */
-  notificationsFor(userId: string, unread = false): Notifications | undefined {
+  notificationsFor(userId: string, unread = false, expected?: string): Notifications | undefined {
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
-      return actor && notificationsFor(tx, actor, unread);
+      if (!actor || (expected !== undefined && actor.id !== expected)) return;
+      return notificationsFor(tx, actor, unread);
     });
   }
 
@@ -1378,10 +1379,10 @@ export class ChapterStore extends DurableObject<Env> {
     });
   }
 
-  unreadCount(userId: string): number | undefined {
+  unreadCount(userId: string, expected?: string): number | undefined {
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
-      if (!actor) return undefined;
+      if (!actor || (expected !== undefined && actor.id !== expected)) return undefined;
       return (
         (tx
           .select({ n: count() })
