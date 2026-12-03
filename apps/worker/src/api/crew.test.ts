@@ -343,12 +343,9 @@ it('publishes once at the end, credits distinct holders and preserves the existi
       { xp: 15, event: { id: 'alpha-welcome' } },
     ]);
     expect(after.items.filter((i) => i.kind === 'wrap-up')).toHaveLength(1);
-    expect(after.items).toContainEqual(
-      expect.objectContaining({
-        id: 'publication-alpha-welcome',
-        feedback: expect.objectContaining({ cheers: 1, comments: 1 }),
-      }),
-    );
+    expect(
+      after.items.find((item) => item.id === 'publication-alpha-welcome')?.feedback,
+    ).toMatchObject({ cheers: 1, comments: 1 });
   }
   expect((await feed(crew)).xp).toBe(before.xp + 15);
   expect((await feed(owner)).mine.filter((a) => a.kind === 'event-crew')).toHaveLength(0);
