@@ -5,6 +5,7 @@ import {
   dayOf,
   dayOfDate,
   deviceTimeZone,
+  firstInstantOfDate,
   isTimeZone,
   momentOf,
   timeOfDay,
@@ -91,4 +92,13 @@ it('finds the moment a date reaches an hour in a zone, in winter and in summer, 
   expect(momentOf('2026-11-19', 9, 'Pacific/Kiritimati').toISOString()).toBe(
     '2026-11-18T19:00:00.000Z',
   );
+});
+
+it.each([
+  ['America/Santiago', '2026-09-06', '2026-09-06T04:00:00.000Z'], // Midnight is skipped.
+  ['America/Havana', '2026-11-01', '2026-11-01T04:00:00.000Z'], // Midnight occurs twice.
+  ['America/Nuuk', '2024-03-31', '2024-03-31T01:00:00.000Z'], // The preceding night skips 23:00.
+  ['Pacific/Kiritimati', '2026-11-19', '2026-11-18T10:00:00.000Z'],
+])('finds the first real instant in %s on %s', (zone, date, instant) => {
+  expect(firstInstantOfDate(date, zone).toISOString()).toBe(instant);
 });

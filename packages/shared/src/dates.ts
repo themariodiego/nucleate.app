@@ -146,3 +146,24 @@ export function momentOf(date: string, hour: number, timeZone: string, minute = 
   }
   return moment;
 }
+
+/** The first instant of an existing calendar date, even when midnight is skipped or repeated. */
+export function firstInstantOfDate(date: string, timeZone: string): Date {
+  const utc = Date.parse(date + 'T00:00:00Z');
+  const day = 86_400_000;
+  // Use the preceding offset first so that a repeated midnight opens on its first occurrence.
+  const candidate = utc - offsetAt(new Date(utc - day), timeZone) * 60_000;
+  const onOrAfter = (ms: number) => dateIn(new Date(ms), timeZone) >= date;
+  if (onOrAfter(candidate) && !onOrAfter(candidate - 1)) return new Date(candidate);
+
+  // A clock change can cross the date boundary without ever showing midnight. UTC ± one day
+  // brackets that change in every zone. Narrow it to the instant the chapter date changes.
+  let before = utc - day;
+  let after = utc + day;
+  while (after - before > 1) {
+    const middle = Math.floor((before + after) / 2);
+    if (onOrAfter(middle)) after = middle;
+    else before = middle;
+  }
+  return new Date(after);
+}

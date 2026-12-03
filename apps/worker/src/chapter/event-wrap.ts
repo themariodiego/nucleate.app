@@ -1,4 +1,4 @@
-import { can, dateIn, eventCrewXp, momentOf } from '@nucleate/shared';
+import { can, dateIn, eventCrewXp, firstInstantOfDate } from '@nucleate/shared';
 import type { CrewChange } from '@nucleate/shared/crew';
 import { and, count, eq, isNotNull } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
@@ -19,7 +19,7 @@ function windowFor(tx: Transaction, event: Event, now: Date) {
   return {
     open: begun && !ended,
     ended,
-    nextBoundaryInMs: ended ? null : +(begun ? event.endsAt : momentOf(day, 0, zone)) - +now,
+    nextBoundaryInMs: ended ? null : +(begun ? event.endsAt : firstInstantOfDate(day, zone)) - +now,
   };
 }
 
