@@ -1,0 +1,54 @@
+import { timeZoneOrDevice } from '@nucleate/shared';
+import { useLayoutEffect } from 'react';
+import { api } from '../api';
+import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
+import { text } from '../text';
+import { Card } from '../ui/card';
+import { useMemberFocus } from '../ui/member-focus';
+import { NotLoaded } from '../ui/not-loaded';
+import { MailPreferencesCard } from './mail-preferences';
+import { Told } from './notifications-card';
+import { MemberChanged } from '../ui/member-changed';
+import { useUnread } from './notifications-screen';
+const words = text.notifications;
+const unreadFor = async (chapter: string, memberId: string) => ({
+  memberId,
+  data: await api.notifications(chapter, true, memberId),
+});
+
+export function NotificationsScreen() {
+  const { chapter, member } = useMe();
+  const { remember, restore } = useMemberFocus();
+  const { state: rows, guard } = useUnread(chapter.slug, member.id, unreadFor, remember);
+  useLayoutEffect(() => restore(rows.kind), [rows, restore]);
+  const keyboard = useTitleTakesKeyboard();
+  return (
+    <>
+      <Card className="grid gap-16">
+        <h1 {...keyboard} className="text-title sm:text-title-lg">
+          {words.title}
+        </h1>
+        <h2 className="text-title-sm">{words.unread}</h2>
+        {rows.kind === 'changed' && <MemberChanged />}
+        {rows.kind === 'checking' && <p role="status">{text.load.waiting}</p>}
+        {rows.kind === 'refused' && <NotLoaded says={words.notLoaded} retry={guard.check} />}
+        {rows.kind === 'ready' &&
+          (rows.data.length ? (
+            <ul aria-label={words.unread} className="divide-y divide-line">
+              {rows.data.map((told) => (
+                <Told fromBell key={told.id} told={told} zone={timeZoneOrDevice(member.timeZone)} />
+              ))}
+            </ul>
+          ) : (
+            <p>{words.caughtUp}</p>
+          ))}
+      </Card>
+      <MailPreferencesCard
+        key={chapter.slug + member.id}
+        verified={rows.kind === 'ready'}
+        remember={remember}
+        restore={restore}
+      />
+    </>
+  );
+}

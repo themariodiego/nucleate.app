@@ -1,5 +1,6 @@
 import { mailKinds, type MailKind, type MailPreferences } from '@nucleate/shared';
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
+import { useTabMember } from '../use-tab-member';
 import { Link } from '@tanstack/react-router';
 import { Bar } from '../ui/skeleton';
 import { api, useAnswer } from '../api';
@@ -10,35 +11,53 @@ import { NotLoaded } from '../ui/not-loaded';
 import { Centred } from '../ui/centred';
 
 const words = text.notifications;
-export function MailPreferencesCard() {
-  const { chapter } = useMe();
-  const answer = useAnswer(() => api.mailPreferences(chapter.slug));
-  const [saved, setSaved] = useState<MailPreferences>();
-  const [pending, setPending] = useState(false);
+const readPreferences = async (chapter: string, memberId: string) => ({
+  memberId,
+  data: await api.mailPreferences(chapter, memberId),
+});
+export function MailPreferencesCard({
+  verified,
+  remember,
+  restore,
+}: {
+  verified: boolean;
+  remember: () => void;
+  restore: (state: string) => void;
+}) {
+  const { chapter, member } = useMe();
+  const { state, guard } = useTabMember(chapter.slug, member.id, readPreferences, remember);
+  const [pending, setPending] = useState<{ kind: MailKind; enabled: boolean }>();
   const [failed, setFailed] = useState(false);
-  const values = saved ?? (answer.state === 'ready' ? answer.data : undefined);
-  const change = async (kind: MailKind, enabled: boolean) => {
-    if (!values || pending) return;
-    setSaved({ ...values, [kind]: enabled });
-    setPending(true);
+  useLayoutEffect(() => {
+    if (verified) restore(state.kind);
+  }, [state, verified, restore]);
+  const values = state.kind === 'ready' ? state.data : undefined;
+  async function change(kind: MailKind, enabled: boolean) {
+    const ticket = guard.ticket();
+    if (!ticket || !verified || pending) return;
+    setPending({ kind, enabled });
     setFailed(false);
+    let saved: MailPreferences | undefined;
     try {
-      setSaved(await api.changeMailPreference(chapter.slug, kind, enabled));
+      saved = await api.changeMailPreference(chapter.slug, kind, enabled, member.id);
     } catch {
-      setSaved(values);
-      // A lost reply may still have committed. Reconcile without unmounting the checkboxes.
-      const confirmed = await api.mailPreferences(chapter.slug).catch(() => values);
-      setSaved(confirmed);
-      setFailed(confirmed[kind] !== enabled);
-    } finally {
-      setPending(false);
+      // A reply can be lost after commit. Only the original recipient may reconcile it.
+      saved = await api.mailPreferences(chapter.slug, member.id).catch(() => undefined);
     }
-  };
+    const confirmed = saved;
+    await ticket.resume((sameVisit) => {
+      if (sameVisit && confirmed) guard.ticket()?.update({ memberId: member.id, data: confirmed });
+      setFailed(confirmed?.[kind] !== enabled);
+      if (!confirmed) guard.check();
+    }, true);
+    setPending(undefined);
+  }
+  if (!verified) return null;
   return (
     <Card>
-      <fieldset aria-busy={pending || undefined} className="grid gap-8">
+      <fieldset aria-busy={Boolean(pending) || undefined} className="grid gap-8">
         <legend className="mb-8 text-title-sm">{words.preferences}</legend>
-        {answer.state === 'loading' && (
+        {state.kind === 'checking' && (
           <>
             <p role="status" className="sr-only">
               {text.load.waiting}
@@ -51,16 +70,17 @@ export function MailPreferencesCard() {
             ))}
           </>
         )}
-        {answer.state === 'refused' && (
-          <NotLoaded says={words.preferencesFailed} retry={answer.retry} />
+        {state.kind === 'refused' && (
+          <NotLoaded says={words.preferencesFailed} retry={guard.check} />
         )}
         {values &&
           mailKinds.map((kind) => (
             <label key={kind} className="flex min-h-control w-fit items-center gap-12">
               <input
                 type="checkbox"
-                checked={values[kind]}
-                aria-disabled={pending || undefined}
+                data-member-focus={'preference-' + kind}
+                checked={pending?.kind === kind ? pending.enabled : values[kind]}
+                aria-disabled={Boolean(pending) || undefined}
                 onChange={(e) => void change(kind, e.currentTarget.checked)}
                 className="size-16 accent-ink"
               />

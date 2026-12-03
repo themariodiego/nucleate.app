@@ -4,8 +4,13 @@ import { useTabMember } from '../use-tab-member';
 
 /** Keep the current recipient's controls mounted for live updates. A tab return still covers the
  * whole private view until the member guard has verified it. */
-export function useRecipient<T>(chapter: string, member: string, read: ReadMember<T>) {
-  const { state, guard } = useTabMember(chapter, member, read);
+export function useRecipient<T>(
+  chapter: string,
+  member: string,
+  read: ReadMember<T>,
+  beforeCover?: () => void,
+) {
+  const { state, guard } = useTabMember(chapter, member, read, beforeCover);
   const latest = useRef(0);
   const refresh = useCallback(() => {
     const ticket = guard.ticket();

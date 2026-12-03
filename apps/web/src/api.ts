@@ -358,14 +358,23 @@ export const api = {
       await (await ask(`/api/c/${chapter}/feed/publications/${encodeURIComponent(id)}`)).json(),
     ),
   /** What the signed-in member has been told in a chapter, newest first. */
-  mailPreferences: async (chapter: string) =>
-    mailPreferencesSchema.parse(
-      await (await ask(`/api/c/${chapter}/notifications/preferences`)).json(),
-    ),
-  changeMailPreference: async (chapter: string, kind: MailKind, enabled: boolean) =>
+  mailPreferences: async (chapter: string, member: string) =>
     mailPreferencesSchema.parse(
       await (
-        await ask(`/api/c/${chapter}/notifications/preferences`, 'PUT', { kind, enabled })
+        await ask(`/api/c/${chapter}/notifications/preferences`, 'GET', undefined, {
+          'X-Expected-Member': member,
+        })
+      ).json(),
+    ),
+  changeMailPreference: async (chapter: string, kind: MailKind, enabled: boolean, member: string) =>
+    mailPreferencesSchema.parse(
+      await (
+        await ask(
+          `/api/c/${chapter}/notifications/preferences`,
+          'PUT',
+          { kind, enabled },
+          { 'X-Expected-Member': member },
+        )
       ).json(),
     ),
   stopMail: async (token: string) =>

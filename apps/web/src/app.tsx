@@ -22,13 +22,8 @@ import { api, useAnswer } from './api';
 import { ConsentScreen } from './connector/consent-screen';
 import { requestKept } from './connector/pending';
 import { CouldNotLoad, HomeScreen, Notice, SignOut } from './home-screen';
-import { Unsubscribe } from './notifications/mail-preferences';
-import {
-  NotificationsScreen,
-  OpenNotification,
-  NotificationDestination,
-} from './notifications/notifications-screen';
-import { InvitationScreen, invitedTo } from './invitation-screen';
+import { OpenNotification, NotificationDestination } from './notifications/notifications-screen';
+import { invitedTo } from './session-change';
 import { CrewOpening } from './events/crew-waiting';
 import { ProposalWaiting } from './events/proposal-waiting';
 import { EventScreen, EventsScreen } from './events/events-screen';
@@ -38,8 +33,6 @@ import { Card } from './ui/card';
 import { ChapterShell } from './shell/chapter-shell';
 import { isPlace } from './shell/navigation';
 import { NoPageHere, PlaceScreen } from './shell/places';
-import { SignInLinkScreen } from './sign-in-link-screen';
-import { SignInScreen } from './sign-in-screen';
 import { BoardScreen } from './tasks/board-screen';
 import { text } from './text';
 import { Centred } from './ui/centred';
@@ -102,6 +95,7 @@ function PlaybookScreen(props: ComponentProps<typeof Playbooks>) {
  * that they signed in for; anyone else gets the sign-in screen.
  */
 function Start() {
+  const { SignInScreen } = getRouteApi('/').useLoaderData();
   const session = useAnswer(api.session);
   const navigate = useNavigate();
   const chapters = session.state === 'ready' ? session.data.chapters : undefined;
@@ -184,6 +178,7 @@ function Task(): ReactNode {
   );
 }
 function StopEmail(): ReactNode {
+  const { Unsubscribe } = getRouteApi('/settings/unsubscribe').useLoaderData();
   const token = useLocation({ select: ({ hash }) => hash });
   return <Unsubscribe key={token} token={token} />;
 }
@@ -212,7 +207,12 @@ function Person(): ReactNode {
 
 // Each route is made apart from the tree: made inside `addChildren`, a route loses its address's
 // type to the list's.
-const start = createRoute({ getParentRoute: () => root, path: '/', component: Start });
+const start = createRoute({
+  getParentRoute: () => root,
+  path: '/',
+  loader: () => import('./sign-in-screen'),
+  component: Start,
+});
 const consent = createRoute({
   getParentRoute: () => root,
   path: 'authorize',
@@ -221,17 +221,26 @@ const consent = createRoute({
 const unsubscribe = createRoute({
   getParentRoute: () => root,
   path: 'settings/unsubscribe',
+  loader: () => import('./notifications/mail-preferences'),
   component: StopEmail,
 });
 const signIn = createRoute({
   getParentRoute: () => root,
   path: 'sign-in',
-  component: SignInLinkScreen,
+  loader: () => import('./sign-in-link-screen'),
+  component: () => {
+    const { SignInLinkScreen } = getRouteApi('/sign-in').useLoaderData();
+    return <SignInLinkScreen />;
+  },
 });
 const invitation = createRoute({
   getParentRoute: () => root,
   path: 'invitation',
-  component: InvitationScreen,
+  loader: () => import('./invitation-screen'),
+  component: () => {
+    const { InvitationScreen } = getRouteApi('/invitation').useLoaderData();
+    return <InvitationScreen />;
+  },
 });
 const chapterHome = createRoute({
   getParentRoute: () => chapter,
@@ -257,7 +266,11 @@ const chapterHome = createRoute({
 const notificationList = createRoute({
   getParentRoute: () => chapter,
   path: 'notifications',
-  component: NotificationsScreen,
+  loader: () => import('./notifications/inbox-screen'),
+  component: () => {
+    const { NotificationsScreen } = getRouteApi('/$chapter/notifications').useLoaderData();
+    return <NotificationsScreen />;
+  },
 });
 const notification = createRoute({
   getParentRoute: () => chapter,

@@ -7,7 +7,9 @@ import {
   liveEvents,
 } from '@nucleate/shared';
 import { Link } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
+import { useLayoutEffect, type ReactNode } from 'react';
+import { MemberChanged } from '../ui/member-changed';
+import { useMemberFocus } from '../ui/member-focus';
 import { api, useLive } from '../api';
 import { useRecipient } from './use-recipient';
 import { NotLoaded } from '../ui/not-loaded';
@@ -94,6 +96,7 @@ export function Told({
     return (
       <li>
         <Link
+          data-member-focus={told.id}
           to="/$chapter/notifications/$id"
           params={{ chapter: chapter.slug, id: told.id }}
           search={{ recipient: member.id }}
@@ -123,6 +126,7 @@ export function Told({
       }
       link={(contents) => (
         <Link
+          data-member-focus={told.id}
           to={to}
           params={{ chapter: chapter.slug, id: subject.id }}
           state={{ pressed: true, notification: told.id, notificationMember: member.id }}
@@ -158,16 +162,6 @@ export function WaitingForNotifications({ busy }: { busy?: boolean }) {
   );
 }
 
-export function RecipientChanged() {
-  return (
-    <p role="status">
-      {words.recipientChanged}{' '}
-      <a href={location.pathname} className={titleLink}>
-        {words.reload}
-      </a>
-    </p>
-  );
-}
 const readHistory = async (chapter: string, memberId: string) => ({
   memberId,
   data: await api.notifications(chapter, false, memberId),
@@ -186,7 +180,13 @@ export function NotificationsCard({
   refreshFeed: () => void;
 }) {
   const { chapter, member } = useMe();
-  const { state: loaded, guard, refresh } = useRecipient(chapter.slug, member.id, readHistory);
+  const { remember, restore } = useMemberFocus();
+  const {
+    state: loaded,
+    guard,
+    refresh,
+  } = useRecipient(chapter.slug, member.id, readHistory, remember);
+  useLayoutEffect(() => restore(loaded.kind), [loaded, restore]);
   const refreshHome = () => {
     refresh();
     refreshSteps();
@@ -210,7 +210,7 @@ export function NotificationsCard({
   return (
     <Card className="grid grid-cols-1 gap-16">
       <h2 className="text-title-sm">{words.title}</h2>
-      {loaded.kind === 'changed' && <RecipientChanged />}
+      {loaded.kind === 'changed' && <MemberChanged />}
       {loaded.kind === 'refused' && <NotLoaded says={words.notLoaded} retry={guard.check} />}
       {loaded.kind === 'ready' &&
         (loaded.data.length === 0 ? (

@@ -61,7 +61,43 @@ for (const place of ['home', 'notifications']) {
   });
 }
 
-test('a preference save survives the same recipient returning before its commit @phone', async ({
+for (const outcome of ['committed', 'reply lost', 'refused'] as const) {
+  test(`a ${outcome} preference save is reconciled after the recipient returns @phone`, async ({
+    page,
+  }) => {
+    const chapter = await workshop(page);
+    await chapter.visit('nora');
+    await page.goto('/' + chapter.slug + '/notifications');
+    const pref = page.getByRole('checkbox', { name: 'Mentions' });
+    await expect(pref).toBeChecked();
+    const held = await holdMemberResponse(
+      page,
+      chapter.at + '/notifications/preferences',
+      'PUT',
+      outcome === 'refused'
+        ? { refuseBeforeCommit: 503 }
+        : { beforeCommit: true, ...(outcome === 'reply lost' && { status: 503 }) },
+    );
+    try {
+      await pref.press('Space');
+      await held.held;
+      await returnToMemberTab(page, {
+        url: chapter.at + '/notifications?unread=1',
+        covered: () => expect(pref).toHaveCount(0),
+      });
+      await expect(pref).toBeFocused();
+    } finally {
+      await held.remove();
+    }
+    await expect(pref).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(pref).toBeChecked({ checked: outcome === 'refused' });
+    if (outcome === 'refused') await expect(page.getByRole('alert')).toContainText(/save|change/i);
+    await page.reload();
+    await expect(pref).toBeChecked({ checked: outcome === 'refused' });
+  });
+}
+
+test('a successor does not receive a preference action pending in the first recipient’s tab @phone', async ({
   page,
 }) => {
   const chapter = await workshop(page);
@@ -78,13 +114,13 @@ test('a preference save survives the same recipient returning before its commit 
     await returnToMemberTab(page, {
       url: chapter.at + '/notifications?unread=1',
       covered: () => expect(pref).toHaveCount(0),
+      switchAccount: () => chapter.signInAs('carl'),
     });
-    await expect(pref).toBeFocused();
+    await expect(page.getByRole('link', { name: 'Reload page' })).toBeFocused();
   } finally {
     await held.remove();
   }
-  await expect(pref).not.toBeChecked();
-  await expect(pref).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(pref).toHaveCount(0);
   await page.reload();
-  await expect(pref).not.toBeChecked();
+  await expect(pref).toBeChecked();
 });
