@@ -1,9 +1,9 @@
 import { mailKinds, type MailKind, type MailPreferences } from '@nucleate/shared';
 import { useLayoutEffect, useState } from 'react';
-import { useTabMember } from '../use-tab-member';
+import { useRecipient } from './use-recipient';
 import { Link } from '@tanstack/react-router';
 import { Bar } from '../ui/skeleton';
-import { api, useAnswer } from '../api';
+import { api, memberChanged, useAnswer } from '../api';
 import { useMe } from '../shell/chapter';
 import { text } from '../text';
 import { Card } from '../ui/card';
@@ -11,6 +11,8 @@ import { NotLoaded } from '../ui/not-loaded';
 import { Centred } from '../ui/centred';
 
 const words = text.notifications;
+// Returning to this route can mount a new form before its predecessor's write finishes.
+const preferenceReceipts = new EventTarget();
 const readPreferences = async (chapter: string, memberId: string) => ({
   memberId,
   data: await api.mailPreferences(chapter, memberId),
@@ -19,13 +21,27 @@ export function MailPreferencesCard({
   verified,
   remember,
   restore,
+  verifyRecipient,
 }: {
   verified: boolean;
   remember: () => void;
   restore: (state: string) => void;
+  verifyRecipient: () => void;
 }) {
   const { chapter, member } = useMe();
-  const { state, guard } = useTabMember(chapter.slug, member.id, readPreferences, remember);
+  const { state, guard, refresh } = useRecipient(
+    chapter.slug,
+    member.id,
+    readPreferences,
+    remember,
+  );
+  const receiptKey = chapter.slug + '/' + member.id;
+  useLayoutEffect(() => {
+    preferenceReceipts.addEventListener(receiptKey, refresh);
+    return () => {
+      preferenceReceipts.removeEventListener(receiptKey, refresh);
+    };
+  }, [receiptKey, refresh]);
   const [pending, setPending] = useState<{ kind: MailKind; enabled: boolean }>();
   const [failed, setFailed] = useState(false);
   useLayoutEffect(() => {
@@ -40,17 +56,35 @@ export function MailPreferencesCard({
     let saved: MailPreferences | undefined;
     try {
       saved = await api.changeMailPreference(chapter.slug, kind, enabled, member.id);
-    } catch {
-      // A reply can be lost after commit. Only the original recipient may reconcile it.
-      saved = await api.mailPreferences(chapter.slug, member.id).catch(() => undefined);
+    } catch (error) {
+      // A lost reply may have committed. A general read failure keeps the last known value
+      // in this verified visit. A changed identity covers the entire recipient view.
+      let changed = memberChanged(error);
+      if (!changed) {
+        try {
+          saved = await api.mailPreferences(chapter.slug, member.id);
+        } catch (readError) {
+          changed = memberChanged(readError);
+        }
+      }
+      if (changed) {
+        guard.check();
+        verifyRecipient();
+        setPending(undefined);
+        return;
+      }
     }
     const confirmed = saved;
-    await ticket.resume((sameVisit) => {
-      if (sameVisit && confirmed) guard.ticket()?.update({ memberId: member.id, data: confirmed });
+    const delivered = await ticket.resume((sameVisit) => {
+      if (confirmed) guard.ticket()?.update({ memberId: member.id, data: confirmed });
       setFailed(confirmed?.[kind] !== enabled);
-      if (!confirmed) guard.check();
-    }, true);
-    setPending(undefined);
+      setPending(undefined);
+      if (!sameVisit) refresh();
+    });
+    if (!delivered) {
+      setPending(undefined);
+      preferenceReceipts.dispatchEvent(new Event(receiptKey));
+    }
   }
   if (!verified) return null;
   return (

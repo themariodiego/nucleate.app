@@ -488,9 +488,10 @@ it('keeps redeemed memberships in a separate lead list until they finish naming 
   if (!list || list === 'identity') throw new Error('The lead could not see the registration.');
   const reference = list.members[0]?.reference;
   expect(reference).toEqual(expect.any(String));
+  if (!reference) throw new Error('The registration reference is missing.');
   expect(reference).not.toBe(arrival.id);
   expect(list).toEqual({ memberId: lead.id, members: [{ id: arrival.id, reference }] });
-  const original = { expectedMember: lead.id, reference: reference! };
+  const original = { expectedMember: lead.id, reference };
   expect(await chapter.awaitingName(named.userId, named.id)).toBeUndefined();
   expect(await chapter.awaitingName(lead.userId, named.id)).toBe('identity');
   expect(await chapter.peopleFor(named.userId)).not.toContainEqual(
@@ -563,7 +564,9 @@ it('keeps redeemed memberships in a separate lead list until they finish naming 
   );
   expect(receipts).toHaveLength(1);
   expect(receipts[0]?.member_id).toBe(lead.id);
-  expect(JSON.parse(String(receipts[0]?.detail))).toEqual({ targetId: arrival.id, reference });
+  const detail = receipts[0]?.detail;
+  if (typeof detail !== 'string') throw new Error('The removal receipt has no details.');
+  expect(JSON.parse(detail)).toEqual({ targetId: arrival.id, reference });
   expect(receipts[0]?.created_at).toBe(now.getTime());
   await chapter.saveProfile(
     arrival.userId,

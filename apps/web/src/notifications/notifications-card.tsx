@@ -17,7 +17,7 @@ import { Bar } from '../ui/skeleton';
 import { useMe } from '../shell/chapter';
 import { text } from '../text';
 import { Card } from '../ui/card';
-import { inSentence, titleLink } from '../ui/title-link';
+import { inSentence } from '../ui/title-link';
 
 const words = text.notifications;
 type Notice = Notifications['notifications'][number];
@@ -186,7 +186,9 @@ export function NotificationsCard({
     guard,
     refresh,
   } = useRecipient(chapter.slug, member.id, readHistory, remember);
-  useLayoutEffect(() => restore(loaded.kind), [loaded, restore]);
+  useLayoutEffect(() => {
+    restore(loaded.kind);
+  }, [loaded, restore]);
   const refreshHome = () => {
     refresh();
     refreshSteps();

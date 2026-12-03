@@ -15,13 +15,13 @@ it('gives distinct stable references to unfinished memberships from before redem
       ['lead', 'Asta Example', 'lead'],
       ['first', '', 'member'],
       ['second', '', 'member'],
-    ]) {
+    ] as const) {
       storage.sql.exec(
         'INSERT INTO members(id,user_id,name,role,created_at) VALUES(?,?,?,?,1)',
-        id!,
-        id!,
-        name!,
-        role!,
+        id,
+        id,
+        name,
+        role,
       );
     }
   });

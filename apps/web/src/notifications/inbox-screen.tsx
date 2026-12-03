@@ -20,7 +20,9 @@ export function NotificationsScreen() {
   const { chapter, member } = useMe();
   const { remember, restore } = useMemberFocus();
   const { state: rows, guard } = useUnread(chapter.slug, member.id, unreadFor, remember);
-  useLayoutEffect(() => restore(rows.kind), [rows, restore]);
+  useLayoutEffect(() => {
+    restore(rows.kind);
+  }, [rows, restore]);
   const keyboard = useTitleTakesKeyboard();
   return (
     <>
@@ -48,6 +50,7 @@ export function NotificationsScreen() {
         verified={rows.kind === 'ready'}
         remember={remember}
         restore={restore}
+        verifyRecipient={guard.check}
       />
     </>
   );

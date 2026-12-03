@@ -86,12 +86,16 @@ for (const outcome of ['committed', 'reply lost', 'refused'] as const) {
         covered: () => expect(pref).toHaveCount(0),
       });
       await expect(pref).toBeFocused();
+      // Keep interception installed until the real post-write GET returns. Removing Chromium's
+      // last handler while that request starts can leave the request pending in the test browser.
+      held.release();
+      await expect(pref).not.toHaveAttribute('aria-disabled', 'true');
+      await expect(pref).toBeChecked({ checked: outcome === 'refused' });
+      if (outcome === 'refused')
+        await expect(page.getByRole('alert')).toContainText(/save|change/i);
     } finally {
       await held.remove();
     }
-    await expect(pref).not.toHaveAttribute('aria-disabled', 'true');
-    await expect(pref).toBeChecked({ checked: outcome === 'refused' });
-    if (outcome === 'refused') await expect(page.getByRole('alert')).toContainText(/save|change/i);
     await page.reload();
     await expect(pref).toBeChecked({ checked: outcome === 'refused' });
   });
@@ -123,4 +127,33 @@ test('a successor does not receive a preference action pending in the first reci
   await expect(pref).toHaveCount(0);
   await page.reload();
   await expect(pref).toBeChecked();
+});
+
+test('reopening Notifications before a preference receipt settles refreshes the new form @phone', async ({
+  page,
+}) => {
+  const chapter = await workshop(page);
+  await chapter.visit('nora');
+  await page.goto('/' + chapter.slug + '/notifications');
+  const pref = page.getByRole('checkbox', { name: 'Mentions' });
+  await expect(pref).toBeChecked();
+  const held = await holdMemberResponse(page, chapter.at + '/notifications/preferences', 'PUT', {
+    beforeCommit: true,
+  });
+  try {
+    await pref.press('Space');
+    await held.held;
+    await page.getByRole('link', { name: 'Home', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
+    await page
+      .getByRole('banner')
+      .getByRole('link', { name: /Notifications/ })
+      .click();
+    await expect(pref).toBeChecked();
+    await pref.focus();
+  } finally {
+    await held.remove();
+  }
+  await expect(pref).not.toBeChecked();
+  await expect(pref).toBeFocused();
 });

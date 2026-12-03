@@ -13,12 +13,12 @@ export function useMemberFocus() {
   const restore = useCallback((state: string, missing?: (key: string) => boolean) => {
     if (state !== 'ready' && state !== 'changed') return;
     const saved = key.current;
-    if (!saved && state !== 'changed') return;
+    const wanted = state === 'changed' ? 'reload' : saved;
+    if (!wanted) return;
     if (!keyboardIsOnPage()) {
       key.current = undefined;
       return;
     }
-    const wanted = state === 'changed' ? 'reload' : saved!;
     const node = document.querySelector<HTMLElement>(`[data-member-focus="${CSS.escape(wanted)}"]`);
     if (node) {
       key.current = undefined;
