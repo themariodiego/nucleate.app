@@ -1,4 +1,4 @@
-import { runInDurableObject } from 'cloudflare:test';
+import { evictDurableObject, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { beforeEach, expect, it } from 'vitest';
 import { tasksSchema } from '@nucleate/shared';
@@ -150,4 +150,76 @@ it('checks stale spent edits and caps each total before writing', async () => {
   expect(crewSchema.parse(await (await owner.read()).json()).budget?.lines).toEqual([
     { ...first, spent: 50 },
   ]);
+});
+
+it.each(['paused', 'removed'] as const)(
+  'releases only future crew assignments when a member is %s',
+  async (status) => {
+    const store = env.CHAPTER.getByName('demo-alpha');
+    const [owner, holder, replacement] = await Promise.all(
+      ['alpha.member1', 'alpha.member2', 'alpha.lead'].map(signed),
+    );
+    if (!owner || !holder || !replacement) throw Error('missing members');
+    const now = new Date('2028-01-01T12:00:00Z');
+    const future = role();
+    await runInDurableObject(store, (_, { storage: { sql } }) => {
+      sql.exec("UPDATE events SET starts_at=? WHERE id='alpha-poster'", now.getTime() + 1);
+      sql.exec("UPDATE events SET starts_at=? WHERE id='alpha-welcome'", now.getTime());
+      sql.exec(
+        "INSERT INTO event_roles (id,event_id,name,holder_id) VALUES ('history','alpha-welcome','Host',?)",
+        holder.id,
+      );
+    });
+    expect((await owner.write(future)).ok).toBe(true);
+    expect((await holder.write({ kind: 'claim', id: future.id })).ok).toBe(true);
+    await store.changeMember('demo-alpha.lead', holder.id, { status }, now);
+    expect((await replacement.write({ kind: 'claim', id: future.id })).status).toBe(200);
+    await runInDurableObject(store, (_, { storage: { sql } }) => {
+      expect(sql.exec("SELECT holder_id FROM event_roles WHERE id='history'").one()).toEqual({
+        holder_id: holder.id,
+      });
+    });
+  },
+);
+
+it('opens a 0034 chapter by releasing only previously inactive holders of future roles', async () => {
+  const store = env.CHAPTER.getByName('demo-alpha');
+  await runInDurableObject(store, (_, { storage: { sql } }) => {
+    sql.exec("UPDATE events SET starts_at=? WHERE id='alpha-welcome'", Date.now() - 60_000);
+    sql.exec("UPDATE events SET starts_at=? WHERE id='alpha-poster'", Date.now() + 86_400_000);
+    for (const [person, status] of [
+      ['member1', 'paused'],
+      ['member2', 'removed'],
+      ['lead', 'active'],
+    ] as const) {
+      const member = 'member-demo-alpha.' + person;
+      sql.exec('UPDATE members SET status=? WHERE id=?', status, member);
+      for (const event of ['alpha-welcome', 'alpha-poster'])
+        sql.exec(
+          'INSERT INTO event_roles (id,event_id,name,holder_id) VALUES (?,?,?,?)',
+          event + '-' + person,
+          event,
+          'Host',
+          member,
+        );
+    }
+    sql.exec(
+      'DELETE FROM __drizzle_migrations WHERE created_at > (SELECT created_at FROM __drizzle_migrations ORDER BY created_at LIMIT 1 OFFSET 34)',
+    );
+  });
+  await evictDurableObject(store);
+  await store.crewFor('demo-alpha.lead', 'alpha-poster');
+  await runInDurableObject(store, (_, { storage: { sql } }) => {
+    for (const event of ['alpha-welcome', 'alpha-poster']) {
+      const holders = sql
+        .exec('SELECT holder_id FROM event_roles WHERE event_id=? ORDER BY id', event)
+        .toArray()
+        .map((r) => r.holder_id);
+      expect(holders).toEqual([
+        'member-demo-alpha.lead',
+        event === 'alpha-welcome' ? 'member-demo-alpha.member1' : null,
+        event === 'alpha-welcome' ? 'member-demo-alpha.member2' : null,
+      ]);
+    }
+  });
 });

@@ -1,6 +1,6 @@
 import { can } from '@nucleate/shared';
 import { budgetMaximum, type Crew, type CrewChange } from '@nucleate/shared/crew';
-import { and, eq, isNotNull } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNotNull } from 'drizzle-orm';
 import { clock } from '../clock';
 import type { Transaction } from './chapter-store';
 import { eventBudgetLines, eventRoles, eventTasks, events, members, tasks } from './schema';
@@ -21,6 +21,15 @@ const checklist = [
     done: 'A crew member has welcomed attendees at the door.',
   },
 ];
+
+/** Only upcoming crew positions reopen when a member leaves active service. */
+export function releaseFutureRoles(tx: Transaction, member: string, now: Date) {
+  const future = tx.select({ id: events.id }).from(events).where(gt(events.startsAt, now));
+  tx.update(eventRoles)
+    .set({ holderId: null })
+    .where(and(eq(eventRoles.holderId, member), inArray(eventRoles.eventId, future)))
+    .run();
+}
 
 function linesFor(tx: Transaction, id: string) {
   const { name, planned, spent } = eventBudgetLines;

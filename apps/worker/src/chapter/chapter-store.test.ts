@@ -52,8 +52,8 @@ it('migrates when it wakes, and a second wake changes nothing', async () => {
       'event_tasks',
     ]),
   );
-  // Migration 0034 adds roles, linked tasks and budget lines to published events.
-  expect(first.applied).toHaveLength(35);
+  // Migration 0035 releases inactive crew members’ future assignments.
+  expect(first.applied).toHaveLength(36);
 
   await evictDurableObject(chapter);
   const second = await wake(chapter);

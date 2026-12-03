@@ -124,7 +124,7 @@ import {
   unreadFeedbackCount,
   type FeedbackAction,
 } from './feedback';
-import { eventCrew } from './crew';
+import { eventCrew, releaseFutureRoles } from './crew';
 import { eventsFor, eventFor, setSignup, leaveFutureEvents } from './events';
 import type { CreateDraft, Decision, EditDraft } from '@nucleate/shared';
 import {
@@ -647,6 +647,7 @@ export class ChapterStore extends DurableObject<Env> {
       tx.update(members).set(changed(change, now)).where(eq(members.id, memberId)).run();
       if ('status' in change && change.status !== 'active') {
         placesChanged = leaveFutureEvents(tx, memberId, now);
+        releaseFutureRoles(tx, memberId, now);
         tx.delete(mailQueue).where(eq(mailQueue.memberId, memberId)).run();
         tx.delete(digestSchedule).where(eq(digestSchedule.memberId, memberId)).run();
       }
