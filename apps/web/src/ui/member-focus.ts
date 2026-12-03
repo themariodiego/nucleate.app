@@ -23,6 +23,9 @@ export function useMemberFocus() {
     if (node) {
       key.current = undefined;
       node.focus({ preventScroll: true });
+      // A recovered action can sit below the viewport after its section was covered.
+      // Bring its row (including any inline error) into the document’s padded scroll area.
+      (node.closest('[data-member-focus-group]') ?? node).scrollIntoView({ block: 'nearest' });
     } else if (saved && missing?.(saved)) key.current = undefined;
   }, []);
   return { remember, restore };

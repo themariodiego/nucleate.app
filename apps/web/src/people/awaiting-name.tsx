@@ -5,7 +5,7 @@ import { text } from '../text';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { NotLoaded } from '../ui/not-loaded';
-import { oncePerGesture } from '../ui/keyboard';
+import { keyboardIsOnPage, oncePerGesture } from '../ui/keyboard';
 import { useMemberFocus } from '../ui/member-focus';
 import { MemberChanged } from '../ui/member-changed';
 import { useToast } from '../ui/toast';
@@ -55,7 +55,8 @@ export function AwaitingName({
       await ticket.resume(() => {
         setChosen(undefined);
         setFailed(undefined);
-        returnFocus();
+        const group = document.activeElement?.closest<HTMLElement>('[data-member-focus-group]');
+        if (keyboardIsOnPage() || group?.dataset.memberFocusGroup === reference) returnFocus();
         toast({ message: words.membershipRemoved });
         guard.check();
       });
@@ -94,7 +95,7 @@ export function AwaitingName({
           const retry = failed === reference;
           const armed = chosen === reference;
           return (
-            <li key={reference} className="grid gap-8 py-12">
+            <li key={reference} data-member-focus-group={reference} className="grid gap-8 py-12">
               <div className="flex flex-wrap items-center justify-between gap-12">
                 <span className="min-w-0 wrap-anywhere">{label}</span>
                 <div className="flex flex-wrap gap-8">
