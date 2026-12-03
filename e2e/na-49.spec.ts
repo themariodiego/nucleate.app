@@ -2,7 +2,8 @@ import { expect } from '@playwright/test';
 import { workshop, title } from './support/crew-workshop';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import { closeUp, test } from './support/evidence';
-import { names } from './support/gamma';
+import { gammaWith, names } from './support/gamma';
+import { button, open, submit } from './support/planning';
 
 test('AC1: an owner adds a crew role and a member takes it @phone', async ({ page }) => {
   const { visit } = await workshop(page);
@@ -55,8 +56,22 @@ test('AC2: checklist tasks appear on the board linked to the event @phone', asyn
 test('AC3: planned and spent totals compared with the approved estimate @phone', async ({
   page,
 }) => {
-  const { visit } = await workshop(page);
-  await visit('nora');
+  const gamma = await gammaWith(page, { carl: 'member' });
+  const eventTitle = 'Volunteer welcome';
+  await gamma.send('PATCH', gamma.at + '/settings', { budgetLimitMinor: 20037 });
+  await submit(gamma, eventTitle, 20037);
+  await test.step('Approve the volunteer’s estimate', async () => {
+    await open(page, gamma, eventTitle);
+    await button(page, 'Approve proposal').press('Enter');
+    await expect(closeUp(page.getByText('Approval recorded.', { exact: true }))).toBeVisible();
+  });
+  await gamma.signInAs('carl');
+  await open(page, gamma, eventTitle, 'Event drafts');
+  await page.getByLabel('Location', { exact: true }).fill('Main hall');
+  await page.getByLabel('Capacity').fill('15');
+  await button(page, 'Publish event').press('Enter');
+  await page.getByRole('link', { name: 'View published event' }).press('Enter');
+  await page.getByRole('link', { name: 'Event crew' }).press('Enter');
   for (const [label, planned, spent] of [
     ['Room hire', '125.20', '100.05'],
     ['Name badges', '25.10', '20.15'],
@@ -76,11 +91,11 @@ test('AC3: planned and spent totals compared with the approved estimate @phone',
   }
   await test.step('Compare spending with the approved estimate', async () => {
     await page.reload();
-    await page.getByText('DKK 79.80 left', { exact: true }).scrollIntoViewIfNeeded();
+    await page.getByText('DKK 80.17 left', { exact: true }).scrollIntoViewIfNeeded();
     await expect(closeUp(page.getByText('DKK 120.20 spent', { exact: true }))).toBeVisible();
     await expect(page.getByText('DKK 150.30 planned', { exact: true })).toBeVisible();
-    await expect(closeUp(page.getByText('DKK 200.00 approved', { exact: true }))).toBeVisible();
-    await expect(closeUp(page.getByText('DKK 79.80 left', { exact: true }))).toBeVisible();
+    await expect(closeUp(page.getByText('DKK 200.37 approved', { exact: true }))).toBeVisible();
+    await expect(closeUp(page.getByText('DKK 80.17 left', { exact: true }))).toBeVisible();
     await expectNoAccessibilityViolations(page);
   });
 });

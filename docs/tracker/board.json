@@ -7430,8 +7430,8 @@
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-65-run-the-event-as-a-crew",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-02T13:35",
-      "updates": 5,
+      "updated": "2026-12-03T01:09",
+      "updates": 6,
       "comments": [
         {
           "at": "2026-12-02T09:31",
@@ -7462,6 +7462,12 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "A48 (formerly Q83) shared correction, focused builder handoff. NA-49 remains In Progress. The verified source and test commit is 084a37d on story/na-49, including the shared guard and two-tab helper through aada2b8. Product commit 364c3ca removed the crew screen’s own lifecycle listeners, identity counters, read race handling and pending member waiters. The guarded chapter resource now supplies the active member and data. Crew code keeps the owner’s local draft and keyboard selection while private controls are absent. A fresh crew read reconciles a committed write crossing visits. Access refusals remove the owner’s fields and budget figures from the DOM.\n\nThe prior implementation restored a backward selection as forward at both 390 and 1440 and left a private form in the DOM on a signed-out write. The new tests also distinguish a refused write that never reached the Worker from a committed write with a lost acknowledgement. They exercise a second tab’s newer role and saved draft, a stale checklist read, a replacement account, unavailable Web Storage, and recovery through a temporary verification failure. A refused budget line kept the owner’s unsaved amount and DKK 0.00 total before retry. The confirmed retry produced one DKK 8.25 line. A committed role was already present on the fresh read and retry left one row.\n\nOn the first shared revision, 19/22 crew browser cases passed. The ordinary-return helper attempted to fulfill a route that Playwright had already removed, at both widths. The phone AC3 page reload and context teardown timed out during host memory pressure. The common helper now drains outstanding replies before unregistering the route. A separate common guard correction retains an outstanding owner write across a failed verification read until the next successful owner check.\n\nOn 084a37d, the six priority browser checks passed at desktop and phone widths, then all 26/26 focused story, crew recovery and crew session browser cases passed in 2.3 minutes using one worker on localhost:5249. Both extra screenshot inspections passed. The held account check showed loading placeholders, the returning owner’s budget field regained its backward selection, and a replacement account saw the Reopen event notice. Six screenshots for 390 and 1440 CSS pixels and the focused logs are preserved locally in look/NA-49-q83.zip. Formatting passed on all four touched crew code and test files. The temporary server is stopped and the local database remains intact.\n\nThis handoff covers the focused shared-guard adoption. The full integration factory, independent review, QA and publication follow integration with the proposal, approval and registration stories. The earlier full factory belongs to 5a4c9ed. This correction did not change the crew permission, database or approval-snapshot contracts."
+        },
+        {
+          "at": "2026-12-03T01:09",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Integrated builder review base is 0bb0b13, the accepted NA-45 through NA-48 epic head. The existing merge completed at f83c9c2. The six earlier standalone rounds, Q83 correction and pre-approval staging rehearsal remain recorded separately. The integrated seven-check round uses this review base."
         }
       ]
     },
