@@ -7607,12 +7607,12 @@
       "story": "6.6",
       "title": "Check people in and wrap up",
       "parent": "NA-6",
-      "status": "In Review",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-03T19:38",
-      "updates": 19,
+      "updated": "2026-12-03T19:45",
+      "updates": 20,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -7760,6 +7760,12 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "NA-50 whole-epic security gate correction, built on the integrated baseline and NA-47 board update. Product revision 50d1d2c.\n\nA member can redeem a synthetic invitation, complete their own name and resume normally. While the name step is open, event sign-up, crew roles, named attendance and private wrap-up use the same named-membership requirement. An authorized, named chapter lead can see the redeemed membership on People, confirm its removal with the keyboard and return to the people search. Ordinary People and profile reads keep their original fields. The lead-only list and pending removal verify the expected member in the chapter store. Removing a named member, retries, invitation and name completion all retain their established behavior.\n\nA committed chapter time-zone change now covers an open crew roster while it checks the current event window. If check-in closed, focus lands on the explanation. Returning to a qualifying date reopens check-in. An owner sees “Who signed up” and “Nobody signed up.” after reservations have closed. Upcoming events keep their earlier wording.\n\nOn Home and Notifications, reminder history, inbox preferences and the unread badge wait for the signed-in recipient to be verified on tab return. Cookie changes, delayed reads and routine new reminders have two-tab and keyboard coverage. Optional expected-recipient headers preserve earlier notification read contracts. Settings approval-threshold editing belongs to the queued NA-47 gate correction, alongside the event proposal validation return. No new owner decision was needed.\n\nThe earlier factory on aec41f1 passed checks 1–4 before the preview shell measurement prompted a profile loading split. The next round on 1a9d2bf passed checks 1–5. The browser run exposed a member profile stuck loading under the existing paused-clock acceptance case. Its original test failed twice on that revision and passed after the router began resolving the membership screens at navigation. Eight focused invitation, profile and People lifecycle/keyboard cases passed on the final source.\n\nFinal factory on 50d1d2c. Check 1 types passed. Check 2 lint and formatting passed. Check 3 passed 630 related tests across 42 files. Check 4 passed all six NA-50 desktop/phone cases. Check 5 passed all 1,217 unit and Worker tests across 89 files. Check 6 passed 620 browser cases, 459 desktop and 161 phone, with zero skipped, flaky or unexpected results. All eight serial shard reports matched the unsharded inventory. A transient GitHub workflow-list HTTP 503 recovered on a full-shard retry. Completed full-shard receipts also survived two environment restarts. Check 7 passed the backlog, isolation, build and compressed-bundle checks.\n\nThe plain shell is 181,170 of 184,320 compressed bytes, and its largest route is task-screen at 9,779 of 61,440 bytes. The preview shell is 184,261 of 184,320 bytes, and its largest route is crew-screen at 7,801 of 61,440 bytes. The preview has 59 bytes of shell headroom.\n\nVisible changes and QA evidence scopes are the lead’s People screen and invitation/name-step flow, event signup detail, crew check-in, and reminder history and count on Home and Notifications. NA-50 AC1 covers day-of check-in. AC2 covers post-event attendance and lessons. AC3 covers the published chapter feed and one 15 XP award per distinct crew member. All three private recordings passed, and their 390-pixel frames were inspected. AC1 is 22.28 s, AC2 is 22.80 s, and AC3 is 26.76 s. The original MP4s, exact bundle counts, inspected frame sheets, two-width screen evidence and builder notes are in look/na-50-films/factory-50d1d2c/. Ten supplemental desktop and phone journeys passed. A real tap on the 52 CSS pixel attendee row updated the count.\n\nUse Beta’s coordinator for the current Volunteer open house roster and its lead for the ended social. A freshly redeemed Gamma invitation supplies the awaiting-name management example in the two-width regression. The demo data was reset after recording. The independent reviewer and QA own their fresh evidence."
+        },
+        {
+          "at": "2026-12-03T19:45",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. First review of the gate correction returned the new management and notification paths. Replace redeemed email with a distinct opaque redemption reference; bind confirmation and idempotent removal to that redemption, and audit actor, target and time once. Reconcile pending email preferences for the same member after tab return. Restore accurate focus on reminders, preferences and pending-membership controls, focus Reload page on replacement, and present a complete row-level removal error with retry. Give first-sign-in its welcome skeleton and name the pending-list loading error. All three story criteria, the original eligibility block and the two in-scope roster/notification privacy findings passed re-review. Details in docs/reviews/na-50-review.md."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"

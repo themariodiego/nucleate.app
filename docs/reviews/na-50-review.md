@@ -1,6 +1,6 @@
 # NA-50 · Check people in and wrap up
 
-**Approved for QA.** Both independent reviewers approved all three criteria on `22bdce9`. The full independent regression passed on that commit.
+**Gate correction in progress.** All three criteria passed the original independent review and QA. The whole-epic gate reopened the story. The latest re-review findings appear at the end of this report.
 
 | Criterion | Review |
 | --- | --- |
@@ -53,3 +53,19 @@ The design reviewer inspected closure with refused, lost and delayed check-in re
 | Full browser suite | 454 desktop and 156 phone cases passed. The eight shards matched the full inventory. No skipped, flaky or unexpected results. |
 | Repository checks | Backlog, migration replay, schema checks and 220 isolation tests passed. |
 | Bundle budgets | Shell 178.2 of 180 KB. Crew route 7.6 of 60 KB. All routes passed. |
+
+## Whole-epic gate correction · first re-review
+
+**Returned for completion at `90e933f`.** All three story criteria passed review. The security reviewer confirmed the original high finding closed in the chapter store, along with recipient verification for reminders and fresh attendance verification after a chapter time-zone change. The capture of the past roster also verified its corrected wording. This review found the following remaining issues on the changed surfaces. The approval-setting finding is assigned to NA-47.
+
+| Priority | Finding |
+| --- | --- |
+| Must fix | The unfinished-membership response includes a redeemed member’s email although the address-sharing exception applies only to pending invitations. Identify the redemption using a distinct opaque reference and omit its email. A stale confirmation for one redemption must never revoke a later one on the same member row. See `apps/worker/src/chapter/chapter-store.ts:629` and line 674. |
+| Must fix | Record who removed an unfinished membership, its target member ID and the time in the same transaction. Retrying the original removal must create only one audit record. See `apps/worker/src/chapter/chapter-store.ts:690` and `docs/ARCHITECTURE.md:184`. |
+| Must fix | A verified recipient who returns to email preferences before a pending save commits can see the former value indefinitely. Preserve or reconcile the write in the correct member’s view, even after the form unmounts. See `apps/web/src/notifications/notifications-screen.tsx:96`. |
+| Must fix | Restore the focused reminder, preference or armed removal confirmation for the same verified member. Focus Reload page on account change. If the pending membership disappeared, choose an available People control. See `home-next-tab.phone.png`, `notifications-reminder-after-return.desktop.png` and `lead-removal-same-tab-return.phone.png`. |
+| Must fix | Failed membership removal moves focus to Search and truncates the retry instruction in a phone toast. Keep the full error and a reachable retry action with the affected row at both widths. See `lead-removal-error.phone.png`. |
+| Must fix | Loading the first-sign-in profile module shows a single word in the top left before the whole welcome card appears. Use the welcome view’s spacing, a card skeleton and an accessible loading status. See `first-signin-loading.phone.png` and `member-first-signin.phone.png`. |
+| Should fix | Name the unfinished-membership list in its load error so it is distinct from the successfully loaded directory. See `lead-awaiting-list-read-failed.phone.png`. |
+
+The screenshots are under `test-results/design/NA-50-gate/`. The first gate correction passed 620 browser cases and 1,217 unit and Worker tests. The full GitHub metadata shard passed on retry after a temporary 503. The three public story films from the first QA remain available while the correction is in progress.
