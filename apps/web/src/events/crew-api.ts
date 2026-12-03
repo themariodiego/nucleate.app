@@ -1,8 +1,12 @@
 import { crewSchema, type CrewChange } from '@nucleate/shared/crew';
 import { ask, conflictOf } from '../api';
-export async function fetchCrew(chapter: string, id: string, change?: CrewChange) {
+export async function fetchCrew(chapter: string, id: string, request: string | CrewChange) {
   const path = `/api/c/${encodeURIComponent(chapter)}/events/${encodeURIComponent(id)}/crew`;
-  return crewSchema.parse(await (await ask(path, change ? 'PUT' : 'GET', change)).json());
+  const reply =
+    typeof request === 'string'
+      ? await ask(path, 'GET', undefined, { 'X-Expected-Member': request })
+      : await ask(path, 'PUT', request);
+  return crewSchema.parse(await reply.json());
 }
 export async function crewConflict(error: unknown) {
   const reply = conflictOf(error);

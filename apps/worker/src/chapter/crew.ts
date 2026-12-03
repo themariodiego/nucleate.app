@@ -57,7 +57,7 @@ function view(tx: Transaction, event: Event, actor: Member): Crew {
       : null,
   };
 }
-type Failure = 'missing' | 'forbidden' | 'identity' | 'taken' | 'changed' | 'maximum';
+type Failure = 'missing' | 'forbidden' | 'taken' | 'changed' | 'maximum';
 function update(
   tx: Transaction,
   event: Event,
@@ -65,7 +65,6 @@ function update(
   change: CrewChange,
   now: Date,
 ): Failure | undefined {
-  if (actor.id !== change.expectedMember) return 'identity';
   if (change.kind !== 'claim' && !can(actor, 'manage-event-crew', { owner: event.ownerId }))
     return 'forbidden';
   const eventId = event.id;

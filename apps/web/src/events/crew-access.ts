@@ -31,8 +31,8 @@ export function useCrewAccess(chapter: string, id: string, member: string) {
     place.current = saved;
   }, []);
   const read = useCallback(
-    async (slug: string) => {
-      const data = await fetchCrew(slug, id);
+    async (slug: string, expected: string) => {
+      const data = await fetchCrew(slug, id, expected);
       return { memberId: data.memberId, data };
     },
     [id],

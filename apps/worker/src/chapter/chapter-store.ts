@@ -1121,10 +1121,14 @@ export class ChapterStore extends DurableObject<Env> {
     });
   }
 
-  crewFor(userId: string, id: string, change?: CrewChange) {
+  crewFor(userId: string, id: string, request?: string | CrewChange) {
+    const change = typeof request === 'string' ? undefined : request;
+    const expected = typeof request === 'string' ? request : change?.expectedMember;
     const result = this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
-      return actor && eventCrew(tx, actor, id, change);
+      if (!actor) return;
+      if (expected !== undefined && actor.id !== expected) return 'identity' as const;
+      return eventCrew(tx, actor, id, change);
     });
     if (change?.kind === 'checklist' && result && typeof result !== 'string')
       this.broadcast(liveEvents.tasks);

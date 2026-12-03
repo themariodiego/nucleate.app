@@ -21,7 +21,8 @@ async function signed(who: string) {
   const id = 'member-demo-' + who;
   return {
     id,
-    read: (at = path) => ask(at, { headers }),
+    read: (at = path, expected?: string) =>
+      ask(at, { headers: { ...headers, ...(expected && { 'X-Expected-Member': expected }) } }),
     write: (change: object, at = path) =>
       ask(at, { method: 'PUT', headers, body: JSON.stringify({ expectedMember: id, ...change }) }),
   };
@@ -64,6 +65,22 @@ it('limits management to the actual event owner and atomically gives a role to o
   expect((await member.write(claim, path.replace('alpha-poster', 'alpha-welcome'))).status).toBe(
     404,
   );
+});
+
+it('refuses a replacement member’s private read before returning any crew data', async () => {
+  const owner = await signed('alpha.member1');
+  const member = await signed('alpha.member2');
+  for (const [session, expected] of [
+    [owner, member],
+    [member, owner],
+  ] as const) {
+    const refused = await session.read(path, expected.id);
+    expect(refused.status).toBe(412);
+    expect(await refused.text()).toBe('');
+    expect(crewSchema.parse(await (await session.read(path, session.id)).json()).memberId).toBe(
+      session.id,
+    );
+  }
 });
 
 it('creates one durable set of open, linked tasks, even for an owner without general publishing rights', async () => {

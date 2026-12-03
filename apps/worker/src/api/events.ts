@@ -24,7 +24,9 @@ export const events = new Hono<InChapter>()
     const result = await chapterStore(c.env, c.var.chapter).crewFor(
       c.var.userId,
       c.req.param('id'),
+      c.req.header('X-Expected-Member'),
     );
+    if (result === 'identity') return c.body(null, 412);
     return !result || typeof result === 'string' ? c.notFound() : c.json(result);
   })
   .put('/:id/crew', async (c) => {
