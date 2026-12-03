@@ -100,6 +100,11 @@ type Problem =
   | 'missing'
   | 'closed'
   | 'published';
+interface Entry {
+  change: Action;
+  control: HTMLElement | null;
+  success?: ((focus: boolean) => void) | undefined;
+}
 function Workspace({
   id,
   currency,
@@ -117,21 +122,27 @@ function Workspace({
   const drafts = useCrewDrafts(scope, currency);
   const [problem, setProblem] = useState<Problem>();
   const refusedVisit = useRef<(() => boolean) | undefined>(undefined);
-  const pending = useRef<
-    | {
-        change: Action;
-        control: HTMLElement | null;
-        success?: ((focus: boolean) => void) | undefined;
-      }
-    | undefined
-  >(undefined);
+  const pending = useRef<Entry | undefined>(undefined);
   const notice = useRef<HTMLParagraphElement>(null);
-  const held = useRef(false);
+  const held = useRef<Entry | undefined>(undefined);
   const roles = useRef(new Map<string, HTMLElement>());
   const taskLink = useRef<HTMLAnchorElement>(null);
   const root = useRef<HTMLDivElement>(null);
-  // A verified read can settle a lost creation reply before the member presses Retry.
+  // A verified report settles publication even if its write is still in flight.
+  // A matching line ID can likewise settle a lost budget creation receipt.
   useLayoutEffect(() => {
+    const entry = pending.current ?? held.current;
+    const wrap = crew?.wrapUp;
+    if (entry?.change.kind === 'wrap' && wrap) {
+      const { attended, worked, change } = entry.change;
+      if (attended === wrap.attended && worked === wrap.worked && change === wrap.change)
+        entry.success?.(false);
+      pending.current = undefined;
+      held.current = undefined;
+      setActive(undefined);
+      setProblem(undefined);
+      return;
+    }
     const change = pending.current?.change;
     if (
       change?.kind !== 'line' ||
@@ -156,11 +167,14 @@ function Workspace({
         notice.current?.parentElement?.contains(active) === true
       );
     };
-    held.current = true;
+    const entry = { change, control, success };
+    held.current = entry;
     setActive(change);
     try {
       const updated = await fetchCrew(chapter.slug, id, { ...change, expectedMember: member.id });
+      if (held.current !== entry) return;
       await ticket.resume((sameVisit) => {
+        if (held.current !== entry) return;
         const focus = actionFocus();
         if (sameVisit && !ticket.update({ memberId: updated.memberId, data: updated })) return;
         pending.current = undefined;
@@ -181,6 +195,7 @@ function Workspace({
       }, true);
     } catch (error) {
       const conflict = await crewConflict(error);
+      if (held.current !== entry) return;
       const refusal = refusalOf(error);
       const reasons = {
         'signed-out': 'signedOut',
@@ -195,8 +210,8 @@ function Workspace({
       if (currentConflict) guard.check();
       await ticket.resume(
         () => {
-          if (why === 'signedOut' || why === 'failed')
-            pending.current = { change, control, success };
+          if (held.current !== entry) return;
+          if (why === 'signedOut' || why === 'failed') pending.current = entry;
           else pending.current = undefined;
           const focus =
             actionFocus() || (beforeRefresh && document.activeElement === document.body);
@@ -218,8 +233,10 @@ function Workspace({
         Boolean(conflict) && !currentConflict,
       );
     } finally {
-      held.current = false;
-      setActive(undefined);
+      if (held.current === entry) {
+        held.current = undefined;
+        setActive(undefined);
+      }
     }
   };
   if (!crew) return null;
@@ -234,14 +251,19 @@ function Workspace({
   };
   const issue = problem && (
     <div className="grid justify-items-start gap-8">
-      <p data-crew-focus="notice" role="alert" ref={notice} tabIndex={-1}>
+      <p
+        data-crew-focus={pending.current?.change.kind === 'wrap' ? 'wrap-notice' : 'notice'}
+        role="alert"
+        ref={notice}
+        tabIndex={-1}
+      >
         {resumed ? w.resumed : problem === 'missing' ? text.events.missing : w[problem]}
       </p>
       {problem === 'signedOut' && !resumed && <SignIn />}
       {pending.current ? (
         <Button
           variant="secondary"
-          data-crew-focus="retry"
+          data-crew-focus={pending.current.change.kind === 'wrap' ? 'wrap-retry' : 'retry'}
           loading={busy}
           onClick={() => {
             const entry = pending.current;
@@ -286,13 +308,7 @@ function Workspace({
           {w.checkInClosed}
         </p>
       )}
-      <EventProgress
-        crew={crew}
-        save={submit}
-        busy={blocked}
-        saving={active?.kind}
-        draft={drafts.wrap}
-      />
+      <EventProgress crew={crew} save={submit} busy={blocked} saving={active} draft={drafts.wrap} />
       <div className="grid grid-cols-1 gap-24">
         <section
           aria-label={w.roles}

@@ -188,6 +188,7 @@ export const text = {
     published: 'A wrap-up has already been published. Your version is available below.',
     wrapUp: 'Event wrap-up',
     count: 'How many came',
+    invalidCount: 'Enter a whole number from 0 to 999,999.',
     worked: 'What worked',
     improve: 'What to change',
     countHint: (n: number) => `${n} checked in. Include anyone who came without signing up.`,

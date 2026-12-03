@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import type { Crew } from '@nucleate/shared/crew';
 import { text } from '../text';
 import { Button } from '../ui/button';
@@ -9,11 +10,12 @@ interface Props {
   crew: Crew;
   save: Save;
   busy: boolean;
-  saving: Action['kind'] | undefined;
+  saving: Action | undefined;
   draft: ReturnType<typeof useCrewDrafts>['wrap'];
 }
 export function EventProgress({ crew, save, busy, saving, draft: [draft, write, clear] }: Props) {
   const { checkIn, wrapCount, wrapUp } = crew;
+  const published = useRef<HTMLHeadingElement>(null);
   const section = 'grid grid-cols-1 gap-12 border-t border-line pt-16';
   if (checkIn)
     return (
@@ -25,7 +27,7 @@ export function EventProgress({ crew, save, busy, saving, draft: [draft, write, 
           tabIndex={-1}
           data-crew-focus="check-in-status"
         >
-          {saving === 'attendance' ? w.savingCheckIn : w.checked(crew.checkInCount ?? 0)}
+          {saving?.kind === 'attendance' ? w.savingCheckIn : w.checked(crew.checkInCount ?? 0)}
         </p>
         {checkIn.length ? (
           <ul aria-label={w.attendees} className="divide-y divide-line">
@@ -35,7 +37,11 @@ export function EventProgress({ crew, save, busy, saving, draft: [draft, write, 
                   <input
                     type="checkbox"
                     className="size-20 shrink-0 accent-ink"
-                    checked={person.present}
+                    checked={
+                      saving?.kind === 'attendance' && saving.attendee === person.id
+                        ? saving.present
+                        : person.present
+                    }
                     data-crew-focus={'attendee-' + person.id}
                     aria-disabled={busy}
                     onChange={(e) => {
@@ -59,7 +65,12 @@ export function EventProgress({ crew, save, busy, saving, draft: [draft, write, 
   if (wrapUp)
     return (
       <section className={section} aria-label={w.wrapUp}>
-        <h2 className="w-fit text-title-sm" tabIndex={-1} data-crew-focus="publish-wrap">
+        <h2
+          ref={published}
+          className="w-fit text-title-sm"
+          tabIndex={-1}
+          data-crew-focus="publish-wrap"
+        >
           {w.wrapUp}
         </h2>
         <p className="w-fit">{w.came(wrapUp.attended)}</p>
@@ -75,7 +86,10 @@ export function EventProgress({ crew, save, busy, saving, draft: [draft, write, 
             draft.worked.trim() !== wrapUp.worked ||
             draft.change.trim() !== wrapUp.change) && (
             <details className="grid gap-8">
-              <summary className="min-h-control cursor-pointer content-center">
+              <summary
+                data-crew-focus="wrap-draft"
+                className="min-h-control cursor-pointer content-center"
+              >
                 {w.unpublished}
               </summary>
               <p>
@@ -87,7 +101,14 @@ export function EventProgress({ crew, save, busy, saving, draft: [draft, write, 
               <p className="whitespace-pre-wrap wrap-anywhere">
                 {w.improve}: {draft.change}
               </p>
-              <Button variant="quiet" onClick={() => clear(draft.submissionId)}>
+              <Button
+                variant="quiet"
+                data-crew-focus="wrap-discard"
+                onClick={() => {
+                  published.current?.focus();
+                  clear(draft.submissionId);
+                }}
+              >
                 {w.discardWrap}
               </Button>
             </details>
@@ -124,12 +145,17 @@ export function EventProgress({ crew, save, busy, saving, draft: [draft, write, 
         }}
       >
         <Field
-          data-crew-focus="attended"
+          data-crew-focus="wrap-attended"
           label={w.count}
           hint={w.countHint(wrapCount)}
           inputMode="numeric"
           pattern="[0-9]{1,6}"
-          maxLength={6}
+          maxLength={24}
+          error={/^[0-9]{1,6}$/.test(fields.attended) ? undefined : w.invalidCount}
+          onInvalid={(e) => {
+            e.preventDefault();
+            e.currentTarget.focus();
+          }}
           required
           readOnly={busy}
           value={fields.attended}
@@ -156,7 +182,7 @@ export function EventProgress({ crew, save, busy, saving, draft: [draft, write, 
           <Button
             type="submit"
             data-crew-focus="publish-wrap"
-            loading={saving === 'wrap'}
+            loading={saving?.kind === 'wrap'}
             aria-disabled={busy}
           >
             {w.publishWrap}

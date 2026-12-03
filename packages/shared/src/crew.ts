@@ -23,7 +23,7 @@ const words = z.string().trim().min(1).max(600);
 const wrapFields = { attended: z.int().min(0).max(999999), worked: words, change: words };
 export const wrapDraftSchema = z.object({
   submissionId: z.uuid(),
-  attended: z.string().max(6),
+  attended: z.string().max(24),
   worked: z.string().max(600),
   change: z.string().max(600),
 });

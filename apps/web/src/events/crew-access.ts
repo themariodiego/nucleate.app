@@ -55,10 +55,10 @@ export function useCrewAccess(chapter: string, id: string, member: string) {
     },
   });
   const boundary = crew?.verifyAt;
-  const hadRoster = useRef(false);
+  const [hadRoster, setHadRoster] = useState(false);
   useLayoutEffect(() => {
-    if (crew?.checkIn) hadRoster.current = true;
-    else if (state.kind === 'changed') hadRoster.current = false;
+    if (crew?.checkIn) setHadRoster(true);
+    else if (state.kind === 'changed') setHadRoster(false);
   }, [crew, state.kind]);
   useLayoutEffect(() => {
     if (boundary == null) return;
@@ -95,14 +95,23 @@ export function useCrewAccess(chapter: string, id: string, member: string) {
       key === 'notice' ||
       key === 'save-line' ||
       (original instanceof HTMLInputElement && original.readOnly);
+    const published =
+      state.kind === 'ready' &&
+      state.data.wrapUp &&
+      (key.startsWith('wrap-') || key === 'publish-wrap');
+    const successor = published
+      ? (card.current?.querySelector<HTMLElement>('[data-crew-focus="wrap-draft"]') ??
+        card.current?.querySelector<HTMLElement>('[data-crew-focus="publish-wrap"]'))
+      : undefined;
     const control =
-      confirmation && replaced
+      successor ??
+      (confirmation && replaced
         ? confirmation
         : original?.getClientRects().length
           ? original
           : key.startsWith('attendee-')
             ? card.current?.querySelector<HTMLElement>('[data-crew-focus="check-in-status"]')
-            : confirmation;
+            : confirmation);
     if (!control) return;
     control.focus({ preventScroll: true });
     const bounds = control.getBoundingClientRect();
@@ -122,7 +131,7 @@ export function useCrewAccess(chapter: string, id: string, member: string) {
     state,
     guard,
     card,
-    closedRoster: crew?.rolesOpen === false && hadRoster.current,
+    closedRoster: crew?.rolesOpen === false && hadRoster,
     crew,
     currency: state.kind === 'changed' ? undefined : (currency ?? lastCurrency),
   };
