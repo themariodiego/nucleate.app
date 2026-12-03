@@ -20,9 +20,7 @@ export function EventProgress({ crew, save, busy, saving, draft: [draft, write, 
       <section className={section} aria-label={w.checkIn}>
         <h2 className="w-fit text-title-sm">{w.checkIn}</h2>
         <p className="w-fit text-body-sm text-ink-soft" role="status">
-          {saving === 'attendance'
-            ? w.savingCheckIn
-            : w.checked(checkIn.filter((p) => p.present).length)}
+          {saving === 'attendance' ? w.savingCheckIn : w.checked(crew.checkInCount ?? 0)}
         </p>
         {checkIn.length ? (
           <ul aria-label={w.attendees} className="divide-y divide-line">

@@ -2,7 +2,7 @@ import { can, dateIn, eventCrewXp, momentOf } from '@nucleate/shared';
 import type { CrewChange } from '@nucleate/shared/crew';
 import { and, count, eq, isNotNull } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
-import { eventRoles, events, eventWraps, members, signups } from './schema';
+import { eventAttendance, eventRoles, events, eventWraps, members, signups } from './schema';
 import { settingsForTasks } from './settings';
 import { credit } from './xp';
 
@@ -52,22 +52,38 @@ export function progressFor(tx: Transaction, event: Event, actor: Member, now: D
   const checkIn =
     open && canTick(tx, event, actor)
       ? tx
-          .select({ id: members.id, name: members.name, present: signups.present })
+          .select({ id: members.id, name: members.name, recorded: eventAttendance.memberId })
           .from(signups)
           .innerJoin(members, eq(members.id, signups.memberId))
+          .leftJoin(
+            eventAttendance,
+            and(
+              eq(eventAttendance.eventId, signups.eventId),
+              eq(eventAttendance.memberId, signups.memberId),
+            ),
+          )
           .where(confirmed(event.id))
           .orderBy(members.name, members.id)
           .all()
+          .map(({ id, name, recorded }) => ({ id, name, present: recorded !== null }))
       : null;
   const writing = ended && !wrapUp && can(actor, 'manage-event-crew', { owner: event.ownerId });
-  const wrapCount = writing
-    ? (tx
-        .select({ n: count() })
-        .from(signups)
-        .where(and(confirmed(event.id), eq(signups.present, true)))
-        .get()?.n ?? 0)
-    : null;
-  return { rolesOpen: !ended, nextBoundary, checkIn, wrapCount, wrapUp };
+  const countAtDoor =
+    writing || checkIn
+      ? (tx
+          .select({ n: count() })
+          .from(eventAttendance)
+          .where(eq(eventAttendance.eventId, event.id))
+          .get()?.n ?? 0)
+      : null;
+  return {
+    rolesOpen: !ended,
+    nextBoundary,
+    checkIn,
+    checkInCount: checkIn ? countAtDoor : null,
+    wrapCount: writing ? countAtDoor : null,
+    wrapUp,
+  };
 }
 
 export function recordAttendance(
@@ -79,13 +95,23 @@ export function recordAttendance(
 ) {
   if (!canTick(tx, event, actor)) return 'forbidden';
   if (!windowFor(tx, event, now).open) return 'closed';
-  const rows = tx
-    .update(signups)
-    .set({ present: change.present })
+  const signup = tx
+    .select({ member: signups.memberId })
+    .from(signups)
     .where(and(confirmed(event.id), eq(signups.memberId, change.attendee)))
-    .returning({ id: signups.memberId })
-    .all();
-  if (!rows.length) return 'missing';
+    .get();
+  if (!signup) return 'missing';
+  if (change.present)
+    tx.insert(eventAttendance)
+      .values({ eventId: event.id, memberId: change.attendee })
+      .onConflictDoNothing()
+      .run();
+  else
+    tx.delete(eventAttendance)
+      .where(
+        and(eq(eventAttendance.eventId, event.id), eq(eventAttendance.memberId, change.attendee)),
+      )
+      .run();
 }
 
 /** The report, feed source and ledger rows commit in the same chapter transaction. */

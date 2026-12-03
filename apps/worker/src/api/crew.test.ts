@@ -383,6 +383,7 @@ it('releases a checked-in reservation and promotes the waiter while retaining wh
   });
   expect(await (await owner.read()).json()).toMatchObject({
     checkIn: [{ id: waiter.id, present: false }],
+    checkInCount: 1,
   });
   expect((await owner.write(tick)).status).toBe(404);
   const rejoined = await guest.write({ joined: true }, signup);

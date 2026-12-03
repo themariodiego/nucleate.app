@@ -20,7 +20,7 @@ These wait for the product owner. Asked and answered on 23 November 2026: Q11, Q
 
 **Question:** Should check-in extend beyond the scheduled end for late arrivals or corrections?
 
-**Working default:** The owner and members holding a crew role can tick or untick confirmed attendees from midnight on the start date in the chapter’s time zone until the event ends, including overnight events. The owner can enter a final headcount that includes walk-ins.
+**Working default:** The owner and members holding a crew role can tick or untick confirmed attendees from midnight on the start date in the chapter’s time zone until the event ends, including overnight events. A later cancellation releases the place and preserves the recorded attendance. The owner can enter a final headcount that includes walk-ins.
 
 ### Q88 · NA-50, final crew and wrap-up · 2026-12-03
 

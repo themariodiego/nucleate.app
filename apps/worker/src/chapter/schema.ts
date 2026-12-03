@@ -579,7 +579,6 @@ export const signups = sqliteTable(
       .references(() => members.id),
     status: text({ enum: ['confirmed', 'waiting'] }).notNull(),
     deviceZone: text(),
-    present: integer({ mode: 'boolean' }).notNull().default(false),
     createdAt,
   },
   (row) => [primaryKey({ columns: [row.eventId, row.memberId] })],
@@ -600,6 +599,20 @@ export const eventReminders = sqliteTable(
     read: integer({ mode: 'boolean' }).notNull().default(false),
   },
   (r) => [uniqueIndex('event_reminders_once').on(r.memberId, r.eventId)],
+);
+
+/** A person at the door stays counted even if their reservation is later released. */
+export const eventAttendance = sqliteTable(
+  'event_attendance',
+  {
+    eventId: text()
+      .notNull()
+      .references(() => events.id, { onDelete: 'cascade' }),
+    memberId: text()
+      .notNull()
+      .references(() => members.id),
+  },
+  (row) => [primaryKey({ columns: [row.eventId, row.memberId] })],
 );
 
 export const eventWraps = sqliteTable('event_wraps', {
