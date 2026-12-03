@@ -1,6 +1,6 @@
 # NA-47 · Approve or decline a proposal
 
-**Verdict — one settings amendment pending in the second correction.** Independent design review approved the corrected screens. Code review confirmed all three criteria and found one ordering in which a settings response still clears newer input.
+**Verdict — approved for independent QA.** The code and design reviewers approved the final settings amendment on `a589e76`. All seven independent checks passed on that revision.
 
 | Criterion | Review |
 | --- | --- |
@@ -64,3 +64,25 @@ The corrected build on `6eea62a` passed 35 focused browser cases, 1,181 unit and
 Code review confirmed all three criteria, equivalent-instant retries, first-subscription and reconnect updates on the proposer's list and detail, and preservation of later edits to the currency being saved. One overlapping settings case still needs an amendment. A lead who opened Settings in DKK submits only a chapter-name change after another lead changed the currency to JPY. While the name save is pending, the first lead explicitly chooses EUR and enters 125. The JPY response can discard both newer values. Preserve the explicit choice and amount, and verify that the next save persists EUR 125. See `apps/web/src/settings/settings-form.tsx:85`.
 
 Two non-blocking design notes remain. Long draft titles wrap, but Enter also inserts a hard line break. The published-event recovery label “Your edit to Who is it for?” could instead use the existing audience heading as part of its accessible name. See the phone and desktop captures `editable-title-enter` and `published-local-selected` under `test-results/design/na-47-r2/`.
+
+## Final amendment and independent review
+
+The held-response regression reproduced the last settings issue on the earlier revision. A lead saved only the chapter name while another lead's JPY settings were current. When the first lead chose EUR and entered a new limit before the name-save response arrived, the response discarded those edits. The amended merge keeps an explicit currency and amount entered after submission. The next save persists both through reload. Six focused desktop and phone cases and 33 Settings unit and Worker tests passed during the amendment.
+
+The independent code reviewer approved `a589e76`. AC1 covers the waiting queue, a question, the proposer's view of the decline reason and approval. AC2 confirms the proposer can open and edit the resulting draft. AC3 verifies two different leads are required above the chapter threshold. The reviewer found no remaining code issues.
+
+The independent design reviewer checked the overlapping save at both widths on the same revision. A second lead saved JPY 80. The first lead's name-only save retained focus and the EUR 125.50 just entered. The form identified both unsaved settings, and a second save persisted them through reload. Design approved with the two previously recorded optional notes about the title field and published-recovery label. The final phone and desktop captures are under `test-results/design/na-47-r2/name-save-*`.
+
+The builder recorded three fresh private acceptance films on the final revision, with all 15 captioned steps and 36 sampled phone-width frames. The independent QA stage records the versions for the gallery.
+
+## Final independent verification on `a589e76`
+
+| Check | Result |
+| --- | --- |
+| Types, lint and formatting | Passed. |
+| Related tests | 671 passed across 51 files. |
+| Story browser checks | All nine cases in the story specification passed, including the three criteria on desktop and phone. |
+| Unit and Worker tests | 1,181 passed across 84 files. |
+| Full browser suite | 522 passed, comprising 410 desktop and 112 phone cases. The eight groups matched every test in the unsharded listing, with zero skipped, flaky or unexpected cases. |
+| Backlog, migrations and isolation | Passed, including 215 chapter-isolation checks. |
+| Production and preview builds | Passed. The compressed shell was 176.6 KB of 180 KB. The planning, Settings and task routes measured 5.0, 4.3 and 9.5 KB respectively, each with a 60 KB budget. |

@@ -7070,12 +7070,12 @@
       "story": "6.3",
       "title": "Approve or decline a proposal",
       "parent": "NA-6",
-      "status": "In Review",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-63-approve-or-decline-a-proposal",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-02T23:50",
-      "updates": 12,
+      "updated": "2026-12-03T00:52",
+      "updates": 13,
       "comments": [
         {
           "at": "2026-12-02T18:42",
@@ -7148,6 +7148,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "Design approved the second correction at 390 and 1440 pixels. Code review confirmed all criteria and asked for one in-review amendment to pending Settings edits. Hold the response to a chapter-name save that reports another lead’s JPY currency, then keep EUR 125 explicitly typed during that save and persist it on the next save. QA awaits independent code approval and the final full checks."
+        },
+        {
+          "at": "2026-12-03T00:52",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Approved after independent code and design re-review at a589e76. All seven checks passed, including 522 distinct browser cases, 1,181 unit and Worker tests, and 215 isolation cases. Design verified that later EUR edits survive a concurrent JPY response at both widths. Optional notes remain on Enter in a long title and the wording of a recovered audience field. Independent QA can record all three criteria."
         }
       ]
     },
