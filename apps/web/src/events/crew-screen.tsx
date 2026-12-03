@@ -135,7 +135,8 @@ function Workspace({
     const entry = pending.current ?? held.current;
     // A verified closed roster ends the opportunity to retry. Its final count is authoritative
     // even if an individual write succeeded and its reply was lost.
-    if (entry?.change.kind === 'attendance' && crew?.rolesOpen === false) {
+    if (crew?.checkIn) setUnconfirmedCheckIn(false);
+    if (entry?.change.kind === 'attendance' && crew?.checkIn === null) {
       pending.current = undefined;
       held.current = undefined;
       setActive(undefined);
@@ -307,14 +308,18 @@ function Workspace({
         {crew.title}
       </Link>
       {issue}
-      {access.closedRoster && (
+      {access.lostRoster && (
         <p
           role="status"
           tabIndex={-1}
           data-crew-focus="check-in-status"
           className="w-fit text-body-sm"
         >
-          {unconfirmedCheckIn ? w.unconfirmedCheckIn : w.checkInClosed}
+          {unconfirmedCheckIn
+            ? w.unconfirmedCheckIn
+            : crew.rolesOpen
+              ? w.checkInUnavailable
+              : w.checkInClosed}
           {unconfirmedCheckIn && crew.wrapCount !== null && ' ' + w.checked(crew.wrapCount) + '.'}
         </p>
       )}

@@ -116,7 +116,7 @@ export function useCrewAccess(chapter: string, id: string, member: string) {
         card.current?.querySelector<HTMLElement>('[data-crew-focus="publish-wrap"]'))
       : undefined;
     const closedCheckIn =
-      state.kind === 'ready' && !state.data.rolesOpen && key.startsWith('attendee-')
+      state.kind === 'ready' && state.data.checkIn === null && key.startsWith('attendee-')
         ? card.current?.querySelector<HTMLElement>('[data-crew-focus="check-in-status"]')
         : undefined;
     const control =
@@ -148,7 +148,7 @@ export function useCrewAccess(chapter: string, id: string, member: string) {
     state,
     guard,
     card,
-    closedRoster: crew?.rolesOpen === false && hadRoster,
+    lostRoster: crew?.checkIn === null && hadRoster,
     crew,
     currency: state.kind === 'changed' ? undefined : (currency ?? lastCurrency),
   };

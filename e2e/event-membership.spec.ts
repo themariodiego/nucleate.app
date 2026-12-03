@@ -2,7 +2,7 @@ import { dateIn, outboxSchema } from '@nucleate/shared';
 import { expect } from '@playwright/test';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { test } from './support/evidence';
-import { gammaWith, names } from './support/gamma';
+import { gammaWith, names, ownPage } from './support/gamma';
 import { holdMemberResponse, returnToMemberTab } from './support/member-tab';
 import { wrapWorkshop } from './support/wrap-workshop';
 
@@ -74,7 +74,10 @@ test('the open crew roster follows the chapter date after a lead changes time zo
   const lead = await browser.newContext({ storageState: await page.context().storageState() });
   try {
     const setZone = async (timeZone: string | undefined) => {
-      const reply = await lead.request.patch(chapter.at + '/settings', { data: { timeZone } });
+      const reply = await lead.request.patch(chapter.at + '/settings', {
+        headers: ownPage(),
+        data: { timeZone },
+      });
       expect(reply.ok()).toBe(true);
     };
     await setZone(same);
@@ -89,10 +92,27 @@ test('the open crew roster follows the chapter date after a lead changes time zo
     } finally {
       await updated.remove();
     }
-    await expect(page.getByText('Check-in opens on the event’s chapter date.')).toBeFocused();
+    await expect(page.getByText('Check-in isn’t available right now.')).toBeFocused();
     await setZone(same);
     await expect(row).toBeVisible();
   } finally {
     await lead.close();
+  }
+});
+
+test('the owner reads recorded reservations in the past tense once signups close @phone', async ({
+  page,
+}) => {
+  const chapter = await gammaWith(page);
+  const seed = { Authorization: 'Bearer ' + (readSettings().SEED_TOKEN ?? '') };
+  const fixture = '/api/demo/c/' + chapter.slug + '/sample-event';
+  for (const [phase, heading, empty] of [
+    ['', 'Who’s coming', 'Nobody has signed up yet.'],
+    ['?phase=ended', 'Who signed up', 'Nobody signed up.'],
+  ]) {
+    expect((await page.request.post(fixture + phase, { headers: seed })).status()).toBe(201);
+    await page.goto('/' + chapter.slug + '/events/sample-workshop');
+    await expect(page.getByRole('heading', { name: heading })).toBeVisible();
+    await expect(page.getByText(empty, { exact: true })).toBeVisible();
   }
 });

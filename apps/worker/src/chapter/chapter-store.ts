@@ -777,12 +777,14 @@ export class ChapterStore extends DurableObject<Env> {
     now: Date,
     change: (tx: Transaction, actor: typeof members.$inferSelect) => Answer,
     eventTimesChanged = false,
+    onCommitted?: (answer: Answer) => void,
   ): Promise<Answer | undefined> {
     const [answer, nudged] = this.#withNotices(now, (tx) => {
       const actor = this.#actor(tx, userId);
       if (!actor) return [undefined, undefined] as const;
       return [change(tx, actor), this.#pass(tx, now, eventTimesChanged)] as const;
     });
+    if (answer !== undefined) onCommitted?.(answer);
     if (nudged) await this.#woken(nudged);
     return answer;
   }
@@ -1252,14 +1254,15 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /** A fixed, single-place published event for isolated local browser fixtures. */
-  sampleEvent(userId: string, phase?: 'day' | 'closing' | 'ended') {
+  sampleEvent(userId: string, phase?: 'day' | 'closing' | 'ended' | 'later') {
     if (this.env.ENVIRONMENT !== 'local') return false;
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
       if (!actor) return false;
       const now = clock.now();
       if (phase) {
-        const start = new Date(+now - (phase === 'ended' ? 7200000 : 0));
+        const offset = phase === 'ended' ? -2 : phase === 'later' ? 8 : 0;
+        const start = new Date(+now + offset * 3_600_000);
         const end = new Date(+start + (phase === 'closing' ? 10_000 : 3600000));
         const row = tx
           .update(events)
@@ -1502,6 +1505,10 @@ export class ChapterStore extends DurableObject<Env> {
           ? changeSettings(tx, actor.id, change, startedAs, now)
           : undefined,
       change.timeZone !== undefined,
+      (answer) => {
+        if (answer && 'changed' in answer && answer.changed.includes('timeZone'))
+          this.broadcast(liveEvents.events);
+      },
     );
   }
 

@@ -186,6 +186,7 @@ function MemberEvent({ id }: { id: string }) {
       </Card>
     );
   const event = result.data;
+  const rosterHeading = event.signupOpen ? words.attendees : words.signedUp;
   const roster = attendees ?? (checking ? event.attendees : undefined);
   const zone = timeZoneOrDevice(member.timeZone);
   const start = new Date(event.startsAt);
@@ -287,9 +288,9 @@ function MemberEvent({ id }: { id: string }) {
           aria-hidden={checking || undefined}
           className={`grid gap-8 ${checking ? 'invisible' : ''}`}
         >
-          <h2 className="w-fit text-title-sm">{words.attendees}</h2>
+          <h2 className="w-fit text-title-sm">{rosterHeading}</h2>
           {roster.length ? (
-            <ul aria-label={words.attendees} className="grid gap-4">
+            <ul aria-label={rosterHeading} className="grid gap-4">
               {roster.map((person) => (
                 <li key={person.id} className="w-fit wrap-anywhere">
                   {(!checking && person.name) || words.unnamed}
@@ -297,7 +298,9 @@ function MemberEvent({ id }: { id: string }) {
               ))}
             </ul>
           ) : (
-            <p className="text-body-sm text-ink-soft">{words.noAttendees}</p>
+            <p className="text-body-sm text-ink-soft">
+              {event.signupOpen ? words.noAttendees : words.nobodySignedUp}
+            </p>
           )}
         </section>
       )}
