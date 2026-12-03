@@ -7601,12 +7601,12 @@
       "story": "6.6",
       "title": "Check people in and wrap up",
       "parent": "NA-6",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-03T16:18",
-      "updates": 11,
+      "updated": "2026-12-03T16:24",
+      "updates": 16,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -7673,8 +7673,72 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In QA. Independent code and design review approved all three criteria on 22bdce9, with no remaining findings. All 610 browser cases (454 desktop and 156 phone), 1,216 unit and Worker tests, and 220 isolation tests passed. QA can record and publish the three criteria."
+        },
+        {
+          "at": "2026-12-03T16:23",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC1 — Crew check-in persists after reopening the roster: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Crew check-in persists after reopening the roster",
+              "path": "evidence/NA-50/ac1.webm",
+              "bytes": 731606,
+              "url": "https://nucleate-app-evidence.pages.dev/na-50/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-03T16:23",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC2 — The owner records turnout and both lessons: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "The owner records turnout and both lessons",
+              "path": "evidence/NA-50/ac2.webm",
+              "bytes": 1025616,
+              "url": "https://nucleate-app-evidence.pages.dev/na-50/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-03T16:23",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC3 — Publishing credits the crew and links the report in the feed: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Publishing credits the crew and links the report in the feed",
+              "path": "evidence/NA-50/ac3.webm",
+              "bytes": 1634252,
+              "url": "https://nucleate-app-evidence.pages.dev/na-50/ac3.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-03T16:24",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "Fresh independent QA on d7df181. All three criteria passed on demo data. I reviewed the 1280 × 720 originals and 390-pixel-wide frames throughout each film, including the final two seconds at finer intervals. Each criterion’s proof remained readable for at least two seconds.\n\nAC1 passed (23.08 s). Greta Example’s row changes from unticked to ticked, and the reopened roster shows her tick and “1 checked in” from 20.8 to 23.04 s. The standard film uses the desktop keyboard. A separate 390 × 844 touch-enabled Chromium run tapped Greta’s visible name and verified her tick and the count after reloading. Its screenshot, trace and result are in evidence/NA-50/originals/phone/.\n\nAC2 passed (21.72 s). Nora records 12 attendees, “Name badges helped people meet.” and “Open the doors earlier.” The headcount is readable from 9.6 to 11.6 s and both lessons are readable together in the reloaded draft from 19.6 to 21.68 s.\n\nAC3 passed (27.68 s). Carl’s two roles earn one 15 XP crew entry, visible from 16 to 18 s. Nora’s “Chapter workshop” feed entry is readable from 20 to 22 s. Opening it shows the attendance and both lessons from 25.2 to 27.2 s.\n\nWatch all three original MP4s at https://nucleate-app-evidence.pages.dev/na-50/. For a fresh recording on the local story app, run APP_ORIGIN=http://localhost:5250 pnpm seed and then APP_ORIGIN=http://localhost:5250 pnpm e2e:evidence e2e/na-50.spec.ts. The inspected originals and Playwright report are in evidence/NA-50/originals/ and extracted frames are in evidence/NA-50/frames/."
+        },
+        {
+          "at": "2026-12-03T16:24",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
     },
     {
       "key": "NA-7",
