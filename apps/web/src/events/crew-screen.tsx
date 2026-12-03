@@ -276,6 +276,16 @@ function Workspace({
         {crew.title}
       </Link>
       {issue}
+      {access.closedRoster && (
+        <p
+          role="status"
+          tabIndex={-1}
+          data-crew-focus="check-in-status"
+          className="w-fit text-body-sm"
+        >
+          {w.checkInClosed}
+        </p>
+      )}
       <EventProgress
         crew={crew}
         save={submit}

@@ -180,6 +180,7 @@ export const text = {
   crew: {
     checkIn: 'Check-in',
     savingCheckIn: 'Saving check-in…',
+    checkInClosed: 'Check-in has closed.',
     attendees: 'Confirmed attendees',
     noAttendees: 'No confirmed attendees yet.',
     checked: (n: number) => `${n} checked in`,

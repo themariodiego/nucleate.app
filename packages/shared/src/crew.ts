@@ -51,7 +51,7 @@ export const crewSchema = z.object({
   memberId: z.string(),
   title: z.string(),
   rolesOpen: z.boolean(),
-  nextBoundary: z.iso.datetime().nullable(),
+  nextBoundaryInMs: z.int().nonnegative().nullable(),
   checkIn: z.array(z.object({ id: z.string(), name: z.string(), present: z.boolean() })).nullable(),
   checkInCount: z.int().nonnegative().nullable(),
   wrapCount: z.int().nonnegative().nullable(),

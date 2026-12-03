@@ -19,7 +19,7 @@ function windowFor(tx: Transaction, event: Event, now: Date) {
   return {
     open: begun && !ended,
     ended,
-    nextBoundary: ended ? null : (begun ? event.endsAt : momentOf(day, 0, zone)).toISOString(),
+    nextBoundaryInMs: ended ? null : +(begun ? event.endsAt : momentOf(day, 0, zone)) - +now,
   };
 }
 
@@ -38,7 +38,7 @@ function confirmed(id: string) {
 }
 
 export function progressFor(tx: Transaction, event: Event, actor: Member, now: Date) {
-  const { open, ended, nextBoundary } = windowFor(tx, event, now);
+  const { open, ended, nextBoundaryInMs } = windowFor(tx, event, now);
   const wrapUp =
     tx
       .select({
@@ -78,7 +78,7 @@ export function progressFor(tx: Transaction, event: Event, actor: Member, now: D
       : null;
   return {
     rolesOpen: !ended,
-    nextBoundary,
+    nextBoundaryInMs,
     checkIn,
     checkInCount: checkIn ? countAtDoor : null,
     wrapCount: writing ? countAtDoor : null,

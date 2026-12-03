@@ -1,6 +1,6 @@
 import { liveEvents } from '@nucleate/shared';
 import { useLive } from '../api';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { useTabMember } from '../use-tab-member';
 import { keyboardIsOnPage } from '../ui/keyboard';
 import { fetchCrew } from './crew-api';
@@ -54,12 +54,17 @@ export function useCrewAccess(chapter: string, id: string, member: string) {
       if (event === liveEvents.eventProgress || event === liveEvents.events) guard.check();
     },
   });
-  const boundary = crew?.nextBoundary;
-  useEffect(() => {
-    if (!boundary) return;
+  const boundary = crew?.verifyAt;
+  const hadRoster = useRef(false);
+  useLayoutEffect(() => {
+    if (crew?.checkIn) hadRoster.current = true;
+    else if (state.kind === 'changed') hadRoster.current = false;
+  }, [crew, state.kind]);
+  useLayoutEffect(() => {
+    if (boundary == null) return;
     const timer = window.setTimeout(
       guard.check,
-      Math.min(2147483647, Math.max(0, Date.parse(boundary) - Date.now()) + 100),
+      Math.min(2147483647, Math.max(0, boundary - performance.now())),
     );
     return () => {
       clearTimeout(timer);
@@ -95,7 +100,9 @@ export function useCrewAccess(chapter: string, id: string, member: string) {
         ? confirmation
         : original?.getClientRects().length
           ? original
-          : confirmation;
+          : key.startsWith('attendee-')
+            ? card.current?.querySelector<HTMLElement>('[data-crew-focus="check-in-status"]')
+            : confirmation;
     if (!control) return;
     control.focus({ preventScroll: true });
     const bounds = control.getBoundingClientRect();
@@ -115,6 +122,7 @@ export function useCrewAccess(chapter: string, id: string, member: string) {
     state,
     guard,
     card,
+    closedRoster: crew?.rolesOpen === false && hadRoster.current,
     crew,
     currency: state.kind === 'changed' ? undefined : (currency ?? lastCurrency),
   };
