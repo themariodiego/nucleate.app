@@ -5,7 +5,7 @@ The orchestrator keeps this page true. It is the first thing a new session reads
 **Updated:** 2026-12-03 by the orchestrator
 **Phase:** 3. Epics 1–5 have been accepted. The four Playbooks and onboarding stories reached Done on main in [#12](https://github.com/themariodiego/nucleate.app/pull/12).
 **Current epic:** 6, Events, starts from accepted main at `ac6c18e`. [Draft PR #13](https://github.com/themariodiego/nucleate.app/pull/13)
-**Current stories:** All six Events stories are In Acceptance with public films. The whole-epic gate is running on the integrated branch.
+**Current stories:** Five Events stories are In Acceptance. Whole-epic security review returned NA-50 for first-sign-in access and membership revocation. The gate will resume after correction, independent review and QA.
 **Waiting for acceptance:** None.
 **Models:** This Codex Plus continuation uses Codex stage agents and high-effort independent QA.
 
@@ -53,6 +53,7 @@ One line per story or event, newest first: date, key, what happened, rounds, sen
 
 | Date | Key | What happened | Rounds | Send-backs |
 | --- | --- | --- | --- | --- |
+| 2026-12-03 | Epic 6 gate | The first integrated gate confirmed all 17 gallery films, the preview and the clean setup. Independent security review identified a high attendance-access finding and three medium issues. NA-50 returned to In Progress for the integrated correction. [Security review](reviews/epic-6-security-review.md) | — | Gate return |
 | 2026-12-03 | NA-50 | In Acceptance. Crew can check confirmed attendees in on a phone. Owners can publish the final headcount and lessons into the feed. Each distinct crew member earns 15 XP. Both independent reviewers approved the final correction. Independent regression passed 610 browser cases, 1,216 unit and Worker tests and 220 isolation tests. QA passed all three criteria and separately verified a touch on the attendee’s name at 390 pixels. The three original films matched their public copies and played and sought at phone width. [Review](reviews/na-50-review.md) · [Films](https://nucleate-app-evidence.pages.dev/na-50/) | 8 + 4 + 2 | 2 |
 | 2026-12-03 | NA-49 | In Acceptance. Members can claim crew roles, create linked checklist tasks as the event owner, and track planned and spent amounts against the approved estimate. Owner budget comparisons and return-to-tab recovery passed independent code and design review. Final checks passed 572 browser cases, 1,206 unit and Worker tests and 220 isolation cases. All three QA originals matched their public MP4s and played and sought at phone width. [Review](reviews/na-49-review.md) · [Videos](https://nucleate-app-evidence.pages.dev/na-49/) | 6 standalone, then 2 + 1 + 1 integrated rounds, with one final in-review correction | 2 |
 | 2026-12-03 | NA-47 | In Acceptance. Proposals can be approved into proposer-owned drafts, edited and published; over-limit budgets need distinct leads. Both independent reviewers approved the last settings amendment. The final checks passed 522 browser cases, 1,181 unit and Worker tests and 215 isolation cases. QA passed 3/3; the original videos matched their public copies and played and sought at 390 pixels. Q84–Q86 record the defaults. [Review](reviews/na-47-review.md) · [Videos](https://nucleate-app-evidence.pages.dev/na-47/) | 7 + 5 + 4, with one in-review settings amendment | 2 |

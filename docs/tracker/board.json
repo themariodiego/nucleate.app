@@ -7601,12 +7601,12 @@
       "story": "6.6",
       "title": "Check people in and wrap up",
       "parent": "NA-6",
-      "status": "In Acceptance",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-03T16:24",
-      "updates": 16,
+      "updated": "2026-12-03T16:32",
+      "updates": 17,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -7736,6 +7736,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-12-03T16:32",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Acceptance -> In Progress. Whole-epic security gate returned NA-50. A redeemed but unnamed membership must be ineligible for crew and named attendance in the store, and a lead needs a privacy-preserving way to revoke that membership. Correct roster invalidation when a chapter time-zone change alters the current event window. The same gate found two medium shared-browser issues on Events workflows: former-recipient reminder rows/counts on Home and Notifications, and a stale approval-limit draft that can save under a successor lead. Address these scoped regressions in the integrated correction, using the existing member guard and account-switch test conventions. See docs/reviews/epic-6-security-review.md. Stage and verify on the integrated epic code; QA will record the corrected story again."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
