@@ -330,11 +330,24 @@ export class ChapterStore extends DurableObject<Env> {
       const invited = tx.delete(invitations).where(named).returning().get();
       if (!invited) return false;
       if (before) {
-        const back = { status: 'active' as const, role: invited.role, email, updatedAt: now };
+        const back = {
+          status: 'active' as const,
+          role: invited.role,
+          email,
+          updatedAt: now,
+          redemptionRef: crypto.randomUUID(),
+        };
         tx.update(members).set(back).where(eq(members.id, before.id)).run();
         return true;
       }
-      const member = { id: crypto.randomUUID(), userId, name: '', email, role: invited.role };
+      const member = {
+        id: crypto.randomUUID(),
+        redemptionRef: crypto.randomUUID(),
+        userId,
+        name: '',
+        email,
+        role: invited.role,
+      };
       tx.insert(members)
         .values({ ...member, createdAt: now })
         .run();
@@ -460,7 +473,10 @@ export class ChapterStore extends DurableObject<Env> {
       if (!itsMark) return false;
       empty(tx);
       writeStartingContent(tx, startingRows(now, demoId));
-      if (people.length > 0) tx.insert(members).values(people).run();
+      if (people.length > 0)
+        tx.insert(members)
+          .values(people.map((person) => ({ ...person, redemptionRef: crypto.randomUUID() })))
+          .run();
       for (const person of people) if (person.name) stepDone(tx, person.id, 'profile', now);
       writeDemoTeams(tx, demoTeams, now);
       if (demoPlaybook) tx.insert(playbooks).values(demoPlaybook).run();
@@ -626,12 +642,18 @@ export class ChapterStore extends DurableObject<Env> {
       if (lead.id !== expected) return 'identity' as const;
       if (!lead.name || !can(lead, 'manage-members')) return;
       const waiting = tx
-        .select({ id: members.id, email: members.email })
+        .select({ id: members.id, reference: members.redemptionRef })
         .from(members)
         .where(and(eq(members.name, ''), ne(members.status, 'removed')))
-        .orderBy(members.email, members.id)
+        .orderBy(members.createdAt, members.id)
         .all();
-      return { memberId: lead.id, members: waiting };
+      return {
+        memberId: lead.id,
+        members: waiting.map(({ id, reference }) => {
+          if (!reference) throw new Error('An unfinished membership needs a redemption reference.');
+          return { id, reference };
+        }),
+      };
     });
   }
 
@@ -651,7 +673,7 @@ export class ChapterStore extends DurableObject<Env> {
     memberId: string,
     change: MemberChange,
     now: Date,
-    awaitingNameFor?: string,
+    pending?: { expectedMember: string; reference: string },
   ): Promise<
     { userId: string; person: Person } | { refused: 'gone' | 'lastLead' | 'identity' } | undefined
   > {
@@ -662,17 +684,18 @@ export class ChapterStore extends DurableObject<Env> {
     const answer = this.#db.transaction((tx): Answer => {
       const lead = this.#actor(tx, actor);
       if (!lead?.name || !can(lead, 'manage-members')) return;
-      if (awaitingNameFor !== undefined && awaitingNameFor !== lead.id)
-        return { refused: 'identity' };
+      if (pending && pending.expectedMember !== lead.id) return { refused: 'identity' };
       let placesChanged = false;
       const everybody = tx.select().from(members).all();
       // Recheck the name inside the removal transaction: a person may have completed setup since the list opened.
       const member = everybody.find((row) => row.id === memberId);
-      const removeBeforeName = awaitingNameFor !== undefined;
+      const removeBeforeName = pending !== undefined;
       if (
         !member ||
         (removeBeforeName
-          ? member.name || !('status' in change && change.status === 'removed')
+          ? member.name ||
+            member.redemptionRef !== pending.reference ||
+            !('status' in change && change.status === 'removed')
           : !member.name)
       )
         return { refused: 'gone' };
@@ -687,6 +710,23 @@ export class ChapterStore extends DurableObject<Env> {
         )
       )
         return { refused: 'lastLead' };
+      // A repeat may still need to settle the directory, but must keep the first audit and time.
+      if (pending && again) {
+        const [person] = this.#seen(eq(members.id, memberId), true, true);
+        if (!person) throw new Error('The removed membership is missing.');
+        return { userId: member.userId, person, placesChanged: false };
+      }
+      if (pending) {
+        tx.insert(auditLog)
+          .values({
+            id: crypto.randomUUID(),
+            kind: 'membership-removed',
+            memberId: lead.id,
+            detail: { targetId: memberId, reference: pending.reference },
+            createdAt: now,
+          })
+          .run();
+      }
       tx.update(members).set(changed(change, now)).where(eq(members.id, memberId)).run();
       if ('status' in change && change.status !== 'active') {
         placesChanged = leaveFutureEvents(tx, memberId, now);

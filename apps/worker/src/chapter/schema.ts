@@ -45,6 +45,7 @@ const skills = () => text({ mode: 'json' }).$type<string[]>().notNull().default(
  */
 export const members = sqliteTable('members', {
   id,
+  redemptionRef: text(),
   userId: text().notNull().unique(),
   name: text().notNull(),
   role: text({ enum: roles }).notNull(),
@@ -488,7 +489,9 @@ export const settings = sqliteTable('settings', {
 
 /** What an entry of the history holds, by its kind: the setting with its value before and after, or whose comment on which task a lead deleted. */
 export type AuditDetail =
-  Pick<SettingChanged, 'setting' | 'from' | 'to'> | { taskId: string; authorId: string };
+  | Pick<SettingChanged, 'setting' | 'from' | 'to'>
+  | { taskId: string; authorId: string }
+  | { targetId: string; reference: string };
 
 /**
  * The chapter's history: who did what, and when, written in the transaction that does it. `kind`
@@ -503,7 +506,7 @@ export const auditLog = sqliteTable('audit_log', {
   memberId: text()
     .notNull()
     .references(() => members.id),
-  kind: text({ enum: ['setting', 'comment-deleted'] }).notNull(),
+  kind: text({ enum: ['setting', 'comment-deleted', 'membership-removed'] }).notNull(),
   detail: text({ mode: 'json' }).$type<AuditDetail>().notNull(),
   createdAt,
 });

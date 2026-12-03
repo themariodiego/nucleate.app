@@ -267,6 +267,13 @@
       "when": 1796297449815,
       "tag": "0037_preserve_recorded_attendance",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "6",
+      "when": 1796327422184,
+      "tag": "0038_membership_redemption",
+      "breakpoints": true
     }
   ]
 }

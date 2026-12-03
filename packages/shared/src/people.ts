@@ -13,11 +13,12 @@ export type People = z.infer<typeof peopleSchema>;
 /** The lead's private management list; it never contributes contact details to the directory. */
 export const awaitingNameSchema = z.object({
   memberId: z.string(),
-  members: z.array(z.object({ id: z.string(), email: z.string().nullable() })),
+  members: z.array(z.object({ id: z.string(), reference: z.string().min(1) })),
 });
 export const removeAwaitingNameSchema = z.strictObject({
   status: z.literal('removed'),
   awaitingName: z.literal(true),
+  reference: z.string().min(1),
   expectedMember: z.string().min(1),
 });
 

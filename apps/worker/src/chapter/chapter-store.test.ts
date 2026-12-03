@@ -55,7 +55,7 @@ it('migrates when it wakes, and a second wake changes nothing', async () => {
     ]),
   );
   // Migration 0037 moves recorded attendance out of cancellable signups.
-  expect(first.applied).toHaveLength(38);
+  expect(first.applied).toHaveLength(39);
 
   await evictDurableObject(chapter);
   const second = await wake(chapter);

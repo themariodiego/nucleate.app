@@ -88,7 +88,7 @@ export const people = new Hono<InChapter>()
     if (!asked.success) return c.body(null, 400);
     const [chapter, id, actor] = [c.var.chapter, c.req.param('id'), c.var.userId];
     const store = chapterStore(c.env, chapter);
-    const pending = 'awaitingName' in asked.data ? asked.data.expectedMember : undefined;
+    const pending = 'awaitingName' in asked.data ? asked.data : undefined;
     const change = 'status' in asked.data ? { status: asked.data.status } : asked.data;
     const answer = await store.changeMember(actor, id, change, clock.now(), pending);
     if (!answer) return c.body(null, 403);
