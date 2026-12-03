@@ -36,7 +36,7 @@ test('a lead can revoke a redeemed invitation while the new member is naming the
     async function expectCardToFit(state: 'loading' | 'ready') {
       for (const width of [320, 390, 1440]) {
         await newMember.setViewportSize({ width, height: 844 });
-        expect(await misfits(newMember), 'Welcome ' + state + ' at ' + width).toEqual([]);
+        expect(await misfits(newMember), `Welcome ${state} at ${width}`).toEqual([]);
       }
       if (viewport) await newMember.setViewportSize(viewport);
     }
