@@ -47,7 +47,6 @@ import { text } from './text';
 import { Centred } from './ui/centred';
 import { KeepPlaybookFocus, PlaybookLoading } from './playbooks/playbook-loading';
 import { TitleTakesKeyboard } from './shell/chapter';
-import { PeopleScreen } from './people/people-screen';
 import { TeamScreen } from './teams/team-screen';
 import { TeamsScreen } from './teams/teams-screen';
 
@@ -62,6 +61,9 @@ function TaskScreen(props: ComponentProps<typeof TaskDetail>) {
     </Suspense>
   );
 }
+const PeopleScreen = lazy(async () => ({
+  default: (await import('./people/people-screen')).PeopleScreen,
+}));
 const SettingsScreen = lazy(async () => ({
   default: (await import('./settings/settings-screen')).SettingsScreen,
 }));
@@ -418,7 +420,11 @@ const publication = createRoute({
 const peopleOfChapter = createRoute({
   getParentRoute: () => chapter,
   path: 'people',
-  component: PeopleScreen,
+  component: () => (
+    <Suspense fallback={<LoadingCard />}>
+      <PeopleScreen />
+    </Suspense>
+  ),
 });
 const routes = root.addChildren([
   start,
