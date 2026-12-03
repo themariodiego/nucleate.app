@@ -17,12 +17,15 @@ interface Place {
 export function useCrewAccess(chapter: string, id: string, member: string) {
   const card = useRef<HTMLDivElement>(null);
   const place = useRef<Place | undefined>(undefined);
+  const draftWasOpen = useRef<boolean | undefined>(undefined);
   const rememberPlace = useCallback(() => {
     if (card.current)
       card.current.style.setProperty(
         '--crew-height',
         `${card.current.getBoundingClientRect().height}px`,
       );
+    const disclosure = card.current?.querySelector<HTMLDetailsElement>('details[data-wrap-draft]');
+    if (disclosure) draftWasOpen.current = disclosure.open;
     const active = document.activeElement;
     if (!(active instanceof HTMLElement) || !active.dataset.crewFocus) return;
     const saved: Place = { key: active.dataset.crewFocus };
@@ -79,8 +82,16 @@ export function useCrewAccess(chapter: string, id: string, member: string) {
     else if (state.kind === 'changed') setLastCurrency(undefined);
   }, [currency, state.kind]);
   useLayoutEffect(() => {
+    if (state.kind === 'checking' || state.kind === 'refused') return;
+    if (state.kind === 'ready' && draftWasOpen.current !== undefined) {
+      const disclosure = card.current?.querySelector<HTMLDetailsElement>(
+        'details[data-wrap-draft]',
+      );
+      if (disclosure) disclosure.open = draftWasOpen.current;
+    }
+    draftWasOpen.current = undefined;
     const saved = place.current;
-    if (state.kind === 'checking' || state.kind === 'refused' || !saved) return;
+    if (!saved) return;
     place.current = undefined;
     if (!keyboardIsOnPage()) return;
     const key = state.kind === 'ready' ? saved.key : 'recovery';
@@ -98,7 +109,8 @@ export function useCrewAccess(chapter: string, id: string, member: string) {
     const published =
       state.kind === 'ready' &&
       state.data.wrapUp &&
-      (key.startsWith('wrap-') || key === 'publish-wrap');
+      (key.startsWith('wrap-') || key === 'publish-wrap') &&
+      !((key === 'wrap-draft' || key === 'wrap-discard') && original?.getClientRects().length);
     const successor = published
       ? (card.current?.querySelector<HTMLElement>('[data-crew-focus="wrap-draft"]') ??
         card.current?.querySelector<HTMLElement>('[data-crew-focus="publish-wrap"]'))

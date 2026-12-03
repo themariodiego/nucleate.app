@@ -85,7 +85,7 @@ export function EventProgress({ crew, save, busy, saving, draft: [draft, write, 
           (Number(draft.attended) !== wrapUp.attended ||
             draft.worked.trim() !== wrapUp.worked ||
             draft.change.trim() !== wrapUp.change) && (
-            <details className="grid gap-8">
+            <details data-wrap-draft className="grid gap-8">
               <summary
                 data-crew-focus="wrap-draft"
                 className="min-h-control cursor-pointer content-center"
@@ -148,6 +148,7 @@ export function EventProgress({ crew, save, busy, saving, draft: [draft, write, 
           data-crew-focus="wrap-attended"
           label={w.count}
           hint={w.countHint(wrapCount)}
+          steady="always"
           inputMode="numeric"
           pattern="[0-9]{1,6}"
           maxLength={24}
