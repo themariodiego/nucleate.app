@@ -1,6 +1,7 @@
 import { evictDurableObject, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
-import { beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { clock } from '../clock';
 import { tasksSchema } from '@nucleate/shared';
 import { crewSchema } from '@nucleate/shared/crew';
 import worker from '../index';
@@ -21,12 +22,16 @@ async function signed(who: string) {
   const id = 'member-demo-' + who;
   return {
     id,
+    headers,
     read: (at = path, expected?: string) =>
       ask(at, { headers: { ...headers, ...(expected && { 'X-Expected-Member': expected }) } }),
     write: (change: object, at = path) =>
       ask(at, { method: 'PUT', headers, body: JSON.stringify({ expectedMember: id, ...change }) }),
   };
 }
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 const role = () => ({ kind: 'role', id: crypto.randomUUID(), name: 'Door' });
 beforeEach(async () => {
   expect(
@@ -155,12 +160,13 @@ it('checks stale spent edits and caps each total before writing', async () => {
 it.each(['paused', 'removed'] as const)(
   'releases only future crew assignments when a member is %s',
   async (status) => {
+    const now = new Date('2028-01-01T12:00:00Z');
+    vi.spyOn(clock, 'now').mockReturnValue(now);
     const store = env.CHAPTER.getByName('demo-alpha');
     const [owner, holder, replacement] = await Promise.all(
       ['alpha.member1', 'alpha.member2', 'alpha.lead'].map(signed),
     );
     if (!owner || !holder || !replacement) throw Error('missing members');
-    const now = new Date('2028-01-01T12:00:00Z');
     const future = role();
     await runInDurableObject(store, (_, { storage: { sql } }) => {
       sql.exec("UPDATE events SET starts_at=? WHERE id='alpha-poster'", now.getTime() + 1);
@@ -172,7 +178,15 @@ it.each(['paused', 'removed'] as const)(
     });
     expect((await owner.write(future)).ok).toBe(true);
     expect((await holder.write({ kind: 'claim', id: future.id })).ok).toBe(true);
-    await store.changeMember('demo-alpha.lead', holder.id, { status }, now);
+    expect(
+      (
+        await ask('/api/c/alpha/people/' + holder.id, {
+          method: 'PATCH',
+          headers: replacement.headers,
+          body: JSON.stringify({ status }),
+        })
+      ).status,
+    ).toBe(200);
     expect((await replacement.write({ kind: 'claim', id: future.id })).status).toBe(200);
     await runInDurableObject(store, (_, { storage: { sql } }) => {
       expect(sql.exec("SELECT holder_id FROM event_roles WHERE id='history'").one()).toEqual({

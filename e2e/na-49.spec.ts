@@ -35,13 +35,20 @@ test('AC2: checklist tasks appear on the board linked to the event @phone', asyn
     await expect(closeUp(page.getByRole('link', { name: task }))).toBeVisible();
     await expect(page.getByRole('link', { name: 'Welcome attendees' })).toBeVisible();
   });
-  await test.step('Read the event link on the board', async () => {
-    await page.getByRole('link', { name: 'Open event tasks on the board' }).press('Enter');
-    const card = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: task }) });
-    const back = card.getByRole('link', { name: title });
-    await back.scrollIntoViewIfNeeded();
-    await expect(closeUp(back)).toHaveAttribute('href', event);
-  });
+  await page.getByRole('link', { name: 'Open event tasks on the board' }).press('Enter');
+  for (const label of [task, 'Welcome attendees']) {
+    await test.step(`Read the event link for ${label.toLowerCase()}`, async () => {
+      const card = page
+        .getByRole('listitem')
+        .filter({ has: page.getByRole('link', { name: label, exact: true }) });
+      const entry = card.getByRole('link', { name: label, exact: true });
+      const back = card.getByRole('link', { name: title });
+      await back.scrollIntoViewIfNeeded();
+      await expect(closeUp(entry)).toBeVisible();
+      await expect(closeUp(back)).toBeVisible();
+      await expect(back).toHaveAttribute('href', event);
+    });
+  }
   await test.step('Open the room setup task', async () => {
     await page.getByRole('link', { name: task }).press('Enter');
     await expect(page.getByRole('heading', { name: task })).toBeVisible();
@@ -85,8 +92,9 @@ test('AC3: planned and spent totals compared with the approved estimate @phone',
         .getByRole('listitem')
         .filter({ has: page.getByText(label, { exact: true }) });
       await expect(closeUp(line.getByText(label, { exact: true }))).toBeVisible();
-      await expect(line).toContainText(planned);
-      await expect(line).toContainText(spent);
+      await expect(
+        closeUp(line.getByText(`DKK ${planned} planned · DKK ${spent} spent`, { exact: true })),
+      ).toBeVisible();
     });
   }
   await test.step('Compare spending with the approved estimate', async () => {
