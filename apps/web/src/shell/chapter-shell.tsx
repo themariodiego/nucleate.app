@@ -1,19 +1,22 @@
 import type { Me, OwnProfile } from '@nucleate/shared';
 import { Outlet, useLocation } from '@tanstack/react-router';
 import { Bar, MoreSheet, Rail, useWhere } from './navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { api, useAnswer } from '../api';
 import { WaitingForOnboarding } from '../onboarding-card';
 import { feedWaitingShape } from '../feed/feed-card';
 import { CouldNotLoadNotice, NothingHere } from '../home-screen';
 import { NotificationBell } from '../notifications/notifications-screen';
 import { WaitingForNotifications } from '../notifications/notifications-card';
-import { FirstSignIn, nobodyHere } from '../profile/profile-screens';
 import { text } from '../text';
 import { Card } from '../ui/card';
 import { Logo } from '../ui/logo';
 import { KeepChapter, KeepMe, MeInChapter, TitleTakesKeyboard } from './chapter';
 import { PlaceCard } from './places';
+
+const FirstSignIn = lazy(async () => ({
+  default: (await import('../profile/profile-screens')).FirstSignIn,
+}));
 
 /**
  * While the chapter is asked who the member is, Home's four cards unseen: they take the room Home
@@ -80,7 +83,11 @@ export function ChapterShell({ chapter }: { chapter: string }) {
 
   if (me.state === 'refused' && me.refusal !== 'failed' && !signedOut) {
     // One card for every way of not being there, as a member's page has its own (story 2.4).
-    return route === '/$chapter/people/$id' ? nobodyHere : <NothingHere />;
+    return route === '/$chapter/people/$id' ? (
+      <NothingHere title={text.person.nobody} says={text.person.checkAddress} />
+    ) : (
+      <NothingHere />
+    );
   }
   const member = me.state === 'ready' ? { ...me.data.member, ...kept } : undefined;
   if (me.state === 'ready' && !member?.name) {
@@ -90,7 +97,9 @@ export function ChapterShell({ chapter }: { chapter: string }) {
     };
     return (
       <KeepMe value={keep}>
-        <FirstSignIn me={me.data} onSaved={onSaved} />
+        <Suspense fallback={<p role="status">{text.load.waiting}</p>}>
+          <FirstSignIn me={me.data} onSaved={onSaved} />
+        </Suspense>
       </KeepMe>
     );
   }

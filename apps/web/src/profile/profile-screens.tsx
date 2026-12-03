@@ -2,7 +2,7 @@ import type { Me, OwnProfile } from '@nucleate/shared';
 import { useLocation, useNavigate } from '@tanstack/react-router';
 import { useContext, type ReactNode } from 'react';
 import { api, photoAt, useAnswer } from '../api';
-import { CouldNotLoadNotice, NothingHere, Notice, SignOut } from '../home-screen';
+import { CouldNotLoadNotice, Notice, SignOut } from '../home-screen';
 import { Bar } from '../ui/skeleton';
 import { KeepMe, useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
@@ -131,14 +131,6 @@ const personWaiting = (
   </Card>
 );
 
-/**
- * Nobody this person can see, at a member's page, the same card for every case. Outside the
- * chapter's shell, for somebody who is not a member there, with the way to their own chapter; inside
- * it, beside the rail, which is the way on there.
- */
-export const nobodyHere = (
-  <NothingHere title={text.person.nobody} says={text.person.checkAddress} />
-);
 const nobodyInChapter = (
   <Card>
     <Notice title={text.person.nobody}>

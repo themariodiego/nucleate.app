@@ -33,7 +33,6 @@ import { CrewOpening } from './events/crew-waiting';
 import { ProposalWaiting } from './events/proposal-waiting';
 import { EventScreen, EventsScreen } from './events/events-screen';
 import { PublicationScreen } from './feed/publication-screen';
-import { PersonScreen, ProfileScreen } from './profile/profile-screens';
 import { OnboardingScreen } from './onboarding-screen';
 import { Card } from './ui/card';
 import { ChapterShell } from './shell/chapter-shell';
@@ -62,6 +61,12 @@ function TaskScreen(props: ComponentProps<typeof TaskDetail>) {
 }
 const InvitationsScreen = lazy(async () => ({
   default: (await import('./invitations/invitations-screen')).InvitationsScreen,
+}));
+const ProfileScreen = lazy(async () => ({
+  default: (await import('./profile/profile-screens')).ProfileScreen,
+}));
+const PersonScreen = lazy(async () => ({
+  default: (await import('./profile/profile-screens')).PersonScreen,
 }));
 const PeopleScreen = lazy(async () => ({
   default: (await import('./people/people-screen')).PeopleScreen,
@@ -209,7 +214,9 @@ function Person(): ReactNode {
   const { id } = getRouteApi('/$chapter/people/$id').useParams();
   return (
     <NotificationDestination>
-      <PersonScreen key={id} id={id} />
+      <Suspense fallback={<LoadingCard />}>
+        <PersonScreen key={id} id={id} />
+      </Suspense>
     </NotificationDestination>
   );
 }
@@ -279,7 +286,11 @@ const notification = createRoute({
 const profile = createRoute({
   getParentRoute: () => chapter,
   path: 'profile',
-  component: ProfileScreen,
+  component: () => (
+    <Suspense fallback={<LoadingCard />}>
+      <ProfileScreen />
+    </Suspense>
+  ),
 });
 const invitations = createRoute({
   getParentRoute: () => chapter,
