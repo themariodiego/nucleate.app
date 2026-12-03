@@ -1,6 +1,6 @@
 # NA-50 · Check people in and wrap up
 
-**Returned for correction.** The check-in list needs to preserve an actual attendance record through cancellation and enforce the server’s end time on return to a tab. The review also found that opening wrap-up feedback can leave an unread notice on Home.
+**Second return.** All three criteria and the first review’s corrections passed independent re-review. Two newly identified boundary cases need correction before QA.
 
 | Criterion | Review |
 | --- | --- |
@@ -24,3 +24,14 @@ The reviewer inspected check-in, the private and published wrap-ups, recovery of
 - **Must fix · Another tab publishes.** When a private field disappears, focus the retained unpublished wording if present, or the published report. After explicitly discarding that draft, focus the published heading. See `after-other-owner-tab-publishes-tab.phone.png` and `after-discard.desktop.png` in the same directory.
 - **Must fix · Failed publication followed by success elsewhere.** A confirmed report appears alongside a stale retry button. Discarding the private draft still leaves other crew actions disabled. Resolve that pending write on the server-confirmed report, keep different wording for the owner, and restore the remaining actions. See `wrap-private-draft-closed.phone.png` and `wrap-private-draft-discarded.desktop.png`.
 - **Must fix · Invalid turnout.** A negative count produces only the browser’s generic format message. Provide a persistent inline message with the accepted whole-number range, linked to the field. See `wrap-format-error.phone.png`.
+
+## Second independent review
+
+The code reviewer approved all three criteria at `c6e78f6`. AC1 now taps the attendee’s name on a touch-enabled phone and checks the persisted result. Both reviewers verified the previously returned corrections. The design reviewer approved the story at 390 × 844 and 1440 × 900, including the notification destination, retained drafts and recovery after a failed action.
+
+- **Must fix · A chapter date that starts after midnight.** On 6 September 2026 in America/Santiago, the local clock skips midnight. Before the first real instant of that date, the previous calculation can return a negative delay and make the crew screen unavailable. Derive the first real instant of the chapter date and cover both sides of the transition. See `apps/worker/src/chapter/event-wrap.ts:22`.
+- **Must fix · Rejected check-in at the end of the event.** If a check-in write fails immediately before closing, the verified closed roster can leave an obsolete retry blocking the owner’s wrap-up fields. Resolve the expired write when the roster closes, retain a useful outcome message and let the owner write the wrap-up immediately. See `apps/web/src/events/crew-screen.tsx:146`.
+- **Should fix · Open private draft.** After same-owner verification, restore the expanded state and focused control when the owner left with Discard this draft focused. The current version retains the wording but collapses the disclosure. See `test-results/design/NA-50-r1/retained-draft-after-tab-return.phone.png`.
+- **Should fix · Validation layout.** Reserve two lines for either the turnout hint or its inline validation. Clearing the count currently moves the lesson fields and button up 18 pixels. See `test-results/design/NA-50-r1/count-error-during-edit.phone.png`.
+
+The first correction’s factory passed 602 browser cases (450 desktop, 152 phone), all 1,211 unit and Worker tests, and 220 isolation tests on product `325bbb5`.
