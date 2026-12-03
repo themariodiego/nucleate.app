@@ -1,4 +1,10 @@
-# Epic 6 event integration staging
+# Epic 6 event integration
+
+The NA-49 builder verified `7749cc4` against `0bb0b13`, which includes the accepted proposal, review, publication and registration flows. Migration `0034_event_crew` adds roles, budget lines and checklist links after the accepted `0033_direct_draft_receipt`. The 34 earlier SQL files and their snapshots match the review base byte for byte. The lead’s approval transaction stores the estimate on the event. A directly created event retains its own currency and an empty approved amount.
+
+A populated upgrade preserved the proposal, published event and feed rows for a KWD 95.007 approval, and a direct JPY publication kept its empty estimate. A member also published an approved event and compared actual spending against its DKK 200.37 estimate through the normal crew screen. The full factory passed 550 browser cases, 1,196 unit and Worker tests and 220 chapter isolation cases. The compressed production shell measured 177.3 KB and the crew route 4.5 KB.
+
+## Earlier staging rehearsal
 
 `chore/epic-6-crew-integration` joins the NA-49 crew builder handoff at `1e82710` with proposal and registration staging at `284a1f4`. The verified candidate is `2304d18`. The three screens use the common chapter-member guard and browser helper from `aada2b8`. Story review and acceptance remain on their respective branches.
 
