@@ -7607,12 +7607,12 @@
       "story": "6.6",
       "title": "Check people in and wrap up",
       "parent": "NA-6",
-      "status": "In Review",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-03T22:58",
-      "updates": 22,
+      "updated": "2026-12-03T23:06",
+      "updates": 23,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -7778,6 +7778,12 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "Whole-epic re-review at 5d59fd0. The three original NA-50 criteria passed the builder’s checks. Independent review and QA follow.\n\nPeople identifies an unfinished membership by an opaque reference. The lead’s response contains the target ID and redemption reference. The removal transaction verifies the acting lead, target, unfinished status and exact redemption, then records the lead, target, reference and server time in the private audit. Retrying the same removal settles the directory and preserves the original receipt. A new invitation creates a different reference on the historical member row, so an older confirmation cannot remove it. Migration 0038 gives existing unfinished memberships distinct stable references. Q89 records the working default that the registration reference appears in the lead’s private list. The joining person sees their own sign-in address.\n\nTab verification returns the lead to the same registration or armed confirmation. An account change focuses Reload page. If the registration disappeared, focus returns to Search. A failed removal keeps the full error, retry and cancel actions together on the affected row. A failed read identifies the unfinished-membership list and leaves the directory available. The welcome screen shows the logo, welcome card, form placeholders and accessible loading status. Real long synthetic email addresses fit the loading and completed forms at 320, 390 and 1440 pixels. Name receives focus when the form is ready.\n\nHome and Notifications restore a focused reminder or preference for the verified member. A pending preference write stays associated with its member through commit, refusal, lost reply and leaving and reopening the form before the reply arrives. Older unbound API callers, keyboard rollback and retry, sign-in, invitations and profile editing passed. The sign-in link and invitation screens retain their original initial loading path. The protected inbox and lead’s chapter onboarding manager load on navigation.\n\nThe final factory passed typecheck, lint, 751 related tests across 49 files, six story browser cases, and 1,223 unit and Worker tests across 91 files. The complete browser suite contains 632 distinct results, with 465 desktop and 167 phone. All eight shards matched the unsharded inventory with zero skipped, flaky or unexpected results. Repository checks passed backlog validation, migration replay, schema agreement, 220 isolation cases, and the build and asset budgets. The plain build measured 181,204 compressed bytes for the shell and 9,782 for its largest route (task). The preview measured 183,805 for the shell and 7,802 for its largest route (crew). The respective limits are 184,320 and 61,440 bytes. The affected 116-case browser sweep also passed. The six completed shard receipts survived a host restart, and the two remaining shards completed on the same revision and data.\n\nPrivate builder evidence is under `look/na-50-films/factory-5d59fd0/`. All 22 supplemental journeys and three original MP4s passed. The original films are AC1 21.40 s, AC2 21.52 s and AC3 26.24 s. Their 390-pixel frame sheets show the persisted check and count, the two lessons, one 15 XP award and the attributed feed link. The private notes include the screenshot map, six width/state examples, exact film timestamps and one-line results for the preceding rounds. The existing public QA gallery remains available. Alpha and Beta were reseeded at localhost port 5250."
+        },
+        {
+          "at": "2026-12-03T23:06",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Second independent review of the integrated gate correction closed all high and medium security findings in scope and approved the story criteria. Complete the redeemed-membership path: two invitations must expose distinguishable, matching non-secret references through the invitation lifecycle while redeemed emails stay private. Confirm/retry and its inline error must be in view when a lead returns to a lower People row on desktop. Clarify the architecture’s audit rule. The reviewers also identified focus for a notification read elsewhere and immediate covering on a definitive 401/404 preference denial. See docs/reviews/na-50-review.md. Q89 can use a revised nonblocking default."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
