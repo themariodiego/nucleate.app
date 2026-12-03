@@ -314,8 +314,7 @@ function Workspace({
           data-crew-focus="check-in-status"
           className="w-fit text-body-sm"
         >
-          {w.checkInClosed}
-          {unconfirmedCheckIn && ' ' + w.unconfirmedCheckIn}
+          {unconfirmedCheckIn ? w.unconfirmedCheckIn : w.checkInClosed}
           {unconfirmedCheckIn && crew.wrapCount !== null && ' ' + w.checked(crew.wrapCount) + '.'}
         </p>
       )}
