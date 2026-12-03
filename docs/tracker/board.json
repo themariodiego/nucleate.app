@@ -7601,12 +7601,12 @@
       "story": "6.6",
       "title": "Check people in and wrap up",
       "parent": "NA-6",
-      "status": "In Review",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-03T15:00",
-      "updates": 10,
+      "updated": "2026-12-03T16:18",
+      "updates": 11,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -7667,6 +7667,12 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "Second formal correction against 05c21b5. All three original acceptance criteria and the first review’s changes remain covered.\n\nThe chapter clock now finds the first real instant of the event’s local start date. In America/Santiago on 6 September 2026 the roster opens at 04:00 UTC, when the local clock jumps to 01:00. The signed-in Worker test observes a closed roster and 60,000 then 1 milliseconds remaining immediately before the jump, followed by an open roster and a positive delay to the event end at and after the jump. The shared date tests also cover Havana’s repeated midnight, Nuuk’s missing preceding hour and Kiritimati’s international-date-line offset. No other date schedule changed.\n\nA verified end to the event settles an outstanding attendance action for that signed-in member, removes its expired retry and lets the owner type immediately. The status says “Check-in closed before your last change was confirmed.” The owner also sees the final count from the chapter store. This wording makes no inference about one individual from an aggregate, and the private roster stays closed. The focused checkbox or retry moves to that status. The next Tab reaches turnout. Returning as another member removes the notice and the owner’s draft.\n\nThe browser tests send real writes in four timings and check both the HTTP result and the displayed total. A pre-commit refusal leaves zero. Losing a successful write response returns 503 to the browser and one recorded. A write delivered to the server after closing gets 409 and leaves zero. A successful write whose 200 response arrives after closing leaves one. A late response leaves the newly entered wrap-up lesson intact, and each scenario sends exactly one attendance write. All four passed on desktop and touch-enabled phone.\n\nThe same owner’s verification now restores an expanded private report disclosure and focus to Discard this draft. Its wording and control remain covered until the member check finishes. The turnout hint and validation reserve two lines in the narrow form column at both widths. A position assertion verifies that changing from valid to invalid leaves the following lesson field in place.\n\nImplementation is in the shared dates helper, chapter event-wrap calculation, crew access and workspace, the wrap-up field and shared field layout. The Worker crew spec, shared date tests, check-in-close, wrap-recovery and wrap-session specs provide regression coverage. The five targeted phone cases failed before the correction and all 16 first targeted desktop/phone recovery checks passed afterwards. All 24 focused dates and Worker checks and all eight final browser receipt cases passed. Q87 clarifies the existing default on chapter dates with a skipped midnight. This correction introduces no new owner decision.\n\nSecond-correction factory round 1 on 9716fa2 passed typecheck. Lint found numeric concatenation in the new browser assertion. The correction formats that number as text and records Q87’s date clarification.\nRound 2 on f146aa3 passed all seven checks. Typecheck and lint passed. All 704 related tests, six AC browser cases, 1,216 unit and Worker tests, and 610 full browser cases passed. The eight serial shards exactly matched the unsharded listing of 454 desktop and 156 phone cases, with zero skipped, flaky or unexpected results. The backlog and migrations passed. All 220 isolation tests and both builds passed. The shell is 178.2 KB of 180 KB compressed and the crew screen is 7.6 KB of 60 KB.\n\nI inspected 14 seeded Beta screenshots and 26 correction screenshots at 390 × 844 and 1440 × 900. All 12 visual correction cases passed. All three private films passed without a framing warning. At 390 pixels the films show the persistent tick, both distinct lessons, a single 15 XP credit, the linked chapter feed item and the report opened through it. The originals, selected frames, screenshots and inspection notes are in look/na-50-films/factory-f146aa3. Alpha and Beta are freshly seeded on the healthy localhost:5250 app. Earlier private and independent review evidence remains available."
+        },
+        {
+          "at": "2026-12-03T16:18",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Independent code and design review approved all three criteria on 22bdce9, with no remaining findings. All 610 browser cases (454 desktop and 156 phone), 1,216 unit and Worker tests, and 220 isolation tests passed. QA can record and publish the three criteria."
         }
       ]
     },

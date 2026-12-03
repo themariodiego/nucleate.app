@@ -1,10 +1,10 @@
 # NA-50 · Check people in and wrap up
 
-**Second return.** All three criteria and the first review’s corrections passed independent re-review. Two newly identified boundary cases need correction before QA.
+**Approved for QA.** Both independent reviewers approved all three criteria on `22bdce9`. The full independent regression passed on that commit.
 
 | Criterion | Review |
 | --- | --- |
-| Crew can check people in from a phone on the event day | The desktop and phone projects exercised Space on the checkbox and checked persistence after reload. Include a real tap on the labelled row in the phone project. |
+| Crew can check people in from a phone on the event day | AC1 taps the attendee’s name in the phone project, uses Space on desktop and verifies the check after reload. |
 | After the event the owner writes the turnout and lessons | AC2 records the headcount, what worked and what to change, then reads all three back after reload. |
 | Publication awards crew XP and puts the event in the feed | AC3 verifies one 15 XP award for a member holding two roles and follows the feed link to the published lessons. |
 
@@ -35,3 +35,21 @@ The code reviewer approved all three criteria at `c6e78f6`. AC1 now taps the att
 - **Should fix · Validation layout.** Reserve two lines for either the turnout hint or its inline validation. Clearing the count currently moves the lesson fields and button up 18 pixels. See `test-results/design/NA-50-r1/count-error-during-edit.phone.png`.
 
 The first correction’s factory passed 602 browser cases (450 desktop, 152 phone), all 1,211 unit and Worker tests, and 220 isolation tests on product `325bbb5`.
+
+## Final independent review
+
+Both reviewers checked the second correction on `22bdce9`. Only the board handoff differs from the tested product `f146aa3`.
+
+- **Crew check-in.** AC1 taps the name on the actual touch-enabled phone project, uses Space on desktop, and verifies the checked state after reload. The chapter date opens at its own first real instant, including the skipped Santiago midnight. Attendance survives a later reservation cancellation, which continues to release the place.
+- **Owner wrap-up.** The owner can immediately edit the headcount and both lessons at event close. An expired check-in retry gives way to the verified count. The tests distinguish refusals before commitment, lost successful replies and late responses. They check that a replacement member cannot see the former owner’s notice or wording.
+- **Publication.** AC3 verifies one 15 XP award for two roles held by one person and opens the published lessons from the chapter feed. A separate owner tab’s wording remains available for comparison. The Home feedback notification acknowledges an open without consuming newer activity.
+
+The design reviewer inspected closure with refused, lost and delayed check-in responses at 390 × 844 and 1440 × 900. In all four cases the closure notice received focus, the next Tab reached the verified headcount, and the owner could publish. The expanded private draft retained focus on Discard after returning to the tab. Showing the headcount error moved the lesson fields by zero pixels at both widths. Both reviewers reported no remaining findings. The final screenshots are under `test-results/design/NA-50-r2/`.
+
+| Independent check on 22bdce9 | Result |
+| --- | --- |
+| TypeScript and lint | Both passed |
+| Full unit and Worker suite | 1,216 passed across 89 files |
+| Full browser suite | 454 desktop and 156 phone cases passed. The eight shards matched the full inventory. No skipped, flaky or unexpected results. |
+| Repository checks | Backlog, migration replay, schema checks and 220 isolation tests passed. |
+| Bundle budgets | Shell 178.2 of 180 KB. Crew route 7.6 of 60 KB. All routes passed. |
