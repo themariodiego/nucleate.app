@@ -81,6 +81,8 @@ interface TabReturn {
   switchAccount?: { name: string; chapter: string } | ((other: Page) => Promise<void>);
   covered: () => Promise<void>;
   whileHeld?: () => Promise<void>;
+  /** Allow a successor read to settle before removing network interception. */
+  afterRelease?: () => Promise<void>;
 }
 
 /** Leave for a second tab in the same session and return with the authentic member read held. */
@@ -106,6 +108,10 @@ export async function returnToMemberTab(page: Page, options: TabReturn) {
     if (options.whileHeld) {
       await options.whileHeld();
       await options.covered();
+    }
+    if (options.afterRelease) {
+      read.release();
+      await options.afterRelease();
     }
   } finally {
     await read.remove();

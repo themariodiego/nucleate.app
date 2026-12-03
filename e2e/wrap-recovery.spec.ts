@@ -204,12 +204,16 @@ test('a roster response held across its cutoff stays covered when the owner retu
   // Observe any private row that re-enters the document after its real deadline, even briefly.
   const exposed: string[] = [];
   await page.exposeFunction('sawExpiredRow', () => exposed.push('row'));
+  const closed = page.getByRole('status').filter({ hasText: 'Check-in has closed.' });
   await returnToMemberTab(page, {
     url: chapter.url,
+    afterRelease: () => expect(closed).toBeFocused(),
     covered: () => expect(tick).toHaveCount(0),
+    switchAccount: () => chapter.fixture('?phase=closing'),
     whileHeld: async () => {
       await chapter.fixture('?phase=ended');
-      await page.clock.fastForward(2 * 60 * 60_000);
+      // Cross the ten-second cutoff while the real request is still within its 20-second timeout.
+      await page.clock.fastForward(12_000);
       await page.evaluate(() => {
         const record = (window as unknown as { sawExpiredRow: () => Promise<void> }).sawExpiredRow;
         new MutationObserver((mutations) => {
@@ -227,7 +231,6 @@ test('a roster response held across its cutoff stays covered when the owner retu
       });
     },
   });
-  await expect(page.getByRole('status').filter({ hasText: 'Check-in has closed.' })).toBeFocused();
   await expect(tick).toHaveCount(0);
   expect(exposed).toEqual([]);
 });

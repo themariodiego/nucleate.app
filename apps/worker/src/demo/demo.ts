@@ -169,7 +169,8 @@ const ofAChapter = new Hono<InChapter>()
   })
   .post('/sample-event', async (c) => {
     const phase = c.req.query('phase');
-    if (phase !== undefined && phase !== 'day' && phase !== 'ended') return c.body(null, 400);
+    if (phase !== undefined && phase !== 'day' && phase !== 'closing' && phase !== 'ended')
+      return c.body(null, 400);
     const created = await chapterStore(c.env, c.var.chapter).sampleEvent(c.var.userId, phase);
     return c.body(null, created ? 201 : 403);
   })

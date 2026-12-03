@@ -1211,17 +1211,18 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /** A fixed, single-place published event for isolated local browser fixtures. */
-  sampleEvent(userId: string, phase?: 'day' | 'ended') {
+  sampleEvent(userId: string, phase?: 'day' | 'closing' | 'ended') {
     if (this.env.ENVIRONMENT !== 'local') return false;
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
       if (!actor) return false;
       const now = clock.now();
       if (phase) {
-        const start = new Date(+now - (phase === 'day' ? 0 : 7200000));
+        const start = new Date(+now - (phase === 'ended' ? 7200000 : 0));
+        const end = new Date(+start + (phase === 'closing' ? 10_000 : 3600000));
         const row = tx
           .update(events)
-          .set({ startsAt: start, endsAt: new Date(+start + 3600000) })
+          .set({ startsAt: start, endsAt: end })
           .where(and(eq(events.id, 'sample-workshop'), eq(events.ownerId, actor.id)))
           .returning({ id: events.id })
           .get();
