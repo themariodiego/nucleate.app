@@ -1,6 +1,7 @@
 import {
   amountInMinor,
   roleDraftSchema,
+  wrapDraftSchema,
   budgetDraftSchema,
   decimalAmount,
   showAmount,
@@ -38,7 +39,14 @@ export function useCrewDrafts(scope: string, currency: string) {
     'localStorage',
   );
   const switching = useState<string>();
-  return { role, budget, switching };
+  const wrap = useStoredDraft(
+    scope + ':wrap',
+    wrapDraftSchema,
+    undefined,
+    'sessionStorage',
+    'localStorage',
+  );
+  return { role, budget, switching, wrap };
 }
 interface FormProps {
   save: Save;

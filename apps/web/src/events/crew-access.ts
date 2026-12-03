@@ -1,3 +1,5 @@
+import { liveEvents } from '@nucleate/shared';
+import { useLive } from '../api';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { useTabMember } from '../use-tab-member';
 import { keyboardIsOnPage } from '../ui/keyboard';
@@ -15,17 +17,20 @@ interface Place {
 export function useCrewAccess(chapter: string, id: string, member: string) {
   const card = useRef<HTMLDivElement>(null);
   const place = useRef<Place | undefined>(undefined);
+  const draftWasOpen = useRef<boolean | undefined>(undefined);
   const rememberPlace = useCallback(() => {
     if (card.current)
       card.current.style.setProperty(
         '--crew-height',
         `${card.current.getBoundingClientRect().height}px`,
       );
+    const disclosure = card.current?.querySelector<HTMLDetailsElement>('details[data-wrap-draft]');
+    if (disclosure) draftWasOpen.current = disclosure.open;
     const active = document.activeElement;
     if (!(active instanceof HTMLElement) || !active.dataset.crewFocus) return;
     const saved: Place = { key: active.dataset.crewFocus };
     if (
-      active instanceof HTMLInputElement &&
+      (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) &&
       active.selectionStart !== null &&
       active.selectionEnd !== null
     )
@@ -45,6 +50,29 @@ export function useCrewAccess(chapter: string, id: string, member: string) {
   );
   const { state, guard } = useTabMember(chapter, member, read, rememberPlace);
   const crew = state.kind === 'ready' ? state.data : undefined;
+  useLive(chapter, {
+    onFirstOpen: guard.check,
+    onReopen: guard.check,
+    onEvent: (event) => {
+      if (event === liveEvents.eventProgress || event === liveEvents.events) guard.check();
+    },
+  });
+  const boundary = crew?.verifyAt;
+  const [hadRoster, setHadRoster] = useState(false);
+  useLayoutEffect(() => {
+    if (crew?.checkIn) setHadRoster(true);
+    else if (state.kind === 'changed') setHadRoster(false);
+  }, [crew, state.kind]);
+  useLayoutEffect(() => {
+    if (boundary == null) return;
+    const timer = window.setTimeout(
+      guard.check,
+      Math.min(2147483647, Math.max(0, boundary - performance.now())),
+    );
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [boundary, guard]);
   // The writer stays mounted during a check so a browser without storage keeps its draft. Only
   // the fixed currency used in its storage key is retained. The guard supplies all visible data.
   const [lastCurrency, setLastCurrency] = useState<string>();
@@ -54,8 +82,16 @@ export function useCrewAccess(chapter: string, id: string, member: string) {
     else if (state.kind === 'changed') setLastCurrency(undefined);
   }, [currency, state.kind]);
   useLayoutEffect(() => {
+    if (state.kind === 'checking' || state.kind === 'refused') return;
+    if (state.kind === 'ready' && draftWasOpen.current !== undefined) {
+      const disclosure = card.current?.querySelector<HTMLDetailsElement>(
+        'details[data-wrap-draft]',
+      );
+      if (disclosure) disclosure.open = draftWasOpen.current;
+    }
+    draftWasOpen.current = undefined;
     const saved = place.current;
-    if (state.kind === 'checking' || state.kind === 'refused' || !saved) return;
+    if (!saved) return;
     place.current = undefined;
     if (!keyboardIsOnPage()) return;
     const key = state.kind === 'ready' ? saved.key : 'recovery';
@@ -70,12 +106,29 @@ export function useCrewAccess(chapter: string, id: string, member: string) {
       key === 'notice' ||
       key === 'save-line' ||
       (original instanceof HTMLInputElement && original.readOnly);
+    const published =
+      state.kind === 'ready' &&
+      state.data.wrapUp &&
+      (key.startsWith('wrap-') || key === 'publish-wrap') &&
+      !((key === 'wrap-draft' || key === 'wrap-discard') && original?.getClientRects().length);
+    const successor = published
+      ? (card.current?.querySelector<HTMLElement>('[data-crew-focus="wrap-draft"]') ??
+        card.current?.querySelector<HTMLElement>('[data-crew-focus="publish-wrap"]'))
+      : undefined;
+    const closedCheckIn =
+      state.kind === 'ready' && !state.data.rolesOpen && key.startsWith('attendee-')
+        ? card.current?.querySelector<HTMLElement>('[data-crew-focus="check-in-status"]')
+        : undefined;
     const control =
-      confirmation && replaced
+      closedCheckIn ??
+      successor ??
+      (confirmation && replaced
         ? confirmation
         : original?.getClientRects().length
           ? original
-          : confirmation;
+          : key.startsWith('attendee-')
+            ? card.current?.querySelector<HTMLElement>('[data-crew-focus="check-in-status"]')
+            : confirmation);
     if (!control) return;
     control.focus({ preventScroll: true });
     const bounds = control.getBoundingClientRect();
@@ -83,7 +136,10 @@ export function useCrewAccess(chapter: string, id: string, member: string) {
     const visible = document.elementFromPoint(bounds.left + bounds.width / 2, middle);
     if (bounds.top < 0 || bounds.bottom > innerHeight || !control.contains(visible))
       control.scrollIntoView({ block: 'center' });
-    if (control instanceof HTMLInputElement && saved.selection) {
+    if (
+      (control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement) &&
+      saved.selection
+    ) {
       const { start, end, direction } = saved.selection;
       control.setSelectionRange(start, end, direction);
     }
@@ -92,6 +148,7 @@ export function useCrewAccess(chapter: string, id: string, member: string) {
     state,
     guard,
     card,
+    closedRoster: crew?.rolesOpen === false && hadRoster,
     crew,
     currency: state.kind === 'changed' ? undefined : (currency ?? lastCurrency),
   };

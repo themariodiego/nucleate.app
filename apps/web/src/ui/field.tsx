@@ -20,9 +20,9 @@ interface Noted {
   errorNumber?: number | undefined;
   /**
    * Keeps the room of two lines under the control on a phone, where a sentence may take one line
-   * or two: nothing under the field moves when the hint and an error take each other's place.
+   * or two. A narrow form column can need the same room at every viewport width ('always').
    */
-  steady?: boolean | undefined;
+  steady?: boolean | 'always' | undefined;
 }
 
 /** A typed control under its label, with its hint or its error under it: what a field of either kind is made of. */
@@ -35,7 +35,7 @@ function Labelled({
   steady = false,
   children,
 }: Noted & { id: string; children: ReactNode }) {
-  const room = steady ? 'max-sm:min-h-two-lines' : '';
+  const room = steady === 'always' ? 'min-h-two-lines' : steady ? 'max-sm:min-h-two-lines' : '';
   return (
     <div className="grid gap-8">
       <label htmlFor={id} className="text-body-sm">

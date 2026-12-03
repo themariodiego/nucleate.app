@@ -8,6 +8,10 @@ export function CrewWaiting() {
     <div aria-busy>
       <div aria-hidden className="grid grid-cols-1 gap-24">
         {waitingLine(text.events.all, 'flex min-h-control-dense items-center text-title-sm')}
+        <div className="grid justify-items-start gap-8 border-t border-line pt-16">
+          {waitingLine(text.load.waiting, 'text-title-sm')}
+          {waitingLine(text.load.waiting, 'text-body-sm')}
+        </div>
         {[text.crew.roles, text.crew.tasks].map((label) => (
           <div key={label} className="grid justify-items-start gap-12 border-t border-line pt-16">
             {waitingLine(label, 'text-title-sm')}

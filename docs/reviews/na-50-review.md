@@ -1,0 +1,55 @@
+# NA-50 · Check people in and wrap up
+
+**Approved for QA.** Both independent reviewers approved all three criteria on `22bdce9`. The full independent regression passed on that commit.
+
+| Criterion | Review |
+| --- | --- |
+| Crew can check people in from a phone on the event day | AC1 taps the attendee’s name in the phone project, uses Space on desktop and verifies the check after reload. |
+| After the event the owner writes the turnout and lessons | AC2 records the headcount, what worked and what to change, then reads all three back after reload. |
+| Publication awards crew XP and puts the event in the feed | AC3 verifies one 15 XP award for a member holding two roles and follows the feed link to the published lessons. |
+
+## First independent code review
+
+- **Must fix · Touch input.** Use the touch-enabled phone project to tap the attendee row, check the result and reload. Keep desktop keyboard coverage. See `e2e/na-50.spec.ts:25`.
+- **Must fix · Attendance and cancellation.** A member can check in before the scheduled start, cancel the signup and disappear from the wrap-up count. Preserve recorded attendance when a reservation is cancelled, and test the sequence. See `apps/worker/src/chapter/event-wrap.ts:84`.
+- **Must fix · Feedback receipts.** The wrap-up feedback notice on Home takes the reader to the crew route without acknowledging the notice. Follow the existing notification destination flow and verify the bell count after opening it. See `apps/web/src/notifications/notifications-card.tsx:82`.
+- **Must fix · The roster deadline.** Computing the deadline from the phone clock can expose names after the scheduled cutoff on a slow clock or repeatedly re-read on a fast clock. Use the server’s timing and test both directions of skew. See `apps/web/src/events/crew-access.ts:62`.
+- **Should fix · Pending check-in.** Show the requested value beside the attendee immediately, keep the saving state apparent, and restore the verified value with an error if the write fails. See `apps/web/src/events/event-wrap.tsx:35`.
+
+## First independent design review
+
+The reviewer inspected check-in, the private and published wrap-ups, recovery of another tab’s wording, Home, XP and notifications at 390 × 844 and 1440 × 900. The following issues reproduced at both sizes.
+
+- **Must fix · Check-in closes.** If a focused attendee checkbox disappears when the event ends, returning to the tab leaves focus on the page body and the next Tab goes to the event link. Announce closure and put focus on that status. See `test-results/design/NA-50/after-check-in-close-next-tab.phone.png`.
+- **Must fix · Another tab publishes.** When a private field disappears, focus the retained unpublished wording if present, or the published report. After explicitly discarding that draft, focus the published heading. See `after-other-owner-tab-publishes-tab.phone.png` and `after-discard.desktop.png` in the same directory.
+- **Must fix · Failed publication followed by success elsewhere.** A confirmed report appears alongside a stale retry button. Discarding the private draft still leaves other crew actions disabled. Resolve that pending write on the server-confirmed report, keep different wording for the owner, and restore the remaining actions. See `wrap-private-draft-closed.phone.png` and `wrap-private-draft-discarded.desktop.png`.
+- **Must fix · Invalid turnout.** A negative count produces only the browser’s generic format message. Provide a persistent inline message with the accepted whole-number range, linked to the field. See `wrap-format-error.phone.png`.
+
+## Second independent review
+
+The code reviewer approved all three criteria at `c6e78f6`. AC1 now taps the attendee’s name on a touch-enabled phone and checks the persisted result. Both reviewers verified the previously returned corrections. The design reviewer approved the story at 390 × 844 and 1440 × 900, including the notification destination, retained drafts and recovery after a failed action.
+
+- **Must fix · A chapter date that starts after midnight.** On 6 September 2026 in America/Santiago, the local clock skips midnight. Before the first real instant of that date, the previous calculation can return a negative delay and make the crew screen unavailable. Derive the first real instant of the chapter date and cover both sides of the transition. See `apps/worker/src/chapter/event-wrap.ts:22`.
+- **Must fix · Rejected check-in at the end of the event.** If a check-in write fails immediately before closing, the verified closed roster can leave an obsolete retry blocking the owner’s wrap-up fields. Resolve the expired write when the roster closes, retain a useful outcome message and let the owner write the wrap-up immediately. See `apps/web/src/events/crew-screen.tsx:146`.
+- **Should fix · Open private draft.** After same-owner verification, restore the expanded state and focused control when the owner left with Discard this draft focused. The current version retains the wording but collapses the disclosure. See `test-results/design/NA-50-r1/retained-draft-after-tab-return.phone.png`.
+- **Should fix · Validation layout.** Reserve two lines for either the turnout hint or its inline validation. Clearing the count currently moves the lesson fields and button up 18 pixels. See `test-results/design/NA-50-r1/count-error-during-edit.phone.png`.
+
+The first correction’s factory passed 602 browser cases (450 desktop, 152 phone), all 1,211 unit and Worker tests, and 220 isolation tests on product `325bbb5`.
+
+## Final independent review
+
+Both reviewers checked the second correction on `22bdce9`. Only the board handoff differs from the tested product `f146aa3`.
+
+- **Crew check-in.** AC1 taps the name on the actual touch-enabled phone project, uses Space on desktop, and verifies the checked state after reload. The chapter date opens at its own first real instant, including the skipped Santiago midnight. Attendance survives a later reservation cancellation, which continues to release the place.
+- **Owner wrap-up.** The owner can immediately edit the headcount and both lessons at event close. An expired check-in retry gives way to the verified count. The tests distinguish refusals before commitment, lost successful replies and late responses. They check that a replacement member cannot see the former owner’s notice or wording.
+- **Publication.** AC3 verifies one 15 XP award for two roles held by one person and opens the published lessons from the chapter feed. A separate owner tab’s wording remains available for comparison. The Home feedback notification acknowledges an open without consuming newer activity.
+
+The design reviewer inspected closure with refused, lost and delayed check-in responses at 390 × 844 and 1440 × 900. In all four cases the closure notice received focus, the next Tab reached the verified headcount, and the owner could publish. The expanded private draft retained focus on Discard after returning to the tab. Showing the headcount error moved the lesson fields by zero pixels at both widths. Both reviewers reported no remaining findings. The final screenshots are under `test-results/design/NA-50-r2/`.
+
+| Independent check on 22bdce9 | Result |
+| --- | --- |
+| TypeScript and lint | Both passed |
+| Full unit and Worker suite | 1,216 passed across 89 files |
+| Full browser suite | 454 desktop and 156 phone cases passed. The eight shards matched the full inventory. No skipped, flaky or unexpected results. |
+| Repository checks | Backlog, migration replay, schema checks and 220 isolation tests passed. |
+| Bundle budgets | Shell 178.2 of 180 KB. Crew route 7.6 of 60 KB. All routes passed. |

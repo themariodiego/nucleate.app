@@ -78,15 +78,17 @@ export function Told({
   const { chapter, member } = useMe();
   const subject = 'subject' in told ? told.subject : { ...told.task, kind: 'task' };
   const to =
-    subject.kind === 'scheduled-event'
-      ? '/$chapter/events/$id'
-      : subject.kind === 'task'
-        ? '/$chapter/task/$id'
-        : subject.kind === 'playbook'
-          ? '/$chapter/playbooks/$id'
-          : subject.kind === 'member'
-            ? '/$chapter/people/$id'
-            : '/$chapter/publications/$id';
+    subject.kind === 'wrap-up'
+      ? '/$chapter/events/$id/crew'
+      : subject.kind === 'scheduled-event'
+        ? '/$chapter/events/$id'
+        : subject.kind === 'task'
+          ? '/$chapter/task/$id'
+          : subject.kind === 'playbook'
+            ? '/$chapter/playbooks/$id'
+            : subject.kind === 'member'
+              ? '/$chapter/people/$id'
+              : '/$chapter/publications/$id';
   if (fromBell)
     return (
       <li>
@@ -160,17 +162,25 @@ export function WaitingForNotifications({ busy }: { busy?: boolean }) {
  * the tasks assigned to them and the suggestions of theirs that were published, each leading to
  * the task. The bell, emails, the digest and the settings are story 4.4's.
  */
-export function NotificationsCard({ refreshSteps }: { refreshSteps: () => void }) {
+export function NotificationsCard({
+  refreshSteps,
+  refreshFeed,
+}: {
+  refreshSteps: () => void;
+  refreshFeed: () => void;
+}) {
   const { chapter, member } = useMe();
   const loaded = useAnswer(() => api.notifications(chapter.slug));
   const refreshHome = () => {
     loaded.refresh();
     refreshSteps();
+    refreshFeed();
   };
   useLive(
     chapter.slug,
     {
       onEvent: (event) => {
+        if (event === liveEvents.eventProgress) refreshFeed();
         if (event === liveEvents.notifications) loaded.refresh();
         if (event === liveEvents.onboarding || event === liveEvents.tasks) refreshSteps();
       },

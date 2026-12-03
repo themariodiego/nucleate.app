@@ -7601,13 +7601,144 @@
       "story": "6.6",
       "title": "Check people in and wrap up",
       "parent": "NA-6",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-03T16:24",
+      "updates": 16,
+      "comments": [
+        {
+          "at": "2026-12-03T06:59",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-12-03T06:59",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 22a3ebb."
+        },
+        {
+          "at": "2026-12-03T11:13",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-03T11:13",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Built against 22a3ebb. The red story spec failed for all three missing interactions before implementation. e2e/na-50.spec.ts now covers a crew member checking in a confirmed signup on a phone, the owner saving the count and two lessons after the event, and publication of the chapter feed entry and the crew’s XP. e2e/wrap-session.spec.ts also covers a pending write across a real browser account change, protected drafts and focus, live publication in a second browser, and a competing owner tab.\n\nThe active event owner or a member holding a crew role can mark confirmed signups present and undo a tick. Waitlisted, cancelled and unrelated members are excluded. The window runs from midnight on the event’s start date in the chapter’s time zone to its scheduled end, including overnight or multi-day events. At the end the roster closes, role claims are fixed, and the owner’s report starts with the number checked in. The owner can include walk-ins or correct that final count and writes up to 600 characters for each required lesson. Private text is scoped to the member, event and current tab, survives reload, and is covered during membership verification. A different draft remains available to its owner after another tab publishes.\n\nOnly the event owner can publish the report. The chapter store records a single final wrap-up and credits each distinct role holder 15 XP in the same transaction. Multiple roles still earn 15 XP. An owner earns XP by holding a role. A matching retry succeeds without extra awards, and a conflicting second publication preserves the first. The wrap-up has its own chapter feed item, event link, cheers and comments. Feedback on the original event announcement stays attached to that announcement. Home and an already open crew tab can see publication without a manual reload.\n\nThe main changes are the chapter’s additive migration 0036 after 0035, chapter/event-wrap.ts, crew.ts, feed.ts and xp.ts, shared crew/permission/award definitions, events/event-wrap.tsx and crew-access.ts, Home, feed and notification links, Beta demo seed, and browser, Worker and upgrade coverage. The populated upgrade test checks historical awards, prior event signups, role holders and the original chapter feed. The API test separately verifies that cheers and comments survive publication. The original migrations through 0035 are unchanged. The schema, server work and product screens are split into separate commits for review. docs/ARCHITECTURE.md and docs/GAMIFICATION.md document the rules. Q87 and Q88 in docs/handoff/questions.md ask whether attendance corrections should extend past the end and whether a final role list or published notes should be editable.\n\nTry the seeded Beta chapter. Open Volunteer open house as Bjarke Sample and tick Birk Sample. Then open Meet the outreach team as Bodil Sample, write the two lessons and publish. Bjarke’s Home shows the new event entry and his 15 XP award.\nFactory rounds (the numbers refer to the seven checks in the builder loop):\n\n1. Typecheck passed. Lint found six issues. Tightened types and removed redundant branches.\n2. Typecheck passed. Lint found one unsafe matcher in the announcement-feedback test. Replaced it with typed assertions.\n3. Typecheck and lint passed. Related tests found an expected historical ledger row missing its new nullable event field. The test now verifies that old task awards retain their values and have a null event reference.\n4. Checks 1–5 passed. A phone-size recording review prompted a separate close-up for the feed announcement. The browser regression run was interrupted in the first shard to make that change.\n5. Checks 1–5 passed. The whole browser run caught a 124.34 px shift during crew loading, over the existing 110 px limit. Adjusted the reserved layout and checked the original test at both widths.\n6. Checks 1–5 passed. A Playbooks regression test left a published editor early because its locator also matched an unsaved preview heading. The trace showed the list read racing the pending publication. It now waits for the published h1 before checking both tabs’ guides.\n7. Checks 1–5 passed. An onboarding regression tried to scroll invisible placeholder text for “You have 0 XP.” The archived trace identified the hidden element. The same test now scrolls the visible total, preserving its checks of award count, feed count and focus. Two targeted repetitions passed.\n8. All seven checks passed on ba600e5. Typecheck and lint passed. All 681 related tests, six desktop and phone story cases, and 1,209 full unit and Worker tests passed. The eight serial Playwright shards matched all 586 identities in the unsharded inventory (442 desktop, 144 phone, zero skipped, flaky or unexpected). The backlog and database migration checks passed, as did all 220 chapter-isolation tests, the preview and nameless builds and the bundle budgets. The shell measured 178.2 KB compressed of 180 KB, and the crew route 7.0 KB of 60 KB.\n\nI inspected seven seeded states at both 390 and 1440 pixels. A touch on Birk’s 52 CSS-pixel row updated his status and the count. The keyboard could publish the completed form, both lessons remained readable, Bjarke’s Home showed the single award and new chapter entry, and Bodil’s notification linked its cheer to the report. The three final private recordings passed without missed close-ups or framing warnings. At 390 pixels the first shows the tick after reopening, the second shows the count and both lessons, and the third shows Carl’s 15 XP, the separate feed line and the linked wrap-up. Originals, screenshots, the recording log, inspected frames and notes are in look/na-50-films/factory-ba600e5/ in the story checkout. The three MP4s run 23.88, 21.56 and 29.40 seconds. Beta and Alpha are freshly reseeded for a hands-on review."
+        },
+        {
+          "at": "2026-12-03T11:24",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. First independent review returned NA-50. Verify a real touch on the phone, with keyboard coverage on desktop. Keep checked-in attendance in the final count across signup cancellation. Acknowledge Home wrap-up feedback on open. Schedule roster expiry from server timing despite a fast or slow phone clock. Announce and focus check-in closure when a focused row disappears. Focus retained private wording after another tab publishes, then the published report after discard. A server-confirmed wrap-up supersedes stale publish retries and releases unrelated actions while preserving other wording. Give an invalid headcount a persistent associated whole-number range error. Show the pending attendee value while saving if feasible. Reproductions and screen paths are in docs/reviews/na-50-review.md."
+        },
+        {
+          "at": "2026-12-03T13:21",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-03T13:21",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "First review correction against 840a870. All eight required corrections and the pending-checkbox suggestion have corresponding browser or Worker coverage.\n\n1. On a touch-enabled 390 px phone the AC1 spec now taps the attendee’s visible name, checks the checkbox and count, and reopens the list to confirm persistence. Desktop continues to operate the checkbox with Space. While a write is pending the row shows the requested value with “Saving check-in…”. A refusal restores the verified value and exposes Retry. A real retry confirms the tick.\n2. Attendance now lives independently of reservations. Migration 0037 copies every existing tick from 0036 before dropping the earlier column. A confirmed member can still cancel and free their place for the next waiting member. Rejoining the queue preserves the original attendance, and a waitlisted person cannot be newly checked in. The roster lists confirmed signups. Its checked-in total and the wrap-up’s starting count include everyone actually checked in. The populated 0035 and 0036 upgrade tests and the cancellation/promotion/rejoin test all pass.\n3. Home feedback links now open the crew route through the existing notification destination. Opening it marks that entry read, reloading or going Forward preserves later unread feedback, and explicitly opening that newer activity acknowledges it once.\n4. The chapter store sends milliseconds remaining until the next boundary. The browser subtracts elapsed time on its monotonic clock from request dispatch, issues a fresh authenticated read when needed and never replays a write. One day of device clock skew in either direction leaves the roster open for its proper window and closes it at the server’s end. A return with an old roster reply held across the cutoff keeps the names covered. When a focused checkbox disappears, “Check-in has closed.” is announced and focused. The next Tab reaches the owner’s headcount.\n5. When a different tab publishes, a displaced private field or Retry button gives focus to “Your unpublished draft” if this tab has different wording, or to the published report heading otherwise. Explicitly discarding the private text focuses the published heading. A verified report settles either an outstanding or failed publish, releases other crew actions and preserves different wording. The regression creates the event’s checklist after discarding the conflicting draft.\n6. Invalid turnout keeps the entered value and both lessons. The field displays and announces “Enter a whole number from 0 to 999,999.”, links to that message and receives focus on submission. A correction clears the error and publishes normally.\n\nThe principal changes are apps/web/src/app.tsx, events/crew-api.ts, crew-access.ts, crew-screen.tsx and event-wrap.tsx, the shared crew contract, Worker schema, attendance migration and event-wrap.ts, plus the NA-50 browser, recovery, Worker and populated migration tests. The chapter clock fixture supplies a short deadline only for local synthetic tests. The reviewer’s concerns were covered by the existing working defaults in Q87 and Q88. Q87 now explicitly says that a later cancellation releases the reservation and preserves recorded turnout. The signed-in Beta demo flow and owner-only publication rules are the same as in the original handoff.\n\nCorrection verification began with the Worker returning 0 instead of 1 after a checked-in guest cancelled, and seven red browser reproductions on the prior product. The 26 initial focused desktop and phone cases passed after the changes. The retained private traces also showed the difference between a genuine late response and an ordinary 20-second API timeout.\n\nCorrection round 1 (021c2aa) passed typecheck and lint. I interrupted the run during related tests to correct the extra delayed-response fixture. Advancing an in-flight request by two hours triggered the app’s ordinary transport timeout. The test now crosses a ten-second local event cutoff within the HTTP deadline and releases the interceptor after the follow-up authenticated read. The trace showed that removing it during dispatch could leave that read suspended. Three desktop and three phone repetitions passed.\nCorrection round 2 (9fd845a) passed typecheck and lint. The related tests found two exact schema expectations that still counted 37 migrations and 35 tables. The chapter reset now explicitly empties event attendance, and the wake/abandon tests require its table, 38 applied migrations and all 36 application tables empty. All 23 chapter-store tests passed before restarting the factory.\nCorrection round 3 (325bbb5) passed checks 1–5. The existing event-loading test found an additional past Chapter workshop in Alpha, which made that list one 79 px row taller than the three-event seed. The trace and screenshot show the extra record. I restored the standard demo seed and kept the original 27 px layout assertion.\nCorrection round 4 passed all seven checks on the unchanged 325bbb5. Typecheck and lint passed, along with all 683 related tests, six story browser cases and all 1,211 unit and Worker tests. The serial full browser suite matched all 602 cases in the unsharded inventory (450 desktop, 152 phone, zero skipped, flaky or unexpected). The backlog and migrations passed. All 220 chapter-isolation tests passed. Preview and nameless builds passed, with the shell at 178.2 KB compressed of 180 KB and the crew route at 7.4 KB of 60 KB.\n\nThe correction evidence is in look/na-50-films/factory-325bbb5. All three private films passed. The 390 px frames show Greta’s persisted tick, both distinct lessons, Carl’s single 15 XP award, Nora’s chapter announcement and the linked report. All 16 correction scenarios passed across 390 × 844 and 1440 × 900. I inspected 14 seeded screenshots and 24 correction screenshots covering focus, retry, pending values, range validation, and retained private wording. When the first desktop roster capture caught the loading screen, I kept it and took a new capture after the confirmed roster appeared. Both chapters are freshly seeded on the healthy localhost:5250 app. Prior private originals, the initial review findings and independent review evidence are preserved."
+        },
+        {
+          "at": "2026-12-03T13:27",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Second independent review returned two must-fixes. When the chapter skips midnight (America/Santiago on 6 September 2026), calculate the first real instant of its event date and test both sides so the crew view stays available. When the verified roster closes after a failed or uncertain check-in attempt, release the obsolete retry and unlock the wrap-up editor immediately with an accurate status. Design approved the original corrections and suggests retaining an expanded private draft and its focus for the same member, and reserving turnout validation height. See docs/reviews/na-50-review.md."
+        },
+        {
+          "at": "2026-12-03T15:00",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-03T15:00",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Second formal correction against 05c21b5. All three original acceptance criteria and the first review’s changes remain covered.\n\nThe chapter clock now finds the first real instant of the event’s local start date. In America/Santiago on 6 September 2026 the roster opens at 04:00 UTC, when the local clock jumps to 01:00. The signed-in Worker test observes a closed roster and 60,000 then 1 milliseconds remaining immediately before the jump, followed by an open roster and a positive delay to the event end at and after the jump. The shared date tests also cover Havana’s repeated midnight, Nuuk’s missing preceding hour and Kiritimati’s international-date-line offset. No other date schedule changed.\n\nA verified end to the event settles an outstanding attendance action for that signed-in member, removes its expired retry and lets the owner type immediately. The status says “Check-in closed before your last change was confirmed.” The owner also sees the final count from the chapter store. This wording makes no inference about one individual from an aggregate, and the private roster stays closed. The focused checkbox or retry moves to that status. The next Tab reaches turnout. Returning as another member removes the notice and the owner’s draft.\n\nThe browser tests send real writes in four timings and check both the HTTP result and the displayed total. A pre-commit refusal leaves zero. Losing a successful write response returns 503 to the browser and one recorded. A write delivered to the server after closing gets 409 and leaves zero. A successful write whose 200 response arrives after closing leaves one. A late response leaves the newly entered wrap-up lesson intact, and each scenario sends exactly one attendance write. All four passed on desktop and touch-enabled phone.\n\nThe same owner’s verification now restores an expanded private report disclosure and focus to Discard this draft. Its wording and control remain covered until the member check finishes. The turnout hint and validation reserve two lines in the narrow form column at both widths. A position assertion verifies that changing from valid to invalid leaves the following lesson field in place.\n\nImplementation is in the shared dates helper, chapter event-wrap calculation, crew access and workspace, the wrap-up field and shared field layout. The Worker crew spec, shared date tests, check-in-close, wrap-recovery and wrap-session specs provide regression coverage. The five targeted phone cases failed before the correction and all 16 first targeted desktop/phone recovery checks passed afterwards. All 24 focused dates and Worker checks and all eight final browser receipt cases passed. Q87 clarifies the existing default on chapter dates with a skipped midnight. This correction introduces no new owner decision.\n\nSecond-correction factory round 1 on 9716fa2 passed typecheck. Lint found numeric concatenation in the new browser assertion. The correction formats that number as text and records Q87’s date clarification.\nRound 2 on f146aa3 passed all seven checks. Typecheck and lint passed. All 704 related tests, six AC browser cases, 1,216 unit and Worker tests, and 610 full browser cases passed. The eight serial shards exactly matched the unsharded listing of 454 desktop and 156 phone cases, with zero skipped, flaky or unexpected results. The backlog and migrations passed. All 220 isolation tests and both builds passed. The shell is 178.2 KB of 180 KB compressed and the crew screen is 7.6 KB of 60 KB.\n\nI inspected 14 seeded Beta screenshots and 26 correction screenshots at 390 × 844 and 1440 × 900. All 12 visual correction cases passed. All three private films passed without a framing warning. At 390 pixels the films show the persistent tick, both distinct lessons, a single 15 XP credit, the linked chapter feed item and the report opened through it. The originals, selected frames, screenshots and inspection notes are in look/na-50-films/factory-f146aa3. Alpha and Beta are freshly seeded on the healthy localhost:5250 app. Earlier private and independent review evidence remains available."
+        },
+        {
+          "at": "2026-12-03T16:18",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Independent code and design review approved all three criteria on 22bdce9, with no remaining findings. All 610 browser cases (454 desktop and 156 phone), 1,216 unit and Worker tests, and 220 isolation tests passed. QA can record and publish the three criteria."
+        },
+        {
+          "at": "2026-12-03T16:23",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC1 — Crew check-in persists after reopening the roster: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Crew check-in persists after reopening the roster",
+              "path": "evidence/NA-50/ac1.webm",
+              "bytes": 731606,
+              "url": "https://nucleate-app-evidence.pages.dev/na-50/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-03T16:23",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC2 — The owner records turnout and both lessons: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "The owner records turnout and both lessons",
+              "path": "evidence/NA-50/ac2.webm",
+              "bytes": 1025616,
+              "url": "https://nucleate-app-evidence.pages.dev/na-50/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-03T16:23",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC3 — Publishing credits the crew and links the report in the feed: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "Publishing credits the crew and links the report in the feed",
+              "path": "evidence/NA-50/ac3.webm",
+              "bytes": 1634252,
+              "url": "https://nucleate-app-evidence.pages.dev/na-50/ac3.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-03T16:24",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "Fresh independent QA on d7df181. All three criteria passed on demo data. I reviewed the 1280 × 720 originals and 390-pixel-wide frames throughout each film, including the final two seconds at finer intervals. Each criterion’s proof remained readable for at least two seconds.\n\nAC1 passed (23.08 s). Greta Example’s row changes from unticked to ticked, and the reopened roster shows her tick and “1 checked in” from 20.8 to 23.04 s. The standard film uses the desktop keyboard. A separate 390 × 844 touch-enabled Chromium run tapped Greta’s visible name and verified her tick and the count after reloading. Its screenshot, trace and result are in evidence/NA-50/originals/phone/.\n\nAC2 passed (21.72 s). Nora records 12 attendees, “Name badges helped people meet.” and “Open the doors earlier.” The headcount is readable from 9.6 to 11.6 s and both lessons are readable together in the reloaded draft from 19.6 to 21.68 s.\n\nAC3 passed (27.68 s). Carl’s two roles earn one 15 XP crew entry, visible from 16 to 18 s. Nora’s “Chapter workshop” feed entry is readable from 20 to 22 s. Opening it shows the attendance and both lessons from 25.2 to 27.2 s.\n\nWatch all three original MP4s at https://nucleate-app-evidence.pages.dev/na-50/. For a fresh recording on the local story app, run APP_ORIGIN=http://localhost:5250 pnpm seed and then APP_ORIGIN=http://localhost:5250 pnpm e2e:evidence e2e/na-50.spec.ts. The inspected originals and Playwright report are in evidence/NA-50/originals/ and extracted frames are in evidence/NA-50/frames/."
+        },
+        {
+          "at": "2026-12-03T16:24",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
     },
     {
       "key": "NA-7",

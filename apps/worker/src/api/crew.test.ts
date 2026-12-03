@@ -1,8 +1,9 @@
 import { evictDurableObject, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { removeWrap } from './migration-fixtures';
 import { clock } from '../clock';
-import { tasksSchema } from '@nucleate/shared';
+import { feedSchema, tasksSchema } from '@nucleate/shared';
 import { crewSchema } from '@nucleate/shared/crew';
 import worker from '../index';
 
@@ -169,7 +170,11 @@ it.each(['paused', 'removed'] as const)(
     if (!owner || !holder || !replacement) throw Error('missing members');
     const future = role();
     await runInDurableObject(store, (_, { storage: { sql } }) => {
-      sql.exec("UPDATE events SET starts_at=? WHERE id='alpha-poster'", now.getTime() + 1);
+      sql.exec(
+        "UPDATE events SET starts_at=?, ends_at=? WHERE id='alpha-poster'",
+        now.getTime() + 1,
+        now.getTime() + 3600000,
+      );
       sql.exec("UPDATE events SET starts_at=? WHERE id='alpha-welcome'", now.getTime());
       sql.exec(
         "INSERT INTO event_roles (id,event_id,name,holder_id) VALUES ('history','alpha-welcome','Host',?)",
@@ -217,6 +222,7 @@ it('opens a 0034 chapter by releasing only previously inactive holders of future
           member,
         );
     }
+    removeWrap(sql);
     sql.exec(
       'DELETE FROM __drizzle_migrations WHERE created_at > (SELECT created_at FROM __drizzle_migrations ORDER BY created_at LIMIT 1 OFFSET 34)',
     );
@@ -236,4 +242,181 @@ it('opens a 0034 chapter by releasing only previously inactive holders of future
       ]);
     }
   });
+});
+
+it('checks in confirmed attendees only between chapter midnight and the end, for crew or owner', async () => {
+  const timing = vi.spyOn(clock, 'now').mockReturnValue(new Date('2030-01-03T22:59:59Z'));
+  const owner = await signed('alpha.member1');
+  const crew = await signed('alpha.member2');
+  const guest = await signed('alpha.lead');
+  const elsewhere = await signed('beta.lead');
+  const start = new Date('2030-01-04T22:00:00Z');
+  const end = new Date('2030-01-05T01:00:00Z');
+  const chapter = env.CHAPTER.getByName('demo-alpha');
+  await runInDurableObject(chapter, (_, { storage: { sql } }) => {
+    sql.exec(
+      "UPDATE events SET starts_at=?, ends_at=?, capacity=1 WHERE id='alpha-poster'",
+      +start,
+      +end,
+    );
+  });
+  timing.mockReturnValue(new Date('2030-01-03T22:59:59Z'));
+  const zone = await ask('/api/c/alpha/settings', {
+    method: 'PATCH',
+    headers: guest.headers,
+    body: JSON.stringify({ timeZone: 'Europe/Copenhagen' }),
+  });
+  expect(zone.ok).toBe(true);
+  for (const person of [guest, owner])
+    expect((await person.write({ joined: true }, path.replace('/crew', '/signup'))).status).toBe(
+      200,
+    );
+  const assigned = role();
+  expect((await owner.write(assigned)).status).toBe(200);
+  expect((await crew.write({ kind: 'claim', id: assigned.id })).status).toBe(200);
+  const tick = { kind: 'attendance', attendee: guest.id, present: true };
+  await expect((await crew.read()).json()).resolves.toMatchObject({ checkIn: null });
+  expect((await crew.write(tick)).status).toBe(409);
+  timing.mockReturnValue(new Date('2030-01-03T23:00:00Z'));
+  expect((await guest.write(tick)).status).toBe(403);
+  expect((await elsewhere.write(tick)).status).toBe(404);
+  expect((await crew.write({ ...tick, expectedMember: guest.id })).status).toBe(412);
+  expect((await crew.write({ ...tick, attendee: owner.id })).status).toBe(404);
+  for (const r of await Promise.all([crew.write(tick), crew.write(tick)]))
+    expect(r.status).toBe(200);
+  expect(await (await owner.read()).json()).toMatchObject({
+    checkIn: [{ id: guest.id, present: true }],
+  });
+  expect(await (await guest.read()).json()).toMatchObject({ checkIn: null });
+  expect((await owner.write({ ...tick, present: false })).status).toBe(200);
+  timing.mockReturnValue(new Date(+end - 1));
+  expect((await crew.write(tick)).status).toBe(200);
+  timing.mockReturnValue(end);
+  expect((await crew.write(tick)).status).toBe(409);
+  expect(await (await owner.read()).json()).toMatchObject({ checkIn: null, wrapCount: 1 });
+});
+
+it('opens on the first real instant of an event date that skips local midnight', async () => {
+  const opens = Date.parse('2026-09-06T04:00:00Z'); // Santiago jumps from 23:59 to 01:00.
+  const ends = opens + 12 * 3_600_000;
+  const clockAt = vi.spyOn(clock, 'now').mockReturnValue(new Date(opens - 1));
+  const owner = await signed('alpha.member1');
+  const lead = await signed('alpha.lead');
+  const zone = await ask('/api/c/alpha/settings', {
+    method: 'PATCH',
+    headers: lead.headers,
+    body: JSON.stringify({ timeZone: 'America/Santiago' }),
+  });
+  expect(zone.ok).toBe(true);
+  await runInDurableObject(env.CHAPTER.getByName('demo-alpha'), (_, { storage: { sql } }) => {
+    sql.exec(
+      "UPDATE events SET starts_at=?, ends_at=? WHERE id='alpha-poster'",
+      ends - 3_600_000,
+      ends,
+    );
+  });
+  for (const time of [opens - 60_000, opens - 1, opens, opens + 1]) {
+    clockAt.mockReturnValue(new Date(time));
+    const view = crewSchema.parse(await (await owner.read()).json());
+    expect(view.nextBoundaryInMs).toBe((time < opens ? opens : ends) - time);
+    expect(view.checkIn === null).toBe(time < opens);
+  }
+});
+
+it('publishes once at the end, credits distinct holders and preserves the existing event publication and feedback', async () => {
+  const owner = await signed('alpha.lead');
+  const crew = await signed('alpha.member2');
+  const second = await signed('alpha.coordinator');
+  const url = path.replace('alpha-poster', 'alpha-welcome');
+  const report = {
+    kind: 'wrap',
+    attended: 12,
+    worked: 'The room was ready.',
+    change: 'Bring more markers.',
+  };
+  for (const holder of [crew, crew, second]) {
+    const added = role();
+    expect((await owner.write(added, url)).status).toBe(200);
+    expect((await holder.write({ kind: 'claim', id: added.id }, url)).status).toBe(200);
+  }
+  const feed = async (person: typeof owner) =>
+    feedSchema.parse(await (await person.read('/api/c/alpha/feed')).json());
+  const original = '/api/c/alpha/feed/publication-alpha-welcome';
+  expect((await crew.write({ on: true }, original + '/cheer')).status).toBe(200);
+  expect(
+    (
+      await ask(original + '/comments', {
+        method: 'PUT',
+        headers: crew.headers,
+        body: JSON.stringify({ id: crypto.randomUUID(), body: 'I will bring badges.' }),
+      })
+    ).status,
+  ).toBe(200);
+  const before = await feed(crew);
+  const event = await (await owner.read(url.replace('/crew', ''))).json<{ endsAt: string }>();
+  const end = new Date(event.endsAt);
+  const time = vi.spyOn(clock, 'now').mockReturnValue(new Date(+end - 1));
+  expect((await owner.write(report, url)).status).toBe(409);
+  time.mockReturnValue(end);
+  expect((await crew.write(report, url)).status).toBe(403);
+  expect((await owner.write({ ...report, attended: -1 }, url)).status).toBe(400);
+  expect((await owner.write({ ...report, worked: '   ' }, url)).status).toBe(400);
+  for (const r of await Promise.all([owner.write(report, url), owner.write(report, url)]))
+    expect(r.status).toBe(200);
+  expect((await owner.write({ ...report, attended: 8 }, url)).status).toBe(409);
+  for (const person of [crew, second]) {
+    const after = await feed(person);
+    expect(after.mine.filter((a) => a.kind === 'event-crew')).toMatchObject([
+      { xp: 15, event: { id: 'alpha-welcome' } },
+    ]);
+    expect(after.items.filter((i) => i.kind === 'wrap-up')).toHaveLength(1);
+    expect(
+      after.items.find((item) => item.id === 'publication-alpha-welcome')?.feedback,
+    ).toMatchObject({ cheers: 1, comments: 1 });
+  }
+  expect((await feed(crew)).xp).toBe(before.xp + 15);
+  expect((await feed(owner)).mine.filter((a) => a.kind === 'event-crew')).toHaveLength(0);
+});
+
+it('releases a checked-in reservation and promotes the waiter while retaining who actually came', async () => {
+  const now = new Date('2030-03-01T10:00:00Z');
+  const clockAt = vi.spyOn(clock, 'now').mockReturnValue(now);
+  const owner = await signed('alpha.member1');
+  const guest = await signed('alpha.member2');
+  const waiter = await signed('alpha.lead');
+  const signup = path.replace('/crew', '/signup');
+  const end = new Date(+now + 120 * 60_000);
+  await runInDurableObject(env.CHAPTER.getByName('demo-alpha'), (_, { storage: { sql } }) => {
+    sql.exec(
+      "UPDATE events SET starts_at=?, ends_at=?, capacity=1 WHERE id='alpha-poster'",
+      +now + 60_000,
+      +end,
+    );
+  });
+  expect(await (await guest.write({ joined: true }, signup)).json()).toMatchObject({
+    signup: 'confirmed',
+  });
+  expect(await (await waiter.write({ joined: true }, signup)).json()).toMatchObject({
+    signup: 'waiting',
+  });
+  const tick = { kind: 'attendance', attendee: guest.id, present: true };
+  expect((await owner.write(tick)).ok).toBe(true);
+  expect(await (await guest.write({ joined: false }, signup)).json()).toMatchObject({
+    signup: null,
+    placesLeft: 0,
+  });
+  expect(await (await waiter.read(path.replace('/crew', ''))).json()).toMatchObject({
+    signup: 'confirmed',
+  });
+  expect(await (await owner.read()).json()).toMatchObject({
+    checkIn: [{ id: waiter.id, present: false }],
+    checkInCount: 1,
+  });
+  expect((await owner.write(tick)).status).toBe(404);
+  const rejoined = await guest.write({ joined: true }, signup);
+  expect(await rejoined.json()).toMatchObject({ signup: 'waiting' });
+  expect((await owner.write(tick)).status).toBe(404);
+  expect((await guest.write({ joined: false }, signup)).ok).toBe(true);
+  clockAt.mockReturnValue(end);
+  expect(await (await owner.read()).json()).toMatchObject({ wrapCount: 1 });
 });

@@ -235,6 +235,35 @@ export function demoSchedule(slug: string, now: Date, news: ReturnType<typeof de
       createdAt: now,
     },
   ];
+  // Beta has a door to staff on reset day and a finished coffee morning to write about.
+  const roles = [];
+  if (slug === 'beta') {
+    const day = scheduled(
+      'beta-open-house',
+      'Volunteer open house',
+      'Meet volunteers from across the chapter.',
+      0,
+      now,
+    );
+    day.startsAt = new Date(now);
+    day.endsAt = new Date(now);
+    day.endsAt.setUTCHours(24, 0, 0, 0);
+    events.push(day);
+    for (const id of [day.id, 'beta-social']) {
+      roles.push({
+        id: id + '-host',
+        eventId: id,
+        name: 'Welcome desk',
+        holderId: member('coordinator'),
+      });
+      signups.push({
+        eventId: id,
+        memberId: member('member1'),
+        status: 'confirmed',
+        createdAt: now,
+      });
+    }
+  }
   const proposal = {
     id: slug + '-lab',
     proposerId: member('member1'),
@@ -255,5 +284,5 @@ export function demoSchedule(slug: string, now: Date, news: ReturnType<typeof de
     body: 'How many tables will you need?',
     createdAt: now,
   };
-  return { events, signups, proposal, comment };
+  return { events, signups, roles, proposal, comment };
 }

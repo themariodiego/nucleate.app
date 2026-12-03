@@ -402,9 +402,11 @@ const crew = createRoute({
   component: () => {
     const { id } = getRouteApi('/$chapter/events/$id/crew').useParams();
     return (
-      <Suspense fallback={<CrewOpening />}>
-        <CrewScreen key={id} id={id} />
-      </Suspense>
+      <NotificationDestination>
+        <Suspense fallback={<CrewOpening />}>
+          <CrewScreen key={id} id={id} />
+        </Suspense>
+      </NotificationDestination>
     );
   },
 });

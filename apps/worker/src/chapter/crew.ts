@@ -1,6 +1,7 @@
 import { can } from '@nucleate/shared';
 import { budgetMaximum, type Crew, type CrewChange } from '@nucleate/shared/crew';
 import { and, eq, gt, inArray, isNotNull } from 'drizzle-orm';
+import { progressFor, publishWrap, recordAttendance } from './event-wrap';
 import { clock } from '../clock';
 import type { Transaction } from './chapter-store';
 import { eventBudgetLines, eventRoles, eventTasks, events, members, tasks } from './schema';
@@ -39,7 +40,7 @@ function linesFor(tx: Transaction, id: string) {
     .where(eq(eventBudgetLines.eventId, id))
     .all();
 }
-function view(tx: Transaction, event: Event, actor: Member): Crew {
+function view(tx: Transaction, event: Event, actor: Member, now: Date): Crew {
   const roles = tx
     .select({ id: eventRoles.id, name: eventRoles.name, holder: members.name })
     .from(eventRoles)
@@ -56,6 +57,7 @@ function view(tx: Transaction, event: Event, actor: Member): Crew {
     memberId: actor.id,
     title: event.title,
     roles,
+    ...progressFor(tx, event, actor, now),
     tasks: linked,
     budget: can(actor, 'manage-event-crew', { owner: event.ownerId })
       ? {
@@ -66,7 +68,7 @@ function view(tx: Transaction, event: Event, actor: Member): Crew {
       : null,
   };
 }
-type Failure = 'missing' | 'forbidden' | 'taken' | 'changed' | 'maximum';
+type Failure = 'missing' | 'forbidden' | 'taken' | 'changed' | 'maximum' | 'closed' | 'published';
 function update(
   tx: Transaction,
   event: Event,
@@ -74,13 +76,17 @@ function update(
   change: CrewChange,
   now: Date,
 ): Failure | undefined {
+  if (change.kind === 'attendance') return recordAttendance(tx, event, actor, change, now);
   if (change.kind !== 'claim' && !can(actor, 'manage-event-crew', { owner: event.ownerId }))
     return 'forbidden';
   const eventId = event.id;
   switch (change.kind) {
+    case 'wrap':
+      return publishWrap(tx, event, change, now);
     case 'role': {
       const row = tx.select().from(eventRoles).where(eq(eventRoles.id, change.id)).get();
       if (row) return row.eventId === eventId && row.name === change.name ? undefined : 'changed';
+      if (now >= event.endsAt) return 'closed';
       tx.insert(eventRoles).values({ id: change.id, eventId, name: change.name }).run();
       return;
     }
@@ -88,6 +94,8 @@ function update(
       const where = and(eq(eventRoles.eventId, eventId), eq(eventRoles.id, change.id));
       const row = tx.select().from(eventRoles).where(where).get();
       if (!row) return 'missing';
+      if (row.holderId === actor.id) return;
+      if (now >= event.endsAt) return 'closed';
       if (row.holderId && row.holderId !== actor.id) return 'taken';
       tx.update(eventRoles).set({ holderId: actor.id }).where(where).run();
       return;
@@ -164,6 +172,7 @@ export function eventCrew(
     .where(and(eq(events.id, id), isNotNull(events.publishedAt)))
     .get();
   if (!event) return 'missing';
-  const failure = change && update(tx, event, actor, change, clock.now());
-  return failure ?? view(tx, event, actor);
+  const now = clock.now();
+  const failure = change && update(tx, event, actor, change, now);
+  return failure ?? view(tx, event, actor, now);
 }
