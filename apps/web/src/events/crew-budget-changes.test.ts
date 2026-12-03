@@ -34,3 +34,35 @@ it('shows the values for a field even if both writers arrived at the same amount
     { key: 'planned', saved: '12.025', edited: '12.025', touched: true },
   ]);
 });
+
+it('identifies a committed creation independently of later amounts and keeps only edits since the sent values', () => {
+  const pending = { ...local, base: undefined, submittedCreate: base, planned: '12.007' };
+  const saved = { ...base, name: 'Studio', spent: 1700 };
+  expect(compareBudgetLine(pending, [], 'KWD')).toBeUndefined();
+  expect(compareBudgetLine(pending, [saved], 'KWD')).toMatchObject({
+    created: true,
+    hasLocalEdits: false,
+    line: saved,
+  });
+  expect(compareBudgetLine({ ...pending, planned: '12.025' }, [saved], 'KWD')).toMatchObject({
+    created: true,
+    hasLocalEdits: true,
+    keepEdits: { name: 'Studio', spent: '1.700', planned: '12.025' },
+  });
+});
+it('offers an explicit choice for older creation drafts without the original submitted amounts', () => {
+  const older = { ...local, base: undefined };
+  expect(compareBudgetLine(older, [base], 'KWD')).toMatchObject({
+    created: true,
+    hasLocalEdits: true,
+  });
+});
+
+it('completes a creation when the newer typed fields already match the verified line', () => {
+  const draft = { ...local, base: undefined, submittedCreate: base, planned: '13' };
+  const saved = { ...base, planned: 13000, name: 'Studio' };
+  expect(compareBudgetLine(draft, [saved], 'KWD')).toMatchObject({
+    created: true,
+    hasLocalEdits: false,
+  });
+});

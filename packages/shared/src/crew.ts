@@ -13,6 +13,7 @@ export const budgetDraftSchema = z.object({
   planned: z.string().max(24),
   spent: z.string().max(24),
   base: line.optional(),
+  submittedCreate: line.optional(),
   invalid: z.enum(['planned', 'spent']).optional(),
   selection: z.enum(['local', 'saved']).optional(),
 });

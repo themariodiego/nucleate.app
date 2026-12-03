@@ -115,6 +115,7 @@ export function BudgetPanel({
   const [draft, write, clear] = state;
   const { base, invalid, name = '', planned = '', spent = '' } = draft ?? {};
   const comparison = compareBudgetLine(draft, lines, currency);
+  const completed = comparison?.created && !comparison.hasLocalEdits;
   const decision = useRef<HTMLParagraphElement>(null);
   const conflictNotice = useRef<HTMLParagraphElement>(null);
   const resolve = (local: boolean) => {
@@ -136,6 +137,7 @@ export function BudgetPanel({
   const change = (key: 'name' | 'planned' | 'spent', value: string) => {
     const next = {
       base,
+      submittedCreate: draft?.submittedCreate,
       name,
       planned,
       spent,
@@ -170,7 +172,14 @@ export function BudgetPanel({
     first.current?.focus();
   };
   const choose = (line: Line) => {
-    if (base?.id === line.id) {
+    if (completed) {
+      flushSync(() => {
+        edit(line);
+      });
+      first.current?.focus();
+      return;
+    }
+    if ((base ?? comparison?.line)?.id === line.id) {
       setRequested(undefined);
       (comparison ? conflictNotice.current : first.current)?.focus();
       return;
@@ -263,39 +272,79 @@ export function BudgetPanel({
         </div>
       )}
       {comparison ? (
-        <section className="grid grid-cols-1 gap-16" aria-label={text.planning.compare}>
-          <p data-crew-focus="line-conflict" tabIndex={-1} role="alert" ref={conflictNotice}>
-            {w.lineConflict}
+        <section
+          className="grid grid-cols-1 gap-16"
+          aria-label={completed ? w.lineAdded : text.planning.compare}
+        >
+          <p
+            data-crew-focus="line-conflict"
+            data-created-line={comparison.created || undefined}
+            tabIndex={-1}
+            role="alert"
+            ref={conflictNotice}
+          >
+            {comparison.created ? w.lineAdded : w.lineConflict}
           </p>
-          <ComparedFields
-            changes={comparison.changes.map(({ key, touched, ...values }) => ({
-              label: key === 'name' ? w.item : w.field(w[key], currency),
-              localLabel: touched ? text.planning.localValue : w.originalValue,
-              ...values,
-            }))}
-          />
-          <div className="flex flex-wrap gap-8">
-            <Button
-              data-crew-focus="local-line"
-              variant="secondary"
-              aria-disabled={busy}
-              onClick={() => {
-                resolve(true);
-              }}
-            >
-              {text.planning.useEdits}
-            </Button>
-            <Button
-              data-crew-focus="saved-line"
-              variant="secondary"
-              aria-disabled={busy}
-              onClick={() => {
-                resolve(false);
-              }}
-            >
-              {text.planning.useSaved}
-            </Button>
-          </div>
+          {completed ? (
+            <>
+              <div className="grid min-w-0 gap-4">
+                <span className="text-body-sm text-ink-soft">{text.planning.storedValues}</span>
+                <span className="wrap-anywhere">{comparison.line.name}</span>
+                <span>
+                  {amount(comparison.line.planned, 'planned')} ·{' '}
+                  {amount(comparison.line.spent, 'spent')}
+                </span>
+              </div>
+              <Button
+                variant="secondary"
+                data-crew-focus="complete-line"
+                aria-disabled={busy}
+                onClick={() => {
+                  if (!draft) return;
+                  flushSync(() => {
+                    clear(draft.submissionId);
+                    setRequested(undefined);
+                  });
+                  first.current?.focus();
+                }}
+              >
+                {w.proceed}
+              </Button>
+            </>
+          ) : (
+            <>
+              {comparison.created && <p>{w.lineConflict}</p>}
+              <ComparedFields
+                changes={comparison.changes.map(({ key, touched, ...values }) => ({
+                  label: key === 'name' ? w.item : w.field(w[key], currency),
+                  localLabel: touched ? text.planning.localValue : w.originalValue,
+                  ...values,
+                }))}
+              />
+              <div className="flex flex-wrap gap-8">
+                <Button
+                  data-crew-focus="local-line"
+                  variant="secondary"
+                  aria-disabled={busy}
+                  onClick={() => {
+                    resolve(true);
+                  }}
+                >
+                  {text.planning.useEdits}
+                </Button>
+                <Button
+                  data-crew-focus="saved-line"
+                  variant="secondary"
+                  aria-disabled={busy}
+                  onClick={() => {
+                    resolve(false);
+                  }}
+                >
+                  {text.planning.useSaved}
+                </Button>
+              </div>
+            </>
+          )}
         </section>
       ) : (
         draft?.selection && (
@@ -304,12 +353,12 @@ export function BudgetPanel({
               ? text.planning.selectedSaved
               : invalid
                 ? w.unsaved
-                : text.planning.selectedEdits}
+                : w.selectedEdits}
           </p>
         )
       )}
       <form
-        className="grid grid-cols-1 gap-12"
+        className={completed ? 'hidden' : 'grid grid-cols-1 gap-12'}
         onSubmit={(e) => {
           e.preventDefault();
           if (busy || comparison) return;
@@ -325,19 +374,22 @@ export function BudgetPanel({
             return;
           }
           setRequested(undefined);
+          const values = { id: draft.id, name: name.trim(), planned: p, spent: s };
+          // A retry may still lose to the first request. Retain the original payload so
+          // its later receipt never treats newer rejected edits as already committed.
+          if (!base && !draft.submittedCreate) write({ ...draft, submittedCreate: values });
           void save(
             {
               kind: 'line',
-              id: draft.id,
-              name: name.trim(),
-              planned: p,
-              spent: s,
+              ...values,
               currency,
               ...(base && { before: base }),
             },
             document.activeElement as HTMLElement,
             (focus) => {
-              clear(draft.submissionId);
+              flushSync(() => {
+                clear(draft.submissionId);
+              });
               if (focus) first.current?.focus();
             },
           );
@@ -394,7 +446,7 @@ export function BudgetPanel({
             loading={saving}
             aria-disabled={busy || Boolean(comparison)}
           >
-            {base ? w.save : w.addLine}
+            {base || comparison ? w.save : w.addLine}
           </Button>
           {base && (
             <Button

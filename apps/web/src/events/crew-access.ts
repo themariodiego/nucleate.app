@@ -59,9 +59,23 @@ export function useCrewAccess(chapter: string, id: string, member: string) {
     place.current = undefined;
     if (!keyboardIsOnPage()) return;
     const key = state.kind === 'ready' ? saved.key : 'recovery';
-    const control = card.current?.querySelector<HTMLElement>(
+    const original = card.current?.querySelector<HTMLElement>(
       `[data-crew-focus="${CSS.escape(key)}"]`,
     );
+    const confirmation = card.current?.querySelector<HTMLElement>('[data-created-line]');
+    // The retry or now-readonly input can still exist in the commit that resolves the add.
+    // Its successor is the receipt, so the owner can reach Continue or the comparison by Tab.
+    const replaced =
+      key === 'retry' ||
+      key === 'notice' ||
+      key === 'save-line' ||
+      (original instanceof HTMLInputElement && original.readOnly);
+    const control =
+      confirmation && replaced
+        ? confirmation
+        : original?.getClientRects().length
+          ? original
+          : confirmation;
     if (!control) return;
     control.focus({ preventScroll: true });
     const bounds = control.getBoundingClientRect();

@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { useRef, useState, type Ref } from 'react';
+import { useLayoutEffect, useRef, useState, type Ref } from 'react';
 import { flushSync } from 'react-dom';
 import { memberChanged, refusalOf } from '../api';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
@@ -119,6 +119,18 @@ function Workspace({
   const roles = useRef(new Map<string, HTMLElement>());
   const taskLink = useRef<HTMLAnchorElement>(null);
   const root = useRef<HTMLDivElement>(null);
+  // A verified read can settle a lost creation reply before the member presses Retry.
+  useLayoutEffect(() => {
+    const change = pending.current?.change;
+    if (
+      change?.kind !== 'line' ||
+      change.before ||
+      !crew?.budget?.lines.some((row) => row.id === change.id)
+    )
+      return;
+    pending.current = undefined;
+    setProblem(undefined);
+  }, [crew, problem]);
   const submit: Save = async (change, control, success) => {
     if (held.current || (pending.current && pending.current.change !== change)) return;
     const ticket = guard.ticket();
@@ -179,9 +191,12 @@ function Workspace({
           refusedVisit.current = visit ? () => visit.current() : undefined;
           // A changed budget line has its own comparison with both values and a path to save.
           const comparison =
-            why === 'changed' && change.kind === 'line'
-              ? root.current?.querySelector<HTMLElement>('[data-crew-focus="line-conflict"]')
+            change.kind === 'line' && (why === 'changed' || why === 'failed')
+              ? root.current?.querySelector<HTMLElement>(
+                  why === 'failed' ? '[data-created-line]' : '[data-crew-focus="line-conflict"]',
+                )
               : undefined;
+          if (comparison?.hasAttribute('data-created-line')) pending.current = undefined;
           flushSync(() => {
             setProblem(comparison ? undefined : why);
           });

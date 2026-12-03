@@ -46,6 +46,11 @@ test('a lost creation reply plus a later edit is confirmed by line ID after retr
   await expect(confirmed(page)).toBeFocused();
   await page.reload();
   await expect(confirmed(page)).toBeVisible();
+  const receipt = page.getByRole('region', { name: 'Your budget line was added.' });
+  await expect(receipt.getByText('Name tags', { exact: true })).toBeVisible();
+  await expect(
+    receipt.getByText('DKK 25.00 planned · DKK 18.50 spent', { exact: true }),
+  ).toBeVisible();
   await returnToMemberTab(page, {
     url,
     switchAccount: async () => {
@@ -102,6 +107,14 @@ test('new local typing after an unconfirmed creation can be reconciled without r
   await expect(
     other.getByText('DKK 25.00 planned · DKK 20.75 spent', { exact: true }),
   ).toBeVisible();
+  // The tab still sees the ID as a new line. Sending its newer edits cannot turn the
+  // rejected change into evidence that those new amounts were the committed creation.
+  const retry = page.waitForResponse(
+    (r) => r.url().endsWith(url) && r.request().method() === 'PUT',
+  );
+  await button(page, 'Add budget line').press('Enter');
+  expect((await retry).status()).toBe(409);
+  await expect(confirmed(page)).toBeVisible();
   await page.reload();
   await expect(confirmed(page)).toBeVisible();
   await button(page, 'Use my edits').press('Enter');

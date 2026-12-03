@@ -53,7 +53,7 @@ test('two owner tabs reconcile independent and overlapping changes to one budget
   await expect(keep).toBeFocused();
   await keep.press('Enter');
   await expect(
-    page.getByText('Your edits are ready. Save the draft to apply them.', { exact: true }),
+    page.getByText('Your edits are ready. Choose Save changes to apply them.', { exact: true }),
   ).toBeFocused();
   await expect(plan(page)).toHaveValue('82.25');
   await expect(spent(page)).toHaveValue('24.37');
