@@ -3,6 +3,7 @@ import { Outlet, useLocation } from '@tanstack/react-router';
 import { Bar, MoreSheet, Rail, useWhere } from './navigation';
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { api, useAnswer } from '../api';
+import { FirstSignInWaiting } from '../profile/first-sign-in-waiting';
 import { WaitingForOnboarding } from '../onboarding-card';
 import { feedWaitingShape } from '../feed/feed-card';
 import { CouldNotLoadNotice, NothingHere } from '../home-screen';
@@ -97,7 +98,7 @@ export function ChapterShell({ chapter }: { chapter: string }) {
     };
     return (
       <KeepMe value={keep}>
-        <Suspense fallback={<p role="status">{text.load.waiting}</p>}>
+        <Suspense fallback={<FirstSignInWaiting {...me.data} />}>
           <FirstSignIn me={me.data} onSaved={onSaved} />
         </Suspense>
       </KeepMe>

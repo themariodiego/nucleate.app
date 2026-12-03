@@ -21,8 +21,26 @@ test('a lead can revoke a redeemed invitation while the new member is naming the
     });
     const link = outboxSchema.parse(await letters.json())[0]?.link;
     if (!link) throw new Error('The demo invitation did not arrive.');
+    let release!: () => void;
+    const wait = new Promise<void>((done) => {
+      release = done;
+    });
+    await newMember.route('**/profile/profile-screens.tsx*', async (route) => {
+      await wait;
+      await route.continue();
+    });
     await newMember.goto(link);
-    await expect(newMember.getByRole('heading', { name: 'Welcome to Gamma' })).toBeVisible();
+    const heading = newMember.getByRole('heading', { name: 'Welcome to Gamma' });
+    try {
+      await expect(newMember.locator('main[aria-busy="true"]').getByRole('status')).toHaveText(
+        'Loading',
+      );
+      await expect(heading).toBeVisible();
+    } finally {
+      release();
+    }
+    await expect(newMember.getByRole('textbox', { name: 'Name', exact: true })).toBeFocused();
+    await expect(heading).toBeVisible();
     await page.goto('/' + gamma.slug + '/people');
     const address = page.getByText(email, { exact: true });
     const list = page.getByRole('heading', { name: 'Awaiting a name' }).locator('..').locator('..');
@@ -58,7 +76,7 @@ test('a lead can revoke a redeemed invitation while the new member is naming the
     await page.unroute(target);
     await retry.press('Enter');
     await expect(page.getByText('Membership removed.')).toBeVisible();
-    await expect(page.getByRole('textbox', { name: 'Search by name or skill' })).toBeFocused();
+    await expect(page.getByRole('searchbox', { name: 'Search by name or skill' })).toBeFocused();
     await expect(address).toHaveCount(0);
     await newMember.reload();
     await expect(newMember.getByRole('heading', { name: 'Welcome to Gamma' })).toHaveCount(0);
