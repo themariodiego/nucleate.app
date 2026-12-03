@@ -60,7 +60,7 @@ for (const { receipt, hold, failedBeforeClose, recorded, status } of [
       await expect(outcome).toBeFocused();
       await expect(retry).toHaveCount(0);
       await expect(howMany).toBeEditable();
-      await expect(outcome).toContainText(recorded + ' checked in.');
+      await expect(outcome).toContainText(`${recorded} checked in.`);
       await expect(howMany).toHaveValue(String(recorded));
       await page.keyboard.press('Tab');
       await expect(howMany).toBeFocused();
