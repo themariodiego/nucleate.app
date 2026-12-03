@@ -121,6 +121,16 @@ import {
   type FeedbackAction,
 } from './feedback';
 import { eventsFor, eventFor, setSignup, leaveFutureEvents } from './events';
+import type { CreateDraft, Decision, EditDraft } from '@nucleate/shared';
+import {
+  planningList,
+  reviewFor,
+  draftFor,
+  decide,
+  createDraft,
+  editDraft,
+  type Desk,
+} from './event-planning';
 import { proposalsFor, proposalFor, submitProposal } from './proposals';
 import { feedFor, publicationFor } from './feed';
 import {
@@ -1096,6 +1106,49 @@ export class ChapterStore extends DurableObject<Env> {
       const actor = this.#actor(tx, userId);
       return actor && submitProposal(tx, actor.id, input, clock.now());
     });
+  }
+
+  planning(userId: string, desk: Desk, id?: string, expected?: string) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return;
+      if (expected !== undefined && expected !== actor.id) return 'member-changed' as const;
+      if (!id) return planningList(tx, actor, desk);
+      return desk === 'proposal-reviews' ? reviewFor(tx, actor, id) : draftFor(tx, actor, id);
+    });
+  }
+
+  decideProposal(userId: string, id: string, input: Decision) {
+    const result = this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return;
+      const answer = decide(tx, actor, id, input, clock.now());
+      const recipient =
+        answer === 'saved' &&
+        tx.select({ id: proposals.proposerId }).from(proposals).where(eq(proposals.id, id)).get();
+      return { answer, recipient };
+    });
+    if (result?.recipient) this.#notifyTabs(result.recipient.id, liveEvents.proposals);
+    return result?.answer;
+  }
+
+  createEventDraft(userId: string, input: CreateDraft) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      return actor && createDraft(tx, actor, input, clock.now());
+    });
+  }
+
+  async editEventDraft(userId: string, id: string, input: EditDraft) {
+    const now = clock.now();
+    const result = await this.#write(
+      userId,
+      now,
+      (tx, actor) => editDraft(tx, actor, id, input, now),
+      input.publish,
+    );
+    if (result === 'saved' && input.publish) this.broadcast(liveEvents.events);
+    return result;
   }
 
   /** A fixed, single-place published event for isolated local browser fixtures. */

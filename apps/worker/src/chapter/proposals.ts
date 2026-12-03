@@ -1,7 +1,7 @@
 import { startingCurrency, type NewProposal, type Proposal } from '@nucleate/shared';
 import { and, desc, eq } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
-import { members, proposalComments, proposals, settings } from './schema';
+import { events, members, proposalComments, proposals, settings } from './schema';
 
 function currencyOf(tx: Transaction) {
   return (
@@ -42,6 +42,12 @@ export function proposalFor(tx: Transaction, proposerId: string, id: string): Pr
   const { title, goal, audience, roughDate, needs, budgetMinor, currency, status } = row;
   return {
     memberId: proposerId,
+    ...(status === 'approved' &&
+      tx
+        .select({ eventId: events.id })
+        .from(events)
+        .where(eq(events.id, 'proposal-' + id))
+        .get()),
     id,
     title,
     goal,

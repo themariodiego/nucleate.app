@@ -5,7 +5,7 @@ import { actions, can, roles, whoMay } from './permissions';
 // coordinates, of somebody else's task that names no reviewer and of somebody else's comment: what
 // the role alone decides.
 const byRoleAlone = (role: (typeof roles)[number], action: (typeof actions)[number]) =>
-  action === 'see-event-attendees'
+  action === 'see-event-attendees' || action === 'edit-event-drafts'
     ? can({ id: 'm1', role }, action, { owner: 'm2' })
     : action === 'answer-join-requests'
       ? can({ id: 'm1', role }, action, { coordinator: null })
@@ -32,6 +32,8 @@ it('decides every action for every role, as the table says', () => {
     'assign-tasks': [true, true, false],
     'review-tasks': [true, false, false],
     'edit-comments': [false, false, false],
+    'review-proposals': [true, false, false],
+    'edit-event-drafts': [true, false, false],
     'see-event-attendees': [false, false, false],
     'delete-comments': [true, false, false],
   });

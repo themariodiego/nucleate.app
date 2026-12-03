@@ -104,6 +104,8 @@ it('changes settings for a lead, and lists each change with who made it and when
     }),
   );
   expect(twice.settings).toEqual({
+    budgetLimitMinor: null,
+    currency: 'DKK',
     name: 'Alpha Copenhagen',
     timeZone: 'Europe/Copenhagen',
     weekStart: 'sunday',

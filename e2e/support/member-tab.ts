@@ -6,7 +6,7 @@ type HoldOptions = { beforeCommit?: boolean; status?: number } | { refuseBeforeC
 export async function holdMemberResponse(
   page: Page,
   url: string,
-  method: 'GET' | 'PUT' | 'POST',
+  method: 'GET' | 'PUT' | 'POST' | 'PATCH',
   options: HoldOptions = {},
 ) {
   let arrived!: (status?: number) => void;

@@ -7070,13 +7070,156 @@
       "story": "6.3",
       "title": "Approve or decline a proposal",
       "parent": "NA-6",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-63-approve-or-decline-a-proposal",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-03T01:01",
+      "updates": 18,
+      "comments": [
+        {
+          "at": "2026-12-02T18:42",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-12-02T18:42",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 422c138."
+        },
+        {
+          "at": "2026-12-02T20:48",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-02T20:48",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Built from 422c138. The three criteria and Q10 are reachable from Events. Leads review pending proposals, ask a question, decline with a reason or approve. An approval creates one private event draft owned by its proposer. The owner or a chapter lead can edit and publish it. A lead can also start a draft directly. The published event appears in the existing feed, Events list, detail and calendar.\n\nTest-first record. The three story tests failed against the baseline on the missing Review proposals link (AC1, AC2) and second-approval field (AC3). In the worker five new cases failed against the absent review endpoint and currency/limit settings. Worker tests additionally exercise wrong member, stale revision, role, duplicate and competing decisions, original budget/currency, populated 0031 upgrades and duplicate publication. Browser cases cover a real account switch, a genuinely crossed decision between two leads and a direct draft through publication. In AC1 a diagnostic trace showed the intermediate text area detaching while the saved comment was being asserted. The final test targets the comment inside the chronological Lead comments list. Existing tests of the exact settings shape now include DKK and a null limit, alongside the previous fields and values. Historical migration fixtures rewind 0032 before replay. No released migration changed.\n\nImplementation decisions and open product questions\n• Q84/A27. DKK and an unset threshold are the starting settings. A positive estimate needs two different leads while unset. Once set, equality needs one, and greater values need two. A zero estimate needs one. A currency change clears the threshold unless a replacement is supplied. The settings history keeps the currencies of both amounts. UI saves of a limit name its expected currency so a stale form cannot reinterpret it.\n• Q85. An active lead may review their own proposal. Approval never changes the proposer’s ownership. The owner and active chapter leads can edit or publish. Only a lead can create a direct draft. The product owner can confirm these permissions.\n• Q86. An older currency is never compared numerically with the current limit. Two leads must approve any positive estimate in a different currency. A proposal already waiting for a second lead still requires that different lead after any settings change. A question may be followed by another question or a decision. During second approval, a lead can approve or decline.\n• Approval keeps the title, audience, goal and exact minor-unit budget/currency. A draft starts with the proposed calendar day at noon UTC, a one-hour duration and no location or capacity. Direct drafts start on today’s UTC date. The editor displays the actual instants in the member’s saved zone, falling back to the device zone. The owner can change them before publishing. Publication needs a title, description, location, audience, increasing times and positive capacity. Legacy/direct drafts have a null approved budget. Original proposal needs and comments remain on the proposal.\n• Decision and draft writes check membership inside the chapter transaction and bind to the intended member. Versions prevent crossed edits and decisions from overwriting each other. Exact retries create no duplicate comment, event or feed item. Existing owner-only proposal endpoints remain owner-only. Updates notify open proposer tabs through the existing member-scoped connection. There is no new email or bell notification type.\n• The budget check caught an over-budget initial shell. The settings and individual task screens now load at their named routes under Suspense. The product’s wording remains in its single catalogue. Bundle limits remain 180 KB initially and 60 KB for deferred routes.\n\nFiles and reading order under the Q1 decision. d5efbd4 specifies the browser and worker cases. b749a80 adds migration 0032, contracts, permissions, chapter transactions, routes, migration and isolation tests. e23f5be adds the Events entry points, planning and settings screens, shared proposal summary, wording and documentation. 1d4c5ae connects proposals to their resulting drafts, identifies the proposer and double-approval requirement, formats the editor in the reader’s zone and tests competing lead tabs. 7a47175 loads the task detail route when needed and asserts AC1 against the persisted comment. f9e55e7 and 8b902b5 update the historical Settings layout test for the two new controls. It names the currency and threshold by accessible label and retains the saved control coordinates and History position. The combined handwritten diff from 422c138 is 1,664 additions and 98 removals, including tests and documentation, excluding generated migration metadata, the migration registry and tracker output.\n\nFactory rounds\n1. Types failed on the missing permission wording. Later checks did not run.\n2. Types reached the worker and found an over-narrowed TypeScript status union. Later checks did not run.\n3. Types passed, lint failed on optional route ID concatenation, type declarations, event handlers and assertions. Later checks did not run.\n4. Types and lint passed. Related tests found one old exact settings-shape expectation, 668 of 669 passed. Later checks did not run.\n5. Types, lint, 670 related tests and all nine focused browser cases passed. The independent bundle check found 181.3 KB on the pre-split build. The controller restarted verification from the first check on the final route split. Full regression and aggregate checks were deferred to round 6.\n6. Types, lint, 670 related tests, all nine story browser cases and 1,180 full unit and worker tests passed. The browser regression exposed the historical Settings layout test counting 12 controls instead of 14 at 320, 390 and 1280 pixels. All prior layout and History position assertions remained intact. Images, diagnostic context and the original failed report were retained locally. Aggregate checks did not run.\n7. On 8b902b5, types and lint passed. All 670 related tests, the three Settings layout widths and all nine story browser cases passed. All 1,180 unit and worker tests across 84 files passed. All 494 browser cases passed, 395 verify and 99 phone. Eight one-worker Playwright shards accounted for every single ID in the unsharded listing with zero skipped, flaky or unexpected results. The backlog, migration, 215 isolation tests, release-build controls and bundle checks passed. Compressed JavaScript was 175.0 KB initially out of 180 KB, and every deferred route was inside 60 KB (planning 2.7 KB, Settings 4.1 KB and task detail 9.5 KB).\n\nVisuals and private films. Reopened Events, the queue, a lead review, the proposer’s detail, empty and populated draft lists, the draft editor, unavailable records and Settings at 390 and 1440 pixels. Checked loading, temporary failure and successful retry for the queue, review and draft editor. Long titles wrapped within the card. The review actions, Save draft and Publish event were reachable on the phone. Screenshots are in the builder checkout’s ignored look/ folder. The private evidence project passed all six cases. All twelve captioned AC steps found their close-ups. At 390 pixels, the films show the saved question and decline reason, the proposer’s ownership and editable goal, the threshold of DKK 100, the DKK 100.01 estimate, and the two review states. The private films, 27 sampled frames and original evidence report are in look/na47-private-films/. Independent review and QA can use story/na-47 on port 5247."
+        },
+        {
+          "at": "2026-12-02T20:55",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. First independent review returned NA-47. Allow questions after a first approval without clearing it. Keep newer and conflicting edits, recover member-scoped inputs after reload, and reconcile lost question receipts without duplicating comments. Preserve unrelated settings edits on a currency conflict. Show draft absence before and availability after the distinct second approval. Restore visible keyboard focus and save feedback, wrap long names, route an expired session to sign-in, reserve loading space and identify the pending action. The review lists the supporting test, wording and screenshot findings in docs/reviews/na-47-review.md."
+        },
+        {
+          "at": "2026-12-02T22:19",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-02T22:19",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "First independent review correction, from dd561ae. AC1 shows the real proposal title and a different lead asking after a first approval. AC3 visits the proposer’s draft list before and after final approval.\n\nDecision and creation receipts. The client gives each question an ID. The worker checks its author, proposal and content when replayed, even after another lead has acted. Asking keeps the recorded first lead and the need for a different approver. Direct draft creation compares the owner and original submitted title. Migration 0033 adds creation_title, retaining existing direct drafts’ titles as they stood at upgrade. Earlier titles on previously renamed drafts cannot be reconstructed. Future edits leave the creation receipt intact. There is no new product-owner decision. Q84–Q86 keep the earlier defaults for the limit, currencies and permissions.\n\nRecovery and privacy. Each tab binds unsent text, edited fields and the exact submitted request separately to the chapter, verified member, resource and desk. The existing useTabMember guard covers private content until the member check finishes. A returning proposer, lead or draft owner can continue across visits and reloads. A changed account starts with its own inputs. When a response is lost, the verified resource settles the earlier request or offers to retry just that request. The new message, title or field values remain available. A conflicting draft shows the current saved values and keeps local edits. “Use my edits” explicitly rebases those edited fields. Separate Settings changes survive a concurrent currency change while the form rereads the currency and threshold.\n\nAccessibility and presentation. The action being recorded has a named status and a spinner. Successful actions put the keyboard on their visible confirmation unless the member moved on to another control. A save with newer edits says they are still unsaved. Empty questions and declines put focus on their message with a field-linked explanation. Current-currency precision is announced at the Settings threshold field. The planning view reserves space while checking identity. Long proposer and owner names wrap. Expired sessions have a sign-in path that verifies the same member before returning to that planning resource.\n\nReading order. 36b0c90 adds the failing worker and browser cases and strengthens the criteria. 6134a91 adds question identity, preserved first approval and the forward creation-receipt migration. 392d95c adds tab-scoped work, guarded reconciliation, focus, sign-in return, fields, states and design/architecture notes. 28fb64e separates guarded writes from rendering and strengthens focus checks. 2c2da6d checks the migration count and a retry across reload and account change. 41be6da keeps the browser’s interceptor installed through the dependent verified read. e664895 distinguishes earlier successful writes from newer unsaved work and gives active writes visible wording.\n\nTest-first results. The reviewed head failed all five initial recovery browser cases and the strengthened AC1. The failures included the newer West hall disappearing, lost values on reload, missing budget precision wording and keyboard focus, and the absent Ask a question button during second approval. Two worker regressions failed on the original second-lead question receipt and a reused direct draft ID with different content. The ten worker proposal tests then passed, including the distinct-lead rule, late question replay and a populated 0032 upgrade.\n\nCorrection factory rounds\n1. Types passed. Formatting failed on the populated-upgrade test. Later checks did not run.\n2. Types and lint passed. Related tests found the older migration-count assertion still expected 33. There are now 34 migrations starting at 0000. 670 of 671 tests passed. The populated upgrades and second-wake checks remain.\n3. Types passed. ESLint was interrupted when the transient visual probe moved while ESLint was reading it. The probe runs outside the checkout. No product check failed in this interrupted round.\n4. Types and lint passed. During related tests, a phone inspection found the earlier save confirmation did not distinguish newer unsaved changes. The final wording and action names were applied and verification restarted on the new revision.\n5. All seven checks passed on e664895f149e661538efcc0fa51376fe0f72708a. Types and lint passed. All 671 related tests, all 23 focused planning/browser cases, and all 1,181 unit and worker tests across 84 files passed. All 508 browser cases passed, 403 desktop and 105 phone. The eight one-worker Playwright reports matched each identity in the full suite listing with zero skipped, flaky or unexpected results. The backlog, migration, isolation, build and bundle checks passed. The initial compressed shell is 176.4 KB of 180 KB, planning is 4.6 KB of 60 KB and Settings is 4.2 KB of 60 KB.\n\nThe correction adds 1,082 lines and removes 190 handwritten lines from the review return, including tests and documentation. Generated migration metadata, registry and tracker output are excluded. The committed tests cover an initially refused question retried under its original identity, a lost successful reply with newer text, and a direct creation that finishes while another page is open.\n\nPost-verification inspection. Reopened the private planning and settings screens at 390 × 844 and 1440 × 900. The 24 screenshots in look/na47-correction include pending decisions, 60-character names, question errors, loading and expired sessions, keyboard focus, budget precision and a newer field edit surviving an earlier save. Axe found zero violations or incomplete checks across the review, draft, Settings and expired-session states at both widths. The separate private recording run passed all six cases. All 15 captioned acceptance steps received close-ups. Sampled 32 frames at 390 pixels wide and checked the real proposal title, the retained first approval and second lead’s question, the editable goal, and the proposer’s empty list followed by the DKK 100.01 draft. The three films and frame sheets are under look/na47-c1-private-films. Independent QA owns publication. The exact browser manifest is /tmp/na47-c1-browser-e664895/complete.json."
+        },
+        {
+          "at": "2026-12-02T22:24",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Second independent review returned NA-47. Keep unsent owner edits available when another lead publishes, including on reload. Retain a newer threshold typed in the confirmed currency while settings save. For an end before its start, identify and focus Ends at with its specific error. After choosing edits in a conflict, focus Save draft and explain that a save is still needed. Also address equivalent time instants on retry, opening-socket decision updates, conflict value comparison and full editable titles. All three criteria now have adequate coverage. See docs/reviews/na-47-review.md."
+        },
+        {
+          "at": "2026-12-02T22:27",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started second correction from d22c985 after independent review of e96ede6."
+        },
+        {
+          "at": "2026-12-02T23:45",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-02T23:45",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Second independent review correction, from d22c985 after review of e96ede6. The three acceptance criteria and Q84–Q86 keep their existing scope. The correction adds 473 and removes 88 handwritten lines, including regression tests and the design note, outside the board.\n\nDecisions and budget settings. In 4061ce8, both proposer screens recheck their owner-bound HTTP read on the first subscription, reconnect and subsequent decision frames. A later verified read supersedes a held snapshot. Chapter Settings compares the submitted currency with the returned currency, acknowledges only the submitted input, and retains newer amounts in the currency in which they were entered. The regression saves JPY 100 while typing JPY 125, then changes currency while a second save is in flight with the same digits in both currencies. An unrelated lead’s change of currency still reloads the saved pair and retains the editor’s independent fields.\n\nDraft recovery and publication. In c20c369, the private editor pairs each edited field with the current saved value. The member can choose the saved values or use their edits against the latest version. Both choices return focus to Save draft and announce the outcome. Selecting the local version still needs a save. When another lead publishes first, the last verified private view explains the publication and offers the member’s unsent values in selectable read-only fields. They survive reload and are visible only to that verified member on that chapter and resource. The published event remains the chapter’s saved version. The title now wraps inside the shared multiline control. An end at or before its start identifies and focuses Ends at. Shared parsing canonicalizes the submitted instants to the stored millisecond representation. A retry with or without .000 receives the same receipt, and a one-millisecond difference still conflicts. No schema migration or new product-owner decision.\n\nTest-first evidence. On the reviewed implementation, the Worker returned 409 for an equivalent-instant retry. The browser lost JPY 125, hid the owner’s unsent edit after another lead published, left invalid-end focus on Save and did not present both versions and resolution choices. Both proposer screens missed the question committed before the first subscription. The initial socket test was adjusted to hold both the bell and proposal sockets against the real server. The two corrected reproductions failed on the missing “Question from a lead” status. Test commit 80b5499 captures these regressions. Follow-up commits d1fc11f, a015366, 3d6944f and 6eea62a type the fixture, exercise the denomination change and meet lint and formatting checks.\n\nFactory rounds\n1. Types passed. Lint caught shorthand void callbacks, unused destructuring and unparsed Worker settings in the regression. Later checks did not run.\n2. Type checking caught an explicitly undefined optional validation entry. Removed the entry under the strict optional-field settings. Later checks did not run.\n3. Types passed. ESLint passed. Prettier flagged the equivalent-instant fixture after its test input was corrected to use the API’s accepted timestamp format. Later checks did not run.\n4. All seven checks passed on 6eea62aec7a93c3c3ad0d68010785590002f3698. Types and lint passed. All 671 related tests in 51 files, 35 focused browser cases, and 1,181 full unit and Worker tests in 84 files passed. All 520 browser cases matched the unsharded test identities, including 409 desktop and 111 phone, with zero skipped, flaky or unexpected. A Cloud restart interrupted shard 2. Its partial output was archived and only that incomplete shard was rerun, followed by shards 3–8. The first 65 completed cases retained their original passing report. The backlog, migrations, all 215 isolation cases, release builds and bundle budgets passed. Compressed initial JavaScript is 176.6 KB of 180 KB, planning is 5.0 KB of 60 KB, and Settings is 4.2 KB of 60 KB. The full manifest is /tmp/na47-c2-browser-6eea62a/complete.json.\n\nPost-verification inspection. Reopened eight signed-in routes with pnpm look at 390 × 844 and 1440 × 900. Inspected 18 additional screenshots under look/na47-second-correction. They show both conflict values, keyboard focus on Save with its unsaved selection, the focused end field and associated chronology error, the wrapped editable title, the owner’s copyable value after another lead publishes, JPY 125 retained after confirming 100, and the approved proposer list and detail. The 16 axe WCAG A/AA checks across both sizes returned zero violations and zero incomplete checks.\n\nThe fresh private recording run passed all six cases. All 15 captioned acceptance steps received close-ups. The three MP4s and contact sheets with 34 frames scaled to 390 pixels are under look/na47-c2-private-films. Checked the selected proposal title, the first approval and second lead’s question, the proposer’s decline reason, editable goal and ownership, the empty draft list pending the second approval and the final DKK 100.01 approved draft. Independent QA owns publication."
+        },
+        {
+          "at": "2026-12-02T23:50",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "Design approved the second correction at 390 and 1440 pixels. Code review confirmed all criteria and asked for one in-review amendment to pending Settings edits. Hold the response to a chapter-name save that reports another lead’s JPY currency, then keep EUR 125 explicitly typed during that save and persist it on the next save. QA awaits independent code approval and the final full checks."
+        },
+        {
+          "at": "2026-12-03T00:52",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Approved after independent code and design re-review at a589e76. All seven checks passed, including 522 distinct browser cases, 1,181 unit and Worker tests, and 215 isolation cases. Design verified that later EUR edits survive a concurrent JPY response at both widths. Optional notes remain on Enter in a long title and the wording of a recovered audience field. Independent QA can record all three criteria."
+        },
+        {
+          "at": "2026-12-03T01:01",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC1 — Review, question, decline or approve a waiting proposal: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Review, question, decline or approve a waiting proposal",
+              "path": "evidence/NA-47/ac1.webm",
+              "bytes": 2039504,
+              "url": "https://nucleate-app-evidence.pages.dev/na-47/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-03T01:01",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC2 — Approval creates a draft owned by the proposer: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Approval creates a draft owned by the proposer",
+              "path": "evidence/NA-47/ac2.webm",
+              "bytes": 968090,
+              "url": "https://nucleate-app-evidence.pages.dev/na-47/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-03T01:01",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC3 — An above-limit estimate needs two different leads: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "An above-limit estimate needs two different leads",
+              "path": "evidence/NA-47/ac3.webm",
+              "bytes": 1944129,
+              "url": "https://nucleate-app-evidence.pages.dev/na-47/ac3.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-03T01:01",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "All three acceptance criteria passed independent QA on freshly seeded demo data. All six tests passed on their first attempt in the completed run. A cloud restart interrupted the earlier run before its final report, so the gallery uses only the completed recording.\n\nAC1 passed. The review queue shows both waiting proposals at 10.16–12.24 seconds, the lead’s library question at 20.56–23.12, the declined status at 25.12–27.56, the reason “The room is fully booked.” on the proposer’s screen at 31.36–33.52, and the approval of the other proposal at 37.68–39.88.\n\nAC2 passed. “Proposed by Carl Example” and “Approved” appear together at 9.20–11.24 seconds, the resulting Volunteer welcome draft lists Carl as its owner at 15.16–17.76, and its editable description contains the original goal at 19.48–21.80.\n\nAC3 passed. The DKK 100 chapter limit at 9.84–12.00 seconds and DKK 100.01 estimate at 16.04–18.20 lead to “Awaiting a second lead” at 20.12–22.24 and an empty draft list at 25.52–28.76, followed by a different lead’s approval at 32.60–34.76 and Carl’s draft with the approved budget at 38.60–41.24.\n\nAll 15 captioned steps had readable close-ups for at least two seconds at both 1280 × 720 and 390 pixels wide. The report recorded zero missing close-ups. Public MP4 bytes matched the recorded originals for all three criteria. The MP4s, WebMs and sampled frames are under evidence/NA-47/.\n\nRecord again with `pnpm seed && pnpm e2e:evidence e2e/na-47.spec.ts`. Watch the three criteria at https://nucleate-app-evidence.pages.dev/na-47/."
+        },
+        {
+          "at": "2026-12-03T01:01",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-47/"
     },
     {
       "key": "NA-48",

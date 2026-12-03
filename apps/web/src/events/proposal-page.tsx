@@ -1,16 +1,10 @@
-import {
-  dayOf,
-  dayOfDate,
-  displayBudget,
-  proposalSchema,
-  timeZoneOrDevice,
-  type Proposal,
-} from '@nucleate/shared';
+import { liveEvents, proposalSchema, timeZoneOrDevice } from '@nucleate/shared';
 import { Link } from '@tanstack/react-router';
 import { useCallback, useLayoutEffect, useRef } from 'react';
 import { keyboardIsOnPage } from '../ui/keyboard';
 import { onProposalReceipt } from './use-proposal-draft';
-import { ask, refusalOf } from '../api';
+import { ProposalSummary } from './proposal-summary';
+import { ask, refusalOf, useLive } from '../api';
 import { useTabMember } from '../use-tab-member';
 import { ProposalIndex, ProposalLink, useProposalList, layout, title } from './proposal-index';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
@@ -24,55 +18,18 @@ import { ProposalMemberChanged, ProposalSignIn } from './proposal-sign-in';
 import { ProposalWaiting } from './proposal-waiting';
 
 const words = text.proposals;
-function Summary({ proposal, zone }: { proposal: Proposal; zone: string }) {
-  return (
-    <>
-      <div>
-        <p className="text-body-sm text-ink-soft">{words.status}</p>
-        <p className="mt-4 w-fit rounded-field bg-yellow-tint px-12 py-4 text-body-sm">
-          {words.statuses[proposal.status]}
-        </p>
-      </div>
-      <section className="grid gap-8">
-        <h2 className="text-title-sm">{words.comments}</h2>
-        {proposal.comments.length ? (
-          <ul aria-label={words.comments} className="grid gap-12">
-            {proposal.comments.map((c) => (
-              <li key={c.id} className="grid justify-items-start gap-4">
-                <div className="flex min-w-0 max-w-full flex-wrap gap-x-8 text-body-sm">
-                  <span className="wrap-anywhere">{c.author}</span>
-                  <time dateTime={c.at} className="text-ink-soft">
-                    {dayOf(new Date(c.at), zone)}
-                  </time>
-                </div>
-                <p className="w-fit leading-reading whitespace-pre-wrap wrap-anywhere">{c.body}</p>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-body-sm text-ink-soft">{words.noComments}</p>
-        )}
-      </section>
-      <dl className="grid gap-16 border-t border-line pt-16">
-        {(
-          [
-            [words.goal, proposal.goal],
-            [words.audience, proposal.audience],
-            [
-              words.roughDate,
-              <time dateTime={proposal.roughDate}>{dayOfDate(proposal.roughDate, zone)}</time>,
-            ],
-            [words.needs, proposal.needs],
-            [words.amount, displayBudget(proposal.budgetMinor, proposal.currency)],
-          ] as const
-        ).map(([label, value]) => (
-          <div key={label}>
-            <dt className="text-body-sm text-ink-soft">{label}</dt>
-            <dd className="w-fit leading-reading whitespace-pre-wrap wrap-anywhere">{value}</dd>
-          </div>
-        ))}
-      </dl>
-    </>
+/** Recheck the verified member after every subscription gap, including the first HTTP snapshot. */
+function useProposalDecisions(chapter: string, check: () => void) {
+  useLive(
+    chapter,
+    {
+      onFirstOpen: check,
+      onReopen: check,
+      onEvent: (event) => {
+        if (event === liveEvents.proposals) check();
+      },
+    },
+    true,
   );
 }
 
@@ -89,6 +46,7 @@ function Detail({ id }: { id: string }) {
     [id],
   );
   const { state, guard } = useTabMember(chapter.slug, member.id, read);
+  useProposalDecisions(chapter.slug, guard.check);
   if (state.kind === 'checking') return <ProposalWaiting mode="detail" />;
   const proposal = state.kind === 'ready' ? state.data : undefined;
   const refusal = state.kind === 'refused' && refusalOf(state.error);
@@ -99,7 +57,7 @@ function Detail({ id }: { id: string }) {
         {proposal?.title ?? (missing ? words.missing : words.detail)}
       </h1>
       {proposal ? (
-        <Summary proposal={proposal} zone={timeZoneOrDevice(member.timeZone)} />
+        <ProposalSummary proposal={proposal} zone={timeZoneOrDevice(member.timeZone)} />
       ) : state.kind === 'changed' ? (
         <ProposalMemberChanged />
       ) : refusal === 'signed-out' ? (
@@ -121,6 +79,7 @@ function ProposalList() {
       linkToResume.current = active.href;
   });
   const { guard, state } = visit;
+  useProposalDecisions(chapter.slug, guard.check);
   useLayoutEffect(
     () =>
       onProposalReceipt(chapter.slug, member.id, () => {

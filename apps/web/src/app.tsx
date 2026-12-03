@@ -35,14 +35,13 @@ import { PublicationScreen } from './feed/publication-screen';
 import { InvitationsScreen } from './invitations/invitations-screen';
 import { PersonScreen, ProfileScreen } from './profile/profile-screens';
 import { OnboardingScreen } from './onboarding-screen';
-import { SettingsScreen } from './settings/settings-screen';
+import { Card } from './ui/card';
 import { ChapterShell } from './shell/chapter-shell';
 import { isPlace } from './shell/navigation';
 import { NoPageHere, PlaceScreen } from './shell/places';
 import { SignInLinkScreen } from './sign-in-link-screen';
 import { SignInScreen } from './sign-in-screen';
 import { BoardScreen } from './tasks/board-screen';
-import { TaskScreen } from './tasks/task-screen';
 import { text } from './text';
 import { Centred } from './ui/centred';
 import { KeepPlaybookFocus, PlaybookLoading } from './playbooks/playbook-loading';
@@ -50,6 +49,28 @@ import { TitleTakesKeyboard } from './shell/chapter';
 import { PeopleScreen } from './people/people-screen';
 import { TeamScreen } from './teams/team-screen';
 import { TeamsScreen } from './teams/teams-screen';
+
+const TaskDetail = lazy(async () => ({
+  default: (await import('./tasks/task-screen')).TaskScreen,
+}));
+function TaskScreen(props: ComponentProps<typeof TaskDetail>) {
+  return (
+    <Suspense fallback={<LoadingCard />}>
+      <TaskDetail {...props} />
+    </Suspense>
+  );
+}
+const SettingsScreen = lazy(async () => ({
+  default: (await import('./settings/settings-screen')).SettingsScreen,
+}));
+const PlanningPage = lazy(() => import('./events/planning-page'));
+function LoadingCard() {
+  return (
+    <Card aria-busy="true">
+      <p role="status">{text.load.waiting}</p>
+    </Card>
+  );
+}
 
 const ProposalPage = lazy(() => import('./events/proposal-page'));
 function ProposalScreen(props: ComponentProps<typeof ProposalPage>) {
@@ -267,7 +288,11 @@ const onboarding = createRoute({
 const settings = createRoute({
   getParentRoute: () => chapter,
   path: 'settings',
-  component: SettingsScreen,
+  component: () => (
+    <Suspense fallback={<LoadingCard />}>
+      <SettingsScreen />
+    </Suspense>
+  ),
 });
 const teams = createRoute({
   getParentRoute: () => chapter,
@@ -313,6 +338,30 @@ const guideHistory = createRoute({
   component: () => {
     const { id } = getRouteApi('/$chapter/playbooks/$id/history').useParams();
     return <PlaybookScreen key={id} id={id} mode="history" />;
+  },
+});
+const reviews = createRoute({
+  getParentRoute: () => chapter,
+  path: 'events/review/{-$id}',
+  component: () => {
+    const { id } = getRouteApi('/$chapter/events/review/{-$id}').useParams();
+    return (
+      <Suspense fallback={<LoadingCard />}>
+        <PlanningPage desk="proposal-reviews" id={id} />
+      </Suspense>
+    );
+  },
+});
+const drafts = createRoute({
+  getParentRoute: () => chapter,
+  path: 'events/drafts/{-$id}',
+  component: () => {
+    const { id } = getRouteApi('/$chapter/events/drafts/{-$id}').useParams();
+    return (
+      <Suspense fallback={<LoadingCard />}>
+        <PlanningPage desk="event-drafts" id={id} />
+      </Suspense>
+    );
   },
 });
 const myProposals = createRoute({
@@ -376,6 +425,8 @@ const routes = root.addChildren([
     task,
     event,
     myProposals,
+    reviews,
+    drafts,
     newProposal,
     proposalDetail,
     publication,

@@ -137,9 +137,9 @@ function offsetAt(moment: Date, timeZone: string): number {
  * 08:00Z. Asked of the platform twice, so that a day on which the clocks change is read by the
  * offset that holds at that hour and not at midnight.
  */
-export function momentOf(date: string, hour: number, timeZone: string): Date {
+export function momentOf(date: string, hour: number, timeZone: string, minute = 0): Date {
   const [year = 0, month = 1, day = 1] = date.split('-').map(Number);
-  const asUtc = Date.UTC(year, month - 1, day, hour);
+  const asUtc = Date.UTC(year, month - 1, day, hour, minute);
   let moment = new Date(asUtc);
   for (let twice = 0; twice < 2; twice++) {
     moment = new Date(asUtc - offsetAt(moment, timeZone) * 60_000);
