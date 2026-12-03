@@ -59,6 +59,8 @@ const allowed = {
   'review-tasks': { roles: ['lead'], reviewer: true },
   'manage-event-crew': { roles: [], eventOwner: true },
   'edit-comments': { roles: [], author: true },
+  'review-proposals': { roles: ['lead'] },
+  'edit-event-drafts': { roles: ['lead'], eventOwner: true },
   'see-event-attendees': { roles: [], eventOwner: true },
   'delete-comments': { roles: ['lead'], author: true },
 } as const satisfies Record<
@@ -89,7 +91,9 @@ export type AuthorAction = {
   [A in Action]: (typeof allowed)[A] extends { author: true } ? A : never;
 }[Action];
 
-type EventOwnerAction = 'see-event-attendees' | 'manage-event-crew';
+type EventOwnerAction = {
+  [A in Action]: (typeof allowed)[A] extends { eventOwner: true } ? A : never;
+}[Action];
 interface EventSubject {
   owner: string;
 }

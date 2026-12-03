@@ -1,9 +1,11 @@
+import { removeProposalDecisions } from './migration-fixtures';
 import type { ChapterStore } from '../chapter/chapter-store';
 import { runInDurableObject, evictDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { eventsSchema, scheduledEventSchema } from '@nucleate/shared';
 import { clock } from '../clock';
+import * as reminders from '../chapter/event-reminders';
 import worker from '../index';
 
 const origin = 'https://nucleate.test';
@@ -164,6 +166,88 @@ it('wakes on the prior local calendar day across DST and delivers one private re
   expect(await store.unreadCount('demo-alpha.coordinator')).toBe(0);
 });
 
+it('retains the next reminder across unrelated writes and recalculates it when due', async () => {
+  const scans = vi.spyOn(reminders, 'remindAboutEvents');
+  await registration('member1', true);
+  expect(scans).toHaveBeenCalled();
+  scans.mockClear();
+  const preference = (generation: number) =>
+    store.applyMailPreference('demo-alpha.member1', 'mention', false, generation);
+  await preference(1);
+  expect(scans).not.toHaveBeenCalled();
+
+  vi.mocked(clock.now).mockReturnValue(new Date('2037-03-30T09:00:00Z'));
+  await preference(2);
+  expect(scans).toHaveBeenCalledOnce();
+  expect(await store.unreadCount('demo-alpha.coordinator')).toBe(1);
+  await preference(3);
+  expect(scans).toHaveBeenCalledOnce();
+});
+
+it('expires read and unread event reminder receipts at 90 days even when the alarm is late', async () => {
+  const due = Date.parse('2037-03-30T09:00:00Z');
+  const expires = due + 90 * 86_400_000;
+  // This chapter has no other time-based work. Its persisted alarm must name the receipt cutoff.
+  await runInDurableObject(store, (_, { storage: { sql } }) => {
+    sql.exec("INSERT OR IGNORE INTO mail_off(member_id, kind) SELECT id, 'digest' FROM members");
+    sql.exec("UPDATE tasks SET state = 'open', holder_id = NULL WHERE state = 'in progress'");
+  });
+  await registration('member1', true);
+  const notices = async (who: string, unread = false) => {
+    const { notifications } = await (
+      await ask('/api/c/alpha/notifications' + (unread ? '?unread=1' : ''), {
+        headers: await session(who),
+      })
+    ).json<{ notifications: { kind: string; id: string }[] }>();
+    return notifications.filter((n) => n.kind === 'event-reminder').map((n) => n.id);
+  };
+  const count = async () =>
+    (
+      await ask('/api/c/alpha/notifications/count', { headers: await session('coordinator') })
+    ).json();
+  const wake = () => runInDurableObject(store, (chapter: ChapterStore) => chapter.alarm());
+  vi.mocked(clock.now).mockReturnValue(new Date(due));
+  await wake();
+  expect(await runInDurableObject(store, (_, { storage }) => storage.getAlarm())).toBe(expires);
+  const [unread] = await notices('coordinator');
+  const [read] = await notices('member1');
+  if (!unread || !read) throw new Error('Expected both reminders');
+  expect(unread).not.toBe(read);
+  expect(
+    await store.openNotification('demo-alpha.member1', unread, member('member1')),
+  ).toBeUndefined();
+  expect(await store.openNotification('demo-alpha.member1', read, member('member1'))).toMatchObject(
+    {
+      kind: 'scheduled-event',
+    },
+  );
+
+  vi.mocked(clock.now).mockReturnValue(new Date(expires - 1));
+  expect(await notices('coordinator', true)).toEqual([unread]);
+  expect(await count()).toEqual({ count: 1 });
+  expect(await notices('member1')).toEqual([read]);
+  expect(await notices('member1', true)).toEqual([]);
+
+  vi.mocked(clock.now).mockReturnValue(new Date(expires));
+  const receipts = () =>
+    runInDurableObject(store, (_, { storage: { sql } }) =>
+      sql.exec('SELECT id FROM event_reminders').toArray(),
+    );
+  expect(await receipts()).toHaveLength(2);
+  expect(await notices('coordinator')).toEqual([]);
+  expect(await notices('coordinator', true)).toEqual([]);
+  expect(await notices('member1')).toEqual([]);
+  expect(await count()).toEqual({ count: 0 });
+  expect(
+    await store.openNotification('demo-alpha.coordinator', unread, member('coordinator')),
+  ).toBeUndefined();
+  await wake();
+  await evictDurableObject(store);
+  await wake();
+  expect(await receipts()).toEqual([]);
+  expect(await notices('coordinator')).toEqual([]);
+});
+
 it('releases future places after a pause and excludes cancelled and inactive members at reminder time', async () => {
   await runInDurableObject(store, (_, { storage: { sql } }) =>
     sql.exec("UPDATE events SET capacity=1 WHERE id='alpha-welcome'").toArray(),
@@ -273,6 +357,7 @@ it.each(['removal', 'upgrade'])(
       if (when === 'upgrade') {
         sql.exec("UPDATE members SET status='removed' WHERE id=?", member('member1'));
         // Replay migrations following 0029, the last schema before erasure applied to historical signups.
+        removeProposalDecisions(sql);
         sql.exec('DELETE FROM __drizzle_migrations WHERE created_at > ?', 1796193434620);
       }
     });
@@ -344,6 +429,7 @@ it('releases future places left by inactive members on upgrade, promotes in FIFO
     add('alpha-social', 'coordinator', 'confirmed', 1);
     add('alpha-social', 'member1', 'waiting', 2);
     // This store last woke on 0030, before inactive future registrations were reconciled.
+    removeProposalDecisions(sql);
     sql.exec('DELETE FROM __drizzle_migrations WHERE created_at > ?', 1796198527355);
   });
   const readRows = () =>

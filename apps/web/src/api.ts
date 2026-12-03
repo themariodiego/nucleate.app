@@ -77,6 +77,8 @@ export const refusalOf = (error: unknown): Refusal =>
 
 export const conflictOf = (error: unknown) =>
   error instanceof Refused && error.said?.status === 409 ? error.said : undefined;
+export const responseStatus = (error: unknown) =>
+  error instanceof Refused ? error.said?.status : undefined;
 
 /** A draft's expected chapter member no longer matches the signed-in member. */
 export const memberChanged = (error: unknown) =>

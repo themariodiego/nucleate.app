@@ -6888,12 +6888,12 @@
       "story": "6.2",
       "title": "Propose an event",
       "parent": "NA-6",
-      "status": "In Review",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-62-propose-an-event",
       "criteria": 2,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-02T14:24",
-      "updates": 19,
+      "updated": "2026-12-02T16:03",
+      "updates": 24,
       "comments": [
         {
           "at": "2026-12-01T23:14",
@@ -7008,8 +7008,61 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "Q81 and Q83, approved correction 3. Review base 8e880bf. Verified implementation 24bed04 on story/na-46. The earlier NA-46 review and both acceptance criteria remain applicable. Shared member-check commits 43be0cb, bc7a6f5 and aada2b8 were merged from chore/epic-6-tab-member.\n\nThe form, list and detail now use the same signed-in chapter-member check as the event work. Each view reads its own authenticated proposal resource. The editor keeps its draft in memory under the mounted chapter and member while the private controls leave the DOM. Only a fresh read for that owner reveals the form or its data. A failed submission stays with its draft ID and requesting attempt, including across a temporarily unavailable verification read. Editing the draft or starting another attempt supersedes the older outcome. Confirmed receipts continue to clear only the submitted generation. A returning owner resumes the same field and selection. A keyboard submission refused for changed currency focuses the revised estimate with its accessible explanation. Removed the test-only budget parser wrapper and exercised its production parser directly.\n\nFocused verification. Both widths reproduced the currency focus problem before implementation. The prior build also kept a private field in the DOM on the departure check at both widths. The final targeted runs include 24 sign-in/read/submission cases and 12 real-form tab cases. Those cases switch through the demo door, hold browser replies, deny storage writes, retry a failed verification, edit the draft while a receipt is pending and replace the active member. For a refused write the owner's detail returned 404 for the exact submitted ID before retry. For a lost acknowledgement it returned 200 before retry. Both retries opened the saved proposal at the original ID. Separately, full Chromium with its focus emulation disabled confirmed real window focus loss at 1440 × 900 and 390 × 844. The editor disappeared on departure, the original owner could replace the selected part of the estimate on return, and a different signed-in member saw the reload prompt with no private fields.\n\nFactory round 1 on 7e09b58 — types passed. Lint identified two void-returning retry wrappers and the other checks waited. Round 2 on d0d5eb7 — types, lint and all 573 related tests passed. Stopped the run to integrate the independent shared reviewer's pre-commit refusal fixture. Round 3 on 24bed04 — all seven commands passed in order. Types and lint passed, 573 related tests passed, all four desktop/phone acceptance cases passed, all 1,148 unit and Worker tests passed, and all 419 browser cases passed. The final check passed backlog, schema/migrations, 201 isolation tests, production/preview builds, headers and budgets. The shell was 178.7 KB against 180 KB and the proposal route was 4.3 KB against 60 KB.\n\nBuilder visuals and films. Inspected form, list, detail, the returned keyboard selection and the replacement-account recovery at both widths. Screens are in look/ in the NA-46 checkout. A separate evidence run recorded both criteria, with no missing close-ups. The 1280 × 720 H.264 and VP9 films are in test-results/na-46-AC1-propose-an-event-dace4-date-needs-and-budget-phone-evidence/ and test-results/na-46-AC2-return-to-my-pro-abb04-tus-and-lead-comments-phone-evidence/. Duration was 39.72 s for AC1 and 21.48 s for AC2. Inspected 390 px frames for the saved purpose, audience, date, room/equipment and estimate, and for the status, lead’s name and comment. These are local builder recordings. Independent review, QA and publication follow.\n\nFiles for this correction include apps/web/src/events/proposal-{form,focus,index,page}, the shared tab-member modules and tests, e2e/proposal-{recovery,submission,tab}.spec.ts, e2e/support/{member-tab,proposals}, packages/shared/src/proposals{,.test}.ts and docs/{ARCHITECTURE,DESIGN,TEST_STRATEGY}. Decisions within scope were to keep memory-only edits for the lifetime of the mounted owner’s editor, tie feedback and keyboard position to the exact draft, and retry a refused or uncertain submission under its original ID. Product owner walk-through: open Propose an event from Events, select digits in the estimate, switch tabs and return. The selection is available immediately after the chapter confirms the account. Signing in as another member in the other tab replaces private content with the reload recovery."
+        },
+        {
+          "at": "2026-12-02T15:56",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Approved on 10c43af by independent code and design reviewers after the Q81 and Q83 corrections. All seven independent checks passed, including 431 browser, 1,148 unit/Worker and 201 isolation cases. The submitted proposal refreshes the current owner’s list, the returning editor retains its receipt and later draft, and a restored keyboard link is visible at both sizes. One nonblocking title line-break suggestion is recorded in docs/reviews/na-46-review.md. Ready for independent QA recording."
+        },
+        {
+          "at": "2026-12-02T16:01",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC1 — Submit all six event proposal fields: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Submit all six event proposal fields",
+              "path": "evidence/NA-46/ac1.webm",
+              "bytes": 2489549,
+              "url": "https://nucleate-app-evidence.pages.dev/na-46/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-02T16:01",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC2 — Reopen a proposal and read its status and lead comment: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Reopen a proposal and read its status and lead comment",
+              "path": "evidence/NA-46/ac2.webm",
+              "bytes": 966327,
+              "url": "https://nucleate-app-evidence.pages.dev/na-46/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-02T16:03",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "Independent QA on 10c43af. Both criteria passed in a single recording after resetting the local Alpha and Beta demo chapters.\n\nAC1 passed. The submitted “Volunteer skills exchange” proposal shows its goal of practicing how to explain a project, its audience of new volunteers, Friday 12 March 2027, a room and a projector, and DKK 125.50. https://nucleate-app-evidence.pages.dev/na-46/ac1.mp4\n\nAC2 passed. Reopening “Open lab afternoon” shows the status “Question from a lead” and Asta Example’s comment “How many tables will you need?” https://nucleate-app-evidence.pages.dev/na-46/ac2.mp4\n\nInspected the 1280 × 720 MP4s and their frames at 390 pixels wide. Each proving close-up held for at least two seconds. The MP4s run 41.76 and 21.16 seconds. Both public downloads matched the original recordings byte for byte and served a partial request for seeking. The local originals and results.json are archived under evidence/NA-46/originals/ and the publication files under evidence/gallery/.\n\nTo record again from this checkout, run `pnpm seed` followed by `pnpm e2e:evidence e2e/na-46.spec.ts` with the local app on port 5246. Watch the two criteria at https://nucleate-app-evidence.pages.dev/na-46/."
+        },
+        {
+          "at": "2026-12-02T16:03",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. Both criteria passed independent QA. The published recordings are ready for product-owner acceptance."
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-46/"
     },
     {
       "key": "NA-47",
@@ -7017,13 +7070,156 @@
       "story": "6.3",
       "title": "Approve or decline a proposal",
       "parent": "NA-6",
-      "status": "New",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-63-approve-or-decline-a-proposal",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-11-19T15:00",
-      "updates": 0,
-      "comments": []
+      "updated": "2026-12-03T01:01",
+      "updates": 18,
+      "comments": [
+        {
+          "at": "2026-12-02T18:42",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "New -> In Progress."
+        },
+        {
+          "at": "2026-12-02T18:42",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 422c138."
+        },
+        {
+          "at": "2026-12-02T20:48",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-02T20:48",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Built from 422c138. The three criteria and Q10 are reachable from Events. Leads review pending proposals, ask a question, decline with a reason or approve. An approval creates one private event draft owned by its proposer. The owner or a chapter lead can edit and publish it. A lead can also start a draft directly. The published event appears in the existing feed, Events list, detail and calendar.\n\nTest-first record. The three story tests failed against the baseline on the missing Review proposals link (AC1, AC2) and second-approval field (AC3). In the worker five new cases failed against the absent review endpoint and currency/limit settings. Worker tests additionally exercise wrong member, stale revision, role, duplicate and competing decisions, original budget/currency, populated 0031 upgrades and duplicate publication. Browser cases cover a real account switch, a genuinely crossed decision between two leads and a direct draft through publication. In AC1 a diagnostic trace showed the intermediate text area detaching while the saved comment was being asserted. The final test targets the comment inside the chronological Lead comments list. Existing tests of the exact settings shape now include DKK and a null limit, alongside the previous fields and values. Historical migration fixtures rewind 0032 before replay. No released migration changed.\n\nImplementation decisions and open product questions\n• Q84/A27. DKK and an unset threshold are the starting settings. A positive estimate needs two different leads while unset. Once set, equality needs one, and greater values need two. A zero estimate needs one. A currency change clears the threshold unless a replacement is supplied. The settings history keeps the currencies of both amounts. UI saves of a limit name its expected currency so a stale form cannot reinterpret it.\n• Q85. An active lead may review their own proposal. Approval never changes the proposer’s ownership. The owner and active chapter leads can edit or publish. Only a lead can create a direct draft. The product owner can confirm these permissions.\n• Q86. An older currency is never compared numerically with the current limit. Two leads must approve any positive estimate in a different currency. A proposal already waiting for a second lead still requires that different lead after any settings change. A question may be followed by another question or a decision. During second approval, a lead can approve or decline.\n• Approval keeps the title, audience, goal and exact minor-unit budget/currency. A draft starts with the proposed calendar day at noon UTC, a one-hour duration and no location or capacity. Direct drafts start on today’s UTC date. The editor displays the actual instants in the member’s saved zone, falling back to the device zone. The owner can change them before publishing. Publication needs a title, description, location, audience, increasing times and positive capacity. Legacy/direct drafts have a null approved budget. Original proposal needs and comments remain on the proposal.\n• Decision and draft writes check membership inside the chapter transaction and bind to the intended member. Versions prevent crossed edits and decisions from overwriting each other. Exact retries create no duplicate comment, event or feed item. Existing owner-only proposal endpoints remain owner-only. Updates notify open proposer tabs through the existing member-scoped connection. There is no new email or bell notification type.\n• The budget check caught an over-budget initial shell. The settings and individual task screens now load at their named routes under Suspense. The product’s wording remains in its single catalogue. Bundle limits remain 180 KB initially and 60 KB for deferred routes.\n\nFiles and reading order under the Q1 decision. d5efbd4 specifies the browser and worker cases. b749a80 adds migration 0032, contracts, permissions, chapter transactions, routes, migration and isolation tests. e23f5be adds the Events entry points, planning and settings screens, shared proposal summary, wording and documentation. 1d4c5ae connects proposals to their resulting drafts, identifies the proposer and double-approval requirement, formats the editor in the reader’s zone and tests competing lead tabs. 7a47175 loads the task detail route when needed and asserts AC1 against the persisted comment. f9e55e7 and 8b902b5 update the historical Settings layout test for the two new controls. It names the currency and threshold by accessible label and retains the saved control coordinates and History position. The combined handwritten diff from 422c138 is 1,664 additions and 98 removals, including tests and documentation, excluding generated migration metadata, the migration registry and tracker output.\n\nFactory rounds\n1. Types failed on the missing permission wording. Later checks did not run.\n2. Types reached the worker and found an over-narrowed TypeScript status union. Later checks did not run.\n3. Types passed, lint failed on optional route ID concatenation, type declarations, event handlers and assertions. Later checks did not run.\n4. Types and lint passed. Related tests found one old exact settings-shape expectation, 668 of 669 passed. Later checks did not run.\n5. Types, lint, 670 related tests and all nine focused browser cases passed. The independent bundle check found 181.3 KB on the pre-split build. The controller restarted verification from the first check on the final route split. Full regression and aggregate checks were deferred to round 6.\n6. Types, lint, 670 related tests, all nine story browser cases and 1,180 full unit and worker tests passed. The browser regression exposed the historical Settings layout test counting 12 controls instead of 14 at 320, 390 and 1280 pixels. All prior layout and History position assertions remained intact. Images, diagnostic context and the original failed report were retained locally. Aggregate checks did not run.\n7. On 8b902b5, types and lint passed. All 670 related tests, the three Settings layout widths and all nine story browser cases passed. All 1,180 unit and worker tests across 84 files passed. All 494 browser cases passed, 395 verify and 99 phone. Eight one-worker Playwright shards accounted for every single ID in the unsharded listing with zero skipped, flaky or unexpected results. The backlog, migration, 215 isolation tests, release-build controls and bundle checks passed. Compressed JavaScript was 175.0 KB initially out of 180 KB, and every deferred route was inside 60 KB (planning 2.7 KB, Settings 4.1 KB and task detail 9.5 KB).\n\nVisuals and private films. Reopened Events, the queue, a lead review, the proposer’s detail, empty and populated draft lists, the draft editor, unavailable records and Settings at 390 and 1440 pixels. Checked loading, temporary failure and successful retry for the queue, review and draft editor. Long titles wrapped within the card. The review actions, Save draft and Publish event were reachable on the phone. Screenshots are in the builder checkout’s ignored look/ folder. The private evidence project passed all six cases. All twelve captioned AC steps found their close-ups. At 390 pixels, the films show the saved question and decline reason, the proposer’s ownership and editable goal, the threshold of DKK 100, the DKK 100.01 estimate, and the two review states. The private films, 27 sampled frames and original evidence report are in look/na47-private-films/. Independent review and QA can use story/na-47 on port 5247."
+        },
+        {
+          "at": "2026-12-02T20:55",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. First independent review returned NA-47. Allow questions after a first approval without clearing it. Keep newer and conflicting edits, recover member-scoped inputs after reload, and reconcile lost question receipts without duplicating comments. Preserve unrelated settings edits on a currency conflict. Show draft absence before and availability after the distinct second approval. Restore visible keyboard focus and save feedback, wrap long names, route an expired session to sign-in, reserve loading space and identify the pending action. The review lists the supporting test, wording and screenshot findings in docs/reviews/na-47-review.md."
+        },
+        {
+          "at": "2026-12-02T22:19",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-02T22:19",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "First independent review correction, from dd561ae. AC1 shows the real proposal title and a different lead asking after a first approval. AC3 visits the proposer’s draft list before and after final approval.\n\nDecision and creation receipts. The client gives each question an ID. The worker checks its author, proposal and content when replayed, even after another lead has acted. Asking keeps the recorded first lead and the need for a different approver. Direct draft creation compares the owner and original submitted title. Migration 0033 adds creation_title, retaining existing direct drafts’ titles as they stood at upgrade. Earlier titles on previously renamed drafts cannot be reconstructed. Future edits leave the creation receipt intact. There is no new product-owner decision. Q84–Q86 keep the earlier defaults for the limit, currencies and permissions.\n\nRecovery and privacy. Each tab binds unsent text, edited fields and the exact submitted request separately to the chapter, verified member, resource and desk. The existing useTabMember guard covers private content until the member check finishes. A returning proposer, lead or draft owner can continue across visits and reloads. A changed account starts with its own inputs. When a response is lost, the verified resource settles the earlier request or offers to retry just that request. The new message, title or field values remain available. A conflicting draft shows the current saved values and keeps local edits. “Use my edits” explicitly rebases those edited fields. Separate Settings changes survive a concurrent currency change while the form rereads the currency and threshold.\n\nAccessibility and presentation. The action being recorded has a named status and a spinner. Successful actions put the keyboard on their visible confirmation unless the member moved on to another control. A save with newer edits says they are still unsaved. Empty questions and declines put focus on their message with a field-linked explanation. Current-currency precision is announced at the Settings threshold field. The planning view reserves space while checking identity. Long proposer and owner names wrap. Expired sessions have a sign-in path that verifies the same member before returning to that planning resource.\n\nReading order. 36b0c90 adds the failing worker and browser cases and strengthens the criteria. 6134a91 adds question identity, preserved first approval and the forward creation-receipt migration. 392d95c adds tab-scoped work, guarded reconciliation, focus, sign-in return, fields, states and design/architecture notes. 28fb64e separates guarded writes from rendering and strengthens focus checks. 2c2da6d checks the migration count and a retry across reload and account change. 41be6da keeps the browser’s interceptor installed through the dependent verified read. e664895 distinguishes earlier successful writes from newer unsaved work and gives active writes visible wording.\n\nTest-first results. The reviewed head failed all five initial recovery browser cases and the strengthened AC1. The failures included the newer West hall disappearing, lost values on reload, missing budget precision wording and keyboard focus, and the absent Ask a question button during second approval. Two worker regressions failed on the original second-lead question receipt and a reused direct draft ID with different content. The ten worker proposal tests then passed, including the distinct-lead rule, late question replay and a populated 0032 upgrade.\n\nCorrection factory rounds\n1. Types passed. Formatting failed on the populated-upgrade test. Later checks did not run.\n2. Types and lint passed. Related tests found the older migration-count assertion still expected 33. There are now 34 migrations starting at 0000. 670 of 671 tests passed. The populated upgrades and second-wake checks remain.\n3. Types passed. ESLint was interrupted when the transient visual probe moved while ESLint was reading it. The probe runs outside the checkout. No product check failed in this interrupted round.\n4. Types and lint passed. During related tests, a phone inspection found the earlier save confirmation did not distinguish newer unsaved changes. The final wording and action names were applied and verification restarted on the new revision.\n5. All seven checks passed on e664895f149e661538efcc0fa51376fe0f72708a. Types and lint passed. All 671 related tests, all 23 focused planning/browser cases, and all 1,181 unit and worker tests across 84 files passed. All 508 browser cases passed, 403 desktop and 105 phone. The eight one-worker Playwright reports matched each identity in the full suite listing with zero skipped, flaky or unexpected results. The backlog, migration, isolation, build and bundle checks passed. The initial compressed shell is 176.4 KB of 180 KB, planning is 4.6 KB of 60 KB and Settings is 4.2 KB of 60 KB.\n\nThe correction adds 1,082 lines and removes 190 handwritten lines from the review return, including tests and documentation. Generated migration metadata, registry and tracker output are excluded. The committed tests cover an initially refused question retried under its original identity, a lost successful reply with newer text, and a direct creation that finishes while another page is open.\n\nPost-verification inspection. Reopened the private planning and settings screens at 390 × 844 and 1440 × 900. The 24 screenshots in look/na47-correction include pending decisions, 60-character names, question errors, loading and expired sessions, keyboard focus, budget precision and a newer field edit surviving an earlier save. Axe found zero violations or incomplete checks across the review, draft, Settings and expired-session states at both widths. The separate private recording run passed all six cases. All 15 captioned acceptance steps received close-ups. Sampled 32 frames at 390 pixels wide and checked the real proposal title, the retained first approval and second lead’s question, the editable goal, and the proposer’s empty list followed by the DKK 100.01 draft. The three films and frame sheets are under look/na47-c1-private-films. Independent QA owns publication. The exact browser manifest is /tmp/na47-c1-browser-e664895/complete.json."
+        },
+        {
+          "at": "2026-12-02T22:24",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Second independent review returned NA-47. Keep unsent owner edits available when another lead publishes, including on reload. Retain a newer threshold typed in the confirmed currency while settings save. For an end before its start, identify and focus Ends at with its specific error. After choosing edits in a conflict, focus Save draft and explain that a save is still needed. Also address equivalent time instants on retry, opening-socket decision updates, conflict value comparison and full editable titles. All three criteria now have adequate coverage. See docs/reviews/na-47-review.md."
+        },
+        {
+          "at": "2026-12-02T22:27",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started second correction from d22c985 after independent review of e96ede6."
+        },
+        {
+          "at": "2026-12-02T23:45",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-02T23:45",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Second independent review correction, from d22c985 after review of e96ede6. The three acceptance criteria and Q84–Q86 keep their existing scope. The correction adds 473 and removes 88 handwritten lines, including regression tests and the design note, outside the board.\n\nDecisions and budget settings. In 4061ce8, both proposer screens recheck their owner-bound HTTP read on the first subscription, reconnect and subsequent decision frames. A later verified read supersedes a held snapshot. Chapter Settings compares the submitted currency with the returned currency, acknowledges only the submitted input, and retains newer amounts in the currency in which they were entered. The regression saves JPY 100 while typing JPY 125, then changes currency while a second save is in flight with the same digits in both currencies. An unrelated lead’s change of currency still reloads the saved pair and retains the editor’s independent fields.\n\nDraft recovery and publication. In c20c369, the private editor pairs each edited field with the current saved value. The member can choose the saved values or use their edits against the latest version. Both choices return focus to Save draft and announce the outcome. Selecting the local version still needs a save. When another lead publishes first, the last verified private view explains the publication and offers the member’s unsent values in selectable read-only fields. They survive reload and are visible only to that verified member on that chapter and resource. The published event remains the chapter’s saved version. The title now wraps inside the shared multiline control. An end at or before its start identifies and focuses Ends at. Shared parsing canonicalizes the submitted instants to the stored millisecond representation. A retry with or without .000 receives the same receipt, and a one-millisecond difference still conflicts. No schema migration or new product-owner decision.\n\nTest-first evidence. On the reviewed implementation, the Worker returned 409 for an equivalent-instant retry. The browser lost JPY 125, hid the owner’s unsent edit after another lead published, left invalid-end focus on Save and did not present both versions and resolution choices. Both proposer screens missed the question committed before the first subscription. The initial socket test was adjusted to hold both the bell and proposal sockets against the real server. The two corrected reproductions failed on the missing “Question from a lead” status. Test commit 80b5499 captures these regressions. Follow-up commits d1fc11f, a015366, 3d6944f and 6eea62a type the fixture, exercise the denomination change and meet lint and formatting checks.\n\nFactory rounds\n1. Types passed. Lint caught shorthand void callbacks, unused destructuring and unparsed Worker settings in the regression. Later checks did not run.\n2. Type checking caught an explicitly undefined optional validation entry. Removed the entry under the strict optional-field settings. Later checks did not run.\n3. Types passed. ESLint passed. Prettier flagged the equivalent-instant fixture after its test input was corrected to use the API’s accepted timestamp format. Later checks did not run.\n4. All seven checks passed on 6eea62aec7a93c3c3ad0d68010785590002f3698. Types and lint passed. All 671 related tests in 51 files, 35 focused browser cases, and 1,181 full unit and Worker tests in 84 files passed. All 520 browser cases matched the unsharded test identities, including 409 desktop and 111 phone, with zero skipped, flaky or unexpected. A Cloud restart interrupted shard 2. Its partial output was archived and only that incomplete shard was rerun, followed by shards 3–8. The first 65 completed cases retained their original passing report. The backlog, migrations, all 215 isolation cases, release builds and bundle budgets passed. Compressed initial JavaScript is 176.6 KB of 180 KB, planning is 5.0 KB of 60 KB, and Settings is 4.2 KB of 60 KB. The full manifest is /tmp/na47-c2-browser-6eea62a/complete.json.\n\nPost-verification inspection. Reopened eight signed-in routes with pnpm look at 390 × 844 and 1440 × 900. Inspected 18 additional screenshots under look/na47-second-correction. They show both conflict values, keyboard focus on Save with its unsaved selection, the focused end field and associated chronology error, the wrapped editable title, the owner’s copyable value after another lead publishes, JPY 125 retained after confirming 100, and the approved proposer list and detail. The 16 axe WCAG A/AA checks across both sizes returned zero violations and zero incomplete checks.\n\nThe fresh private recording run passed all six cases. All 15 captioned acceptance steps received close-ups. The three MP4s and contact sheets with 34 frames scaled to 390 pixels are under look/na47-c2-private-films. Checked the selected proposal title, the first approval and second lead’s question, the proposer’s decline reason, editable goal and ownership, the empty draft list pending the second approval and the final DKK 100.01 approved draft. Independent QA owns publication."
+        },
+        {
+          "at": "2026-12-02T23:50",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "Design approved the second correction at 390 and 1440 pixels. Code review confirmed all criteria and asked for one in-review amendment to pending Settings edits. Hold the response to a chapter-name save that reports another lead’s JPY currency, then keep EUR 125 explicitly typed during that save and persist it on the next save. QA awaits independent code approval and the final full checks."
+        },
+        {
+          "at": "2026-12-03T00:52",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Approved after independent code and design re-review at a589e76. All seven checks passed, including 522 distinct browser cases, 1,181 unit and Worker tests, and 215 isolation cases. Design verified that later EUR edits survive a concurrent JPY response at both widths. Optional notes remain on Enter in a long title and the wording of a recovered audience field. Independent QA can record all three criteria."
+        },
+        {
+          "at": "2026-12-03T01:01",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC1 — Review, question, decline or approve a waiting proposal: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Review, question, decline or approve a waiting proposal",
+              "path": "evidence/NA-47/ac1.webm",
+              "bytes": 2039504,
+              "url": "https://nucleate-app-evidence.pages.dev/na-47/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-03T01:01",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC2 — Approval creates a draft owned by the proposer: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Approval creates a draft owned by the proposer",
+              "path": "evidence/NA-47/ac2.webm",
+              "bytes": 968090,
+              "url": "https://nucleate-app-evidence.pages.dev/na-47/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-03T01:01",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC3 — An above-limit estimate needs two different leads: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "An above-limit estimate needs two different leads",
+              "path": "evidence/NA-47/ac3.webm",
+              "bytes": 1944129,
+              "url": "https://nucleate-app-evidence.pages.dev/na-47/ac3.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-03T01:01",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "All three acceptance criteria passed independent QA on freshly seeded demo data. All six tests passed on their first attempt in the completed run. A cloud restart interrupted the earlier run before its final report, so the gallery uses only the completed recording.\n\nAC1 passed. The review queue shows both waiting proposals at 10.16–12.24 seconds, the lead’s library question at 20.56–23.12, the declined status at 25.12–27.56, the reason “The room is fully booked.” on the proposer’s screen at 31.36–33.52, and the approval of the other proposal at 37.68–39.88.\n\nAC2 passed. “Proposed by Carl Example” and “Approved” appear together at 9.20–11.24 seconds, the resulting Volunteer welcome draft lists Carl as its owner at 15.16–17.76, and its editable description contains the original goal at 19.48–21.80.\n\nAC3 passed. The DKK 100 chapter limit at 9.84–12.00 seconds and DKK 100.01 estimate at 16.04–18.20 lead to “Awaiting a second lead” at 20.12–22.24 and an empty draft list at 25.52–28.76, followed by a different lead’s approval at 32.60–34.76 and Carl’s draft with the approved budget at 38.60–41.24.\n\nAll 15 captioned steps had readable close-ups for at least two seconds at both 1280 × 720 and 390 pixels wide. The report recorded zero missing close-ups. Public MP4 bytes matched the recorded originals for all three criteria. The MP4s, WebMs and sampled frames are under evidence/NA-47/.\n\nRecord again with `pnpm seed && pnpm e2e:evidence e2e/na-47.spec.ts`. Watch the three criteria at https://nucleate-app-evidence.pages.dev/na-47/."
+        },
+        {
+          "at": "2026-12-03T01:01",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance."
+        }
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-47/"
     },
     {
       "key": "NA-48",
@@ -7031,12 +7227,12 @@
       "story": "6.4",
       "title": "Sign up for an event",
       "parent": "NA-6",
-      "status": "In Progress",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-64-sign-up-for-an-event",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-02T13:24",
-      "updates": 16,
+      "updated": "2026-12-02T18:40",
+      "updates": 25,
       "comments": [
         {
           "at": "2026-12-02T03:54",
@@ -7133,8 +7329,96 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "The owner-approved Q82/Q83 correction is ready for integration at 7eefe1d. The story stays In Progress until NA-46 is integrated and the chapter migrations are reconciled.\n\nA held lost-response read now tracks intervening event broadcasts. The regression fills a real workshop, loses the waiting member’s reply, holds the authenticated waiting snapshot, cancels the confirmed member’s place from another browser context and observes the chapter’s WebSocket broadcast. The open page rereads and displays the newly confirmed place with keyboard focus on Cancel signup. Both widths passed on the shared guard.\n\nThe chapter data migration captures inactive future registrations at one database instant and releases them in its transaction. On events that released confirmed places, it promotes eligible waiting members up to available capacity by created time and SQLite insertion order. Historical attendance remains intact. Coverage includes paused and removed members, multiple releases, an equal-time tie, a still-waiting member, retained historical rows, the private owner roster and a second wake. Waking the chapter runs its usual reminder pass after migration. The existing zone-erasure tests now set historical dates against both the migration clock and the Worker test clock. All 32 focused Worker and migration checks passed on the migration increment. Three upgrade/erasure checks passed again on the shared consumer.\n\nMerged the common signed-in chapter member guard and account-switch fixture through aada2b8. The event screen uses a fresh authenticated event read for the expected chapter/member before showing names. It keeps controls mounted while checking, covers the earlier member’s signup status, and binds pending signup outcomes to the owner’s ticket. The prior local blur, visibility and visit tracking is gone. The real-tab tests cover the same owner, the replacement member, denied local storage, a failed write with a held recovery read, a refused-before-commit write with zero Worker writes, reauthentication and focus. Fifteen of sixteen combined desktop/phone cases passed in the first focused run. One desktop test measured an asynchronous trip through the demo door against the shorter UI assertion timeout. Its trace recorded the real 412 arriving at expiry. It now waits for and asserts that HTTP response before checking the focused recovery control. Both widths passed the adjusted test.\n\nThe reminder scheduler shares the computed deadline within one pass for attendees with the same start instant and effective zone. The registration area reserves room for lost-response feedback. All six focused browser checks for loading and fixed control positions passed on that increment. The empty Home history now mentions event reminders.\n\nIncluding the shared changes, this focused correction added 936 lines and removed 170 across 24 files before the tracker and generated 2,479-line snapshot. The provisional chapter migration is 0030_reconcile_inactive_event_signups. Reconcile its numbering with NA-46, run the seven-check factory, check the combined shell budget and record the story on the integrated head before returning it to independent review. The separate NA-48 demo server on port 5248 is stopped and its data is preserved."
+        },
+        {
+          "at": "2026-12-02T17:11",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-02T17:11",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Owner-approved Q82/Q83 correction on the integrated proposal and signup branch. Review base 2af2e69. Product revision 0ceea76.\n\nSignup tracks an event change received while it is checking a lost reply. In the regression, a real cancellation promotes the waiting member after the Worker has returned a waiting snapshot and before that snapshot reaches the browser. The open page then rereads the event, shows the confirmed place and keeps keyboard focus on Cancel signup. Event reads, confirmations and refusals now use the same signed-in chapter-member guard and real account-switch fixture used for proposals. A returning owner can retain their chosen control. The attendee names and the earlier member’s signup status are concealed during verification. A replacement member receives the recovery control and cannot view the former owner’s roster or inherit their pending signup outcome.\n\nNA-46 retains migration 0027_member_proposals. The signup SQL follows as 0028_event_reminders, 0029_signup_device_zone, 0030_erase_removed_signup_zones and 0031_reconcile_inactive_event_signups. The last migration releases future confirmed and waiting rows held by previously paused or removed members. It fills newly released places by signup time and insertion order for ties. It preserves events that already started and runs without duplicating promotions on the next wake. Saved profile preferences continue to take precedence for reminder scheduling. The signup device zone stays private and removal erases it from retained attendance rows.\n\nThe integration retains the scoped proposal links and lazy proposal and scheduled-event routes. Changes cover the event detail and calendar, notifications, the shared event contracts and permissions, Worker membership and signup operations, reminder scheduling, chapter migrations and upgrade fixtures, isolation, browser regressions and architecture/design notes. The review delta comprises 44 files, 1,897 additions and 86 removals after excluding generated migration metadata and tracker files. Owner decision Q1 allows the ordered increments. The earlier standalone demo database was preserved outside the checkout. The integrated factory ran against a separate fresh Alpha/Beta seed.\n\nFactory round 1 on 1eca651 passed typecheck and stopped at two lint findings in the new signup hook. Removed an overwritten initializer and a retry check already performed by refresh(). Round 2 on 0ceea76 passed all seven steps. Typecheck and lint/format passed. The related run passed 631 tests across 47 files and the story passed all six desktop and phone acceptance cases. All 1,159 unit and Worker tests across 84 files passed. All 481 browser cases passed in 50.7 minutes. Backlog, migration and build checks passed along with all 204 isolation cases. The final compressed shell is 179.3 KB of 180 KB. The scheduled-event route is 3.1 KB of 60 KB and the returning-member guard is 1.0 KB. Preview and production separation, headers and content-security checks passed. The historical NA-16 check read failed GitHub run 102 and used run 107’s recorded screenshot/trace verification because the artifact blob host was unreachable from this machine.\n\nAn additional SQLite replay matched all 32 schema snapshots, their columns and indexes. Populated 0026 and 0027 upgrades retained proposal, comment and currency records and historical attendance, erased removed-member device zones and promoted the first eligible active member. Both data-only migrations also passed a repeat replay.\n\nInspected the event list, open and past details, signup, waitlist departure, 09:00 reminder, Home, and verification/refusal screens at 390 and 1440 pixels. The same registration showed Monday at 10:00 in Los Angeles and Tuesday at 03:00 in Tokyo. On tab return the owner’s names disappeared while verification was held, the same owner retained their chosen control, and the replacement account saw Reload page with a visible keyboard focus ring. When signup closed while open, focus moved from the disappearing action to the closed status.\n\nAll three private builder films passed. Every named close-up was captured. Inspected frames from each 1280 × 720 film at 390 pixels wide. AC1 shows Nora on the waitlist and then confirmed after Greta cancels. AC2 shows the Sunday workshop and its Saturday 09:00 reminder. AC3 shows Greta under Who’s coming on Carl’s owner view. Private MP4s, WebMs, screen captures, frames and the full browser report are archived at /tmp/na48-integrated-builder. Independent review, QA recording and publication are the next stages."
+        },
+        {
+          "at": "2026-12-02T17:21",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "Independent review of 590b478 requested amendments to the owner-approved Q82 correction. Replay promotions that arrive during foreground member verification. Expire event reminders after 90 days across storage, unread count and history. Show a busy state and suppress duplicate keyboard retries on event load failure. The detailed review also records unrelated reminder scans and a shifting signup button. Both reviewers will recheck the amendments before QA."
+        },
+        {
+          "at": "2026-12-02T18:35",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Independent code and design review approved the Q82 amendments. The returning member sees intervening promotions, retries keep focus and send one request, and reminders expire after 90 days. All seven checks passed on 4e2b7ba, including 485 desktop and phone cases, 1,161 unit and Worker tests and 204 isolation tests. No review findings remain. Independent QA can record the three criteria."
+        },
+        {
+          "at": "2026-12-02T18:40",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC1 — Signup, cancellation and promotion from the waiting list: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Signup, cancellation and promotion from the waiting list",
+              "path": "evidence/NA-48/ac1.webm",
+              "bytes": 1190278,
+              "url": "https://nucleate-app-evidence.pages.dev/na-48/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-02T18:40",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC2 — Reminder the day before the workshop: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Reminder the day before the workshop",
+              "path": "evidence/NA-48/ac2.webm",
+              "bytes": 1159894,
+              "url": "https://nucleate-app-evidence.pages.dev/na-48/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-02T18:40",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC3 — The owner sees confirmed attendees: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "The owner sees confirmed attendees",
+              "path": "evidence/NA-48/ac3.webm",
+              "bytes": 502754,
+              "url": "https://nucleate-app-evidence.pages.dev/na-48/ac3.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-02T18:40",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "Independent QA recorded all three criteria once on fresh demo data at 7d408fb. The three Playwright evidence tests passed. I inspected the 1280 × 720 originals and 390-pixel frames and measured each proving close-up on screen for at least two seconds.\n\nAC1 passed. Greta takes the last place, Nora joins the waiting list, Greta cancels, and Nora’s status reads “You’re going” from 27.00 to 29.36 seconds.\nAC2 passed. The workshop is on Sunday 6 December in Los Angeles, and Nora’s reminder shows Saturday 5 December at 09:00 from 17.84 to 20.40 seconds. Its link opens the workshop.\nAC3 passed. Carl’s “Who’s coming” list shows Greta Example from 15.40 to 17.84 seconds after Greta signs up and Nora joins the waiting list.\n\nThe three published MP4s match the independent originals byte for byte. Watch the recordings at https://nucleate-app-evidence.pages.dev/na-48/\n\nRecord again with `pnpm seed && pnpm e2e:evidence e2e/na-48.spec.ts`."
+        },
+        {
+          "at": "2026-12-02T18:40",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. All three acceptance criteria passed independent QA. The published recordings are ready for the product owner."
         }
-      ]
+      ],
+      "gallery": "https://nucleate-app-evidence.pages.dev/na-48/"
     },
     {
       "key": "NA-49",

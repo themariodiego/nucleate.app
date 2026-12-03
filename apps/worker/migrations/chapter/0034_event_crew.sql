@@ -24,6 +24,4 @@ CREATE TABLE `event_tasks` (
 	FOREIGN KEY (`event_id`) REFERENCES `events`(`id`) ON UPDATE no action ON DELETE no action
 );
 --> statement-breakpoint
-CREATE UNIQUE INDEX `event_checklist_item` ON `event_tasks` (`event_id`,`item`);--> statement-breakpoint
-ALTER TABLE `events` ADD `budget_currency` text DEFAULT 'DKK' NOT NULL;--> statement-breakpoint
-ALTER TABLE `events` ADD `approved_budget_minor` integer;
+CREATE UNIQUE INDEX `event_checklist_item` ON `event_tasks` (`event_id`,`item`);

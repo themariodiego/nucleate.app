@@ -61,14 +61,14 @@ What waits for you is the line in bold under its epic. Change the board with `no
 
 ## Epic 6: Events (0/6 done)
 
-**Waiting for you: NA-45 ([watch](https://nucleate-app-evidence.pages.dev/na-45/)).** Merge this epic’s pull request to accept it, or comment `send back NA-45: your reason` on it to return it.
+**Waiting for you: NA-45 ([watch](https://nucleate-app-evidence.pages.dev/na-45/)), NA-46 ([watch](https://nucleate-app-evidence.pages.dev/na-46/)), NA-47 ([watch](https://nucleate-app-evidence.pages.dev/na-47/)) and NA-48 ([watch](https://nucleate-app-evidence.pages.dev/na-48/)).** Merge this epic’s pull request to accept them, or comment `send back NA-45: your reason` on it to return one.
 
 | Key | Story | Status | Evidence |
 | --- | --- | --- | --- |
 | NA-45 | 6.1 See events | In Acceptance | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-45/) |
-| NA-46 | 6.2 Propose an event | In Review |  |
-| NA-47 | 6.3 Approve or decline a proposal | New |  |
-| NA-48 | 6.4 Sign up for an event | In Progress |  |
+| NA-46 | 6.2 Propose an event | In Acceptance | 2/2 pass · [watch](https://nucleate-app-evidence.pages.dev/na-46/) |
+| NA-47 | 6.3 Approve or decline a proposal | In Acceptance | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-47/) |
+| NA-48 | 6.4 Sign up for an event | In Acceptance | 3/3 pass · [watch](https://nucleate-app-evidence.pages.dev/na-48/) |
 | NA-49 | 6.5 Run the event as a crew | In Progress |  |
 | NA-50 | 6.6 Check people in and wrap up | New |  |
 

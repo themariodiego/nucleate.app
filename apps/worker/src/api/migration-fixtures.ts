@@ -1,6 +1,21 @@
-export function removeEvents(sql: SqlStorage) {
+export function removeCrew(sql: SqlStorage) {
   for (const table of ['event_tasks', 'event_roles', 'event_budget_lines'])
     sql.exec('DROP TABLE ' + table);
+}
+
+/** Restore exactly the populated schema immediately before 0032. */
+export function removeProposalDecisions(sql: SqlStorage) {
+  removeCrew(sql);
+  for (const [table, columns] of Object.entries({
+    events: ['creation_title', 'approved_budget_minor', 'budget_currency', 'version'],
+    proposals: ['first_lead_id', 'last_decision', 'version'],
+    settings: ['budget_limit_minor'],
+  }))
+    for (const column of columns) sql.exec('ALTER TABLE ' + table + ' DROP COLUMN ' + column);
+}
+
+export function removeEvents(sql: SqlStorage) {
+  removeProposalDecisions(sql);
   sql.exec('DROP TABLE event_reminders');
   sql.exec('DROP TABLE proposal_comments');
   sql.exec('DROP TABLE proposals');

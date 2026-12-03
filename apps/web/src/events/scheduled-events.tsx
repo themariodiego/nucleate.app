@@ -115,6 +115,7 @@ function MemberEvent({ id }: { id: string }) {
     read,
     recoverFocus,
     signupButton,
+    coveredWidth,
     retryButton,
     recover,
   } = useEvent(chapter.slug, id, member.id);
@@ -173,6 +174,7 @@ function MemberEvent({ id }: { id: string }) {
                   retryButton.current = node;
                   recoverFocus(node);
                 }}
+                loading={checking}
                 onClick={() => void read()}
               >
                 {text.load.retry}
@@ -251,13 +253,15 @@ function MemberEvent({ id }: { id: string }) {
               signupButton.current = node;
               recoverFocus(node);
             }}
+            style={checking ? { width: coveredWidth.current } : undefined}
+            aria-label={checking ? words.checkingSignup : undefined}
             variant={checking || event.signup ? 'secondary' : 'primary'}
             aria-disabled={checking}
             loading={checking || pending}
             {...oncePerGesture(() => void change(!event.signup))}
           >
             {checking
-              ? words.checkingSignup
+              ? null
               : event.signup === 'confirmed'
                 ? words.cancel
                 : event.signup === 'waiting'

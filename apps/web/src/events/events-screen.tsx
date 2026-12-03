@@ -1,3 +1,4 @@
+import { can } from '@nucleate/shared';
 import { Link } from '@tanstack/react-router';
 import { lazy, Suspense } from 'react';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
@@ -12,7 +13,7 @@ const EventDetail = lazy(async () => ({
 }));
 
 export function EventsScreen() {
-  const { chapter } = useMe();
+  const { chapter, member } = useMe();
   return (
     <Card className="grid grid-cols-1 gap-24">
       <h1 {...useTitleTakesKeyboard()} className="text-title sm:text-title-lg">
@@ -34,6 +35,24 @@ export function EventsScreen() {
           state={{ pressed: 'ifUnclaimed' }}
         >
           {text.proposals.mine}
+        </Link>
+        {can(member, 'review-proposals') && (
+          <Link
+            className={titleLink}
+            state={{ pressed: 'ifUnclaimed' }}
+            to="/$chapter/events/review/{-$id}"
+            params={{ chapter: chapter.slug }}
+          >
+            {text.planning.reviews}
+          </Link>
+        )}
+        <Link
+          className={titleLink}
+          state={{ pressed: 'ifUnclaimed' }}
+          to="/$chapter/events/drafts/{-$id}"
+          params={{ chapter: chapter.slug }}
+        >
+          {text.planning.drafts}
         </Link>
       </div>
       <Suspense fallback={<EventsWaiting />}>

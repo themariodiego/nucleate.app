@@ -358,6 +358,7 @@ export {
   type StepKind,
 } from './onboarding';
 export * from './proposals';
+export * from './event-planning';
 export {
   eventsSchema,
   scheduledEventSchema,

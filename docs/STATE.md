@@ -2,10 +2,10 @@
 
 The orchestrator keeps this page true. It is the first thing a new session reads, so keep the top short.
 
-**Updated:** 2026-12-02 by the orchestrator
+**Updated:** 2026-12-03 by the orchestrator
 **Phase:** 3. Epics 1–5 have been accepted. The four Playbooks and onboarding stories reached Done on main in [#12](https://github.com/themariodiego/nucleate.app/pull/12).
 **Current epic:** 6, Events, starts from accepted main at `ac6c18e`. [Draft PR #13](https://github.com/themariodiego/nucleate.app/pull/13)
-**Current stories:** NA-45 is In Acceptance. The owner approved the shared returning-tab member check and regression test for NA-46, NA-48 and NA-49, and one additional correction each for NA-46 and NA-48. NA-47 and NA-50 are New. The independent reviews, QA recordings and whole-epic gate are pending.
+**Current stories:** NA-45 through NA-48 are In Acceptance with published QA films. NA-49 is integrating the crew workspace with the approved event budgets and final registration flow. NA-50 follows crew planning. The whole-epic gate is pending.
 **Waiting for acceptance:** None.
 **Models:** This Codex Plus continuation uses Codex stage agents and high-effort independent QA.
 
@@ -53,6 +53,9 @@ One line per story or event, newest first: date, key, what happened, rounds, sen
 
 | Date | Key | What happened | Rounds | Send-backs |
 | --- | --- | --- | --- | --- |
+| 2026-12-03 | NA-47 | In Acceptance. Proposals can be approved into proposer-owned drafts, edited and published; over-limit budgets need distinct leads. Both independent reviewers approved the last settings amendment. The final checks passed 522 browser cases, 1,181 unit and Worker tests and 215 isolation cases. QA passed 3/3; the original videos matched their public copies and played and sought at 390 pixels. Q84–Q86 record the defaults. [Review](reviews/na-47-review.md) · [Videos](https://nucleate-app-evidence.pages.dev/na-47/) | 7 + 5 + 4, with one in-review settings amendment | 2 |
+| 2026-12-02 | NA-48 | In Acceptance after the owner-approved Q82/Q83 correction. Independent review approved the promotion, retry and reminder retention fixes. The final regression on `4e2b7ba` passed 485 browser cases, 1,161 unit and Worker tests and 204 isolation checks. QA passed 3/3. All three original public MP4s matched and played and sought at 390 pixels. [Review](reviews/na-48-review.md) · [Videos](https://nucleate-app-evidence.pages.dev/na-48/) | 7 + 2 + 1 + 2, with final review amendments | 3, including the owner-approved return |
+| 2026-12-02 | NA-46 | In Acceptance after the owner-approved Q81/Q83 correction. Independent reviews of the delayed receipt and visible keyboard focus approved `10c43af`. The final independent run passed 431 browser, 1,148 unit and Worker, and 201 isolation cases. QA passed 2/2; the published MP4s match the originals and play and seek on a phone. [Review](reviews/na-46-review.md) · [Videos](https://nucleate-app-evidence.pages.dev/na-46/) | 5 + 1 + 1 + 3; final review amendments verified | 3, including the owner-approved return |
 | 2026-12-02 | Epic 6 | The owner approved Q81–Q83. Resume with shared account verification and regression coverage, followed by the remaining story stages and gate. | — | — |
 | 2026-12-02 | NA-49 | In Progress under Q83. Crew roles, linked checklist tasks and budgets passed 393 browser cases, 1,144 unit and Worker tests and 202 isolation checks on `5a4c9ed`. The app shell was 178.6 KB. The filming change at `c1cb64e` passed types, lint, six story cases and three private recordings. The builder handoff is `eaf42ab`. The full factory result belongs to the product commit. | 6 | 0 |
 | 2026-12-02 | NA-48 | In Progress after review of `2cfa16b`. The two returns fixed local reminder timing, keyboard recovery, cross-device display and device-zone erasure. The build passed 415 browser cases and 1,142 unit and Worker tests. Design approved. Code review found a missed promotion during recovery and future places retained on upgrade. Q82 records the additional cycle. [Review](reviews/na-48-review.md) | 7 + 2 + 1 | 2 used |
