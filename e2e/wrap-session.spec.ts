@@ -76,7 +76,10 @@ test('a second owner tab can publish without discarding the first tab’s privat
   await field.fill('Room for more tables.');
   await returnToMemberTab(page, {
     url: chapter.url,
-    covered: () => expect(page.getByText('Room for more tables.', { exact: true })).toHaveCount(0),
+    covered: async () => {
+      await expect(field).toHaveCount(0);
+      await expect(page.getByText('Room for more tables.', { exact: true })).toHaveCount(0);
+    },
     switchAccount: async (other) => {
       await other.goto(chapter.event + '/crew');
       await other.getByLabel('What worked').fill('The signs helped.');

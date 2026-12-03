@@ -149,6 +149,7 @@ export function NothingHere({
 export function HomeScreen() {
   const { member, chapter } = useMe();
   const steps = useAnswer(() => api.onboarding(chapter.slug));
+  const feed = useAnswer(() => api.feed(chapter.slug));
   const finished =
     steps.state === 'ready' && steps.data.length > 0 && steps.data.every((step) => step.done);
   return (
@@ -162,8 +163,8 @@ export function HomeScreen() {
         </p>
       </PlaceScreen>
       <OnboardingCard key={`${chapter.slug}:${member.id}`} result={steps} />
-      <NotificationsCard refreshSteps={steps.refresh} />
-      <FeedCard onboarded={finished} />
+      <NotificationsCard refreshSteps={steps.refresh} refreshFeed={feed.refresh} />
+      <FeedCard onboarded={finished} loaded={feed} />
     </>
   );
 }

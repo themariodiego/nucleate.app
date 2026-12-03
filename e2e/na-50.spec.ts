@@ -74,7 +74,9 @@ test('AC3: publishing puts the wrap-up in the feed and credits the crew @phone',
   await page.goto('/' + chapter.slug + '/home');
   await test.step('Carl’s two roles earn one crew award', async () => {
     const award = page.getByRole('listitem').filter({ hasText: '15 XP for crewing' });
-    await expect(closeUp(award)).toHaveCount(1);
+    await expect(award).toHaveCount(1);
+    await award.scrollIntoViewIfNeeded();
+    await expect(closeUp(award)).toBeVisible();
     await expect(award).toContainText('Chapter workshop');
   });
   await test.step('The chapter can open the wrap-up from its feed', async () => {

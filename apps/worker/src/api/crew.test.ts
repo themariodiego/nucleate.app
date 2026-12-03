@@ -314,8 +314,19 @@ it('publishes once at the end, credits distinct holders and preserves the existi
   }
   const feed = async (person: typeof owner) =>
     feedSchema.parse(await (await person.read('/api/c/alpha/feed')).json());
+  const original = '/api/c/alpha/feed/publication-alpha-welcome';
+  expect((await crew.write({ on: true }, original + '/cheer')).status).toBe(200);
+  expect(
+    (
+      await ask(original + '/comments', {
+        method: 'PUT',
+        headers: crew.headers,
+        body: JSON.stringify({ id: crypto.randomUUID(), body: 'I will bring badges.' }),
+      })
+    ).status,
+  ).toBe(200);
   const before = await feed(crew);
-  const event = (await (await owner.read(url.replace('/crew', ''))).json()) as { endsAt: string };
+  const event = await (await owner.read(url.replace('/crew', ''))).json<{ endsAt: string }>();
   const end = new Date(event.endsAt);
   const time = vi.spyOn(clock, 'now').mockReturnValue(new Date(+end - 1));
   expect((await owner.write(report, url)).status).toBe(409);
@@ -333,7 +344,10 @@ it('publishes once at the end, credits distinct holders and preserves the existi
     ]);
     expect(after.items.filter((i) => i.kind === 'wrap-up')).toHaveLength(1);
     expect(after.items).toContainEqual(
-      expect.objectContaining({ id: 'publication-alpha-welcome' }),
+      expect.objectContaining({
+        id: 'publication-alpha-welcome',
+        feedback: expect.objectContaining({ cheers: 1, comments: 1 }),
+      }),
     );
   }
   expect((await feed(crew)).xp).toBe(before.xp + 15);

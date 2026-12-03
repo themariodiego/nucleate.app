@@ -1,6 +1,5 @@
 import {
   dayOf,
-  liveEvents,
   timeOfDay,
   timeZoneOrDevice,
   type Award,
@@ -10,7 +9,7 @@ import {
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation } from '@tanstack/react-router';
 import { FeedActions } from './feed-actions';
-import { api, photoAt, useAnswer, useLive } from '../api';
+import { api, photoAt, type useAnswer } from '../api';
 import { useMe } from '../shell/chapter';
 import { text } from '../text';
 import { Avatar } from '../ui/avatar';
@@ -105,7 +104,7 @@ function Finished({ item, zone }: { item: FeedItem; zone: string }) {
 function Earned({ award }: { award: Award }) {
   const { chapter } = useMe();
   return (
-    <li className="text-body-sm leading-reading wrap-anywhere">
+    <li className="w-fit max-w-full text-body-sm leading-reading wrap-anywhere">
       {words.earned[award.kind](award.xp)}
       {award.kind !== 'onboarding' && (
         <>
@@ -224,17 +223,15 @@ function FeedList({ first, zone }: { first: Feed; zone: string }) {
   );
 }
 
-export function FeedCard({ onboarded }: { onboarded: boolean }) {
-  const { chapter, member } = useMe();
-  const loaded = useAnswer(() => api.feed(chapter.slug));
+export function FeedCard({
+  onboarded,
+  loaded,
+}: {
+  onboarded: boolean;
+  loaded: ReturnType<typeof useAnswer<Feed>>;
+}) {
+  const { member } = useMe();
   const refresh = loaded.refresh;
-  useLive(chapter.slug, {
-    onFirstOpen: refresh,
-    onReopen: refresh,
-    onEvent: (event) => {
-      if (event === liveEvents.eventProgress) refresh();
-    },
-  });
   useEffect(() => {
     if (onboarded) refresh();
   }, [onboarded, refresh]);

@@ -162,17 +162,25 @@ export function WaitingForNotifications({ busy }: { busy?: boolean }) {
  * the tasks assigned to them and the suggestions of theirs that were published, each leading to
  * the task. The bell, emails, the digest and the settings are story 4.4's.
  */
-export function NotificationsCard({ refreshSteps }: { refreshSteps: () => void }) {
+export function NotificationsCard({
+  refreshSteps,
+  refreshFeed,
+}: {
+  refreshSteps: () => void;
+  refreshFeed: () => void;
+}) {
   const { chapter, member } = useMe();
   const loaded = useAnswer(() => api.notifications(chapter.slug));
   const refreshHome = () => {
     loaded.refresh();
     refreshSteps();
+    refreshFeed();
   };
   useLive(
     chapter.slug,
     {
       onEvent: (event) => {
+        if (event === liveEvents.eventProgress) refreshFeed();
         if (event === liveEvents.notifications) loaded.refresh();
         if (event === liveEvents.onboarding || event === liveEvents.tasks) refreshSteps();
       },

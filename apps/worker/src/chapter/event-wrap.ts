@@ -79,13 +79,13 @@ export function recordAttendance(
 ) {
   if (!canTick(tx, event, actor)) return 'forbidden';
   if (!windowFor(tx, event, now).open) return 'closed';
-  const row = tx
+  const rows = tx
     .update(signups)
     .set({ present: change.present })
     .where(and(confirmed(event.id), eq(signups.memberId, change.attendee)))
     .returning({ id: signups.memberId })
-    .get();
-  if (!row) return 'missing';
+    .all();
+  if (!rows.length) return 'missing';
 }
 
 /** The report, feed source and ledger rows commit in the same chapter transaction. */

@@ -1140,7 +1140,7 @@ export class ChapterStore extends DurableObject<Env> {
       result &&
       typeof result !== 'string'
     )
-      this.broadcast(liveEvents.eventProgress);
+      this.broadcast(change.kind === 'wrap' ? liveEvents.eventProgress : liveEvents.events);
     if (change?.kind === 'checklist' && result && typeof result !== 'string')
       this.broadcast(liveEvents.tasks);
     return result;

@@ -5,12 +5,12 @@ import { Field, TextArea } from '../ui/field';
 import type { Save, useCrewDrafts } from './crew-forms';
 
 const w = text.crew;
-type Props = {
+interface Props {
   crew: Crew;
   save: Save;
   busy: boolean;
   draft: ReturnType<typeof useCrewDrafts>['wrap'];
-};
+}
 export function EventProgress({ crew, save, busy, draft: [draft, write, clear] }: Props) {
   const { checkIn, wrapCount, wrapUp } = crew;
   const section = 'grid grid-cols-1 gap-12 border-t border-line pt-16';
@@ -90,13 +90,14 @@ export function EventProgress({ crew, save, busy, draft: [draft, write, clear] }
     );
   if (wrapCount === null) return null;
   const fields = draft ?? { attended: String(wrapCount), worked: '', change: '' };
-  const edit = (key: 'attended' | 'worked' | 'change', value: string) =>
+  const edit = (key: 'attended' | 'worked' | 'change', value: string) => {
     write({ ...fields, [key]: value, submissionId: crypto.randomUUID() });
+  };
   return (
     <section className={section} aria-label={w.wrapUp}>
       <h2 className="w-fit text-title-sm">{w.wrapUp}</h2>
       <form
-        className="grid grid-cols-1 gap-16"
+        className="grid w-full max-w-form grid-cols-1 gap-16"
         onSubmit={(e) => {
           e.preventDefault();
           if (busy || !draft) return;
@@ -126,7 +127,9 @@ export function EventProgress({ crew, save, busy, draft: [draft, write, clear] }
           required
           readOnly={busy}
           value={fields.attended}
-          onChange={(e) => edit('attended', e.target.value)}
+          onChange={(e) => {
+            edit('attended', e.target.value);
+          }}
         />
         {(['worked', 'change'] as const).map((key) => (
           <TextArea

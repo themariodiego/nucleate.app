@@ -61,7 +61,9 @@ export function useCrewAccess(chapter: string, id: string, member: string) {
       guard.check,
       Math.min(2147483647, Math.max(0, Date.parse(boundary) - Date.now()) + 100),
     );
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+    };
   }, [boundary, guard]);
   // The writer stays mounted during a check so a browser without storage keeps its draft. Only
   // the fixed currency used in its storage key is retained. The guard supplies all visible data.
