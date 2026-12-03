@@ -554,6 +554,11 @@ it('keeps redeemed memberships in a separate lead list until they finish naming 
   if (!next || next === 'identity') throw new Error('The renewed registration is missing.');
   expect(next.members).toHaveLength(1);
   expect(next.members[0]?.reference).not.toBe(reference);
+  expect(next.members[0]?.reference).toBe(invitationId);
+  expect(await chapter.profileOf(arrival.userId)).toHaveProperty(
+    'registrationReference',
+    invitationId,
+  );
   expect(
     await chapter.changeMember(lead.userId, arrival.id, { status: 'removed' }, now, original),
   ).toEqual({ refused: 'gone' });
