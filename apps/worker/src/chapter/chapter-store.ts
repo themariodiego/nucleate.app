@@ -101,6 +101,7 @@ import {
   proposalComments,
   events,
   eventRoles,
+  eventWraps,
   eventBudgetLines,
   eventTasks,
   signups,
@@ -199,6 +200,8 @@ function empty(tx: Transaction): void {
     onboardingProgress,
     onboardingSteps,
     feedFeedback,
+    eventWraps,
+    xpLedger,
     eventRoles,
     eventBudgetLines,
     eventTasks,
@@ -213,7 +216,6 @@ function empty(tx: Transaction): void {
     mailPreferenceRevisions,
     digestSchedule,
     notifications,
-    xpLedger,
     submissions,
     taskEvents,
     comments,
@@ -438,6 +440,7 @@ export class ChapterStore extends DurableObject<Env> {
     schedule?: {
       events: (typeof events.$inferInsert)[];
       signups: (typeof signups.$inferInsert)[];
+      roles?: (typeof eventRoles.$inferInsert)[];
       proposal?: typeof proposals.$inferInsert;
       comment?: typeof proposalComments.$inferInsert;
     },
@@ -462,6 +465,7 @@ export class ChapterStore extends DurableObject<Env> {
       if (schedule?.proposal) tx.insert(proposals).values(schedule.proposal).run();
       if (schedule?.comment) tx.insert(proposalComments).values(schedule.comment).run();
       if (schedule?.events.length) tx.insert(events).values(schedule.events).run();
+      if (schedule?.roles?.length) tx.insert(eventRoles).values(schedule.roles).run();
       if (schedule?.signups.length) tx.insert(signups).values(schedule.signups).run();
       if (news.length) tx.insert(publications).values(news).run();
       if (finished) {
@@ -1131,6 +1135,12 @@ export class ChapterStore extends DurableObject<Env> {
       if (expected !== undefined && actor.id !== expected) return 'identity' as const;
       return eventCrew(tx, actor, id, change);
     });
+    if (
+      (change?.kind === 'attendance' || change?.kind === 'wrap') &&
+      result &&
+      typeof result !== 'string'
+    )
+      this.broadcast(liveEvents.eventProgress);
     if (change?.kind === 'checklist' && result && typeof result !== 'string')
       this.broadcast(liveEvents.tasks);
     return result;
@@ -1201,12 +1211,22 @@ export class ChapterStore extends DurableObject<Env> {
   }
 
   /** A fixed, single-place published event for isolated local browser fixtures. */
-  sampleEvent(userId: string) {
+  sampleEvent(userId: string, phase?: 'day' | 'ended') {
     if (this.env.ENVIRONMENT !== 'local') return false;
     return this.#db.transaction((tx) => {
       const actor = this.#actor(tx, userId);
       if (!actor) return false;
       const now = clock.now();
+      if (phase) {
+        const start = new Date(+now - (phase === 'day' ? 0 : 7200000));
+        const row = tx
+          .update(events)
+          .set({ startsAt: start, endsAt: new Date(+start + 3600000) })
+          .where(and(eq(events.id, 'sample-workshop'), eq(events.ownerId, actor.id)))
+          .returning({ id: events.id })
+          .get();
+        return Boolean(row);
+      }
       const start = new Date(now.getTime() + 5 * 86_400_000).setUTCHours(0, 30, 0, 0);
       tx.insert(events)
         .values({

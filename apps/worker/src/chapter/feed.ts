@@ -30,6 +30,9 @@ export const feedSources = sql`(
       UNION ALL
       SELECT 'publication-' || id, kind, member_id, published_at, id, title, 0
       FROM publications WHERE published_at IS NOT NULL
+      UNION ALL
+      SELECT 'wrap-' || e.id, 'wrap-up', e.owner_id, w.published_at, e.id, e.title, 0
+      FROM event_wraps w JOIN events e ON e.id = w.event_id
     )`;
 
 export function feedFor(tx: Transaction, member: string, before?: string): FeedPage {

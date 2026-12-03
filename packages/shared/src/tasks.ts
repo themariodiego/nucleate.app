@@ -373,6 +373,7 @@ export type Tasks = z.infer<typeof tasksSchema>;
 export const liveEvents = {
   tasks: 'tasks.changed',
   events: 'events.changed',
+  eventProgress: 'event-progress.changed',
   proposals: 'proposals.changed',
   notifications: 'notifications.changed',
   onboarding: 'onboarding.changed',
@@ -469,7 +470,7 @@ export type Notification = z.infer<typeof notificationSchema>;
 
 /** The subject reached when its owner opens a task or grouped feed notification. */
 export const notificationTargetSchema = z.object({
-  kind: z.enum(['task', 'session', 'event', 'member', 'playbook', 'scheduled-event']),
+  kind: z.enum(['task', 'session', 'event', 'member', 'playbook', 'scheduled-event', 'wrap-up']),
   id: z.string(),
 });
 export type NotificationTarget = z.infer<typeof notificationTargetSchema>;
@@ -503,7 +504,7 @@ export const notificationsSchema = z.object({
         kind: z.literal('feed'),
         at: z.iso.datetime(),
         subject: z.object({
-          kind: z.enum(['task', 'session', 'event', 'member']),
+          kind: z.enum(['task', 'session', 'event', 'member', 'wrap-up']),
           id: z.string(),
           title: z.string(),
         }),

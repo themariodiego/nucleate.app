@@ -5,6 +5,7 @@ import { actions, can, roles, whoMay } from './permissions';
 // coordinates, of somebody else's task that names no reviewer and of somebody else's comment: what
 // the role alone decides.
 const byRoleAlone = (role: (typeof roles)[number], action: (typeof actions)[number]) =>
+  action === 'check-in' ||
   action === 'see-event-attendees' ||
   action === 'edit-event-drafts' ||
   action === 'manage-event-crew'
@@ -24,6 +25,7 @@ it('decides every action for every role, as the table says', () => {
   // In the order of the roles: a lead, a coordinator, a member.
   expect(table).toEqual({
     invite: [true, false, false],
+    'check-in': [false, false, false],
     'manage-event-crew': [false, false, false],
     'manage-members': [true, false, false],
     'manage-teams': [true, false, false],

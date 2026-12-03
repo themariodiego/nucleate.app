@@ -203,6 +203,7 @@ export {
   feedCommentSchema,
   feedCommentsSchema,
   onboardingXp,
+  eventCrewXp,
   awardSchema,
   fastReviewHours,
   fastReviewXp,

@@ -12,6 +12,7 @@ import { z } from './zod';
 /** What a reviewer earns for a review done within `fastReviewHours` of the submission it answers. */
 export const fastReviewXp = 5;
 export const onboardingXp = 30;
+export const eventCrewXp = 15;
 /** How soon after a submission a review counts as fast, in hours. */
 export const fastReviewHours = 48;
 
@@ -24,7 +25,7 @@ export const isFastReview = (submittedAt: Date, reviewedAt: Date): boolean =>
  * work), or they reviewed work within `fastReviewHours` of its submission (`fastReviewXp`). A
  * task earns each kind for a member once.
  */
-export const xpKinds = ['task-approved', 'fast-review', 'onboarding'] as const;
+export const xpKinds = ['task-approved', 'fast-review', 'onboarding', 'event-crew'] as const;
 export type XpKind = (typeof xpKinds)[number];
 
 const subject = z.object({ id: z.string(), title: z.string() });
@@ -44,7 +45,11 @@ const feedback = cheersSchema.extend({ comments: z.number().int().nonnegative() 
 /** A chapter's public activity, with its actor, time and the subject its link opens. */
 export const feedItemSchema = z.discriminatedUnion('kind', [
   entry.extend({ feedback, kind: z.literal('task'), task: subject, xp: z.number().int() }),
-  entry.extend({ feedback, kind: z.enum(['session', 'event', 'member', 'onboarding']), subject }),
+  entry.extend({
+    feedback,
+    kind: z.enum(['session', 'event', 'member', 'onboarding', 'wrap-up']),
+    subject,
+  }),
 ]);
 export type FeedItem = z.infer<typeof feedItemSchema>;
 
@@ -70,6 +75,7 @@ const award = z.object({ id: z.string(), xp: z.number().int(), at: z.iso.datetim
 export const awardSchema = z.discriminatedUnion('kind', [
   award.extend({ kind: z.enum(['task-approved', 'fast-review']), task: subject }),
   award.extend({ kind: z.literal('onboarding') }),
+  award.extend({ kind: z.literal('event-crew'), event: subject }),
 ]);
 export type Award = z.infer<typeof awardSchema>;
 
