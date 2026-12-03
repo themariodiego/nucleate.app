@@ -5,6 +5,7 @@ import { events, members, signups } from './schema';
 
 interface Actor {
   id: string;
+  name: string;
   role: Role;
 }
 
@@ -36,6 +37,7 @@ export function eventFor(
   actor: Actor,
   now: Date,
 ): EventDetail | undefined {
+  if (!actor.name) return;
   const row = tx
     .select()
     .from(events)

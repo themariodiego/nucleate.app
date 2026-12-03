@@ -461,6 +461,7 @@ it('keeps redeemed memberships in a separate lead list until they finish naming 
   await chapter.loadDemo([lead, arrival, named], now);
   await chapter.crewWorkshop(lead.userId, now);
   expect(await chapter.crewFor(arrival.userId, 'crew-workshop')).toBeUndefined();
+  expect(await chapter.eventFor(arrival.userId, 'crew-workshop')).toBeUndefined();
   expect(await chapter.crewFor(named.userId, 'crew-workshop')).toMatchObject({
     memberId: named.id,
   });
@@ -474,6 +475,9 @@ it('keeps redeemed memberships in a separate lead list until they finish naming 
   expect(await chapter.peopleFor(named.userId)).not.toContainEqual(
     expect.objectContaining({ id: arrival.id }),
   );
+  expect(
+    await chapter.changeMember(lead.userId, arrival.id, { status: 'removed' }, now, named.id),
+  ).toEqual({ refused: 'identity' });
   const removed = await chapter.changeMember(
     lead.userId,
     arrival.id,
@@ -490,6 +494,40 @@ it('keeps redeemed memberships in a separate lead list until they finish naming 
     await chapter.changeMember(lead.userId, named.id, { status: 'removed' }, now, lead.id),
   ).toEqual({ refused: 'gone' });
   expect(await chapter.personFor(lead.userId, named.id)).toMatchObject({ name: 'Nora Example' });
+  const result = await chapter.invite(
+    lead.userId,
+    [{ email: arrival.email, role: 'member', userId: arrival.userId }],
+    now,
+  );
+  if (!result || !('invited' in result))
+    throw new Error('A removed demo member could not be invited again.');
+  const invitationId = result.invited[0]?.id ?? null;
+  expect(
+    await chapter.join({ userId: arrival.userId, email: arrival.email, invitationId }, now),
+  ).toBe(true);
+  await chapter.saveProfile(
+    arrival.userId,
+    {
+      name: 'New Arrival',
+      line: '',
+      work: '',
+      skills: [],
+      wants: [],
+      timeZone: null,
+      showEmail: false,
+    },
+    now,
+  );
+  expect(await waiting()).toEqual({ memberId: lead.id, members: [] });
+  expect(
+    await chapter.changeMember(lead.userId, arrival.id, { status: 'removed' }, now, lead.id),
+  ).toEqual({ refused: 'gone' });
+  expect(await chapter.crewFor(arrival.userId, 'crew-workshop')).toMatchObject({
+    memberId: arrival.id,
+  });
+  expect(await chapter.eventFor(arrival.userId, 'crew-workshop')).toMatchObject({
+    viewerId: arrival.id,
+  });
 });
 
 it('changes nobody who has not said their name yet: nothing is written, and the answer is gone', async () => {
