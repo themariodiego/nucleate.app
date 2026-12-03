@@ -160,7 +160,11 @@ it('upgrades a populated NA-37 chapter without replaying installed feed migratio
       'xp_ledger',
       'publications',
       '__drizzle_migrations',
-    ].map((table) => storage.sql.exec('SELECT * FROM ' + table).toArray());
+    ].map((table) => {
+      // Every historical award must retain its original fields and have no event attribution.
+      const columns = table === 'xp_ledger' ? '*, NULL AS event_id' : '*';
+      return storage.sql.exec('SELECT ' + columns + ' FROM ' + table).toArray();
+    });
   });
   await evictDurableObject(alpha());
   expect(await alpha().unreadCount(recipient)).toBe(2);
