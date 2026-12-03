@@ -54,7 +54,7 @@ it('migrates when it wakes, and a second wake changes nothing', async () => {
       'event_attendance',
     ]),
   );
-  // Migration 0037 moves recorded attendance out of cancellable signups.
+  // Migration 0038 identifies each unfinished membership by its own redemption.
   expect(first.applied).toHaveLength(39);
 
   await evictDurableObject(chapter);
@@ -504,17 +504,18 @@ it('keeps redeemed memberships in a separate lead list until they finish naming 
     }),
   ).toEqual({ refused: 'identity' });
   // Refusing the audit insert must leave the registration present and usable.
-  await runInDurableObject(chapter, (_, { storage }) => {
+  await runInDurableObject(chapter, async (store: ChapterStore, { storage }) => {
     storage.sql.exec(
       "CREATE TRIGGER refuse_receipt BEFORE INSERT ON audit_log WHEN NEW.kind = 'membership-removed' BEGIN SELECT RAISE(ABORT, 'receipt unavailable'); END",
     );
-  });
-  await expect(
-    chapter.changeMember(lead.userId, arrival.id, { status: 'removed' }, now, original),
-  ).rejects.toThrow();
-  expect(await waiting()).toEqual(list);
-  await runInDurableObject(chapter, (_, { storage }) => {
-    storage.sql.exec('DROP TRIGGER refuse_receipt');
+    try {
+      await expect(
+        store.changeMember(lead.userId, arrival.id, { status: 'removed' }, now, original),
+      ).rejects.toThrow('receipt unavailable');
+      expect(store.awaitingName(lead.userId, lead.id)).toEqual(list);
+    } finally {
+      storage.sql.exec('DROP TRIGGER refuse_receipt');
+    }
   });
   const removed = await chapter.changeMember(
     lead.userId,

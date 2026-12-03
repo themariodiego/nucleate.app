@@ -7,7 +7,7 @@ import { startingSettings } from '@nucleate/shared';
 import { clock } from '../clock';
 import { createDraft, decide, editDraft } from './event-planning';
 import { submitProposal } from './proposals';
-import { members, settings } from './schema';
+import { settings } from './schema';
 import migrations from '../../migrations/chapter/migrations';
 
 it.each([26, 31])(
@@ -96,9 +96,14 @@ it('upgrades a populated 0033 chapter with an approved event and a directly crea
     await migrate(db, { ...migrations, journal: { entries } });
     db.transaction((tx) => {
       for (const member of [lead, owner])
-        tx.insert(members)
-          .values({ ...member, userId: member.id, name: member.id, createdAt: now })
-          .run();
+        storage.sql.exec(
+          'INSERT INTO members(id,user_id,name,role,created_at) VALUES(?,?,?,?,?)',
+          member.id,
+          member.id,
+          member.id,
+          member.role,
+          now.getTime(),
+        );
       tx.insert(settings)
         .values({
           ...startingSettings,
