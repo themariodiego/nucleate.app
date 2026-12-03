@@ -1,3 +1,5 @@
+import { budgetMaximum } from './money';
+export { budgetFractionDigits, displayBudget, parseBudget } from './money';
 import { z } from './zod';
 
 export const startingCurrency = 'DKK';
@@ -7,7 +9,7 @@ export const proposalLimits = {
   goal: 2000,
   audience: 500,
   needs: 2000,
-  budgetMinor: 999_999_999_999,
+  budgetMinor: budgetMaximum,
 } as const;
 const currency = z.string().regex(/^[A-Z]{3}$/);
 const field = (limit: number) => z.string().trim().min(1).max(limit);
@@ -51,31 +53,3 @@ export const proposalDraftSchema = z.object({
   budget: z.string(),
   currency,
 });
-
-function money(code: string) {
-  return new Intl.NumberFormat('en-GB', {
-    style: 'currency',
-    currency: code,
-    currencyDisplay: 'code',
-  });
-}
-
-export const budgetFractionDigits = (currency: string) =>
-  money(currency).resolvedOptions().maximumFractionDigits ?? 0;
-
-/** Convert the typed decimal exactly, using the currency's own number of fraction digits. */
-export function parseBudget(typed: string, currency: string): number | 'precision' | 'maximum' {
-  const match = /^(\d+)(?:\.(\d+))?$/.exec(typed.trim());
-  if (!match) return 'precision';
-  const digits = budgetFractionDigits(currency);
-  const fraction = match[2] ?? '';
-  if (fraction.length > digits) return 'precision';
-  const minor = Number((match[1] ?? '') + fraction.padEnd(digits, '0'));
-  return minor <= proposalLimits.budgetMinor ? minor : 'maximum';
-}
-
-/** Show an estimate in the currency in which its proposer submitted it. */
-export function displayBudget(minor: number, currency: string): string {
-  const formatter = money(currency);
-  return formatter.format(minor / 10 ** (formatter.resolvedOptions().maximumFractionDigits ?? 0));
-}
