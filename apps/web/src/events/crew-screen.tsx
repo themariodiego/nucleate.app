@@ -177,10 +177,15 @@ function Workspace({
             actionFocus() || (beforeRefresh && document.activeElement === document.body);
           const visit = guard.ticket();
           refusedVisit.current = visit ? () => visit.current() : undefined;
+          // A changed budget line has its own comparison with both values and a path to save.
+          const comparison =
+            why === 'changed' && change.kind === 'line'
+              ? root.current?.querySelector<HTMLElement>('[data-crew-focus="line-conflict"]')
+              : undefined;
           flushSync(() => {
-            setProblem(why);
+            setProblem(comparison ? undefined : why);
           });
-          if (focus) notice.current?.focus();
+          if (focus) (comparison ?? notice.current)?.focus();
         },
         Boolean(conflict) && !currentConflict,
       );

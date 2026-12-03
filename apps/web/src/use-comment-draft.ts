@@ -34,18 +34,30 @@ export function useStoredDraft<T extends { submissionId?: string | undefined }>(
   schema: DraftSchema<T>,
   empty?: (draft: T) => boolean,
   storage: 'localStorage' | 'sessionStorage' = 'localStorage',
+  fallback?: 'localStorage',
 ) {
-  const read = () => storedDraft(key, schema, storage);
-  const [draft, setDraft] = useState<T | undefined>(read);
+  const stores = fallback ? [storage, fallback] : [storage];
+  const [draft, setDraft] = useState<T | undefined>(
+    () => storedDraft(key, schema, storage) ?? (fallback && storedDraft(key, schema, fallback)),
+  );
   const current = useRef(draft);
   const change = (next: T | undefined) => {
+    const previous = current.current;
     current.current = next;
     setDraft(next);
-    try {
-      if (next === undefined || empty?.(next)) globalThis[storage].removeItem(key);
-      else globalThis[storage].setItem(key, JSON.stringify(next));
-    } catch {
-      // Kept until the page is left, and no longer.
+    for (const store of stores) {
+      try {
+        if (next === undefined || empty?.(next)) {
+          // An independent tab may have started another draft since this one was opened.
+          if (
+            store !== fallback ||
+            storedDraft(key, schema, store)?.submissionId === previous?.submissionId
+          )
+            globalThis[store].removeItem(key);
+        } else globalThis[store].setItem(key, JSON.stringify(next));
+      } catch {
+        // An unavailable storage leaves the in-memory draft intact.
+      }
     }
   };
   // A response may arrive after the writer started another comment, here or in another tab.
@@ -53,10 +65,12 @@ export function useStoredDraft<T extends { submissionId?: string | undefined }>(
     if (current.current?.submissionId !== id) return false;
     current.current = undefined;
     setDraft(undefined);
-    try {
-      if (read()?.submissionId === id) globalThis[storage].removeItem(key);
-    } catch {
-      // The in-memory draft was cleared even if the browser cannot read its storage.
+    for (const store of stores) {
+      try {
+        if (storedDraft(key, schema, store)?.submissionId === id) globalThis[store].removeItem(key);
+      } catch {
+        // The in-memory draft was cleared even if the browser cannot read its storage.
+      }
     }
     return true;
   };

@@ -153,13 +153,12 @@ test('both row-switch controls and their full labels fit the budget column with 
       discard.boundingBox(),
       discard.locator('span').first().boundingBox(),
     ]);
-    expect(column).toBeTruthy();
-    expect(control).toBeTruthy();
-    expect(words).toBeTruthy();
-    expect(control!.width).toBeGreaterThanOrEqual(44);
-    expect(control!.height).toBeGreaterThanOrEqual(44);
-    expect(control!.x + control!.width).toBeLessThanOrEqual(column!.x + column!.width + 1);
-    expect(words!.x + words!.width).toBeLessThanOrEqual(control!.x + control!.width);
+    if (!column || !control || !words)
+      throw new Error('The confirmation must have a visible column, button and label.');
+    expect(control.width).toBeGreaterThanOrEqual(44);
+    expect(control.height).toBeGreaterThanOrEqual(44);
+    expect(control.x + control.width).toBeLessThanOrEqual(column.x + column.width + 1);
+    expect(words.x + words.width).toBeLessThanOrEqual(control.x + control.width);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );
@@ -167,4 +166,44 @@ test('both row-switch controls and their full labels fit the budget column with 
     await expect(page.getByLabel('Budget item')).toBeFocused();
     await button(page, 'Cancel').press('Enter');
   }
+});
+
+test('a lost acknowledgement followed by another saved edit can be retried and reconciled once @phone', async ({
+  page,
+}) => {
+  const { visit, event, at } = await workshop(page);
+  await visit('nora');
+  await add(page, 'Travel');
+  await button(page, 'Edit Travel').press('Enter');
+  await plan(page).fill('27');
+  const url = at + '/events/crew-workshop/crew';
+  const write = await holdMemberResponse(page, url, 'PUT', { status: 503 });
+  await button(page, 'Save changes').press('Enter');
+  expect(await write.held).toBe(200);
+  const other = await page.context().newPage();
+  try {
+    await other.goto(event + '/crew');
+    await button(other, 'Edit Travel').press('Enter');
+    // This tab inherited the last draft. Start from the now committed amount before editing it.
+    await button(other, 'Use saved values').press('Enter');
+    await plan(other).fill('32');
+    await spent(other).fill('11');
+    await button(other, 'Save changes').press('Enter');
+    await expect(
+      other.getByText('DKK 32.00 planned · DKK 11.00 spent', { exact: true }),
+    ).toBeVisible();
+  } finally {
+    await write.remove();
+  }
+  await button(page, 'Try again').press('Enter');
+  await expect(comparison(page).getByRole('alert')).toBeFocused();
+  await button(page, 'Use my edits').press('Enter');
+  await expect(plan(page)).toHaveValue('27');
+  await expect(spent(page)).toHaveValue('11.00');
+  await button(page, 'Save changes').press('Enter');
+  await expect(
+    page.getByText('DKK 27.00 planned · DKK 11.00 spent', { exact: true }),
+  ).toBeVisible();
+  await expect(button(page, 'Edit Travel')).toHaveCount(1);
+  await other.close();
 });

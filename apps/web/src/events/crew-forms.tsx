@@ -13,6 +13,8 @@ import { useStoredDraft } from '../use-comment-draft';
 import { text } from '../text';
 import { Button } from '../ui/button';
 import { Field } from '../ui/field';
+import { ComparedFields } from './draft-comparison';
+import { compareBudgetLine, editValues } from './crew-budget-changes';
 
 const w = text.crew;
 type Budget = NonNullable<Crew['budget']>;
@@ -26,8 +28,16 @@ export type Save = (
 ) => Promise<void>;
 export function useCrewDrafts(scope: string, currency: string) {
   const role = useStoredDraft(scope + ':role', roleDraftSchema);
-  const budget = useStoredDraft(scope + ':budget:' + currency, budgetDraftSchema);
-  const switching = useState<Line>();
+  // Keep this tab’s original line and local fields through reload. A newly opened tab
+  // can still resume an unfinished draft from this member’s last visit.
+  const budget = useStoredDraft(
+    scope + ':budget:' + currency,
+    budgetDraftSchema,
+    undefined,
+    'sessionStorage',
+    'localStorage',
+  );
+  const switching = useState<string>();
   return { role, budget, switching };
 }
 interface FormProps {
@@ -103,7 +113,26 @@ export function BudgetPanel({
 }: FormProps & { budget: Budget; state: Drafts['budget']; switching: Drafts['switching'] }) {
   const { currency, lines, approved } = budget;
   const [draft, write, clear] = state;
-  const { base, name = '', planned = '', spent = '' } = draft ?? {};
+  const { base, invalid, name = '', planned = '', spent = '' } = draft ?? {};
+  const comparison = compareBudgetLine(draft, lines, currency);
+  const decision = useRef<HTMLParagraphElement>(null);
+  const conflictNotice = useRef<HTMLParagraphElement>(null);
+  const resolve = (local: boolean) => {
+    if (!draft || !comparison || busy) return;
+    const values = local ? comparison.keepEdits : comparison.saved;
+    flushSync(() => {
+      setRequested(undefined);
+      write({
+        ...values,
+        base: comparison.line,
+        id: comparison.line.id,
+        submissionId: crypto.randomUUID(),
+        invalid: local ? draft.invalid : undefined,
+        selection: local ? 'local' : 'saved',
+      });
+    });
+    decision.current?.focus();
+  };
   const change = (key: 'name' | 'planned' | 'spent', value: string) => {
     const next = {
       base,
@@ -112,17 +141,19 @@ export function BudgetPanel({
       spent,
       id: draft?.id ?? crypto.randomUUID(),
       submissionId: crypto.randomUUID(),
+      invalid:
+        invalid === key && amountInMinor(value, currency) !== undefined ? undefined : invalid,
       [key]: value,
     };
     setRequested(undefined);
     write(next.name || next.planned || next.spent || next.base ? next : undefined);
-    setInvalid('');
   };
-  const [invalid, setInvalid] = useState('');
+
   const first = useRef<HTMLInputElement>(null);
   const plan = useRef<HTMLInputElement>(null);
   const actual = useRef<HTMLInputElement>(null);
-  const [requested, setRequested] = switching;
+  const [requestedId, setRequested] = switching;
+  const requested = lines.find((line) => line.id === requestedId);
   const keep = useRef<HTMLButtonElement>(null);
   const edit = (line?: Line) => {
     setRequested(undefined);
@@ -130,21 +161,18 @@ export function BudgetPanel({
       line
         ? {
             base: line,
-            name: line.name,
-            planned: decimalAmount(line.planned, currency),
-            spent: decimalAmount(line.spent, currency),
+            ...editValues(line, currency),
             id: line.id,
             submissionId: crypto.randomUUID(),
           }
         : undefined,
     );
-    setInvalid('');
     first.current?.focus();
   };
   const choose = (line: Line) => {
     if (base?.id === line.id) {
       setRequested(undefined);
-      first.current?.focus();
+      (comparison ? conflictNotice.current : first.current)?.focus();
       return;
     }
     const dirty =
@@ -154,7 +182,7 @@ export function BudgetPanel({
         spent !== decimalAmount(base.spent, currency));
     if (dirty) {
       flushSync(() => {
-        setRequested(line);
+        setRequested(line.id);
       });
       keep.current?.focus();
     } else edit(line);
@@ -206,9 +234,9 @@ export function BudgetPanel({
         <p className="text-body-sm text-ink-soft">{w.noLines}</p>
       )}
       {requested && (
-        <div className="grid justify-items-start gap-8">
+        <div className="grid grid-cols-1 justify-items-start gap-8">
           <p role="status">{w.unsaved}</p>
-          <div className="flex max-w-full flex-wrap gap-8">
+          <div className="grid w-full grid-cols-1 justify-items-start gap-8">
             <Button
               ref={keep}
               data-crew-focus="keep-draft"
@@ -234,10 +262,57 @@ export function BudgetPanel({
           </div>
         </div>
       )}
+      {comparison ? (
+        <section className="grid grid-cols-1 gap-16" aria-label={text.planning.compare}>
+          <p data-crew-focus="line-conflict" tabIndex={-1} role="alert" ref={conflictNotice}>
+            {w.lineConflict}
+          </p>
+          <ComparedFields
+            changes={comparison.changes.map(({ key, touched, ...values }) => ({
+              label: key === 'name' ? w.item : w.field(w[key], currency),
+              localLabel: touched ? text.planning.localValue : w.originalValue,
+              ...values,
+            }))}
+          />
+          <div className="flex flex-wrap gap-8">
+            <Button
+              data-crew-focus="local-line"
+              variant="secondary"
+              aria-disabled={busy}
+              onClick={() => {
+                resolve(true);
+              }}
+            >
+              {text.planning.useEdits}
+            </Button>
+            <Button
+              data-crew-focus="saved-line"
+              variant="secondary"
+              aria-disabled={busy}
+              onClick={() => {
+                resolve(false);
+              }}
+            >
+              {text.planning.useSaved}
+            </Button>
+          </div>
+        </section>
+      ) : (
+        draft?.selection && (
+          <p data-crew-focus="line-choice" tabIndex={-1} role="status" ref={decision}>
+            {draft.selection === 'saved'
+              ? text.planning.selectedSaved
+              : invalid
+                ? w.unsaved
+                : text.planning.selectedEdits}
+          </p>
+        )
+      )}
       <form
         className="grid grid-cols-1 gap-12"
         onSubmit={(e) => {
           e.preventDefault();
+          if (busy || comparison) return;
           if (!draft || !name.trim()) {
             first.current?.focus();
             return;
@@ -245,11 +320,10 @@ export function BudgetPanel({
           const p = amountInMinor(planned, currency),
             s = amountInMinor(spent, currency);
           if (p === undefined || s === undefined) {
-            setInvalid(p === undefined ? 'planned' : 'spent');
+            write({ ...draft, invalid: p === undefined ? 'planned' : 'spent' });
             (p === undefined ? plan : actual).current?.focus();
             return;
           }
-          setInvalid('');
           setRequested(undefined);
           void save(
             {
@@ -277,7 +351,7 @@ export function BudgetPanel({
           value={name}
           maxLength={120}
           required
-          readOnly={busy}
+          readOnly={busy || Boolean(comparison)}
           onChange={(e) => {
             change('name', e.target.value);
           }}
@@ -291,7 +365,7 @@ export function BudgetPanel({
             value={planned}
             maxLength={24}
             required
-            readOnly={busy}
+            readOnly={busy || Boolean(comparison)}
             error={invalid === 'planned' ? w.invalidMoney(decimalAmount(123, currency)) : undefined}
             onChange={(e) => {
               change('planned', e.target.value);
@@ -305,7 +379,7 @@ export function BudgetPanel({
             value={spent}
             maxLength={24}
             required
-            readOnly={busy}
+            readOnly={busy || Boolean(comparison)}
             error={invalid === 'spent' ? w.invalidMoney(decimalAmount(123, currency)) : undefined}
             onChange={(e) => {
               change('spent', e.target.value);
@@ -318,7 +392,7 @@ export function BudgetPanel({
             type="submit"
             variant="secondary"
             loading={saving}
-            aria-disabled={busy}
+            aria-disabled={busy || Boolean(comparison)}
           >
             {base ? w.save : w.addLine}
           </Button>

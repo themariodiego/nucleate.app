@@ -11,7 +11,7 @@ export function DraftComparison({
   result,
   choose,
 }: {
-  changes: { label: string; saved: string; edited: string }[];
+  changes: ComparedField[];
   published: boolean;
   result: RefObject<HTMLParagraphElement | null>;
   choose: (keepEdits: boolean) => void;
@@ -21,26 +21,7 @@ export function DraftComparison({
       <p role="alert" tabIndex={-1} ref={result}>
         {published ? words.publishedConflict : words.conflict}
       </p>
-      {changes.map(({ label, saved, edited }) => (
-        <div key={label} className="grid min-w-0 gap-8">
-          <h2 className="text-title-sm">{label}</h2>
-          <dl className="grid gap-8">
-            <div>
-              <dt className="text-body-sm text-ink-soft">{words.storedValues}</dt>
-              <dd className="whitespace-pre-wrap wrap-anywhere">{saved || words.emptyValue}</dd>
-            </div>
-            {!published && (
-              <div>
-                <dt className="text-body-sm text-ink-soft">{words.localValue}</dt>
-                <dd className="whitespace-pre-wrap wrap-anywhere">{edited || words.emptyValue}</dd>
-              </div>
-            )}
-          </dl>
-          {published && (
-            <TextArea lines={1} readOnly label={words.copyValue(label)} value={edited} />
-          )}
-        </div>
-      ))}
+      <ComparedFields changes={changes} published={published} />
       {!published && (
         <div className="flex flex-wrap gap-12">
           <Button
@@ -63,4 +44,38 @@ export function DraftComparison({
       )}
     </section>
   );
+}
+
+interface ComparedField {
+  label: string;
+  saved: string;
+  edited: string;
+  localLabel?: string;
+}
+
+export function ComparedFields({
+  changes,
+  published = false,
+}: {
+  changes: ComparedField[];
+  published?: boolean;
+}) {
+  return changes.map(({ label, saved, edited, localLabel }) => (
+    <div key={label} className="grid min-w-0 gap-8">
+      <h2 className="text-title-sm">{label}</h2>
+      <dl className="grid gap-8">
+        <div>
+          <dt className="text-body-sm text-ink-soft">{words.storedValues}</dt>
+          <dd className="whitespace-pre-wrap wrap-anywhere">{saved || words.emptyValue}</dd>
+        </div>
+        {!published && (
+          <div>
+            <dt className="text-body-sm text-ink-soft">{localLabel ?? words.localValue}</dt>
+            <dd className="whitespace-pre-wrap wrap-anywhere">{edited || words.emptyValue}</dd>
+          </div>
+        )}
+      </dl>
+      {published && <TextArea lines={1} readOnly label={words.copyValue(label)} value={edited} />}
+    </div>
+  ));
 }

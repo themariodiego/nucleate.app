@@ -200,6 +200,9 @@ export const text = {
     cancel: 'Cancel',
     edit: (name: string) => `Edit ${name}`,
     unsaved: 'You have unsaved budget changes.',
+    originalValue: 'Unchanged in this tab',
+    lineConflict:
+      'This budget line changed in another tab. Use your edits to keep the fields you changed and the latest saved values for the other fields.',
     keepEditing: 'Keep editing',
     discardFor: (name: string) => `Discard draft and edit ${name}`,
     field: (name: string, currency: string) => `${name} (${currency})`,

@@ -13,7 +13,10 @@ export const budgetDraftSchema = z.object({
   planned: z.string().max(24),
   spent: z.string().max(24),
   base: line.optional(),
+  invalid: z.enum(['planned', 'spent']).optional(),
+  selection: z.enum(['local', 'saved']).optional(),
 });
+export type BudgetDraft = z.infer<typeof budgetDraftSchema>;
 const member = { expectedMember: z.string().min(1).max(128) };
 export const crewChange = z.discriminatedUnion('kind', [
   z.strictObject({ ...member, kind: z.literal('role'), id: z.uuid(), name: label }),
