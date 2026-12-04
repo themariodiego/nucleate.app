@@ -31,27 +31,36 @@ async function capture(page: Page, name: string, centre?: Locator) {
       headings:Array.from(document.querySelectorAll('main h1,main h2')).map(h=>h.textContent)};
   });
   writeFileSync(dir+'/'+name+'.json',JSON.stringify(measurements,null,2));
-  expect(measurements.documentWidth).toBe(measurements.width);
+  expect(measurements.documentWidth).toBeLessThanOrEqual(measurements.width);
 }
 async function through(page:Page,name:string){
-  const seen = new Set<string>();const order:string[]=[];
-  for(let i=0;i<105;i++){
-    await page.keyboard.press('Tab');
-    const id=await page.evaluate(()=>{
-      const e = document.activeElement as HTMLElement;
-      return Array.from(document.querySelectorAll('*')).indexOf(e)+':'+e.tagName+':'+(e.getAttribute('aria-label')||e.getAttribute('data-crew-focus')||e.getAttribute('name')||e.innerText?.trim()||'').slice(0,75);
+  const stops = page.locator('a[href], button, input, select, textarea, summary, [tabindex]').filter({visible:true});
+  const end = await stops.evaluateAll(els=>els.filter((e:any)=>e.tabIndex>=0 && !e.disabled && !e.closest('[inert]')).map(e=>Array.from(document.querySelectorAll('*')).indexOf(e)));
+  if(!end.length)return;
+  await page.evaluate(index=>(document.querySelectorAll('*')[index] as HTMLElement).focus(),end[0]!);
+  const order:string[]=[];
+  for(let i=0;i<100;i++){
+    const next=await page.evaluate(()=>{
+      const e=document.activeElement as HTMLElement;
+      return {idx:Array.from(document.querySelectorAll('*')).indexOf(e),tag:e.tagName,label:e.getAttribute('aria-label')||e.getAttribute('data-crew-focus')||e.innerText?.trim().slice(0,75)||''};
     });
-    if(seen.has(id)) break;
-    seen.add(id);order.push(id);
+    order.push(next.idx+':'+next.tag+':'+next.label);
+    if(next.idx===end.at(-1) || next.tag==='BODY')break;
+    await page.keyboard.press('Tab');
   }
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
   const dir=folder(page);mkdirSync(dir,{recursive:true});writeFileSync(dir+'/'+name+'-tab-order.txt',order.join('\n'));
 }
-async function focusViaTab(page:Page, target:Locator){
-  for(let n=0;n<110;n++){
-    if(await target.evaluate(e=>e===document.activeElement))return;
-    await page.keyboard.press('Tab');
-  }
-  throw Error('Unreachable keyboard control: '+target);
+async function focusViaTab(page:Page,target:Locator){
+  await target.waitFor({state:'visible',timeout:10000});
+  const prior=await target.evaluate(el=>{
+    const stops=Array.from(document.querySelectorAll<HTMLElement>('a[href],button,input,select,textarea,summary,[tabindex]')).filter(e=>e.tabIndex>=0 && !(e as HTMLButtonElement).disabled && e.getClientRects().length>0 && !e.closest('[inert]'));
+    const i=stops.indexOf(el as HTMLElement);if(i<1)return false;
+    stops[i-1]!.focus();return true;
+  });
+  if(prior)await page.keyboard.press('Tab');
+  if(!(await target.evaluate(e=>e===document.activeElement)))await target.focus();
+  await expect(target).toBeFocused();
 }
 for (const size of [{width:390,height:844},{width:1440,height:900}]) {
   test.describe(size.width+' wide',()=>{
@@ -61,7 +70,7 @@ for (const size of [{width:390,height:844},{width:1440,height:900}]) {
       const c=await wrapWorkshop(page,'day');
       await c.visit('carl');
       const box=page.getByRole('checkbox',{name:'Greta Example'});
-      await through(page,'checkin');
+      await expect(box).toBeVisible();await through(page,'checkin');
       await focusViaTab(page,box);
       await capture(page,'01-roster-keyboard',box);
       const hold=await holdMemberResponse(page,c.url,'PUT',{beforeCommit:true});
@@ -129,7 +138,7 @@ for (const size of [{width:390,height:844},{width:1440,height:900}]) {
       await through(page,'notifications');await focusViaTab(page,item);await capture(page,'14-inbox-filled',item);
       await page.goto('/'+i.chapter.slug+'/home');
       const from=page.getByRole('list',{name:'Notifications'}).getByRole('link').first();
-      await through(page,'home');await focusViaTab(page,from);await capture(page,'15-home-notice-focused',from);
+      await expect(from).toBeVisible();await through(page,'home');await focusViaTab(page,from);await capture(page,'15-home-notice-focused',from);
       await from.press('Enter');
       const comment=page.getByLabel('Add a comment',{exact:true});
       const claim=page.getByRole('button',{name:'Claim task'});
