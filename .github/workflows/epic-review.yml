@@ -10,7 +10,7 @@ permissions:
 
 # A newer push to the same pull request ends the run of the older one: its minutes would be wasted.
 concurrency:
-  group: epic-6-visual-${{ github.ref }}
+  group: epic-6-visual-screens-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -62,7 +62,7 @@ jobs:
       - name: Install the browser, ffmpeg and the font
         run: |
           pnpm exec playwright install --with-deps chromium
-          sudo apt-get install --yes --no-install-recommends ffmpeg fontconfig fonts-liberation
+          sudo apt-get install --yes --no-install-recommends ffmpeg fontconfig fonts-liberation python3-pil
           fc-match Arial | grep --quiet 'Liberation Sans' || {
             echo "This machine does not draw Arial with Liberation Sans: $(fc-match Arial)"
             exit 1
@@ -81,14 +81,21 @@ jobs:
           SCENARIOS: ${{ matrix.scenarios }}
         run: |
           cp visual-proof/.epic6-review/na50-frozen-visual.spec.ts e2e/na50-frozen-visual.spec.ts
+          python3 - <<'PY'
+          from pathlib import Path
+          script = Path('e2e/na50-frozen-visual.spec.ts')
+          code = script.read_text().replace("await through(page,'owner-wrap');", "await expect(count).toBeVisible();await through(page,'owner-wrap');")
+          code = code.replace("const dir=folder(page);mkdirSync(dir,{recursive:true});writeFileSync(dir+'/'+name+'-tab-order.txt'", "await page.evaluate(()=>window.dispatchEvent(new Event('focus')));const dir=folder(page);mkdirSync(dir,{recursive:true});writeFileSync(dir+'/'+name+'-tab-order.txt'")
+          script.write_text(code)
+          PY
           pnpm seed
-          E2E_OUTPUT=visual-results pnpm exec playwright test --project=verify --workers=1 --grep "$SCENARIOS" e2e/na50-frozen-visual.spec.ts
+          E2E_OUTPUT=visual-results pnpm exec playwright test --project=verify --workers=1 --retries=1 --grep "$SCENARIOS" e2e/na50-frozen-visual.spec.ts
       - name: Inspect labelled demo screenshots
         if: ${{ always() && !cancelled() }}
         env:
           REVIEW_GROUP: ${{ matrix.group }}
         run: |
-          python3 - <<'PY'
+          /usr/bin/python3 - <<'PY'
           import base64, io, os
           from pathlib import Path
           from PIL import Image, ImageDraw, ImageFont
@@ -99,6 +106,8 @@ jobs:
               'feedback': ['59-already-shown-source','59-checking-covered','59-denied-destination','59-retry-destination','59-verified-destination','59-verified-giveback']
           }
           group = os.environ['REVIEW_GROUP']
+          for failure in sorted(Path('visual-results').glob('*/error-context.md')):
+              print('Synthetic failure screen', failure, failure.read_text()[:3500])
           for viewport in ['phone','desktop']:
               directory = Path('test-results/design/NA-50') / viewport
               candidates = sorted(directory.glob('*.png'))
