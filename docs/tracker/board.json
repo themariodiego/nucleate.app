@@ -7070,12 +7070,12 @@
       "story": "6.3",
       "title": "Approve or decline a proposal",
       "parent": "NA-6",
-      "status": "In QA",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-63-approve-or-decline-a-proposal",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-04T13:41",
-      "updates": 27,
+      "updated": "2026-12-04T13:49",
+      "updates": 32,
       "comments": [
         {
           "at": "2026-12-02T18:42",
@@ -7271,6 +7271,69 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In QA. Approved after independent code, design and security review. The original member recovers draft input, selection and Settings history after verification. The clean runner passed 1,221 unit and Worker tests, 220 isolation cases and all 636 desktop and phone cases, with zero skipped or flaky. No must-fix or should-fix remains. https://github.com/themariodiego/nucleate.app/actions/runs/47333078625"
+        },
+        {
+          "at": "2026-12-04T13:48",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC1 — Review waiting proposals, ask a question, decline with a reason or approve: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Review waiting proposals, ask a question, decline with a reason or approve",
+              "path": "evidence/NA-47/ac1.webm",
+              "bytes": 2356062,
+              "url": "https://nucleate-app-evidence.pages.dev/na-47/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-04T13:48",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC2 — Approval creates a draft owned by the proposer: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Approval creates a draft owned by the proposer",
+              "path": "evidence/NA-47/ac2.webm",
+              "bytes": 1043241,
+              "url": "https://nucleate-app-evidence.pages.dev/na-47/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-04T13:48",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC3 — A budget above the chapter limit requires a second lead: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "A budget above the chapter limit requires a second lead",
+              "path": "evidence/NA-47/ac3.webm",
+              "bytes": 2109640,
+              "url": "https://nucleate-app-evidence.pages.dev/na-47/ac3.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-04T13:49",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "All three criteria passed independent QA on 9c6456cd26a7e0af4740f87a801c0ea05a229509. The recorder ran once on freshly seeded demo data. All six tests passed on their first attempt.\n\nAC1 passed. The review queue shows two waiting proposals at 9.88–11.92 seconds, Nora’s question “Can we use the library?” at 19.24–21.64, “Declined” at 23.52–25.56, the proposer’s copy of “The room is fully booked.” at 28.80–30.84, and approval of the other proposal at 34.48–36.64.\n\nAC2 passed. Carl Example appears as the proposer beside “Approved” at 8.68–10.68 seconds and as the owner of the Volunteer welcome draft at 13.84–16.24, with “Share volunteer skills” in its editable description at 17.92–20.16.\n\nAC3 passed. The DKK 100 chapter limit at 8.68–10.68 seconds and DKK 100.01 estimate at 14.20–16.24 lead to “Awaiting a second lead” at 18.04–20.04 and an empty draft list at 23.20–26.44, followed by the other lead’s approval at 30.08–32.16 and Carl’s draft with the DKK 100.01 approved budget at 35.04–37.52.\n\nAll 15 captioned steps showed readable close-ups for at least two seconds at 1280 × 720 and 390 pixels wide. The report recorded zero missing close-ups. Each public MP4 matched the recorder original byte for byte and played and sought successfully on the 390-pixel gallery.\n\nThe original report, the six recorder files and their SHA-256 manifest are in evidence/NA-47/qa-9c6456c/. GitHub artifact 15845934690 has SHA-256 5c9453f3441100ae3ed525c4afa2f3de5e1c4844e10cc39e9714b294faedc33e. The native and phone-width frames are in evidence/NA-47/frames/qa-9c6456c/. The independent review’s 140 design captures are in evidence/NA-47/design/NA-47-gate-r2/.\n\nRecord again with `pnpm seed && pnpm e2e:evidence e2e/na-47.spec.ts`.\n\nGallery https://nucleate-app-evidence.pages.dev/na-47/\nRecording https://github.com/themariodiego/nucleate.app/actions/runs/47346317859"
+        },
+        {
+          "at": "2026-12-04T13:49",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. All three criteria passed independent video review. The published originals are ready for the product owner."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-47/"
