@@ -26,7 +26,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: ece80304e7917a0f5bd8e3d883668bd6e1e0af3b
+          ref: 7891995ba210c6500ad342069fc52c6533ea8bfc
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -61,7 +61,7 @@ jobs:
       - name: Atomic settings refusal
         run: pnpm exec vitest run apps/worker/src/api/settings.test.ts -t 'rejects a combined budget'
       - name: Destination journeys
-        run: pnpm exec playwright test --project=verify --workers=1 e2e/notification-destination.spec.ts e2e/notification-visit.spec.ts e2e/event-notification-recipient.spec.ts --grep 'Home restores|missing notice leaves|event reminder restores|temporary verification failure|direct task address|private hand-in stays'
+        run: pnpm exec playwright test --project=verify --project=phone --workers=1 e2e/notification-destination.spec.ts e2e/notification-visit.spec.ts e2e/event-notification-recipient.spec.ts --grep 'Home restores|missing notice leaves|event reminder restores|temporary verification failure|direct task address|private hand-in stays'
       - name: Preserve traces
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
