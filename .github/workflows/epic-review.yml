@@ -1,4 +1,4 @@
-name: NA-50 retained write and focus verification
+name: NA-50 hand-in accessibility before the layer correction
 
 on:
   push:
@@ -10,12 +10,12 @@ permissions:
 
 # A newer push to the same pull request ends the run of the older one: its minutes would be wasted.
 concurrency:
-  group: na50-corrections-${{ github.sha }}
+  group: na50-modal-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:
   checks:
-    name: Retained task writes and verified controls
+    name: Full-document hand-in dialog check
     # The system a builder's cloud session has, so both machines draw and cut videos alike.
     runs-on: ubuntu-24.04
     # One Epic 6 run reached case 524 of 610 in 90 minutes after a 25-minute package install.
@@ -26,7 +26,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: e8c539dca7f3b61b4be179cb44955be77ae8a18d
+          ref: 8b805f4e81a24bc2c1514ed5f532f16eed524420
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -58,73 +58,12 @@ jobs:
       - name: Check the machine
         run: pnpm app:doctor
 
-      - name: Read the failure contexts from the original application
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh run download 47440303248 --repo "$GITHUB_REPOSITORY" --name comment-member-browser-contract --dir "$RUNNER_TEMP/red-results"
-          python - <<'PY'
-          import os
-          from pathlib import Path
-          for p in sorted(Path(os.environ['RUNNER_TEMP'],'red-results').rglob('error-context.md')):
-            print('RED_CONTEXT',p.parent.name, p.read_text()[-1200:])
-          PY
-      - name: Inspect formatting and types on the frozen correction
-        id: static
-        continue-on-error: true
-        run: |
-          pnpm exec prettier --write apps/web/src/use-comment-draft.ts apps/web/src/notifications/recipient-check.ts apps/web/src/notifications/open-notification.tsx apps/web/src/tasks/activity.tsx apps/web/src/notifications/record-destination.tsx apps/web/src/tasks/task-actions.tsx apps/web/src/api.ts apps/worker/src/api/tasks.ts apps/worker/src/chapter/chapter-store.ts apps/web/src/text.ts docs/ARCHITECTURE.md e2e/notification-destination.spec.ts apps/worker/src/api/tasks.test.ts
-          python - <<'PY'
-          import json,subprocess,difflib
-          from pathlib import Path
-          for p in subprocess.check_output(['git','diff','--name-only'],text=True).splitlines():
-            a=subprocess.check_output(['git','show','HEAD:'+p],text=True).splitlines(keepends=True)
-            b=Path(p).read_text().splitlines(keepends=True)
-            edits=[[i,j,b[x:y]] for op,i,j,x,y in difflib.SequenceMatcher(None,a,b,autojunk=False).get_opcodes() if op!='equal']
-            print('FORMAT_EDIT '+json.dumps([p,edits],ensure_ascii=True))
-          PY
-          git restore --worktree -- apps/web/src/use-comment-draft.ts apps/web/src/notifications/recipient-check.ts apps/web/src/notifications/open-notification.tsx apps/web/src/tasks/activity.tsx apps/web/src/notifications/record-destination.tsx apps/web/src/tasks/task-actions.tsx apps/web/src/api.ts apps/worker/src/api/tasks.ts apps/worker/src/chapter/chapter-store.ts apps/web/src/text.ts docs/ARCHITECTURE.md e2e/notification-destination.spec.ts apps/worker/src/api/tasks.test.ts
-          pnpm typecheck
-      - name: Verify the member-bound Worker hand-in
-        run: pnpm exec vitest run --project worker apps/worker/src/api/tasks.test.ts -t 'binds a hand-in'
-      - name: Verify the corrected interactions on desktop and phone
-        run: pnpm e2e e2e/notification-destination.spec.ts -g 'the verified (inline editor|comment editor|write)|a late inline save'
-      - name: Observe real add, edit and delete requests from the verified destination
-        run: |
-          python - <<'PY'
-          from pathlib import Path
-          src=Path('e2e/notification-destination.spec.ts').read_text()
-          helpers=src[:src.index("test('Home restores")]
-          Path('e2e/checked-comment-member.spec.ts').write_text(helpers+"""
-          test('task comment writes carry the verified original member @phone',async({page})=>{
-            const {chapter,comment}=await taskFromHome(page);
-            const me=await (await page.request.get(chapter.at+'/me')).json();
-            const observe=async(method:string,act:()=>Promise<void>)=>{
-              const response=page.waitForResponse(r=>r.url().includes('/comments') && r.request().method()===method);
-              await act();
-              const answered=await response;
-              expect(await answered.request().headerValue('x-expected-member')).toBe(me.member.id);
-              expect(answered.status()).toBe(({POST:201,PUT:200,DELETE:204} as Record<string,number>)[method]);
-              console.log('Verified original destination member for',method,answered.status());
-            };
-            await comment.fill('The welcome table is ready.');
-            await observe('POST',()=>page.getByRole('button',{name:'Add comment',exact:true}).press('Enter'));
-            const original=page.getByRole('listitem').filter({hasText:'The welcome table is ready.'});
-            await original.getByRole('button',{name:'Edit',exact:true}).press('Enter');
-            await page.getByRole('textbox',{name:'Edit your comment'}).fill('Ready for the next shift.');
-            await observe('PUT',()=>page.getByRole('button',{name:'Save',exact:true}).press('Enter'));
-            const edited=page.getByRole('listitem').filter({hasText:'Ready for the next shift.'});
-            await edited.getByRole('button',{name:'Delete',exact:true}).press('Enter');
-            await observe('DELETE',()=>page.getByRole('dialog').getByRole('button',{name:/Delete/}).press('Enter'));
-            await expect(edited).toHaveCount(0);
-          });
-          """)
-          PY
-          pnpm e2e e2e/checked-comment-member.spec.ts
-      - name: Keep private results
+      - name: Scan the retained hand-in sheet at the phone viewport
+        run: pnpm exec playwright test --project=phone e2e/notification-destination.spec.ts -g 'an already claimed task'
+      - name: Keep the original mobile accessibility result
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: corrected-member-browser-contract
+          name: hand-in-axe
           path: test-results/
           retention-days: 7
