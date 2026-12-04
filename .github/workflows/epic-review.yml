@@ -26,7 +26,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: c15decd1d2c99793572764364e4eb8390e088138
+          ref: 833bcd5d5fa03cb7ffaa53afdccf74927f9dabbd
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -66,9 +66,12 @@ jobs:
           persist-credentials: false
       - name: Exercise the real demo app at both widths
         run: |
-          cp visual-proof/.epic6-review/epic6-design-q90.spec.ts e2e/epic6-design-q90.spec.ts
+          cp visual-proof/.epic6-review/epic6-design-return-independent.spec.ts e2e/epic6-design-return-independent.spec.ts
           pnpm seed
-          E2E_OUTPUT=visual-results pnpm exec playwright test --project=verify --workers=1 e2e/epic6-design-q90.spec.ts
+          pnpm look /alpha/notifications --as alpha.member1
+          mkdir -p test-results/design/NA-50-return/seeded
+          cp look/alpha-notifications.alpha.member1.*.png test-results/design/NA-50-return/seeded/
+          E2E_OUTPUT=visual-results pnpm exec playwright test --project=verify --workers=1 e2e/epic6-design-return-independent.spec.ts
       - name: Preserve the reviewer’s original screens
         if: ${{ always() && !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
