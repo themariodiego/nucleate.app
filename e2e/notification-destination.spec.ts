@@ -1,4 +1,4 @@
-import { activitySchema } from '@nucleate/shared';
+import { activitySchema, meSchema } from '@nucleate/shared';
 import { expect, type Page } from '@playwright/test';
 import { test } from './support/evidence';
 import { names, ownPage } from './support/gamma';
@@ -594,7 +594,127 @@ test('a late inline save preserves the newer edit @phone', async ({ page }) => {
     await write.delivered;
     await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
     await expect(editor).toHaveValue('Second revision.');
+    await expect(page.getByRole('status')).toContainText('Your newer changes are unsaved.');
   } finally {
     await write.remove();
   }
+});
+
+test('the verified inline editor retains its pending save until the first write settles @phone', async ({
+  page,
+}) => {
+  const { check, editor } = await openCommentEditor(page);
+  const first = await holdMemberResponse(page, '**/tasks/*/comments/*', 'PUT', {
+    beforeCommit: true,
+  });
+  const save = page.getByRole('button', { name: 'Save', exact: true });
+  try {
+    await editor.fill('First revision.');
+    const original = await editor.elementHandle();
+    await save.press('Enter');
+    await first.held;
+    await returnToMemberTab(page, {
+      url: check,
+      covered: () => expect(editor).toHaveCount(0),
+      afterRelease: () => expect(editor).toHaveValue('First revision.'),
+    });
+    expect(await editor.evaluate((field, old) => field === old, original)).toBe(false);
+    await editor.fill('Second revision.');
+    await expect(save).toBeDisabled();
+    first.release();
+    await first.delivered;
+    await expect(save).toBeEnabled();
+    await expect(editor).toHaveValue('Second revision.');
+    await save.press('Enter');
+    await expect(editor).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByText('Second revision.', { exact: true })).toBeVisible();
+  } finally {
+    await first.remove();
+  }
+});
+
+for (const action of ['Save', 'Cancel'] as const) {
+  for (const elsewhere of [false, true]) {
+    test(
+      'the verified inline editor restores ' + action + (elsewhere ? ' only if focus stayed' : '') + ' @phone',
+      async ({ page }) => {
+        const { check, editor } = await openCommentEditor(page);
+        const button = page.getByRole('button', { name: action, exact: true });
+        const bell = page.getByRole('banner').getByRole('link', { name: /Notifications/ });
+        await button.focus();
+        await expect(button).toBeFocused();
+        const original = await button.elementHandle();
+        await returnToMemberTab(page, {
+          url: check,
+          covered: () => expect(editor).toHaveCount(0),
+          ...(elsewhere && { whileHeld: () => bell.focus() }),
+          afterRelease: () => expect(editor).toBeVisible(),
+        });
+        expect(await button.evaluate((newButton, old) => newButton === old, original)).toBe(false);
+        await expect(elsewhere ? bell : button).toBeFocused();
+      },
+    );
+  }
+}
+
+for (const action of ['comment', 'hand-in'] as const) {
+  for (const retired of [false, true]) {
+    test(
+      'the verified write handles a ' + (retired ? 'retired ' : 'current ') + action + ' refusal @phone',
+      async ({ page }) => {
+        const { chapter, comment, check } = await taskFromHome(page);
+        const { note, links } = await handIn(page);
+        await comment.fill(commentText);
+        const target = action === 'comment' ? '**/tasks/*/comments' : '**/tasks/*/submit';
+        const write = await holdMemberResponse(page, target, 'POST', { refuseBeforeCommit: 412 });
+        const incoming = page.waitForRequest(target);
+        try {
+          await page.getByRole('button', { name: action === 'comment' ? 'Add comment' : 'Send for review' }).press('Enter');
+          await write.held;
+          const sent = await incoming;
+          if (retired)
+            await returnToMemberTab(page, {
+              url: check,
+              covered: () => covered(page),
+              afterRelease: () => expect(note).toHaveValue(noteText),
+            });
+          write.release();
+          await write.delivered;
+          if (retired) {
+            await page.evaluate(async () => {
+              await new Promise(requestAnimationFrame);
+              await new Promise(requestAnimationFrame);
+            });
+            await expect(note).toHaveValue(noteText);
+            await expect(links).toHaveValue(evidence);
+            await expect(comment).toHaveValue(commentText);
+          } else {
+            await expect(page.getByRole('button', { name: 'Reload page' })).toBeVisible();
+            await covered(page);
+          }
+          const me = meSchema.parse(await (await page.request.get(chapter.at + '/me')).json());
+          expect(await sent.headerValue('x-expected-member')).toBe(me.member.id);
+        } finally {
+          await write.remove();
+        }
+      },
+    );
+  }
+}
+
+test('the verified inline editor handles a missing comment and invalid input locally @phone', async ({
+  page,
+}) => {
+  const { editor } = await openCommentEditor(page);
+  const save = page.getByRole('button', { name: 'Save', exact: true });
+  await editor.fill('');
+  await save.press('Enter');
+  await expect(page.getByText('Write a comment.', { exact: true })).toBeVisible();
+  await expect(editor).toBeFocused();
+  await editor.fill('Ready for the next shift.');
+  await page.route('**/tasks/*/comments/*', (route) => route.fulfill({ status: 404 }));
+  await save.press('Enter');
+  await expect(page.getByRole('status').filter({ hasText: 'That comment is gone.' })).toBeVisible();
+  await expect(editor).toHaveValue('Ready for the next shift.');
 });
