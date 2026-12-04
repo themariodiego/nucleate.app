@@ -1,6 +1,6 @@
 # NA-50 · Check people in and wrap up
 
-**Gate correction in progress.** All three criteria passed the original independent review and QA. The whole-epic gate reopened the story. The latest re-review findings appear at the end of this report.
+**Changes requested at `c15decd`.** The three story criteria passed independent inspection. Q90’s first correction still needs to handle a stale expired-notice verdict, a cancellation reply lost during a tab switch, and a transient task-list error on a previously claimed task. The independent findings appear at the end.
 
 | Criterion | Review |
 | --- | --- |
@@ -114,3 +114,16 @@ A missing bookmarked reminder also offers Try again after the member’s chapter
 NA-50 is In Progress with the correction on hold under the implement skill’s return limit. Q90 records the decision needed to resume. The independent NA-47 correction can proceed. The original public QA films remain available while the new build awaits review and QA.
 
 The owner approved Q90 on 4 December. The destination correction is authorized to proceed through independent verification and publication after the active NA-47 correction. [Decision A49](../handoff/questions.md)
+
+## Q90 correction · independent review of c15decd
+
+**Return to the builder.** The check-in, wrap-up and crew award criteria retain coverage. AC1 taps an attendee on a phone and reads the saved check-in after reload. AC2 reads the headcount and both lessons back after reload. AC3 follows the published feed link and verifies that one member holding two roles earns one award.
+
+- **Must fix · An expired notice belongs to the current visit.** A shared read can return an earlier visit’s missing-notice result before the new visit verifies its recipient. Require a current, recipient-bound check before displaying the expired message or inbox link. The existing test holds a single visit. Add a return across a delayed older check and an account or session change. Code and security reviewers independently identified this path. The security reviewer rated it medium and found no exposure of hand-in contents. See `apps/web/src/notifications/open-notification.tsx:55` and `apps/web/src/notifications/notification-entry.ts:74`.
+- **Must fix · A pending cancellation needs its outcome.** Covering the retained destination disconnects the event guard and retires pending signup writes. If a member cancels before leaving the tab and loses the reply, the verified return can omit the reconciliation message. Retain the outcome for the originating member and exercise the write across a real tab return. See `apps/web/src/notifications/record-destination.tsx:61`.
+- **Must fix · An already-claimed task must retain its hand-in through a retry.** A task-list read can restart when the destination reconnects. For a task claimed before opening Home, a transient error in that read can unmount the hand-in form after member verification has succeeded. Keep the note and links through retry. See `apps/web/src/tasks/task-screen.tsx:241`.
+- **Should fix · Withdrawn task activity.** The retained view may show a comment deleted while the original member was away until the refreshed activity request resolves. Preserve editor input and withhold the previous activity rows while their refresh is outstanding. The security reviewer rated this low. See `apps/web/src/tasks/activity.tsx:364`.
+
+Static privacy review found zero high issues. A definitively refused recipient unmounts the retained destination. The replacement-account test also checks that the original member returns to an empty ephemeral hand-in after a new sign-in.
+
+Independent design checks at 390 × 844 and 1440 × 900 verified the original member’s continued typing, replacement-account refusal, loss-of-access recovery, the reminder control and the expired bookmark’s inbox link. The reviewer also exercised phone and keyboard check-in, publication, the feed link and the single 15 XP award. The visual walkthrough reported no must-fix. One **should-fix** remains. The previous member’s “Task claimed.” toast can appear over the changed-account recovery card on a phone. Dismiss the departing member’s confirmation when the account change is confirmed. The original capture is `test-results/design/NA-50-Q90/phone/44-replacement-at-rest.png`.
