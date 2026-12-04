@@ -2,12 +2,8 @@ import { removeCrew, removeProposalDecisions } from './migration-fixtures';
 import { evictDurableObject, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { beforeEach, expect, it } from 'vitest';
-import {
-  feedSchema,
-  planningListSchema,
-  proposalListSchema,
-  proposalSchema,
-} from '@nucleate/shared';
+import { feedSchema, proposalListSchema, proposalSchema } from '@nucleate/shared';
+import { planningListSchema } from '@nucleate/shared/event-planning';
 import worker from '../index';
 
 const origin = 'https://nucleate.test';
@@ -176,7 +172,11 @@ it('binds reviews to a lead, serializes decisions, snapshots the approved estima
   await ask('/api/c/alpha/settings', {
     headers: lead,
     method: 'PATCH',
-    body: JSON.stringify({ currency: 'JPY', budgetLimitMinor: 999999 }),
+    body: JSON.stringify({
+      expectedMember: approval.expectedMember,
+      currency: 'JPY',
+      budgetLimitMinor: 999999,
+    }),
   });
   expect((await decision(lead, { ...approval, base: 1 })).status).toBe(409);
   expect(
@@ -244,7 +244,11 @@ it.each([
         await ask('/api/c/alpha/settings', {
           headers: lead,
           method: 'PATCH',
-          body: JSON.stringify({ currency, budgetLimitMinor }),
+          body: JSON.stringify({
+            expectedMember: 'member-demo-alpha.lead',
+            currency,
+            budgetLimitMinor,
+          }),
         })
       ).ok,
     ).toBe(true);

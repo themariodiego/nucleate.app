@@ -15,7 +15,7 @@ import {
   type SettingsChange,
 } from '@nucleate/shared';
 import { useId, useMemo, useRef, useState, type SubmitEvent } from 'react';
-import { text } from '../text';
+import { settingsWords as words, text } from '../text';
 import { Button } from '../ui/button';
 import { Choice } from '../ui/choice';
 import { ColourChoice } from '../ui/colour-choice';
@@ -24,8 +24,6 @@ import { oncePerGesture } from '../ui/keyboard';
 import { changeFrom, sizes, unsavedIn, type Typed, type Wrong } from './change';
 
 const and = new Intl.ListFormat('en-GB', { type: 'conjunction' });
-
-const words = text.settings;
 
 /** A time zone as the menu and the history name it; one this browser does not know, as it is written. */
 export const zoneWords = (zone: string) => (isTimeZone(zone) ? timeZoneLabel(zone) : zone);
@@ -58,10 +56,12 @@ function saysWhy(setting: SettingName, why: Wrong[SettingName], currency: string
  * typed stays whatever the server answers, until it is saved.
  */
 export function SettingsForm({
+  covered,
   kept,
   zoneSaved,
   save,
 }: {
+  covered: boolean;
   kept: Settings;
   /** Whether a lead has saved a time zone. Until one has, the form holds this device's, not saved. */
   zoneSaved: boolean;
@@ -189,10 +189,12 @@ export function SettingsForm({
         setSaving(false);
       });
   };
+  if (covered) return null;
   return (
     <form
       ref={form}
-      aria-label={words.title}
+      data-member-form
+      aria-label={text.settings.title}
       noValidate
       onSubmit={submit}
       className="grid grid-cols-1 gap-24"
@@ -281,7 +283,7 @@ export function SettingsForm({
             : words.allSaved}
         </p>
         {/* One press for each gesture: a second click would ask again, and say so. */}
-        <Button type="submit" loading={saving} {...oncePerGesture()}>
+        <Button type="submit" name="save" loading={saving} {...oncePerGesture()}>
           {words.save}
         </Button>
       </div>

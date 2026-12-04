@@ -4,21 +4,21 @@ import {
   timeOfDay,
   momentOf,
   displayBudget,
-  editDraftSchema,
   type EditDraft,
   type EventDraft,
   type PlanningWork,
 } from '@nucleate/shared';
+import { editDraftSchema } from '@nucleate/shared/event-planning';
 import { Link } from '@tanstack/react-router';
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { flushSync } from 'react-dom';
 import { useMe } from '../shell/chapter';
-import { text } from '../text';
+import { planningWords as words, text } from '../text';
 import { Button } from '../ui/button';
 import { Field, TextArea } from '../ui/field';
 import { DraftComparison } from './draft-comparison';
 import { titleLink } from '../ui/title-link';
 
-const words = text.planning;
 export function DraftEditor({
   draft,
   pending,
@@ -39,8 +39,8 @@ export function DraftEditor({
   const { chapter, member } = useMe();
   const zone = timeZoneOrDevice(member.timeZone);
   const local = (instant: Date) => dateIn(instant, zone) + 'T' + timeOfDay(instant, zone);
-  const [invalid, setInvalid] = useState<'end' | 'form'>();
-  const end = useRef<HTMLInputElement>(null);
+  const [validating, setValidating] = useState<boolean>();
+  const form = useRef<HTMLFormElement>(null);
   const saveButton = useRef<HTMLButtonElement>(null);
   const resolved = useRef(false);
   const fields = work.fields;
@@ -59,18 +59,8 @@ export function DraftEditor({
     field === 'startsAt' || field === 'endsAt'
       ? local(new Date(draft[field]))
       : String(draft[field]);
-  const control = (field: FieldName) => ({
-    readOnly:
-      pending === 'publish' ||
-      (work.pending && 'publish' in work.pending.body && work.pending.body.publish),
-    value: fields[field] ?? saved(field),
-    onChange: (e: { target: { value: string } }) => {
-      editing(field, e.target.value, draft.version);
-      if (invalid !== 'end' || field === 'endsAt' || field === 'startsAt') setInvalid(undefined);
-    },
-  });
-  const save = (publish: boolean) => {
-    if (conflict || pending) return;
+  const value = (field: FieldName) => fields[field] ?? saved(field);
+  const inspect = (publish: boolean) => {
     const instant = (field: 'startsAt' | 'endsAt') => {
       const value = fields[field];
       if (value === undefined) return draft[field];
@@ -83,26 +73,60 @@ export function DraftEditor({
       );
       return local(instant) === value ? instant.toISOString() : '';
     };
-    const read = editDraftSchema.safeParse({
+    return editDraftSchema.safeParse({
       expectedMember: draft.memberId,
       base: work.base < 0 ? draft.version : work.base,
       publish,
-      title: control('title').value,
-      description: control('description').value,
-      location: control('location').value,
-      audience: control('audience').value,
+      title: value('title'),
+      description: value('description'),
+      location: value('location'),
+      audience: value('audience'),
       startsAt: instant('startsAt'),
       endsAt: instant('endsAt'),
-      capacity: Number(control('capacity').value),
+      capacity: Number(value('capacity').trim() || NaN),
     });
+  };
+  const issues = (publish: boolean, read: ReturnType<typeof inspect>) => {
+    const errors: Partial<Record<FieldName, string>> = {};
+    for (const issue of read.error?.issues ?? []) {
+      const field = issue.path[0] as FieldName;
+      if (field in names) {
+        errors[field] =
+          field === 'endsAt' && issue.code === 'custom'
+            ? words.endOrder
+            : field === 'capacity' && !publish
+              ? words.errors.draftCapacity
+              : words.errors[field];
+      }
+    }
+    return errors;
+  };
+  const errors = validating === undefined ? {} : issues(validating, inspect(validating));
+  const control = (field: FieldName) => ({
+    name: field,
+    readOnly:
+      pending === 'publish' ||
+      (work.pending && 'publish' in work.pending.body && work.pending.body.publish),
+    error: errors[field],
+    value: value(field),
+    onChange: (e: { target: { value: string } }) => {
+      editing(field, e.target.value, draft.version);
+    },
+  });
+  const save = (publish: boolean) => {
+    if (conflict || pending) return;
+    const read = inspect(publish);
     if (!read.success) {
-      const endOrder = read.error.issues.some(
-        (issue) => issue.code === 'custom' && issue.path[0] === 'endsAt',
-      );
-      setInvalid(endOrder ? 'end' : 'form');
-      if (endOrder) end.current?.focus();
+      flushSync(() => {
+        setValidating(publish);
+      });
+      const invalid = issues(publish, read);
+      const first = (Object.keys(names) as FieldName[]).find((field) => invalid[field]);
+      const control = first && form.current?.elements.namedItem(first);
+      if (control instanceof HTMLElement) control.focus();
       return;
     }
+    setValidating(undefined);
     write(read.data);
   };
   useLayoutEffect(() => {
@@ -154,6 +178,9 @@ export function DraftEditor({
         <>
           <p className="text-body-sm text-ink-soft">{words.private}</p>
           <form
+            ref={form}
+            data-member-form
+            noValidate
             className="grid gap-16"
             onSubmit={(e) => {
               e.preventDefault();
@@ -176,14 +203,7 @@ export function DraftEditor({
               required
               {...control('startsAt')}
             />
-            <Field
-              ref={end}
-              error={invalid === 'end' ? words.endOrder : undefined}
-              label={words.ends(zone)}
-              type="datetime-local"
-              required
-              {...control('endsAt')}
-            />
+            <Field label={words.ends(zone)} type="datetime-local" required {...control('endsAt')} />
             <Field
               label={words.capacity}
               type="number"
@@ -194,14 +214,10 @@ export function DraftEditor({
               {...control('capacity')}
             />
             {comparison}
-            {invalid === 'form' && (
-              <p role="alert" className="text-body-sm text-red-ink">
-                {words.invalid}
-              </p>
-            )}
             <div className="flex flex-wrap gap-12">
               <Button
                 ref={saveButton}
+                name="saveDraft"
                 type="submit"
                 variant="secondary"
                 aria-disabled={Boolean(pending) || conflict}
@@ -211,6 +227,7 @@ export function DraftEditor({
               </Button>
               <Button
                 type="button"
+                name="publishDraft"
                 aria-disabled={Boolean(pending) || conflict}
                 loading={pending === 'publish'}
                 onClick={() => {

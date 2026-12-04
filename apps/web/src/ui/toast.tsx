@@ -236,7 +236,7 @@ function LiveToast({ message, onUndo, onDone }: ToastContent & { onDone: () => v
   );
 }
 
-const ToastContext = createContext<((toast: ToastContent) => void) | null>(null);
+const ToastContext = createContext<((toast: ToastContent) => () => void) | null>(null);
 
 /** Answers with the function that shows a toast. A new toast takes the place of the one on screen. */
 export function useToast() {
@@ -254,7 +254,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const count = useRef(0);
   const show = useCallback((content: ToastContent) => {
     count.current += 1; // a number of its own, so that the same words shown twice are a new toast
-    setShown({ content, shownAs: count.current });
+    const id = count.current;
+    setShown({ content, shownAs: id });
+    return () => {
+      setShown((current) => (current?.shownAs === id ? null : current));
+    };
   }, []);
   const dismiss = useCallback(() => {
     setShown(null);

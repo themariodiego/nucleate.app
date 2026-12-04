@@ -1,15 +1,11 @@
-import {
-  chapterSettingsSchema,
-  draftSchema,
-  planningListSchema,
-  reviewSchema,
-} from '@nucleate/shared';
+import { chapterSettingsSchema } from '@nucleate/shared/settings-history';
+import { draftSchema, planningListSchema, reviewSchema } from '@nucleate/shared/event-planning';
 import { expect, type Page } from '@playwright/test';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import { test } from './support/evidence';
 import { gammaWith } from './support/gamma';
 import { holdMemberResponse, returnToMemberTab } from './support/member-tab';
-import { button, submit } from './support/planning';
+import { button, editorId, setBudget, submit } from './support/planning';
 
 async function draft(page: Page) {
   const gamma = await gammaWith(page, { nora: 'lead' });
@@ -159,7 +155,7 @@ test('a lead keeps their independent settings edits when the currency changes @p
   await button(page, 'Save changes').click();
   await expect(amount).toHaveAccessibleDescription(/2 decimal places/);
   await amount.fill('125');
-  await gamma.send('PATCH', gamma.at + '/settings', { currency: 'JPY', budgetLimitMinor: 80 });
+  await setBudget(gamma, { currency: 'JPY', budgetLimitMinor: 80 });
   await button(page, 'Save changes').click();
   await expect(page.getByLabel('Second approval above (JPY)')).toHaveValue('80');
   await expect(name).toHaveValue('Gamma volunteers');
@@ -377,7 +373,7 @@ test('a newer explicit budget choice survives a name-only save reporting another
   const currency = page.getByLabel('Event budget currency');
   await expect(currency).toHaveValue('DKK');
   await gamma.signInAs('nora');
-  await gamma.send('PATCH', path, { currency: 'JPY', budgetLimitMinor: 80 });
+  await setBudget(gamma, { currency: 'JPY', budgetLimitMinor: 80 });
   await gamma.signInAs('greta');
   await page.getByLabel('Chapter name', { exact: true }).fill('Gamma volunteers');
   const save = button(page, 'Save changes');
@@ -387,7 +383,10 @@ test('a newer explicit budget choice survives a name-only save reporting another
   );
   await save.click();
   expect(await reply.held).toBe(200);
-  expect((await sent).postDataJSON()).toEqual({ name: 'Gamma volunteers' });
+  expect((await sent).postDataJSON()).toEqual({
+    name: 'Gamma volunteers',
+    expectedMember: await editorId(gamma),
+  });
   await currency.selectOption('EUR');
   const euros = page.getByLabel('Second approval above (EUR)');
   await euros.fill('125');
@@ -515,4 +514,215 @@ test('using the saved values releases the local conflict without another write @
   expect(draftSchema.parse(await (await gamma.send('GET', api)).json()).version).toBe(
     d.version + 1,
   );
+});
+
+test('publication identifies every error, keeps unrelated errors and focuses the first @phone', async ({
+  page,
+}) => {
+  await draft(page);
+  const title = page.getByLabel('Title', { exact: true });
+  const description = page.getByLabel('Description', { exact: true });
+  const location = page.getByLabel('Location', { exact: true });
+  const audience = page.getByLabel('Who is it for?');
+  const capacity = page.getByLabel('Capacity', { exact: true });
+  const publish = button(page, 'Publish event');
+  const start = page.getByLabel(/^Starts at/);
+  const end = page.getByLabel(/^Ends at/);
+  const startValue = await start.inputValue();
+  const endValue = await end.inputValue();
+  await start.fill('');
+  await end.fill('');
+  await title.fill('  ');
+  await capacity.fill('100001');
+  await publish.press('Enter');
+  await expect(title).toBeFocused();
+  for (const [control, explanation] of [
+    [title, /title/i],
+    [description, /description/i],
+    [location, /location/i],
+    [audience, /who|audience/i],
+    [start, /start date and time/i],
+    [end, /end date and time/i],
+    [capacity, /whole.*1.*100,000/],
+  ] as const) {
+    await expect(control).toHaveAttribute('aria-invalid', 'true');
+    await expect(control).toHaveAccessibleDescription(explanation);
+  }
+  await expectNoAccessibilityViolations(page);
+  await start.fill(startValue);
+  await end.fill(startValue);
+  await expect(end).toHaveAccessibleDescription(/after the start/i);
+  await end.fill(endValue);
+  await expect(start).not.toHaveAttribute('aria-invalid', 'true');
+  await expect(end).not.toHaveAttribute('aria-invalid', 'true');
+  await title.fill('Volunteer night');
+  await description.fill('An evening for new volunteers');
+  await audience.fill('Volunteers');
+  await capacity.fill('2.5');
+  await expect(capacity).toHaveAccessibleDescription(/whole.*1.*100,000/);
+  await capacity.fill('5');
+  await publish.press('Enter');
+  await expect(location).toBeFocused();
+  await expect(location).toBeInViewport();
+  await expect(location).toHaveAccessibleDescription(/location/i);
+  await location.fill('Library hall');
+  await capacity.fill('100001');
+  await publish.press('Enter');
+  await expect(capacity).toBeFocused();
+  await expect(capacity).toHaveAccessibleDescription(/whole.*1.*100,000/);
+  await capacity.fill('0');
+  await expect(capacity).toHaveAttribute('aria-invalid', 'true');
+  await button(page, 'Save draft').press('Enter');
+  await expect(page.getByText('Draft saved.', { exact: true })).toBeFocused();
+  await expect(location).toHaveValue('Library hall');
+  await capacity.fill('100000');
+  await publish.press('Enter');
+  await expect(page.getByRole('link', { name: 'View published event' })).toBeVisible();
+});
+
+test('a returning settings form restores the same lead’s focused edit and covers it from a successor @phone', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page, { nora: 'lead' });
+  const url = '/' + gamma.slug + '/settings';
+  const api = gamma.at + '/settings';
+  await page.goto(url);
+  const name = page.getByLabel('Chapter name', { exact: true });
+  const currency = page.getByLabel('Event budget currency');
+  const amount = page.getByLabel('Second approval above (EUR)');
+  const save = button(page, 'Save changes');
+  await name.fill('Private meeting plans');
+  await currency.selectOption('EUR');
+  await amount.fill('125');
+  const covered = async () => {
+    await expect(name).toHaveCount(0);
+    await expect(amount).toHaveCount(0);
+    await expect(save).toHaveCount(0);
+  };
+  await returnToMemberTab(page, {
+    url: api,
+    covered,
+    afterRelease: async () => {
+      await expect(amount).toBeFocused();
+      await expect(amount).toHaveValue('125');
+      await expect(name).toHaveValue('Private meeting plans');
+    },
+  });
+  await returnToMemberTab(page, {
+    url: api,
+    covered,
+    switchAccount: async () => {
+      await gamma.signInAs('nora');
+    },
+  });
+  await expect(page.getByText(/sign-in.*changed/i)).toBeVisible();
+  await covered();
+  await page.reload();
+  await expect(name).toHaveValue('Gamma');
+  await expect(currency).toHaveValue('DKK');
+});
+
+test('a crossed settings receipt stays with its original lead @phone', async ({ page }) => {
+  const gamma = await gammaWith(page, { nora: 'lead' });
+  const path = gamma.at + '/settings';
+  await page.goto('/' + gamma.slug + '/settings');
+  const name = page.getByLabel('Chapter name', { exact: true });
+  await name.fill('Saved by Greta');
+  await page.getByRole('radio', { name: 'Purple', exact: true }).check();
+  const reply = await holdMemberResponse(page, path, 'PATCH');
+  await button(page, 'Save changes').click();
+  expect(await reply.held).toBe(200);
+  await name.fill('Later local name');
+  await returnToMemberTab(page, {
+    url: path,
+    covered: async () => {
+      await expect(name).toHaveCount(0);
+    },
+    switchAccount: async () => {
+      await gamma.signInAs('nora');
+      await gamma.send('PATCH', path, { name: 'Successor chapter name', accent: 'blue' });
+    },
+    whileHeld: async () => {
+      reply.release();
+      await reply.delivered;
+    },
+  });
+  await expect(page.getByText(/sign-in.*changed/i)).toBeVisible();
+  await expect(page.getByText('Settings saved.', { exact: true })).toHaveCount(0);
+  await expect(page.getByText(/How Gamma works/)).toBeVisible();
+  await expect(page.locator('[data-accent]').first()).toHaveAttribute('data-accent', 'green');
+  await reply.remove();
+  await page.reload();
+  await expect(name).toHaveValue('Successor chapter name');
+  await expect(page.getByText(/How Successor chapter name works/)).toBeVisible();
+  await expect(page.locator('[data-accent]').first()).toHaveAttribute('data-accent', 'blue');
+});
+
+test('settings access lost by the same lead discards the form on return @phone', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page, { nora: 'lead' });
+  const greta = await editorId(gamma);
+  await page.goto('/' + gamma.slug + '/settings');
+  const name = page.getByLabel('Chapter name', { exact: true });
+  await name.fill('Private local name');
+  await returnToMemberTab(page, {
+    url: gamma.at + '/settings',
+    switchAccount: async () => {
+      await gamma.signInAs('nora');
+      await gamma.send('PATCH', gamma.at + '/people/' + greta, { role: 'member' });
+      await gamma.signInAs('greta');
+    },
+    covered: async () => {
+      await expect(name).toHaveCount(0);
+      await expect(button(page, 'Save changes')).toHaveCount(0);
+    },
+  });
+  await expect(page.getByRole('heading', { name: 'This page is for leads' })).toBeVisible();
+  await expect(name).toHaveCount(0);
+  await gamma.signInAs('nora');
+  expect(
+    chapterSettingsSchema.parse(await (await gamma.send('GET', gamma.at + '/settings')).json())
+      .settings.name,
+  ).toBe('Gamma');
+});
+
+test('an unavailable settings return keeps the original lead’s newer input until verification @phone', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page);
+  const api = gamma.at + '/settings';
+  await page.goto('/' + gamma.slug + '/settings');
+  const amount = page.getByLabel('Second approval above (DKK)');
+  await amount.fill('40');
+  const reply = await holdMemberResponse(page, api, 'PATCH', { refuseBeforeCommit: 503 });
+  await button(page, 'Save changes').press('Enter');
+  await reply.held;
+  await amount.fill('66');
+  try {
+    await returnToMemberTab(page, {
+      url: api,
+      verificationStatus: 503,
+      covered: async () => {
+        await expect(amount).toHaveCount(0);
+      },
+      whileHeld: async () => {
+        reply.release();
+        await reply.delivered;
+      },
+    });
+    await expect(page.getByText('The settings could not be loaded.')).toBeVisible();
+    await expect(amount).toHaveCount(0);
+    await button(page, 'Try again').press('Enter');
+    await expect(amount).toHaveValue('66');
+    await expect(amount).toBeFocused();
+    await button(page, 'Save changes').press('Enter');
+    await expect(page.getByText('Settings saved.', { exact: true })).toBeVisible();
+    expect(
+      chapterSettingsSchema.parse(await (await gamma.send('GET', api)).json()).settings
+        .budgetLimitMinor,
+    ).toBe(6600);
+  } finally {
+    await reply.remove();
+  }
 });

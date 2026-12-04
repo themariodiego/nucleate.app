@@ -1,6 +1,5 @@
 import {
   accents,
-  chapterSettingsSchema,
   dayOf,
   outboxSchema,
   peopleSchema,
@@ -8,6 +7,7 @@ import {
   type Role,
   type SettingsChange,
 } from '@nucleate/shared';
+import { chapterSettingsSchema } from '@nucleate/shared/settings-history';
 import { expect, type Cookie, type Locator, type Page } from '@playwright/test';
 import { freshMark } from '../scripts/lib/fresh-mark.mjs';
 import { readSettings } from '../scripts/lib/local-settings.mjs';

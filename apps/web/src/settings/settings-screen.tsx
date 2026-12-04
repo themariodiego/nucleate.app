@@ -1,55 +1,94 @@
-import { can, type Me } from '@nucleate/shared';
-import { useId } from 'react';
+import { can, type ChapterSettings, type Me } from '@nucleate/shared';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useMemberFocus } from '../ui/member-focus';
+import { refusalOf } from '../api';
+import { ProposalMemberChanged } from '../events/proposal-sign-in';
+import { titleLink } from '../ui/title-link';
 import { NotLoaded } from '../ui/not-loaded';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { NotForYourRole } from '../shell/places';
-import { text } from '../text';
+import { settingsWords as words, text } from '../text';
 import { Card } from '../ui/card';
 import { History } from './history';
 import { SettingsForm } from './settings-form';
 import { useSettings } from './use-settings';
 import { formWaiting, HistoryWaiting } from './waiting';
 
-const words = text.settings;
-
 /**
  * The chapter's settings, for a lead: the form, and under it the history of every change. The
  * server has the last word on who may: its refusal, of the settings or of a change, is the same
  * page as the screen's own for a member who is no lead.
  */
-function Settings({ chapter }: { chapter: Me['chapter'] }) {
-  const { loaded, kept, notALead, change } = useSettings(chapter.slug);
+function Settings({ chapter, member }: { chapter: Me['chapter']; member: string }) {
+  const scope = useRef<HTMLDivElement>(null);
+  const historyTitle = useRef<HTMLHeadingElement>(null);
+  const { remember, restore } = useMemberFocus(scope);
+  const { state, guard, change, notALead } = useSettings(chapter.slug, member, remember);
+  const ready = state.kind === 'ready' ? state.data : undefined;
+  const [last, setLast] = useState<ChapterSettings>();
+  if (ready && ready !== last) setLast(ready);
+  useLayoutEffect(() => {
+    const temporary = state.kind === 'refused' && refusalOf(state.error) === 'failed';
+    restore(temporary ? 'retry' : state.kind, (missing) => {
+      if (missing.startsWith('history-')) historyTitle.current?.focus();
+      return true;
+    });
+  }, [state, restore]);
   const title = useTitleTakesKeyboard();
   const headingId = useId();
   if (notALead) return <NotForYourRole action="change-settings" saidByTheServer />;
-  const waiting = !kept && loaded.state === 'loading';
+  const waiting = state.kind === 'checking';
+  const kept = ready ?? last;
   return (
-    <>
+    <div ref={scope} className="contents">
       <Card aria-busy={waiting || undefined} className="grid grid-cols-1 gap-24">
         <div className="grid grid-cols-1 gap-8">
           <h1 {...title} className="text-title sm:text-title-lg">
-            {words.title}
+            {text.settings.title}
           </h1>
           <p className="text-body-sm break-words text-ink-soft">{words.whatFor(chapter.name)}</p>
           {waiting && <p className="sr-only">{text.load.waiting}</p>}
         </div>
-        {kept && <SettingsForm kept={kept.settings} zoneSaved={kept.timeZoneSaved} save={change} />}
-        {waiting && formWaiting}
-        {!kept && loaded.state === 'refused' && (
-          <NotLoaded says={words.notLoaded} retry={loaded.retry} />
+        {kept && (
+          <SettingsForm
+            covered={!ready}
+            kept={kept.settings}
+            zoneSaved={kept.timeZoneSaved}
+            save={change}
+          />
         )}
+        {waiting && formWaiting}
+        {state.kind === 'changed' && <ProposalMemberChanged focus />}
+        {state.kind === 'refused' &&
+          (refusalOf(state.error) === 'signed-out' ? (
+            <div className="grid gap-8">
+              <p role="alert">{text.proposals.signInToRead}</p>
+              <a className={titleLink} href="/">
+                {text.events.signInAgain}
+              </a>
+            </div>
+          ) : (
+            <NotLoaded announce says={words.notLoaded} retry={guard.check} />
+          ))}
       </Card>
       {(kept ?? waiting) && (
-        <section aria-labelledby={headingId}>
+        <section aria-labelledby={headingId} hidden={!ready && !waiting}>
           <Card className="grid grid-cols-1 gap-16">
-            <h2 id={headingId} className="text-title-sm">
+            <h2
+              id={headingId}
+              data-member-focus="history-heading"
+              ref={historyTitle}
+              tabIndex={-1}
+              className="text-title-sm"
+            >
               {words.history}
             </h2>
-            {kept ? <History history={kept.history} older={kept.older} /> : <HistoryWaiting />}
+            {kept && <History covered={!ready} history={kept.history} older={kept.older} />}
+            {waiting && <HistoryWaiting />}
           </Card>
         </section>
       )}
-    </>
+    </div>
   );
 }
 
@@ -61,5 +100,11 @@ function Settings({ chapter }: { chapter: Me['chapter'] }) {
 export function SettingsScreen() {
   const me = useMe();
   if (!can(me.member, 'change-settings')) return <NotForYourRole action="change-settings" />;
-  return <Settings chapter={me.chapter} />;
+  return (
+    <Settings
+      key={me.chapter.slug + '/' + me.member.id}
+      chapter={me.chapter}
+      member={me.member.id}
+    />
+  );
 }

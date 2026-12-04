@@ -1,10 +1,10 @@
 import {
   activitySchema,
-  chapterSettingsSchema,
   commentEntrySchema,
   notificationsSchema,
   tasksSchema,
 } from '@nucleate/shared';
+import { chapterSettingsSchema } from '@nucleate/shared/settings-history';
 import { runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';

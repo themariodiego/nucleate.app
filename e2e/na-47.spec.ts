@@ -1,4 +1,4 @@
-import { chapterSettingsSchema } from '@nucleate/shared';
+import { chapterSettingsSchema } from '@nucleate/shared/settings-history';
 import { expect, type Page } from '@playwright/test';
 import { closeUp, test } from './support/evidence';
 import { gammaWith } from './support/gamma';

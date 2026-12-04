@@ -1,11 +1,11 @@
 import {
-  chapterSettingsSchema,
   meSchema,
   sessionSchema,
   startingSettings,
   type SettingsChange,
   type HistoryEntry,
 } from '@nucleate/shared';
+import { chapterSettingsSchema } from '@nucleate/shared/settings-history';
 import { runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -481,4 +481,43 @@ it('goes back to what a chapter starts with when the demo data is loaded again',
     older: false,
     timeZoneSaved: false,
   });
+});
+
+it('binds a settings view and its edits to the authenticated chapter lead', async () => {
+  const greta = await signedIn('alpha.lead');
+  const nora = await signedIn('alpha.coordinator');
+  const first = memberId('alpha.lead');
+  const next = memberId('alpha.coordinator');
+  expect((await greta.changeMember('alpha.coordinator', { role: 'lead' })).status).toBe(200);
+  expect(
+    (
+      await ask('/api/c/alpha/settings', {
+        headers: { ...nora.headers, 'X-Expected-Member': first },
+      })
+    ).status,
+  ).toBe(412);
+  const bound = await ask('/api/c/alpha/settings', {
+    headers: { ...nora.headers, 'X-Expected-Member': next },
+  });
+  expect(await bound.json()).toMatchObject({ memberId: next });
+  for (const change of [{ budgetLimitMinor: 125 }, { currency: 'EUR' }]) {
+    expect((await nora.change(change)).status).toBe(400);
+    expect((await nora.change({ ...change, expectedMember: first })).status).toBe(412);
+  }
+  expect((await nora.change({ name: 'Stale name', expectedMember: first })).status).toBe(412);
+  expect(await nora.settings()).toMatchObject({
+    settings: { currency: 'DKK', budgetLimitMinor: null, name: 'Alpha' },
+    history: [],
+  });
+  const saved = await nora.change({
+    currency: 'EUR',
+    budgetLimitMinor: 12500,
+    expectedMember: next,
+  });
+  expect(saved.status).toBe(200);
+  expect(await saved.json()).toMatchObject({
+    memberId: next,
+    settings: { currency: 'EUR', budgetLimitMinor: 12500 },
+  });
+  expect((await nora.change({ name: 'Alpha volunteers' })).status).toBe(200);
 });

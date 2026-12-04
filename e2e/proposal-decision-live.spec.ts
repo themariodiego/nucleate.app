@@ -1,4 +1,4 @@
-import { reviewSchema } from '@nucleate/shared';
+import { reviewSchema } from '@nucleate/shared/event-planning';
 import { expect, type WebSocketRoute } from '@playwright/test';
 import { test } from './support/evidence';
 import { gammaWith } from './support/gamma';
