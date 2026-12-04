@@ -1,4 +1,4 @@
-name: Check the five accepted Events story walkthroughs
+name: Check the notification accessibility walkthrough
 on:
   push:
     branches: [chore/epic-6-visual-review]
@@ -20,7 +20,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: e35364b29f4c2ae55a8fead9ad2503bb59c47a5f
+          ref: ff7dcbc3ac5d46ba7562f305751be42a3195db73
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -60,22 +60,22 @@ jobs:
           path: verification
           sparse-checkout: .epic6-gate
           persist-credentials: false
-      - name: Check the fourteen accepted criteria and proposal recovery screens
+      - name: Exercise the notification screen probes on the frozen demo
         env:
           EPIC6_GATE_WIDTH: ${{ matrix.width }}
-          E2E_OUTPUT: preflight-approved
+          E2E_OUTPUT: preflight-recipient
         run: |
-          python verification/.epic6-gate/instrument-stories.py
+          cp verification/.epic6-gate/recipient-screens.spec.ts e2e/epic6-recipient-probe.spec.ts
           pnpm seed
-          pnpm exec playwright test --workers=1 --project=verify e2e/epic6-gate-na-{45,46,47,48,49}.spec.ts e2e/epic6-gate-planning-recovery.spec.ts --grep "AC[123]:|publication identifies every error|a returning settings form restores"
+          pnpm exec playwright test --workers=1 --project=verify e2e/epic6-recipient-probe.spec.ts
       - name: Preserve the screen observations
         if: ${{ always() && !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: accepted-stories-${{ matrix.width }}
+          name: recipient-probe-${{ matrix.width }}
           path: |
-            preflight-approved/results.json
-            preflight-approved/**/error-context.md
-            preflight-approved/**/test-failed-*.png
+            preflight-recipient/results.json
+            preflight-recipient/**/error-context.md
+            preflight-recipient/**/test-failed-*.png
           if-no-files-found: error
           retention-days: 7
