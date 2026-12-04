@@ -1,3 +1,4 @@
+import { ask } from '../api';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { openedNotification, readNotificationOnce } from './notification-entry';
 
@@ -30,5 +31,54 @@ it('allows a retry after refusal and retains a successful read in memory if stor
   await expect(readNotificationOnce('retry', read)).rejects.toThrow('Unavailable');
   await expect(readNotificationOnce('retry', read)).resolves.toEqual(guide);
   await expect(readNotificationOnce('retry', read)).resolves.toEqual(guide);
+  expect(read).toHaveBeenCalledTimes(2);
+});
+
+function pendingGuide() {
+  let resolve!: (value: typeof guide) => void;
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<typeof guide>((yes, no) => {
+    resolve = yes;
+    reject = no;
+  });
+  return { promise, resolve, reject };
+}
+
+it('revalidates a saved or outstanding receipt for a later visit before revealing the record', async () => {
+  const { promise, resolve } = pendingGuide();
+  const read = vi.fn(() => promise);
+  const verify = vi
+    .fn()
+    .mockRejectedValue(new Error('The current recipient cannot see the notice'));
+  const first = readNotificationOnce('old-grant', read, verify);
+  expect(readNotificationOnce('old-grant', read, verify)).toBe(first);
+  await Promise.resolve();
+  const waiting = readNotificationOnce('old-grant', read, verify);
+  resolve(guide);
+  await expect(first).resolves.toEqual(guide);
+  await expect(waiting).rejects.toThrow('current recipient');
+  await expect(readNotificationOnce('old-grant', read, verify)).rejects.toThrow(
+    'current recipient',
+  );
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(verify).toHaveBeenCalledTimes(2);
+});
+
+it('asks the verified later recipient again after the old session refused the open', async () => {
+  const fetch = vi
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValue(new Response(null, { status: 401 }));
+  const expired = await ask('/api/session').catch((reason: unknown) => reason);
+  fetch.mockRestore();
+  const { promise, reject } = pendingGuide();
+  const read = vi.fn().mockReturnValueOnce(promise).mockResolvedValue(guide);
+  const verify = vi.fn().mockResolvedValue(undefined);
+  const first = readNotificationOnce('old-refusal', read, verify);
+  await Promise.resolve();
+  const later = readNotificationOnce('old-refusal', read, verify);
+  reject(expired);
+  await expect(first).rejects.toBe(expired);
+  await expect(later).resolves.toEqual(guide);
+  expect(verify).toHaveBeenCalledTimes(1);
   expect(read).toHaveBeenCalledTimes(2);
 });
