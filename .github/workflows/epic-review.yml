@@ -26,7 +26,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: 2f8f6c2b5e166a391da0da3b1b4ce5ce46f8530a
+          ref: ee4b668e52b19f15eb8d678076ac89151b6f1ce9
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -59,7 +59,7 @@ jobs:
         run: pnpm app:doctor
 
       - name: Check all returned cases
-        run: pnpm exec playwright test --project=verify --workers=1 e2e/notification-destination.spec.ts e2e/notification-visit.spec.ts e2e/event-notification-recipient.spec.ts --grep 'Home reminder cancellation|older missing notice|already claimed task|withdrawn comment|departing task holder'
+        run: pnpm exec playwright test --project=verify --project=phone --workers=1 e2e/notification-destination.spec.ts e2e/notification-visit.spec.ts e2e/event-notification-recipient.spec.ts --grep 'Home reminder cancellation|older missing notice|already claimed task|withdrawn comment|departing task holder'
       - name: Keep browser observations
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
