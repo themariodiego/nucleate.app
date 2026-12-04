@@ -102,3 +102,13 @@ Security review closed the prior low finding for recipient-bound GETs. The bell,
 - **Should fix · Old preference refusal after a new sign-in.** A delayed failure from the old form can cover an independently verified visit by the same member. Invalidate from the request only when that refusal still belongs to the current visit. Cover both a genuine current refusal and an obsolete one. See `apps/web/src/notifications/mail-preferences.tsx:69`.
 
 No high or medium finding remains in this part of the epic. The separate NA-47 threshold finding remains open.
+
+## Whole-epic gate correction · fifth re-review
+
+**Returned at `024a4bc`. Security review found no remaining high, medium or low issue in NA-50.** Opening a notice now clears an obsolete bell after a current 401 or 412. A missing individual notice triggers a membership check before it can affect the other views. Delayed writes respect a new visit by the same member. Code review confirmed the previous findings closed and the three original criteria covered. The seven builder checks passed on `12c1346`, including all 682 browser cases, 1,229 unit and Worker tests and 220 isolation cases.
+
+Both independent story reviewers found a regression after opening a record from Home notification history. Returning to the same account can recreate the record screen. The note and evidence links in a task hand-in live in the component and can disappear. The design reviewer selected a word in a task comment, switched tabs, and tried to replace the selection after returning. On the direct route typing worked. On the notification route focus moved to the title, the selection reset and the typed replacement was lost. Cancel signup likewise lost focus on the event route. Preserve unsent fields, focus and selection for the verified original member while covering the record on a tab return or account change. See `apps/web/src/notifications/open-notification.tsx:110`, `apps/web/src/tasks/submit-form.tsx:29` and `test-results/design/NA-50-gate-r5/direct-continued-typing.desktop.png`.
+
+A missing bookmarked reminder also offers Try again after the member’s chapter access is verified. That action returns the same missing-item result. Offer Open Notifications as the recovery. All observations reproduced at 390 × 844 and 1440 × 900. The previously requested recovery-link spacing passed.
+
+NA-50 is In Progress with the correction on hold under the implement skill’s return limit. Q90 records the decision needed to resume. The independent NA-47 correction can proceed. The original public QA films remain available while the new build awaits review and QA.

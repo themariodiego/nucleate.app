@@ -7607,12 +7607,12 @@
       "story": "6.6",
       "title": "Check people in and wrap up",
       "parent": "NA-6",
-      "status": "In Review",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-04T08:29",
-      "updates": 33,
+      "updated": "2026-12-04T08:36",
+      "updates": 34,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -7844,6 +7844,12 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "NA-50 is ready for independent review at 12c1346, based on a24ebcd. Opening a notification now covers the matching recipient’s bell and private views as soon as an expired session or changed recipient is confirmed. An individual notice can disappear while the person still has chapter access. In that case the opening screen offers Try again and the member can return to their other notices. Confirmed membership loss offers View chapter access. The corresponding signed-out and changed-account actions reached sign-in and the current account respectively. The focused action has a separate line below the explanation.\n\nThe notification receipt stays bound to the chapter, expected member, browser history entry and notice. A fresh visit asks the server before using an earlier view’s receipt. A delayed successful reply and a delayed refusal from an earlier session cannot uncover or cover a different verified visit. A preference response also belongs to its issuing visit. A newly mounted or reauthenticated form reads its own current settings. Native Back before the fresh verification finishes leaves the notice unread, with the browser and server counts in agreement. An explicitly selected bell retained focus in the removal case. The existing default in Q89 still applies.\n\nTests first. The initial red cases reproduced current opening refusals that left the previous bell count visible and delayed preference refusals that covered a new authenticated form for the same member. Holding the separate count and membership checks exposed React effect replay making an unnecessary second verification. A separate red regression caught a second POST after native Back. The corrected visit identity and receipt reuse passed all 22 new desktop and phone cases. The repeated sweep of notification controls, inbox reads, receipt and preference timing, native links, ordinary navigation and smoke completed 221 of 222 cases successfully on its first run. The local Workers emulator crashed during one phone journey. Its trace showed Vite’s error overlay blocked the other tab’s Comments button after the notice opened with the correct count. After the emulator restarted, all 20 cases in that entire file passed in two repetitions on both viewports at the same source revision.\n\nFactory round 1 at 12c1346. Typecheck and lint/format passed. Related tests passed 601 in 34 files. The original three story criteria passed 6/6 on desktop and phone. All 1,229 unit and Worker tests passed in 92 files. All 682 browser cases matched the unsharded listing across eight serial shards, including 490 desktop and 192 phone cases, with zero skips, zero flaky outcomes and zero unexpected results. The backlog, schema migration, 220 chapter isolation cases, deployment modes and official plain bundle checks passed.\n\nPlain gzip measured 181,482 bytes for the shell and 9,817 for the task route, its largest. Preview measured 184,293 bytes for the shell and 8,853 for the crew route, its largest. The shell budget is 184,320 bytes and the route budget is 61,440. Preview has 27 bytes of shell headroom. The existing receipt and preference route bundles each carry their own catalogue section.\n\nPrivate evidence is in look/na-50-films/factory-12c1346/. The 26 supplemental visits at 390 and 1440 pixels yielded 42 viewport captures. Inspect gate-screens/open-signed-out-action.phone.png, open-replaced-after-late-count.desktop.png, item-404-awaiting-membership.phone.png, inbox-save-removed-recovery.phone.png, old-refusal-reopened-form.desktop.png and abandoned-verified-open.phone.png. Three original AC films and 390-pixel extracts cover check-in, the owner’s wrap-up and distinct crew XP plus the published chapter feed. Stock Alpha and Beta demo data has been restored on localhost:5250 for independent review."
+        },
+        {
+          "at": "2026-12-04T08:36",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Needs a person · Q90. Security closed all NA-50 findings. Code and design returned a notification-destination regression: tab verification can discard task hand-in fields or reset focus and selection. Preserve unsent note/links, comment selection and event control focus for the verified original member, keep replacement accounts covered, and give an expired notice an inbox link. The implement skill’s two-return limit is exceeded. Scope and evidence are in the fifth re-review. NA-47 can continue independently."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
