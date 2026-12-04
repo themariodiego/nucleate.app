@@ -1,4 +1,4 @@
-name: Check the notification accessibility walkthrough
+name: Check attendance and registration accessibility walkthroughs
 on:
   push:
     branches: [chore/epic-6-visual-review]
@@ -20,7 +20,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: ff7dcbc3ac5d46ba7562f305751be42a3195db73
+          ref: 9b73c5149d62cab47a688c91dc42bbb53cace01e
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -60,22 +60,22 @@ jobs:
           path: verification
           sparse-checkout: .epic6-gate
           persist-credentials: false
-      - name: Exercise the notification screen probes on the frozen demo
+      - name: Inspect attendance, wrap-up, publication and invitation recovery
         env:
           EPIC6_GATE_WIDTH: ${{ matrix.width }}
-          E2E_OUTPUT: preflight-recipient
+          E2E_OUTPUT: preflight-attendance
         run: |
-          cp verification/.epic6-gate/recipient-screens.spec.ts e2e/epic6-recipient-probe.spec.ts
+          python verification/.epic6-gate/instrument-stories.py
           pnpm seed
-          pnpm exec playwright test --workers=1 --project=verify e2e/epic6-recipient-probe.spec.ts
+          pnpm exec playwright test --workers=1 --project=verify e2e/epic6-gate-na-50.spec.ts e2e/epic6-gate-registration-matching.spec.ts --grep "AC[123]:|a lead matches two invitations"
       - name: Preserve the screen observations
         if: ${{ always() && !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: recipient-probe-${{ matrix.width }}
+          name: attendance-${{ matrix.width }}
           path: |
-            preflight-recipient/results.json
-            preflight-recipient/**/error-context.md
-            preflight-recipient/**/test-failed-*.png
+            preflight-attendance/results.json
+            preflight-attendance/**/error-context.md
+            preflight-attendance/**/test-failed-*.png
           if-no-files-found: error
           retention-days: 7
