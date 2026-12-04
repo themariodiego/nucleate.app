@@ -7607,12 +7607,12 @@
       "story": "6.6",
       "title": "Check people in and wrap up",
       "parent": "NA-6",
-      "status": "In Review",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-04T06:05",
-      "updates": 29,
+      "updated": "2026-12-04T06:12",
+      "updates": 30,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -7820,6 +7820,12 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "NA-50 is ready for independent review at e91b24f. This amendment starts at f78c8b7. The first definitive response from a recipient-bound read or preference save now covers the matching member’s bell count, Home history, inbox and email controls. A late response cannot restore them. A signed-out member can choose Sign in again, a removed member can view their chapter access, and a changed account can reload its own notifications. When a removed preference or notice held focus, the recovery action receives it. A deliberately chosen bell or navigation link retains focus. A temporary service failure still offers Try again.\n\nThe change is in the notification screens, recipient helper and shared tab-member guard. The native notification entry now loads its receipt code on demand. Its heading receives available keyboard focus while it opens, and a failed module download offers a reload at the same address. The event crew route loads its own section of the text catalogue. The shared catalogue entry point still supplies the labels needed to draw the crew skeleton immediately. Q89’s existing working default continues to apply. No new owner decision arose.\n\nTests first. Twelve browser cases and two guard cases failed on the prior implementation. A delayed-module test also failed at both widths before the loading state took focus. The final repeated notification, native-link and navigation sweep passed 178/178, two extra signed-out sign-in/return runs passed and explicit retry passed six repetitions. The first sweep exposed a timing conflict between the new manual-retry test and an automatic subscription refresh. Its trace showed the inbox had already recovered. The corrected fixture separates those two recovery paths.\n\nFactory round 1 at e91b24f passed all seven checks in order. Typecheck and lint/format passed, 597 related tests passed in 34 files, and the three original story criteria passed 6/6 across the repository’s desktop and phone projects. All 1,226 unit and Worker tests passed in 92 files. All 660 browser cases matched the unsharded inventory across eight serial shards (479 desktop and 181 phone, zero skips, flaky or unexpected outcomes). The repository check passed, including 220 chapter-isolation cases, migrations and build and bundle checks. Plain gzip was 181,503 bytes for the shell and 9,822 bytes for its largest route. Preview was 184,269 shell bytes and 8,855 bytes for its largest route. The shell and route budgets are 184,320 and 61,440 bytes, leaving 51 bytes for the preview shell.\n\nPrivate evidence under look/na-50-films/factory-e91b24f/ includes 26 supplemental browser journeys at 390 and 1440 pixels with 68 viewport captures, the original three story films under originals/, and their 390-pixel extracts. Inspect gate-screens/save-signed-out-recovery.phone.png, read-removed-destination.desktop.png, read-replaced-after-late.phone.png, initial-read-preserved-bell-after-late.phone.png and opening-failed.desktop.png. The fresh Beta walkthrough and films show the confirmed attendee tick, owner’s private turnout and lessons, crew XP and the published feed item. All evidence from earlier reviews remains available. The Alpha and Beta demo seed is restored at localhost:5250."
+        },
+        {
+          "at": "2026-12-04T06:12",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Design approved 515991b and security closed the read-refusal finding. Finish the moved notification-opening route: propagate its current 401/412 to the matching recipient, including the shell bell, with an independent held count. A single-notice 404 is ambiguous. Also prevent a late receipt from a previous form/visit from covering a freshly verified session for the same member. Keep ordinary network recovery, native/keyboard handling and the commit/loss distinction. See the fourth re-review in docs/reviews/na-50-review.md."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"

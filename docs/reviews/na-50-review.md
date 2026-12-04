@@ -89,3 +89,16 @@ The screenshots are under `test-results/design/NA-50-gate/`. The first gate corr
 - **Security.** No high or medium finding remains in the NA-50 correction. The invitation reference is independent of the credential. Removal verifies the lead and redemption inside the transaction and records a contact-free, idempotent receipt. NA-47 owns the separate chapter-settings finding.
 
 The builder’s complete regression at `96406df` passed 642 browser cases (470 desktop and 172 phone), 1,224 unit and Worker tests and 220 isolation cases. The independent design review reproduced the recovery issue twice at both screen widths.
+
+## Whole-epic gate correction · fourth re-review
+
+**Design approved. Code review requested a correction in the notification-opening route at `515991b`.** The three original acceptance criteria remain covered by the touch check-in, persisted owner wrap-up and distinct crew XP and feed tests. The full factory passed all 660 browser cases on its first run, 1,226 unit and Worker tests and 220 isolation tests.
+
+The design reviewer verified 390 × 844 and 1440 × 900. The app now offers a working, focused Sign in again, View chapter access or Reload page link as appropriate after a denied preference write or live read. A deliberately selected bell keeps focus. A stale successful response leaves private data covered. The same reviewer confirmed the notification module’s recovery, check-in, budgets and wrap-up publication. One phone polish item remains in `test-results/design/NA-50-gate-r4/recovery-save-removed.phone.png`: the focus outline can appear to underline the preceding sentence.
+
+Security review closed the prior low finding for recipient-bound GETs. The bell, Home, inbox and preferences share a recipient-scoped terminal denial and retire outstanding responses. Temporary transport failures remain retryable.
+
+- **Code must fix · Opening one notification.** The notice-opening POST handles an expired-session 401 or changed-recipient 412 locally, leaving the former bell count visible until its next read. Propagate a current definitive refusal to the matching membership. An individual notice can itself be missing, so a notice-level 404 alone does not establish that the person lost chapter access. Security review classed this pre-existing behavior on the moved route as low. See `apps/web/src/notifications/open-notification.tsx:44` and `e2e/playbook-notification.spec.ts:159`.
+- **Should fix · Old preference refusal after a new sign-in.** A delayed failure from the old form can cover an independently verified visit by the same member. Invalidate from the request only when that refusal still belongs to the current visit. Cover both a genuine current refusal and an obsolete one. See `apps/web/src/notifications/mail-preferences.tsx:69`.
+
+No high or medium finding remains in this part of the epic. The separate NA-47 threshold finding remains open.
