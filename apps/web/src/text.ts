@@ -1,6 +1,7 @@
 import type { NotificationKind, TaskEventKind, XpKind } from '@nucleate/shared';
 export { crewWords } from './text/event-crew';
-export { emailPreferenceWords, noticeEntryWords } from './text/notification-details';
+export { emailPreferenceWords } from './text/email-preferences';
+export { noticeEntryWords } from './text/notification-entry';
 
 /**
  * Every string a person reads, in one place, so the words can be reviewed and translated together.
