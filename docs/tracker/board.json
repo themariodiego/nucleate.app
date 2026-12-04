@@ -7722,8 +7722,8 @@
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-04T08:57",
-      "updates": 35,
+      "updated": "2026-12-04T13:52",
+      "updates": 36,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -7967,6 +7967,12 @@
           "author": "Codex",
           "role": "AI Review",
           "body": "Owner approved Q90 on 4 December. The NA-50 correction may continue beyond the review-return limit. Preserve the original member’s editable notification destination while covered, expose it only after verifying that member, verify replacement-account privacy, and link an expired notification to the inbox. NA-47 is already in its build stage. Fresh independent review, QA publication for both stories and a new whole-epic gate follow. Decision A49 in docs/handoff/questions.md."
+        },
+        {
+          "at": "2026-12-04T13:52",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 74e68e4. The owner approved Q90. This pass preserves editable notification destinations across recipient verification and provides inbox recovery for an expired notice."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
