@@ -32,7 +32,7 @@ export async function holdMemberResponse(
       await gate;
       await route.fulfill({ status: options.refuseBeforeCommit });
     } else {
-      // The gesture already issued this request. A test can now expire its real session
+      // The gesture already issued this request. A test can now end the real session
       // without an unrelated live read removing the control before the gesture.
       if (options.beforeFirstFetch) {
         prepared ??= options.beforeFirstFetch();

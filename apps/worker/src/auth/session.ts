@@ -82,24 +82,25 @@ export const signedIn = createMiddleware<{ Bindings: Env; Variables: { userId: s
   async (c, next) => {
     const id = getCookie(c, name, kept.prefix);
     if (id === undefined) return c.body(null, 401);
-    if (!hasFormOfId(id)) {
-      deleteCookie(c, name, kept);
+    // A reply for one member can reach a browser that already holds another session.
+    const memberBound = Boolean(c.req.header('X-Expected-Member'));
+    const refuse = () => {
+      if (!memberBound) deleteCookie(c, name, kept);
       return c.body(null, 401);
-    }
+    };
+    if (!hasFormOfId(id)) return refuse();
     const directory = openDirectory(c.env);
     const mine = eq(sessions.idHash, await hashOf(id));
     const session = await directory.select().from(sessions).where(mine).get();
     const now = clock.now().getTime();
     if (!session || session.expiresAt.getTime() <= now) {
       if (session) await directory.delete(sessions).where(mine);
-      // A recipient-bound reply may arrive after a different tab has already signed in.
-      // Refuse its old identity without expiring the cookie the browser now holds.
-      if (!c.req.header('X-Expected-Member')) deleteCookie(c, name, kept);
-      return c.body(null, 401);
+      return refuse();
     }
     const left = session.expiresAt.getTime() - now;
-    // Used, so it lives thirty days from now. Written at most once a day: most requests write nothing.
-    if (left < lifetime - day) {
+    // Renew both halves together on an ordinary visit. Advancing just the directory here
+    // would suppress the next ordinary cookie renewal.
+    if (!memberBound && left < lifetime - day) {
       await directory
         .update(sessions)
         .set({ expiresAt: new Date(now + lifetime) })

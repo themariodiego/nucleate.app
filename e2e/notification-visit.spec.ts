@@ -14,7 +14,7 @@ const receipts = (page: Page) =>
     Object.keys(sessionStorage).filter((key) => key.startsWith('notification-read:')),
   );
 
-function expireSessionOnRequest(page: Page) {
+function signOutOnRequest(page: Page) {
   return {
     beforeFirstFetch: async () => {
       expect((await page.request.delete('/api/session', { headers: ownPage() })).status()).toBe(
@@ -176,7 +176,7 @@ for (const returnTo of ['same form', 'reopened form'] as const) {
       page,
       visit.chapter.at + '/notifications/preferences',
       'PUT',
-      expireSessionOnRequest(page),
+      signOutOnRequest(page),
     );
     try {
       await pref.press('Space');
@@ -217,7 +217,7 @@ for (const returnAs of ['replacement', 'new session for the same recipient'] as 
       page,
       openPath,
       'POST',
-      returnAs === 'replacement' ? {} : expireSessionOnRequest(page),
+      returnAs === 'replacement' ? {} : signOutOnRequest(page),
     );
     try {
       await row.press('Enter');
@@ -304,7 +304,7 @@ test('a rejected open from an abandoned entry cannot cover the same member’s f
 }) => {
   const visit = await inbox(page);
   const bell = bellOf(page);
-  const opening = await holdMemberResponse(page, openPath, 'POST', expireSessionOnRequest(page));
+  const opening = await holdMemberResponse(page, openPath, 'POST', signOutOnRequest(page));
   try {
     await visit.list.getByRole('link').first().press('Enter');
     expect(await opening.held).toBe(401);
@@ -336,7 +336,7 @@ test('leaving an opening while its fresh session is being checked does not send 
   const visit = await inbox(page);
   const bell = bellOf(page);
   const pref = page.getByRole('checkbox', { name: 'Mentions' });
-  const opening = await holdMemberResponse(page, openPath, 'POST', expireSessionOnRequest(page));
+  const opening = await holdMemberResponse(page, openPath, 'POST', signOutOnRequest(page));
   try {
     await visit.list.getByRole('link').first().press('Enter');
     expect(await opening.held).toBe(401);
