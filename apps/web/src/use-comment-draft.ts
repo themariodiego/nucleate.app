@@ -70,7 +70,7 @@ export function useTaskCommentDraft(key: string) {
       editor.saving.write(true);
       return true;
     },
-    finish() {
+    finish: () => {
       editor.saving.write(false);
     },
   };
