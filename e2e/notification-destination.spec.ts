@@ -1,5 +1,6 @@
 import { activitySchema, meSchema } from '@nucleate/shared';
 import { expect, type Page } from '@playwright/test';
+import { expectNoAccessibilityViolations } from './support/accessibility';
 import { test } from './support/evidence';
 import { names, ownPage } from './support/gamma';
 import { endAccess, inbox } from './support/inbox';
@@ -219,6 +220,7 @@ test('an already claimed task keeps the hand-in through a task list failure and 
     await page.getByRole('link', { name: 'Home', exact: true }).press('Enter');
     const sheet = page.getByRole('dialog');
     await expect(sheet.getByRole('button', { name: 'Stay' })).toBeFocused();
+    await expectNoAccessibilityViolations(page);
     await sheet.getByRole('button', { name: 'Stay' }).press('Enter');
     await expect(page).toHaveURL(taskAddress);
     await page.getByRole('button', { name: 'Try again' }).press('Enter');
