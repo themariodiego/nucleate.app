@@ -7607,12 +7607,12 @@
       "story": "6.6",
       "title": "Check people in and wrap up",
       "parent": "NA-6",
-      "status": "In Review",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-04T03:51",
-      "updates": 25,
+      "updated": "2026-12-04T03:58",
+      "updates": 26,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -7796,6 +7796,12 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "NA-50 is ready for independent review at 96406df. All three story 6.6 criteria (R14 and R16) and the gate amendments passed.\n\nA lead can match two pending invitations to their separate unfinished registrations in People. The invitation, the holder’s own welcome screen and the lead’s management row show the same non-secret reference. Resending preserves it. Reinviting after removal gives the historical member a fresh reference. The private removal receipt records the lead, target, reference and server time once. Redeemed addresses stay out of People and the receipt. Q89 records the working default for holders, including those given a reference in the earlier migration.\n\nAt 390 and 1440 pixels, returning to a lower row brings Confirm removal, Try again and the complete inline error into view. A deliberately chosen Search or bell keeps focus. When another tab reads the focused notification, the verified inbox focuses the next unread notice or its empty message. An authentic 401, 404 or 412 on a preference write immediately covers the matching recipient’s inbox, preferences and bell count. A late successful count cannot restore the old number while the new check is pending. Other chapters and members keep their own state.\n\nFactory rounds\n\n- 2fcce96 passed gates 1–5. An earlier phone test expected a notice to remain actionable after the guard covered its tab. Its native-link and keyboard cases now start from independently verified states. A separate reopened-form regression now waits for the real reconciliation GET before Playwright removes its routing. The original receipt, unread-count, focus and reload assertions remain. Both corrected tests passed repeated desktop and phone checks.\n- b469f32 passed all seven gates, including 640 browser cases. A closed GitHub connection on shard 2 required one full 91-case rerun. The original report is under /tmp/na50-b469f32-factory/github-first-attempt/. Inspecting the resulting screenshots revealed the old unread count after sign-out or removal. Four desktop/phone checks reproduced it.\n- 96406df passed all seven gates on its first round. Types and lint/format passed, 670 related checks passed in 50 files, the story passed 6/6 on desktop and phone, and 1,224 unit/Worker tests passed in 92 files. All 642 browser cases matched the official unsharded inventory (470 desktop, 172 phone, zero skipped, flaky or unexpected). The repository check passed. The new count checks additionally passed 18 repetitions, with 28/28 across the four focused browser files.\n\nThe plain build measured 181,407 gzip bytes for the shell and 9,778 for the task route. The preview measured 184,301 for the shell and 7,801 for the crew route. The limits are 184,320 and 61,440 bytes. Preview shell headroom is 19 bytes.\n\nThe implementation touches the chapter store, shared profile schema, invitation and welcome screens, People management, member focus, inbox/preferences and scoped notification checks. The audit is documented in docs/ARCHITECTURE.md and the owner default in docs/handoff/questions.md.\n\nPrivate evidence and notes are under look/na-50-films/factory-96406df/. The 32 supplemental journeys produced 390/1440 captures, plus loading and loaded welcome cards at 320 pixels. The unadjusted confirmation and retry captures are in gate-screens/verified-confirm.* and verified-retry.*. The after-late-* captures show the focused bell with its count covered after an older 200. All three 1280 × 720 films passed and their 390-pixel extracts show the persisted check-in, turnout and lessons, 15 XP for the distinct crew member, and the chapter feed item. Alpha/Beta were reseeded after filming. Earlier public QA evidence and private originals remain available."
+        },
+        {
+          "at": "2026-12-04T03:58",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Gate re-review of 3ca9066 closed the earlier findings. Finish the access-denial recovery: a definitive 401/404 on the focused preference leaves focus on the body and Try again repeats the error. Provide working sign-in or membership-ended recovery with conditional focus at both widths. Apply the same scoped privacy cover when the first definitive refusal comes from a recipient read, preserving normal transient retry and ignoring old successes. See docs/reviews/na-50-review.md."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
