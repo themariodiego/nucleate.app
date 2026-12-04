@@ -1,6 +1,8 @@
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { api, memberChanged, useAnswer } from '../api';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { api, responseStatus } from '../api';
+import { useRecipient } from './use-recipient';
+import { RecipientRefused } from './recipient-refused';
 import { TitleTakesKeyboard, useMe } from '../shell/chapter';
 import { text } from '../text';
 import { Button } from '../ui/button';
@@ -33,21 +35,31 @@ export default function OpenNotification({
   });
   const sameMember = member.id === recipient;
   const receipt = ['notification-read', chapter.slug, recipient, entry, id].join(':');
-  const [opened] = useState(() => (sameMember ? openedNotification(receipt) : undefined));
-  const answer = useAnswer(async () => {
-    // A reloaded history entry still belongs to the member who chose the notice.
-    if (!recipient || !sameMember) return null;
-    try {
-      return await readNotificationOnce(receipt, () =>
-        api.openNotification(chapter.slug, id, recipient),
-      );
-    } catch (error) {
-      if (memberChanged(error)) return null;
-      throw error;
-    }
-  });
-  const changed = answer.state === 'ready' && answer.data === null;
-  const target = opened ?? (answer.state === 'ready' ? (answer.data ?? undefined) : undefined);
+  const [opened] = useState(() => sameMember && Boolean(openedNotification(receipt)));
+  const open = useCallback(
+    async (slug: string, expected: string) => {
+      if (!recipient || recipient !== expected) return { memberId: expected, data: null };
+      // Preferences are a small recipient-bound read independent of the shell's count request.
+      const verify = () => api.mailPreferences(slug, expected);
+      const read = async () => {
+        try {
+          return await api.openNotification(slug, id, expected);
+        } catch (error) {
+          if (responseStatus(error) !== 404) throw error;
+          // A missing notice is not a membership denial. Only a bound chapter read can tell.
+          await verify();
+          throw new Error('The notification no longer exists', { cause: error });
+        }
+      };
+      return { memberId: expected, data: await readNotificationOnce(receipt, read, verify) };
+    },
+    [id, receipt, recipient],
+  );
+  const { state, guard } = useRecipient(chapter.slug, member.id, open);
+  const changed = Boolean(recipient && (!sameMember || state.kind === 'changed'));
+  const refused = state.kind === 'refused';
+  const lostAccess = refused && [401, 404].includes(responseStatus(state.error) ?? 0);
+  const target = state.kind === 'ready' ? state.data : null;
   const [openedAt] = useState(() => window.location.pathname);
   const covered = useLocation({ select: ({ state }) => Boolean(state.more) });
   const to =
@@ -64,7 +76,7 @@ export default function OpenNotification({
               : '/$chapter/publications/$id';
   const sameRecord =
     children !== undefined &&
-    target !== undefined &&
+    target !== null &&
     router.buildLocation({ to, params: { chapter: chapter.slug, id: target.id } }).pathname ===
       openedAt;
   const heading = useRef<HTMLHeadingElement>(null);
@@ -93,7 +105,7 @@ export default function OpenNotification({
   return (
     <Card className="grid justify-items-start gap-16">
       <h1 ref={heading} tabIndex={-1} aria-live="polite" className="text-title-sm">
-        {!recipient || changed || answer.state === 'refused' ? words.openFailed : words.opening}
+        {!recipient || changed || refused ? words.openFailed : words.opening}
       </h1>
       {!recipient && (
         <>
@@ -109,13 +121,14 @@ export default function OpenNotification({
         </>
       )}
       {changed && recipient && <p>{words.changedMember}</p>}
-      {recipient && (changed || answer.state === 'refused') && (
+      {lostAccess && <RecipientRefused error={state.error} retry={guard.check} />}
+      {recipient && !lostAccess && (changed || refused) && (
         <Button
           variant="secondary"
           onClick={() => {
             heading.current?.focus();
             if (changed) window.location.reload();
-            else answer.retry();
+            else guard.check();
           }}
         >
           {changed ? words.reload : text.load.retry}
