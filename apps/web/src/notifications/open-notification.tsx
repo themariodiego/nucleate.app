@@ -2,7 +2,7 @@ import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { api, responseStatus } from '../api';
 import { MemberChanged } from '../ui/member-changed';
-import { TitleTakesKeyboard, useMe } from '../shell/chapter';
+import { useMe } from '../shell/chapter';
 import { noticeEntryWords, text } from '../text';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
@@ -10,6 +10,9 @@ import { titleLink } from '../ui/title-link';
 import { openedNotification, readNotificationOnce } from './notification-entry';
 import { notificationRead } from './recipient-check';
 import { useRecipient } from './use-recipient';
+import { RecordDestination } from './record-destination';
+
+class MissingNotification extends Error {}
 
 const words = text.notifications;
 export default function OpenNotification({
@@ -51,7 +54,7 @@ export default function OpenNotification({
           if (responseStatus(error) !== 404) throw error;
           // A missing notice is not a membership denial. Only a bound chapter read can tell.
           await verify();
-          throw new Error('The notification no longer exists', { cause: error });
+          throw new MissingNotification('The notification no longer exists', { cause: error });
         }
       };
       return {
@@ -61,10 +64,14 @@ export default function OpenNotification({
     },
     [id, receipt, recipient],
   );
-  const { state, guard } = useRecipient(chapter.slug, member.id, open);
+  const beforeCover = useRef<(() => void) | null>(null);
+  const { state, guard } = useRecipient(chapter.slug, member.id, open, () =>
+    beforeCover.current?.(),
+  );
   const changed = Boolean(recipient && (!sameMember || state.kind === 'changed'));
   const refused = state.kind === 'refused';
   const lostAccess = refused && [401, 404].includes(responseStatus(state.error) ?? 0);
+  const expired = refused && state.error instanceof MissingNotification;
   const target = state.kind === 'ready' ? state.data : null;
   const [openedAt] = useState(() => window.location.pathname);
   const covered = useLocation({ select: ({ state }) => Boolean(state.more) });
@@ -107,15 +114,14 @@ export default function OpenNotification({
       state: document.activeElement === heading.current ? { pressed: 'ifUnclaimed' } : {},
     });
   }, [target, router, to, chapter.slug, sameRecord, openedAt, opened, covered, entry]);
-  if (sameRecord) return <TitleTakesKeyboard value="ifUnclaimed">{children}</TitleTakesKeyboard>;
-  return (
+  const fallback = (
     <Card className="grid justify-items-start gap-16">
       <h1 ref={heading} tabIndex={-1} aria-live="polite" className="text-title-sm">
         {!recipient || changed || refused ? words.openFailed : words.opening}
       </h1>
-      {!recipient && (
+      {(!recipient || expired) && (
         <>
-          <p>{noticeEntryWords.unbound}</p>
+          <p>{expired ? noticeEntryWords.expired : noticeEntryWords.unbound}</p>
           <Link
             to="/$chapter/notifications"
             params={{ chapter: chapter.slug }}
@@ -128,7 +134,7 @@ export default function OpenNotification({
       )}
       {changed && recipient && <p>{noticeEntryWords.changedMember}</p>}
       {lostAccess && <MemberChanged error={state.error} />}
-      {recipient && !lostAccess && (changed || refused) && (
+      {recipient && !lostAccess && !expired && (changed || refused) && (
         <Button
           variant="secondary"
           onClick={() => {
@@ -142,4 +148,23 @@ export default function OpenNotification({
       )}
     </Card>
   );
+  if (
+    children !== undefined &&
+    sameMember &&
+    !changed &&
+    !lostAccess &&
+    !expired &&
+    (!target || sameRecord)
+  )
+    return (
+      <RecordDestination
+        key={receipt + openedAt}
+        visible={sameRecord}
+        beforeCover={beforeCover}
+        fallback={fallback}
+      >
+        {children}
+      </RecordDestination>
+    );
+  return fallback;
 }

@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from './support/evidence';
 import { endAccess, inbox } from './support/inbox';
-import { returnToMemberTab } from './support/member-tab';
+import { holdMemberResponse, returnToMemberTab } from './support/member-tab';
 
 const noteText = 'I prepared the welcome signs.';
 const evidence = 'https://example.com/proof\nhttps://example.com/signs';
@@ -28,11 +28,10 @@ async function handIn(page: Page) {
 async function covered(page: Page) {
   await expect(page.getByRole('heading', { name: 'Hand in your work' })).toHaveCount(0);
   await expect(page.getByLabel('Add a comment', { exact: true })).toHaveCount(0);
-  expect(
-    await page
-      .locator('input, textarea')
-      .evaluateAll((fields) => fields.map((field) => (field as HTMLInputElement).value)),
-  ).not.toEqual(expect.arrayContaining([expect.stringContaining('welcome')]));
+  const values = await page
+    .locator('input, textarea')
+    .evaluateAll((fields) => fields.map((field) => (field as HTMLInputElement).value));
+  for (const value of [noteText, evidence, commentText]) expect(values).not.toContain(value);
   await expect(page.getByLabel('Links to your work', { exact: true })).toHaveCount(0);
 }
 
@@ -125,9 +124,19 @@ for (const denial of ['replaced', 'signed out', 'removed'] as const) {
     async ({ page, browser }) => {
       const visit = await taskFromHome(page);
       const actor = await browser.newContext({ storageState: visit.lead });
+      let earlier: Awaited<ReturnType<typeof holdMemberResponse>> | undefined;
       try {
-        await handIn(page);
+        const { note, links } = await handIn(page);
         await visit.comment.fill(commentText);
+        if (denial === 'replaced') {
+          earlier = await holdMemberResponse(page, visit.check, 'GET');
+          await page.evaluate(() => {
+            window.dispatchEvent(new Event('blur'));
+            window.dispatchEvent(new Event('focus'));
+          });
+          expect(await earlier.held).toBe(200);
+          earlier.letNewThrough();
+        }
         await returnToMemberTab(page, {
           url: visit.check,
           covered: () => covered(page),
@@ -148,8 +157,26 @@ for (const denial of ['replaced', 'signed out', 'removed'] as const) {
                   : 'Sign in again',
           }),
         ).toBeVisible();
+        if (earlier) {
+          earlier.release();
+          await earlier.delivered;
+          await page.evaluate(() => new Promise(requestAnimationFrame));
+        }
         await covered(page);
+        if (denial === 'replaced') {
+          // The rejected identity released the old ephemeral form, even on a later verified return.
+          await returnToMemberTab(page, {
+            url: visit.check,
+            switchAccount: () => visit.chapter.signInAs('nora'),
+            covered: () => covered(page),
+            afterRelease: async () => {
+              await expect(note).toHaveValue('');
+              await expect(links).toHaveValue('');
+            },
+          });
+        }
       } finally {
+        await earlier?.remove();
         await actor.close();
       }
     },
