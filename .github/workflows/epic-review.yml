@@ -1,4 +1,4 @@
-name: Independent NA-50 standalone Chromium keyboard review
+name: Check the notification accessibility walkthrough
 on:
   push:
     branches: [chore/epic-6-visual-review]
@@ -6,7 +6,11 @@ permissions:
   contents: read
 jobs:
   evidence:
-    name: Verify physical tab return without delayed requests
+    name: Verify the screen probes at ${{ matrix.width }} pixels
+    strategy:
+      fail-fast: false
+      matrix:
+        width: [390, 1440]
     runs-on: ubuntu-24.04
     # One Epic 6 run reached case 524 of 610 in 90 minutes after a 25-minute package install.
     # Budget for the remaining phone cases and for uploading failure artifacts.
@@ -40,7 +44,7 @@ jobs:
       - name: Install the browser, ffmpeg and the font
         run: |
           pnpm exec playwright install --with-deps chromium
-          sudo apt-get install --yes --no-install-recommends ffmpeg fontconfig fonts-liberation xvfb xdotool
+          sudo apt-get install --yes --no-install-recommends ffmpeg fontconfig fonts-liberation
           fc-match Arial | grep --quiet 'Liberation Sans' || {
             echo "This machine does not draw Arial with Liberation Sans: $(fc-match Arial)"
             exit 1
@@ -49,76 +53,29 @@ jobs:
         run: pnpm app:doctor
 
 
-      - name: Load the visual review
+      - name: Load the independent measurements
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
           path: verification
-          sparse-checkout: .epic6-review
+          sparse-checkout: .epic6-gate
           persist-credentials: false
-      - name: Exercise fresh seeded journeys
+      - name: Exercise the notification screen probes on the frozen demo
+        env:
+          EPIC6_GATE_WIDTH: ${{ matrix.width }}
+          E2E_OUTPUT: preflight-recipient
         run: |
-          test "$(git rev-parse HEAD)" = 'e35364b29f4c2ae55a8fead9ad2503bb59c47a5f'
-          cp verification/.epic6-review/na50-frozen-visual.spec.ts e2e/independent-design.spec.ts
-          python - <<'PY'
-          from pathlib import Path
-          p=Path('e2e/independent-design.spec.ts')
-          t=p.read_text()
-          t="import {execFileSync,spawn} from 'node:child_process';\nimport {chromium} from '@playwright/test';\nimport {existsSync,mkdtempSync,readFileSync} from 'node:fs';\nimport {join} from 'node:path';\nimport {tmpdir} from 'node:os';\n"+t
-          at=t.index("    test('crew at the door")
-          p.write_text(t[:at]+"\n    test('review standalone Chromium tabs with unmodified responses',async({page})=>{\n      const {comment}=await taskFromHome(page);\n      await comment.fill('Use the north door.');\n      await page.getByRole('button',{name:'Add comment',exact:true}).press('Enter');\n      await expect(page.getByText('Use the north door.',{exact:true})).toBeVisible();\n      const cookies=(await page.context().storageState()).cookies;\n      const address=page.url(),size=page.viewportSize()!;\n      const profile=mkdtempSync(join(tmpdir(),'na50-native-'));\n      const child=spawn(chromium.executablePath(),['--no-sandbox','--disable-dev-shm-usage','--no-first-run','--no-default-browser-check','--remote-debugging-port=0','--user-data-dir='+profile,'--window-size=1650,1100','about:blank'],{stdio:'ignore'});\n      let browser;\n      try{\n        const marker=join(profile,'DevToolsActivePort');\n        await expect.poll(()=>existsSync(marker),{timeout:45000}).toBe(true);\n        const [port]=readFileSync(marker,'utf8').trim().split('\\n');\n        browser=await chromium.connectOverCDP('http://127.0.0.1:'+port);\n        const ctx=browser.contexts()[0],p=ctx.pages()[0];\n        await ctx.addCookies(cookies);await p.setViewportSize(size);\n        const cdp=await ctx.newCDPSession(p);await cdp.send('Emulation.setFocusEmulationEnabled',{enabled:false});\n        const u=new URL(address);await p.goto(u.origin+'/'+u.pathname.split('/')[1]+'/home');await p.getByRole('list',{name:'Notifications'}).getByRole('link').first().press('Enter');await expect(p.getByText('Use the north door.',{exact:true})).toBeVisible();\n        const ids=execFileSync('xdotool',['search','--onlyvisible','--class','chrom'],{encoding:'utf8'}).trim().split(/\\s+/);\n        execFileSync('xdotool',['windowfocus','--sync',ids.at(-1)!]);\n        const key=(value:string)=>execFileSync('xdotool',['key','--clearmodifiers',value]);\n        const edit=p.getByRole('listitem').filter({hasText:'Use the north door.'}).getByRole('button',{name:'Edit',exact:true});\n        await focusViaTab(p,edit);key('Return');\n        const words=p.getByRole('textbox',{name:'Edit your comment'});\n        await expect(words).toBeFocused();await words.fill('Use the north door. Bring two signs.');\n        for(const label of ['Save','Cancel']){\n          const action=p.getByRole('button',{name:label,exact:true});\n          await focusViaTab(p,action);await expect(action).toBeFocused();\n          await capture(p,label==='Save'?'80-save-before-native':'82-cancel-before-native',action);\n          key('ctrl+t');\n          await expect.poll(()=>p.evaluate(()=>document.visibilityState)).toBe('hidden');\n          await expect(words).toHaveCount(0);\n          const read=p.waitForResponse(r=>r.request().method()==='GET'&&r.url().endsWith('/activity')&&r.status()===200);\n          key('ctrl+w');\n          await read;await expect(words).toHaveValue('Use the north door. Bring two signs.');\n          await p.evaluate(()=>new Promise<void>(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));\n          const focus=await p.evaluate(()=>({tag:document.activeElement?.tagName,label:document.activeElement?.textContent?.trim().slice(0,40),visible:document.visibilityState,focused:document.hasFocus()}));\n          await capture(p,label==='Save'?'81-save-after-native':'83-cancel-after-native');\n          key('Return');await p.waitForTimeout(300);\n          const stillOpen=await words.isVisible();\n          console.log('PHYSICAL_RETURN',size.width,label,JSON.stringify(focus),'editorStillOpenAfterEnter',stillOpen);\n          if(!stillOpen&&label==='Save'){\n            const next=p.getByRole('listitem').filter({hasText:'Use the north door. Bring two signs.'}).getByRole('button',{name:'Edit',exact:true});\n            await next.press('Enter');await expect(words).toBeVisible();\n          }\n        }\n      }finally{await browser?.close();child.kill();}\n    });\n"+t[at:])
-          PY
+          cp verification/.epic6-gate/recipient-screens.spec.ts e2e/epic6-recipient-probe.spec.ts
           pnpm seed
-          E2E_OUTPUT=visual-run xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec playwright test --workers=1 --project=verify e2e/independent-design.spec.ts -g 'review standalone Chromium'
-      - name: Read any interrupted native check
-        if: failure()
-        run: find visual-run -name error-context.md -exec cat {} +
-      - name: Keep original screenshots and keyboard orders
+          pnpm exec playwright test --workers=1 --project=verify e2e/epic6-recipient-probe.spec.ts
+      - name: Preserve the screen observations
         if: ${{ always() && !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: NA-50-standalone-actions
+          name: recipient-probe-${{ matrix.width }}
           path: |
-            test-results/design/NA-50/
-            visual-run/results.json
-            visual-run/**/error-context.md
-          retention-days: 14
-  sheets:
-    needs: evidence
-    if: ${{ always() && !cancelled() }}
-    runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        size: [phone, desktop]
-        group: [1]
-    name: Inspect ${{ matrix.size }} set ${{ matrix.group }}
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: NA-50-native-actions
-          path: inspection
-      - name: Render viewable contact sheet from the original screenshots
-        env:
-          SIZE: ${{ matrix.size }}
-          GROUP: ${{ matrix.group }}
-        run: |
-          python -c 'from PIL import Image' || python -m pip install Pillow --quiet
-          python - <<'PY'
-          import base64, io, os
-          from PIL import Image,ImageDraw
-          from pathlib import Path
-          size=os.environ['SIZE']; group=int(os.environ['GROUP'])
-          groups=[range(80,84)]
-          paths=sorted(p for p in Path('inspection').rglob('*.png') if p.parent.name==size and p.stem[:2].isdigit() and int(p.stem[:2]) in groups[group-1])
-          if not paths: raise SystemExit('No screenshots in this group')
-          cw,ch=(295,639) if size=='phone' else (680,425)
-          for offset in range(0,len(paths),4):
-              part=paths[offset:offset+4]; cols=2; sheet=Image.new('RGB',(cols*cw,((len(part)+1)//2)*(ch+22)), 'white'); draw=ImageDraw.Draw(sheet)
-              for i,path in enumerate(part):
-                  shot=Image.open(path).convert('RGB');shot.thumbnail((cw,ch));x=(i%cols)*cw;y=(i//cols)*(ch+22)
-                  draw.text((x+4,y+3),path.stem,fill='black');sheet.paste(shot,(x,y+22))
-              out=io.BytesIO();sheet.save(out,'JPEG',quality=76,optimize=True)
-              encoded=base64.b64encode(out.getvalue()).decode()
-              for i in range(0,len(encoded),1800):print(f'VIEW-{offset}-{i:06d} '+encoded[i:i+1800])
-          PY
+            preflight-recipient/results.json
+            preflight-recipient/**/error-context.md
+            preflight-recipient/**/test-failed-*.png
+          if-no-files-found: error
+          retention-days: 7
