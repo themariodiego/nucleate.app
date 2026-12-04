@@ -1,19 +1,17 @@
 import { liveEvents } from '@nucleate/shared';
-import { Link, useLocation, useRouter } from '@tanstack/react-router';
+import { Link, useLocation } from '@tanstack/react-router';
 import { Bell } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { api, memberChanged, useAnswer, useLive } from '../api';
-import { TitleTakesKeyboard, useMe } from '../shell/chapter';
+import { lazy, Suspense, useEffect, type ComponentProps, type ReactNode } from 'react';
+import { api, useLive } from '../api';
 import { text } from '../text';
 import { Card } from '../ui/card';
-import { titleLink } from '../ui/title-link';
 import { Button } from '../ui/button';
-import { openedNotification, readNotificationOnce } from './notification-entry';
 import { useRecipient } from './use-recipient';
+import { notificationRead } from './recipient-check';
 import type { ReadMember } from '../tab-member';
 
 const words = text.notifications;
-const read = 'notification-read';
+
 // A successful bound read has verified this recipient inside the chapter transaction.
 const countFor = async (chapter: string, memberId: string) => ({
   memberId,
@@ -44,9 +42,9 @@ export function useUnread<T>(
 export function NotificationBell({ chapter, member }: { chapter: string; member: string }) {
   const { state: count, refresh } = useUnread(chapter, member, countFor);
   useEffect(() => {
-    window.addEventListener(read, refresh);
+    window.addEventListener(notificationRead, refresh);
     return () => {
-      window.removeEventListener(read, refresh);
+      window.removeEventListener(notificationRead, refresh);
     };
   }, [refresh]);
   return (
@@ -77,117 +75,45 @@ export function NotificationDestination({ children }: { children: ReactNode }) {
   );
 }
 
-export function OpenNotification({
-  id,
-  forMember,
-  children,
-}: {
-  id: string;
-  forMember?: string | undefined;
-  children?: ReactNode;
-}) {
-  const { chapter, member } = useMe();
-  const router = useRouter();
-  // The bell replaces its entry with the record once read. Keep the entry that started the
-  // request even while the router publishes that replacement and the opener is still mounted.
-  const [entry] = useState(() => {
-    const state = router.history.location.state;
-    return typeof state.more === 'string' ? state.more : (state.__TSR_key ?? state.key);
-  });
-  const [recipient] = useState(() => {
-    const original = router.history.location.state.notificationMember;
-    return original && forMember && original !== forMember ? undefined : (forMember ?? original);
-  });
-  const sameMember = member.id === recipient;
-  const receipt = ['notification-read', chapter.slug, recipient, entry, id].join(':');
-  const [opened] = useState(() => (sameMember ? openedNotification(receipt) : undefined));
-  const answer = useAnswer(async () => {
-    // A reloaded history entry still belongs to the member who chose the notice.
-    if (!recipient || !sameMember) return null;
-    try {
-      return await readNotificationOnce(receipt, () =>
-        api.openNotification(chapter.slug, id, recipient),
-      );
-    } catch (error) {
-      if (memberChanged(error)) return null;
-      throw error;
-    }
-  });
-  const changed = answer.state === 'ready' && answer.data === null;
-  const target = opened ?? (answer.state === 'ready' ? (answer.data ?? undefined) : undefined);
-  const [openedAt] = useState(() => window.location.pathname);
-  const covered = useLocation({ select: ({ state }) => Boolean(state.more) });
-  const to =
-    target?.kind === 'wrap-up'
-      ? '/$chapter/events/$id/crew'
-      : target?.kind === 'scheduled-event'
-        ? '/$chapter/events/$id'
-        : target?.kind === 'task'
-          ? '/$chapter/task/$id'
-          : target?.kind === 'playbook'
-            ? '/$chapter/playbooks/$id'
-            : target?.kind === 'member'
-              ? '/$chapter/people/$id'
-              : '/$chapter/publications/$id';
-  const sameRecord =
-    children !== undefined &&
-    target !== undefined &&
-    router.buildLocation({ to, params: { chapter: chapter.slug, id: target.id } }).pathname ===
-      openedAt;
-  const heading = useRef<HTMLHeadingElement>(null);
-  useLayoutEffect(() => {
-    if (document.activeElement === document.body) heading.current?.focus();
-  }, []);
-  useEffect(() => {
-    if (
-      !target ||
-      covered ||
-      window.location.pathname !== openedAt ||
-      (router.history.location.state.__TSR_key ?? router.history.location.state.key) !== entry
-    )
-      return;
-    if (!opened) window.dispatchEvent(new Event(read));
-    // Replacing an already-correct record URL can overwrite the Home entry during native Back.
-    if (sameRecord) return;
-    void router.navigate({
-      to,
-      params: { chapter: chapter.slug, id: target.id },
-      replace: true,
-      state: document.activeElement === heading.current ? { pressed: 'ifUnclaimed' } : {},
-    });
-  }, [target, router, to, chapter.slug, sameRecord, openedAt, opened, covered, entry]);
-  if (sameRecord) return <TitleTakesKeyboard value="ifUnclaimed">{children}</TitleTakesKeyboard>;
+const NoticeEntry = lazy(() =>
+  import('./open-notification').catch(() => ({ default: FailedOpening })),
+);
+
+function openingKeyboard(heading: HTMLHeadingElement | null) {
+  if (document.activeElement === document.body) heading?.focus();
+}
+
+function Opening({ failed = false }: { failed?: boolean }) {
   return (
     <Card className="grid justify-items-start gap-16">
-      <h1 ref={heading} tabIndex={-1} aria-live="polite" className="text-title-sm">
-        {!recipient || changed || answer.state === 'refused' ? words.openFailed : words.opening}
+      <h1 ref={openingKeyboard} tabIndex={-1} aria-live="polite" className="text-title-sm">
+        {failed ? words.openFailed : words.opening}
       </h1>
-      {!recipient && (
-        <>
-          <p>{words.unbound}</p>
-          <Link
-            to="/$chapter/notifications"
-            params={{ chapter: chapter.slug }}
-            state={{ pressed: true }}
-            className={titleLink}
-          >
-            {words.openInbox}
-          </Link>
-        </>
-      )}
-      {changed && recipient && <p>{words.changedMember}</p>}
-      {recipient && (changed || answer.state === 'refused') && (
+      {failed && (
         <Button
           variant="secondary"
           onClick={() => {
-            heading.current?.focus();
-            if (changed) window.location.reload();
-            else answer.retry();
+            location.reload();
           }}
         >
-          {changed ? words.reload : text.load.retry}
+          {words.reload}
         </Button>
       )}
     </Card>
+  );
+}
+
+function FailedOpening() {
+  return <Opening failed />;
+}
+
+/** Opening a single recipient-bound entry is the only navigation that needs its receipt logic. */
+export function OpenNotification(
+  props: ComponentProps<typeof import('./open-notification').default>,
+) {
+  return (
+    <Suspense fallback={<Opening />}>
+      <NoticeEntry {...props} />
+    </Suspense>
   );
 }

@@ -20,7 +20,7 @@ import { Card } from '../ui/card';
 import { inSentence } from '../ui/title-link';
 
 const words = text.notifications;
-type Notice = Notifications['notifications'][number];
+export type Notice = Notifications['notifications'][number];
 
 interface RowDetails {
   told: Omit<Notification, 'id' | 'task'> | Extract<Notice, { subject: unknown }>;
@@ -29,7 +29,7 @@ interface RowDetails {
 }
 
 /** The notification's sentence and time, shared by the Home history and the bell's full-row link. */
-function ToldDetails({ told, title, zone }: RowDetails) {
+export function ToldDetails({ told, title, zone }: RowDetails) {
   const at = new Date(told.at);
   return (
     <>
@@ -69,15 +69,7 @@ export function ToldRow({
 }
 
 /** One thing the member was told, with the task's title leading to the task. */
-export function Told({
-  told,
-  zone,
-  fromBell = false,
-}: {
-  told: Notice;
-  zone: string;
-  fromBell?: boolean;
-}) {
+function Told({ told, zone }: { told: Notice; zone: string }) {
   const { chapter, member } = useMe();
   const subject = 'subject' in told ? told.subject : { ...told.task, kind: 'task' };
   const to =
@@ -92,29 +84,6 @@ export function Told({
             : subject.kind === 'member'
               ? '/$chapter/people/$id'
               : '/$chapter/publications/$id';
-  if (fromBell)
-    return (
-      <li>
-        <Link
-          data-member-focus={'unread-' + told.id}
-          to="/$chapter/notifications/$id"
-          params={{ chapter: chapter.slug, id: told.id }}
-          search={{ recipient: member.id }}
-          state={{ pressed: true, notificationMember: member.id }}
-          className="group grid min-h-control-dense grid-cols-1 gap-4 py-8"
-        >
-          <ToldDetails
-            told={told}
-            zone={zone}
-            title={
-              <span className="underline underline-offset-4 group-hover:no-underline">
-                {subject.title}
-              </span>
-            }
-          />
-        </Link>
-      </li>
-    );
   return (
     <ToldRow
       told={told}

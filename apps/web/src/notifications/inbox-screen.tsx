@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router';
 import { timeZoneOrDevice } from '@nucleate/shared';
 import { useLayoutEffect, useRef } from 'react';
 import { api } from '../api';
@@ -7,7 +8,7 @@ import { Card } from '../ui/card';
 import { useMemberFocus } from '../ui/member-focus';
 import { recipientFocus, RecipientRefused } from './recipient-refused';
 import { MailPreferencesCard } from './mail-preferences';
-import { Told } from './notifications-card';
+import { ToldDetails, type Notice } from './notifications-card';
 import { MemberChanged } from '../ui/member-changed';
 import { useUnread } from './notifications-screen';
 const words = text.notifications;
@@ -15,6 +16,31 @@ const unreadFor = async (chapter: string, memberId: string) => ({
   memberId,
   data: await api.notifications(chapter, true, memberId),
 });
+
+function UnreadNotice({ told, zone }: { told: Notice; zone: string }) {
+  const { chapter, member } = useMe();
+  const title = 'subject' in told ? told.subject.title : told.task.title;
+  return (
+    <li>
+      <Link
+        data-member-focus={'unread-' + told.id}
+        to="/$chapter/notifications/$id"
+        params={{ chapter: chapter.slug, id: told.id }}
+        search={{ recipient: member.id }}
+        state={{ pressed: true, notificationMember: member.id }}
+        className="group grid min-h-control-dense grid-cols-1 gap-4 py-8"
+      >
+        <ToldDetails
+          told={told}
+          zone={zone}
+          title={
+            <span className="underline underline-offset-4 group-hover:no-underline">{title}</span>
+          }
+        />
+      </Link>
+    </li>
+  );
+}
 
 export function NotificationsScreen() {
   const { chapter, member } = useMe();
@@ -44,7 +70,7 @@ export function NotificationsScreen() {
           (rows.data.length ? (
             <ul aria-label={words.unread} className="divide-y divide-line">
               {rows.data.map((told) => (
-                <Told fromBell key={told.id} told={told} zone={timeZoneOrDevice(member.timeZone)} />
+                <UnreadNotice key={told.id} told={told} zone={timeZoneOrDevice(member.timeZone)} />
               ))}
             </ul>
           ) : (

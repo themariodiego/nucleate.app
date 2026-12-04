@@ -1,5 +1,6 @@
 import { responseStatus } from '../api';
 
+export const notificationRead = 'notification-read';
 const checks = new EventTarget();
 
 export function recipientDenied(error: unknown) {
