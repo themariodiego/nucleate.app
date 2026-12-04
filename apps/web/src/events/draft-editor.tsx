@@ -4,22 +4,21 @@ import {
   timeOfDay,
   momentOf,
   displayBudget,
-  editDraftSchema,
   type EditDraft,
   type EventDraft,
   type PlanningWork,
 } from '@nucleate/shared';
+import { editDraftSchema } from '@nucleate/shared/event-planning';
 import { Link } from '@tanstack/react-router';
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import { useMe } from '../shell/chapter';
-import { text } from '../text';
+import { planningWords as words, text } from '../text';
 import { Button } from '../ui/button';
 import { Field, TextArea } from '../ui/field';
 import { DraftComparison } from './draft-comparison';
 import { titleLink } from '../ui/title-link';
 
-const words = text.planning;
 export function DraftEditor({
   draft,
   pending,

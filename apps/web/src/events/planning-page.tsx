@@ -1,15 +1,10 @@
-import {
-  can,
-  createDraftSchema,
-  decisionSchema,
-  timeZoneOrDevice,
-  type Decision,
-} from '@nucleate/shared';
+import { can, timeZoneOrDevice, type Decision } from '@nucleate/shared';
+import { createDraftSchema, decisionSchema } from '@nucleate/shared/event-planning';
 import { Link } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
 import { refusalOf } from '../api';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
-import { text } from '../text';
+import { planningWords as words, text } from '../text';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { EmptyState } from '../ui/empty-state';
@@ -23,13 +18,12 @@ import { layout, ProposalLink, title } from './proposal-index';
 import { ProposalMemberChanged, ProposalSignIn } from './proposal-sign-in';
 import { ProposalSummary } from './proposal-summary';
 
-const words = text.planning;
 function Workspace({ desk, id }: PlanningRoute) {
   const { chapter, member } = useMe();
   const heading = useTitleTakesKeyboard();
   const reviewing = desk === 'proposal-reviews';
   const to = reviewing ? '/$chapter/events/review/{-$id}' : '/$chapter/events/drafts/{-$id}';
-  const section = reviewing ? words.reviews : words.drafts;
+  const section = reviewing ? text.planning.reviews : text.planning.drafts;
   const {
     state,
     guard,
@@ -206,7 +200,7 @@ function Workspace({ desk, id }: PlanningRoute) {
           editing={work.editField}
           resolve={(keepEdits) => {
             work.resolve(draft.version, keepEdits);
-            setMessage(keepEdits ? words.selectedEdits : words.selectedSaved);
+            setMessage(keepEdits ? words.selectedEdits : text.planning.selectedSaved);
           }}
           write={write}
         />

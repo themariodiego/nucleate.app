@@ -1,17 +1,12 @@
-import {
-  draftSchema,
-  planningListSchema,
-  reviewSchema,
-  type PlanningWrite,
-} from '@nucleate/shared';
+import { type PlanningWrite } from '@nucleate/shared';
+import { draftSchema, planningListSchema, reviewSchema } from '@nucleate/shared/event-planning';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { ask, memberChanged, refusalOf, responseStatus } from '../api';
 import { keyboardIsOnPage } from '../ui/keyboard';
 import { useTabMember } from '../use-tab-member';
-import { text } from '../text';
+import { planningWords as words } from '../text';
 import { actionOf, confirmed, usePlanningWork, type Receipt } from './use-planning-work';
 
-const words = text.planning;
 export interface PlanningRoute {
   desk: 'proposal-reviews' | 'event-drafts';
   id: string | undefined;

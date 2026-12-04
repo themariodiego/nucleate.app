@@ -206,7 +206,7 @@ Things fade and rise 8 pixels as they appear (`--base`). Cards moving between co
 - Encourage, never shame. A missed week resets a streak without comment.
 - No exclamation marks, no emoji in the interface, no jargon ("leverage", "synergy", "crush it").
 - Dates as "Thu 19 Nov", times in the person's own time zone, relative times up to a week ("3 h ago").
-- All text of the product lives in one catalogue file, `apps/web/src/text.ts`, so it can be reviewed in one place and translated later. The components page and the demo page (`/demo`, where a visitor to the local app or the preview chooses a demo person to be, with its inbox at `/demo/inbox`) are not part of the product: their words live beside them and are left out of production with them. So do the few sentences the demo page puts on the product's screens there, where no email is sent (`apps/web/src/demo-door/demo-link.tsx`).
+- All product text is available through one catalogue, `apps/web/src/text.ts`. Wording used only in a lazy route can be exported from a section under `apps/web/src/text/` so it loads with its screen. The components page and the demo page (`/demo`, where a visitor to the local app or the preview chooses a demo person to be, with its inbox at `/demo/inbox`) are not part of the product: their words live beside them and are left out of production with them. So do the few sentences the demo page puts on the product's screens there, where no email is sent (`apps/web/src/demo-door/demo-link.tsx`).
 
 ## 8. Accessibility
 

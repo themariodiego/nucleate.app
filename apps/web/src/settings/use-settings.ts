@@ -1,21 +1,18 @@
+import { idInChapterSchema, type ChapterSettings, type SettingsChange } from '@nucleate/shared';
 import {
   chapterSettingsSchema,
-  idInChapterSchema,
   settingsChangedSchema,
   settingsRefusedSchema,
-  type ChapterSettings,
-  type SettingsChange,
-} from '@nucleate/shared';
+} from '@nucleate/shared/settings-history';
 import { useContext, useRef, useState } from 'react';
 import { ask, conflictOf, memberChanged, refusalOf, wasAnswered } from '../api';
 import { KeepChapter } from '../shell/chapter';
 import type { MemberAnswer } from '../tab-member';
-import { text } from '../text';
+import { settingsWords as words } from '../text';
 import { giveKeyboardTo } from '../ui/keyboard';
 import { useToast } from '../ui/toast';
 import { useTabMember } from '../use-tab-member';
 
-const words = text.settings;
 const verifiedSettings = chapterSettingsSchema.extend({ memberId: idInChapterSchema });
 const verifiedChange = settingsChangedSchema.extend({ memberId: idInChapterSchema });
 const path = (chapter: string) => '/api/c/' + chapter + '/settings';

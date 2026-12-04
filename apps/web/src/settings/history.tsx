@@ -9,12 +9,10 @@ import {
 } from '@nucleate/shared';
 import { useEffect, useRef, useState } from 'react';
 import { useMe } from '../shell/chapter';
-import { text } from '../text';
+import { settingsWords as words, text } from '../text';
 import { Button } from '../ui/button';
 import { EmptyState } from '../ui/empty-state';
 import { zoneWords } from './settings-form';
-
-const words = text.settings;
 
 // The settings that are one of a few choices, with the words each choice is offered in.
 const choices: Partial<Record<SettingName, Record<string, string>>> = {

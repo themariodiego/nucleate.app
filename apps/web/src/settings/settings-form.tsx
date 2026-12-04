@@ -15,7 +15,7 @@ import {
   type SettingsChange,
 } from '@nucleate/shared';
 import { useId, useMemo, useRef, useState, type SubmitEvent } from 'react';
-import { text } from '../text';
+import { settingsWords as words, text } from '../text';
 import { Button } from '../ui/button';
 import { Choice } from '../ui/choice';
 import { ColourChoice } from '../ui/colour-choice';
@@ -24,8 +24,6 @@ import { oncePerGesture } from '../ui/keyboard';
 import { changeFrom, sizes, unsavedIn, type Typed, type Wrong } from './change';
 
 const and = new Intl.ListFormat('en-GB', { type: 'conjunction' });
-
-const words = text.settings;
 
 /** A time zone as the menu and the history name it; one this browser does not know, as it is written. */
 export const zoneWords = (zone: string) => (isTimeZone(zone) ? timeZoneLabel(zone) : zone);
@@ -195,7 +193,7 @@ export function SettingsForm({
   return (
     <form
       ref={form}
-      aria-label={words.title}
+      aria-label={text.settings.title}
       noValidate
       onSubmit={submit}
       className="grid grid-cols-1 gap-24"

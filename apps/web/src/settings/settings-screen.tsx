@@ -7,14 +7,12 @@ import { titleLink } from '../ui/title-link';
 import { NotLoaded } from '../ui/not-loaded';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { NotForYourRole } from '../shell/places';
-import { text } from '../text';
+import { settingsWords as words, text } from '../text';
 import { Card } from '../ui/card';
 import { History } from './history';
 import { SettingsForm } from './settings-form';
 import { useSettings } from './use-settings';
 import { formWaiting, HistoryWaiting } from './waiting';
-
-const words = text.settings;
 
 /**
  * The chapter's settings, for a lead: the form, and under it the history of every change. The
@@ -64,7 +62,7 @@ function Settings({ chapter, member }: { chapter: Me['chapter']; member: string 
       <Card aria-busy={waiting || undefined} className="grid grid-cols-1 gap-24">
         <div className="grid grid-cols-1 gap-8">
           <h1 {...title} className="text-title sm:text-title-lg">
-            {words.title}
+            {text.settings.title}
           </h1>
           <p className="text-body-sm break-words text-ink-soft">{words.whatFor(chapter.name)}</p>
           {waiting && <p className="sr-only">{text.load.waiting}</p>}

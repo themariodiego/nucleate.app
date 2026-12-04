@@ -1,9 +1,5 @@
-import {
-  chapterSettingsSchema,
-  draftSchema,
-  planningListSchema,
-  reviewSchema,
-} from '@nucleate/shared';
+import { chapterSettingsSchema } from '@nucleate/shared/settings-history';
+import { draftSchema, planningListSchema, reviewSchema } from '@nucleate/shared/event-planning';
 import { expect, type Page } from '@playwright/test';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import { test } from './support/evidence';
@@ -530,6 +526,12 @@ test('publication identifies every error, keeps unrelated errors and focuses the
   const audience = page.getByLabel('Who is it for?');
   const capacity = page.getByLabel('Capacity', { exact: true });
   const publish = button(page, 'Publish event');
+  const start = page.getByLabel(/^Starts at/);
+  const end = page.getByLabel(/^Ends at/);
+  const startValue = await start.inputValue();
+  const endValue = await end.inputValue();
+  await start.fill('');
+  await end.fill('');
   await title.fill('  ');
   await capacity.fill('100001');
   await publish.press('Enter');
@@ -539,11 +541,20 @@ test('publication identifies every error, keeps unrelated errors and focuses the
     [description, /description/i],
     [location, /location/i],
     [audience, /who|audience/i],
+    [start, /start date and time/i],
+    [end, /end date and time/i],
     [capacity, /whole.*1.*100,000/],
   ] as const) {
     await expect(control).toHaveAttribute('aria-invalid', 'true');
     await expect(control).toHaveAccessibleDescription(explanation);
   }
+  await expectNoAccessibilityViolations(page);
+  await start.fill(startValue);
+  await end.fill(startValue);
+  await expect(end).toHaveAccessibleDescription(/after the start/i);
+  await end.fill(endValue);
+  await expect(start).not.toHaveAttribute('aria-invalid', 'true');
+  await expect(end).not.toHaveAttribute('aria-invalid', 'true');
   await title.fill('Volunteer night');
   await description.fill('An evening for new volunteers');
   await audience.fill('Volunteers');
@@ -668,4 +679,44 @@ test('settings access lost by the same lead discards the form on return @phone',
     chapterSettingsSchema.parse(await (await gamma.send('GET', gamma.at + '/settings')).json())
       .settings.name,
   ).toBe('Gamma');
+});
+
+test('an unavailable settings return keeps the original lead’s newer input until verification @phone', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page);
+  const api = gamma.at + '/settings';
+  await page.goto('/' + gamma.slug + '/settings');
+  const amount = page.getByLabel('Second approval above (DKK)');
+  await amount.fill('40');
+  const reply = await holdMemberResponse(page, api, 'PATCH', { refuseBeforeCommit: 503 });
+  await button(page, 'Save changes').press('Enter');
+  await reply.held;
+  await amount.fill('66');
+  try {
+    await returnToMemberTab(page, {
+      url: api,
+      verificationStatus: 503,
+      covered: async () => {
+        await expect(amount).toHaveCount(0);
+      },
+      whileHeld: async () => {
+        reply.release();
+        await reply.delivered;
+      },
+    });
+    await expect(page.getByText('The settings could not be loaded.')).toBeVisible();
+    await expect(amount).toHaveCount(0);
+    await button(page, 'Try again').press('Enter');
+    await expect(amount).toHaveValue('66');
+    await expect(amount).toBeFocused();
+    await button(page, 'Save changes').press('Enter');
+    await expect(page.getByText('Settings saved.', { exact: true })).toBeVisible();
+    expect(
+      chapterSettingsSchema.parse(await (await gamma.send('GET', api)).json()).settings
+        .budgetLimitMinor,
+    ).toBe(6600);
+  } finally {
+    await reply.remove();
+  }
 });

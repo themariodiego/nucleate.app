@@ -2,12 +2,8 @@ import { removeCrew, removeProposalDecisions } from './migration-fixtures';
 import { evictDurableObject, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { beforeEach, expect, it } from 'vitest';
-import {
-  feedSchema,
-  planningListSchema,
-  proposalListSchema,
-  proposalSchema,
-} from '@nucleate/shared';
+import { feedSchema, proposalListSchema, proposalSchema } from '@nucleate/shared';
+import { planningListSchema } from '@nucleate/shared/event-planning';
 import worker from '../index';
 
 const origin = 'https://nucleate.test';

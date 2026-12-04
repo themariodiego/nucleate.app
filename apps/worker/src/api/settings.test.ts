@@ -1,11 +1,11 @@
 import {
-  chapterSettingsSchema,
   meSchema,
   sessionSchema,
   startingSettings,
   type SettingsChange,
   type HistoryEntry,
 } from '@nucleate/shared';
+import { chapterSettingsSchema } from '@nucleate/shared/settings-history';
 import { runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -509,8 +509,15 @@ it('binds a settings view and its edits to the authenticated chapter lead', asyn
     settings: { currency: 'DKK', budgetLimitMinor: null, name: 'Alpha' },
     history: [],
   });
-  expect(
-    (await nora.change({ currency: 'EUR', budgetLimitMinor: 12500, expectedMember: next })).status,
-  ).toBe(200);
+  const saved = await nora.change({
+    currency: 'EUR',
+    budgetLimitMinor: 12500,
+    expectedMember: next,
+  });
+  expect(saved.status).toBe(200);
+  expect(await saved.json()).toMatchObject({
+    memberId: next,
+    settings: { currency: 'EUR', budgetLimitMinor: 12500 },
+  });
   expect((await nora.change({ name: 'Alpha volunteers' })).status).toBe(200);
 });
