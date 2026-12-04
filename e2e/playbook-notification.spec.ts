@@ -3,6 +3,7 @@ import { expect } from '@playwright/test';
 import { test } from './support/evidence';
 import { gammaWith } from './support/gamma';
 import { holdAnswers } from './support/keyboard';
+import { holdMemberResponse } from './support/member-tab';
 
 // The guide reader records onboarding through a separate /playbooks/:id/read endpoint.
 const isNotificationRead = (url: string) =>
@@ -96,10 +97,22 @@ test('A changed sign-in refuses the original notice without recording a receipt 
   await gamma.signInAs('greta');
   await page.goto('/' + gamma.slug + '/notifications');
   const row = page.getByRole('list', { name: 'Unread' }).getByRole('link');
-  const openRowInNewTab = async () => {
+  const openRowInNewTab = async (switchBeforeLoad = false) => {
+    const href = await row.evaluate((anchor: HTMLAnchorElement) => anchor.href);
+    if (switchBeforeLoad) {
+      // Open the actual anchor, then switch before the new document loads its account.
+      // The original inbox can independently cover itself when the other tab opens.
+      await page.context().route(
+        href,
+        async (navigation) => {
+          await gamma.signInAs('carl');
+          await navigation.continue();
+        },
+        { times: 1 },
+      );
+    }
     if (hasTouch) {
       // The phone has no middle button. Open the rendered anchor's URL in a fresh document.
-      const href = await row.evaluate((anchor: HTMLAnchorElement) => anchor.href);
       const tab = await page.context().newPage();
       await tab.goto(href);
       return tab;
@@ -109,8 +122,7 @@ test('A changed sign-in refuses the original notice without recording a receipt 
     return opened;
   };
   await expect(row).toBeVisible();
-  await gamma.signInAs('carl');
-  const native = await openRowInNewTab();
+  const native = await openRowInNewTab(true);
   await expect(
     native.getByRole('heading', { name: 'This notification could not be opened' }),
   ).toBeVisible();
@@ -130,11 +142,24 @@ test('A changed sign-in refuses the original notice without recording a receipt 
   await expect(native.getByRole('link', { name: 'Open Notifications' })).toBeVisible();
   await expect(counts()).resolves.toEqual({ count: 1 });
   await native.close();
-  await gamma.signInAs('carl');
-  const read = () => page.waitForResponse((r) => isNotificationRead(r.url()));
-  const refused = read();
-  await row.press('Enter');
-  expect((await refused).status()).toBe(412);
+  // Returning from the other tab may have already covered Greta's inbox. Start the
+  // independent keyboard case with her verified notice rendered and focused again.
+  await page.bringToFront();
+  await page.reload();
+  await expect(row).toBeVisible();
+  await row.focus();
+  const refresh = await holdMemberResponse(page, gamma.at + '/notifications?unread=1', 'GET', {
+    beforeCommit: true,
+  });
+  try {
+    // Activate before the background inbox refresh can report the changed sign-in.
+    await gamma.signInAs('carl');
+    const refused = page.waitForResponse((r) => isNotificationRead(r.url()));
+    await row.press('Enter');
+    expect((await refused).status()).toBe(412);
+  } finally {
+    await refresh.remove();
+  }
   await expect(
     page.getByRole('heading', { name: 'This notification could not be opened' }),
   ).toBeVisible();
