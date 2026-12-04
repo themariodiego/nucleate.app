@@ -7070,12 +7070,12 @@
       "story": "6.3",
       "title": "Approve or decline a proposal",
       "parent": "NA-6",
-      "status": "In Progress",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-63-approve-or-decline-a-proposal",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-04T08:39",
-      "updates": 20,
+      "updated": "2026-12-04T10:13",
+      "updates": 22,
       "comments": [
         {
           "at": "2026-12-02T18:42",
@@ -7229,6 +7229,18 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "Started integrated design and settings identity correction from 1e1bfe0."
+        },
+        {
+          "at": "2026-12-04T10:13",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "First integrated gate correction from 1e1bfe0. Product head 80c52ff. The original story and both earlier correction reviews retain their evidence. No new product-owner questions. Q84–Q86 still apply.\n\nDraft publication now links each invalid field to a persistent explanation and puts keyboard focus on the first in form order. A different field can be corrected independently. Dates retain the editor’s time zone, end must follow start, and published capacity must be a whole number from 1 through 100,000. Saving a draft still allows empty optional details and capacity zero. Shared event-planning validation supplies the rules to the browser and Worker.\n\nSettings uses the shared chapter-member lifecycle. A returning tab covers all editable controls and history until a verified settings response identifies the original lead. The same lead recovers their inputs and focus, including after a temporary failed verification. A replacement account receives a reload prompt. Genuine role loss removes the editor. UI changes carry the initiating member into the chapter transaction. Direct currency/threshold writes require that member, including combined requests. A missing actor receives 400 and a changed actor receives 412 before any setting or history is written. Existing unrelated legacy settings calls retain their previous contract. This preserves the original stale-currency and pending-save reconciliation.\n\nRegression coverage was committed before the fixes. On the previous implementation, all three new desktop cases and the Worker identity check failed for the reported reasons. Product changes are in 2f7a58c and 5d83bb5. The final change 80c52ff loads the event-planning and settings-history schemas and screen-specific words with their route, through the shared package and public text catalogue. The Invitations router loader matches the other epic branch. Standalone gzip in bytes was 180,700 plain and 184,069 preview against the 184,320-byte limit. The largest routes were 9,756 and 7,765 bytes respectively against 61,440.\n\nFactory round 1 at 80c52ff passed types, lint, 633 related tests, 47 focused browser cases, all 1,221 unit/Worker tests, all 620 browser cases and the aggregate check. Eight one-worker shards matched all 459 desktop and 161 phone test identities, with zero skipped, flaky or unexpected results. Before stage 4 the original Vite process still held the old package export map. After restarting that local process, the health probe and all browser tests passed on the same commit. No failed product test was retried.\n\nInspected 390 × 844 and 1440 × 900 screenshots of the seeded draft and Settings screens and seven changed states at both widths. All fourteen accessibility scans passed. The new captures cover a missing Location, invalid capacity, multiple missing details, chronology, concealed settings, restored threshold focus, and changed account. The complete evidence spec passed all six cases. The first three private films run 38.2, 22.0 and 41.7 seconds. Inspected 33 frames at 390 px for the second-lead question, decline reason, proposer ownership, DKK 100.00 threshold, DKK 100.01 estimate and the proposer’s empty-to-available draft. Local evidence is in look/na47-gate and look/na47-g1-private-films, backed up under /tmp/epic6-na47-gate-80c52ff. Alpha and Beta were reseeded for independent review.\n\nThe separate combined rehearsal with NA-50 reported preview shell 182,156 bytes. At integration its post-write timezone broadcaster must narrow optional results to objects before inspecting the changed fields, so a rejected 400/412 cannot broadcast or throw. The integrator has rehearsed that guard on both branches together."
+        },
+        {
+          "at": "2026-12-04T10:13",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-47/"
