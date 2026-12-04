@@ -25,7 +25,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: 34941823254f265ebfeb628547759bf5caeb47b5
+          ref: 1278fe284e7fb3e41a0e21f6a5686d45d8dcaefc
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -83,7 +83,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: 34941823254f265ebfeb628547759bf5caeb47b5
+          ref: 1278fe284e7fb3e41a0e21f6a5686d45d8dcaefc
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -174,7 +174,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: 34941823254f265ebfeb628547759bf5caeb47b5
+          ref: 1278fe284e7fb3e41a0e21f6a5686d45d8dcaefc
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -282,6 +282,42 @@ jobs:
           E2E_OUTPUT="$GITHUB_WORKSPACE/builder-observations" pnpm exec playwright test --config=look/task-return.config.ts --project=verify --project=phone --workers=1 --grep 'named assignment feedback|already claimed task|refreshed inline comment edit'
           pnpm look /alpha/task/demo-alpha-task-1 --as alpha.coordinator
           cp look/alpha-task-demo-alpha-task-1*.png return-screens/
+          sudo apt-get install --yes --no-install-recommends python3-pil
+          /usr/bin/python3 - <<'SHEETS'
+          from base64 import b64encode
+          from hashlib import sha256
+          from pathlib import Path
+          from PIL import Image,ImageDraw
+          root=Path('return-screens')
+          out=root/'inspection'
+          out.mkdir()
+          groups=[
+           ('form',['hand-in','retry','stay','restored-hand-in']),
+           ('existing',['named-open','assignment-pending-already shown','assignment-already shown']),
+           ('late',['assignment-pending-checking','assignment-checking','assignment-pending-verified','assignment-verified']),
+           ('recovery',['assignment-pending-retry','assignment-retry','assignment-pending-denied','assignment-denied']),
+           ('editor',['activity-waiting','inline-selection','inline-typed','deliberate-bell'])
+          ]
+          def keep(name,sheet):
+           path=out/(name+'.jpg')
+           sheet.save(path,quality=83,optimize=True)
+           data=path.read_bytes()
+           print('PRIVATE_VISUAL_SHA',name,sha256(data).hexdigest())
+           encoded=b64encode(data).decode()
+           for n in range(0,len(encoded),4000): print('PRIVATE_VISUAL',name,n//4000,encoded[n:n+4000])
+          for w in (390,1440):
+           for name,stages in groups+[('seeded',['seeded'])]:
+            cell=(320,690) if w==390 else (640,400)
+            columns=min(2,len(stages))
+            sheet=Image.new('RGB',(columns*cell[0],((len(stages)+columns-1)//columns)*(cell[1]+22)),'white')
+            for i,stage in enumerate(stages):
+             path=root/(stage+'.'+str(w)+'.png') if stage!='seeded' else next(root.glob('alpha-task-*.phone.png' if w==390 else 'alpha-task-*.desktop.png'))
+             im=Image.open(path).convert('RGB')
+             im.thumbnail(cell)
+             x=i%columns*cell[0];y=i//columns*(cell[1]+22)
+             sheet.paste(im,(x,y));ImageDraw.Draw(sheet).text((x+4,y+im.height+3),stage,fill='black')
+            keep(name+'-'+str(w),sheet)
+          SHEETS
       - name: Keep private builder screenshots
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -305,7 +341,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: 34941823254f265ebfeb628547759bf5caeb47b5
+          ref: 1278fe284e7fb3e41a0e21f6a5686d45d8dcaefc
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
