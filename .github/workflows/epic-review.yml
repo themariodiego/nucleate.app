@@ -1,4 +1,4 @@
-name: Independent NA-50 keyboard and design review
+name: NA-50 keyboard return and wrap-up recovery
 on:
   push:
     branches: [chore/epic-6-visual-review]
@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   evidence:
-    name: Review live layouts and keyboard behavior
+    name: Inspect keyboard return and recovery
     runs-on: ubuntu-24.04
     # One Epic 6 run reached case 524 of 610 in 90 minutes after a 25-minute package install.
     # Budget for the remaining phone cases and for uploading failure artifacts.
@@ -65,15 +65,15 @@ jobs:
           p=Path('e2e/independent-design.spec.ts')
           t=p.read_text()
           at=t.index("    test('crew at the door")
-          p.write_text(t[:at]+"\n    test('review editor via real keyboard with slow rows and a second cover', async({page})=>{\n      await page.addInitScript(()=>Object.defineProperty(window,'localStorage',{get(){throw new DOMException('Unavailable','SecurityError')}}));\n      const {chapter,check,comment}=await taskFromHome(page);\n      await comment.fill('Staff the front desk.');\n      await page.keyboard.press('Tab');await page.keyboard.press('Enter');\n      const edit=page.getByRole('listitem').filter({hasText:'Staff the front desk.'}).getByRole('button',{name:'Edit',exact:true});\n      await focusViaTab(page,edit);await page.keyboard.press('Enter');\n      const words=page.getByRole('textbox',{name:'Edit your comment'});\n      await expect(words).toBeFocused();\n      await page.keyboard.press('Control+a');await page.keyboard.press('Backspace');\n      await returnToMemberTab(page,{url:check,covered:()=>expect(words).toHaveCount(0),afterRelease:()=>expect(words).toBeFocused()});\n      await expect(words).toHaveValue('');await capture(page,'60-memory-empty',words);\n      await page.keyboard.type('Bring signs');await page.keyboard.press('Control+Shift+ArrowLeft');\n      await capture(page,'61-keyboard-selection',words);\n      const rows=await holdMemberResponse(page,'**/tasks/*/activity','GET',{beforeCommit:true});\n      try{\n        await returnToMemberTab(page,{url:check,covered:()=>expect(words).toHaveCount(0),afterRelease:async()=>{\n          await rows.held;await expect(words).toHaveCount(0);await capture(page,'62-first-check-rows-loading');\n        }});\n        await returnToMemberTab(page,{url:check,covered:()=>expect(words).toHaveCount(0),afterRelease:async()=>{\n          rows.release();await expect(words).toBeFocused();await capture(page,'63-second-return-selection',words);\n        }});\n        await page.keyboard.type('badges');await expect(words).toHaveValue('Bring badges');\n        const save=page.getByRole('button',{name:'Save',exact:true});\n        const delayed=await holdMemberResponse(page,'**/tasks/*/comments/*','PUT');\n        try{\n          await page.keyboard.press('Tab');await expect(save).toBeFocused();await page.keyboard.press('Enter');\n          await delayed.held;await words.click();await page.keyboard.press('End');await page.keyboard.type(' tomorrow');\n          await capture(page,'64-saving-new-words',words);\n          delayed.release();await delayed.delivered;await expect(save).toBeEnabled();await expect(words).toHaveValue('Bring badges tomorrow');\n          await capture(page,'65-kept-new-words',words);\n        } finally{await delayed.remove();}\n      } finally{await rows.remove();}\n    });\n    test('review native sheet while recipient check is held from an open hand-in',async({page})=>{\n      const {check}=await taskFromHome(page);\n      const claim=page.getByRole('button',{name:'Claim task'});await focusViaTab(page,claim);await page.keyboard.press('Enter');\n      const note=page.getByLabel('What you did',{exact:true});\n      await focusViaTab(page,note);await page.keyboard.type('Checked the signs');await page.keyboard.press('Control+Shift+ArrowLeft');\n      await capture(page,'66-hand-in-selected',note);\n      await page.evaluate(()=>history.back());\n      const sheet=page.getByRole('dialog',{name:'Leave without saving?'});\n      const stay=sheet.getByRole('button',{name:'Stay'});const leave=sheet.getByRole('button',{name:'Leave',exact:true});\n      await expect(stay).toBeFocused();\n      await capture(page,'67-sheet-stay-focus');\n      await returnToMemberTab(page,{url:check,covered:()=>expect(note).toHaveCount(0),whileHeld:async()=>{\n        await expect(sheet).toBeVisible();await expect(stay).toBeFocused();await page.keyboard.press('Shift+Tab');await expect(leave).toBeFocused();\n        await capture(page,'68-sheet-checking-leave-focus');\n        await page.keyboard.press('Tab');await expect(stay).toBeFocused();\n      },afterRelease:async()=>{\n        await expect(note).toHaveValue('Checked the signs');\n        await expect(stay).toBeFocused();await page.keyboard.press('Escape');\n        await expect(sheet).toHaveCount(0);await expect(note).toBeFocused();\n        await capture(page,'69-hand-in-escape-selection',note);\n        await page.keyboard.type('badges');await expect(note).toHaveValue('Checked the badges');\n      }});\n    });\n"+t[at:])
+          p.write_text(t[:at]+"\n    test('review the active inline Save and Cancel across verification',async({page})=>{\n      const {chapter,check,comment}=await taskFromHome(page);\n      const original='Meet at room two.';\n      await comment.fill(original);await page.getByRole('button',{name:'Add comment',exact:true}).press('Enter');\n      const edit=page.getByRole('listitem').filter({hasText:original}).getByRole('button',{name:'Edit',exact:true});\n      await focusViaTab(page,edit);await page.keyboard.press('Enter');\n      const words=page.getByRole('textbox',{name:'Edit your comment'});\n      await expect(words).toBeFocused();await page.keyboard.press('End');await page.keyboard.type(' Bring signs.');\n      for(const label of ['Save','Cancel']){\n        const control=page.getByRole('button',{name:label,exact:true});\n        await focusViaTab(page,control);\n        await capture(page,label==='Save'?'70-save-focused':'72-cancel-focused',control);\n        const rows=await holdMemberResponse(page,'**/tasks/*/activity','GET',{beforeCommit:true});\n        try{\n          await returnToMemberTab(page,{url:check,covered:()=>expect(words).toHaveCount(0),afterRelease:async()=>{\n            await rows.held;rows.release();await expect(words).toHaveValue('Meet at room two. Bring signs.');\n          }});\n          await page.evaluate(()=>new Promise<void>(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));\n          console.log('RESTORED-CONTROL',page.viewportSize()?.width,label,await page.evaluate(()=>({tag:document.activeElement?.tagName,text:document.activeElement?.textContent?.trim().slice(0,65),top:scrollY})));\n          await capture(page,label==='Save'?'71-save-after-return':'73-cancel-after-return');\n        }finally{await rows.remove();}\n      }\n      await words.focus();await page.keyboard.press('Control+a');await page.keyboard.press('Backspace');\n      await page.keyboard.press('Tab');await page.keyboard.press('Enter');\n      await expect(page.getByText('Write a comment.',{exact:true})).toBeVisible();await capture(page,'74-empty-edit-validation');\n    });\n    test('review attendance retry and wrap-up conflict',async({page})=>{\n      const c=await wrapWorkshop(page,'day');await c.visit('carl');\n      const box=page.getByRole('checkbox',{name:names.greta});\n      await focusViaTab(page,box);\n      const failure=await holdMemberResponse(page,c.url,'PUT',{refuseBeforeCommit:503});\n      try{await page.keyboard.press('Space');await failure.held;}finally{await failure.remove();}\n      const retry=page.getByRole('button',{name:'Try again'});\n      await expect(retry).toBeVisible();await focusViaTab(page,retry);await capture(page,'75-check-in-unconfirmed',retry);\n      await page.keyboard.press('Enter');await expect(box).toBeChecked();\n      await c.fixture('?phase=ended');await c.visit('nora');\n      await page.getByLabel('What worked').fill('An entrance table helped.');\n      await page.getByLabel('What to change').fill('Print larger signs.');\n      const failed=await holdMemberResponse(page,c.url,'PUT',{refuseBeforeCommit:503});\n      const publish=page.getByRole('button',{name:'Publish wrap-up'});\n      try{await focusViaTab(page,publish);await page.keyboard.press('Enter');await failed.held;await capture(page,'76-wrap-pending');}finally{await failed.remove();}\n      await expect(retry).toBeVisible();await focusViaTab(page,retry);await capture(page,'77-wrap-unconfirmed',retry);\n      await returnToMemberTab(page,{url:c.url,covered:()=>expect(page.getByLabel('What worked')).toHaveCount(0),switchAccount:async other=>{\n        await other.goto(c.event+'/crew');\n        await other.getByLabel('What worked').fill('Members met their hosts.');\n        await other.getByLabel('What to change').fill('Add a second table.');\n        await other.getByRole('button',{name:'Publish wrap-up'}).press('Enter');\n        await expect(other.getByText('Members met their hosts.',{exact:true})).toBeVisible();\n      }});\n      const kept=page.getByText('Your unpublished draft');await expect(kept).toBeFocused();\n      await capture(page,'78-unpublished-summary',kept);await page.keyboard.press('Enter');\n      const discard=page.getByRole('button',{name:'Discard this draft'});\n      await page.keyboard.press('Tab');await expect(discard).toBeFocused();await capture(page,'79-unpublished-expanded',discard);\n      await page.keyboard.press('Enter');await expect(page.getByRole('heading',{name:'Event wrap-up'})).toBeFocused();\n    });\n"+t[at:])
           PY
           pnpm seed
-          E2E_OUTPUT=visual-run pnpm exec playwright test --workers=1 --project=verify e2e/independent-design.spec.ts -g 'crew at the door|empty roster|task editor and verified|returning to an existing comment|leave review|review native sheet|review editor via real keyboard|recovery when'
+          E2E_OUTPUT=visual-run pnpm exec playwright test --workers=1 --project=verify e2e/independent-design.spec.ts -g 'review the active inline|review attendance retry'
       - name: Keep original screenshots and keyboard orders
         if: ${{ always() && !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: NA-50-live-design
+          name: NA-50-design-recovery
           path: |
             test-results/design/NA-50/
             visual-run/results.json
@@ -87,24 +87,25 @@ jobs:
       fail-fast: false
       matrix:
         size: [phone, desktop]
-        group: [1, 2, 3, 4, 5, 6]
+        group: [1, 2]
     name: Inspect ${{ matrix.size }} set ${{ matrix.group }}
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: NA-50-live-design
+          name: NA-50-design-recovery
           path: inspection
       - name: Render viewable contact sheet from the original screenshots
         env:
           SIZE: ${{ matrix.size }}
           GROUP: ${{ matrix.group }}
         run: |
+          python -c 'from PIL import Image' || python -m pip install Pillow --quiet
           python - <<'PY'
           import base64, io, os
           from PIL import Image,ImageDraw
           from pathlib import Path
           size=os.environ['SIZE']; group=int(os.environ['GROUP'])
-          groups=[range(1,8),range(8,15),range(15,21),list(range(21,25))+[50],range(51,60),range(60,70)]
+          groups=[range(70,75),range(75,80)]
           paths=sorted(p for p in Path('inspection').rglob('*.png') if p.parent.name==size and p.stem[:2].isdigit() and int(p.stem[:2]) in groups[group-1])
           if not paths: raise SystemExit('No screenshots in this group')
           cw,ch=(295,639) if size=='phone' else (680,425)
