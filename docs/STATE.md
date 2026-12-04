@@ -2,16 +2,17 @@
 
 The orchestrator keeps this page true. It is the first thing a new session reads, so keep the top short.
 
-**Updated:** 2026-12-03 by the orchestrator
+**Updated:** 2026-12-04 by the orchestrator
 **Phase:** 3. Epics 1–5 have been accepted. The four Playbooks and onboarding stories reached Done on main in [#12](https://github.com/themariodiego/nucleate.app/pull/12).
 **Current epic:** 6, Events, starts from accepted main at `ac6c18e`. [Draft PR #13](https://github.com/themariodiego/nucleate.app/pull/13)
-**Current stories:** Four Events stories are In Acceptance. NA-50 is correcting first-sign-in access, membership revocation and roster and notification privacy. NA-47 is queued for field-level draft publication errors and approval-setting identity. The gate resumes after independent review and QA.
+**Current stories:** Four Events stories are In Acceptance. NA-47 is correcting draft publication errors and the identity of the lead saving approval settings. The owner approved Q90. NA-50 will preserve the original member’s edits and keyboard position on notification destinations, verify their identity before redisplay, and offer an inbox link for an expired notification. Its correction follows NA-47. Both stories need fresh independent review and published QA before the next whole-epic gate.
 **Waiting for acceptance:** None.
 **Models:** This Codex Plus continuation uses Codex stage agents and high-effort independent QA.
 
 ## Needs a human
 
 Things only a person can do. Newest first. Remove a line when it is done.
+
 
 
 - [ ] From the gate's design pass: every Alpha person is "… Example", so every avatar reads "AE". Say whether the ten demo people get distinct names (new films for the stories whose films show them).
@@ -53,6 +54,8 @@ One line per story or event, newest first: date, key, what happened, rounds, sen
 
 | Date | Key | What happened | Rounds | Send-backs |
 | --- | --- | --- | --- | --- |
+| 2026-12-04 | NA-50 gate correction | The owner approved Q90 and authorized correction beyond the review-return limit. Preserve private editable destinations through member verification and provide an inbox link for an expired notice. Run independent review and publish fresh evidence for both open stories, followed by a new whole-epic gate. [A49](handoff/questions.md) | — | Owner decision |
+| 2026-12-04 | NA-50 gate correction | Code and design returned the notification destination after all NA-50 security findings closed. On the story branch, the builder passed 682 browser cases, 1,229 unit and Worker tests, and 220 isolation checks. Q90 records the owner decision after exceeding the review-return limit. NA-47 proceeds independently. [Fifth gate re-review](reviews/na-50-review.md) | Latest correction 1 | Fifth gate re-review return |
 | 2026-12-03 | Epic 6 gate | Independent design review covered 190 phone and desktop screens and returned NA-47 for field-level publication errors. Its correction also owns the Settings identity finding. The active NA-50 correction precedes it. [Design review](reviews/epic-6-design-review.md) | — | Gate return |
 | 2026-12-03 | Epic 6 gate | The first integrated gate confirmed all 17 gallery films, the preview and the clean setup. Independent security review identified a high attendance-access finding and three medium issues. NA-50 returned to In Progress for the integrated correction. [Security review](reviews/epic-6-security-review.md) | — | Gate return |
 | 2026-12-03 | NA-50 | In Acceptance. Crew can check confirmed attendees in on a phone. Owners can publish the final headcount and lessons into the feed. Each distinct crew member earns 15 XP. Both independent reviewers approved the final correction. Independent regression passed 610 browser cases, 1,216 unit and Worker tests and 220 isolation tests. QA passed all three criteria and separately verified a touch on the attendee’s name at 390 pixels. The three original films matched their public copies and played and sought at phone width. [Review](reviews/na-50-review.md) · [Films](https://nucleate-app-evidence.pages.dev/na-50/) | 8 + 4 + 2 | 2 |

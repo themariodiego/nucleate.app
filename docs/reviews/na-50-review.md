@@ -112,3 +112,5 @@ Both independent story reviewers found a regression after opening a record from 
 A missing bookmarked reminder also offers Try again after the member’s chapter access is verified. That action returns the same missing-item result. Offer Open Notifications as the recovery. All observations reproduced at 390 × 844 and 1440 × 900. The previously requested recovery-link spacing passed.
 
 NA-50 is In Progress with the correction on hold under the implement skill’s return limit. Q90 records the decision needed to resume. The independent NA-47 correction can proceed. The original public QA films remain available while the new build awaits review and QA.
+
+The owner approved Q90 on 4 December. The destination correction is authorized to proceed through independent verification and publication after the active NA-47 correction. [Decision A49](../handoff/questions.md)
