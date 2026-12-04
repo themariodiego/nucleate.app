@@ -1,5 +1,5 @@
 import { meSchema } from '@nucleate/shared';
-import { expect, type Page } from '@playwright/test';
+import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import { test } from './support/evidence';
 import { gammaWith, ownPage } from './support/gamma';
 import { holdMemberResponse, returnToMemberTab } from './support/member-tab';
@@ -30,6 +30,41 @@ async function inbox(page: Page) {
   const list = page.getByRole('list', { name: 'Unread' });
   await expect(list.getByRole('link')).toHaveCount(2);
   return { chapter, url, list, member, lead };
+}
+
+const denials = { 'signed out': 401, removed: 404, replaced: 412 } as const;
+type Denial = keyof typeof denials;
+const recoveryLabel = {
+  'signed out': 'Sign in again',
+  removed: 'View chapter access',
+  replaced: 'Reload page',
+};
+type Inbox = Awaited<ReturnType<typeof inbox>>;
+
+async function endAccess(page: Page, actor: APIRequestContext, visit: Inbox, denial: Denial) {
+  if (denial === 'signed out')
+    expect((await page.request.delete('/api/session', { headers: ownPage() })).status()).toBe(204);
+  if (denial === 'removed')
+    expect(
+      (
+        await actor.patch(visit.chapter.at + '/people/' + visit.member.id, {
+          headers: ownPage(),
+          data: { status: 'removed' },
+        })
+      ).status(),
+    ).toBe(200);
+}
+
+// A comment from the lead triggers the actual live notice and count reads.
+async function mention(actor: APIRequestContext, visit: Inbox, taskId: string) {
+  expect(
+    (
+      await actor.post(visit.chapter.at + '/tasks/' + taskId + '/comments', {
+        headers: ownPage(),
+        data: { body: 'Another mention @[' + visit.member.id + ']' },
+      })
+    ).status(),
+  ).toBe(201);
 }
 
 test('a notice read in another tab gives the keyboard to the remaining notice or the empty inbox @phone', async ({
@@ -67,8 +102,9 @@ for (const denial of ['signed out', 'removed', 'replaced'] as const) {
       denial +
       ' @phone',
     async ({ page, browser }) => {
-      const { chapter, list, member, lead } = await inbox(page);
-      const deniedStatus = { 'signed out': 401, removed: 404, replaced: 412 }[denial];
+      const visit = await inbox(page);
+      const { chapter, list, lead } = visit;
+      const deniedStatus = denials[denial];
       const preferences = chapter.at + '/notifications/preferences';
       const count = chapter.at + '/notifications/count';
       const bell = page.getByRole('banner').getByRole('link', { name: /Notifications/ });
@@ -87,36 +123,19 @@ for (const denial of ['signed out', 'removed', 'replaced'] as const) {
         // A real mention starts a successful count read while the recipient still has access.
         const [task] = (await chapter.kept()).tasks;
         if (!task) throw new Error('Missing chapter task');
-        expect(
-          (
-            await actor.request.post(chapter.at + '/tasks/' + task.id + '/comments', {
-              headers: ownPage(),
-              data: { body: 'Another mention @[' + member.id + ']' },
-            })
-          ).status(),
-        ).toBe(201);
+        await mention(actor.request, visit, task.id);
         expect(await earlierCount.held).toBe(200);
         earlierCount.letNewThrough();
         currentCount = await holdMemberResponse(page, count, 'GET', { beforeCommit: true });
         // For a replacement session the new account must already be current when the PUT is sent.
         if (denial === 'replaced') await chapter.signInAs('greta');
+        // This newer count is already in flight when the PUT reports the changed access.
+        await mention(actor.request, visit, task.id);
+        await currentCount.held;
         await preference.press('Space');
         await put.held;
         await bell.focus();
-        if (denial === 'signed out') {
-          expect((await page.request.delete('/api/session', { headers: ownPage() })).status()).toBe(
-            204,
-          );
-        } else if (denial === 'removed') {
-          expect(
-            (
-              await actor.request.patch(chapter.at + '/people/' + member.id, {
-                headers: ownPage(),
-                data: { status: 'removed' },
-              })
-            ).status(),
-          ).toBe(200);
-        }
+        await endAccess(page, actor.request, visit, denial);
         const reply = page.waitForResponse(
           (response) =>
             response.url().endsWith('/notifications/preferences') &&
@@ -144,9 +163,7 @@ for (const denial of ['signed out', 'removed', 'replaced'] as const) {
         expect((await deniedCount).status()).toBe(deniedStatus);
         unread.release();
         reads.release();
-        if (denial === 'replaced')
-          await expect(page.getByRole('link', { name: 'Reload page' })).toBeVisible();
-        else await expect(page.getByRole('button', { name: 'Try again' }).first()).toBeVisible();
+        await expect(page.getByRole('link', { name: recoveryLabel[denial] })).toBeVisible();
         await expect(preference).toHaveCount(0);
         await expect(bell).toHaveAccessibleName('Notifications');
         await expect(bell).toBeFocused();
@@ -167,4 +184,100 @@ for (const denial of ['signed out', 'removed', 'replaced'] as const) {
       }
     },
   );
+}
+
+for (const source of ['save', 'read'] as const) {
+  for (const denial of ['signed out', 'removed', 'replaced'] as const) {
+    test(`the first recipient ${source} refusal offers usable recovery when ${denial} @phone`, async ({
+      page,
+      browser,
+    }) => {
+      const visit = await inbox(page);
+      const { chapter, lead } = visit;
+      // The same recipient can lose a reminder from their Home card or from the inbox.
+      const home = source === 'read' && denial === 'removed';
+      if (home) await page.goto('/' + chapter.slug + '/home');
+      const notice = page
+        .getByRole('list', { name: home ? 'Notifications' : 'Unread' })
+        .getByRole('link')
+        .first();
+      const preference = page.getByRole('checkbox', { name: 'Mentions' });
+      const bell = page.getByRole('banner').getByRole('link', { name: /Notifications/ });
+      await expect(bell).toHaveAccessibleName('Notifications, 2 unread');
+      await expect(notice).toBeVisible();
+      const first = source === 'save' ? '/notifications/preferences' : '/notifications/count';
+      const method = source === 'save' ? 'PUT' : 'GET';
+      const bound = await holdMemberResponse(page, chapter.at + first, method, {
+        beforeCommit: true,
+      });
+      const otherRead = await holdMemberResponse(
+        page,
+        chapter.at + '/notifications' + (home ? '' : '?unread=1'),
+        'GET',
+        { beforeCommit: true },
+      );
+      const actor = await browser.newContext({ storageState: lead });
+      try {
+        const [task] = (await chapter.kept()).tasks;
+        if (!task) throw new Error('Missing chapter task');
+        if (denial === 'replaced') await chapter.signInAs('greta');
+        if (source === 'save') await preference.press('Space');
+        else {
+          await mention(actor.request, visit, task.id);
+          await otherRead.held;
+          await notice.focus();
+        }
+        await bound.held;
+        const chosen =
+          source === 'read' && denial === 'replaced'
+            ? page.getByRole('link', { name: 'Home', exact: true })
+            : undefined;
+        if (chosen) await chosen.focus();
+        await endAccess(page, actor.request, visit, denial);
+        const attempts: string[] = [];
+        page.on('request', (request) => {
+          if (
+            request.method() === 'GET' &&
+            new URL(request.url()).pathname.startsWith(chapter.at + '/notifications')
+          )
+            attempts.push(request.url());
+        });
+        const answer = page.waitForResponse(
+          (r) =>
+            new URL(r.url()).pathname === chapter.at + first && r.request().method() === method,
+        );
+        bound.release();
+        expect((await answer).status()).toBe(denials[denial]);
+        const recovery = page.getByRole('link', { name: recoveryLabel[denial], exact: true });
+        await expect(chosen ?? recovery).toBeFocused();
+        await expect(recovery).toBeInViewport({ ratio: 1 });
+        await expect(bell).toHaveAccessibleName('Notifications');
+        await expect(notice).toHaveCount(0);
+        await expect(preference).toHaveCount(0);
+        otherRead.release();
+        if (source === 'read') await otherRead.delivered;
+        await page.evaluate(() => new Promise(requestAnimationFrame));
+        await expect(chosen ?? recovery).toBeFocused();
+        expect(attempts).toEqual([]);
+        await recovery.press('Enter');
+        if (denial === 'replaced') {
+          await expect(page).toHaveURL(visit.url);
+          await expect(bell).toHaveAccessibleName('Notifications, 0 unread');
+          await expect(page.getByText('You’re all caught up.')).toBeVisible();
+        } else {
+          await expect(page).toHaveURL('/');
+          await expect(
+            page.getByRole('heading', {
+              name:
+                denial === 'signed out' ? 'Sign in to your chapter' : 'You are not in a chapter',
+            }),
+          ).toBeVisible();
+        }
+      } finally {
+        bound.release();
+        otherRead.release();
+        await Promise.all([bound.remove(), otherRead.remove(), actor.close()]);
+      }
+    });
+  }
 }

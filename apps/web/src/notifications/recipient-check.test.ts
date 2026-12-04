@@ -1,27 +1,33 @@
 import { expect, it, vi } from 'vitest';
-import { checkRecipient, onRecipientCheck } from './recipient-check';
+import { ask } from '../api';
+import { denyRecipient, onRecipientDenial } from './recipient-check';
 
-it('rechecks each mounted view of only the named chapter and recipient', () => {
+it('passes the definitive reason to mounted views of only the named chapter and recipient', async () => {
+  const fetch = vi
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(new Response(null, { status: 404 }));
+  const refusal = await ask('/api/c/alpha/notifications/count').catch((error: unknown) => error);
+  fetch.mockRestore();
   const bell = vi.fn();
   const inbox = vi.fn();
   const otherMember = vi.fn();
   const otherChapter = vi.fn();
   const off = [
-    onRecipientCheck('alpha', 'first', bell),
-    onRecipientCheck('alpha', 'first', inbox),
-    onRecipientCheck('alpha', 'second', otherMember),
-    onRecipientCheck('beta', 'first', otherChapter),
+    onRecipientDenial('alpha', 'first', bell),
+    onRecipientDenial('alpha', 'first', inbox),
+    onRecipientDenial('alpha', 'second', otherMember),
+    onRecipientDenial('beta', 'first', otherChapter),
   ];
   try {
-    checkRecipient('alpha', 'first');
-    expect(bell).toHaveBeenCalledTimes(1);
-    expect(inbox).toHaveBeenCalledTimes(1);
+    denyRecipient('alpha', 'first', refusal);
+    expect(bell).toHaveBeenCalledExactlyOnceWith(refusal);
+    expect(inbox).toHaveBeenCalledExactlyOnceWith(refusal);
     expect(otherMember).not.toHaveBeenCalled();
     expect(otherChapter).not.toHaveBeenCalled();
   } finally {
     for (const stop of off) stop();
   }
-  checkRecipient('alpha', 'first');
+  denyRecipient('alpha', 'first', refusal);
   expect(bell).toHaveBeenCalledTimes(1);
   expect(inbox).toHaveBeenCalledTimes(1);
 });

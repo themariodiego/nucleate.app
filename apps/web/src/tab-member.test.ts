@@ -147,3 +147,40 @@ it.each(['owner', 'replacement'] as const)(
     }
   },
 );
+
+it('a sibling’s definitive refusal covers late reads and commits without starting another GET', async () => {
+  const { guard, reads, read } = tab();
+  guard.enter();
+  reads[0]?.resolve(owned('before'));
+  await reads[0]?.promise;
+  const pending = guard.ticket();
+  guard.check();
+  const error = await refusal(401);
+  guard.deny(error);
+  expect(guard.snapshot()).toEqual({ kind: 'refused', error });
+  expect(read).toHaveBeenCalledTimes(2);
+  reads[1]?.resolve(owned('old success'));
+  await reads[1]?.promise;
+  expect(guard.snapshot()).toEqual({ kind: 'refused', error });
+  await expect(pending?.resume(vi.fn())).resolves.toBe(false);
+});
+
+it('reports a verification refusal only for the current visit', async () => {
+  const first = deferred<MemberAnswer<string>>();
+  const second = deferred<MemberAnswer<string>>();
+  const read = vi
+    .fn<ReadMember<string>>()
+    .mockReturnValueOnce(first.promise)
+    .mockReturnValueOnce(second.promise);
+  const report = vi.fn();
+  const guard = createTabMember('alpha', 'ada', read, undefined, report);
+  guard.enter();
+  guard.check();
+  const error = await refusal(404);
+  first.reject(error);
+  await first.promise.catch(() => undefined);
+  expect(report).not.toHaveBeenCalled();
+  second.reject(error);
+  await second.promise.catch(() => undefined);
+  expect(report).toHaveBeenCalledExactlyOnceWith(error);
+});
