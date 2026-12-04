@@ -11,13 +11,12 @@ import {
 import { useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useStoredDraft } from '../use-comment-draft';
-import { text } from '../text';
+import { crewWords as w, text } from '../text';
 import { Button } from '../ui/button';
 import { Field } from '../ui/field';
 import { ComparedFields } from './draft-comparison';
 import { compareBudgetLine, editValues } from './crew-budget-changes';
 
-const w = text.crew;
 type Budget = NonNullable<Crew['budget']>;
 type Line = Budget['lines'][number];
 type WithoutMember<C> = C extends { expectedMember: string } ? Omit<C, 'expectedMember'> : never;
@@ -212,7 +211,7 @@ export function BudgetPanel({
   return (
     <section aria-labelledby={label} className="grid grid-cols-1 gap-16">
       <h2 id={label} className="text-title-sm">
-        {w.budget}
+        {text.crew.budget}
       </h2>
       <div className="grid grid-cols-1 gap-4 rounded-field bg-canvas p-16">
         <span className="w-fit text-title-sm">{amount(total('spent'), 'spent')}</span>
@@ -225,7 +224,7 @@ export function BudgetPanel({
         )}
       </div>
       {lines.length ? (
-        <ul aria-label={w.budget} className="divide-y divide-line">
+        <ul aria-label={text.crew.budget} className="divide-y divide-line">
           {lines.map((line) => (
             <li key={line.id} className="grid justify-items-start gap-4 py-8">
               <span className="w-fit wrap-anywhere">{line.name}</span>
@@ -324,7 +323,7 @@ export function BudgetPanel({
               {comparison.created && <p>{w.lineConflict}</p>}
               <ComparedFields
                 changes={comparison.changes.map(({ key, touched, ...values }) => ({
-                  label: key === 'name' ? w.item : w.field(w[key], currency),
+                  label: key === 'name' ? text.crew.item : w.field(text.crew[key], currency),
                   localLabel: touched ? text.planning.localValue : w.originalValue,
                   ...values,
                 }))}
@@ -406,7 +405,7 @@ export function BudgetPanel({
         <Field
           ref={first}
           data-crew-focus="item"
-          label={w.item}
+          label={text.crew.item}
           pattern={'.*\\S.*'}
           value={name}
           maxLength={120}
@@ -421,7 +420,7 @@ export function BudgetPanel({
             ref={plan}
             inputMode="decimal"
             data-crew-focus="planned"
-            label={w.field(w.planned, currency)}
+            label={w.field(text.crew.planned, currency)}
             value={planned}
             maxLength={24}
             required
@@ -435,7 +434,7 @@ export function BudgetPanel({
             ref={actual}
             inputMode="decimal"
             data-crew-focus="spent"
-            label={w.field(w.spent, currency)}
+            label={w.field(text.crew.spent, currency)}
             value={spent}
             maxLength={24}
             required
