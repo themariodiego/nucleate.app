@@ -151,9 +151,17 @@ test('reopening Notifications before a preference receipt settles refreshes the 
       .click();
     await expect(pref).toBeChecked();
     await pref.focus();
+    // Keep routing in place until the new form's post-commit read reaches the browser.
+    const refreshed = page.waitForResponse(
+      (reply) =>
+        reply.request().method() === 'GET' &&
+        new URL(reply.url()).pathname === chapter.at + '/notifications/preferences',
+    );
+    held.release();
+    expect((await refreshed).status()).toBe(200);
+    await expect(pref).not.toBeChecked();
+    await expect(pref).toBeFocused();
   } finally {
     await held.remove();
   }
-  await expect(pref).not.toBeChecked();
-  await expect(pref).toBeFocused();
 });
