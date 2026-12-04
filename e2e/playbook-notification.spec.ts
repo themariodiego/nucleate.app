@@ -102,14 +102,16 @@ test('A changed sign-in refuses the original notice without recording a receipt 
     if (switchBeforeLoad) {
       // Open the actual anchor, then switch before the new document loads its account.
       // The original inbox can independently cover itself when the other tab opens.
-      await page.context().route(
-        href,
-        async (navigation) => {
+      // A one-shot context route disables Chromium's last interceptor as the popup starts
+      // importing the app. Keep routing installed for this test; change the account only once.
+      let switched = false;
+      await page.context().route(href, async (navigation) => {
+        if (!switched) {
+          switched = true;
           await gamma.signInAs('carl');
-          await navigation.continue();
-        },
-        { times: 1 },
-      );
+        }
+        await navigation.continue();
+      });
     }
     if (hasTouch) {
       // The phone has no middle button. Open the rendered anchor's URL in a fresh document.
