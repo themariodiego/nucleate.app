@@ -26,7 +26,7 @@ jobs:
           import json,subprocess,shutil
           def git(*args):return subprocess.check_output(['git',*args],text=True).strip()
           paths=['docs/tracker/board.json','docs/tracker/board.md']
-          assert git('diff','--cached','--name-only').splitlines()==paths
+          assert git('diff','--cached','--name-only').splitlines()==[paths[0]]
           board=json.loads(Path(paths[0]).read_text())
           row=next(x for x in board['items'] if x['key']=='NA-50')
           old=json.loads(git('show','HEAD:docs/tracker/board.json'))
