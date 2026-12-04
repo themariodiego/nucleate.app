@@ -416,7 +416,7 @@ for (const focus of ['editor', 'bell', 'replacement'] as const) {
 }
 
 async function openCommentEditor(page: Page) {
-  const { check, comment } = await taskFromHome(page);
+  const { chapter, check, comment } = await taskFromHome(page);
   const posted = 'The table layout is ready.';
   await comment.fill(posted);
   await page.getByRole('button', { name: 'Add comment' }).press('Enter');
@@ -425,7 +425,7 @@ async function openCommentEditor(page: Page) {
     .filter({ hasText: posted })
     .getByRole('button', { name: 'Edit', exact: true })
     .press('Enter');
-  return { check, editor: page.getByRole('textbox', { name: 'Edit your comment' }) };
+  return { chapter, check, editor: page.getByRole('textbox', { name: 'Edit your comment' }) };
 }
 
 for (const draft of ['', commentText]) {
@@ -594,7 +594,7 @@ test('a late inline save preserves the newer edit @phone', async ({ page }) => {
     await write.delivered;
     await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
     await expect(editor).toHaveValue('Second revision.');
-    await expect(page.getByRole('status')).toContainText('Your newer changes are unsaved.');
+    await expect(page.getByRole('status').filter({ hasText: 'Your newer changes are unsaved.' })).toBeVisible();
   } finally {
     await write.remove();
   }
@@ -717,4 +717,37 @@ test('the verified inline editor handles a missing comment and invalid input loc
   await save.press('Enter');
   await expect(page.getByRole('status').filter({ hasText: 'That comment is gone.' })).toBeVisible();
   await expect(editor).toHaveValue('Ready for the next shift.');
+});
+
+test('the verified comment editor covers a real member mismatch without a tab return @phone', async ({
+  page,
+}) => {
+  const { chapter, editor } = await openCommentEditor(page);
+  const { note, links } = await handIn(page);
+  const me = meSchema.parse(await (await page.request.get(chapter.at + '/me')).json());
+  await editor.fill('Updated table layout.');
+  await chapter.signInAs('greta');
+  const reply = page.waitForResponse(
+    (response) => response.request().method() === 'PUT' && response.url().includes('/comments/'),
+  );
+  await page.getByRole('button', { name: 'Save', exact: true }).press('Enter');
+  const answered = await reply;
+  expect(await answered.request().headerValue('x-expected-member')).toBe(me.member.id);
+  expect(answered.status()).toBe(412);
+  await expect(page.getByRole('button', { name: 'Reload page' })).toBeVisible();
+  await expect(editor).toHaveCount(0);
+  await expect(note).toHaveCount(0);
+  await expect(links).toHaveCount(0);
+});
+
+test('the verified write recognizes a signed-out member on a current refusal @phone', async ({
+  page,
+}) => {
+  const { comment } = await taskFromHome(page);
+  await handIn(page);
+  await comment.fill(commentText);
+  await page.route('**/tasks/*/comments', (route) => route.fulfill({ status: 401 }));
+  await page.getByRole('button', { name: 'Add comment' }).press('Enter');
+  await expect(page.getByRole('link', { name: 'Sign in again' })).toBeVisible();
+  await covered(page);
 });

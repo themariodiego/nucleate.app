@@ -1074,10 +1074,19 @@ export class ChapterStore extends DurableObject<Env> {
    * Hands a task in for review, for the member who holds it (`tasks.ts`), in one transaction: the
    * submission is kept, the task is in review, and its reviewer is told. Nothing for anybody else.
    */
-  async submitTask(userId: string, id: string, asked: Submit, now: Date): Promise<TaskAnswer> {
-    return this.#boardChanged(
-      await this.#write(userId, now, (tx, actor) => submitTask(tx, actor, id, asked, now)),
+  async submitTask(
+    userId: string,
+    id: string,
+    asked: Submit,
+    now: Date,
+    expected?: string,
+  ): Promise<TaskAnswer | 'member-changed'> {
+    const answer = await this.#write(userId, now, (tx, actor) =>
+      expected === undefined || expected === actor.id
+        ? submitTask(tx, actor, id, asked, now)
+        : ('member-changed' as const),
     );
+    return answer === 'member-changed' ? answer : this.#boardChanged(answer);
   }
 
   /**

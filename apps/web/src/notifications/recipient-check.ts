@@ -1,4 +1,8 @@
+import { createContext } from 'react';
 import { responseStatus } from '../api';
+
+/** Handles a confirmed member mismatch for the notification visit which issued the write. */
+export const RecordWriteRefusal = createContext<(error: unknown) => boolean>(() => false);
 
 export const notificationRead = 'notification-read';
 const checks = new EventTarget();

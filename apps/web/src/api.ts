@@ -193,10 +193,12 @@ async function moveTask(
   id: string,
   move: TaskMove,
   asked?: GiveBack | Assign | Submit | SendBack,
+  expected?: string,
 ) {
   try {
     const at = `/api/c/${chapter}/tasks/${id}/${move}`;
-    return taskSchema.parse(await (await ask(at, 'POST', asked)).json());
+    const headers = expected ? { 'X-Expected-Member': expected } : undefined;
+    return taskSchema.parse(await (await ask(at, 'POST', asked, headers)).json());
   } catch (error) {
     if (!(error instanceof Refused) || error.said?.status !== 409) throw error;
     return taskRefusedSchema.parse(await error.said.json());

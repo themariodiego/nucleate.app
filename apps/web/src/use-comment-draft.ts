@@ -1,5 +1,5 @@
 import { commentDraftSchema, type CommentDraft } from '@nucleate/shared';
-import { createContext, useState, useSyncExternalStore } from 'react';
+import { createContext, useContext, useState, useSyncExternalStore } from 'react';
 
 /**
  * A comment being written, new or an edit of one's own, survives a reload and a visit elsewhere
@@ -8,14 +8,14 @@ import { createContext, useState, useSyncExternalStore } from 'react';
  * kept is nothing being written. A browser that keeps nothing still holds a draft until the page
  * is left.
  */
-export function useKeptDraft(key: string, memory?: Map<string, DraftCell<CommentDraft>>) {
+export function useKeptDraft(key: string, retained?: DraftCell<CommentDraft>) {
   return useStoredDraft(
     key,
     commentDraftSchema,
     (draft) => draft.text === '',
     'localStorage',
     undefined,
-    memory,
+    retained,
   );
 }
 function draftCell<T>(initial: T | undefined) {
@@ -37,8 +37,44 @@ function draftCell<T>(initial: T | undefined) {
 }
 
 type DraftCell<T> = ReturnType<typeof draftCell<T>>;
-export type CommentDraftMemory = Map<string, DraftCell<CommentDraft>>;
+interface CommentEditor {
+  draft: DraftCell<CommentDraft>;
+  saving: DraftCell<boolean>;
+}
+export type CommentDraftMemory = Map<string, CommentEditor>;
 export const TaskCommentMemory = createContext<CommentDraftMemory | undefined>(undefined);
+
+/** The task owns the field and its pending request even while fresh activity replaces the row. */
+export function useTaskCommentDraft(key: string) {
+  const memory = useContext(TaskCommentMemory);
+  const [editor] = useState(() => {
+    const existing = memory?.get(key);
+    if (existing) return existing;
+    const created = {
+      draft: draftCell(storedDraft(key, commentDraftSchema)),
+      saving: draftCell(false),
+    };
+    memory?.set(key, created);
+    return created;
+  });
+  const [draft, setDraft, , clearRevision] = useKeptDraft(key, editor.draft);
+  const busy = useSyncExternalStore(editor.saving.subscribe, editor.saving.read) === true;
+  return {
+    draft,
+    setDraft,
+    clearRevision,
+    busy,
+    hasDraft: () => editor.draft.read() !== undefined,
+    begin() {
+      if (editor.saving.read()) return false;
+      editor.saving.write(true);
+      return true;
+    },
+    finish() {
+      editor.saving.write(false);
+    },
+  };
+}
 
 interface DraftSchema<T> {
   safeParse: (input: unknown) => { success: true; data: T } | { success: false };
@@ -64,18 +100,14 @@ export function useStoredDraft<T extends { submissionId?: string | undefined }>(
   empty?: (draft: T) => boolean,
   storage: 'localStorage' | 'sessionStorage' = 'localStorage',
   fallback?: 'localStorage',
-  memory?: Map<string, DraftCell<T>>,
+  retained?: DraftCell<T>,
 ) {
   const stores = fallback ? [storage, fallback] : [storage];
-  const [cell] = useState(() => {
-    const existing = memory?.get(key);
-    if (existing) return existing;
-    const created = draftCell(
-      storedDraft(key, schema, storage) ?? (fallback && storedDraft(key, schema, fallback)),
-    );
-    memory?.set(key, created);
-    return created;
-  });
+  const [cell] = useState(
+    () =>
+      retained ??
+      draftCell(storedDraft(key, schema, storage) ?? (fallback && storedDraft(key, schema, fallback))),
+  );
   const draft = useSyncExternalStore(cell.subscribe, cell.read, cell.read);
   const change = (next: T | undefined) => {
     const previous = cell.read();
@@ -109,7 +141,7 @@ export function useStoredDraft<T extends { submissionId?: string | undefined }>(
     return true;
   };
   const clearRevision = (sent: T) => {
-    if (cell.read() !== sent) return;
+    if (cell.read() !== sent) return false;
     cell.write(undefined);
     for (const store of stores) {
       try {
@@ -119,6 +151,7 @@ export function useStoredDraft<T extends { submissionId?: string | undefined }>(
         // A memory-only edit was cleared above.
       }
     }
+    return true;
   };
   return [draft, change, clearSubmitted, clearRevision] as const;
 }

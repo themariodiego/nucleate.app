@@ -1,6 +1,6 @@
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { api, responseStatus } from '../api';
+import { api, memberChanged, responseStatus } from '../api';
 import { MemberChanged } from '../ui/member-changed';
 import { useMe } from '../shell/chapter';
 import { noticeEntryWords, text } from '../text';
@@ -8,7 +8,7 @@ import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { titleLink } from '../ui/title-link';
 import { openedNotification, readNotificationOnce } from './notification-entry';
-import { notificationRead } from './recipient-check';
+import { denyRecipient, notificationRead, RecordWriteRefusal } from './recipient-check';
 import { useRecipient } from './use-recipient';
 import { RecordDestination } from './record-destination';
 
@@ -114,6 +114,12 @@ export default function OpenNotification({
       state: document.activeElement === heading.current ? { pressed: 'ifUnclaimed' } : {},
     });
   }, [target, router, to, chapter.slug, sameRecord, openedAt, opened, covered, entry]);
+  const visit = guard.currentVisit();
+  const refusedWrite = (error: unknown) => {
+    if (!memberChanged(error) && responseStatus(error) !== 401) return false;
+    if (visit()) denyRecipient(chapter.slug, member.id, error);
+    return true;
+  };
   const fallback = (
     <Card className="grid justify-items-start gap-16">
       <h1 ref={heading} tabIndex={-1} aria-live="polite" className="text-title-sm">
@@ -160,11 +166,11 @@ export default function OpenNotification({
       <RecordDestination
         key={receipt + openedAt}
         kind={sameRecord ? target.kind : undefined}
-        currentVisit={sameRecord ? guard.currentVisit() : undefined}
+        currentVisit={sameRecord ? visit : undefined}
         beforeCover={beforeCover}
         fallback={fallback}
       >
-        {children}
+        <RecordWriteRefusal value={refusedWrite}>{children}</RecordWriteRefusal>
       </RecordDestination>
     );
   return fallback;

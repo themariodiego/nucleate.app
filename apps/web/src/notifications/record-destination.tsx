@@ -49,8 +49,11 @@ export function RecordDestination({
       if (
         field.isConnected &&
         !document.activeElement?.closest('dialog:modal') &&
-        field !== place.current &&
-        field.dataset.memberFocus === place.current?.dataset.memberFocus
+        place.current &&
+        !place.current.isConnected &&
+        Array.from(field.closest('li')?.querySelectorAll<HTMLElement>('[data-member-focus]') ?? []).some(
+          (control) => control.dataset.memberFocus === place.current?.dataset.memberFocus,
+        )
       )
         restore('ready');
     },

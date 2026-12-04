@@ -18,8 +18,9 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { TaskCommentMemory, useKeptDraft } from '../use-comment-draft';
+import { TaskCommentMemory, useTaskCommentDraft } from '../use-comment-draft';
 import { api, photoAt, refusalOf, useAnswer, wasAnswered } from '../api';
+import { RecordWriteRefusal } from '../notifications/recipient-check';
 import { useMe } from '../shell/chapter';
 import { text } from '../text';
 import { AskSheet } from '../ui/ask-sheet';
@@ -31,7 +32,7 @@ import { RecordEditorReady } from '../ui/member-focus';
 import { NotLoaded } from '../ui/not-loaded';
 import { Bar } from '../ui/skeleton';
 import { useToast } from '../ui/toast';
-import { bodyOf, CommentField, draftOf, emptyDraft, type Draft } from './comment-field';
+import { bodyOf, CommentField, draftOf, emptyDraft } from './comment-field';
 
 const words = text.tasks.activity;
 
@@ -127,7 +128,9 @@ function notAComment(body: string): string | undefined {
 /** What the server's refusal of a comment means to its writer: a toast, and the activity asked for anew. */
 function useRefusalToast(refresh: () => void) {
   const showToast = useToast();
+  const refusedWrite = useContext(RecordWriteRefusal);
   return (error: unknown) => {
+    if (refusedWrite(error)) return;
     const refusal = refusalOf(error);
     if (refusal === 'not-found' || refusal === 'not-allowed') showToast({ message: words.gone });
     else showToast({ message: wasAnswered(error) ? words.notKept : words.noAnswer });
@@ -146,7 +149,7 @@ function useWriteComment(taskId: string, refresh: () => void, comment?: string) 
   const { chapter, member } = useMe();
   const showToast = useToast();
   const failed = useRefusalToast(refresh);
-  const [busy, setBusy] = useState(false);
+  const field = useTaskCommentDraft(draftKey(chapter.slug, taskId, member.id, comment));
   const [refused, setRefused] = useState<string>();
   const [tries, setTries] = useState(0);
   const refuse = (said: string) => {
@@ -155,44 +158,36 @@ function useWriteComment(taskId: string, refresh: () => void, comment?: string) 
     return false;
   };
   /** Sends a draft; whether it was kept. A draft that is no comment is refused on the page. */
-  const write = async (draft: Draft, said: string) => {
-    if (busy) return false;
+  const write = async (said: string, control: HTMLTextAreaElement | null) => {
+    const draft = field.draft ?? emptyDraft;
     const body = bodyOf(draft);
     const wrong = notAComment(body);
-    if (wrong) return refuse(wrong);
-    setBusy(true);
+    if (wrong) {
+      control?.focus();
+      return refuse(wrong);
+    }
+    if (!field.begin()) return false;
     setRefused(undefined);
     return api.writeComment(chapter.slug, taskId, body.trim(), comment, member.id).then(
       (answer) => {
-        setBusy(false);
         if ('refused' in answer) return refuse(refusedSaid(answer.refused));
-        showToast({ message: said });
+        const cleared = field.clearRevision(draft);
+        showToast({ message: comment && !cleared && field.hasDraft() ? words.savedEarlier : said });
         refresh();
         return true;
       },
-      (error: unknown) => {
-        setBusy(false);
-        return failed(error);
-      },
-    );
+      failed,
+    ).finally(field.finish);
   };
-  return { busy, refused, tries, write };
+  return { draft: field.draft, setDraft: field.setDraft, busy: field.busy, refused, tries, write };
 }
 
 /** The field a new comment is written in, with Add comment, at the end of the activity. */
 function NewComment({ taskId, refresh }: { taskId: string; refresh: () => void }) {
-  const { chapter, member } = useMe();
-  const memory = useContext(TaskCommentMemory);
-  const [kept, setDraft, , clearRevision] = useKeptDraft(
-    draftKey(chapter.slug, taskId, member.id),
-    memory,
-  );
-  const draft = kept ?? emptyDraft;
   const writer = useWriteComment(taskId, refresh);
   const field = useRef<HTMLTextAreaElement>(null);
   const add = async () => {
-    if (await writer.write(draft, words.added)) clearRevision(draft);
-    else field.current?.focus();
+    if ((await writer.write(words.added, field.current)) === false) field.current?.focus();
   };
   return (
     <div className="grid grid-cols-1 justify-items-start gap-16">
@@ -200,8 +195,8 @@ function NewComment({ taskId, refresh }: { taskId: string; refresh: () => void }
         ref={field}
         label={words.comment}
         focusKey="new-comment"
-        draft={draft}
-        onChange={setDraft}
+        draft={writer.draft ?? emptyDraft}
+        onChange={writer.setDraft}
         error={writer.refused}
         errorNumber={writer.tries}
       />
@@ -242,12 +237,9 @@ function CommentRow({
   refresh: () => void;
   onDelete: () => void;
 }) {
-  const { chapter, member } = useMe();
-  const memory = useContext(TaskCommentMemory);
-  const [draft, setDraft, , clearRevision] = useKeptDraft(
-    draftKey(chapter.slug, taskId, member.id, comment.id),
-    memory,
-  );
+  const { chapter } = useMe();
+  const writer = useWriteComment(taskId, refresh, comment.id);
+  const { draft, setDraft } = writer;
   const editor = useRef<HTMLTextAreaElement>(null);
   const editorReady = useContext(RecordEditorReady);
   const [openedHere, setOpenedHere] = useState(false);
@@ -255,10 +247,6 @@ function CommentRow({
   useLayoutEffect(() => {
     if (editing && editor.current) editorReady?.(editor.current);
   }, [editing, editorReady]);
-  const writer = useWriteComment(taskId, refresh, comment.id);
-  const save = async () => {
-    if (draft && (await writer.write(draft, words.saved))) clearRevision(draft);
-  };
   // A quiet button's own padding is pulled back, so that its word stands under the words above.
   const controls = (
     <KeyboardPlace>
@@ -267,17 +255,19 @@ function CommentRow({
           <>
             <Button
               key="save"
+              data-member-focus={comment.id + ':save'}
               variant="secondary"
               dense
               loading={writer.busy}
               {...oncePerGesture(() => {
-                void save();
+                void writer.write(words.saved, editor.current);
               })}
             >
               {words.save}
             </Button>
             <Button
               key="cancel"
+              data-member-focus={comment.id + ':cancel'}
               variant="quiet"
               dense
               onClick={() => {
