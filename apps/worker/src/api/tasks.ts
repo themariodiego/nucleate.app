@@ -97,7 +97,13 @@ export const tasks = new Hono<InChapter>()
     const [id, asked] = [idIn(c), await bodyOf(c, submitSchema)];
     if (!asked || !id) return c.body(null, 400);
     const store = chapterStore(c.env, c.var.chapter);
-    const answer = await store.submitTask(c.var.userId, id, asked, clock.now(), c.req.header('X-Expected-Member'));
+    const answer = await store.submitTask(
+      c.var.userId,
+      id,
+      asked,
+      clock.now(),
+      c.req.header('X-Expected-Member'),
+    );
     return answered(c, answer, 200);
   })
   .post('/:id/approve', async (c) => {

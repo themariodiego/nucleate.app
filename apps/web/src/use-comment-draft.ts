@@ -106,7 +106,9 @@ export function useStoredDraft<T extends { submissionId?: string | undefined }>(
   const [cell] = useState(
     () =>
       retained ??
-      draftCell(storedDraft(key, schema, storage) ?? (fallback && storedDraft(key, schema, fallback))),
+      draftCell(
+        storedDraft(key, schema, storage) ?? (fallback && storedDraft(key, schema, fallback)),
+      ),
   );
   const draft = useSyncExternalStore(cell.subscribe, cell.read, cell.read);
   const change = (next: T | undefined) => {

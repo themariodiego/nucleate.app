@@ -168,16 +168,16 @@ function useWriteComment(taskId: string, refresh: () => void, comment?: string) 
     }
     if (!field.begin()) return false;
     setRefused(undefined);
-    return api.writeComment(chapter.slug, taskId, body.trim(), comment, member.id).then(
-      (answer) => {
+    return api
+      .writeComment(chapter.slug, taskId, body.trim(), comment, member.id)
+      .then((answer) => {
         if ('refused' in answer) return refuse(refusedSaid(answer.refused));
         const cleared = field.clearRevision(draft);
         showToast({ message: comment && !cleared && field.hasDraft() ? words.savedEarlier : said });
         refresh();
         return true;
-      },
-      failed,
-    ).finally(field.finish);
+      }, failed)
+      .finally(field.finish);
   };
   return { draft: field.draft, setDraft: field.setDraft, busy: field.busy, refused, tries, write };
 }

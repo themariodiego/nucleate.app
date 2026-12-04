@@ -596,7 +596,9 @@ test('a late inline save preserves the newer edit @phone', async ({ page }) => {
     await write.delivered;
     await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
     await expect(editor).toHaveValue('Second revision.');
-    await expect(page.getByRole('status').filter({ hasText: 'Your newer changes are unsaved.' })).toBeVisible();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Your newer changes are unsaved.' }),
+    ).toBeVisible();
   } finally {
     await write.remove();
   }
@@ -639,7 +641,10 @@ test('the verified inline editor retains its pending save until the first write 
 for (const action of ['Save', 'Cancel'] as const) {
   for (const elsewhere of [false, true]) {
     test(
-      'the verified inline editor restores ' + action + (elsewhere ? ' only if focus stayed' : '') + ' @phone',
+      'the verified inline editor restores ' +
+        action +
+        (elsewhere ? ' only if focus stayed' : '') +
+        ' @phone',
       async ({ page }) => {
         const { check, editor } = await openCommentEditor(page);
         const button = page.getByRole('button', { name: action, exact: true });
@@ -663,7 +668,10 @@ for (const action of ['Save', 'Cancel'] as const) {
 for (const action of ['comment', 'hand-in'] as const) {
   for (const retired of [false, true]) {
     test(
-      'the verified write handles a ' + (retired ? 'retired ' : 'current ') + action + ' refusal @phone',
+      'the verified write handles a ' +
+        (retired ? 'retired ' : 'current ') +
+        action +
+        ' refusal @phone',
       async ({ page }) => {
         const { chapter, comment, check } = await taskFromHome(page);
         const { note, links } = await handIn(page);
@@ -672,7 +680,9 @@ for (const action of ['comment', 'hand-in'] as const) {
         const write = await holdMemberResponse(page, target, 'POST', { refuseBeforeCommit: 412 });
         const incoming = page.waitForRequest(target);
         try {
-          await page.getByRole('button', { name: action === 'comment' ? 'Add comment' : 'Send for review' }).press('Enter');
+          await page
+            .getByRole('button', { name: action === 'comment' ? 'Add comment' : 'Send for review' })
+            .press('Enter');
           await write.held;
           const sent = await incoming;
           if (retired)
