@@ -100,28 +100,35 @@ test('A changed sign-in refuses the original notice without recording a receipt 
   const openRowInNewTab = async (switchBeforeLoad = false) => {
     const href = await row.evaluate((anchor: HTMLAnchorElement) => anchor.href);
     const memberPath = gamma.at + '/me';
+    const releaseKey = 'popup-account-' + gamma.slug;
     if (switchBeforeLoad) {
       // Change accounts after the native activation but before the popup asks who is signed in.
       // Intercepting its document can strand Chromium's module imports on a blank page.
-      let switching: Promise<void> | undefined;
-      await page
-        .context()
-        .exposeFunction('switchPopupMember', () => (switching ??= gamma.signInAs('carl')));
       await page.context().addInitScript(
-        ({ href, memberPath }) => {
+        ({ href, memberPath, releaseKey }) => {
           if (location.href !== href) return;
+          const switched = new Promise<void>((resolve) => {
+            if (localStorage.getItem(releaseKey)) {
+              resolve();
+              return;
+            }
+            const resume = (event: StorageEvent) => {
+              if (event.key !== releaseKey || !event.newValue) return;
+              window.removeEventListener('storage', resume);
+              resolve();
+            };
+            window.addEventListener('storage', resume);
+          });
           const send = window.fetch.bind(window);
           window.fetch = async (resource, init) => {
             if (resource === memberPath) {
-              await (
-                window as unknown as { switchPopupMember: () => Promise<void> }
-              ).switchPopupMember();
+              await switched;
               window.fetch = send;
             }
             return send(resource, init);
           };
         },
-        { href, memberPath },
+        { href, memberPath, releaseKey },
       );
     }
     const account = page.context().waitForEvent('response', {
@@ -132,9 +139,17 @@ test('A changed sign-in refuses the original notice without recording a receipt 
     if (hasTouch) {
       // The phone has no middle button. Open the rendered anchor's URL in a fresh document.
       const tab = await page.context().newPage();
-      await tab.goto(href);
+      await tab.goto(href, { waitUntil: 'commit' });
     } else {
       await row.click({ button: 'middle' });
+    }
+    if (switchBeforeLoad) {
+      // Release from the already-running opener. A native popup can be loading before
+      // Playwright announces its Page, so it must not call into the test runner to make progress.
+      await gamma.signInAs('carl');
+      await page.evaluate((key) => {
+        localStorage.setItem(key, 'ready');
+      }, releaseKey);
     }
     // A native popup can initially be blank and in the background. Select it as a reader would.
     const tab = await opened;
