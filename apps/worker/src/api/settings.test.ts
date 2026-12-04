@@ -482,3 +482,35 @@ it('goes back to what a chapter starts with when the demo data is loaded again',
     timeZoneSaved: false,
   });
 });
+
+it('binds a settings view and its edits to the authenticated chapter lead', async () => {
+  const greta = await signedIn('alpha.lead');
+  const nora = await signedIn('alpha.coordinator');
+  const first = memberId('alpha.lead');
+  const next = memberId('alpha.coordinator');
+  expect((await greta.changeMember('alpha.coordinator', { role: 'lead' })).status).toBe(200);
+  expect(
+    (
+      await ask('/api/c/alpha/settings', {
+        headers: { ...nora.headers, 'X-Expected-Member': first },
+      })
+    ).status,
+  ).toBe(412);
+  const bound = await ask('/api/c/alpha/settings', {
+    headers: { ...nora.headers, 'X-Expected-Member': next },
+  });
+  expect(await bound.json()).toMatchObject({ memberId: next });
+  for (const change of [{ budgetLimitMinor: 125 }, { currency: 'EUR' }]) {
+    expect((await nora.change(change)).status).toBe(400);
+    expect((await nora.change({ ...change, expectedMember: first })).status).toBe(412);
+  }
+  expect((await nora.change({ name: 'Stale name', expectedMember: first })).status).toBe(412);
+  expect(await nora.settings()).toMatchObject({
+    settings: { currency: 'DKK', budgetLimitMinor: null, name: 'Alpha' },
+    history: [],
+  });
+  expect(
+    (await nora.change({ currency: 'EUR', budgetLimitMinor: 12500, expectedMember: next })).status,
+  ).toBe(200);
+  expect((await nora.change({ name: 'Alpha volunteers' })).status).toBe(200);
+});
