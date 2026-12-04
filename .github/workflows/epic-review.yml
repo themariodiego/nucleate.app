@@ -1,4 +1,4 @@
-name: Check the notification accessibility walkthrough
+name: Inspect the phone modal contrast calculation
 on:
   push:
     branches: [chore/epic-6-visual-review]
@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        width: [390, 1440]
+        width: [390]
     runs-on: ubuntu-24.04
     # One Epic 6 run reached case 524 of 610 in 90 minutes after a 25-minute package install.
     # Budget for the remaining phone cases and for uploading failure artifacts.
@@ -65,15 +65,16 @@ jobs:
           EPIC6_GATE_WIDTH: ${{ matrix.width }}
           E2E_OUTPUT: preflight-recipient
         run: |
-          cp verification/.epic6-gate/recipient-screens.spec.ts e2e/epic6-recipient-probe.spec.ts
+          cp verification/.epic6-gate/diagnose-modal.spec.ts e2e/epic6-recipient-probe.spec.ts
           pnpm seed
-          pnpm exec playwright test --workers=1 --project=verify e2e/epic6-recipient-probe.spec.ts
+          pnpm exec playwright test --workers=1 --project=verify e2e/epic6-recipient-probe.spec.ts -g "native unsaved-work dialog"
       - name: Preserve the screen observations
         if: ${{ always() && !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: recipient-probe-${{ matrix.width }}
           path: |
+            recipient-modal-diagnostic.png
             preflight-recipient/results.json
             preflight-recipient/**/error-context.md
             preflight-recipient/**/test-failed-*.png
