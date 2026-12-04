@@ -1,7 +1,7 @@
-import { playbooksSchema } from '@nucleate/shared';
+import { meSchema, playbooksSchema } from '@nucleate/shared';
 import { expect } from '@playwright/test';
 import { test } from './support/evidence';
-import { gammaWith } from './support/gamma';
+import { gammaWith, names } from './support/gamma';
 import { holdAnswers } from './support/keyboard';
 import { holdMemberResponse } from './support/member-tab';
 
@@ -124,7 +124,17 @@ test('A changed sign-in refuses the original notice without recording a receipt 
     return opened;
   };
   await expect(row).toBeVisible();
+  // Chromium announces a native middle-click tab while its document can still be blank.
+  // Select it as a reader would, then check which member its own shell actually loaded.
+  const account = page.context().waitForEvent('response', {
+    predicate: (reply) =>
+      new URL(reply.url()).pathname === gamma.at + '/me' && reply.frame().page() !== page,
+  });
   const native = await openRowInNewTab(true);
+  await native.bringToFront();
+  const reply = await account;
+  expect(reply.frame().page()).toBe(native);
+  expect(meSchema.parse(await reply.json()).member.name).toBe(names.carl);
   await expect(
     native.getByRole('heading', { name: 'This notification could not be opened' }),
   ).toBeVisible();
