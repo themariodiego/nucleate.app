@@ -71,10 +71,16 @@ function Settings({ chapter, member }: { chapter: Me['chapter']; member: string 
             <NotLoaded announce says={words.notLoaded} retry={guard.check} />
           ))}
       </Card>
-      {(kept || waiting) && (
+      {(kept ?? waiting) && (
         <section aria-labelledby={headingId} hidden={!ready && !waiting}>
           <Card className="grid grid-cols-1 gap-16">
-            <h2 id={headingId} ref={historyTitle} tabIndex={-1} className="text-title-sm">
+            <h2
+              id={headingId}
+              data-member-focus="history-heading"
+              ref={historyTitle}
+              tabIndex={-1}
+              className="text-title-sm"
+            >
               {words.history}
             </h2>
             {kept && <History covered={!ready} history={kept.history} older={kept.older} />}

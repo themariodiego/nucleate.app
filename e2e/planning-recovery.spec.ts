@@ -628,6 +628,7 @@ test('a crossed settings receipt stays with its original lead @phone', async ({ 
   await page.goto('/' + gamma.slug + '/settings');
   const name = page.getByLabel('Chapter name', { exact: true });
   await name.fill('Saved by Greta');
+  await page.getByRole('radio', { name: 'Purple', exact: true }).check();
   const reply = await holdMemberResponse(page, path, 'PATCH');
   await button(page, 'Save changes').click();
   expect(await reply.held).toBe(200);
@@ -639,6 +640,7 @@ test('a crossed settings receipt stays with its original lead @phone', async ({ 
     },
     switchAccount: async () => {
       await gamma.signInAs('nora');
+      await gamma.send('PATCH', path, { name: 'Successor chapter name', accent: 'blue' });
     },
     whileHeld: async () => {
       reply.release();
@@ -647,9 +649,13 @@ test('a crossed settings receipt stays with its original lead @phone', async ({ 
   });
   await expect(page.getByText(/sign-in.*changed/i)).toBeVisible();
   await expect(page.getByText('Settings saved.', { exact: true })).toHaveCount(0);
+  await expect(page.getByText(/How Gamma works/)).toBeVisible();
+  await expect(page.locator('[data-accent]').first()).toHaveAttribute('data-accent', 'green');
   await reply.remove();
   await page.reload();
-  await expect(name).toHaveValue('Saved by Greta');
+  await expect(name).toHaveValue('Successor chapter name');
+  await expect(page.getByText(/How Successor chapter name works/)).toBeVisible();
+  await expect(page.locator('[data-accent]').first()).toHaveAttribute('data-accent', 'blue');
 });
 
 test('settings access lost by the same lead discards the form on return @phone', async ({

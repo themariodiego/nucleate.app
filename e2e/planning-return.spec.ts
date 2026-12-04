@@ -170,7 +170,7 @@ test('a returning lead keeps the expanded history row, then its section if that 
   const gamma = await gammaWith(page);
   const api = gamma.at + '/settings';
   const add = async (n: number) => {
-    for (let i = 0; i < n; i++) await gamma.send('PATCH', api, { name: 'Change ' + i });
+    for (let i = 0; i < n; i++) await gamma.send('PATCH', api, { name: 'Change ' + String(i) });
   };
   await add(45);
   await page.goto('/' + gamma.slug + '/settings');
@@ -225,4 +225,71 @@ test('a settled settings confirmation disappears when its lead leaves the tab @p
   });
   await expect(button(page, 'Reload page')).toBeVisible();
   await expect(toast).toHaveCount(0);
+});
+
+test('the returning settings lead can continue from defaults, a currency menu and a radio @phone', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page);
+  const api = gamma.at + '/settings';
+  await page.goto('/' + gamma.slug + '/settings');
+  const name = page.getByLabel('Chapter name', { exact: true });
+  await expect(name).toHaveValue('Gamma');
+  const revisit = async (field: Locator) => {
+    await returnToMemberTab(page, {
+      url: api,
+      covered: () => expect(field).toHaveCount(0),
+      afterRelease: () => expect(field).toBeFocused(),
+    });
+  };
+  await selectText(name, 2, 2);
+  await revisit(name);
+  await page.keyboard.type('m');
+  await expect(name).toHaveValue('Gammma');
+  await page.keyboard.press('Tab');
+  await expect(page.getByLabel('Time zone', { exact: true })).toBeFocused();
+  const blue = page.getByRole('radio', { name: 'Blue', exact: true });
+  await blue.check();
+  await revisit(blue);
+  await expect(blue).toBeChecked();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('radio', { name: 'Purple', exact: true })).toBeChecked();
+  const currency = page.getByLabel('Event budget currency');
+  await currency.focus();
+  await revisit(currency);
+  await page.keyboard.press('Tab');
+  await expect(page.getByLabel('Second approval above (DKK)')).toBeFocused();
+});
+
+test('a refusal from an earlier settings visit preserves reverified access and a newer unsent edit @phone', async ({
+  page,
+}) => {
+  const gamma = await gammaWith(page);
+  const api = gamma.at + '/settings';
+  await page.goto('/' + gamma.slug + '/settings');
+  const name = page.getByLabel('Chapter name', { exact: true });
+  await name.fill('Submitted by Greta');
+  const previous = await holdMemberResponse(page, api, 'PATCH', { refuseBeforeCommit: 403 });
+  try {
+    await button(page, 'Save changes').press('Enter');
+    await previous.held;
+    await name.fill('Later by Greta');
+    await selectText(name, 0, 5);
+    await returnToMemberTab(page, {
+      url: api,
+      covered: () => expect(name).toHaveCount(0),
+      afterRelease: () => expect(name).toBeFocused(),
+    });
+    previous.release();
+    await previous.delivered;
+    await expect(button(page, 'Save changes')).not.toHaveAttribute('aria-busy', 'true');
+    await expect(name).toBeFocused();
+    await page.keyboard.type('Meetup');
+    await expect(name).toHaveValue('Meetup by Greta');
+    await expect(page.getByText(/How Gamma works/)).toBeVisible();
+    await button(page, 'Save changes').press('Enter');
+    await expect(page.getByText(/How Meetup by Greta works/)).toBeVisible();
+  } finally {
+    await previous.remove();
+  }
 });
