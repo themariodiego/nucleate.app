@@ -1,4 +1,4 @@
-name: NA-50 task return green
+name: NA-50 build verification
 
 on:
   push:
@@ -10,13 +10,12 @@ permissions:
 
 # A newer push to the same pull request ends the run of the older one: its minutes would be wasted.
 concurrency:
-  group: q90-draft-focus-epic-6-independent-${{ github.ref }}
+  group: epic-6-independent-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   checks:
-    name: NA-50 covered task feedback
-    # The system a builder's cloud session has, so both machines draw and cut videos alike.
+    name: Static and Worker checks
     runs-on: ubuntu-24.04
     # One Epic 6 run reached case 524 of 610 in 90 minutes after a 25-minute package install.
     # Budget for the remaining phone cases and for uploading failure artifacts.
@@ -58,12 +57,488 @@ jobs:
       - name: Check the machine
         run: pnpm app:doctor
 
-      - name: Exercise named task feedback, retry navigation and inline focus
-        run: pnpm exec playwright test --workers=1 --project=verify --project=phone e2e/notification-destination.spec.ts --grep 'named assignment feedback|already claimed task|refreshed inline comment edit'
-      - name: Keep private results
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Lint
+        run: pnpm lint
+      - name: Related unit and Worker tests
+        run: pnpm test:related apps/web/src/notifications/open-notification.tsx apps/web/src/notifications/record-destination.tsx apps/web/src/tab-member.ts apps/web/src/tasks/activity.tsx apps/web/src/tasks/comment-field.tsx apps/web/src/tasks/submit-form.tsx apps/web/src/ui/member-focus.ts apps/web/src/ui/toast.tsx
+      - name: Story browser criteria
+        run: pnpm e2e e2e/na-50.spec.ts
+      - name: Unit and worker tests
+        run: pnpm test
+  browser:
+    name: Browser shard ${{ matrix.shard }}
+    needs: checks
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    runs-on: ubuntu-24.04
+    # One Epic 6 run reached case 524 of 610 in 90 minutes after a 25-minute package install.
+    # Budget for the remaining phone cases and for uploading failure artifacts.
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The token is not left in the checkout for the steps that follow.
+          persist-credentials: false
+          ref: 34941823254f265ebfeb628547759bf5caeb47b5
+      # The pnpm that package.json names.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # Installs from the lockfile, writes fresh local settings with a seed token of this run's own,
+      # runs the directory's migrations on an empty database and loads the demo chapters.
+      - name: Set up the app
+        run: pnpm app:setup
+
+      - name: Find the browser from an earlier run
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      # Chromium whole and as a headless shell, with the system libraries both need; ffmpeg, which
+      # cuts and reads the videos of the browser tests; and Liberation Sans, the font a builder's
+      # machine draws Arial with, so that letters measured in a video are the same height here.
+      - name: Install the browser, ffmpeg and the font
+        run: |
+          pnpm exec playwright install --with-deps chromium
+          sudo apt-get install --yes --no-install-recommends ffmpeg fontconfig fonts-liberation
+          fc-match Arial | grep --quiet 'Liberation Sans' || {
+            echo "This machine does not draw Arial with Liberation Sans: $(fc-match Arial)"
+            exit 1
+          }
+      - name: Check the machine
+        run: pnpm app:doctor
+
+      - name: List both projects
+        run: pnpm exec playwright test --project=verify --project=phone --list --reporter=json > "$RUNNER_TEMP/expected.json"
+      - name: Run this shard of the full suite
+        run: pnpm e2e --shard=${{ matrix.shard }}/4
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Save the tested identities and result counts
+        run: |
+          python - <<'PYTHON'
+          import collections,json,os,subprocess
+          from pathlib import Path
+          def identities(suites):
+              values=[]
+              for suite in suites:
+                  for spec in suite.get("specs",[]):
+                      values.extend((spec["id"],case["projectName"]) for case in spec["tests"])
+                  values.extend(identities(suite.get("suites",[])))
+              return sorted(values)
+          expected=json.loads((Path(os.environ["RUNNER_TEMP"])/"expected.json").read_text())
+          report=json.loads(Path("test-results/results.json").read_text())
+          actual=identities(report["suites"])
+          stats=report["stats"]
+          assert not report.get("errors") and stats["expected"]==len(actual)
+          assert all(stats[k]==0 for k in ("flaky","skipped","unexpected"))
+          sha=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
+          data={"source":sha,"inventory":identities(expected["suites"]),"observed":actual}
+          Path("shard-${{ matrix.shard }}.json").write_text(json.dumps(data))
+          print(sha,len(actual),"passed",dict(collections.Counter(p for _,p in actual)))
+          PYTHON
+      - name: Save the shard receipt
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: shard-${{ matrix.shard }}
+          path: shard-${{ matrix.shard }}.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Keep failure diagnostics
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: browser-failures-${{ matrix.shard }}
+          path: |
+            test-results/
+            !test-results/**/*.webm
+            !test-results/**/*.mp4
+          if-no-files-found: ignore
+          retention-days: 7
+  inventory:
+    name: Complete inventory and production checks
+    needs: browser
+    runs-on: ubuntu-24.04
+    # One Epic 6 run reached case 524 of 610 in 90 minutes after a 25-minute package install.
+    # Budget for the remaining phone cases and for uploading failure artifacts.
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The token is not left in the checkout for the steps that follow.
+          persist-credentials: false
+          ref: 34941823254f265ebfeb628547759bf5caeb47b5
+      # The pnpm that package.json names.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # Installs from the lockfile, writes fresh local settings with a seed token of this run's own,
+      # runs the directory's migrations on an empty database and loads the demo chapters.
+      - name: Set up the app
+        run: pnpm app:setup
+
+      - name: Find the browser from an earlier run
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      # Chromium whole and as a headless shell, with the system libraries both need; ffmpeg, which
+      # cuts and reads the videos of the browser tests; and Liberation Sans, the font a builder's
+      # machine draws Arial with, so that letters measured in a video are the same height here.
+      - name: Install the browser, ffmpeg and the font
+        run: |
+          pnpm exec playwright install --with-deps chromium
+          sudo apt-get install --yes --no-install-recommends ffmpeg fontconfig fonts-liberation
+          fc-match Arial | grep --quiet 'Liberation Sans' || {
+            echo "This machine does not draw Arial with Liberation Sans: $(fc-match Arial)"
+            exit 1
+          }
+      - name: Check the machine
+        run: pnpm app:doctor
+
+      - name: Compare all test identities to the full inventory
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for number in 1 2 3 4; do
+            gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "shard-$number" --dir "$RUNNER_TEMP/receipts"
+          done
+          python - <<'PYTHON'
+          import collections,json,os,subprocess
+          from pathlib import Path
+          sha=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
+          expected=None
+          seen=collections.Counter()
+          for index in range(1,5):
+              files=list((Path(os.environ["RUNNER_TEMP"])/"receipts").rglob(f"shard-{index}.json"))
+              if len(files)!=1: raise RuntimeError("Expected one receipt for each shard")
+              receipt=json.loads(files[0].read_text())
+              assert receipt["source"]==sha
+              full=collections.Counter(map(tuple,receipt["inventory"]))
+              assert full and set(full.values())=={1}
+              if expected is None: expected=full
+              assert expected==full
+              seen.update(map(tuple,receipt["observed"]))
+          assert seen==expected
+          projects=collections.Counter(p for _,p in seen.elements())
+          message=f"Verified {sha}: {seen.total()} passed, {dict(projects)}. Zero skipped, unexpected or flaky."
+          print(message)
+          with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as out: print(message,file=out)
+          PYTHON
+      - name: Check backlog, migrations, isolation and production bundles
+        run: pnpm check
+      - name: Measure both production shells and their largest routes
+        run: |
+          cat > "$RUNNER_TEMP/measure.cjs" <<'MEASURE'
+          const { readFileSync, readdirSync } = require('node:fs');
+          const { gzipSync } = require('node:zlib');
+          const { join } = require('node:path');
+          const dir = 'apps/web/dist/client';
+          const html = readFileSync(join(dir, 'index.html'), 'utf8');
+          const shell = Array.from(html.matchAll(/="\/(assets\/[^"]+\.js)"/g), match => match[1]);
+          if (!shell.length) throw new Error('No initial JavaScript files in built index');
+          const gzipBytes = f => gzipSync(readFileSync(join(dir, f))).length;
+          const routes = readdirSync(join(dir, 'assets')).map(f => 'assets/' + f).filter(f=>f.endsWith('.js') && !shell.includes(f)).map(f => ({name:f,bytes:gzipBytes(f)})).sort((a,b)=>b.bytes-a.bytes);
+          console.log(JSON.stringify({shellBytes:shell.reduce((sum, f)=>sum+gzipBytes(f),0), largestRouteBytes:routes[0].bytes, largestRoute:routes[0].name}));
+          MEASURE
+          mkdir -p return-screens
+          pnpm build
+          node "$RUNNER_TEMP/measure.cjs" | tee return-screens/plain.json
+          node scripts/check-bundle.mjs
+          pnpm build:preview
+          node "$RUNNER_TEMP/measure.cjs" | tee return-screens/preview.json
+          node scripts/check-bundle.mjs
+      - name: Inspect task retry, inline editing and assignment feedback at both widths
+        run: |
+          python - <<'VISUAL'
+          from pathlib import Path
+          import json
+          folder=Path('look/task-return')
+          folder.mkdir(parents=True,exist_ok=True)
+          s=Path('e2e/notification-destination.spec.ts').read_text().replace("from './support/","from '../../e2e/support/")
+          s=s[:s.index('\n\n')]+"""
+          import { mkdirSync } from 'node:fs';
+          mkdirSync('return-screens',{recursive:true});
+          test.beforeEach(async ({page},info) => {await page.setViewportSize(info.project.name==='phone'?{width:390,height:844}:{width:1440,height:900});});
+          const capture=(page: Page,name: string)=>page.screenshot({path:'return-screens/'+name+'.'+page.viewportSize()?.width+'.png',animations:'disabled'});
+          """+s[s.index('\n\n'):]
+          for a,b in json.loads("[[\"  const { note, links } = await handIn(page, false);\",\"  const { note, links } = await handIn(page, false);\\n  await links.scrollIntoViewIfNeeded(); await capture(page, 'hand-in');\"],[\"    const taskAddress = page.url();\",\"    const taskAddress = page.url();\\n    await capture(page, 'retry');\"],[\"    await expect(sheet.getByRole('button', { name: 'Stay' })).toBeFocused();\",\"    await expect(sheet.getByRole('button', { name: 'Stay' })).toBeFocused();\\n    await capture(page, 'stay');\"],[\"    await expect(links).toHaveValue(evidence);\\n  } finally {\\n    await board.remove();\",\"    await expect(links).toHaveValue(evidence);\\n    await links.scrollIntoViewIfNeeded(); await capture(page, 'restored-hand-in');\\n  } finally {\\n    await board.remove();\"],[\"          await status.hover();\",\"          await status.hover();\\n          await capture(page,'named-open');\"],[\"          ...(outcome === 'checking' && { whileHeld: settle }),\",\"          whileHeld: async () => { if (outcome==='checking') await settle(); await capture(page,'assignment-pending-' + outcome); },\"],[\"            } else await expect(comment).toBeVisible();\\n            await settle();\",\"            } else await expect(comment).toBeVisible();\\n            await settle();\\n            await capture(page,'assignment-' + outcome);\"],[\"          await expect(page.getByText(posted, { exact: true })).toHaveCount(0);\",\"          await expect(page.getByText(posted, { exact: true })).toHaveCount(0);\\n          if (focus==='editor') await capture(page,'activity-waiting');\"],[\"        ).toEqual([12, 19, 'backward']);\\n        await page.keyboard.type('sign-in');\",\"        ).toEqual([12, 19, 'backward']);\\n        await capture(page,'inline-selection');\\n        await page.keyboard.type('sign-in');\"],[\"        await expect(editor).toHaveValue('Prepare the sign-in table.');\",\"        await expect(editor).toHaveValue('Prepare the sign-in table.');\\n        await capture(page, 'inline-typed');\"],[\"      } else if (focus === 'bell') await expect(bell).toBeFocused();\",\"      } else if (focus==='bell') { await expect(bell).toBeFocused(); await capture(page,'deliberate-bell'); }\"]]"):
+           assert s.count(a)==1,a
+           s=s.replace(a,b)
+          (folder/'notification-destination.spec.ts').write_text(s)
+          Path('look/task-return.config.ts').write_text("import { defineConfig } from '@playwright/test';\nimport config from '../playwright.config';\nexport default defineConfig({...config,testDir:'./task-return'});\n")
+          VISUAL
+          pnpm seed
+          E2E_OUTPUT="$GITHUB_WORKSPACE/builder-observations" pnpm exec playwright test --config=look/task-return.config.ts --project=verify --project=phone --workers=1 --grep 'named assignment feedback|already claimed task|refreshed inline comment edit'
+          pnpm look /alpha/task/demo-alpha-task-1 --as alpha.coordinator
+          cp look/alpha-task-demo-alpha-task-1*.png return-screens/
+      - name: Keep private builder screenshots
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: task-feedback-green
+          name: builder-return-observations
+          path: |
+            return-screens/
+            builder-observations/results.json
+            builder-observations/**/trace.zip
+            builder-observations/**/error-context.md
+          if-no-files-found: error
+          retention-days: 7
+  native:
+    name: Native browser verification and repeated original popup checks
+    runs-on: ubuntu-24.04
+    # One Epic 6 run reached case 524 of 610 in 90 minutes after a 25-minute package install.
+    # Budget for the remaining phone cases and for uploading failure artifacts.
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The token is not left in the checkout for the steps that follow.
+          persist-credentials: false
+          ref: 34941823254f265ebfeb628547759bf5caeb47b5
+      # The pnpm that package.json names.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # Installs from the lockfile, writes fresh local settings with a seed token of this run's own,
+      # runs the directory's migrations on an empty database and loads the demo chapters.
+      - name: Set up the app
+        run: pnpm app:setup
+
+      - name: Find the browser from an earlier run
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      # Chromium whole and as a headless shell, with the system libraries both need; ffmpeg, which
+      # cuts and reads the videos of the browser tests; and Liberation Sans, the font a builder's
+      # machine draws Arial with, so that letters measured in a video are the same height here.
+      - name: Install the browser, ffmpeg and the font
+        run: |
+          pnpm exec playwright install --with-deps chromium
+          sudo apt-get install --yes --no-install-recommends ffmpeg fontconfig fonts-liberation
+          fc-match Arial | grep --quiet 'Liberation Sans' || {
+            echo "This machine does not draw Arial with Liberation Sans: $(fc-match Arial)"
+            exit 1
+          }
+      - name: Check the machine
+        run: pnpm app:doctor
+
+      - name: Repeat the original desktop and phone popup journeys
+        run: pnpm e2e e2e/playbook-notification.spec.ts --grep 'A changed sign-in' --repeat-each=2
+      - name: Observe a native background and verified return in headed Chromium
+        run: |
+          sudo apt-get install --yes --no-install-recommends xvfb xauth xdotool
+          pnpm dev > "$RUNNER_TEMP/native-vite.log" 2>&1 &
+          app_pid=$!
+          trap 'kill "$app_pid" 2>/dev/null || true' EXIT
+          for number in {1..60}; do
+            if curl -fsS http://localhost:5173/api/health >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          test -n "$(curl -fsS http://localhost:5173/api/health)"
+          pnpm seed
+          mkdir -p look
+          cat > look/native-visibility.mjs <<'NATIVE'
+          import assert from 'node:assert/strict';
+          import { spawn, execFileSync } from 'node:child_process';
+          import { mkdtempSync, readFileSync } from 'node:fs';
+          import { tmpdir } from 'node:os';
+          import { join } from 'node:path';
+          import { setTimeout as wait } from 'node:timers/promises';
+          import { chromium, expect } from '@playwright/test';
+          import { appOrigin } from '../scripts/lib/local-settings.mjs';
+
+          const origin = appOrigin();
+          const profile = mkdtempSync(join(tmpdir(), 'native-chromium-'));
+          const chrome = spawn(chromium.executablePath(), [
+            '--no-sandbox', '--no-first-run', '--no-default-browser-check', '--disable-dev-shm-usage',
+            '--disable-background-networking', '--disable-component-update', '--disable-sync', '--disable-extensions',
+            '--remote-debugging-address=127.0.0.1', '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank',
+          ], {stdio:'ignore'});
+          let browser;
+          try {
+            let endpoint;
+            for (let attempt = 0; attempt < 100 && !endpoint; attempt++) {
+              try {
+                const [port, path] = readFileSync(join(profile, 'DevToolsActivePort'), 'utf8').trim().split('\n');
+                endpoint = 'ws://127.0.0.1:' + port + path;
+              } catch { await wait(100); }
+            }
+            assert.ok(endpoint, 'A headed Chromium should have started');
+            // The normal Playwright default forces concurrent tabs visible and focused. Attach to the
+            // native desktop profile without overriding those browser events.
+            browser = await chromium.connectOverCDP(endpoint, {noDefaults: true});
+            const [context] = browser.contexts();
+            const [page] = context.pages();
+            page.setDefaultTimeout(15000);
+            const sign = async who => {
+              const r = await context.request.post(origin + '/api/demo/session/' + who, {headers: {Origin: origin}});
+              assert.equal(r.status(), 204);
+            };
+            await sign('alpha.member1');
+            const {member} = await (await context.request.get(origin + '/api/c/alpha/me')).json();
+            await sign('alpha.lead');
+            const {tasks} = await (await context.request.get(origin + '/api/c/alpha/tasks')).json();
+            const task = tasks.find(t => t.state === 'open');
+            assert.ok(task);
+            const notice = await context.request.post(origin + '/api/c/alpha/tasks/' + task.id + '/comments', {
+              headers:{Origin:origin}, data:{body:'Please check this @[' + member.id + ']'},
+            });
+            assert.equal(notice.status(),201);
+            await sign('alpha.member1');
+            const history = await (await context.request.get(origin + '/api/c/alpha/notifications')).json();
+            assert.ok(JSON.stringify(history).includes(task.title),'The demo member has the task notification');
+            await page.goto(origin + '/alpha/home');
+            await page.bringToFront();
+            const windows = execFileSync('xdotool', ['search','--onlyvisible','--class','chromium'],{encoding:'utf8'}).trim().split('\n');
+            assert.ok(windows[0], 'Visible browser window');
+            execFileSync('xdotool',['windowfocus','--sync',windows.at(-1)]);
+            await expect.poll(()=>page.evaluate(()=>document.hasFocus())).toBe(true);
+            await page.getByRole('list', {name:'Notifications'}).getByRole('link').filter({hasText:task.title}).first().press('Enter');
+            const comment = page.getByRole('textbox', {name:'Add a comment', exact:true});
+            await comment.fill('Prepare the welcome table.');
+            await comment.evaluate(el=>el.setSelectionRange(12,19,'backward'));
+            await page.evaluate(()=>{
+              window.nativeEvents=[];
+              const record=e=>window.nativeEvents.push([e.type,e.isTrusted,document.hidden]);
+              window.addEventListener('blur',record);
+              window.addEventListener('focus',record);
+              document.addEventListener('visibilitychange',record);
+            });
+            const other = await context.newPage();
+            await other.goto('about:blank');
+            await other.bringToFront();
+            await expect.poll(()=>page.evaluate(()=>document.hidden)).toBe(true);
+            await expect(comment).toHaveCount(0);
+            let arrive,release;
+            const receipt = new Promise(r=>{arrive=r;});
+            const gate = new Promise(r=>{release=r;});
+            await page.route('**/api/c/alpha/notifications/preferences',async route=>{
+              const result=await route.fetch(); arrive(result.status()); await gate; await route.fulfill({response:result});
+            });
+            await page.bringToFront();
+            const timer=setTimeout(()=>arrive(0),15000);
+            try {
+              assert.equal(await receipt,200,'Native return verified the original member');
+              await expect(comment).toHaveCount(0);
+            } finally { clearTimeout(timer); release(); }
+            await expect(comment).toBeFocused();
+            assert.deepEqual(await comment.evaluate(el=>[el.selectionStart,el.selectionEnd,el.selectionDirection]),[12,19,'backward']);
+            await page.keyboard.type('sign-in');
+            await expect(comment).toHaveValue('Prepare the sign-in table.');
+            const events=await page.evaluate(()=>window.nativeEvents);
+            assert.ok(events.some(([type,trusted,hidden])=>type==='visibilitychange' && trusted && hidden));
+            assert.ok(events.some(([type,trusted,hidden])=>type==='visibilitychange' && trusted && !hidden));
+            console.log('Native Chromium return passed',JSON.stringify(events));
+          } finally {
+            await browser?.close();
+            chrome.kill();
+          }
+          NATIVE
+          xvfb-run -a node look/native-visibility.mjs
+          cat > look/expired-session.mjs <<'EXPIRED'
+          import assert from 'node:assert/strict';
+          import { createHash } from 'node:crypto';
+          import { readdirSync } from 'node:fs';
+          import path from 'node:path';
+          import { DatabaseSync } from 'node:sqlite';
+          import { chromium } from '@playwright/test';
+          import { appOrigin } from '../scripts/lib/local-settings.mjs';
+
+          const origin = appOrigin();
+          const browser = await chromium.launch();
+          const preferences = '/api/c/alpha/notifications/preferences';
+          const day = 86400000;
+          async function signIn(tab, person) {
+            const login = await tab.request.post('/api/demo/session/' + person,{headers:{Origin:origin}});
+            assert.equal(login.status(),204);
+            const me = await tab.request.get('/api/c/alpha/me');
+            assert.equal(me.status(),200);
+            return (await me.json()).member.id;
+          }
+          // Alter only the one session created by this synthetic walkthrough. No credential is logged.
+          function sessionStore(digest, expiry) {
+            const directory = 'apps/worker/.wrangler/state/v3/d1/miniflare-D1DatabaseObject';
+            for (const filename of readdirSync(directory).filter(name=>/^[a-f0-9]+\.sqlite$/.test(name))) {
+              const db = new DatabaseSync(path.join(directory,filename));
+              db.exec('PRAGMA busy_timeout=5000');
+              if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sessions'").get() &&
+                  db.prepare('UPDATE sessions SET expires_at=? WHERE id_hash=?').run(expiry,digest).changes===1) return db;
+              db.close();
+            }
+            throw Error('The newly created synthetic session was not found in its local directory.');
+          }
+          async function check(mode) {
+            const context=await browser.newContext({baseURL:origin});
+            let db;
+            try {
+              const page=await context.newPage();
+              // JSON health replies prohibit script connections. Use the ordinary signed-out web form.
+              await page.goto('/');
+              await page.getByRole('textbox').first().waitFor();
+              const original=await signIn(page,'alpha.member1');
+              const cookie=(await context.cookies(origin)).find(c=>c.name==='__Host-session');
+              assert.ok(cookie);
+              const digest=createHash('sha256').update(cookie.value).digest('hex');
+              const expiry=Date.now()+(mode==='expired'?-60000:day);
+              db=sessionStore(digest,expiry);
+              const stored=()=>db.prepare('SELECT expires_at FROM sessions WHERE id_hash=?').get(digest)?.expires_at;
+              let arrive,release;
+              const receipt=new Promise(resolve=>{arrive=resolve});
+              const gate=new Promise(resolve=>{release=resolve});
+              await page.route(preferences,async route=>{
+                const reply=await route.fetch();
+                arrive({status:reply.status(),changesCookie:Object.hasOwn(reply.headers(),'set-cookie')});
+                await gate;
+                await route.fulfill({response:reply});
+              });
+              const oldRead=page.evaluate(async({preferences,original})=>(await fetch(preferences,{headers:{'X-Expected-Member':original}})).status,{preferences,original});
+              const other=await context.newPage();
+              try {
+                const response=await Promise.race([receipt,new Promise((_,reject)=>{const t=setTimeout(()=>reject(Error('No member-bound Worker response arrived')),15000);t.unref()})]);
+                const expected=mode==='expired'?401:200;
+                assert.deepEqual(response,{status:expected,changesCookie:false});
+                if (mode==='expired') assert.equal(stored(),undefined);
+                else {
+                  assert.equal(stored(),expiry);
+                  const ordinary=await other.request.get('/api/session');
+                  assert.equal(ordinary.status(),200);
+                  assert.ok(ordinary.headers()['set-cookie']?.includes('Max-Age=2592000'));
+                  assert.ok(Number(stored())>Date.now()+29*day);
+                }
+                await other.goto('/api/health');
+                const replacement=await signIn(other,'alpha.lead');
+                assert.notEqual(replacement,original);
+                release();
+                assert.equal(await oldRead,expected);
+                const statusFor=async member=>(await other.request.get(preferences,{headers:{'X-Expected-Member':member}})).status();
+                assert.equal(await statusFor(original),412);
+                assert.equal(await statusFor(replacement),200);
+                console.log('Verified browser session:', mode, 'held Worker', expected, 'then old member 412 and replacement 200');
+              } finally {release();await other.close();}
+            } finally {db?.close();await context.close();}
+          }
+          try {await check('expired');await check('renewable');} finally {await browser.close();}
+          EXPIRED
+          node look/expired-session.mjs
+      - name: Preserve native popup reports and traces
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: builder-native-popup-results
           path: test-results/
           retention-days: 7
