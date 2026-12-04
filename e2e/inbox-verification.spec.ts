@@ -1,5 +1,5 @@
 import { meSchema } from '@nucleate/shared';
-import { expect, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, type APIRequestContext, type Page, type WebSocketRoute } from '@playwright/test';
 import { test } from './support/evidence';
 import { gammaWith, ownPage } from './support/gamma';
 import { holdMemberResponse, returnToMemberTab } from './support/member-tab';
@@ -329,6 +329,12 @@ test('a temporary inbox read failure can retry with the same verified recipient 
 }) => {
   const { chapter, list } = await inbox(page);
   const url = chapter.at + '/notifications?unread=1';
+  // A successful subscription also refreshes the inbox. Keep its handshake pending until the
+  // member has used Try again, so this exercises the explicit recovery independently.
+  const subscriptions: WebSocketRoute[] = [];
+  await page.routeWebSocket('**/live?notifications=1', (socket) => {
+    subscriptions.push(socket);
+  });
   await page.route(url, (route) => route.fulfill({ status: 503 }));
   await page.reload();
   const retry = page.getByRole('button', { name: 'Try again' });
@@ -340,4 +346,6 @@ test('a temporary inbox read failure can retry with the same verified recipient 
   await retry.press('Enter');
   await expect(list.getByRole('link')).toHaveCount(2);
   await expect(page.getByRole('checkbox', { name: 'Mentions' })).toBeChecked();
+  expect(subscriptions.length).toBeGreaterThan(0);
+  for (const socket of subscriptions) socket.connectToServer();
 });
