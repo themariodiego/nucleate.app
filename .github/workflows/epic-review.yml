@@ -15,38 +15,24 @@ jobs:
         run: |
           gh run download 47395445028 --repo "$GITHUB_REPOSITORY" --name builder-native-popup-results --dir evidence
           python - <<'PY'
-          import json, zipfile, pathlib
-          original = next(pathlib.Path('evidence').rglob('trace.zip'))
-          print('ORIGINAL',original)
-          with zipfile.ZipFile(original) as z:
+          import json, zipfile, pathlib, io
+          orig = next(pathlib.Path('evidence').rglob('trace.zip'))
+          with zipfile.ZipFile(orig) as z:
             for name in z.namelist():
-              if name.endswith('.trace'):
-                print('TRACE',name)
-                entries = [json.loads(line) for line in z.read(name).splitlines()]
-                starts = {e.get('callId'): e for e in entries if e['type']=='before'}
+              if name.endswith('1-trace.trace'):
+                entries=[json.loads(x) for x in z.read(name).splitlines()]
                 for e in entries:
-                  typ=e['type']
-                  if typ=='before':
-                    method = e.get('method', '')
-                    p = e.get('params',{})
-                    short = {k:v for k,v in p.items() if k in ('selector','button','event','url') and isinstance(v,str) and len(v)<350}
-                    print('BEFORE', e.get('startTime'), e.get('callId'), e.get('class'), method, short)
-                  if typ=='after':
-                    print('AFTER',e.get('endTime'),e.get('callId'),str(e.get('error',{}).get('message',''))[:150])
-                  if typ=='log':
-                    print('LOG',e.get('time'),e.get('callId'),str(e.get('message'))[:250])
-                  if typ=='input': print('INPUT',e.get('time'),e.get('callId'),e.get('point'))
-                  if typ=='event' and e.get('method') in ['page','frameNavigated','close','pageError']:
-                    print('EVENT',e.get('time'),e.get('method'),str(e.get('params',{}))[:170])
-                  if typ=='frame-snapshot':
-                    s=e['snapshot']; html=str(s.get('html',[]))
-                    print('SNAP',s.get('snapshotName'),s.get('timestamp'),s.get('viewport'),s.get('frameUrl','').split('?')[0],html.count('Unread'),len(html))
-                    if 'input@' in str(s.get('snapshotName')): print('INPUTDOM',html[:15000])
-              elif name.endswith('.network'):
-                for row in z.read(name).splitlines():
-                  e=json.loads(row).get('snapshot',{})
-                  u=e.get('request',{}).get('url','').split('?')[0]; 
-                  if '/api/' in u: print('NET',e.get('_monotonicTime'),e.get('response',{}).get('status'),u)
-          for p in pathlib.Path('evidence').rglob('error-context.md'):
-            t=p.read_text(); print('CONTEXT', t.split('## Page snapshot')[-1][:4000])
+                  t=e.get('time', e.get('timestamp',0)); kind=e['type']
+                  if kind=='frame-snapshot':
+                    s=e['snapshot']; t=s['timestamp']
+                    if 28800<t<29050:
+                      print('DOM',round(t,2),e.keys(),s.keys(),str(s.get('html',[]))[-3000:])
+                  if kind=='screencast-frame' and 28700<t<31000:
+                    print('SHOT',e.get('sha1'),t)
+                  if kind=='console' or (kind=='event' and e.get('method') not in ['console','request','response']):
+                    if 28700<t<31000: print('EVENT',kind, e.get('method'), t, list(e.get('params',{})))
+              if name.endswith('1-trace.network'):
+                for line in z.read(name).splitlines():
+                  d=json.loads(line)['snapshot']; t=d.get('_monotonicTime',0); u=d['request']['url'].split('?')[0]
+                  if t>28700: print('REQUEST', t, d.get('time'), d['response']['status'], u)
           PY
