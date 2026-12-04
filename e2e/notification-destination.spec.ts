@@ -246,7 +246,7 @@ test('a withdrawn comment stays out of the returning task while activity is bein
           (
             await actor.request.delete(base + '/comments/' + posted.id, { headers: ownPage() })
           ).status(),
-        ).toBe(200);
+        ).toBe(204);
       },
       covered: () => expect(comment).toHaveCount(0),
       afterRelease: async () => {
