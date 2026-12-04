@@ -7722,8 +7722,8 @@
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-04T17:48",
-      "updates": 43,
+      "updated": "2026-12-04T17:49",
+      "updates": 44,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -8015,6 +8015,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In Progress. Independent review of 833bcd5 under approved Q90. Must fix: withdraw and suppress existing and late assignment-name confirmations as soon as their record is covered, including pending verification. Must fix: retain the unsent hand-in leave guard through a failed list refresh so navigating away offers Stay and retry restores both fields. Also preserve a surviving inline comment edit’s selection through the verified refresh and honor focus the member moves elsewhere. Review and evidence links are in docs/reviews/na-50-review.md."
+        },
+        {
+          "at": "2026-12-04T17:49",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from ac9637d. Addressing the independent return on named task feedback, the retained hand-in leave guard, and inline comment editing under A49."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
