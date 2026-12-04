@@ -260,7 +260,7 @@ This flow is small enough to own. Write it with care and test every branch. Do n
 
 Private event screens use `useTabMember` to check the member on entry and each return. The screen supplies an authenticated read of its resource in the expected chapter. The guard keeps the view covered until that response identifies the expected member. Losing focus or visibility invalidates earlier reads immediately. A pending write can deliver its outcome after the same owner is verified again and can request a new read if its commit crossed the return.
 
-A record opened from Home notification history stays in memory for its chapter, recipient, history entry and destination while the tab rechecks that member. Its React Activity disconnects effects and its portal container leaves the document during the check. A verified return reconnects the editor and its keyboard selection. A definitive account or membership change releases the retained record. The hand-in stays in component state.
+A record opened from Home notification history stays in memory for its chapter, recipient, history entry and destination while the tab rechecks that member. The portal container leaves the document during the check. Its React Activity disconnects effects, except on the scheduled event whose own member guard must reconcile in-flight signup changes. A verified return restores the editor and its keyboard selection. Task activity waits for a fresh read before displaying rows. Hand-in fields stay in memory for the current task holder through a temporary task-list failure. A definitive account or membership change releases the retained record and its confirmations.
 
 ## 8. The Claude connector
 

@@ -1,5 +1,13 @@
 import { submitSchema, taskLimits, type Submit } from '@nucleate/shared';
-import { useRef, useState, type SubmitEvent, type Ref } from 'react';
+import {
+  createContext,
+  useContext,
+  useRef,
+  useState,
+  type ReactNode,
+  type SubmitEvent,
+  type Ref,
+} from 'react';
 import { text } from '../text';
 import { Button } from '../ui/button';
 import { TextArea } from '../ui/field';
@@ -8,6 +16,15 @@ import { useLeaveGuard } from '../ui/leave-guard';
 import { linksIn, wrongIn, type Wrong } from './handing-in';
 
 const words = text.tasks;
+const empty = { note: '', links: '' };
+const HandIn = createContext<[typeof empty, (value: typeof empty) => void] | null>(null);
+
+/** A task-list error may unmount the fields. Keep just their input for the verified holder. */
+export function HandInDraft({ children, release }: { children: ReactNode; release: boolean }) {
+  const fields = useState(empty);
+  if (release && fields[0] !== empty) fields[1](empty);
+  return <HandIn value={fields}>{children}</HandIn>;
+}
 
 /**
  * The form a holder hands their work in with (story 3.4): a note on what they did and the links
@@ -26,8 +43,9 @@ export function SubmitForm({
   /** The Send for review button, for whoever gives the keyboard to it. */
   sendButton?: Ref<HTMLButtonElement>;
 }) {
-  const [note, setNote] = useState('');
-  const [links, setLinks] = useState('');
+  const fieldsState = useContext(HandIn);
+  if (!fieldsState) throw new Error('SubmitForm needs a task draft');
+  const [{ note, links }, setFields] = fieldsState;
   const [wrong, setWrong] = useState<Wrong>({});
   const [tries, setTries] = useState(0);
   const fields = {
@@ -68,7 +86,7 @@ export function SubmitForm({
             aria-required
             value={note}
             onChange={(event) => {
-              setNote(event.target.value);
+              setFields({ note: event.target.value, links });
               setWrong((before) => ({ ...before, note: undefined }));
             }}
           />
@@ -86,7 +104,7 @@ export function SubmitForm({
             spellCheck={false}
             value={links}
             onChange={(event) => {
-              setLinks(event.target.value);
+              setFields({ note, links: event.target.value });
               setWrong((before) => ({ ...before, links: undefined }));
             }}
           />

@@ -50,7 +50,7 @@ import {
   type Submit,
   type TaskMove,
 } from '@nucleate/shared';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { announceSessionChange } from './session-change';
 import { keepLive, type LiveHandlers } from './live';
 
@@ -492,10 +492,15 @@ type Answer<T> =
  */
 export function useAnswer<T>(
   question: () => Promise<T>,
+  { freshOnOpen = false }: { freshOnOpen?: boolean } = {},
 ): Answer<T> & { retry: () => void; refresh: () => void } {
   const [ask] = useState(() => question);
   const [answer, setAnswer] = useState<Answer<T>>({ state: 'loading' });
   const [attempt, setAttempt] = useState({ count: 0, quiet: false });
+  // A retained view can reconnect with old data. Withdrawable rows need a new answer before paint.
+  useLayoutEffect(() => {
+    if (freshOnOpen) setAnswer({ state: 'loading' });
+  }, [freshOnOpen]);
   useEffect(() => {
     let wanted = true;
     ask().then(

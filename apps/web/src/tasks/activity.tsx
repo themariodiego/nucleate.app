@@ -325,7 +325,7 @@ const waiting = (
  */
 export function Activity({ taskId, heard }: { taskId: string; heard: number }) {
   const { chapter, member } = useMe();
-  const loaded = useAnswer(() => api.activity(chapter.slug, taskId));
+  const loaded = useAnswer(() => api.activity(chapter.slug, taskId), { freshOnOpen: true });
   // Asked anew each time the store says the task changed; the first hearing is the first change.
   const refresh = useRef(loaded.refresh);
   refresh.current = loaded.refresh;
