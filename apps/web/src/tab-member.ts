@@ -124,6 +124,7 @@ export function createTabMember<T>(
   }
   return {
     snapshot: () => state,
+    currentVisit: () => sameVisit,
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => {

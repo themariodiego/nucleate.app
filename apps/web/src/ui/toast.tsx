@@ -245,26 +245,33 @@ export function useToast() {
   return show;
 }
 
-/** A retained private record owns its confirmations until that recipient or record leaves. */
-export function ToastScope({ children }: { children: ReactNode }) {
+/** A confirmation belongs to the verified visit which issued its action. */
+export function ToastScope({
+  current,
+  children,
+}: {
+  current: (() => boolean) | undefined;
+  children: ReactNode;
+}) {
   const show = useToast();
-  const active = useRef(false);
+  const active = useRef<(() => boolean) | undefined>(undefined);
   const last = useRef<(() => void) | undefined>(undefined);
   useLayoutEffect(() => {
-    active.current = true;
+    active.current = current;
     return () => {
-      active.current = false;
+      active.current = undefined;
       last.current?.();
+      last.current = undefined;
     };
-  }, []);
+  }, [current]);
   const scoped = useCallback(
     (content: ToastContent) => {
-      if (!active.current) return () => undefined;
+      if (!current?.() || active.current !== current) return () => undefined;
       const dismiss = show(content);
       last.current = dismiss;
       return dismiss;
     },
-    [show],
+    [show, current],
   );
   return <ToastContext value={scoped}>{children}</ToastContext>;
 }

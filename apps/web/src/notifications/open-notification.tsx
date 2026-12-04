@@ -160,6 +160,7 @@ export default function OpenNotification({
       <RecordDestination
         key={receipt + openedAt}
         kind={sameRecord ? target.kind : undefined}
+        currentVisit={sameRecord ? guard.currentVisit() : undefined}
         beforeCover={beforeCover}
         fallback={fallback}
       >

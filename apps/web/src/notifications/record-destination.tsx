@@ -12,16 +12,19 @@ import type { NotificationTarget } from '@nucleate/shared';
 import { ToastScope } from '../ui/toast';
 import { TitleTakesKeyboard } from '../shell/chapter';
 import { keyboardIsOnPage } from '../ui/keyboard';
+import { RecordEditorReady, useMemberFocus } from '../ui/member-focus';
 
 /** Keep this verified record's React state and native editor selection across a temporary
  * check. Remove its entire DOM from the document while covered. */
 export function RecordDestination({
   kind,
+  currentVisit,
   beforeCover,
   children,
   fallback,
 }: {
   kind: NotificationTarget['kind'] | undefined;
+  currentVisit: (() => boolean) | undefined;
   beforeCover: RefObject<(() => void) | null>;
   children: ReactNode;
   fallback: ReactNode;
@@ -31,10 +34,25 @@ export function RecordDestination({
     node.className = 'contents';
     return node;
   });
+  const scope = useRef(record);
+  const { remember, restore } = useMemberFocus(scope);
   const [opened, setOpened] = useState(kind);
   if (kind && opened !== kind) setOpened(kind);
   const visible = kind !== undefined;
   const place = useRef<HTMLElement | null>(null);
+  const editorReady = useCallback(
+    (field: HTMLTextAreaElement) => {
+      // The first reattached row is still waiting for its activity. Only its verified replacement
+      // may consume the saved selection, and only if the keyboard has stayed on the page.
+      if (
+        field.isConnected &&
+        field !== place.current &&
+        field.dataset.memberFocus === place.current?.dataset.memberFocus
+      )
+        restore('ready');
+    },
+    [restore],
+  );
   const attach = useCallback(
     (parent: HTMLDivElement | null) => {
       // Removing this parent disconnects its whole subtree. Reuse the same portal container
@@ -48,23 +66,26 @@ export function RecordDestination({
   useLayoutEffect(() => {
     if (!visible) return;
     beforeCover.current = () => {
+      remember();
       const active = document.activeElement;
       place.current = active instanceof HTMLElement && record.contains(active) ? active : null;
     };
     return () => {
       beforeCover.current = null;
     };
-  }, [visible, beforeCover, record]);
+  }, [visible, beforeCover, record, remember]);
 
   return (
-    <ToastScope>
+    <ToastScope current={currentVisit}>
       {visible ? <div className="contents" ref={attach} /> : fallback}
       {opened &&
         createPortal(
           // A scheduled event already has a member guard and pending signup tickets. Its guard
           // must follow the real tab while the outer record is detached so it can reconcile.
           <Activity mode={visible || opened === 'scheduled-event' ? 'visible' : 'hidden'}>
-            <TitleTakesKeyboard value="ifUnclaimed">{children}</TitleTakesKeyboard>
+            <RecordEditorReady value={editorReady}>
+              <TitleTakesKeyboard value="ifUnclaimed">{children}</TitleTakesKeyboard>
+            </RecordEditorReady>
           </Activity>,
           record,
         )}
