@@ -1124,9 +1124,14 @@ export class ChapterStore extends DurableObject<Env> {
     taskId: string,
     body: string,
     now: Date,
-  ): Promise<CommentAnswer> {
+    expected?: string,
+  ): Promise<CommentAnswer | 'member-changed'> {
     return this.#commented(
-      await this.#write(userId, now, (tx, actor) => addComment(tx, actor, taskId, body, now)),
+      await this.#write(userId, now, (tx, actor) =>
+        expected === undefined || actor.id === expected
+          ? addComment(tx, actor, taskId, body, now)
+          : ('member-changed' as const),
+      ),
     );
   }
 
@@ -1137,10 +1142,13 @@ export class ChapterStore extends DurableObject<Env> {
     commentId: string,
     body: string,
     now: Date,
-  ): Promise<CommentAnswer> {
+    expected?: string,
+  ): Promise<CommentAnswer | 'member-changed'> {
     return this.#commented(
       await this.#write(userId, now, (tx, actor) =>
-        changeComment(tx, actor, taskId, commentId, body, now),
+        expected === undefined || actor.id === expected
+          ? changeComment(tx, actor, taskId, commentId, body, now)
+          : ('member-changed' as const),
       ),
     );
   }
@@ -1154,17 +1162,20 @@ export class ChapterStore extends DurableObject<Env> {
     taskId: string,
     commentId: string,
     now: Date,
-  ): Promise<true | { refused: 'noTask' } | undefined> {
+    expected?: string,
+  ): Promise<true | { refused: 'noTask' } | 'member-changed' | undefined> {
     return this.#commented(
       await this.#write(userId, now, (tx, actor) =>
-        deleteComment(tx, actor, taskId, commentId, now),
+        expected === undefined || actor.id === expected
+          ? deleteComment(tx, actor, taskId, commentId, now)
+          : ('member-changed' as const),
       ),
     );
   }
 
   /** Tells the open tabs that a task changed when a comment on it was written, changed or deleted: the one live word, as a move says it. */
-  #commented<Answer extends object | true | undefined>(answer: Answer): Answer {
-    if (answer && (answer === true || !('refused' in answer))) this.broadcast(liveEvents.tasks);
+  #commented<Answer extends object | true | 'member-changed' | undefined>(answer: Answer): Answer {
+    if (answer && answer !== 'member-changed' && (answer === true || !('refused' in answer))) this.broadcast(liveEvents.tasks);
     return answer;
   }
 

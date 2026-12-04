@@ -75,6 +75,11 @@ export function useLeaveGuard(isDirty: () => boolean): ReactNode {
     withResolver: true,
   });
   const blocked = blocker.status === 'blocked';
+  // Retiring a member's draft also cancels any unresolved navigation from that visit.
+  useEffect(() => {
+    const reset = blocker.reset;
+    return () => reset?.();
+  }, [blocker.reset]);
   // Whether Leave was pressed: the keyboard then goes to the main content once the sheet has
   // closed, which happens as the blocker lets the navigation go on, or as the form leaves with it.
   const leaving = useRef(false);

@@ -1,37 +1,13 @@
 import { submitSchema, taskLimits, type Submit } from '@nucleate/shared';
-import {
-  createContext,
-  useContext,
-  useRef,
-  useState,
-  type ReactNode,
-  type SubmitEvent,
-  type Ref,
-} from 'react';
+import { useContext, useRef, useState, type SubmitEvent, type Ref } from 'react';
 import { text } from '../text';
 import { Button } from '../ui/button';
 import { TextArea } from '../ui/field';
 import { oncePerGesture } from '../ui/keyboard';
-import { useLeaveGuard } from '../ui/leave-guard';
+import { HandIn } from './hand-in-draft';
 import { linksIn, wrongIn, type Wrong } from './handing-in';
 
 const words = text.tasks;
-const empty = { note: '', links: '' };
-const HandIn = createContext<[typeof empty, (value: typeof empty) => void] | null>(null);
-
-/** A task-list error may unmount the fields. Keep just their input for the verified holder. */
-export function HandInDraft({ children, release }: { children: ReactNode; release: boolean }) {
-  const [draft, setDraft] = useState(empty);
-  if (release && draft !== empty) setDraft(empty);
-  const guard = useLeaveGuard(() => !release && (draft.note !== '' || draft.links !== ''));
-  return (
-    <HandIn value={[draft, setDraft]}>
-      {children}
-      {guard}
-    </HandIn>
-  );
-}
-
 /**
  * The form a holder hands their work in with (story 3.4): a note on what they did and the links
  * that prove it, one per line. The shared schema is asked first, as the route asks it, and what it

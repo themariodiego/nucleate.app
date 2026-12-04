@@ -209,11 +209,11 @@ async function moveTask(
  * mentions is no member here. One that is not the member's to change is `not-allowed`, and a
  * comment or task that is gone `not-found`.
  */
-async function writeComment(chapter: string, task: string, body: string, comment?: string) {
+async function writeComment(chapter: string, task: string, body: string, comment?: string, expected?: string) {
   try {
     const at = `/api/c/${chapter}/tasks/${task}/comments${comment ? `/${comment}` : ''}`;
     return commentEntrySchema.parse(
-      await (await ask(at, comment ? 'PUT' : 'POST', { body })).json(),
+      await (await ask(at, comment ? 'PUT' : 'POST', { body }, expected ? { 'X-Expected-Member': expected } : undefined)).json(),
     );
   } catch (error) {
     if (!(error instanceof Refused) || error.said?.status !== 409) throw error;
@@ -327,8 +327,8 @@ export const api = {
       .activity,
   writeComment,
   /** Deletes one of the member's own comments. */
-  deleteComment: async (chapter: string, task: string, comment: string) => {
-    await ask(`/api/c/${chapter}/tasks/${task}/comments/${comment}`, 'DELETE');
+  deleteComment: async (chapter: string, task: string, comment: string, expected?: string) => {
+    await ask(`/api/c/${chapter}/tasks/${task}/comments/${comment}`, 'DELETE', undefined, expected ? { 'X-Expected-Member': expected } : undefined);
   },
   /** The chapter's finished work, newest first, and the signed-in member's own XP (story 3.5). */
   feed: async (chapter: string) =>

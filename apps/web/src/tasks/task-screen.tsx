@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { api, photoAt, useAnswer, useLive } from '../api';
 import { CouldNotLoadNotice, Notice } from '../home-screen';
+import { TaskCommentMemory, type CommentDraftMemory } from '../use-comment-draft';
 import { Bar } from '../ui/skeleton';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { NotForYourRole } from '../shell/places';
@@ -11,7 +12,7 @@ import { Card } from '../ui/card';
 import { inSentence, titleLink } from '../ui/title-link';
 import { Activity } from './activity';
 import { TaskActions } from './task-actions';
-import { HandInDraft } from './submit-form';
+import { HandInDraft } from './hand-in-draft';
 import { TaskForm } from './task-form';
 import { breakable, HolderLine, standingOf, TaskFacts } from './task-parts';
 import { TaskFormWaiting } from './task-waiting';
@@ -230,6 +231,7 @@ const waiting = (
  */
 export function TaskScreen({ id }: { id?: string }) {
   const { chapter, member } = useMe();
+  const [memory] = useState<CommentDraftMemory>(() => new Map());
   const loaded = useAnswer(() => api.tasks(chapter.slug));
   const task =
     loaded.state === 'ready' ? loaded.data.tasks.find((one) => one.id === id) : undefined;
@@ -239,7 +241,9 @@ export function TaskScreen({ id }: { id?: string }) {
       : loaded.state === 'refused' && loaded.refusal !== 'failed';
   return (
     <HandInDraft key={chapter.slug + '/' + member.id + '/' + (id ?? '')} release={release}>
-      <TaskContents id={id} task={task} loaded={loaded} />
+      <TaskCommentMemory value={memory}>
+        <TaskContents id={id} task={task} loaded={loaded} />
+      </TaskCommentMemory>
     </HandInDraft>
   );
 }

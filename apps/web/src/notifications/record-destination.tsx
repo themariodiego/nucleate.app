@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import type { NotificationTarget } from '@nucleate/shared';
+import { HandInOwner } from '../tasks/hand-in-draft';
 import { ToastScope } from '../ui/toast';
 import { TitleTakesKeyboard } from '../shell/chapter';
 import { keyboardIsOnPage } from '../ui/keyboard';
@@ -68,15 +69,17 @@ export function RecordDestination({
     beforeCover.current = () => {
       remember();
       const active = document.activeElement;
-      place.current = active instanceof HTMLElement && record.contains(active) ? active : null;
+      // Between two checks the focused row can still be absent. Keep its logical position.
+      if (!keyboardIsOnPage())
+        place.current = active instanceof HTMLElement && record.contains(active) ? active : null;
     };
     return () => {
       beforeCover.current = null;
     };
   }, [visible, beforeCover, record, remember]);
 
-  return (
-    <ToastScope current={currentVisit}>
+  const contents = (
+    <>
       {visible ? <div className="contents" ref={attach} /> : fallback}
       {opened &&
         createPortal(
@@ -89,6 +92,11 @@ export function RecordDestination({
           </Activity>,
           record,
         )}
+    </>
+  );
+  return (
+    <ToastScope current={currentVisit}>
+      {opened === 'task' ? <HandInOwner>{contents}</HandInOwner> : contents}
     </ToastScope>
   );
 }

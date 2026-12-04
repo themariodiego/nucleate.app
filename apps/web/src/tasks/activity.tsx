@@ -18,7 +18,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { useKeptDraft } from '../use-comment-draft';
+import { TaskCommentMemory, useKeptDraft } from '../use-comment-draft';
 import { api, photoAt, refusalOf, useAnswer, wasAnswered } from '../api';
 import { useMe } from '../shell/chapter';
 import { text } from '../text';
@@ -143,7 +143,7 @@ function useRefusalToast(refresh: () => void) {
  * answer, so that what is shown is what the store holds. One write at a time for the field.
  */
 function useWriteComment(taskId: string, refresh: () => void, comment?: string) {
-  const { chapter } = useMe();
+  const { chapter, member } = useMe();
   const showToast = useToast();
   const failed = useRefusalToast(refresh);
   const [busy, setBusy] = useState(false);
@@ -162,7 +162,7 @@ function useWriteComment(taskId: string, refresh: () => void, comment?: string) 
     if (wrong) return refuse(wrong);
     setBusy(true);
     setRefused(undefined);
-    return api.writeComment(chapter.slug, taskId, body.trim(), comment).then(
+    return api.writeComment(chapter.slug, taskId, body.trim(), comment, member.id).then(
       (answer) => {
         setBusy(false);
         if ('refused' in answer) return refuse(refusedSaid(answer.refused));
@@ -182,12 +182,13 @@ function useWriteComment(taskId: string, refresh: () => void, comment?: string) 
 /** The field a new comment is written in, with Add comment, at the end of the activity. */
 function NewComment({ taskId, refresh }: { taskId: string; refresh: () => void }) {
   const { chapter, member } = useMe();
-  const [kept, setDraft] = useKeptDraft(draftKey(chapter.slug, taskId, member.id));
+  const memory = useContext(TaskCommentMemory);
+  const [kept, setDraft, , clearRevision] = useKeptDraft(draftKey(chapter.slug, taskId, member.id), memory);
   const draft = kept ?? emptyDraft;
   const writer = useWriteComment(taskId, refresh);
   const field = useRef<HTMLTextAreaElement>(null);
   const add = async () => {
-    if (await writer.write(draft, words.added)) setDraft(undefined);
+    if (await writer.write(draft, words.added)) clearRevision(draft);
     else field.current?.focus();
   };
   return (
@@ -238,7 +239,8 @@ function CommentRow({
   onDelete: () => void;
 }) {
   const { chapter, member } = useMe();
-  const [draft, setDraft] = useKeptDraft(draftKey(chapter.slug, taskId, member.id, comment.id));
+  const memory = useContext(TaskCommentMemory);
+  const [draft, setDraft, , clearRevision] = useKeptDraft(draftKey(chapter.slug, taskId, member.id, comment.id), memory);
   const editor = useRef<HTMLTextAreaElement>(null);
   const editorReady = useContext(RecordEditorReady);
   const [openedHere, setOpenedHere] = useState(false);
@@ -248,7 +250,7 @@ function CommentRow({
   }, [editing, editorReady]);
   const writer = useWriteComment(taskId, refresh, comment.id);
   const save = async () => {
-    if (draft && (await writer.write(draft, words.saved))) setDraft(undefined);
+    if (draft && (await writer.write(draft, words.saved))) clearRevision(draft);
   };
   // A quiet button's own padding is pulled back, so that its word stands under the words above.
   const controls = (
@@ -362,7 +364,7 @@ export function Activity({ taskId, heard }: { taskId: string; heard: number }) {
   const id = useId();
   const remove = (comment: CommentEntry) => {
     setDeleting(undefined);
-    void api.deleteComment(chapter.slug, taskId, comment.id).then(() => {
+    void api.deleteComment(chapter.slug, taskId, comment.id, member.id).then(() => {
       showToast({ message: words.deleted });
       askAnew();
       // The row has gone, and the button that was pressed with it: the list's heading takes the keyboard.
