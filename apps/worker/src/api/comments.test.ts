@@ -394,7 +394,9 @@ it('binds comment changes to the member who opened the editor', async () => {
     ask(at('/comments' + path), {
       method,
       headers: { ...original.headers, 'X-Expected-Member': expected },
-      ...(method !== 'DELETE' && { body: JSON.stringify({ body: 'Ready for the welcome shift.' }) }),
+      ...(method !== 'DELETE' && {
+        body: JSON.stringify({ body: 'Ready for the welcome shift.' }),
+      }),
     });
   expect((await send('POST', '', alpha.member2)).status).toBe(412);
   expect(await rows()).toHaveLength(0);

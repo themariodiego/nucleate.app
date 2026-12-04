@@ -12,7 +12,7 @@ import type { NotificationTarget } from '@nucleate/shared';
 import { HandInOwner } from '../tasks/hand-in-draft';
 import { ToastScope } from '../ui/toast';
 import { TitleTakesKeyboard } from '../shell/chapter';
-import { keyboardIsOnPage } from '../ui/keyboard';
+import { giveKeyboardTo, keyboardIsOnPage } from '../ui/keyboard';
 import { RecordEditorReady, useMemberFocus } from '../ui/member-focus';
 
 /** Keep this verified record's React state and native editor selection across a temporary
@@ -60,7 +60,12 @@ export function RecordDestination({
       // when the member returns, before any reconnected route title can take the keyboard.
       if (!parent || record.parentNode === parent) return;
       parent.append(record);
-      if (place.current?.isConnected && keyboardIsOnPage()) place.current.focus();
+      if (keyboardIsOnPage()) {
+        if (place.current?.isConnected) place.current.focus();
+        // An inline row can still be awaiting its fresh answer on a second return.
+        // Main holds the keyboard until that row mounts, ahead of the reconnecting title.
+        else if (place.current?.dataset.memberFocus) giveKeyboardTo(null);
+      }
     },
     [record],
   );

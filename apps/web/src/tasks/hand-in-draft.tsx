@@ -5,7 +5,13 @@ const empty = { note: '', links: '' };
 export const HandIn = createContext<[typeof empty, (value: typeof empty) => void] | null>(null);
 
 /** On a notification the draft and its native leave sheet stay mounted outside the covered DOM. */
-export function HandInOwner({ children, release = false }: { children: ReactNode; release?: boolean }) {
+export function HandInOwner({
+  children,
+  release = false,
+}: {
+  children: ReactNode;
+  release?: boolean;
+}) {
   const [draft, setDraft] = useState(empty);
   if (release && draft !== empty) setDraft(empty);
   const guard = useLeaveGuard(() => !release && (draft.note !== '' || draft.links !== ''));

@@ -1175,7 +1175,8 @@ export class ChapterStore extends DurableObject<Env> {
 
   /** Tells the open tabs that a task changed when a comment on it was written, changed or deleted: the one live word, as a move says it. */
   #commented<Answer extends object | true | 'member-changed' | undefined>(answer: Answer): Answer {
-    if (answer && answer !== 'member-changed' && (answer === true || !('refused' in answer))) this.broadcast(liveEvents.tasks);
+    if (answer && answer !== 'member-changed' && (answer === true || !('refused' in answer)))
+      this.broadcast(liveEvents.tasks);
     return answer;
   }
 

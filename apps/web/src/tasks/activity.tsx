@@ -183,7 +183,10 @@ function useWriteComment(taskId: string, refresh: () => void, comment?: string) 
 function NewComment({ taskId, refresh }: { taskId: string; refresh: () => void }) {
   const { chapter, member } = useMe();
   const memory = useContext(TaskCommentMemory);
-  const [kept, setDraft, , clearRevision] = useKeptDraft(draftKey(chapter.slug, taskId, member.id), memory);
+  const [kept, setDraft, , clearRevision] = useKeptDraft(
+    draftKey(chapter.slug, taskId, member.id),
+    memory,
+  );
   const draft = kept ?? emptyDraft;
   const writer = useWriteComment(taskId, refresh);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -240,7 +243,10 @@ function CommentRow({
 }) {
   const { chapter, member } = useMe();
   const memory = useContext(TaskCommentMemory);
-  const [draft, setDraft, , clearRevision] = useKeptDraft(draftKey(chapter.slug, taskId, member.id, comment.id), memory);
+  const [draft, setDraft, , clearRevision] = useKeptDraft(
+    draftKey(chapter.slug, taskId, member.id, comment.id),
+    memory,
+  );
   const editor = useRef<HTMLTextAreaElement>(null);
   const editorReady = useContext(RecordEditorReady);
   const [openedHere, setOpenedHere] = useState(false);
@@ -347,6 +353,24 @@ const waiting = (
 export function Activity({ taskId, heard }: { taskId: string; heard: number }) {
   const { chapter, member } = useMe();
   const loaded = useAnswer(() => api.activity(chapter.slug, taskId), { freshOnOpen: true });
+  const memory = useContext(TaskCommentMemory);
+  const entries = loaded.state === 'ready' ? loaded.data : undefined;
+  useEffect(() => {
+    if (!memory || !entries) return;
+    const prefix = draftKey(chapter.slug, taskId, member.id) + ':';
+    const surviving = new Set(
+      entries.filter((entry) => entry.kind === 'comment').map((entry) => prefix + entry.id),
+    );
+    for (const key of memory.keys()) {
+      if (!key.startsWith(prefix) || surviving.has(key)) continue;
+      memory.delete(key);
+      try {
+        localStorage.removeItem(key);
+      } catch {
+        // A withdrawn row also loses its memory-only edit.
+      }
+    }
+  }, [memory, entries, chapter.slug, taskId, member.id]);
   // Asked anew each time the store says the task changed; the first hearing is the first change.
   const refresh = useRef(loaded.refresh);
   refresh.current = loaded.refresh;

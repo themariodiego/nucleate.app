@@ -420,112 +420,145 @@ async function openCommentEditor(page: Page) {
   const posted = 'The table layout is ready.';
   await comment.fill(posted);
   await page.getByRole('button', { name: 'Add comment' }).press('Enter');
-  await page.getByRole('listitem').filter({ hasText: posted }).getByRole('button', { name: 'Edit', exact: true }).press('Enter');
+  await page
+    .getByRole('listitem')
+    .filter({ hasText: posted })
+    .getByRole('button', { name: 'Edit', exact: true })
+    .press('Enter');
   return { check, editor: page.getByRole('textbox', { name: 'Edit your comment' }) };
 }
 
 for (const draft of ['', commentText]) {
-  test('retains a memory-only inline edit ' + (draft ? 'with text' : 'when empty') + ' @phone', async ({ page }) => {
-    await page.addInitScript(() => {
-      Object.defineProperty(window, 'localStorage', {
-        get() { throw new DOMException('Storage unavailable', 'SecurityError'); },
+  test(
+    'retains a memory-only inline edit ' + (draft ? 'with text' : 'when empty') + ' @phone',
+    async ({ page }) => {
+      await page.addInitScript(() => {
+        Object.defineProperty(window, 'localStorage', {
+          get() {
+            throw new DOMException('Storage unavailable', 'SecurityError');
+          },
+        });
       });
-    });
-    const { check, editor } = await openCommentEditor(page);
-    await editor.fill(draft);
-    await returnToMemberTab(page, {
-      url: check,
-      covered: () => expect(editor).toHaveCount(0),
-      afterRelease: () => expect(editor).toHaveValue(draft),
-    });
-    await expect(editor).toBeFocused();
-  });
+      const { check, editor } = await openCommentEditor(page);
+      await editor.fill(draft);
+      await returnToMemberTab(page, {
+        url: check,
+        covered: () => expect(editor).toHaveCount(0),
+        afterRelease: () => expect(editor).toHaveValue(draft),
+      });
+      await expect(editor).toBeFocused();
+    },
+  );
 }
 
 for (const focus of ['editor', 'bell'] as const) {
-  test('consecutive checks respect the ' + focus + ' during a pending row refresh @phone', async ({ page }) => {
-    const { check, editor } = await openCommentEditor(page);
-    await editor.fill(commentText);
-    await editor.evaluate((field: HTMLTextAreaElement) => field.setSelectionRange(12, 19, 'backward'));
-    const rows = await holdMemberResponse(page, '**/tasks/*/activity', 'GET', { beforeCommit: true });
-    const bell = page.getByRole('banner').getByRole('link', { name: /Notifications/ });
-    try {
-      await returnToMemberTab(page, {
-        url: check,
-        covered: () => expect(editor).toHaveCount(0),
-        afterRelease: async () => {
-          await rows.held;
-          await expect(editor).toHaveCount(0);
-        },
+  test(
+    'consecutive checks respect the ' + focus + ' during a pending row refresh @phone',
+    async ({ page }) => {
+      const { check, editor } = await openCommentEditor(page);
+      await editor.fill(commentText);
+      await editor.evaluate((field: HTMLTextAreaElement) => {
+        field.setSelectionRange(12, 19, 'backward');
       });
-      if (focus === 'bell') await bell.focus();
-      await returnToMemberTab(page, {
-        url: check,
-        covered: () => expect(editor).toHaveCount(0),
-        afterRelease: async () => {
-          rows.release();
-          await expect(editor).toHaveValue(commentText);
-        },
+      const rows = await holdMemberResponse(page, '**/tasks/*/activity', 'GET', {
+        beforeCommit: true,
       });
-      if (focus === 'bell') await expect(bell).toBeFocused();
-      else {
-        await expect(editor).toBeFocused();
-        expect(await editor.evaluate((field: HTMLTextAreaElement) => [field.selectionStart, field.selectionEnd, field.selectionDirection])).toEqual([12, 19, 'backward']);
-        await page.keyboard.type('sign-in');
-        await expect(editor).toHaveValue('Prepare the sign-in table.');
+      const bell = page.getByRole('banner').getByRole('link', { name: /Notifications/ });
+      try {
+        await returnToMemberTab(page, {
+          url: check,
+          covered: () => expect(editor).toHaveCount(0),
+          afterRelease: async () => {
+            await rows.held;
+            await expect(editor).toHaveCount(0);
+          },
+        });
+        if (focus === 'bell') await bell.focus();
+        await returnToMemberTab(page, {
+          url: check,
+          covered: () => expect(editor).toHaveCount(0),
+          afterRelease: async () => {
+            rows.release();
+            await expect(editor).toHaveValue(commentText);
+          },
+        });
+        if (focus === 'bell') await expect(bell).toBeFocused();
+        else {
+          await expect(editor).toBeFocused();
+          expect(
+            await editor.evaluate((field: HTMLTextAreaElement) => [
+              field.selectionStart,
+              field.selectionEnd,
+              field.selectionDirection,
+            ]),
+          ).toEqual([12, 19, 'backward']);
+          await page.keyboard.type('sign-in');
+          await expect(editor).toHaveValue('Prepare the sign-in table.');
+        }
+      } finally {
+        await rows.remove();
       }
-    } finally {
-      await rows.remove();
-    }
-  });
+    },
+  );
 }
 
 for (const outcome of ['checking', 'retry', 'already open', 'changed'] as const) {
-  test('the unsaved-work sheet protects the hand-in while ' + outcome + ' @phone', async ({ page }) => {
-    const { check, chapter } = await taskFromHome(page);
-    const { note, links } = await handIn(page);
-    const home = page.getByRole('link', { name: 'Home', exact: true });
-    const sheet = page.getByRole('dialog', { name: 'Leave without saving?' });
-    const stay = sheet.getByRole('button', { name: 'Stay' });
-    const homeControl = await home.elementHandle();
-    const modal = async () => {
-      await expect(stay).toBeFocused();
-      await expect(sheet).toHaveJSProperty('open', true);
-      expect(await sheet.evaluate((dialog) => dialog.matches(':modal'))).toBe(true);
-      await homeControl.evaluate((link) => (link as HTMLElement).focus());
-      await expect(stay).toBeFocused();
-    };
-    if (outcome === 'already open' || outcome === 'changed') {
-      await home.press('Enter');
-      await modal();
-    }
-    await returnToMemberTab(page, {
-      url: check,
-      ...(outcome === 'retry' && { verificationStatus: 503 }),
-      ...(outcome === 'changed' && { switchAccount: () => chapter.signInAs('greta') }),
-      covered: () => covered(page),
-      whileHeld: async () => {
-        if (outcome === 'checking') await home.press('Enter');
-        if (outcome !== 'retry') await modal();
-      },
-      afterRelease: async () => {
-        if (outcome === 'changed') {
-          await expect(page.getByRole('button', { name: 'Reload page' })).toBeVisible();
-          await expect(sheet).toHaveCount(0);
-          return;
-        }
-        if (outcome === 'retry') {
-          await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
-          await home.press('Enter');
-        }
+  test(
+    'the unsaved-work sheet protects the hand-in while ' + outcome + ' @phone',
+    async ({ page }) => {
+      const { check, chapter } = await taskFromHome(page);
+      const { note, links } = await handIn(page);
+      const home = page.getByRole('link', { name: 'Home', exact: true });
+      const sheet = page.getByRole('dialog', { name: 'Leave without saving?' });
+      const stay = sheet.getByRole('button', { name: 'Stay' });
+      const homeControl = await home.elementHandle();
+      const modal = async () => {
+        await expect(stay).toBeFocused();
+        await expect(sheet).toHaveJSProperty('open', true);
+        expect(await sheet.evaluate((dialog) => dialog.matches(':modal'))).toBe(true);
+        await homeControl.evaluate((link) => {
+          (link as HTMLElement).focus();
+        });
+        await expect(stay).toBeFocused();
+      };
+      if (outcome === 'already open' || outcome === 'changed') {
+        await home.press('Enter');
         await modal();
-        await stay.press('Enter');
-        if (outcome === 'retry') await page.getByRole('button', { name: 'Try again' }).press('Enter');
-        await expect(note).toHaveValue(noteText);
-        await expect(links).toHaveValue(evidence);
-      },
-    });
-  });
+      }
+      await returnToMemberTab(page, {
+        url: check,
+        ...(outcome === 'retry' && { verificationStatus: 503 }),
+        ...(outcome === 'changed' && { switchAccount: () => chapter.signInAs('greta') }),
+        covered: () => covered(page),
+        whileHeld: async () => {
+          if (outcome === 'checking') await home.press('Enter');
+          if (outcome === 'checking' || outcome === 'already open') await modal();
+          if (outcome === 'changed') {
+            // An independent shell read can already have confirmed the replacement.
+            const reload = page.getByRole('button', { name: 'Reload page' });
+            await expect(stay.or(reload)).toBeVisible();
+          }
+        },
+        afterRelease: async () => {
+          if (outcome === 'changed') {
+            await expect(page.getByRole('button', { name: 'Reload page' })).toBeVisible();
+            await expect(sheet).toHaveCount(0);
+            return;
+          }
+          if (outcome === 'retry') {
+            await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+            await home.press('Enter');
+          }
+          await modal();
+          await stay.press('Enter');
+          if (outcome === 'retry')
+            await page.getByRole('button', { name: 'Try again' }).press('Enter');
+          await expect(note).toHaveValue(noteText);
+          await expect(links).toHaveValue(evidence);
+        },
+      });
+    },
+  );
 }
 
 test('a late inline save preserves the newer edit @phone', async ({ page }) => {

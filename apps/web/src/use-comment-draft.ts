@@ -9,16 +9,25 @@ import { createContext, useState, useSyncExternalStore } from 'react';
  * is left.
  */
 export function useKeptDraft(key: string, memory?: Map<string, DraftCell<CommentDraft>>) {
-  return useStoredDraft(key, commentDraftSchema, (draft) => draft.text === '', 'localStorage', undefined, memory);
+  return useStoredDraft(
+    key,
+    commentDraftSchema,
+    (draft) => draft.text === '',
+    'localStorage',
+    undefined,
+    memory,
+  );
 }
 function draftCell<T>(initial: T | undefined) {
   let draft = initial;
   const listeners = new Set<() => void>();
   return {
     read: () => draft,
-    subscribe(listener: () => void) {
+    subscribe(this: void, listener: () => void) {
       listeners.add(listener);
-      return () => { listeners.delete(listener); };
+      return () => {
+        listeners.delete(listener);
+      };
     },
     write(next: T | undefined) {
       draft = next;
@@ -61,7 +70,9 @@ export function useStoredDraft<T extends { submissionId?: string | undefined }>(
   const [cell] = useState(() => {
     const existing = memory?.get(key);
     if (existing) return existing;
-    const created = draftCell(storedDraft(key, schema, storage) ?? (fallback && storedDraft(key, schema, fallback)));
+    const created = draftCell(
+      storedDraft(key, schema, storage) ?? (fallback && storedDraft(key, schema, fallback)),
+    );
     memory?.set(key, created);
     return created;
   });

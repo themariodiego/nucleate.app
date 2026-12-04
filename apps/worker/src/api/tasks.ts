@@ -134,19 +134,42 @@ export const tasks = new Hono<InChapter>()
     const [id, asked] = [idIn(c), await bodyOf(c, commentSchema)];
     if (!asked || !id) return c.body(null, 400);
     const store = chapterStore(c.env, c.var.chapter);
-    return answered(c, await store.addComment(c.var.userId, id, asked.body, clock.now(), c.req.header('X-Expected-Member')), 201);
+    return answered(
+      c,
+      await store.addComment(
+        c.var.userId,
+        id,
+        asked.body,
+        clock.now(),
+        c.req.header('X-Expected-Member'),
+      ),
+      201,
+    );
   })
   .put('/:id/comments/:comment', async (c) => {
     const [id, comment, asked] = [idIn(c), idIn(c, 'comment'), await bodyOf(c, commentSchema)];
     if (!asked || !id || !comment) return c.body(null, 400);
     const store = chapterStore(c.env, c.var.chapter);
-    const answer = await store.changeComment(c.var.userId, id, comment, asked.body, clock.now(), c.req.header('X-Expected-Member'));
+    const answer = await store.changeComment(
+      c.var.userId,
+      id,
+      comment,
+      asked.body,
+      clock.now(),
+      c.req.header('X-Expected-Member'),
+    );
     return answered(c, answer, 200);
   })
   .delete('/:id/comments/:comment', async (c) => {
     const [id, comment] = [idIn(c), idIn(c, 'comment')];
     if (!id || !comment) return c.body(null, 400);
     const store = chapterStore(c.env, c.var.chapter);
-    const answer = await store.deleteComment(c.var.userId, id, comment, clock.now(), c.req.header('X-Expected-Member'));
+    const answer = await store.deleteComment(
+      c.var.userId,
+      id,
+      comment,
+      clock.now(),
+      c.req.header('X-Expected-Member'),
+    );
     return answered(c, answer, 200);
   });
