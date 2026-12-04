@@ -7611,8 +7611,8 @@
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-04T03:58",
-      "updates": 26,
+      "updated": "2026-12-04T04:02",
+      "updates": 27,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -7802,6 +7802,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In Progress. Gate re-review of 3ca9066 closed the earlier findings. Finish the access-denial recovery: a definitive 401/404 on the focused preference leaves focus on the body and Try again repeats the error. Provide working sign-in or membership-ended recovery with conditional focus at both widths. Apply the same scoped privacy cover when the first definitive refusal comes from a recipient read, preserving normal transient retry and ignoring old successes. See docs/reviews/na-50-review.md."
+        },
+        {
+          "at": "2026-12-04T04:02",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started access-denial recovery from f78c8b7. The correction covers the first definitive recipient read or save, its scoped recovery and conditional keyboard focus."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
