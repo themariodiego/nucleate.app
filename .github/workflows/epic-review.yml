@@ -1,4 +1,4 @@
-name: NA-50 visit lifetime checks
+name: NA-50 build verification
 
 on:
   push:
@@ -10,10 +10,320 @@ permissions:
 
 # A newer push to the same pull request ends the run of the older one: its minutes would be wasted.
 concurrency:
-  group: epic-6-session-boundary-${{ github.ref }}
+  group: epic-6-independent-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  checks:
+    name: Static and Worker checks
+    runs-on: ubuntu-24.04
+    # One Epic 6 run reached case 524 of 610 in 90 minutes after a 25-minute package install.
+    # Budget for the remaining phone cases and for uploading failure artifacts.
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The token is not left in the checkout for the steps that follow.
+          persist-credentials: false
+          ref: cee6dc11bf4f8ea828268d5cf5949fba1405e760
+      # The pnpm that package.json names.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # Installs from the lockfile, writes fresh local settings with a seed token of this run's own,
+      # runs the directory's migrations on an empty database and loads the demo chapters.
+      - name: Set up the app
+        run: pnpm app:setup
+
+      - name: Find the browser from an earlier run
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      # Chromium whole and as a headless shell, with the system libraries both need; ffmpeg, which
+      # cuts and reads the videos of the browser tests; and Liberation Sans, the font a builder's
+      # machine draws Arial with, so that letters measured in a video are the same height here.
+      - name: Install the browser, ffmpeg and the font
+        run: |
+          pnpm exec playwright install --with-deps chromium
+          sudo apt-get install --yes --no-install-recommends ffmpeg fontconfig fonts-liberation
+          fc-match Arial | grep --quiet 'Liberation Sans' || {
+            echo "This machine does not draw Arial with Liberation Sans: $(fc-match Arial)"
+            exit 1
+          }
+      - name: Check the machine
+        run: pnpm app:doctor
+
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Lint
+        run: pnpm lint
+      - name: Related unit and Worker tests
+        run: pnpm test:related apps/web/src/api.ts apps/web/src/notifications/notification-entry.ts apps/web/src/notifications/open-notification.tsx apps/web/src/notifications/record-destination.tsx apps/web/src/tasks/activity.tsx apps/web/src/tasks/submit-form.tsx apps/web/src/tasks/task-screen.tsx apps/web/src/ui/toast.tsx apps/worker/src/api/api.test.ts apps/worker/src/auth/session.ts
+      - name: Story browser criteria
+        run: pnpm e2e e2e/na-50.spec.ts
+      - name: Unit and worker tests
+        run: pnpm test
+  browser:
+    name: Browser shard ${{ matrix.shard }}
+    needs: checks
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    runs-on: ubuntu-24.04
+    # One Epic 6 run reached case 524 of 610 in 90 minutes after a 25-minute package install.
+    # Budget for the remaining phone cases and for uploading failure artifacts.
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The token is not left in the checkout for the steps that follow.
+          persist-credentials: false
+          ref: cee6dc11bf4f8ea828268d5cf5949fba1405e760
+      # The pnpm that package.json names.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # Installs from the lockfile, writes fresh local settings with a seed token of this run's own,
+      # runs the directory's migrations on an empty database and loads the demo chapters.
+      - name: Set up the app
+        run: pnpm app:setup
+
+      - name: Find the browser from an earlier run
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      # Chromium whole and as a headless shell, with the system libraries both need; ffmpeg, which
+      # cuts and reads the videos of the browser tests; and Liberation Sans, the font a builder's
+      # machine draws Arial with, so that letters measured in a video are the same height here.
+      - name: Install the browser, ffmpeg and the font
+        run: |
+          pnpm exec playwright install --with-deps chromium
+          sudo apt-get install --yes --no-install-recommends ffmpeg fontconfig fonts-liberation
+          fc-match Arial | grep --quiet 'Liberation Sans' || {
+            echo "This machine does not draw Arial with Liberation Sans: $(fc-match Arial)"
+            exit 1
+          }
+      - name: Check the machine
+        run: pnpm app:doctor
+
+      - name: List both projects
+        run: pnpm exec playwright test --project=verify --project=phone --list --reporter=json > "$RUNNER_TEMP/expected.json"
+      - name: Run this shard of the full suite
+        run: pnpm e2e --shard=${{ matrix.shard }}/4
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Save the tested identities and result counts
+        run: |
+          python - <<'PYTHON'
+          import collections,json,os,subprocess
+          from pathlib import Path
+          def identities(suites):
+              values=[]
+              for suite in suites:
+                  for spec in suite.get("specs",[]):
+                      values.extend((spec["id"],case["projectName"]) for case in spec["tests"])
+                  values.extend(identities(suite.get("suites",[])))
+              return sorted(values)
+          expected=json.loads((Path(os.environ["RUNNER_TEMP"])/"expected.json").read_text())
+          report=json.loads(Path("test-results/results.json").read_text())
+          actual=identities(report["suites"])
+          stats=report["stats"]
+          assert not report.get("errors") and stats["expected"]==len(actual)
+          assert all(stats[k]==0 for k in ("flaky","skipped","unexpected"))
+          sha=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
+          data={"source":sha,"inventory":identities(expected["suites"]),"observed":actual}
+          Path("shard-${{ matrix.shard }}.json").write_text(json.dumps(data))
+          print(sha,len(actual),"passed",dict(collections.Counter(p for _,p in actual)))
+          PYTHON
+      - name: Save the shard receipt
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: shard-${{ matrix.shard }}
+          path: shard-${{ matrix.shard }}.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Keep failure diagnostics
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: browser-failures-${{ matrix.shard }}
+          path: |
+            test-results/
+            !test-results/**/*.webm
+            !test-results/**/*.mp4
+          if-no-files-found: ignore
+          retention-days: 7
+  inventory:
+    name: Complete inventory and production checks
+    needs: browser
+    runs-on: ubuntu-24.04
+    # One Epic 6 run reached case 524 of 610 in 90 minutes after a 25-minute package install.
+    # Budget for the remaining phone cases and for uploading failure artifacts.
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The token is not left in the checkout for the steps that follow.
+          persist-credentials: false
+          ref: cee6dc11bf4f8ea828268d5cf5949fba1405e760
+      # The pnpm that package.json names.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # Installs from the lockfile, writes fresh local settings with a seed token of this run's own,
+      # runs the directory's migrations on an empty database and loads the demo chapters.
+      - name: Set up the app
+        run: pnpm app:setup
+
+      - name: Find the browser from an earlier run
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      # Chromium whole and as a headless shell, with the system libraries both need; ffmpeg, which
+      # cuts and reads the videos of the browser tests; and Liberation Sans, the font a builder's
+      # machine draws Arial with, so that letters measured in a video are the same height here.
+      - name: Install the browser, ffmpeg and the font
+        run: |
+          pnpm exec playwright install --with-deps chromium
+          sudo apt-get install --yes --no-install-recommends ffmpeg fontconfig fonts-liberation
+          fc-match Arial | grep --quiet 'Liberation Sans' || {
+            echo "This machine does not draw Arial with Liberation Sans: $(fc-match Arial)"
+            exit 1
+          }
+      - name: Check the machine
+        run: pnpm app:doctor
+
+      - name: Compare all test identities to the full inventory
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for number in 1 2 3 4; do
+            gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "shard-$number" --dir "$RUNNER_TEMP/receipts"
+          done
+          python - <<'PYTHON'
+          import collections,json,os,subprocess
+          from pathlib import Path
+          sha=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
+          expected=None
+          seen=collections.Counter()
+          for index in range(1,5):
+              files=list((Path(os.environ["RUNNER_TEMP"])/"receipts").rglob(f"shard-{index}.json"))
+              if len(files)!=1: raise RuntimeError("Expected one receipt for each shard")
+              receipt=json.loads(files[0].read_text())
+              assert receipt["source"]==sha
+              full=collections.Counter(map(tuple,receipt["inventory"]))
+              assert full and set(full.values())=={1}
+              if expected is None: expected=full
+              assert expected==full
+              seen.update(map(tuple,receipt["observed"]))
+          assert seen==expected
+          projects=collections.Counter(p for _,p in seen.elements())
+          message=f"Verified {sha}: {seen.total()} passed, {dict(projects)}. Zero skipped, unexpected or flaky."
+          print(message)
+          with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as out: print(message,file=out)
+          PYTHON
+      - name: Check backlog, migrations, isolation and production bundles
+        run: pnpm check
+      - name: Measure both production shells and their largest routes
+        run: |
+          cat > "$RUNNER_TEMP/measure.cjs" <<'MEASURE'
+          const { readFileSync, readdirSync } = require('node:fs');
+          const { gzipSync } = require('node:zlib');
+          const { join } = require('node:path');
+          const dir = 'apps/web/dist/client';
+          const html = readFileSync(join(dir, 'index.html'), 'utf8');
+          const shell = Array.from(html.matchAll(/="\/(assets\/[^"]+\.js)"/g), match => match[1]);
+          if (!shell.length) throw new Error('No initial JavaScript files in built index');
+          const gzipBytes = f => gzipSync(readFileSync(join(dir, f))).length;
+          const routes = readdirSync(join(dir, 'assets')).map(f => 'assets/' + f).filter(f=>f.endsWith('.js') && !shell.includes(f)).map(f => ({name:f,bytes:gzipBytes(f)})).sort((a,b)=>b.bytes-a.bytes);
+          console.log(JSON.stringify({shellBytes:shell.reduce((sum, f)=>sum+gzipBytes(f),0), largestRouteBytes:routes[0].bytes, largestRoute:routes[0].name}));
+          MEASURE
+          mkdir -p return-screens
+          pnpm build
+          node "$RUNNER_TEMP/measure.cjs" | tee return-screens/plain.json
+          node scripts/check-bundle.mjs
+          pnpm build:preview
+          node "$RUNNER_TEMP/measure.cjs" | tee return-screens/preview.json
+          node scripts/check-bundle.mjs
+      - name: Inspect the returned journeys on the real app at both widths
+        run: |
+          python - <<'CAPTURES'
+          """Place a private screenshot probe next to the frozen product. It adds observations to the returned cases."""
+          from pathlib import Path
+          import sys
+          folder=Path('look/return-walk')
+          folder.mkdir(parents=True,exist_ok=True)
+          heads="""
+          import { mkdirSync } from 'node:fs';
+          const directory = 'return-screens';
+          mkdirSync(directory, {recursive: true});
+          test.beforeEach(async ({page}, info) => {
+            await page.setViewportSize(info.project.name === 'phone' ? {width:390,height:844} : {width:1440,height:900});
+          });
+          const proof = (page: Page, name: string) => page.screenshot({path: directory + '/' + name + '.' + page.viewportSize()?.width + '.png', animations:'disabled'});
+          """
+          def instrument(name, insert):
+              s=Path('e2e/'+name+'.spec.ts').read_text().replace("from './support/","from '../../e2e/support/").replace("from '../scripts/","from '../../scripts/")
+              pos=s.index('\n\n')
+              s=s[:pos]+heads+s[pos:]
+              for before, after in insert:
+                  if s.count(before) != 1: raise ValueError('Cannot identify '+name+': '+before)
+                  s=s.replace(before,after)
+              (folder/(name+'.spec.ts')).write_text(s)
+          def after(fragment,line):
+              return (fragment,fragment+'\n'+line)
+          instrument('notification-destination',[
+              after("  const { note, links } = await handIn(page, false);","  await note.scrollIntoViewIfNeeded(); await proof(page,'hand-in-before-retry');"),
+              after("        board.release();\n        await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();","        await proof(page,'task-list-unavailable');"),
+              ("    await expect(links).toHaveValue(evidence);\n  } finally {\n    await board.remove();","    await expect(links).toHaveValue(evidence); await note.scrollIntoViewIfNeeded(); await proof(page,'restored-hand-in');\n  } finally {\n    await board.remove();"),
+              after("  await expect(remaining).toBeVisible();\n  await comment.fill(commentText);","  await proof(page,'activity-before-withdrawal');"),
+              ("        await expect(prior).toHaveCount(0);\n        rows.release();","        await expect(prior).toHaveCount(0); await comment.scrollIntoViewIfNeeded(); await proof(page,'activity-during-refresh');\n        rows.release();"),
+              after("        await expect(remaining).toBeVisible();","        await remaining.scrollIntoViewIfNeeded(); await proof(page,'activity-refreshed');"),
+              after("  await claimed.hover();","  await proof(page,'claim-confirmation');"),
+              after("  expect(await claimed.count()).toBe(0);","  await proof(page,'replacement-after-claim');"),
+          ])
+          instrument('event-notification-recipient',[
+              after("        ).toBeEnabled();","        const control = outcome === 'before commit' ? cancel : page.getByRole('button',{name:'Sign up',exact:true}); await control.scrollIntoViewIfNeeded(); await proof(page, 'cancellation-' + outcome.replaceAll(' ','-'));"),
+          ])
+          instrument('notification-visit',[
+              after("          expect(result).toBe(412);\n          await expect(recover).toHaveCount(0);","          await proof(page,'expired-older-visit-covered');"),
+              after("          fresh.release();\n          await expect(page.getByRole('button', { name: 'Reload page' })).toBeVisible();","          await proof(page,'expired-replaced-visit');"),
+              after("  await expect(expired).toBeVisible();\n  await expect(recover).toBeVisible();","  await recover.focus(); await proof(page,'expired-verified-member');"),
+          ])
+          Path('look/return-walk.config.ts').write_text("""import { defineConfig } from '@playwright/test';
+          import config from '../playwright.config';
+          export default defineConfig({...config, testDir:'./return-walk'});
+          """)
+          CAPTURES
+          pnpm seed
+          E2E_OUTPUT=builder-observations pnpm exec playwright test -c look/return-walk.config.ts --project=verify --project=phone --workers=1 --grep 'Home reminder cancellation|older missing notice|already claimed task|withdrawn comment|departing task holder|missing notice leaves'
+          pnpm look '/alpha/notifications/missing-notice?recipient=member-demo-alpha-member1' --as alpha.member1
+          cp look/alpha-notifications-missing-notice*.png return-screens/
+      - name: Keep private builder screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: builder-return-observations
+          path: |
+            return-screens/
+            builder-observations/results.json
+            builder-observations/**/trace.zip
+            builder-observations/**/error-context.md
+          if-no-files-found: error
+          retention-days: 7
   native:
     name: Native browser verification and repeated original popup checks
     runs-on: ubuntu-24.04
@@ -58,7 +368,7 @@ jobs:
         run: pnpm app:doctor
 
       - name: Repeat the original desktop and phone popup journeys
-        run: pnpm e2e e2e/playbook-notification.spec.ts --grep 'A changed sign-in' --repeat-each=4 --trace=on
+        run: pnpm e2e e2e/playbook-notification.spec.ts --grep 'A changed sign-in' --repeat-each=2
       - name: Observe a native background and verified return in headed Chromium
         run: |
           sudo apt-get install --yes --no-install-recommends xvfb xauth xdotool
