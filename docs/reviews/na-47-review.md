@@ -1,6 +1,6 @@
 # NA-47 · Approve or decline a proposal
 
-**Verdict — approved for independent QA.** The code and design reviewers approved the final settings amendment on `a589e76`. All seven independent checks passed on that revision.
+**Gate correction in progress.** The original story passed independent review and QA. The whole-epic gate reopened it. The findings from the latest independent review appear at the end of this report.
 
 | Criterion | Review |
 | --- | --- |
@@ -86,3 +86,14 @@ The builder recorded three fresh private acceptance films on the final revision,
 | Full browser suite | 522 passed, comprising 410 desktop and 112 phone cases. The eight groups matched every test in the unsharded listing, with zero skipped, flaky or unexpected cases. |
 | Backlog, migrations and isolation | Passed, including 215 chapter-isolation checks. |
 | Production and preview builds | Passed. The compressed shell was 176.6 KB of 180 KB. The planning, Settings and task routes measured 5.0, 4.3 and 9.5 KB respectively, each with a 60 KB budget. |
+
+## Gate correction · first independent review
+
+**Returned for same-member recovery at `1adc67d`.** Code review confirmed all three acceptance criteria, including distinct approvals and the proposer’s ownership of the resulting editable draft. Design review inspected both 390 × 844 and 1440 × 900, including field-specific draft publication errors, conflict resolution and the published event. The security reviewer closed the medium approval-threshold finding. The Worker verifies the active chapter member and lead authority inside the settings transaction, before either settings or history changes. A budget or currency write without an expected actor receives 400 and a mismatched actor receives 412. Other supported callers retain their response shapes. The builder passed 1,221 unit and Worker cases, 620 browsers (459 desktop and 161 phone) and 220 isolation cases at `80c52ff`.
+
+- **Must fix · Settings receipt and chapter appearance.** When the lead returns before a successful save response, verification can restore the new form values while the chapter heading and accent in the shell still use the old values. Apply the verified name and accent to the shell and test a held response through the account-bound flow. See `apps/web/src/settings/use-settings.ts:61`.
+- **Must fix · Return to an edited field.** The proposal decision’s message caret resets, and the draft editor loses focus from Location after a same-member tab return. The next Tab lands on Title. Preserve the original control and selection after verification at both widths. See `test-results/design/NA-47-gate/phone/focus-draft-first-tab.png` and `desktop/focus-review-return.png`.
+- **Must fix · Failed settings check.** A failing member check removes the threshold input and leaves keyboard focus on the document body. Announce the failure, focus Try again when the removed control held focus, and restore that lead’s field after successful retry. See `test-results/design/NA-47-gate/phone/focus-settings-error.png`.
+- **Should fix · History and messages.** Preserve how far the verified lead expanded audit history and their place in it. Clear a settled Settings confirmation when the form is covered so it cannot appear on a successor lead’s changed-account screen. See `apps/web/src/settings/settings-screen.tsx:98` and `test-results/design/NA-47-gate/desktop/settled-receipt-other-lead.png`.
+
+The two original gate findings have corresponding improvements. Independent re-review and a new QA recording remain before integration.
