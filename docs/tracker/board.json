@@ -7718,12 +7718,12 @@
       "story": "6.6",
       "title": "Check people in and wrap up",
       "parent": "NA-6",
-      "status": "In Progress",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-04T17:49",
-      "updates": 44,
+      "updated": "2026-12-04T19:10",
+      "updates": 46,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -8021,6 +8021,18 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "Started from ac9637d. Addressing the independent return on named task feedback, the retained hand-in leave guard, and inline comment editing under A49."
+        },
+        {
+          "at": "2026-12-04T19:10",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-04T19:10",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Q90/A49 builder handoff from ac9637dc on frozen a01d05f3819ad23b930c73975d89cbe5d10b039a. Named assignment feedback closes when the task is covered and late actions stay silent through checks, retry, denial and a verified return. The retained hand-in draft owns the leave warning for both its note and evidence. Verified surviving inline edits recover their backward selection and continued typing, respect deliberate Notifications focus, and withhold withdrawn rows or a replaced member’s draft.\n\nRed 47391399434 reproduced seven failures (original artifact 15870169129). Focused green 47393742140 passed 18/18. Three factory rounds: 47394497041 stopped on two test lint expressions. 47395445028 exposed a native popup bootstrap race in both the repeat and full suite (original artifacts 15871793620 and 15877113268). The genuine middle click hit its stable anchor and fetched the document before Playwright announced the tab. The corrected fixture releases the account read from the live opener. Eight native repetitions passed, with trusted tab return and crossed expired/renewable session responses.\n\nAll seven factory stages passed in 47396943152. Related 600, story 6, full unit/Worker 1,234, isolation 220. All 754 unique browser cases passed (526 desktop, 228 phone; shards 194/184/193/183). Backlog, migrations and builds passed. Plain/preview gzip shell bytes 180296/183025; largest lazy routes 10190/8870. Inspected real 390×844 and 1440×900 task walkthroughs and seeded direct views in artifact 15877517856. Private recording 47404659001 passed the existing three criteria. Original artifact 15879841379 contains all six verified source hashes; artifact 15879422054 includes inspected frames and the independently recollected inventory. Check-in persisted, the owner’s attendance and lessons were recorded, and the feed opened the wrap-up with a single crew award."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
