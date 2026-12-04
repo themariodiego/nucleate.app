@@ -93,7 +93,7 @@ export const settingsChangeSchema = z
   .strictObject(asSet)
   .partial()
   .extend({ expectedBudgetCurrency: z.string().optional() })
-  .refine((change) => Object.keys(change).some((k) => k !== 'expectedBudgetCurrency'));
+  .refine((change) => settingNames.some((key) => key in change));
 export type SettingsChange = z.infer<typeof settingsChangeSchema>;
 
 const value = z.union([z.string(), z.number(), z.null()]);

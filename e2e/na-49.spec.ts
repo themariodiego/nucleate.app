@@ -3,7 +3,7 @@ import { workshop, title } from './support/crew-workshop';
 import { expectNoAccessibilityViolations } from './support/accessibility';
 import { closeUp, test } from './support/evidence';
 import { gammaWith, names } from './support/gamma';
-import { button, open, submit } from './support/planning';
+import { button, open, setBudget, submit } from './support/planning';
 
 test('AC1: an owner adds a crew role and a member takes it @phone', async ({ page }) => {
   const { visit } = await workshop(page);
@@ -65,7 +65,7 @@ test('AC3: planned and spent totals compared with the approved estimate @phone',
 }) => {
   const gamma = await gammaWith(page, { carl: 'member' });
   const eventTitle = 'Volunteer welcome';
-  await gamma.send('PATCH', gamma.at + '/settings', { budgetLimitMinor: 20037 });
+  await setBudget(gamma, { budgetLimitMinor: 20037 });
   await submit(gamma, eventTitle, 20037);
   await test.step('Approve the volunteer’s estimate', async () => {
     await open(page, gamma, eventTitle);

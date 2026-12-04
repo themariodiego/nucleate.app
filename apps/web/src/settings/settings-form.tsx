@@ -58,10 +58,12 @@ function saysWhy(setting: SettingName, why: Wrong[SettingName], currency: string
  * typed stays whatever the server answers, until it is saved.
  */
 export function SettingsForm({
+  covered,
   kept,
   zoneSaved,
   save,
 }: {
+  covered: boolean;
   kept: Settings;
   /** Whether a lead has saved a time zone. Until one has, the form holds this device's, not saved. */
   zoneSaved: boolean;
@@ -189,6 +191,7 @@ export function SettingsForm({
         setSaving(false);
       });
   };
+  if (covered) return null;
   return (
     <form
       ref={form}
@@ -281,7 +284,7 @@ export function SettingsForm({
             : words.allSaved}
         </p>
         {/* One press for each gesture: a second click would ask again, and say so. */}
-        <Button type="submit" loading={saving} {...oncePerGesture()}>
+        <Button type="submit" name="save" loading={saving} {...oncePerGesture()}>
           {words.save}
         </Button>
       </div>

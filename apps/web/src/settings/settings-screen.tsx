@@ -1,5 +1,9 @@
-import { can, type Me } from '@nucleate/shared';
-import { useId } from 'react';
+import { can, type ChapterSettings, type Me } from '@nucleate/shared';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { keyboardIsOnPage } from '../ui/keyboard';
+import { refusalOf } from '../api';
+import { ProposalMemberChanged } from '../events/proposal-sign-in';
+import { titleLink } from '../ui/title-link';
 import { NotLoaded } from '../ui/not-loaded';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { NotForYourRole } from '../shell/places';
@@ -17,12 +21,44 @@ const words = text.settings;
  * server has the last word on who may: its refusal, of the settings or of a change, is the same
  * page as the screen's own for a member who is no lead.
  */
-function Settings({ chapter }: { chapter: Me['chapter'] }) {
-  const { loaded, kept, notALead, change } = useSettings(chapter.slug);
+function Settings({ chapter, member }: { chapter: Me['chapter']; member: string }) {
+  const focus = useRef<{ name: string; radio?: string } | undefined>(undefined);
+  const { state, guard, change, notALead } = useSettings(chapter.slug, member, () => {
+    const el = document.activeElement;
+    if (
+      el instanceof HTMLInputElement ||
+      el instanceof HTMLSelectElement ||
+      el instanceof HTMLButtonElement
+    ) {
+      if (el.form && el.name)
+        focus.current = {
+          name: el.name,
+          ...(el instanceof HTMLInputElement && el.type === 'radio' && { radio: el.value }),
+        };
+    }
+  });
+  const ready = state.kind === 'ready' ? state.data : undefined;
+  const [last, setLast] = useState<ChapterSettings>();
+  if (ready && ready !== last) setLast(ready);
+  useLayoutEffect(() => {
+    if (!ready || !focus.current) return;
+    const { name, radio } = focus.current;
+    focus.current = undefined;
+    if (!keyboardIsOnPage()) return;
+    const fields = document.querySelectorAll<HTMLElement>('main form [name]');
+    [...fields]
+      .find(
+        (el) =>
+          el.getAttribute('name') === name &&
+          (radio === undefined || (el instanceof HTMLInputElement && el.value === radio)),
+      )
+      ?.focus();
+  }, [ready]);
   const title = useTitleTakesKeyboard();
   const headingId = useId();
   if (notALead) return <NotForYourRole action="change-settings" saidByTheServer />;
-  const waiting = !kept && loaded.state === 'loading';
+  const waiting = state.kind === 'checking';
+  const kept = ready ?? last;
   return (
     <>
       <Card aria-busy={waiting || undefined} className="grid grid-cols-1 gap-24">
@@ -33,19 +69,35 @@ function Settings({ chapter }: { chapter: Me['chapter'] }) {
           <p className="text-body-sm break-words text-ink-soft">{words.whatFor(chapter.name)}</p>
           {waiting && <p className="sr-only">{text.load.waiting}</p>}
         </div>
-        {kept && <SettingsForm kept={kept.settings} zoneSaved={kept.timeZoneSaved} save={change} />}
-        {waiting && formWaiting}
-        {!kept && loaded.state === 'refused' && (
-          <NotLoaded says={words.notLoaded} retry={loaded.retry} />
+        {kept && (
+          <SettingsForm
+            covered={!ready}
+            kept={kept.settings}
+            zoneSaved={kept.timeZoneSaved}
+            save={change}
+          />
         )}
+        {waiting && formWaiting}
+        {state.kind === 'changed' && <ProposalMemberChanged focus />}
+        {state.kind === 'refused' &&
+          (refusalOf(state.error) === 'signed-out' ? (
+            <div className="grid gap-8">
+              <p role="alert">{text.proposals.signInToRead}</p>
+              <a className={titleLink} href="/">
+                {text.events.signInAgain}
+              </a>
+            </div>
+          ) : (
+            <NotLoaded says={words.notLoaded} retry={guard.check} />
+          ))}
       </Card>
-      {(kept ?? waiting) && (
+      {(ready ?? waiting) && (
         <section aria-labelledby={headingId}>
           <Card className="grid grid-cols-1 gap-16">
             <h2 id={headingId} className="text-title-sm">
               {words.history}
             </h2>
-            {kept ? <History history={kept.history} older={kept.older} /> : <HistoryWaiting />}
+            {ready ? <History history={ready.history} older={ready.older} /> : <HistoryWaiting />}
           </Card>
         </section>
       )}
@@ -61,5 +113,11 @@ function Settings({ chapter }: { chapter: Me['chapter'] }) {
 export function SettingsScreen() {
   const me = useMe();
   if (!can(me.member, 'change-settings')) return <NotForYourRole action="change-settings" />;
-  return <Settings chapter={me.chapter} />;
+  return (
+    <Settings
+      key={me.chapter.slug + '/' + me.member.id}
+      chapter={me.chapter}
+      member={me.member.id}
+    />
+  );
 }
