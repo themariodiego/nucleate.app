@@ -1,4 +1,4 @@
-name: NA-50 retained state and modal checks
+name: NA-50 build verification
 
 on:
   push:
@@ -10,13 +10,12 @@ permissions:
 
 # A newer push to the same pull request ends the run of the older one: its minutes would be wasted.
 concurrency:
-  group: q90-draft-focus-epic-6-independent-${{ github.ref }}
+  group: epic-6-independent-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:
   checks:
-    name: Retained editor and leave sheet
-    # The system a builder's cloud session has, so both machines draw and cut videos alike.
+    name: Static and Worker checks
     runs-on: ubuntu-24.04
     # One Epic 6 run reached case 524 of 610 in 90 minutes after a 25-minute package install.
     # Budget for the remaining phone cases and for uploading failure artifacts.
@@ -26,7 +25,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: 4f2724bbde4716c09b0dc12664053469f78f2653
+          ref: 3fec1ee5cf3e0cdde9dc7f82ccddce1ed6440834
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -58,41 +57,307 @@ jobs:
       - name: Check the machine
         run: pnpm app:doctor
 
-      - name: Format changed source and report only formatter changes
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Lint
+        run: pnpm lint
+      - name: Related unit and Worker tests
+        run: pnpm test:related apps/web/src/api.ts apps/web/src/notifications/record-destination.tsx apps/web/src/tasks/activity.tsx apps/web/src/tasks/hand-in-draft.tsx apps/web/src/tasks/submit-form.tsx apps/web/src/tasks/task-screen.tsx apps/web/src/ui/leave-guard.tsx apps/web/src/ui/member-focus.ts apps/web/src/use-comment-draft.ts apps/worker/src/api/tasks.ts apps/worker/src/chapter/chapter-store.ts apps/worker/src/api/comments.test.ts e2e/notification-destination.spec.ts
+      - name: Story browser criteria
+        run: pnpm e2e e2e/na-50.spec.ts
+      - name: Unit and worker tests
+        run: pnpm test
+  browser:
+    name: Browser shard ${{ matrix.shard }}
+    needs: checks
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    runs-on: ubuntu-24.04
+    # One Epic 6 run reached case 524 of 610 in 90 minutes after a 25-minute package install.
+    # Budget for the remaining phone cases and for uploading failure artifacts.
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The token is not left in the checkout for the steps that follow.
+          persist-credentials: false
+          ref: 3fec1ee5cf3e0cdde9dc7f82ccddce1ed6440834
+      # The pnpm that package.json names.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # Installs from the lockfile, writes fresh local settings with a seed token of this run's own,
+      # runs the directory's migrations on an empty database and loads the demo chapters.
+      - name: Set up the app
+        run: pnpm app:setup
+
+      - name: Find the browser from an earlier run
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      # Chromium whole and as a headless shell, with the system libraries both need; ffmpeg, which
+      # cuts and reads the videos of the browser tests; and Liberation Sans, the font a builder's
+      # machine draws Arial with, so that letters measured in a video are the same height here.
+      - name: Install the browser, ffmpeg and the font
         run: |
-          pnpm exec prettier --write apps/web/src/api.ts apps/web/src/notifications/record-destination.tsx apps/web/src/tasks/activity.tsx apps/web/src/tasks/hand-in-draft.tsx apps/web/src/tasks/submit-form.tsx apps/web/src/tasks/task-screen.tsx apps/web/src/ui/leave-guard.tsx apps/web/src/ui/member-focus.ts apps/web/src/use-comment-draft.ts apps/worker/src/api/tasks.ts apps/worker/src/chapter/chapter-store.ts apps/worker/src/api/comments.test.ts e2e/notification-destination.spec.ts
-          python - <<'PY'
+          pnpm exec playwright install --with-deps chromium
+          sudo apt-get install --yes --no-install-recommends ffmpeg fontconfig fonts-liberation
+          fc-match Arial | grep --quiet 'Liberation Sans' || {
+            echo "This machine does not draw Arial with Liberation Sans: $(fc-match Arial)"
+            exit 1
+          }
+      - name: Check the machine
+        run: pnpm app:doctor
+
+      - name: List both projects
+        run: pnpm exec playwright test --project=verify --project=phone --list --reporter=json > "$RUNNER_TEMP/expected.json"
+      - name: Run this shard of the full suite
+        run: pnpm e2e --shard=${{ matrix.shard }}/4
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Save the tested identities and result counts
+        run: |
+          python - <<'PYTHON'
+          import collections,json,os,subprocess
           from pathlib import Path
-          import difflib,json,subprocess
-          for path in subprocess.check_output(['git','diff','--name-only'],text=True).splitlines():
-            before=subprocess.check_output(['git','show','HEAD:'+path],text=True).splitlines(keepends=True)
-            after=Path(path).read_text().splitlines(keepends=True)
-            changes=[[a,b,after[c:d]] for tag,a,b,c,d in difflib.SequenceMatcher(None,before,after,autojunk=False).get_opcodes() if tag!='equal']
-            print('FORMAT_PATCH '+json.dumps([path,changes]))
-          PY
-      - name: Typecheck and lint edits
-        continue-on-error: true
-        id: static
+          def identities(suites):
+              values=[]
+              for suite in suites:
+                  for spec in suite.get("specs",[]):
+                      values.extend((spec["id"],case["projectName"]) for case in spec["tests"])
+                  values.extend(identities(suite.get("suites",[])))
+              return sorted(values)
+          expected=json.loads((Path(os.environ["RUNNER_TEMP"])/"expected.json").read_text())
+          report=json.loads(Path("test-results/results.json").read_text())
+          actual=identities(report["suites"])
+          stats=report["stats"]
+          assert not report.get("errors") and stats["expected"]==len(actual)
+          assert all(stats[k]==0 for k in ("flaky","skipped","unexpected"))
+          sha=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
+          data={"source":sha,"inventory":identities(expected["suites"]),"observed":actual}
+          Path("shard-${{ matrix.shard }}.json").write_text(json.dumps(data))
+          print(sha,len(actual),"passed",dict(collections.Counter(p for _,p in actual)))
+          PYTHON
+      - name: Save the shard receipt
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: shard-${{ matrix.shard }}
+          path: shard-${{ matrix.shard }}.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Keep failure diagnostics
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: browser-failures-${{ matrix.shard }}
+          path: |
+            test-results/
+            !test-results/**/*.webm
+            !test-results/**/*.mp4
+          if-no-files-found: ignore
+          retention-days: 7
+  inventory:
+    name: Complete inventory and production checks
+    needs: browser
+    runs-on: ubuntu-24.04
+    # One Epic 6 run reached case 524 of 610 in 90 minutes after a 25-minute package install.
+    # Budget for the remaining phone cases and for uploading failure artifacts.
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The token is not left in the checkout for the steps that follow.
+          persist-credentials: false
+          ref: 3fec1ee5cf3e0cdde9dc7f82ccddce1ed6440834
+      # The pnpm that package.json names.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # Installs from the lockfile, writes fresh local settings with a seed token of this run's own,
+      # runs the directory's migrations on an empty database and loads the demo chapters.
+      - name: Set up the app
+        run: pnpm app:setup
+
+      - name: Find the browser from an earlier run
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      # Chromium whole and as a headless shell, with the system libraries both need; ffmpeg, which
+      # cuts and reads the videos of the browser tests; and Liberation Sans, the font a builder's
+      # machine draws Arial with, so that letters measured in a video are the same height here.
+      - name: Install the browser, ffmpeg and the font
         run: |
-          pnpm typecheck
-          pnpm exec eslint apps/web/src/api.ts apps/web/src/notifications/record-destination.tsx apps/web/src/tasks/activity.tsx apps/web/src/tasks/hand-in-draft.tsx apps/web/src/tasks/submit-form.tsx apps/web/src/tasks/task-screen.tsx apps/web/src/ui/leave-guard.tsx apps/web/src/ui/member-focus.ts apps/web/src/use-comment-draft.ts apps/worker/src/api/tasks.ts apps/worker/src/chapter/chapter-store.ts apps/worker/src/api/comments.test.ts e2e/notification-destination.spec.ts
-      - name: Check the comment member precondition
-        id: worker
-        continue-on-error: true
-        run: pnpm exec vitest run apps/worker/src/api/comments.test.ts -t 'binds comment changes'
-      - name: Exercise retained editor and native leave guard
-        run: pnpm exec playwright test --workers=2 --project=verify --project=phone e2e/notification-destination.spec.ts --grep 'memory-only|consecutive checks|unsaved-work sheet|late inline save'
-      - name: Require the Worker check
-        if: always()
-        run: test "${{ steps.worker.outcome }}:${{ steps.static.outcome }}" = success:success
-      - name: Keep private results
+          pnpm exec playwright install --with-deps chromium
+          sudo apt-get install --yes --no-install-recommends ffmpeg fontconfig fonts-liberation
+          fc-match Arial | grep --quiet 'Liberation Sans' || {
+            echo "This machine does not draw Arial with Liberation Sans: $(fc-match Arial)"
+            exit 1
+          }
+      - name: Check the machine
+        run: pnpm app:doctor
+
+      - name: Compare all test identities to the full inventory
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for number in 1 2 3 4; do
+            gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "shard-$number" --dir "$RUNNER_TEMP/receipts"
+          done
+          python - <<'PYTHON'
+          import collections,json,os,subprocess
+          from pathlib import Path
+          sha=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
+          expected=None
+          seen=collections.Counter()
+          for index in range(1,5):
+              files=list((Path(os.environ["RUNNER_TEMP"])/"receipts").rglob(f"shard-{index}.json"))
+              if len(files)!=1: raise RuntimeError("Expected one receipt for each shard")
+              receipt=json.loads(files[0].read_text())
+              assert receipt["source"]==sha
+              full=collections.Counter(map(tuple,receipt["inventory"]))
+              assert full and set(full.values())=={1}
+              if expected is None: expected=full
+              assert expected==full
+              seen.update(map(tuple,receipt["observed"]))
+          assert seen==expected
+          projects=collections.Counter(p for _,p in seen.elements())
+          message=f"Verified {sha}: {seen.total()} passed, {dict(projects)}. Zero skipped, unexpected or flaky."
+          print(message)
+          with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as out: print(message,file=out)
+          PYTHON
+      - name: Check backlog, migrations, isolation and production bundles
+        run: pnpm check
+      - name: Measure both production shells and their largest routes
+        run: |
+          cat > "$RUNNER_TEMP/measure.cjs" <<'MEASURE'
+          const { readFileSync, readdirSync } = require('node:fs');
+          const { gzipSync } = require('node:zlib');
+          const { join } = require('node:path');
+          const dir = 'apps/web/dist/client';
+          const html = readFileSync(join(dir, 'index.html'), 'utf8');
+          const shell = Array.from(html.matchAll(/="\/(assets\/[^"]+\.js)"/g), match => match[1]);
+          if (!shell.length) throw new Error('No initial JavaScript files in built index');
+          const gzipBytes = f => gzipSync(readFileSync(join(dir, f))).length;
+          const routes = readdirSync(join(dir, 'assets')).map(f => 'assets/' + f).filter(f=>f.endsWith('.js') && !shell.includes(f)).map(f => ({name:f,bytes:gzipBytes(f)})).sort((a,b)=>b.bytes-a.bytes);
+          console.log(JSON.stringify({shellBytes:shell.reduce((sum, f)=>sum+gzipBytes(f),0), largestRouteBytes:routes[0].bytes, largestRoute:routes[0].name}));
+          MEASURE
+          mkdir -p return-screens
+          pnpm build
+          node "$RUNNER_TEMP/measure.cjs" | tee return-screens/plain.json
+          node scripts/check-bundle.mjs
+          pnpm build:preview
+          node "$RUNNER_TEMP/measure.cjs" | tee return-screens/preview.json
+          node scripts/check-bundle.mjs
+      - name: Inspect the modal, hand-in and inline editor at both widths
+        run: |
+          python - <<'VISUAL'
+          from pathlib import Path
+          folder=Path('look/task-return')
+          folder.mkdir(parents=True,exist_ok=True)
+          source=Path('e2e/notification-destination.spec.ts').read_text()
+          start=source[:source.index("test('Home restores")]
+          helper=source[source.index('async function openCommentEditor'):source.index('for (const draft of',source.index('async function openCommentEditor'))]
+          spec=start+helper+"""
+          test.beforeEach(async ({page},info) => {
+            await page.setViewportSize(info.project.name==='phone'?{width:390,height:844}:{width:1440,height:900});
+          });
+          const capture=(page: Page,name: string)=>page.screenshot({path:'return-screens/'+name+'.'+page.viewportSize()?.width+'.png',animations:'disabled'});
+          test('the native leave sheet over the verified and covered task @phone',async({page})=>{
+            const {check}=await taskFromHome(page);
+            const {note,links}=await handIn(page);
+            await links.scrollIntoViewIfNeeded();await capture(page,'hand-in');
+            await page.getByRole('link',{name:'Home',exact:true}).press('Enter');
+            const sheet=page.getByRole('dialog',{name:'Leave without saving?'});
+            const stay=sheet.getByRole('button',{name:'Stay'});
+            await expect(stay).toBeFocused();await capture(page,'sheet-open');
+            await returnToMemberTab(page,{url:check,covered:()=>covered(page),whileHeld:async()=>{
+              expect(await sheet.evaluate(d=>d.matches(':modal'))).toBe(true);
+              await capture(page,'sheet-checking');
+            },afterRelease:async()=>{
+              await expect(page.locator('textarea').first()).toBeAttached();
+              expect(await sheet.evaluate(d=>d.matches(':modal'))).toBe(true);
+              await capture(page,'sheet-returned');
+              await stay.press('Enter');await expect(note).toHaveValue(noteText);await expect(links).toHaveValue(evidence);
+              await links.scrollIntoViewIfNeeded();await capture(page,'restored-hand-in');
+            }});
+          });
+          test('the original editor recovers after fresh activity @phone',async({page})=>{
+            const {check,editor}=await openCommentEditor(page);
+            await editor.fill(commentText);await editor.evaluate((el:HTMLTextAreaElement)=>el.setSelectionRange(12,19,'backward'));
+            await capture(page,'inline-before');
+            const rows=await holdMemberResponse(page,'**/tasks/*/activity','GET',{beforeCommit:true});
+            try{
+              await returnToMemberTab(page,{url:check,covered:()=>expect(editor).toHaveCount(0),afterRelease:async()=>{
+                await rows.held;await expect(editor).toHaveCount(0);await capture(page,'activity-waiting');
+                rows.release();await expect(editor).toBeFocused();await capture(page,'inline-selection');
+                await page.keyboard.type('sign-in');await expect(editor).toHaveValue('Prepare the sign-in table.');
+                await capture(page,'inline-typed');
+              }});
+            }finally{await rows.remove();}
+          });
+          """
+          (folder/'notification-destination.spec.ts').write_text(spec.replace("from './support/","from '../../e2e/support/"))
+          Path('look/task-return.config.ts').write_text("import { defineConfig } from '@playwright/test';\nimport config from '../playwright.config';\nexport default defineConfig({...config,testDir:'./task-return'});\n")
+          VISUAL
+          pnpm seed
+          E2E_OUTPUT="$GITHUB_WORKSPACE/builder-observations" pnpm exec playwright test --config=look/task-return.config.ts --project=verify --project=phone --workers=1 
+          pnpm look /alpha/task/demo-alpha-task-1 --as alpha.coordinator
+          cp look/alpha-task-demo-alpha-task-1*.png return-screens/
+          sudo apt-get install --yes --no-install-recommends python3-pil
+          /usr/bin/python3 - <<'SHEETS'
+          from base64 import b64encode
+          from hashlib import sha256
+          from pathlib import Path
+          from PIL import Image,ImageDraw
+          root=Path('return-screens')
+          out=root/'inspection'
+          out.mkdir()
+          groups=[
+           ('form',['hand-in','sheet-open','sheet-checking','sheet-returned','restored-hand-in']),
+           ('editor',['inline-before','activity-waiting','inline-selection','inline-typed'])
+          ]
+          def keep(name,sheet):
+           path=out/(name+'.jpg')
+           sheet.save(path,quality=83,optimize=True)
+           data=path.read_bytes()
+           print('PRIVATE_VISUAL_SHA',name,sha256(data).hexdigest())
+           encoded=b64encode(data).decode()
+           for n in range(0,len(encoded),4000): print('PRIVATE_VISUAL',name,n//4000,encoded[n:n+4000])
+          for w in (390,1440):
+           for name,stages in groups+[('seeded',['seeded'])]:
+            cell=(320,690) if w==390 else (640,400)
+            columns=min(2,len(stages))
+            sheet=Image.new('RGB',(columns*cell[0],((len(stages)+columns-1)//columns)*(cell[1]+22)),'white')
+            for i,stage in enumerate(stages):
+             path=root/(stage+'.'+str(w)+'.png') if stage!='seeded' else next(root.glob('alpha-task-*.phone.png' if w==390 else 'alpha-task-*.desktop.png'))
+             im=Image.open(path).convert('RGB')
+             im.thumbnail(cell)
+             x=i%columns*cell[0];y=i//columns*(cell[1]+22)
+             sheet.paste(im,(x,y));ImageDraw.Draw(sheet).text((x+4,y+im.height+3),stage,fill='black')
+            keep(name+'-'+str(w),sheet)
+          SHEETS
+      - name: Keep private builder screenshots
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: retained-task-focused
-          path: test-results/
+          name: builder-return-observations
+          path: |
+            return-screens/
+            builder-observations/results.json
+            builder-observations/**/trace.zip
+            builder-observations/**/error-context.md
+          if-no-files-found: error
           retention-days: 7
-
   native:
     name: Native tab and toolbar verification
     runs-on: ubuntu-24.04
@@ -104,7 +369,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: 4f2724bbde4716c09b0dc12664053469f78f2653
+          ref: 3fec1ee5cf3e0cdde9dc7f82ccddce1ed6440834
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
