@@ -1,49 +1,170 @@
-name: Events independent visual diagnostics
+name: Events independent visual review
+
 on:
   push:
     branches: [chore/epic-6-visual-review]
+
 permissions:
-  actions: read
   contents: read
+  actions: read
+
+# A newer push to the same pull request ends the run of the older one: its minutes would be wasted.
+concurrency:
+  group: epic-6-visual-confirm-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  inspect:
-    name: Frozen walkthrough capture ${{ matrix.group }}
-    runs-on: ubuntu-24.04
+  checks:
+    name: NA-50 visual ${{ matrix.group }}
     strategy:
+      fail-fast: false
       matrix:
-        group: [events, editor]
+        include:
+          - group: dialog
+            scenarios: 'leave review after'
+    # The system a builder's cloud session has, so both machines draw and cut videos alike.
+    runs-on: ubuntu-24.04
+    # One Epic 6 run reached case 524 of 610 in 90 minutes after a 25-minute package install.
+    # Budget for the remaining phone cases and for uploading failure artifacts.
+    timeout-minutes: 110
     steps:
-      - name: Read the frozen walkthrough artifact
-        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          run-id: 47421760650
-          name: independent-design-${{ matrix.group }}
-          github-token: ${{ github.token }}
-          path: proof
-      - name: Open the synthetic demo screenshots
+          # The token is not left in the checkout for the steps that follow.
+          persist-credentials: false
+          ref: 495bbbd650c5e8add378548482231808ff94a7d0
+      # The pnpm that package.json names.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # Installs from the lockfile, writes fresh local settings with a seed token of this run's own,
+      # runs the directory's migrations on an empty database and loads the demo chapters.
+      - name: Set up the app
+        run: pnpm app:setup
+
+      - name: Find the browser from an earlier run
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      # Chromium whole and as a headless shell, with the system libraries both need; ffmpeg, which
+      # cuts and reads the videos of the browser tests; and Liberation Sans, the font a builder's
+      # machine draws Arial with, so that letters measured in a video are the same height here.
+      - name: Install the browser, ffmpeg and the font
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install --yes --no-install-recommends python3-pil
-          /usr/bin/python3 - <<'PY'
-          import base64, io, json
+          pnpm exec playwright install --with-deps chromium
+          sudo apt-get install --yes --no-install-recommends ffmpeg fontconfig fonts-liberation python3-pil
+          fc-match Arial | grep --quiet 'Liberation Sans' || {
+            echo "This machine does not draw Arial with Liberation Sans: $(fc-match Arial)"
+            exit 1
+          }
+      - name: Check the machine
+        run: pnpm app:doctor
+      - name: Obtain the independent reviewer’s walkthrough
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          path: visual-proof
+          sparse-checkout: .epic6-review
+          persist-credentials: false
+      - name: Exercise the real demo app at both widths
+        env:
+          SCENARIOS: ${{ matrix.scenarios }}
+        run: |
+          cp visual-proof/.epic6-review/na50-frozen-visual.spec.ts e2e/na50-frozen-visual.spec.ts
+          python3 - <<'PY'
           from pathlib import Path
-          from PIL import Image, ImageDraw
-          p=Path('proof')
-          print('Screenshot names', sorted(x.stem for x in p.glob('**/phone/*.png')))
-          for device in ('phone','desktop'):
-              paths = []
-              for prefix in ['02','32','33','34','35','36','37','38','39','51a','52a','53a','54a','51b','52b','53b','54b']:
-                  paths.extend(p.glob('**/'+device+'/'+prefix+'-*.png'))
-              for index in range(0,len(paths),4):
-                  items=paths[index:index+4]
-                  w,h=(290,628) if device=='phone' else (640,400)
-                  out=Image.new('RGB',(w*2,(h+22)*((len(items)+1)//2)),'white')
+          script = Path('e2e/na50-frozen-visual.spec.ts')
+          code = script.read_text().replace("await through(page,'owner-wrap');", "await expect(count).toBeVisible();await through(page,'owner-wrap');")
+          code = code.replace("const dir=folder(page);mkdirSync(dir,{recursive:true});writeFileSync(dir+'/'+name+'-tab-order.txt'", "await page.evaluate(()=>window.dispatchEvent(new Event('focus')));const dir=folder(page);mkdirSync(dir,{recursive:true});writeFileSync(dir+'/'+name+'-tab-order.txt'")
+          start = code.index("    test('leave review on unavailable hand-in'")
+          stop = code.index("for (const outcome",start)
+          normal = code[start:stop].replace("await page.keyboard.press('Tab');await capture(page,'56-guard-tab');", """await page.keyboard.press('Shift+Tab');await expect(dialog.getByRole('button',{name:'Leave',exact:true})).toBeFocused();await capture(page,'60-dialog-leave');
+                  await page.keyboard.press('Tab');await expect(stay).toBeFocused();await capture(page,'61-dialog-stay');""")
+          away = code[start:stop].replace("leave review on unavailable hand-in","leave review after crossing the browser toolbar")
+          away = away.replace("await stay.press('Enter');await expect(next).toBeVisible();await next.press('Enter');", """await page.keyboard.press('Tab');
+                  await page.bringToFront();await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+                  await expect(page.getByText('Opening notification…',{exact:true})).toHaveCount(0);
+                  await capture(page,'62-return-from-toolbar');
+                  console.log('DEMO_DIALOG_RETURN',page.viewportSize(),new URL(page.url()).pathname,await page.evaluate(()=>({focused:document.hasFocus(),active:document.activeElement?.tagName,dialog:document.querySelector('dialog[open]')?.textContent,main:document.querySelector('main')?.innerText?.slice(0,650)})));
+                  if(await dialog.isVisible()) await dialog.getByRole('button',{name:'Stay'}).press('Enter');
+                  if(await next.isVisible()) await next.press('Enter');""").replace("'57-guard-restored'","'63-toolbar-return-draft'")
+          keyboard = """await page.waitForTimeout(400);
+                  const audit = await page.evaluate(() => {
+                    const sheet = document.querySelector('dialog[open]')!;
+                    const control = document.querySelector('header a[href]') as HTMLElement;
+                    const rect = control.getBoundingClientRect();
+                    const hit = document.elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2);
+                    return {modal:sheet.matches(':modal'), open:sheet.hasAttribute('open'), hitBell:hit?.closest('a')===control,active:document.activeElement?.textContent, sheetTop:sheet.getBoundingClientRect().top};
+                  });
+                  console.log('DEMO_MODAL_AUDIT', 'TOOLBAR',page.viewportSize(),JSON.stringify(audit));
+                  await capture(page,'64-toolbar-settled');
+                  await page.keyboard.press('Tab');
+                  console.log('DEMO_NEXT_TAB','TOOLBAR',page.viewportSize(),await page.evaluate(()=>({tag:document.activeElement?.tagName,control:document.activeElement?.getAttribute('aria-label')??document.activeElement?.textContent?.slice(0,75),insideDialog:!!document.activeElement?.closest('dialog')})));
+                  await capture(page,'65-toolbar-next-tab');
+                  """
+          away = away.replace("if(await dialog.isVisible())",keyboard+"if(await dialog.isVisible())")
+          other = away.replace("after crossing the browser toolbar","after switching to another open tab")
+          a = other.index("await page.keyboard.press('Tab');await capture(page,'56-guard-tab');")
+          b = other.index("await expect(page.getByText('Opening notification",a)
+          other = other[:a]+"""await returnToMemberTab(page,{url:chapter.at+'/notifications/preferences',covered:()=>expect(dialog).toHaveCount(0)});"""+other[b:]
+          other = other.replace("TOOLBAR","ANOTHER_TAB").replace("64-toolbar-settled","66-second-tab-settled").replace("65-toolbar-next-tab","67-second-tab-next-tab")
+          code = code[:start]+away+other+code[stop:]
+          script.write_text(code)
+          PY
+          pnpm seed
+          E2E_OUTPUT=visual-results pnpm exec playwright test --project=verify --workers=1 --grep "$SCENARIOS" e2e/na50-frozen-visual.spec.ts
+      - name: Inspect labelled demo screenshots
+        if: ${{ always() && !cancelled() }}
+        env:
+          REVIEW_GROUP: ${{ matrix.group }}
+        run: |
+          /usr/bin/python3 - <<'PY'
+          import base64, io, os
+          from pathlib import Path
+          from PIL import Image, ImageDraw, ImageFont
+          groups = {
+              'events': ['01','03','04','05','06','07','08','09','10','11','12','13'],
+              'destinations': ['14','15','16','17','18','19','20','21','22','23','24','25','26','27','28','29','30','31','40','41','42','50'],
+              'editor': ['32','33','34','35','36','37','38','39','51a','52a','53a','54a','51b','52b','53b','54b','55','56','57'],
+              'dialog': ['64','65','66','67'],
+              'feedback': ['59-already-shown-source','59-checking-covered','59-denied-destination','59-retry-destination','59-verified-destination','59-verified-giveback']
+          }
+          group = os.environ['REVIEW_GROUP']
+          for failure in sorted(Path('visual-results').glob('*/error-context.md')):
+              print('Synthetic failure screen', failure, failure.read_text()[:3500])
+          for viewport in ['phone','desktop']:
+              directory = Path('test-results/design/NA-50') / viewport
+              candidates = sorted(directory.glob('*.png'))
+              selected = [p for key in groups[group] for p in candidates if p.stem == key or p.stem.startswith(key+'-')]
+              for batch in range(0, len(selected), 4):
+                  paths=selected[batch:batch+4]
+                  w,h=(290,628) if viewport=='phone' else (640,400)
+                  out=Image.new('RGB',(w*2,(h+24)*((len(paths)+1)//2)),(240,240,240))
                   draw=ImageDraw.Draw(out)
-                  for num,file in enumerate(items):
-                      source=Image.open(file).convert('RGB');source.thumbnail((w,h),Image.Resampling.LANCZOS)
-                      x,y=num%2*w,(num//2)*(h+22);out.paste(source,(x,y+22));draw.text((x+4,y+3),file.stem,fill='black')
-                  buffer=io.BytesIO();out.save(buffer,'JPEG',quality=65,optimize=True)
+                  for i,p in enumerate(paths):
+                      x,y=i%2*w,(i//2)*(h+24)
+                      snap=Image.open(p).convert('RGB')
+                      snap.thumbnail((w,h),Image.Resampling.LANCZOS)
+                      out.paste(snap,(x,y+24))
+                      draw.text((x+5,y+5),p.stem,fill='black')
+                  buffer=io.BytesIO()
+                  out.save(buffer,'JPEG',quality=65,optimize=True)
                   data=base64.b64encode(buffer.getvalue()).decode()
                   for n in range(0,len(data),2400):
-                      print('DEMO_VISUAL '+device+'-'+str(index)+' '+str(n//2400)+' '+data[n:n+2400])
+                      print('DEMO_VISUAL '+viewport+'-'+str(batch)+' '+str(n//2400)+' '+data[n:n+2400])
           PY
+      - name: Preserve the reviewer’s original screens
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: independent-design-${{ matrix.group }}-focus
+          path: |
+            test-results/design/
+            visual-results/results.json
+            visual-results/**/*.png
+          if-no-files-found: error
+          retention-days: 7
