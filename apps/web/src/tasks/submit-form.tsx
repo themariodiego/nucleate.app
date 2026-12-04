@@ -23,7 +23,13 @@ const HandIn = createContext<[typeof empty, (value: typeof empty) => void] | nul
 export function HandInDraft({ children, release }: { children: ReactNode; release: boolean }) {
   const [draft, setDraft] = useState(empty);
   if (release && draft !== empty) setDraft(empty);
-  return <HandIn value={[draft, setDraft]}>{children}</HandIn>;
+  const guard = useLeaveGuard(() => !release && (draft.note !== '' || draft.links !== ''));
+  return (
+    <HandIn value={[draft, setDraft]}>
+      {children}
+      {guard}
+    </HandIn>
+  );
 }
 
 /**
@@ -52,7 +58,6 @@ export function SubmitForm({
     note: useRef<HTMLTextAreaElement>(null),
     links: useRef<HTMLTextAreaElement>(null),
   };
-  const guard = useLeaveGuard(() => note !== '' || links !== '');
   const send = () => {
     const read = submitSchema.safeParse({ note, links: linksIn(links) });
     if (!read.success) {
@@ -65,55 +70,52 @@ export function SubmitForm({
     onSend(read.data);
   };
   return (
-    <>
-      <form
-        noValidate
-        onSubmit={(event: SubmitEvent<HTMLFormElement>) => {
-          event.preventDefault();
-          send();
-        }}
-        className="grid w-full grid-cols-1 justify-items-start gap-16"
-      >
-        <div className="grid w-full grid-cols-1">
-          <TextArea
-            ref={fields.note}
-            label={words.note}
-            hint={words.noteHint}
-            error={wrong.note}
-            errorNumber={tries}
-            maxLength={taskLimits.text}
-            steady
-            aria-required
-            value={note}
-            onChange={(event) => {
-              setFields({ note: event.target.value, links });
-              setWrong((before) => ({ ...before, note: undefined }));
-            }}
-          />
-        </div>
-        <div className="grid w-full grid-cols-1">
-          <TextArea
-            ref={fields.links}
-            label={words.links}
-            hint={words.linksHint}
-            error={wrong.links}
-            errorNumber={tries}
-            steady
-            aria-required
-            autoComplete="off"
-            spellCheck={false}
-            value={links}
-            onChange={(event) => {
-              setFields({ note, links: event.target.value });
-              setWrong((before) => ({ ...before, links: undefined }));
-            }}
-          />
-        </div>
-        <Button ref={sendButton} type="submit" loading={sending} {...oncePerGesture()}>
-          {words.sendForReview}
-        </Button>
-      </form>
-      {guard}
-    </>
+    <form
+      noValidate
+      onSubmit={(event: SubmitEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        send();
+      }}
+      className="grid w-full grid-cols-1 justify-items-start gap-16"
+    >
+      <div className="grid w-full grid-cols-1">
+        <TextArea
+          ref={fields.note}
+          label={words.note}
+          hint={words.noteHint}
+          error={wrong.note}
+          errorNumber={tries}
+          maxLength={taskLimits.text}
+          steady
+          aria-required
+          value={note}
+          onChange={(event) => {
+            setFields({ note: event.target.value, links });
+            setWrong((before) => ({ ...before, note: undefined }));
+          }}
+        />
+      </div>
+      <div className="grid w-full grid-cols-1">
+        <TextArea
+          ref={fields.links}
+          label={words.links}
+          hint={words.linksHint}
+          error={wrong.links}
+          errorNumber={tries}
+          steady
+          aria-required
+          autoComplete="off"
+          spellCheck={false}
+          value={links}
+          onChange={(event) => {
+            setFields({ note, links: event.target.value });
+            setWrong((before) => ({ ...before, links: undefined }));
+          }}
+        />
+      </div>
+      <Button ref={sendButton} type="submit" loading={sending} {...oncePerGesture()}>
+        {words.sendForReview}
+      </Button>
+    </form>
   );
 }
