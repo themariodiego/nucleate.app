@@ -26,7 +26,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: 8ae5db27d7506ce517b676a4dc78bea669da4566
+          ref: b81cd83e5aa66dee5d5c4011e3a25b9c60fde777
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -58,19 +58,37 @@ jobs:
       - name: Check the machine
         run: pnpm app:doctor
 
+      - name: Format changed source and report only formatter changes
+        run: |
+          pnpm exec prettier --write apps/web/src/api.ts apps/web/src/notifications/record-destination.tsx apps/web/src/tasks/activity.tsx apps/web/src/tasks/hand-in-draft.tsx apps/web/src/tasks/submit-form.tsx apps/web/src/tasks/task-screen.tsx apps/web/src/ui/leave-guard.tsx apps/web/src/use-comment-draft.ts apps/worker/src/api/tasks.ts apps/worker/src/chapter/chapter-store.ts apps/worker/src/api/comments.test.ts e2e/notification-destination.spec.ts
+          python - <<'PY'
+          from pathlib import Path
+          import difflib,json,subprocess
+          for path in subprocess.check_output(['git','diff','--name-only'],text=True).splitlines():
+            before=subprocess.check_output(['git','show','HEAD:'+path],text=True).splitlines(keepends=True)
+            after=Path(path).read_text().splitlines(keepends=True)
+            changes=[[a,b,after[c:d]] for tag,a,b,c,d in difflib.SequenceMatcher(None,before,after,autojunk=False).get_opcodes() if tag!='equal']
+            print('FORMAT_PATCH '+json.dumps([path,changes]))
+          PY
+      - name: Typecheck and lint edits
+        continue-on-error: true
+        id: static
+        run: |
+          pnpm typecheck
+          pnpm exec eslint apps/web/src/api.ts apps/web/src/notifications/record-destination.tsx apps/web/src/tasks/activity.tsx apps/web/src/tasks/hand-in-draft.tsx apps/web/src/tasks/submit-form.tsx apps/web/src/tasks/task-screen.tsx apps/web/src/ui/leave-guard.tsx apps/web/src/use-comment-draft.ts apps/worker/src/api/tasks.ts apps/worker/src/chapter/chapter-store.ts apps/worker/src/api/comments.test.ts e2e/notification-destination.spec.ts
       - name: Check the comment member precondition
         id: worker
         continue-on-error: true
         run: pnpm exec vitest run apps/worker/src/api/comments.test.ts -t 'binds comment changes'
       - name: Exercise retained editor and native leave guard
-        run: pnpm exec playwright test --workers=2 --project=verify e2e/notification-destination.spec.ts --grep 'memory-only|consecutive checks|unsaved-work sheet|late inline save'
+        run: pnpm exec playwright test --workers=2 --project=verify --project=phone e2e/notification-destination.spec.ts --grep 'memory-only|consecutive checks|unsaved-work sheet|late inline save'
       - name: Require the Worker check
         if: always()
-        run: test "${{ steps.worker.outcome }}" = success
+        run: test "${{ steps.worker.outcome }}:${{ steps.static.outcome }}" = success:success
       - name: Keep private results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: task-feedback-red
+          name: retained-task-focused
           path: test-results/
           retention-days: 7
