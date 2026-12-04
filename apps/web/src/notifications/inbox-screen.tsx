@@ -5,7 +5,7 @@ import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
 import { Card } from '../ui/card';
 import { useMemberFocus } from '../ui/member-focus';
-import { NotLoaded } from '../ui/not-loaded';
+import { recipientFocus, RecipientRefused } from './recipient-refused';
 import { MailPreferencesCard } from './mail-preferences';
 import { Told } from './notifications-card';
 import { MemberChanged } from '../ui/member-changed';
@@ -22,7 +22,7 @@ export function NotificationsScreen() {
   const { state: rows, guard } = useUnread(chapter.slug, member.id, unreadFor, remember);
   const inbox = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    restore(rows.kind, (key) => {
+    restore(recipientFocus(rows), (key) => {
       if (!key.startsWith('unread-')) return false;
       const next = inbox.current?.querySelector<HTMLElement>('[data-member-focus]');
       next?.focus();
@@ -39,7 +39,7 @@ export function NotificationsScreen() {
         <h2 className="text-title-sm">{words.unread}</h2>
         {rows.kind === 'changed' && <MemberChanged />}
         {rows.kind === 'checking' && <p role="status">{text.load.waiting}</p>}
-        {rows.kind === 'refused' && <NotLoaded says={words.notLoaded} retry={guard.check} />}
+        {rows.kind === 'refused' && <RecipientRefused error={rows.error} retry={guard.check} />}
         {rows.kind === 'ready' &&
           (rows.data.length ? (
             <ul aria-label={words.unread} className="divide-y divide-line">

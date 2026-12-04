@@ -17,6 +17,7 @@ export function createTabMember<T>(
   member: string,
   read: ReadMember<T>,
   beforeCover?: () => void,
+  onRefusal?: (error: unknown) => boolean,
 ) {
   let state: State<T> = { kind: 'checking' };
   let foreground = false;
@@ -41,17 +42,19 @@ export function createTabMember<T>(
     publish({ kind: 'changed' });
     return false;
   }
+  function deny(error: unknown) {
+    visit++;
+    // A definitive refusal retires the member’s in-flight writes as well as earlier reads.
+    const changed = memberChanged(error);
+    if (changed || refusalOf(error) !== 'failed') owner++;
+    publish(changed ? { kind: 'changed' } : { kind: 'refused', error });
+  }
   async function verify(at: number) {
     try {
       const answer = await read(chapter, member);
       if (at === visit) accept(answer);
     } catch (error) {
-      if (at !== visit) return;
-      const changed = memberChanged(error);
-      // An unavailable check keeps receipts covered until Retry. A definitive refusal
-      // ends their ownership here, even if the original member signs in again later.
-      if (changed || refusalOf(error) !== 'failed') owner++;
-      publish(changed ? { kind: 'changed' } : { kind: 'refused', error });
+      if (at === visit && !onRefusal?.(error)) deny(error);
     }
   }
   function check() {
@@ -109,6 +112,7 @@ export function createTabMember<T>(
       };
     },
     check,
+    deny,
     ticket,
     enter() {
       foreground = true;

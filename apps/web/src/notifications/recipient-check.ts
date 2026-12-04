@@ -1,12 +1,24 @@
+import { responseStatus } from '../api';
+
 const checks = new EventTarget();
 
-/** A recipient-bound refusal also invalidates other mounted views of that same membership. */
-export function checkRecipient(chapter: string, member: string) {
-  checks.dispatchEvent(new Event(chapter + '/' + member));
+export function recipientDenied(error: unknown) {
+  const status = responseStatus(error);
+  return status === 401 || status === 404 || status === 412;
 }
 
-export function onRecipientCheck(chapter: string, member: string, check: () => void) {
+/** Deliver the authoritative refusal to each matching view without starting another read. */
+export function denyRecipient(chapter: string, member: string, error: unknown) {
+  if (!recipientDenied(error)) return false;
+  checks.dispatchEvent(new CustomEvent(chapter + '/' + member, { detail: error }));
+  return true;
+}
+
+export function onRecipientDenial(chapter: string, member: string, deny: (error: unknown) => void) {
   const key = chapter + '/' + member;
+  const check = (event: Event) => {
+    deny((event as CustomEvent<unknown>).detail);
+  };
   checks.addEventListener(key, check);
   return () => {
     checks.removeEventListener(key, check);

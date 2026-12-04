@@ -12,7 +12,7 @@ import { MemberChanged } from '../ui/member-changed';
 import { useMemberFocus } from '../ui/member-focus';
 import { api, useLive } from '../api';
 import { useRecipient } from './use-recipient';
-import { NotLoaded } from '../ui/not-loaded';
+import { recipientFocus, RecipientRefused } from './recipient-refused';
 import { Bar } from '../ui/skeleton';
 import { useMe } from '../shell/chapter';
 import { text } from '../text';
@@ -187,7 +187,7 @@ export function NotificationsCard({
     refresh,
   } = useRecipient(chapter.slug, member.id, readHistory, remember);
   useLayoutEffect(() => {
-    restore(loaded.kind);
+    restore(recipientFocus(loaded));
   }, [loaded, restore]);
   const refreshHome = () => {
     refresh();
@@ -213,7 +213,7 @@ export function NotificationsCard({
     <Card className="grid grid-cols-1 gap-16">
       <h2 className="text-title-sm">{words.title}</h2>
       {loaded.kind === 'changed' && <MemberChanged />}
-      {loaded.kind === 'refused' && <NotLoaded says={words.notLoaded} retry={guard.check} />}
+      {loaded.kind === 'refused' && <RecipientRefused error={loaded.error} retry={guard.check} />}
       {loaded.kind === 'ready' &&
         (loaded.data.length === 0 ? (
           nothingYet

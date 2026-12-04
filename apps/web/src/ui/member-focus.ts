@@ -11,9 +11,9 @@ export function useMemberFocus() {
       key.current = active.dataset.memberFocus;
   }, []);
   const restore = useCallback((state: string, missing?: (key: string) => boolean) => {
-    if (state !== 'ready' && state !== 'changed') return;
     const saved = key.current;
-    const wanted = state === 'changed' ? 'reload' : saved;
+    if (state !== 'ready' && state !== 'changed' && !(state === 'denied' && saved)) return;
+    const wanted = state === 'ready' ? saved : 'reload';
     if (!wanted) return;
     if (!keyboardIsOnPage()) {
       key.current = undefined;
