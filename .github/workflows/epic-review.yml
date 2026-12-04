@@ -1,8 +1,8 @@
-name: Epic 6 independent review
+name: Events independent visual review
 
 on:
   push:
-    branches: [chore/epic-6-independent-checks]
+    branches: [chore/epic-6-visual-review]
 
 permissions:
   contents: read
@@ -10,12 +10,12 @@ permissions:
 
 # A newer push to the same pull request ends the run of the older one: its minutes would be wasted.
 concurrency:
-  group: epic-6-independent-${{ github.ref }}
+  group: epic-6-visual-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   checks:
-    name: NA-47 independent regression
+    name: NA-50 visual review
     # The system a builder's cloud session has, so both machines draw and cut videos alike.
     runs-on: ubuntu-24.04
     # One Epic 6 run reached case 524 of 610 in 90 minutes after a 25-minute package install.
@@ -26,7 +26,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: d0cc86d25067dca120d1def9a06ddc35541aed08
+          ref: c15decd1d2c99793572764364e4eb8390e088138
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -57,66 +57,26 @@ jobs:
           }
       - name: Check the machine
         run: pnpm app:doctor
-
-      # The checks, the quickest first. One that fails ends the run: the rest would cost minutes.
-      - name: Lint
-        run: pnpm lint
-      - name: Types
-        run: pnpm typecheck
-      - name: Unit and worker tests
-        run: pnpm test
-      - name: Check backlog, migrations, isolation and production bundles
-        run: pnpm check
-      - name: List the complete desktop and phone inventory
-        run: pnpm exec playwright test --project=verify --project=phone --list --reporter=json > "$RUNNER_TEMP/inventory.json"
-      - name: Browser tests
-        run: pnpm e2e
-        env:
-          # For the tests that read this run back from GitHub. It can only read.
-          GITHUB_TOKEN: ${{ github.token }}
-
-      - name: Verify every listed case passed once
-        run: |
-          python - <<'PYTHON'
-          import json, os, subprocess
-          from collections import Counter
-          from pathlib import Path
-          def inventory(suites):
-              cases = Counter()
-              for suite in suites:
-                  for spec in suite.get("specs", []):
-                      for test in spec["tests"]:
-                          cases[(spec["id"], test["projectName"])] += 1
-                  cases.update(inventory(suite.get("suites", [])))
-              return cases
-          listed = json.loads((Path(os.environ["RUNNER_TEMP"])/"inventory.json").read_text())
-          report = json.loads(Path("test-results/results.json").read_text())
-          expected = inventory(listed["suites"])
-          actual = inventory(report["suites"])
-          stats = report["stats"]
-          assert expected == actual and expected and set(actual.values()) == {1}
-          assert not report.get("errors") and stats["expected"] == actual.total()
-          assert all(stats[k] == 0 for k in ("skipped", "unexpected", "flaky"))
-          projects = Counter(project for case, project in actual.elements())
-          sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-          summary = f"Verified {sha}: {actual.total()} passed, {dict(projects)}. Zero skipped, unexpected or flaky."
-          print(summary)
-          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
-              print(summary, file=out)
-          PYTHON
-
-      # What the failed tests left: for each a screenshot, a trace and the page as it stood, without
-      # the videos. A trace of a signed-in test holds the seed token and a session cookie of this
-      # run. Both were made by this run for the app on this machine, and are worth nothing once the
-      # machine is gone. Nothing that is a secret anywhere else may ever reach a test.
-      - name: Keep what the failed browser tests left
-        if: ${{ failure() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - name: Obtain the independent reviewer’s walkthrough
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          name: browser-test-results
+          ref: ${{ github.sha }}
+          path: visual-proof
+          sparse-checkout: .epic6-review
+          persist-credentials: false
+      - name: Exercise the real demo app at both widths
+        run: |
+          cp visual-proof/.epic6-review/epic6-design-q90.spec.ts e2e/epic6-design-q90.spec.ts
+          pnpm seed
+          E2E_OUTPUT=visual-results pnpm exec playwright test --project=verify --workers=1 e2e/epic6-design-q90.spec.ts
+      - name: Preserve the reviewer’s original screens
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: independent-design-captures
           path: |
-            test-results/
-            !test-results/**/*.webm
-            !test-results/**/*.mp4
-          if-no-files-found: ignore
+            test-results/design/
+            visual-results/results.json
+            visual-results/**/*.png
+          if-no-files-found: error
           retention-days: 7
