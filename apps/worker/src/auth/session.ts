@@ -82,23 +82,22 @@ export const signedIn = createMiddleware<{ Bindings: Env; Variables: { userId: s
   async (c, next) => {
     const id = getCookie(c, name, kept.prefix);
     if (id === undefined) return c.body(null, 401);
-    // A cookie that is no live session is not kept in the browser either.
-    const refuse = () => {
+    if (!hasFormOfId(id)) {
       deleteCookie(c, name, kept);
       return c.body(null, 401);
-    };
-    if (!hasFormOfId(id)) return refuse();
+    }
     const directory = openDirectory(c.env);
     const mine = eq(sessions.idHash, await hashOf(id));
     const session = await directory.select().from(sessions).where(mine).get();
-    // Signed out elsewhere, or made up: there is nothing in the directory to delete.
-    if (!session) return refuse();
     const now = clock.now().getTime();
-    const left = session.expiresAt.getTime() - now;
-    if (left <= 0) {
-      await directory.delete(sessions).where(mine);
-      return refuse();
+    if (!session || session.expiresAt.getTime() <= now) {
+      if (session) await directory.delete(sessions).where(mine);
+      // A recipient-bound reply may arrive after a different tab has already signed in.
+      // Refuse its old identity without expiring the cookie the browser now holds.
+      if (!c.req.header('X-Expected-Member')) deleteCookie(c, name, kept);
+      return c.body(null, 401);
     }
+    const left = session.expiresAt.getTime() - now;
     // Used, so it lives thirty days from now. Written at most once a day: most requests write nothing.
     if (left < lifetime - day) {
       await directory

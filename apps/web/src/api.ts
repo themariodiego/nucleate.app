@@ -103,6 +103,10 @@ export async function ask(
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
         };
+  // Writes validate their actor in the body. Mark them as member-bound at the session boundary too.
+  const member =
+    body && typeof body === 'object' && 'expectedMember' in body ? body.expectedMember : undefined;
+  const extra = typeof member === 'string' ? { 'X-Expected-Member': member, ...headers } : headers;
   // An answer that does not come in 20 seconds is not waited for: the screen says it could not be
   // loaded, and a change says that no answer came, rather than wait with nothing said.
   const stop = new AbortController();
@@ -112,7 +116,7 @@ export async function ask(
   const response = await fetch(path, {
     method,
     ...sent,
-    ...(headers && { headers: { ...(sent && sent.headers), ...headers } }),
+    ...(extra && { headers: { ...(sent && sent.headers), ...extra } }),
     signal: stop.signal,
   })
     .catch(() => undefined)
