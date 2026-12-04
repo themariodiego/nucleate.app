@@ -63,6 +63,15 @@ async function focusViaTab(page:Page,target:Locator){
   if(!(await target.evaluate(e=>e===document.activeElement)))await target.focus();
   await expect(target).toBeFocused();
 }
+async function taskFromHome(page: Page, role?: 'coordinator') {
+  const visit = await inbox(page, role);
+  await page.goto('/' + visit.chapter.slug + '/home');
+  await page.getByRole('list', { name: 'Notifications' }).getByRole('link').first().press('Enter');
+  const comment = page.getByRole('textbox', { name: 'Add a comment', exact: true });
+  await expect(comment).toBeVisible();
+  return { ...visit, comment, check: visit.chapter.at + '/notifications/preferences' };
+}
+
 for (const size of [{width:390,height:844},{width:1440,height:900}]) {
   test.describe(size.width+' wide',()=>{
     test.use({viewport:size,timezoneId:zone,hasTouch:size.width===390,reducedMotion:'reduce'});
