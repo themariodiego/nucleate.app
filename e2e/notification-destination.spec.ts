@@ -235,6 +235,9 @@ test('a withdrawn comment stays out of the returning task while activity is bein
   if (!posted) throw new Error('Missing posted mention');
   const prior = page.getByRole('list', { name: 'Activity' }).getByText(/Thanks @Nora Example/);
   await expect(prior).toBeVisible();
+  const remaining = page.getByText('Approved table layout.', { exact: true });
+  await chapter.send('POST', base + '/comments', { body: 'Approved table layout.' }, 201);
+  await expect(remaining).toBeVisible();
   await comment.fill(commentText);
   const actor = await browser.newContext({ storageState: lead });
   const rows = await holdMemberResponse(page, base + '/activity', 'GET', { beforeCommit: true });
@@ -254,7 +257,7 @@ test('a withdrawn comment stays out of the returning task while activity is bein
         await expect(comment).toHaveValue(commentText);
         await expect(prior).toHaveCount(0);
         rows.release();
-        await expect(page.getByRole('list', { name: 'Activity' })).toBeVisible();
+        await expect(remaining).toBeVisible();
       },
     });
     await expect(prior).toHaveCount(0);
