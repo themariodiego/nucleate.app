@@ -23,7 +23,7 @@ function draftCell<T>(initial: T | undefined) {
   const listeners = new Set<() => void>();
   return {
     read: () => draft,
-    subscribe(this: void, listener: () => void) {
+    subscribe: (listener: () => void) => {
       listeners.add(listener);
       return () => {
         listeners.delete(listener);

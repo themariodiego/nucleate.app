@@ -113,21 +113,25 @@ export function RecordDestination({
   return (
     <ToastScope current={currentVisit}>
       {opened === 'task' ? (
-        <HandInOwner focus={{
-          remember: () => {
-            rememberPlace();
-            sheetSelection.current = true;
-          },
-          restore: () => {
-            if (record.isConnected) {
-              restore('ready');
-              sheetSelection.current = false;
-            }
-          },
-        }}>
+        <HandInOwner
+          focus={{
+            remember: () => {
+              rememberPlace();
+              sheetSelection.current = true;
+            },
+            restore: () => {
+              if (record.isConnected) {
+                restore('ready');
+                sheetSelection.current = false;
+              }
+            },
+          }}
+        >
           {contents}
         </HandInOwner>
-      ) : contents}
+      ) : (
+        contents
+      )}
     </ToastScope>
   );
 }
