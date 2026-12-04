@@ -1,0 +1,54 @@
+"""Instrument temporary copies of the real acceptance journeys for the integrated accessibility run."""
+from pathlib import Path
+import re
+root=Path('e2e')
+preamble = """
+import { expectNoAccessibilityViolations as gateAxe } from './support/accessibility';
+const gateWidth = Number(process.env.EPIC6_GATE_WIDTH);
+if (![390,1440].includes(gateWidth)) throw new Error('Set a supported gate width');
+test.use({ viewport: { width: gateWidth, height: gateWidth === 390 ? 844 : 900 }, hasTouch: gateWidth === 390 });
+test.describe.configure({ timeout: 180000 });
+async function gateScreen(page: import('@playwright/test').Page, label: string) {
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await gateAxe(page);
+  console.log('GATE_SCAN', JSON.stringify({width:gateWidth, label, path:new URL(page.url()).pathname.split('/').slice(2).map(part=>part.replace(/[a-f0-9-]{30,}/gi,'id')).join('/')}));
+}
+"""
+step = """
+async function gateStep<T>(page: import('@playwright/test').Page, name: string, check: () => Promise<T>) {
+  return test.step(name, async () => {
+    const result = await check();
+    await gateScreen(page, name);
+    return result;
+  });
+}
+"""
+def write(name, body):
+    relative='epic6-gate-'+name+'.spec.ts'
+    path=root/relative
+    assert not path.exists()
+    path.write_text(body+'\n'+preamble+'\n')
+for number in range(45,51):
+    name='na-'+str(number)
+    src=(root/(name+'.spec.ts')).read_text()
+    assert 'test.step(' in src, name
+    write(name, src.replace('test.step(', 'gateStep(page, ')+step)
+def add_scans(name, points):
+    src=(root/(name+'.spec.ts')).read_text()
+    for marker, page, label in points:
+        if marker not in src: raise ValueError('Missing reviewed screen anchor: '+name+' '+marker)
+        src=src.replace(marker, marker+'\n    await gateScreen('+page+', '+repr(label)+');')
+    write(name,src)
+add_scans('registration-matching', [
+    ('await expect(label).toBeVisible();','page','Pending invitation reference'),
+    ('await expect(holder.getByText(reference, { exact: true })).toBeVisible();','holder','First sign-in name and registration reference'),
+    ("for (const email of emails) await expect(page.getByText(email, { exact: true })).toHaveCount(0);",'page','Private unfinished registrations'),
+    ('await expect(confirm).toBeInViewport({ ratio: 1 });','page','Lead confirms membership removal'),
+    ('await expect(retry).toBeInViewport({ ratio: 1 });','page','Membership removal retry'),
+])
+add_scans('planning-recovery', [
+    ('await expect(location).toHaveAccessibleDescription(/location/i);','page','Publish with only the location missing'),
+    ('await expect(capacity).toBeFocused();','page','Publish with an invalid capacity'),
+    ("await expect(name).toHaveValue('Private meeting plans');",'page','Verified settings draft'),
+    ("await expect(currency).toHaveValue('DKK');",'page','Replacement member settings'),
+])
