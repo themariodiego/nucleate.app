@@ -14,6 +14,16 @@ const receipts = (page: Page) =>
     Object.keys(sessionStorage).filter((key) => key.startsWith('notification-read:')),
   );
 
+function expireSessionOnRequest(page: Page) {
+  return {
+    beforeFirstFetch: async () => {
+      expect((await page.request.delete('/api/session', { headers: ownPage() })).status()).toBe(
+        204,
+      );
+    },
+  };
+}
+
 async function signInAgain(other: Page, email: string) {
   const sent = await other.request.post('/api/sign-in/links', {
     headers: ownPage(),
@@ -166,11 +176,9 @@ for (const returnTo of ['same form', 'reopened form'] as const) {
       page,
       visit.chapter.at + '/notifications/preferences',
       'PUT',
+      expireSessionOnRequest(page),
     );
     try {
-      expect((await page.request.delete('/api/session', { headers: ownPage() })).status()).toBe(
-        204,
-      );
       await pref.press('Space');
       expect(await save.held).toBe(401);
       await returnToMemberTab(page, {
@@ -205,13 +213,13 @@ for (const returnAs of ['replacement', 'new session for the same recipient'] as 
     const visit = await inbox(page);
     const row = visit.list.getByRole('link').filter({ hasText: 'Prepare the welcome table' });
     const bell = bellOf(page);
-    const opening = await holdMemberResponse(page, openPath, 'POST');
+    const opening = await holdMemberResponse(
+      page,
+      openPath,
+      'POST',
+      returnAs === 'replacement' ? {} : expireSessionOnRequest(page),
+    );
     try {
-      if (returnAs !== 'replacement') {
-        expect((await page.request.delete('/api/session', { headers: ownPage() })).status()).toBe(
-          204,
-        );
-      }
       await row.press('Enter');
       expect(await opening.held).toBe(returnAs === 'replacement' ? 200 : 401);
       opening.letNewThrough();
@@ -296,9 +304,8 @@ test('a rejected open from an abandoned entry cannot cover the same member’s f
 }) => {
   const visit = await inbox(page);
   const bell = bellOf(page);
-  const opening = await holdMemberResponse(page, openPath, 'POST');
+  const opening = await holdMemberResponse(page, openPath, 'POST', expireSessionOnRequest(page));
   try {
-    expect((await page.request.delete('/api/session', { headers: ownPage() })).status()).toBe(204);
     await visit.list.getByRole('link').first().press('Enter');
     expect(await opening.held).toBe(401);
     await page.goBack();
@@ -329,9 +336,8 @@ test('leaving an opening while its fresh session is being checked does not send 
   const visit = await inbox(page);
   const bell = bellOf(page);
   const pref = page.getByRole('checkbox', { name: 'Mentions' });
-  const opening = await holdMemberResponse(page, openPath, 'POST');
+  const opening = await holdMemberResponse(page, openPath, 'POST', expireSessionOnRequest(page));
   try {
-    expect((await page.request.delete('/api/session', { headers: ownPage() })).status()).toBe(204);
     await visit.list.getByRole('link').first().press('Enter');
     expect(await opening.held).toBe(401);
     opening.letNewThrough();
