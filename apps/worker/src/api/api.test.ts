@@ -137,7 +137,8 @@ it('refuses a cookie that cannot be a session without asking the directory', asy
 
   const notOurs = ['x', 'f'.repeat(63), 'f'.repeat(65), 'F'.repeat(64), 'g'.repeat(64)];
   for (const made of notOurs) {
-    const refused = await ask('/api/session', { headers: { Cookie: `__Host-session=${made}` } });
+    const headers = { Cookie: `__Host-session=${made}` };
+    const refused = await ask('/api/session', { headers });
     expect(refused.status, made).toBe(401);
     expect(refused.headers.get('Set-Cookie'), made).toMatch(/^__Host-session=; Max-Age=0; /);
     const background = await ask('/api/c/alpha/notifications/preferences', {
@@ -147,7 +148,7 @@ it('refuses a cookie that cannot be a session without asking the directory', asy
     expect(background.headers.get('Set-Cookie'), made).toBeNull();
     const signedOut = await ask('/api/session', {
       method: 'DELETE',
-      headers: { ...ownPage, Cookie: `__Host-session=${made}` },
+      headers: { ...ownPage, ...headers },
     });
     expect(signedOut.status, made).toBe(204);
   }
