@@ -159,7 +159,7 @@ export default function OpenNotification({
     return (
       <RecordDestination
         key={receipt + openedAt}
-        visible={sameRecord}
+        kind={sameRecord ? target.kind : undefined}
         beforeCover={beforeCover}
         fallback={fallback}
       >

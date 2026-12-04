@@ -245,6 +245,30 @@ export function useToast() {
   return show;
 }
 
+/** A retained private record owns its confirmations until that recipient or record leaves. */
+export function ToastScope({ children }: { children: ReactNode }) {
+  const show = useToast();
+  const active = useRef(false);
+  const last = useRef<(() => void) | undefined>(undefined);
+  useLayoutEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+      last.current?.();
+    };
+  }, []);
+  const scoped = useCallback(
+    (content: ToastContent) => {
+      if (!active.current) return () => undefined;
+      const dismiss = show(content);
+      last.current = dismiss;
+      return dismiss;
+    },
+    [show],
+  );
+  return <ToastContext value={scoped}>{children}</ToastContext>;
+}
+
 /**
  * Shows toasts at the bottom of the window, one at a time, and reads each out to assistive
  * technology. The app has one, around everything.
