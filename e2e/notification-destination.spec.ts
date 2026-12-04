@@ -229,6 +229,7 @@ test('a withdrawn comment stays out of the returning task while activity is bein
 }) => {
   const { chapter, check, comment, lead } = await taskFromHome(page);
   const task = new URL(page.url()).pathname.split('/').at(-1);
+  if (!task) throw new Error('Missing task destination');
   const base = chapter.at + '/tasks/' + task;
   const items = activitySchema.parse(await (await chapter.send('GET', base + '/activity')).json());
   const posted = items.activity.find((row) => row.kind === 'comment');
