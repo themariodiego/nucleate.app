@@ -30,7 +30,7 @@ export function useRecipient<T>(
       return;
     }
     const order = ++latest.current;
-    void read(chapter, member).then(
+    void read(chapter, member, ticket.current).then(
       (answer) => {
         if (order === latest.current) ticket.update(answer);
       },

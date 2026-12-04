@@ -1,7 +1,6 @@
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { api, responseStatus } from '../api';
-import { useRecipient } from './use-recipient';
 import { MemberChanged } from '../ui/member-changed';
 import { TitleTakesKeyboard, useMe } from '../shell/chapter';
 import { text } from '../text';
@@ -10,6 +9,7 @@ import { Card } from '../ui/card';
 import { titleLink } from '../ui/title-link';
 import { openedNotification, readNotificationOnce } from './notification-entry';
 import { notificationRead } from './recipient-check';
+import { useRecipient } from './use-recipient';
 
 const words = text.notifications;
 export default function OpenNotification({
@@ -37,11 +37,14 @@ export default function OpenNotification({
   const receipt = ['notification-read', chapter.slug, recipient, entry, id].join(':');
   const [opened] = useState(() => sameMember && Boolean(openedNotification(receipt)));
   const open = useCallback(
-    async (slug: string, expected: string) => {
-      if (!recipient || recipient !== expected) return { memberId: expected, data: null };
+    async (slug: string, expected: string, current: () => boolean) => {
+      if (!current() || !recipient || recipient !== expected)
+        return { memberId: expected, data: null };
       // Preferences are a small recipient-bound read independent of the shell's count request.
       const verify = () => api.mailPreferences(slug, expected);
       const read = async () => {
+        // Sharing a previous receipt may have waited through verification and native Back.
+        if (!current()) throw new Error('This notification entry has been left');
         try {
           return await api.openNotification(slug, id, expected);
         } catch (error) {
@@ -51,7 +54,10 @@ export default function OpenNotification({
           throw new Error('The notification no longer exists', { cause: error });
         }
       };
-      return { memberId: expected, data: await readNotificationOnce(receipt, read, verify) };
+      return {
+        memberId: expected,
+        data: await readNotificationOnce(receipt, read, { current, verify }),
+      };
     },
     [id, receipt, recipient],
   );

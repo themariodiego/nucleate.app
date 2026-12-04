@@ -2,11 +2,15 @@ import { notificationOpenedSchema, type NotificationTarget } from '@nucleate/sha
 import { recipientDenied } from './recipient-check';
 
 // A read is a write. Remounts of the same entry share the request even if Back is already in flight.
-interface Opening {
-  result: Promise<NotificationTarget>;
-  starting: boolean;
+type Read = () => Promise<NotificationTarget>;
+interface Access {
+  current: () => boolean;
+  verify: () => Promise<unknown>;
 }
-const reads = new Map<string, Opening>();
+const reads = new Map<
+  string,
+  { result: Promise<NotificationTarget>; visit?: Access['current'] | undefined }
+>();
 
 /** The resolved record for this tab's entry. It stays accessible after the notice disappears. */
 export function openedNotification(key: string): NotificationTarget | undefined {
@@ -22,16 +26,21 @@ export function openedNotification(key: string): NotificationTarget | undefined 
 /** Only success consumes this entry. A refusal leaves it available for an explicit retry. */
 export function readNotificationOnce(
   key: string,
-  read: () => Promise<NotificationTarget>,
-  verify?: () => Promise<unknown>,
+  read: Read,
+  access?: Access,
 ): Promise<NotificationTarget> {
-  const resolved = openedNotification(key);
   const pending = reads.get(key);
-  if (verify && (resolved || (pending && !pending.starting))) {
+  if (access && (openedNotification(key) || (pending && pending.visit !== access.current))) {
     // A later visit may share the write, but it cannot inherit the old visit's authorization.
-    return verifiedReceipt(key, pending, read, verify);
+    return verifiedReceipt(key, pending?.result, read, access);
   }
+  return readOrStart(key, read, access?.current);
+}
+
+function readOrStart(key: string, read: Read, visit?: Access['current']) {
+  const resolved = openedNotification(key);
   if (resolved) return Promise.resolve(resolved);
+  const pending = reads.get(key);
   if (pending) return pending.result;
   const request = read().then(
     (subject) => {
@@ -48,29 +57,24 @@ export function readNotificationOnce(
       throw error;
     },
   );
-  // Consumers mounted together (including React's effect replay) share this very request.
-  const opening = { result: request, starting: true };
-  reads.set(key, opening);
-  queueMicrotask(() => {
-    opening.starting = false;
-  });
+  reads.set(key, { result: request, visit });
   return request;
 }
 
 async function verifiedReceipt(
   key: string,
-  pending: Opening | undefined,
-  read: () => Promise<NotificationTarget>,
-  verify: () => Promise<unknown>,
+  pending: Promise<NotificationTarget> | undefined,
+  read: Read,
+  access: Access,
 ) {
   if (pending) {
     try {
-      await pending.result;
+      await pending;
     } catch (error) {
       // A previous session's refusal cannot settle a new session's open.
       if (!recipientDenied(error)) throw error;
     }
   }
-  await verify();
-  return readNotificationOnce(key, read);
+  await access.verify();
+  return readOrStart(key, read, access.current);
 }

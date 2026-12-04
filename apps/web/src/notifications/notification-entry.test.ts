@@ -50,16 +50,16 @@ it('revalidates a saved or outstanding receipt for a later visit before revealin
   const verify = vi
     .fn()
     .mockRejectedValue(new Error('The current recipient cannot see the notice'));
-  const first = readNotificationOnce('old-grant', read, verify);
-  expect(readNotificationOnce('old-grant', read, verify)).toBe(first);
+  const old = { current: () => true, verify };
+  const next = { current: () => true, verify };
+  const first = readNotificationOnce('old-grant', read, old);
   await Promise.resolve();
-  const waiting = readNotificationOnce('old-grant', read, verify);
+  expect(readNotificationOnce('old-grant', read, old)).toBe(first);
+  const waiting = readNotificationOnce('old-grant', read, next);
   resolve(guide);
   await expect(first).resolves.toEqual(guide);
   await expect(waiting).rejects.toThrow('current recipient');
-  await expect(readNotificationOnce('old-grant', read, verify)).rejects.toThrow(
-    'current recipient',
-  );
+  await expect(readNotificationOnce('old-grant', read, next)).rejects.toThrow('current recipient');
   expect(read).toHaveBeenCalledTimes(1);
   expect(verify).toHaveBeenCalledTimes(2);
 });
@@ -73,9 +73,9 @@ it('asks the verified later recipient again after the old session refused the op
   const { promise, reject } = pendingGuide();
   const read = vi.fn().mockReturnValueOnce(promise).mockResolvedValue(guide);
   const verify = vi.fn().mockResolvedValue(undefined);
-  const first = readNotificationOnce('old-refusal', read, verify);
+  const first = readNotificationOnce('old-refusal', read, { current: () => true, verify });
   await Promise.resolve();
-  const later = readNotificationOnce('old-refusal', read, verify);
+  const later = readNotificationOnce('old-refusal', read, { current: () => true, verify });
   reject(expired);
   await expect(first).rejects.toBe(expired);
   await expect(later).resolves.toEqual(guide);
