@@ -1,6 +1,6 @@
 # NA-50 · Check people in and wrap up
 
-**Approved for QA.** Both independent reviewers approved all three criteria on `22bdce9`. The full independent regression passed on that commit.
+**Gate correction in progress.** All three criteria passed the original independent review and QA. The whole-epic gate reopened the story. The latest re-review findings appear at the end of this report.
 
 | Criterion | Review |
 | --- | --- |
@@ -53,3 +53,62 @@ The design reviewer inspected closure with refused, lost and delayed check-in re
 | Full browser suite | 454 desktop and 156 phone cases passed. The eight shards matched the full inventory. No skipped, flaky or unexpected results. |
 | Repository checks | Backlog, migration replay, schema checks and 220 isolation tests passed. |
 | Bundle budgets | Shell 178.2 of 180 KB. Crew route 7.6 of 60 KB. All routes passed. |
+
+## Whole-epic gate correction · first re-review
+
+**Returned for completion at `90e933f`.** All three story criteria passed review. The security reviewer confirmed the original high finding closed in the chapter store, along with recipient verification for reminders and fresh attendance verification after a chapter time-zone change. The capture of the past roster also verified its corrected wording. This review found the following remaining issues on the changed surfaces. The approval-setting finding is assigned to NA-47.
+
+| Priority | Finding |
+| --- | --- |
+| Must fix | The unfinished-membership response includes a redeemed member’s email although the address-sharing exception applies only to pending invitations. Identify the redemption using a distinct opaque reference and omit its email. A stale confirmation for one redemption must never revoke a later one on the same member row. See `apps/worker/src/chapter/chapter-store.ts:629` and line 674. |
+| Must fix | Record who removed an unfinished membership, its target member ID and the time in the same transaction. Retrying the original removal must create only one audit record. See `apps/worker/src/chapter/chapter-store.ts:690` and `docs/ARCHITECTURE.md:184`. |
+| Must fix | A verified recipient who returns to email preferences before a pending save commits can see the former value indefinitely. Preserve or reconcile the write in the correct member’s view, even after the form unmounts. See `apps/web/src/notifications/notifications-screen.tsx:96`. |
+| Must fix | Restore the focused reminder, preference or armed removal confirmation for the same verified member. Focus Reload page on account change. If the pending membership disappeared, choose an available People control. See `home-next-tab.phone.png`, `notifications-reminder-after-return.desktop.png` and `lead-removal-same-tab-return.phone.png`. |
+| Must fix | Failed membership removal moves focus to Search and truncates the retry instruction in a phone toast. Keep the full error and a reachable retry action with the affected row at both widths. See `lead-removal-error.phone.png`. |
+| Must fix | Loading the first-sign-in profile module shows a single word in the top left before the whole welcome card appears. Use the welcome view’s spacing, a card skeleton and an accessible loading status. See `first-signin-loading.phone.png` and `member-first-signin.phone.png`. |
+| Should fix | Name the unfinished-membership list in its load error so it is distinct from the successfully loaded directory. See `lead-awaiting-list-read-failed.phone.png`. |
+
+The screenshots are under `test-results/design/NA-50-gate/`. The first gate correction passed 620 browser cases and 1,217 unit and Worker tests. The full GitHub metadata shard passed on retry after a temporary 503. The three public story films from the first QA remain available while the correction is in progress.
+
+## Whole-epic gate correction · second re-review
+
+**Narrow management amendment required at `70205e6`.** The security reviewer closed the original three findings in scope and both management regressions. The lead’s response and audit omit redeemed emails. Revocation checks the exact redemption and records the actor, target and server time once. Both story reviewers confirmed the original acceptance criteria. The reminder and preference controls now recover focus on return, replacement accounts receive the reload action and the welcome form fits at 320 pixels.
+
+- **Must fix · Identify the intended registration.** Two redeemed memberships display distinct UUIDs, but the invitation and welcome screens show neither reference. A lead cannot match an invitation to its management row. Provide the same non-secret reference in the invitation lifecycle, keep redeemed addresses private, and verify that two separate redemptions can be distinguished and that only the intended membership is revoked. See `apps/web/src/people/awaiting-name.tsx:93` and `test-results/design/NA-50-gate-r2/two-invitations-before-redemption.phone.png`.
+- **Must fix · Visible focus.** With two pending rows on desktop, returning to Confirm removal puts focus below the viewport. A failed attempt similarly leaves its retry action and error off-screen. Restore the visible row and readable error without stealing focus from a lead who has moved elsewhere. See `second-confirm-after-return.desktop.png` and `removal-error-and-retry.desktop.png` in the same capture directory.
+- **Should fix · Inbox focus.** If the focused notification was read elsewhere, focus a remaining unread item or the empty message on verified return. See `remaining-unread-after-tab-return.desktop.png` and `focused-reminder-read-elsewhere.phone.png`.
+- **Low security finding · Definitive access denial.** A preference save that receives 401 or a chapter 404 should cover the previous recipient’s inbox and preferences just as it does for 412. See `apps/web/src/notifications/mail-preferences.tsx:62`.
+- **Documentation.** Align the removal-audit description with the transaction, its contact-free contents and visibility. See `docs/ARCHITECTURE.md:201`.
+
+## Whole-epic gate correction · third re-review
+
+**Code approved. Design returned access-denial recovery at `3ca9066`.** The independent reviewers closed all earlier registration and focus findings. The lead could match both invitations to their welcome and People references, then revoke only the intended membership. Confirmation, retry and the complete inline error remained in view at 390 and 1440 pixels. A welcome form with a long address also fit at 320 pixels. The inbox now focuses the remaining unread item or its empty state after a focused notice is read elsewhere. All three original story criteria retained their automated proof.
+
+- **Must fix · Recovery after sign-out or membership loss.** At both widths, the preference held keyboard focus when its save received a definitive refusal. The inbox covered its contents, then focus fell to the body. Tab skipped the retry action and retry repeated the error. A browser reload reached sign-in after session expiry or the membership-ended screen after removal. Offer that recovery from the app. Focus it when the disappearing control owned focus and preserve an intentional move to the bell or another control. See `test-results/design/NA-50-gate-r3/preference-denied-signed-out-next-tab.phone.png` and `preference-denied-removed-retry.desktop.png`.
+- **Low · First denial on a recipient read.** Static review confirmed that a denied preference write covers the recipient’s bell, inbox and preference views even if an older successful count arrives later. When a live recipient GET receives the denial first, only that view rechecks. Apply the same invalidation to the matching chapter and recipient after a definitive read refusal. Keep the ordinary retry available for a service failure. See `apps/web/src/notifications/use-recipient.ts:28`.
+- **Security.** No high or medium finding remains in the NA-50 correction. The invitation reference is independent of the credential. Removal verifies the lead and redemption inside the transaction and records a contact-free, idempotent receipt. NA-47 owns the separate chapter-settings finding.
+
+The builder’s complete regression at `96406df` passed 642 browser cases (470 desktop and 172 phone), 1,224 unit and Worker tests and 220 isolation cases. The independent design review reproduced the recovery issue twice at both screen widths.
+
+## Whole-epic gate correction · fourth re-review
+
+**Design approved. Code review requested a correction in the notification-opening route at `515991b`.** The three original acceptance criteria remain covered by the touch check-in, persisted owner wrap-up and distinct crew XP and feed tests. The full factory passed all 660 browser cases on its first run, 1,226 unit and Worker tests and 220 isolation tests.
+
+The design reviewer verified 390 × 844 and 1440 × 900. The app now offers a working, focused Sign in again, View chapter access or Reload page link as appropriate after a denied preference write or live read. A deliberately selected bell keeps focus. A stale successful response leaves private data covered. The same reviewer confirmed the notification module’s recovery, check-in, budgets and wrap-up publication. One phone polish item remains in `test-results/design/NA-50-gate-r4/recovery-save-removed.phone.png`: the focus outline can appear to underline the preceding sentence.
+
+Security review closed the prior low finding for recipient-bound GETs. The bell, Home, inbox and preferences share a recipient-scoped terminal denial and retire outstanding responses. Temporary transport failures remain retryable.
+
+- **Code must fix · Opening one notification.** The notice-opening POST handles an expired-session 401 or changed-recipient 412 locally, leaving the former bell count visible until its next read. Propagate a current definitive refusal to the matching membership. An individual notice can itself be missing, so a notice-level 404 alone does not establish that the person lost chapter access. Security review classed this pre-existing behavior on the moved route as low. See `apps/web/src/notifications/open-notification.tsx:44` and `e2e/playbook-notification.spec.ts:159`.
+- **Should fix · Old preference refusal after a new sign-in.** A delayed failure from the old form can cover an independently verified visit by the same member. Invalidate from the request only when that refusal still belongs to the current visit. Cover both a genuine current refusal and an obsolete one. See `apps/web/src/notifications/mail-preferences.tsx:69`.
+
+No high or medium finding remains in this part of the epic. The separate NA-47 threshold finding remains open.
+
+## Whole-epic gate correction · fifth re-review
+
+**Returned at `024a4bc`. Security review found no remaining high, medium or low issue in NA-50.** Opening a notice now clears an obsolete bell after a current 401 or 412. A missing individual notice triggers a membership check before it can affect the other views. Delayed writes respect a new visit by the same member. Code review confirmed the previous findings closed and the three original criteria covered. The seven builder checks passed on `12c1346`, including all 682 browser cases, 1,229 unit and Worker tests and 220 isolation cases.
+
+Both independent story reviewers found a regression after opening a record from Home notification history. Returning to the same account can recreate the record screen. The note and evidence links in a task hand-in live in the component and can disappear. The design reviewer selected a word in a task comment, switched tabs, and tried to replace the selection after returning. On the direct route typing worked. On the notification route focus moved to the title, the selection reset and the typed replacement was lost. Cancel signup likewise lost focus on the event route. Preserve unsent fields, focus and selection for the verified original member while covering the record on a tab return or account change. See `apps/web/src/notifications/open-notification.tsx:110`, `apps/web/src/tasks/submit-form.tsx:29` and `test-results/design/NA-50-gate-r5/direct-continued-typing.desktop.png`.
+
+A missing bookmarked reminder also offers Try again after the member’s chapter access is verified. That action returns the same missing-item result. Offer Open Notifications as the recovery. All observations reproduced at 390 × 844 and 1440 × 900. The previously requested recovery-link spacing passed.
+
+NA-50 is In Progress with the correction on hold under the implement skill’s return limit. Q90 records the decision needed to resume. The independent NA-47 correction can proceed. The original public QA films remain available while the new build awaits review and QA.

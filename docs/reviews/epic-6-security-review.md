@@ -10,3 +10,9 @@
 | Medium | NA-50 | Changing the chapter’s time zone can close the current check-in window. An open crew view could keep its old roster until another refresh. Cover the roster on a committed zone change and verify the current window. See `apps/worker/src/chapter/event-wrap.ts:14` and `apps/web/src/events/crew-access.ts:53`. |
 
 The reviewer found no low issues. The inspected routes check chapter membership at the edge and inside the chapter store. Reminder data is scoped to its recipient at the Worker. Wrap-up publication and distinct crew XP awards share a transaction. The reviewer found no new committed credential.
+
+## Independent review of the NA-50 correction
+
+At `024a4bc` on `story/na-50`, the security reviewer closed the high attendance finding, both reminder and roster findings in the NA-50 correction, and the later low findings concerning membership management and recipient verification. The lead’s management list omits redeemed email addresses. The invitation reference is independent of the sign-in credential and rotates on a new grant. Removal checks the redemption inside the same transaction that writes a contact-free audit receipt.
+
+Recipient-bound reads and writes cover the matching views after access loss. An unavailable individual notice triggers a separate membership check. An earlier visit’s success or failure cannot overwrite the current recipient’s state. The separate medium finding about approval settings remains with NA-47. Story QA and whole-epic re-review still precede release. [Story review](na-50-review.md)
