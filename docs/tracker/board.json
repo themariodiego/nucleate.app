@@ -7722,8 +7722,8 @@
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-04T15:33",
-      "updates": 39,
+      "updated": "2026-12-04T15:34",
+      "updates": 40,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -7991,6 +7991,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In Progress. Q90 correction continues under the owner’s approval. Require current-visit member verification for an inherited expired-notice result. Reconcile a pending Cancel signup across a Home-notification tab return, including a lost reply. Retain an already-claimed task’s hand-in note and evidence through a task-list reload failure and retry. The focused follow-ups are to withhold previously fetched activity until refreshed and dismiss the former member’s Task claimed confirmation on replacement. Record the regression tests and seek independent review again. See docs/reviews/na-50-review.md."
+        },
+        {
+          "at": "2026-12-04T15:34",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from cfcb6cf. Continuing the five Q90 independent review corrections under A49."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
