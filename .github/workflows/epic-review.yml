@@ -1,4 +1,4 @@
-name: NA-50 task return red
+name: NA-50 task return green
 
 on:
   push:
@@ -26,7 +26,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: 33e10bbf61e371b32baf69875e6a228e77cc0dbd
+          ref: 34941823254f265ebfeb628547759bf5caeb47b5
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -59,11 +59,11 @@ jobs:
         run: pnpm app:doctor
 
       - name: Exercise named task feedback, retry navigation and inline focus
-        run: pnpm exec playwright test --workers=1 --project=verify e2e/notification-destination.spec.ts --grep 'named assignment feedback|already claimed task|refreshed inline comment edit'
+        run: pnpm exec playwright test --workers=1 --project=verify --project=phone e2e/notification-destination.spec.ts --grep 'named assignment feedback|already claimed task|refreshed inline comment edit'
       - name: Keep private results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: task-feedback-red
+          name: task-feedback-green
           path: test-results/
           retention-days: 7
