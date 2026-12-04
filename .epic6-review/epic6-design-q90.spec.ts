@@ -173,7 +173,12 @@ for (const size of [{width:390,height:844},{width:1440,height:900}]) {
       await returnToMemberTab(page,{url:check,covered:()=>expect(comment).toHaveCount(0),switchAccount:()=>i.chapter.signInAs('greta')});
       const reload=page.getByRole('button',{name:'Reload page'});await expect(reload).toBeVisible();await focusViaTab(page,reload);
       await capture(page,'22-account-changed');await expect(field).toHaveCount(0);
-      await reload.press('Enter');await expect(comment).toHaveValue('');
+      await reload.press('Enter');
+      await expect(page.getByRole('heading',{name:'This notification could not be opened'})).toBeFocused();
+      await expect(comment).toHaveCount(0);await expect(field).toHaveCount(0);
+      await capture(page,'50-replacement-after-reload');
+      await i.chapter.signInAs('nora');await reload.press('Enter');
+      await expect(comment).toBeVisible();await expect(field).toHaveValue('');
     });
 
     for(const denial of ['signed out','removed'] as const) test('recovery when '+denial,async({page,browser})=>{
