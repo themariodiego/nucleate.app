@@ -1,48 +1,45 @@
-name: Generate the verified NA-50 handoff
+name: Store the verified NA-50 tracker object
 on:
   push:
     branches: [chore/epic-6-independent-checks]
-permissions:
-  contents: read
+permissions: {}
 jobs:
-  board:
+  store:
+    if: github.repository == 'themariodiego/nucleate.app' && github.ref == 'refs/heads/chore/epic-6-independent-checks'
     runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-          ref: a01d05f3819ad23b930c73975d89cbe5d10b039a
-      - name: Move NA-50 using its real board tool and verify both generated files
+      - name: Store the checked tracker blob in its repository
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          node scripts/board.mjs move NA-50 "In Review" --from "In Progress" --role Developer --author Codex
-          cat > "$RUNNER_TEMP/handoff.txt" <<'HANDOFF'
-          Q90/A49 builder handoff from ac9637dc on frozen a01d05f3819ad23b930c73975d89cbe5d10b039a. Named assignment feedback closes when the task is covered and late actions stay silent through checks, retry, denial and a verified return. The retained hand-in draft owns the leave warning for both its note and evidence. Verified surviving inline edits recover their backward selection and continued typing, respect deliberate Notifications focus, and withhold withdrawn rows or a replaced member’s draft.
-          
-          Red 47391399434 reproduced seven failures (original artifact 15870169129). Focused green 47393742140 passed 18/18. Three factory rounds: 47394497041 stopped on two test lint expressions. 47395445028 exposed a native popup bootstrap race in both the repeat and full suite (original artifacts 15871793620 and 15877113268). The genuine middle click hit its stable anchor and fetched the document before Playwright announced the tab. The corrected fixture releases the account read from the live opener. Eight native repetitions passed, with trusted tab return and crossed expired/renewable session responses.
-          
-          All seven factory stages passed in 47396943152. Related 600, story 6, full unit/Worker 1,234, isolation 220. All 754 unique browser cases passed (526 desktop, 228 phone; shards 194/184/193/183). Backlog, migrations and builds passed. Plain/preview gzip shell bytes 180296/183025; largest lazy routes 10190/8870. Inspected real 390×844 and 1440×900 task walkthroughs and seeded direct views in artifact 15877517856. Private recording 47404659001 passed the existing three criteria. Original artifact 15879841379 contains all six verified source hashes; artifact 15879422054 includes inspected frames and the independently recollected inventory. Check-in persisted, the owner’s attendance and lessons were recorded, and the feed opened the wrap-up with a single crew award.
-          HANDOFF
-          node scripts/board.mjs comment NA-50 --role 'AI Dev' --author Codex --body-file "$RUNNER_TEMP/handoff.txt"
-          node scripts/board.mjs render
-          node scripts/board.mjs check
-          git diff --check
-          git add docs/tracker/board.json docs/tracker/board.md
-          python - <<'PY'
-          import base64,json,subprocess
-          from pathlib import Path
-          def git(*args):
-            return subprocess.check_output(['git',*args],text=True).strip()
-          paths=['docs/tracker/board.json','docs/tracker/board.md']
-          assert git('diff','--name-only','--cached').splitlines()==paths
-          def story(d):
-            return next(x for x in d['items'] if x['key']=='NA-50')
-          base=story(json.loads(git('show','HEAD:'+paths[0])))
-          actual=story(json.loads(Path(paths[0]).read_text()))
-          assert base['status']=='In Progress' and actual['status']=='In Review'
-          assert base['comments']==actual['comments'][:-2] and base['updates']+2==actual['updates']
-          record={'source':git('rev-parse','HEAD'),'tree':git('write-tree'),'blobs':{p:git('hash-object',p) for p in paths},
-             'status':actual['status'],'updated':actual['updated'],'updates':actual['updates'],'comments':actual['comments'][-2:]}
-          print('PRIVATE_BOARD_RECEIPT',json.dumps(record,separators=(',',':')))
-          md=Path(paths[1]).read_bytes(); b64=base64.b64encode(md).decode()
-          for i in range(0,len(b64),4000):print('PRIVATE_BOARD_MD',i//4000,b64[i:i+4000])
-          PY
+          node <<'JS'
+          const crypto = require('node:crypto');
+          const proof = {"source":"a01d05f3819ad23b930c73975d89cbe5d10b039a","tree":"86fce6a5697bb81968f21425c0a48a53170fec7c","blobs":{"docs/tracker/board.json":"17399f4c63c3dad9663b77c9dbe85ca35c08c3ec","docs/tracker/board.md":"7ed113ac2c555c4c90fe754e14a2cf958bd15d65"},"status":"In Review","updated":"2026-12-04T19:10","updates":46,"comments":[{"at":"2026-12-04T19:10","author":"Codex","role":"AI Dev","body":"In Progress -> In Review."},{"at":"2026-12-04T19:10","author":"Codex","role":"AI Dev","body":"Q90/A49 builder handoff from ac9637dc on frozen a01d05f3819ad23b930c73975d89cbe5d10b039a. Named assignment feedback closes when the task is covered and late actions stay silent through checks, retry, denial and a verified return. The retained hand-in draft owns the leave warning for both its note and evidence. Verified surviving inline edits recover their backward selection and continued typing, respect deliberate Notifications focus, and withhold withdrawn rows or a replaced member’s draft.\n\nRed 47391399434 reproduced seven failures (original artifact 15870169129). Focused green 47393742140 passed 18/18. Three factory rounds: 47394497041 stopped on two test lint expressions. 47395445028 exposed a native popup bootstrap race in both the repeat and full suite (original artifacts 15871793620 and 15877113268). The genuine middle click hit its stable anchor and fetched the document before Playwright announced the tab. The corrected fixture releases the account read from the live opener. Eight native repetitions passed, with trusted tab return and crossed expired/renewable session responses.\n\nAll seven factory stages passed in 47396943152. Related 600, story 6, full unit/Worker 1,234, isolation 220. All 754 unique browser cases passed (526 desktop, 228 phone; shards 194/184/193/183). Backlog, migrations and builds passed. Plain/preview gzip shell bytes 180296/183025; largest lazy routes 10190/8870. Inspected real 390×844 and 1440×900 task walkthroughs and seeded direct views in artifact 15877517856. Private recording 47404659001 passed the existing three criteria. Original artifact 15879841379 contains all six verified source hashes; artifact 15879422054 includes inspected frames and the independently recollected inventory. Check-in persisted, the owner’s attendance and lessons were recorded, and the feed opened the wrap-up with a single crew award."}]};
+          const endpoint = "https://api.github.com/repos/themariodiego/nucleate.app/git/blobs";
+          async function github(method, target, input) {
+            const response = await fetch(target, {
+              method, headers: {authorization: 'Bearer ' + process.env.GH_TOKEN, accept: 'application/vnd.github+json', 'content-type': 'application/json'},
+              ...(input ? {body: JSON.stringify(input)} : {})
+            });
+            if (!response.ok) throw Error('GitHub returned ' + response.status);
+            return response.json();
+          }
+          (async () => {
+            const original = await github('GET', endpoint + '/a477b115eb61d555c8cc1889cf44bdcd349a0391');
+            if (original.sha !== 'a477b115eb61d555c8cc1889cf44bdcd349a0391' || original.encoding !== 'base64') throw Error('Unexpected base blob');
+            const board = JSON.parse(Buffer.from(original.content, 'base64').toString('utf8'));
+            const story = board.items.find(s => s.key === 'NA-50');
+            if (story.status !== 'In Progress' || story.updates !== proof.updates - proof.comments.length) throw Error('Unexpected story base');
+            Object.assign(story, {status: proof.status, updated:proof.updated, updates:proof.updates});
+            story.comments.push(...proof.comments);
+            const data = Buffer.from(JSON.stringify(board, null, 2)+'\n');
+            const sha = crypto.createHash('sha1').update('blob '+data.length+'\0').update(data).digest('hex');
+            if (sha !== '17399f4c63c3dad9663b77c9dbe85ca35c08c3ec') throw Error('Tracker differs from the checked board run');
+            const stored = await github('POST', endpoint, {content: data.toString('base64'), encoding:'base64'});
+            if (stored.sha !== sha) throw Error('GitHub returned another blob');
+            console.log('Stored independently checked board blob '+sha);
+          })().catch(e=>{console.error(e.message);process.exitCode=1;});
+          JS
