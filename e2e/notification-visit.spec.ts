@@ -40,10 +40,17 @@ for (const denial of ['signed out', 'replaced', 'removed'] as const) {
     const { chapter, list, lead } = visit;
     const bell = bellOf(page);
     await expect(bell).toHaveAccessibleName('Notifications, 2 unread');
+    await expect(page.getByRole('checkbox', { name: 'Mentions' })).toBeChecked();
     const actor = await browser.newContext({ storageState: lead });
     const count = await holdMemberResponse(page, chapter.at + '/notifications/count', 'GET');
     const rows = await holdMemberResponse(page, chapter.at + '/notifications?unread=1', 'GET');
     const opening = await holdMemberResponse(page, openPath, 'POST', { beforeCommit: true });
+    const membership = await holdMemberResponse(
+      page,
+      chapter.at + '/notifications/preferences',
+      'GET',
+      { beforeCommit: true },
+    );
     try {
       const [task] = await chapter.kept().then((answer) => answer.tasks);
       if (!task) throw new Error('Missing task');
@@ -60,6 +67,13 @@ for (const denial of ['signed out', 'replaced', 'removed'] as const) {
       );
       opening.release();
       expect((await answer).status()).toBe(denials[denial]);
+      if (denial === 'removed') {
+        // This individual item's 404 leaves the prior access decision intact until a bound read answers.
+        await membership.held;
+        await expect(bell).toHaveAccessibleName('Notifications, 2 unread');
+        await expect(page.getByRole('link', { name: 'View chapter access' })).toHaveCount(0);
+        membership.release();
+      }
       const failed = page.getByRole('heading', { name: 'This notification could not be opened' });
       await expect(failed).toBeVisible();
       const action =
@@ -90,7 +104,13 @@ for (const denial of ['signed out', 'replaced', 'removed'] as const) {
           }),
         ).toBeVisible();
     } finally {
-      await Promise.all([count.remove(), rows.remove(), opening.remove(), actor.close()]);
+      await Promise.all([
+        count.remove(),
+        rows.remove(),
+        membership.remove(),
+        opening.remove(),
+        actor.close(),
+      ]);
     }
   });
 }
@@ -162,7 +182,6 @@ for (const returnAs of ['replacement', 'new session for the same recipient'] as 
   test(`an open crossing a tab visit resolves for the ${returnAs} @phone`, async ({ page }) => {
     const visit = await inbox(page);
     const row = visit.list.getByRole('link').filter({ hasText: 'Prepare the welcome table' });
-    const pending = page.getByRole('heading', { name: 'Opening notification…' });
     const bell = bellOf(page);
     const opening = await holdMemberResponse(page, openPath, 'POST');
     try {
@@ -247,5 +266,37 @@ test('a previous successful preference response cannot overwrite the newly verif
     }
   } finally {
     await saved.remove();
+  }
+});
+
+test('a rejected open from an abandoned entry cannot cover the same member’s fresh inbox @phone', async ({
+  page,
+}) => {
+  const visit = await inbox(page);
+  const bell = bellOf(page);
+  const opening = await holdMemberResponse(page, openPath, 'POST');
+  try {
+    expect((await page.request.delete('/api/session', { headers: ownPage() })).status()).toBe(204);
+    await visit.list.getByRole('link').first().press('Enter');
+    expect(await opening.held).toBe(401);
+    await page.goBack();
+    await expect(page).toHaveURL(visit.url);
+    await returnToMemberTab(page, {
+      url: visit.chapter.at + '/notifications?unread=1',
+      covered: () => expect(visit.list).toHaveCount(0),
+      switchAccount: (other) => signInAgain(other, visit.member.email),
+    });
+    await expect(visit.list.getByRole('link')).toHaveCount(2);
+    await expect(bell).toHaveAccessibleName('Notifications, 2 unread');
+    await bell.focus();
+    opening.release();
+    await opening.delivered;
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    await expect(bell).toBeFocused();
+    await expect(bell).toHaveAccessibleName('Notifications, 2 unread');
+    await expect(visit.list.getByRole('link')).toHaveCount(2);
+    expect(await receipts(page)).toEqual([]);
+  } finally {
+    await opening.remove();
   }
 });
