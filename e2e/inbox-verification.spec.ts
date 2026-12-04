@@ -281,3 +281,63 @@ for (const source of ['save', 'read'] as const) {
     });
   }
 }
+
+test('a first preference GET refusal covers a late successful inbox on initial entry @phone', async ({
+  page,
+  browser,
+}) => {
+  const visit = await inbox(page);
+  const held = await holdMemberResponse(
+    page,
+    visit.chapter.at + '/notifications/preferences',
+    'GET',
+    { beforeCommit: true },
+  );
+  const earlier = await holdMemberResponse(
+    page,
+    visit.chapter.at + '/notifications?unread=1',
+    'GET',
+  );
+  const actor = await browser.newContext({ storageState: visit.lead });
+  try {
+    await page.reload();
+    await held.held;
+    expect(await earlier.held).toBe(200);
+    const bell = page.getByRole('banner').getByRole('link', { name: /Notifications/ });
+    await expect(bell).toHaveAccessibleName('Notifications, 2 unread');
+    await bell.focus();
+    await endAccess(page, actor.request, visit, 'removed');
+    held.release();
+    const recovery = page.getByRole('link', { name: 'View chapter access' });
+    await expect(recovery).toBeVisible();
+    await expect(bell).toHaveAccessibleName('Notifications');
+    await expect(bell).toBeFocused();
+    earlier.release();
+    await earlier.delivered;
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    await expect(visit.list).toHaveCount(0);
+    await expect(recovery).toBeVisible();
+  } finally {
+    held.release();
+    earlier.release();
+    await Promise.all([held.remove(), earlier.remove(), actor.close()]);
+  }
+});
+
+test('a temporary inbox read failure can retry with the same verified recipient @phone', async ({
+  page,
+}) => {
+  const { chapter, list } = await inbox(page);
+  const url = chapter.at + '/notifications?unread=1';
+  await page.route(url, (route) => route.fulfill({ status: 503 }));
+  await page.reload();
+  const retry = page.getByRole('button', { name: 'Try again' });
+  await expect(retry).toBeVisible();
+  await expect(page.getByRole('banner').getByRole('link')).toHaveAccessibleName(
+    'Notifications, 2 unread',
+  );
+  await page.unroute(url);
+  await retry.press('Enter');
+  await expect(list.getByRole('link')).toHaveCount(2);
+  await expect(page.getByRole('checkbox', { name: 'Mentions' })).toBeChecked();
+});
