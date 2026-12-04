@@ -1,6 +1,6 @@
 # NA-50 · Check people in and wrap up
 
-**Changes requested at `c15decd`.** The three story criteria passed independent inspection. Q90’s first correction still needs to handle a stale expired-notice verdict, a cancellation reply lost during a tab switch, and a transient task-list error on a previously claimed task. The independent findings appear at the end.
+**Changes requested at `833bcd5`.** The corrective build passed all 738 browser cases. Independent review found that a task assignment can still name its assignee while a tab is covered, and that navigating away from a failed task-list read can discard an unsent hand-in without asking.
 
 | Criterion | Review |
 | --- | --- |
@@ -127,3 +127,15 @@ The owner approved Q90 on 4 December. The destination correction is authorized t
 Static privacy review found zero high issues. A definitively refused recipient unmounts the retained destination. The replacement-account test also checks that the original member returns to an empty ephemeral hand-in after a new sign-in.
 
 Independent design checks at 390 × 844 and 1440 × 900 verified the original member’s continued typing, replacement-account refusal, loss-of-access recovery, the reminder control and the expired bookmark’s inbox link. The reviewer also exercised phone and keyboard check-in, publication, the feed link and the single 15 XP award. The visual walkthrough reported no must-fix. One **should-fix** remains. The previous member’s “Task claimed.” toast can appear over the changed-account recovery card on a phone. Dismiss the departing member’s confirmation when the account change is confirmed. The original capture is `test-results/design/NA-50-Q90/phone/44-replacement-at-rest.png`.
+
+## Q90 correction · independent review of 833bcd5
+
+AC1 verifies the saved attendee check-in after a phone tap or desktop key press. AC2 verifies headcount and both lessons after reload. AC3 follows the feed link to the published lessons and checks a single 15 XP award for a crew member holding two roles.
+
+- **Must fix · Cover task confirmations with the private record.** A lead or coordinator mentioned on an open task can assign it from the notification destination. The confirmation names the assignee in the page’s global status. The toast currently stays active through the pending check, and an earlier action can deliver a new toast during that interval. Dismiss the record's toast on cover and suppress confirmations from a covered or retired visit. Exercise an existing named confirmation and a delayed response with the current recipient check held. Code and privacy reviewers identified this independently. Privacy rated it low because no record or action is accessible through the confirmation. See `apps/web/src/notifications/record-destination.tsx:60`, `apps/web/src/ui/toast.tsx:253` and `apps/web/src/tasks/task-actions.tsx:76`.
+- **Must fix · Protect the unsent hand-in on the retry screen.** The task retains the note and links when a list refresh fails. Its leave guard still belongs to the unmounted form, so choosing another route at that point discards the draft without asking. Keep the guard with the retained draft. Exercise leaving, choosing Stay, retrying and reading both fields back. See `apps/web/src/tasks/task-screen.tsx:241`.
+- **Should fix · Preserve editing position during the activity refresh.** Withholding the old comment rows can unmount an inline edit and reset its selection. Reconnect the editor for a surviving comment with the same selection, and respect focus moved to the bell during verification. Keep withdrawn content absent. See `apps/web/src/tasks/activity.tsx:328`.
+
+The previous stale expiring-notice verdict, lost cancellation receipt, transient hand-in reload, withdrawn activity and changed-account confirmation were exercised in the completed factory. It passed 611 related tests, all six story project cases, 1,234 unit and Worker tests, 738 unique browser cases across desktop and phone, and 220 isolation cases. Both shells passed their production bundle budgets. [Factory](https://github.com/themariodiego/nucleate.app/actions/runs/47381531104) · [Private story recording](https://github.com/themariodiego/nucleate.app/actions/runs/47388931767)
+
+The independent visual walkthrough runs against this frozen revision. [Walkthrough](https://github.com/themariodiego/nucleate.app/actions/runs/47390793130)

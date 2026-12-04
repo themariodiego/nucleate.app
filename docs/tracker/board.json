@@ -7718,12 +7718,12 @@
       "story": "6.6",
       "title": "Check people in and wrap up",
       "parent": "NA-6",
-      "status": "In Review",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-04T17:44",
-      "updates": 42,
+      "updated": "2026-12-04T17:48",
+      "updates": 43,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -8009,6 +8009,12 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "Q90 / A49 return from cfcb6cf, frozen at cee6dc11bf4f8ea828268d5cf5949fba1405e760. The holder’s hand-in note and links survive a list retry. Withdrawn comments stay hidden during refresh and the departing claimant’s toast closes. A new visit verifies the recipient before announcing expiry. A pending event cancellation reconciles the member’s actual signup after a refused, lost or delayed reply.\n\nA real 401 uncovered a late session reply that could clear a fresh login. Member-bound responses preserve the successor’s cookie, while expired sessions are purged and ordinary renewal refreshes both the directory and cookie. The native test changes the synthetic account immediately before the popup’s genuine membership fetch and selects/verifies both tabs. Middle-click, touch, keyboard, unread and receipt checks pass. No additional owner decision arose.\n\n- All seven checks passed. Typecheck, lint, 611 related, six AC project cases, 1,234 full unit/Worker, 738 unique browser cases (518 desktop, 220 phone) and 220 isolation cases. Reconciled shards 185/190/188/175. Normal/preview shells 176.0/178.7 KiB of 180 and largest routes 9.85/8.66 KiB of 60. [Frozen factory and 18 two-width walkthroughs](https://github.com/themariodiego/nucleate.app/actions/runs/47381531104)\n- First factory 47369117771 passed 736/738. The next factory was superseded after the archived second-popup module stall. Eight repeated native/touch checks plus trusted tab focus and genuine expired/renewable responses passed. [Targeted verification](https://github.com/themariodiego/nucleate.app/actions/runs/47381327984)\n- Inspected 390/1440 recovery and editor captures and all three private AC films. Confirmed persisted check-in, attendance/lessons, and 15 XP plus the published feed link. All six video hashes matched. Originals artifact 15869033620 and verified bookmark artifact 15870001027. [Private recording](https://github.com/themariodiego/nucleate.app/actions/runs/47388931767)\n\nChanged web API, notification entry/open/destination, task activity/form/screen and toast, Worker session middleware and API regressions, four browser specs, shared member-tab helper and architecture notes. Exact files, original failed traces and readable evidence receipts are in the story diff and local look/na-50-films/factory-cee6dc1/. Local Alpha and Beta are reseeded on port 5250."
+        },
+        {
+          "at": "2026-12-04T17:48",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Independent review of 833bcd5 under approved Q90. Must fix: withdraw and suppress existing and late assignment-name confirmations as soon as their record is covered, including pending verification. Must fix: retain the unsent hand-in leave guard through a failed list refresh so navigating away offers Stay and retry restores both fields. Also preserve a surviving inline comment edit’s selection through the verified refresh and honor focus the member moves elsewhere. Review and evidence links are in docs/reviews/na-50-review.md."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
