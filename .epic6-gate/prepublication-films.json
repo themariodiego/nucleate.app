@@ -1,0 +1,82 @@
+{
+  "NA-45": [
+    {
+      "file": "ac1.mp4",
+      "bytes": 623925,
+      "sha256": "d2e2f072b32cd57f7da7f56423e6b8f41bf69e8d5de4e8c37df60ce4af69807b"
+    },
+    {
+      "file": "ac2.mp4",
+      "bytes": 1009066,
+      "sha256": "56efcebc19ec13559512e2b3f46bfb50b280f9f046808f9b9471b1b2478bb00a"
+    },
+    {
+      "file": "ac3.mp4",
+      "bytes": 354037,
+      "sha256": "ab980f1112a2f82aa606a07de73226693162c70ea2d2725def9cff94b5c3cb33"
+    }
+  ],
+  "NA-46": [
+    {
+      "file": "ac1.mp4",
+      "bytes": 1685651,
+      "sha256": "11963b56fe20d54907b6813756dbf6c525c7653a6b50dbb9d47df491935bdd5d"
+    },
+    {
+      "file": "ac2.mp4",
+      "bytes": 648280,
+      "sha256": "c5daed0e4a8fb3a33d914b42c5bf29e11f6145e43df4f81403d476ca44d06008"
+    }
+  ],
+  "NA-47": [
+    {
+      "file": "ac1.mp4",
+      "bytes": 1604265,
+      "sha256": "136186b895934f1480d10b554c1368dabc65c4ec2eb3ce276ba1b1d38ec1eaf6"
+    },
+    {
+      "file": "ac2.mp4",
+      "bytes": 754581,
+      "sha256": "2e7978b10264ce867bf09eaca1d1823d81d34f17f6f02dc32cdae08d4a6062a3"
+    },
+    {
+      "file": "ac3.mp4",
+      "bytes": 1531463,
+      "sha256": "46aa88e705f43fbbc5dbc781359dac87998ac8a688ec995efc5506da62c4d442"
+    }
+  ],
+  "NA-48": [
+    {
+      "file": "ac1.mp4",
+      "bytes": 803933,
+      "sha256": "0701a9d687a1a72190938e8d285f4e0a8ed0fb45c92dab735399acd4ecb884b8"
+    },
+    {
+      "file": "ac2.mp4",
+      "bytes": 841782,
+      "sha256": "ac64f611e7640d80e406bcb16554ecedd2716510929b2dd760e45a5af6dc77d5"
+    },
+    {
+      "file": "ac3.mp4",
+      "bytes": 340604,
+      "sha256": "10211700aeacefe6d58f1113d7b5ec0fe81a29728512e6cee436d2c46560e357"
+    }
+  ],
+  "NA-49": [
+    {
+      "file": "ac1.mp4",
+      "bytes": 629405,
+      "sha256": "b72fafadc67532bbfb501d9b6c8e74cf56c6626b90c726f64289dc736ac59b8a"
+    },
+    {
+      "file": "ac2.mp4",
+      "bytes": 1164508,
+      "sha256": "fff3f00ded8db773345bdebdd38cdc2582217cdd8e1722df0ddacad0dbc63a4e"
+    },
+    {
+      "file": "ac3.mp4",
+      "bytes": 1144057,
+      "sha256": "abbc30055a84c0a7302229820be5ffd3b74bc18b7bc59d01407a23609efd7458"
+    }
+  ]
+}

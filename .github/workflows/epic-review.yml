@@ -1,4 +1,4 @@
-name: Verify the five published Events galleries
+name: Verify the gate measurement tools
 on:
   push:
     branches: [chore/epic-6-visual-review]
@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   evidence:
-    name: Check existing QA films before the NA-50 publication
+    name: Exercise the measurement tools on accepted Events screens
     runs-on: ubuntu-24.04
     # One Epic 6 run reached case 524 of 610 in 90 minutes after a 25-minute package install.
     # Budget for the remaining phone cases and for uploading failure artifacts.
@@ -49,21 +49,35 @@ jobs:
         run: pnpm app:doctor
 
 
-      - name: Load the gallery verifier
+      - name: Load the independent measurements
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
           path: verification
           sparse-checkout: .epic6-gate
           persist-credentials: false
-      - name: Check every currently accepted criterion on a phone
+      - name: Exercise two accepted screen journeys at phone width
+        env:
+          EPIC6_GATE_WIDTH: 390
+          E2E_OUTPUT: gate-dry-screens
         run: |
-          cp verification/.epic6-gate/public-gallery.cjs .verify-public-films.cjs
-          node .verify-public-films.cjs
-      - name: Preserve the 14 public file identities
+          python verification/.epic6-gate/instrument-stories.py
+          pnpm seed
+          pnpm exec playwright test --workers=1 --project=verify e2e/epic6-gate-na-45.spec.ts e2e/epic6-gate-planning-recovery.spec.ts -g 'upcoming events in date order|publication identifies every error'
+      - name: Verify the timing and read probes on this demo
+        run: |
+          cp verification/.epic6-gate/measure.spec.ts e2e/epic6-metrics.spec.ts
+          pnpm seed
+          E2E_OUTPUT=gate-dry-timing pnpm exec playwright test --workers=1 --project=verify e2e/epic6-metrics.spec.ts
+      - name: Preserve diagnostic results
+        if: ${{ always() && !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: existing-qa-film-identities
-          path: gate-gallery-public.json
-          if-no-files-found: error
+          name: gate-measurement-preflight
+          path: |
+            gate-dry-screens/results.json
+            gate-dry-timing/results.json
+            gate-dry-screens/**/error-context.md
+            gate-dry-timing/**/error-context.md
+          if-no-files-found: warn
           retention-days: 14
