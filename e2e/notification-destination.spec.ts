@@ -487,11 +487,12 @@ for (const outcome of ['checking', 'retry', 'already open', 'changed'] as const)
     const home = page.getByRole('link', { name: 'Home', exact: true });
     const sheet = page.getByRole('dialog', { name: 'Leave without saving?' });
     const stay = sheet.getByRole('button', { name: 'Stay' });
+    const homeControl = await home.elementHandle();
     const modal = async () => {
       await expect(stay).toBeFocused();
       await expect(sheet).toHaveJSProperty('open', true);
       expect(await sheet.evaluate((dialog) => dialog.matches(':modal'))).toBe(true);
-      await home.evaluate((link: HTMLElement) => link.focus());
+      await homeControl.evaluate((link) => (link as HTMLElement).focus());
       await expect(stay).toBeFocused();
     };
     if (outcome === 'already open' || outcome === 'changed') {
