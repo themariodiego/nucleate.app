@@ -14,7 +14,7 @@ import { TitleTakesKeyboard } from '../shell/chapter';
 import { keyboardIsOnPage } from '../ui/keyboard';
 
 /** Keep this verified record's React state and native editor selection across a temporary
- * check. Disconnect its effects and remove its entire DOM from the document while covered. */
+ * check. Remove its entire DOM from the document while covered. */
 export function RecordDestination({
   kind,
   beforeCover,

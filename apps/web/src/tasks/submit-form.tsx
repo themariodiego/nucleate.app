@@ -21,9 +21,9 @@ const HandIn = createContext<[typeof empty, (value: typeof empty) => void] | nul
 
 /** A task-list error may unmount the fields. Keep just their input for the verified holder. */
 export function HandInDraft({ children, release }: { children: ReactNode; release: boolean }) {
-  const fields = useState(empty);
-  if (release && fields[0] !== empty) fields[1](empty);
-  return <HandIn value={fields}>{children}</HandIn>;
+  const [draft, setDraft] = useState(empty);
+  if (release && draft !== empty) setDraft(empty);
+  return <HandIn value={[draft, setDraft]}>{children}</HandIn>;
 }
 
 /**
