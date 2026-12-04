@@ -1,6 +1,6 @@
 import { can, type ChapterSettings, type Me } from '@nucleate/shared';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
-import { keyboardIsOnPage } from '../ui/keyboard';
+import { useMemberFocus } from '../ui/member-focus';
 import { refusalOf } from '../api';
 import { ProposalMemberChanged } from '../events/proposal-sign-in';
 import { titleLink } from '../ui/title-link';
@@ -20,45 +20,27 @@ import { formWaiting, HistoryWaiting } from './waiting';
  * page as the screen's own for a member who is no lead.
  */
 function Settings({ chapter, member }: { chapter: Me['chapter']; member: string }) {
-  const focus = useRef<{ name: string; radio?: string } | undefined>(undefined);
-  const { state, guard, change, notALead } = useSettings(chapter.slug, member, () => {
-    const el = document.activeElement;
-    if (
-      el instanceof HTMLInputElement ||
-      el instanceof HTMLSelectElement ||
-      el instanceof HTMLButtonElement
-    ) {
-      if (el.form && el.name)
-        focus.current = {
-          name: el.name,
-          ...(el instanceof HTMLInputElement && el.type === 'radio' && { radio: el.value }),
-        };
-    }
-  });
+  const scope = useRef<HTMLDivElement>(null);
+  const historyTitle = useRef<HTMLHeadingElement>(null);
+  const { remember, restore } = useMemberFocus(scope);
+  const { state, guard, change, notALead } = useSettings(chapter.slug, member, remember);
   const ready = state.kind === 'ready' ? state.data : undefined;
   const [last, setLast] = useState<ChapterSettings>();
   if (ready && ready !== last) setLast(ready);
   useLayoutEffect(() => {
-    if (!ready || !focus.current) return;
-    const { name, radio } = focus.current;
-    focus.current = undefined;
-    if (!keyboardIsOnPage()) return;
-    const fields = document.querySelectorAll<HTMLElement>('main form [name]');
-    [...fields]
-      .find(
-        (el) =>
-          el.getAttribute('name') === name &&
-          (radio === undefined || (el instanceof HTMLInputElement && el.value === radio)),
-      )
-      ?.focus();
-  }, [ready]);
+    const temporary = state.kind === 'refused' && refusalOf(state.error) === 'failed';
+    restore(temporary ? 'retry' : state.kind, (missing) => {
+      if (missing.startsWith('history-')) historyTitle.current?.focus();
+      return true;
+    });
+  }, [state, restore]);
   const title = useTitleTakesKeyboard();
   const headingId = useId();
   if (notALead) return <NotForYourRole action="change-settings" saidByTheServer />;
   const waiting = state.kind === 'checking';
   const kept = ready ?? last;
   return (
-    <>
+    <div ref={scope} className="contents">
       <Card aria-busy={waiting || undefined} className="grid grid-cols-1 gap-24">
         <div className="grid grid-cols-1 gap-8">
           <h1 {...title} className="text-title sm:text-title-lg">
@@ -86,20 +68,21 @@ function Settings({ chapter, member }: { chapter: Me['chapter']; member: string 
               </a>
             </div>
           ) : (
-            <NotLoaded says={words.notLoaded} retry={guard.check} />
+            <NotLoaded announce says={words.notLoaded} retry={guard.check} />
           ))}
       </Card>
-      {(ready ?? waiting) && (
-        <section aria-labelledby={headingId}>
+      {(kept || waiting) && (
+        <section aria-labelledby={headingId} hidden={!ready && !waiting}>
           <Card className="grid grid-cols-1 gap-16">
-            <h2 id={headingId} className="text-title-sm">
+            <h2 id={headingId} ref={historyTitle} tabIndex={-1} className="text-title-sm">
               {words.history}
             </h2>
-            {ready ? <History history={ready.history} older={ready.older} /> : <HistoryWaiting />}
+            {kept && <History covered={!ready} history={kept.history} older={kept.older} />}
+            {waiting && <HistoryWaiting />}
           </Card>
         </section>
       )}
-    </>
+    </div>
   );
 }
 

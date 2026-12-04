@@ -193,6 +193,7 @@ export function SettingsForm({
   return (
     <form
       ref={form}
+      data-member-form
       aria-label={text.settings.title}
       noValidate
       onSubmit={submit}

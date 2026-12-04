@@ -58,26 +58,35 @@ const step = 20;
  * the reader's own time zone, or their device's until they have chosen one, and also when this
  * browser does not know the one they chose.
  */
-export function History({ history, older }: Pick<ChapterSettings, 'history' | 'older'>) {
+export function History({
+  history,
+  older,
+  covered,
+}: Pick<ChapterSettings, 'history' | 'older'> & { covered: boolean }) {
   const zone = timeZoneOrDevice(useMe().member.timeZone);
   // How many of the changes are shown, the newest first, and the first of those shown last.
   const [shown, setShown] = useState(step);
-  const [firstNew, setFirstNew] = useState<number>();
+  const [firstNew, setFirstNew] = useState<string>();
   const list = useRef<HTMLUListElement>(null);
   // The button leaves or moves down as older changes come: the keyboard goes to the first of them.
   useEffect(() => {
-    const entry = firstNew === undefined ? undefined : list.current?.children.item(firstNew);
+    const entry =
+      firstNew &&
+      list.current?.querySelector(`[data-member-focus="history-${CSS.escape(firstNew)}"]`);
     if (entry instanceof HTMLElement) entry.focus();
   }, [firstNew]);
+  if (covered) return null;
   if (history.length === 0) return <EmptyState>{words.noHistory}</EmptyState>;
+  const visible = Math.max(shown, history.findIndex((entry) => entry.id === firstNew) + 1);
   return (
     <>
       <ul ref={list} aria-label={words.history} className="grid grid-cols-1 divide-y divide-line">
-        {history.slice(0, shown).map((entry, index) => (
+        {history.slice(0, visible).map((entry) => (
           <li
             key={entry.id}
+            data-member-focus={'history-' + entry.id}
             // Only to be given the keyboard as it is first shown: no stop for Tab.
-            tabIndex={index === firstNew ? -1 : undefined}
+            tabIndex={-1}
             className="grid grid-cols-1 gap-4 py-16 first:pt-0 last:pb-0"
           >
             {/* A name of any length, a person's or a chapter's, breaks inside the card. */}
@@ -90,12 +99,13 @@ export function History({ history, older }: Pick<ChapterSettings, 'history' | 'o
           </li>
         ))}
       </ul>
-      {history.length > shown ? (
+      {history.length > visible ? (
         <Button
           variant="secondary"
+          data-member-focus="history-more"
           onClick={() => {
-            setFirstNew(shown);
-            setShown(shown + step);
+            setFirstNew(history[visible]?.id);
+            setShown(visible + step);
           }}
         >
           {words.showOlder}

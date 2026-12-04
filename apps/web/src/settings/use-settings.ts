@@ -4,7 +4,7 @@ import {
   settingsChangedSchema,
   settingsRefusedSchema,
 } from '@nucleate/shared/settings-history';
-import { useContext, useRef, useState } from 'react';
+import { useContext, useLayoutEffect, useRef, useState } from 'react';
 import { ask, conflictOf, memberChanged, refusalOf, wasAnswered } from '../api';
 import { KeepChapter } from '../shell/chapter';
 import type { MemberAnswer } from '../tab-member';
@@ -25,19 +25,31 @@ async function verify(chapter: string, member: string): Promise<MemberAnswer<Cha
 
 /** A returned tab can settle its write only after verifying its original chapter lead. */
 export function useSettings(chapter: string, member: string, beforeCover: () => void) {
-  const { state, guard } = useTabMember(chapter, member, verify, beforeCover);
+  const dismiss = useRef<(() => void) | undefined>(undefined);
+  const cover = () => {
+    beforeCover();
+    dismiss.current?.();
+    dismiss.current = undefined;
+  };
+  const { state, guard } = useTabMember(chapter, member, verify, cover);
   const [refused, setRefused] = useState(false);
   const sequence = useRef(0);
   const keepChapter = useContext(KeepChapter);
-  const toast = useToast();
+  const ready = state.kind === 'ready' ? state.data : undefined;
+  useLayoutEffect(() => {
+    if (ready) keepChapter({ name: ready.settings.name, accent: ready.settings.accent });
+  }, [ready, keepChapter]);
+  const show = useToast();
+  const toast = (content: Parameters<typeof show>[0]) => {
+    dismiss.current = show(content);
+  };
+  useLayoutEffect(() => () => dismiss.current?.(), []);
   const change = async (asked: SettingsChange) => {
     const ticket = guard.ticket();
     if (!ticket) return false;
     const request = ++sequence.current;
     const apply = (answer: MemberAnswer<ChapterSettings>) => {
-      if (request !== sequence.current || !ticket.update(answer)) return false;
-      keepChapter({ name: answer.data.settings.name, accent: answer.data.settings.accent });
-      return true;
+      return request === sequence.current && ticket.update(answer);
     };
     const reload = async () => {
       try {
