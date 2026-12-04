@@ -1,6 +1,17 @@
 # NA-47 · Approve or decline a proposal
 
-**Gate correction in progress.** The original story passed independent review and QA. The whole-epic gate reopened it. The findings from the latest independent review appear at the end of this report.
+## Gate correction · independent approval
+
+**Code, design and security approved the gate correction at `d0cc86d`.** The reviewed product is `a180b95`. Only the board handoff distinguishes these commits.
+
+- AC1 verifies the waiting queue and recorded question, a proposer-visible reason for decline, and approval of another proposal. AC2 opens the private draft as its proposer and verifies the owner and editable description. AC3 shows the initial lead cannot approve twice and the draft is available after the second distinct approval.
+- The design reviewer verified the exact backward selection in both the proposal message and draft Location. Typing replaced the selected word, and Tab advanced to Approve or Audience. The focused threshold also recovered after an announced failure and a successful keyboard retry. An account switch removed the original lead’s settled confirmation. At both sizes, a verified lead returned to the same expanded history entry or to the History heading when the entry had aged out.
+- The chapter name and accent now follow the latest verified settings. A delayed older save cannot overwrite a newer heading, accent or receipt. The Worker validates the active expected lead inside the transaction before changing settings or audit history. Security reported no high, medium or low finding. Captures from the final independent design review are under `test-results/design/NA-47-gate-r2/`.
+- The code reviewer suggested narrowing the focus helper’s state parameter. The combined Events branches use its denied state in the notification controls. The rehearsal exercised the shared helper in the recipient, registration and Settings screens.
+
+The independent clean installation passed `pnpm typecheck`, `pnpm lint`, all 1,221 unit and Worker tests, and `pnpm check`, including migrations, 220 isolation cases and production bundle budgets. All 636 browser cases passed, covering 467 desktop and 169 phone cases. The recorded test identities match the complete inventory with zero skipped, flaky or unexpected results. Two attempts on the development machine exhausted its capacity to start processes. The successful GitHub runner checked out the same reviewed revision. [Independent regression](https://github.com/themariodiego/nucleate.app/actions/runs/47333078625)
+
+## Earlier review findings
 
 | Criterion | Review |
 | --- | --- |

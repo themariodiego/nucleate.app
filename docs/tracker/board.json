@@ -7070,12 +7070,12 @@
       "story": "6.3",
       "title": "Approve or decline a proposal",
       "parent": "NA-6",
-      "status": "In Review",
+      "status": "In QA",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-63-approve-or-decline-a-proposal",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-04T11:50",
-      "updates": 26,
+      "updated": "2026-12-04T13:41",
+      "updates": 27,
       "comments": [
         {
           "at": "2026-12-02T18:42",
@@ -7265,6 +7265,12 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-04T13:41",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Approved after independent code, design and security review. The original member recovers draft input, selection and Settings history after verification. The clean runner passed 1,221 unit and Worker tests, 220 isolation cases and all 636 desktop and phone cases, with zero skipped or flaky. No must-fix or should-fix remains. https://github.com/themariodiego/nucleate.app/actions/runs/47333078625"
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-47/"
