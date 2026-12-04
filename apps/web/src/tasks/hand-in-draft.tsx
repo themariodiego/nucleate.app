@@ -8,13 +8,15 @@ export const HandIn = createContext<[typeof empty, (value: typeof empty) => void
 export function HandInOwner({
   children,
   release = false,
+  focus,
 }: {
   children: ReactNode;
   release?: boolean;
+  focus?: { remember: () => void; restore: () => void };
 }) {
   const [draft, setDraft] = useState(empty);
   if (release && draft !== empty) setDraft(empty);
-  const guard = useLeaveGuard(() => !release && (draft.note !== '' || draft.links !== ''));
+  const guard = useLeaveGuard(() => !release && (draft.note !== '' || draft.links !== ''), focus);
   return (
     <HandIn value={[draft, setDraft]}>
       {children}

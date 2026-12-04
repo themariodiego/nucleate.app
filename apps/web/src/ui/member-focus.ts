@@ -57,12 +57,13 @@ export function useMemberFocus(scope?: RefObject<HTMLElement | null>) {
       const selector =
         state === 'ready' ? saved?.selector : marked(state === 'retry' ? 'retry' : 'reload');
       if (!selector) return;
-      if (!keyboardIsOnPage()) {
+      const root = scope ? scope.current : document;
+      const node = root?.querySelector<HTMLElement>(selector);
+      // A closing native sheet can return focus to the field with a collapsed selection.
+      if (!keyboardIsOnPage() && document.activeElement !== node) {
         position.current = undefined;
         return;
       }
-      const root = scope ? scope.current : document;
-      const node = root?.querySelector<HTMLElement>(selector);
       if (node) {
         if (state !== 'retry') position.current = undefined;
         node.focus({ preventScroll: true });

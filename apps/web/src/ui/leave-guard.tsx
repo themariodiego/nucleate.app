@@ -64,14 +64,21 @@ export function LeaveSheet({
  * content, as it does after a publish, and never stays on the sheet that has gone. What is handed
  * back is the sheet, for the form to draw inside itself.
  */
-export function useLeaveGuard(isDirty: () => boolean): ReactNode {
-  const latest = useRef(isDirty);
+export function useLeaveGuard(
+  isDirty: () => boolean,
+  focus?: { remember: () => void; restore: () => void },
+): ReactNode {
+  const latest = useRef({ isDirty, focus });
   useEffect(() => {
-    latest.current = isDirty;
+    latest.current = { isDirty, focus };
   });
   const blocker = useBlocker({
-    shouldBlockFn: () => latest.current(),
-    enableBeforeUnload: () => latest.current(),
+    shouldBlockFn: () => {
+      const blocked = latest.current.isDirty();
+      if (blocked) latest.current.focus?.remember();
+      return blocked;
+    },
+    enableBeforeUnload: () => latest.current.isDirty(),
     withResolver: true,
   });
   const blocked = blocker.status === 'blocked';
@@ -83,7 +90,12 @@ export function useLeaveGuard(isDirty: () => boolean): ReactNode {
   // Whether Leave was pressed: the keyboard then goes to the main content once the sheet has
   // closed, which happens as the blocker lets the navigation go on, or as the form leaves with it.
   const leaving = useRef(false);
+  const staying = useRef(false);
   useEffect(() => {
+    if (!blocked && staying.current) {
+      staying.current = false;
+      latest.current.focus?.restore();
+    }
     if (!blocked && leaving.current) {
       leaving.current = false;
       giveKeyboardTo(null);
@@ -98,7 +110,10 @@ export function useLeaveGuard(isDirty: () => boolean): ReactNode {
   return (
     <LeaveSheet
       open={blocked}
-      onStay={() => blocker.reset?.()}
+      onStay={() => {
+        staying.current = true;
+        blocker.reset?.();
+      }}
       onLeave={() => {
         leaving.current = true;
         blocker.proceed?.();

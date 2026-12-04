@@ -41,12 +41,14 @@ export function RecordDestination({
   if (kind && opened !== kind) setOpened(kind);
   const visible = kind !== undefined;
   const place = useRef<HTMLElement | null>(null);
+  const sheetSelection = useRef(false);
   const editorReady = useCallback(
     (field: HTMLTextAreaElement) => {
       // The first reattached row is still waiting for its activity. Only its verified replacement
       // may consume the saved selection, and only if the keyboard has stayed on the page.
       if (
         field.isConnected &&
+        !document.activeElement?.closest('dialog:modal') &&
         field !== place.current &&
         field.dataset.memberFocus === place.current?.dataset.memberFocus
       )
@@ -61,27 +63,36 @@ export function RecordDestination({
       if (!parent || record.parentNode === parent) return;
       parent.append(record);
       if (keyboardIsOnPage()) {
-        if (place.current?.isConnected) place.current.focus();
+        if (place.current?.isConnected) {
+          place.current.focus();
+          const key = place.current.dataset.memberFocus;
+          if (sheetSelection.current && (key?.startsWith('hand-in-') || key === 'new-comment')) {
+            restore('ready');
+            sheetSelection.current = false;
+          }
+        }
         // An inline row can still be awaiting its fresh answer on a second return.
         // Main holds the keyboard until that row mounts, ahead of the reconnecting title.
         else if (place.current?.dataset.memberFocus) giveKeyboardTo(null);
       }
     },
-    [record],
+    [record, restore],
   );
+  const rememberPlace = useCallback(() => {
+    const active = document.activeElement;
+    if (active?.closest('dialog:modal') && !record.contains(active)) return;
+    remember();
+    // Between two checks the focused row can still be absent. Keep its logical position.
+    if (!keyboardIsOnPage())
+      place.current = active instanceof HTMLElement && record.contains(active) ? active : null;
+  }, [record, remember]);
   useLayoutEffect(() => {
     if (!visible) return;
-    beforeCover.current = () => {
-      remember();
-      const active = document.activeElement;
-      // Between two checks the focused row can still be absent. Keep its logical position.
-      if (!keyboardIsOnPage())
-        place.current = active instanceof HTMLElement && record.contains(active) ? active : null;
-    };
+    beforeCover.current = rememberPlace;
     return () => {
       beforeCover.current = null;
     };
-  }, [visible, beforeCover, record, remember]);
+  }, [visible, beforeCover, rememberPlace]);
 
   const contents = (
     <>
@@ -101,7 +112,22 @@ export function RecordDestination({
   );
   return (
     <ToastScope current={currentVisit}>
-      {opened === 'task' ? <HandInOwner>{contents}</HandInOwner> : contents}
+      {opened === 'task' ? (
+        <HandInOwner focus={{
+          remember: () => {
+            rememberPlace();
+            sheetSelection.current = true;
+          },
+          restore: () => {
+            if (record.isConnected) {
+              restore('ready');
+              sheetSelection.current = false;
+            }
+          },
+        }}>
+          {contents}
+        </HandInOwner>
+      ) : contents}
     </ToastScope>
   );
 }

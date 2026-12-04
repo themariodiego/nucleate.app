@@ -58,6 +58,7 @@ export function SubmitForm({
         <TextArea
           ref={fields.note}
           label={words.note}
+          data-member-focus="hand-in-note"
           hint={words.noteHint}
           error={wrong.note}
           errorNumber={tries}
@@ -75,6 +76,7 @@ export function SubmitForm({
         <TextArea
           ref={fields.links}
           label={words.links}
+          data-member-focus="hand-in-links"
           hint={words.linksHint}
           error={wrong.links}
           errorNumber={tries}

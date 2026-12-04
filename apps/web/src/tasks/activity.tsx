@@ -199,6 +199,7 @@ function NewComment({ taskId, refresh }: { taskId: string; refresh: () => void }
       <CommentField
         ref={field}
         label={words.comment}
+        focusKey="new-comment"
         draft={draft}
         onChange={setDraft}
         error={writer.refused}
