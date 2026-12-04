@@ -2,7 +2,7 @@ import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { api, responseStatus } from '../api';
 import { useRecipient } from './use-recipient';
-import { RecipientRefused } from './recipient-refused';
+import { MemberChanged } from '../ui/member-changed';
 import { TitleTakesKeyboard, useMe } from '../shell/chapter';
 import { text } from '../text';
 import { Button } from '../ui/button';
@@ -121,7 +121,7 @@ export default function OpenNotification({
         </>
       )}
       {changed && recipient && <p>{words.changedMember}</p>}
-      {lostAccess && <RecipientRefused error={state.error} retry={guard.check} />}
+      {lostAccess && <MemberChanged error={state.error} />}
       {recipient && !lostAccess && (changed || refused) && (
         <Button
           variant="secondary"
