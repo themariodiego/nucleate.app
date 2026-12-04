@@ -61,30 +61,51 @@ test('a notice read in another tab gives the keyboard to the remaining notice or
   }
 });
 
-for (const denial of ['signed out', 'removed'] as const) {
+for (const denial of ['signed out', 'removed', 'replaced'] as const) {
   test(
     'a pending preference answer immediately covers the inbox after the recipient is ' +
       denial +
       ' @phone',
     async ({ page, browser }) => {
       const { chapter, list, member, lead } = await inbox(page);
+      const deniedStatus = { 'signed out': 401, removed: 404, replaced: 412 }[denial];
       const preferences = chapter.at + '/notifications/preferences';
+      const count = chapter.at + '/notifications/count';
+      const bell = page.getByRole('banner').getByRole('link', { name: /Notifications/ });
       const preference = page.getByRole('checkbox', { name: 'Mentions' });
       await expect(preference).toBeChecked();
+      await expect(bell).toHaveAccessibleName('Notifications, 2 unread');
+      const earlierCount = await holdMemberResponse(page, count, 'GET');
       const put = await holdMemberResponse(page, preferences, 'PUT', { beforeCommit: true });
       const reads = await holdMemberResponse(page, preferences, 'GET', { beforeCommit: true });
       const unread = await holdMemberResponse(page, chapter.at + '/notifications?unread=1', 'GET', {
         beforeCommit: true,
       });
       const actor = await browser.newContext({ storageState: lead });
+      let currentCount: Awaited<ReturnType<typeof holdMemberResponse>> | undefined;
       try {
         await preference.press('Space');
         await put.held;
+        // A real mention starts a successful count read while the recipient still has access.
+        const [task] = (await chapter.kept()).tasks;
+        if (!task) throw new Error('Missing chapter task');
+        expect(
+          (
+            await actor.request.post(chapter.at + '/tasks/' + task.id + '/comments', {
+              headers: ownPage(),
+              data: { body: 'Another mention @[' + member.id + ']' },
+            })
+          ).status(),
+        ).toBe(201);
+        expect(await earlierCount.held).toBe(200);
+        earlierCount.letNewThrough();
+        currentCount = await holdMemberResponse(page, count, 'GET', { beforeCommit: true });
+        await bell.focus();
         if (denial === 'signed out') {
           expect((await page.request.delete('/api/session', { headers: ownPage() })).status()).toBe(
             204,
           );
-        } else {
+        } else if (denial === 'removed') {
           expect(
             (
               await actor.request.patch(chapter.at + '/people/' + member.id, {
@@ -93,6 +114,8 @@ for (const denial of ['signed out', 'removed'] as const) {
               })
             ).status(),
           ).toBe(200);
+        } else {
+          await chapter.signInAs('greta');
         }
         const reply = page.waitForResponse(
           (response) =>
@@ -100,18 +123,47 @@ for (const denial of ['signed out', 'removed'] as const) {
             response.request().method() === 'PUT',
         );
         put.release();
-        expect((await reply).status()).toBe(denial === 'signed out' ? 401 : 404);
+        expect((await reply).status()).toBe(deniedStatus);
         await expect(preference).toHaveCount(0);
         await expect(list).toHaveCount(0);
+        await expect(bell).toHaveAccessibleName('Notifications');
+        await expect(bell).toBeFocused();
+        await currentCount.held;
+        const late = page.waitForResponse(
+          (response) => response.url().endsWith('/notifications/count') && response.ok(),
+        );
+        earlierCount.release();
+        await (await late).finished();
+        // Inspect the painted state after the old success, before the new read is allowed through.
+        await page.evaluate(() => new Promise(requestAnimationFrame));
+        await expect(bell).toHaveAccessibleName('Notifications');
+        const deniedCount = page.waitForResponse(
+          (response) => response.url().endsWith('/notifications/count') && !response.ok(),
+        );
+        currentCount.release();
+        expect((await deniedCount).status()).toBe(deniedStatus);
         unread.release();
         reads.release();
-        await expect(page.getByRole('button', { name: 'Try again' }).first()).toBeVisible();
+        if (denial === 'replaced')
+          await expect(page.getByRole('link', { name: 'Reload page' })).toBeVisible();
+        else await expect(page.getByRole('button', { name: 'Try again' }).first()).toBeVisible();
         await expect(preference).toHaveCount(0);
+        await expect(bell).toHaveAccessibleName('Notifications');
+        await expect(bell).toBeFocused();
       } finally {
         put.release();
         unread.release();
         reads.release();
-        await Promise.all([put.remove(), unread.remove(), reads.remove(), actor.close()]);
+        earlierCount.release();
+        currentCount?.release();
+        await Promise.all([
+          put.remove(),
+          unread.remove(),
+          reads.remove(),
+          earlierCount.remove(),
+          currentCount?.remove(),
+          actor.close(),
+        ]);
       }
     },
   );
