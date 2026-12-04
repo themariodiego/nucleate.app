@@ -7722,8 +7722,8 @@
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-04T23:53",
-      "updates": 55,
+      "updated": "2026-12-04T23:58",
+      "updates": 56,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -8087,6 +8087,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In Progress. Independent review of 17dbc38. When a bound comment create, edit or delete, or a retained hand-in, receives 403 or 404 during the issuing visit, cover the private record immediately and use the existing recipient-bound chapter check to distinguish lost access from an ordinary denied operation or missing row. Restore the original member’s private edit and ordinary feedback only after that member is confirmed. Retire the record after a definitive identity or access refusal, and keep it covered with Retry after an inconclusive check. A late reply from a retired visit must not affect the current one. Verify loss of access in the open tab with normal synthetic accounts, delayed verification, same-member recovery and a retired response. Keep 401/412 handling, the existing API’s privacy-preserving status codes and the regular task routes intact. See docs/reviews/na-50-review.md. For the save receipt, make the earlier save and the newer unsaved text readable at 390 px as well as on desktop. Verify the visible words on the phone, in addition to its accessible name. When a refusal removes the focused private editor, move visible keyboard focus to the recovery heading or action; leave deliberate focus elsewhere alone."
+        },
+        {
+          "at": "2026-12-04T23:58",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from fb6b48b."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
