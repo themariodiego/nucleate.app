@@ -173,23 +173,35 @@ it('ends the session on sign-out, so that a copy of the cookie is worth nothing'
   expect((await ask('/api/session', { method: 'DELETE', headers: ownPage })).status).toBe(204);
 });
 
-it('a retired session cannot clear the cookie from a later sign-in', async () => {
-  const old = await signIn('alpha.member1');
-  const { member } = meSchema.parse(
-    await (await ask('/api/c/alpha/me', { headers: old.headers })).json(),
-  );
-  const path = '/api/c/alpha/notifications/preferences';
-  const expected = { 'X-Expected-Member': member.id };
-  expect(
-    (await ask('/api/session', { method: 'DELETE', headers: { ...ownPage, ...old.headers } }))
-      .status,
-  ).toBe(204);
-  const fresh = await signIn('alpha.member1');
-  const refused = await ask(path, { headers: { ...old.headers, ...expected } });
-  expect(refused.status).toBe(401);
-  expect(refused.headers.get('Set-Cookie')).toBeNull();
-  expect((await ask(path, { headers: { ...fresh.headers, ...expected } })).status).toBe(200);
-});
+it.each(['retired', 'expired'] as const)(
+  'a %s member-bound session response cannot clear the cookie from a later sign-in',
+  async (ended) => {
+    const old = await signIn('alpha.member1');
+    const { member } = meSchema.parse(
+      await (await ask('/api/c/alpha/me', { headers: old.headers })).json(),
+    );
+    const path = '/api/c/alpha/notifications/preferences';
+    const expected = { 'X-Expected-Member': member.id };
+    if (ended === 'retired') {
+      expect(
+        (await ask('/api/session', { method: 'DELETE', headers: { ...ownPage, ...old.headers } }))
+          .status,
+      ).toBe(204);
+    } else {
+      await env.DIRECTORY.prepare('UPDATE sessions SET expires_at = ?')
+        .bind(Date.now() - 1)
+        .run();
+      expect(await sessionRows()).toHaveLength(1);
+    }
+    // Capture the genuine refusal before a new sign-in; its headers can arrive afterwards.
+    const delayed = await ask(path, { headers: { ...old.headers, ...expected } });
+    expect(delayed.status).toBe(401);
+    expect(await sessionRows()).toEqual([]);
+    const fresh = await signIn('alpha.member1');
+    expect(delayed.headers.get('Set-Cookie')).toBeNull();
+    expect((await ask(path, { headers: { ...fresh.headers, ...expected } })).status).toBe(200);
+  },
+);
 
 it('takes nothing that changes something from anywhere but a page of the app itself, on any route', async () => {
   const { headers } = await signIn('alpha.lead');
