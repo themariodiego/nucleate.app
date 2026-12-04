@@ -1,4 +1,4 @@
-name: Inspect the phone modal contrast calculation
+name: Trace the phone modal and navigation overlap reported by axe
 on:
   push:
     branches: [chore/epic-6-visual-review]

@@ -19,6 +19,24 @@ async function screen(page:Page,label:string) {
     await inspect('immediate');
     await page.evaluate(async()=>{await document.fonts.ready;await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));await Promise.allSettled(document.getAnimations().filter(a=>a.effect?.getComputedTiming().endTime!==Infinity).map(a=>a.finished))});
     await inspect('settled');
+    const runFocused=async()=>{
+      const checks=await new AxeBuilder({page}).include('dialog:modal').withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']).setLegacyMode().analyze();
+      console.log('AXE_MODAL_CONTEXT',JSON.stringify([...checks.violations,...checks.incomplete].map(r=>[r.id,r.nodes.map(n=>n.target)])));
+    };
+    await runFocused();
+    await page.locator('dialog:modal').evaluate((e:HTMLElement)=>{e.style.zIndex='20'});
+    await inspect('explicit-modal-z-index');
+    await page.locator('dialog:modal').evaluate((e:HTMLElement)=>{e.style.removeProperty('z-index')});
+    const button=page.locator('dialog:modal button').last();
+    await button.evaluate((e:HTMLButtonElement)=>{const r=e.getBoundingClientRect();const clone=e.closest('dialog');if(!clone)throw Error('no dialog');console.log('positions',r.x, r.y)});
+    const bounds=await button.boundingBox();if(!bounds)throw Error('no button');
+    const candidate=await page.evaluate(({x,y})=>[...document.querySelectorAll('body *')].filter(e=>{const b=e.getBoundingClientRect(),style=getComputedStyle(e);return b.left<x&&b.right>x&&b.top<y&&b.bottom>y&&['fixed','sticky'].includes(style.position)}).map(e=>[e.tagName,e.getAttribute('aria-label'),e.className,getComputedStyle(e).zIndex]),{x:bounds.x+bounds.width/2,y:bounds.y+bounds.height/2});
+    console.log('FIXED_AT_STAY',JSON.stringify(candidate));
+    const bar=page.locator('nav').filter({has:page.getByRole('link',{name:'Board',exact:true,includeHidden:true})});
+    console.log('BARS',await bar.count());
+    await page.addStyleTag({content:'html:has(dialog:modal) nav.fixed {visibility:hidden}'});
+    await inspect('diagnostic-background-nav-hidden');
+
     await page.screenshot({path:'recipient-modal-diagnostic.png'});
   }
   await expectNoAccessibilityViolations(page);
