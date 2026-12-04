@@ -366,3 +366,49 @@ test('leaving an opening while its fresh session is being checked does not send 
     await opening.remove();
   }
 });
+
+test('an older missing notice must wait for the returning session’s own verification @phone', async ({
+  page,
+}) => {
+  const { chapter, list, url } = await inbox(page);
+  const href = await list.getByRole('link').first().getAttribute('href');
+  if (!href) throw new Error('Missing notice address');
+  const address = new URL(href, page.url());
+  address.pathname = url + '/missing-notice';
+  const verification = chapter.at + '/notifications/preferences';
+  const old = await holdMemberResponse(page, verification, 'GET');
+  const expired = page.getByText('This notification has expired or is no longer available.');
+  const recover = page.getByRole('main').getByRole('link', { name: 'Open Notifications' });
+  try {
+    await page.goto(address.href);
+    expect(await old.held).toBe(200);
+    old.letNewThrough();
+    const fresh = await holdMemberResponse(page, verification, 'GET');
+    try {
+      await returnToMemberTab(page, {
+        url: chapter.at + '/notifications/count',
+        switchAccount: () => chapter.signInAs('greta'),
+        covered: async () => {
+          await expect(expired).toHaveCount(0);
+          await expect(recover).toHaveCount(0);
+        },
+        whileHeld: async () => {
+          old.release();
+          await old.delivered;
+          // Keep the bell's own denial held. Only this entry's new verification may settle it.
+          const result = await Promise.race([fresh.held, expired.waitFor().then(() => 'expired')]);
+          expect(result).toBe(412);
+          await expect(recover).toHaveCount(0);
+          fresh.release();
+          await expect(page.getByRole('button', { name: 'Reload page' })).toBeVisible();
+        },
+      });
+      await expect(recover).toHaveCount(0);
+      expect(await receipts(page)).toEqual([]);
+    } finally {
+      await fresh.remove();
+    }
+  } finally {
+    await old.remove();
+  }
+});

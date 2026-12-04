@@ -1,5 +1,7 @@
+import { activitySchema } from '@nucleate/shared';
 import { expect, type Page } from '@playwright/test';
 import { test } from './support/evidence';
+import { ownPage } from './support/gamma';
 import { endAccess, inbox } from './support/inbox';
 import { holdMemberResponse, returnToMemberTab } from './support/member-tab';
 
@@ -16,8 +18,8 @@ async function taskFromHome(page: Page) {
   return { ...visit, comment, check: visit.chapter.at + '/notifications/preferences' };
 }
 
-async function handIn(page: Page) {
-  await page.getByRole('button', { name: 'Claim task' }).press('Enter');
+async function handIn(page: Page, claim = true) {
+  if (claim) await page.getByRole('button', { name: 'Claim task' }).press('Enter');
   const note = page.getByLabel('What you did', { exact: true });
   const links = page.getByLabel('Links to your work', { exact: true });
   await note.fill(noteText);
@@ -186,3 +188,97 @@ for (const denial of ['replaced', 'signed out', 'removed'] as const) {
     },
   );
 }
+
+test('an already claimed task keeps the hand-in through a task list failure and retry @phone', async ({
+  page,
+}) => {
+  const { chapter } = await inbox(page);
+  const title = 'Prepare the welcome table';
+  const task = (await chapter.kept()).tasks.find((item) => item.title === title);
+  if (!task) throw new Error('Missing mentioned task');
+  await chapter.send('POST', chapter.at + '/tasks/' + task.id + '/claim');
+  await page.goto('/' + chapter.slug + '/home');
+  await page
+    .getByRole('list', { name: 'Notifications' })
+    .getByRole('link')
+    .filter({ hasText: title })
+    .press('Enter');
+  const { note, links } = await handIn(page, false);
+  const board = await holdMemberResponse(page, chapter.at + '/tasks', 'GET', { status: 503 });
+  try {
+    await returnToMemberTab(page, {
+      url: chapter.at + '/notifications/preferences',
+      covered: () => covered(page),
+      afterRelease: async () => {
+        expect(await board.held).toBe(200);
+        board.release();
+        await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+      },
+    });
+    await page.getByRole('button', { name: 'Try again' }).press('Enter');
+    await expect(note).toHaveValue(noteText);
+    await expect(links).toHaveValue(evidence);
+  } finally {
+    await board.remove();
+  }
+});
+
+test('a withdrawn comment stays out of the returning task while activity is being refreshed @phone', async ({
+  page,
+  browser,
+}) => {
+  const { chapter, check, comment, lead } = await taskFromHome(page);
+  const task = new URL(page.url()).pathname.split('/').at(-1);
+  const base = chapter.at + '/tasks/' + task;
+  const items = activitySchema.parse(await (await chapter.send('GET', base + '/activity')).json());
+  const posted = items.activity.find((row) => row.kind === 'comment');
+  if (!posted) throw new Error('Missing posted mention');
+  const prior = page.getByRole('list', { name: 'Activity' }).getByText(/Thanks @Nora Example/);
+  await expect(prior).toBeVisible();
+  await comment.fill(commentText);
+  const actor = await browser.newContext({ storageState: lead });
+  const rows = await holdMemberResponse(page, base + '/activity', 'GET', { beforeCommit: true });
+  try {
+    await returnToMemberTab(page, {
+      url: check,
+      switchAccount: async () => {
+        expect(
+          (
+            await actor.request.delete(base + '/comments/' + posted.id, { headers: ownPage() })
+          ).status(),
+        ).toBe(200);
+      },
+      covered: () => expect(comment).toHaveCount(0),
+      afterRelease: async () => {
+        await rows.held;
+        await expect(comment).toHaveValue(commentText);
+        await expect(prior).toHaveCount(0);
+        rows.release();
+        await expect(page.getByRole('list', { name: 'Activity' })).toBeVisible();
+      },
+    });
+    await expect(prior).toHaveCount(0);
+    await expect(comment).toBeFocused();
+  } finally {
+    await rows.remove();
+    await actor.close();
+  }
+});
+
+test('a departing task holder’s claim toast leaves the replacement recovery @phone', async ({
+  page,
+}) => {
+  const { chapter, check } = await taskFromHome(page);
+  await page.getByRole('button', { name: 'Claim task' }).press('Enter');
+  const claimed = page.getByText('Task claimed.', { exact: true });
+  await expect(claimed).toBeVisible();
+  await claimed.hover();
+  await returnToMemberTab(page, {
+    url: check,
+    switchAccount: () => chapter.signInAs('greta'),
+    covered: () => expect(page.getByLabel('What you did', { exact: true })).toHaveCount(0),
+    afterRelease: () => expect(page.getByRole('button', { name: 'Reload page' })).toBeVisible(),
+  });
+  // Observe the account transition itself, before the normal toast expiry.
+  expect(await claimed.count()).toBe(0);
+});

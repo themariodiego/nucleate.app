@@ -187,3 +187,54 @@ test('reopening Notifications before a preference receipt settles refreshes the 
     await held.remove();
   }
 });
+
+for (const outcome of ['before commit', 'committed with lost reply', 'replaced'] as const) {
+  test(`a Home reminder cancellation ${outcome} stays with its verified member @phone`, async ({
+    page,
+  }) => {
+    const { chapter, notice } = await reminder(page, 'home');
+    await notice.press('Enter');
+    const cancel = page.getByRole('button', { name: 'Cancel signup' });
+    const event = '/api/c' + chapter.path;
+    const held = await holdMemberResponse(
+      page,
+      event + '/signup',
+      'PUT',
+      outcome === 'before commit' ? { refuseBeforeCommit: 503 } : { status: 503 },
+    );
+    const checked = page.getByRole('alert').filter({ hasText: 'We checked your signup again.' });
+    try {
+      await cancel.press('Enter');
+      expect(await held.held).toBe(outcome === 'before commit' ? undefined : 200);
+      const saved = await chapter.send('GET', event);
+      expect((await saved.json()).signup).toBe(outcome === 'before commit' ? 'confirmed' : null);
+      await returnToMemberTab(page, {
+        url: chapter.at + '/notifications/preferences',
+        ...(outcome === 'replaced' && { switchAccount: () => chapter.signInAs('carl') }),
+        covered: async () => {
+          await expect(cancel).toHaveCount(0);
+          await expect(checked).toHaveCount(0);
+        },
+      });
+      held.release();
+      await held.delivered;
+      if (outcome === 'replaced') {
+        await expect(page.getByRole('button', { name: 'Reload page' })).toBeVisible();
+        await expect(checked).toHaveCount(0);
+        await page.goto('about:blank');
+        await page.goto(chapter.path);
+        await expect(page.getByRole('button', { name: 'Sign up', exact: true })).toBeVisible();
+        await expect(checked).toHaveCount(0);
+      } else {
+        await expect(checked).toBeVisible();
+        await expect(
+          outcome === 'before commit'
+            ? cancel
+            : page.getByRole('button', { name: 'Sign up', exact: true }),
+        ).toBeEnabled();
+      }
+    } finally {
+      await held.remove();
+    }
+  });
+}
