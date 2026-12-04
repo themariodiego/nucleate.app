@@ -304,8 +304,16 @@ export const text = {
     openDraft: 'Open event draft',
     proposer: (name: string) => `Proposed by ${name}`,
     needsSecond: 'Two different chapter leads must approve this budget.',
-    invalid:
-      'Check the title, dates and capacity. To publish, add a description, location, audience and at least one place.',
+    errors: {
+      title: 'Enter an event title of up to 160 characters.',
+      description: 'Add a description of up to 2,000 characters.',
+      location: 'Enter a location of up to 500 characters.',
+      audience: 'Say who the event is for in up to 500 characters.',
+      startsAt: 'Enter a valid start date and time.',
+      endsAt: 'Enter a valid end date and time.',
+      capacity: 'Enter a whole number from 1 to 100,000.',
+      draftCapacity: 'Enter a whole number from 0 to 100,000.',
+    },
     failed: 'The change could not be confirmed. Check the current version and try again.',
     conflict: 'This was changed in another tab. Review the current version before trying again.',
     unavailable: 'This page is unavailable',
