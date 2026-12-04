@@ -7611,8 +7611,8 @@
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-04T06:12",
-      "updates": 30,
+      "updated": "2026-12-04T06:13",
+      "updates": 31,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -7826,6 +7826,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In Progress. Design approved 515991b and security closed the read-refusal finding. Finish the moved notification-opening route: propagate its current 401/412 to the matching recipient, including the shell bell, with an independent held count. A single-notice 404 is ambiguous. Also prevent a late receipt from a previous form/visit from covering a freshly verified session for the same member. Keep ordinary network recovery, native/keyboard handling and the commit/loss distinction. See the fourth re-review in docs/reviews/na-50-review.md."
+        },
+        {
+          "at": "2026-12-04T06:13",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from a24ebcd. This amendment covers notice-opening refusals and obsolete preference receipts after independent verification of the same member."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
