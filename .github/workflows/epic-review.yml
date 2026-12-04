@@ -1,188 +1,48 @@
-name: Epic 6 builder recording
-
+name: Generate the verified NA-50 handoff
 on:
   push:
     branches: [chore/epic-6-independent-checks]
-
 permissions:
   contents: read
-  actions: read
-
-# A newer push to the same pull request ends the run of the older one: its minutes would be wasted.
-concurrency:
-  group: epic-6-independent-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  checks:
-    name: NA-50 builder recording
-    # The system a builder's cloud session has, so both machines draw and cut videos alike.
+  board:
     runs-on: ubuntu-24.04
-    # One Epic 6 run reached case 524 of 610 in 90 minutes after a 25-minute package install.
-    # Budget for the remaining phone cases and for uploading failure artifacts.
-    timeout-minutes: 110
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
           ref: a01d05f3819ad23b930c73975d89cbe5d10b039a
-      # The pnpm that package.json names.
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-          cache: pnpm
-
-      # Installs from the lockfile, writes fresh local settings with a seed token of this run's own,
-      # runs the directory's migrations on an empty database and loads the demo chapters.
-      - name: Set up the app
-        run: pnpm app:setup
-
-      - name: Find the browser from an earlier run
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-      # Chromium whole and as a headless shell, with the system libraries both need; ffmpeg, which
-      # cuts and reads the videos of the browser tests; and Liberation Sans, the font a builder's
-      # machine draws Arial with, so that letters measured in a video are the same height here.
-      - name: Install the browser, ffmpeg and the font
+      - name: Move NA-50 using its real board tool and verify both generated files
         run: |
-          pnpm exec playwright install --with-deps chromium
-          sudo apt-get install --yes --no-install-recommends ffmpeg fontconfig fonts-liberation
-          fc-match Arial | grep --quiet 'Liberation Sans' || {
-            echo "This machine does not draw Arial with Liberation Sans: $(fc-match Arial)"
-            exit 1
-          }
-      - name: Check the machine
-        run: pnpm app:doctor
-
-      - name: Reset the demo chapters and record the story
-        run: |
-          pnpm seed
-          pnpm e2e:evidence e2e/na-50.spec.ts
-      - name: Preserve recorder output
-        if: ${{ always() && !cancelled() }}
-        run: |
-          python - <<'PYTHON'
-          import hashlib, json, re, shutil, subprocess
+          node scripts/board.mjs move NA-50 "In Review" --from "In Progress" --role Developer --author Codex
+          cat > "$RUNNER_TEMP/handoff.txt" <<'HANDOFF'
+          Q90/A49 builder handoff from ac9637dc on frozen a01d05f3819ad23b930c73975d89cbe5d10b039a. Named assignment feedback closes when the task is covered and late actions stay silent through checks, retry, denial and a verified return. The retained hand-in draft owns the leave warning for both its note and evidence. Verified surviving inline edits recover their backward selection and continued typing, respect deliberate Notifications focus, and withhold withdrawn rows or a replaced member’s draft.
+          
+          Red 47391399434 reproduced seven failures (original artifact 15870169129). Focused green 47393742140 passed 18/18. Three factory rounds: 47394497041 stopped on two test lint expressions. 47395445028 exposed a native popup bootstrap race in both the repeat and full suite (original artifacts 15871793620 and 15877113268). The genuine middle click hit its stable anchor and fetched the document before Playwright announced the tab. The corrected fixture releases the account read from the live opener. Eight native repetitions passed, with trusted tab return and crossed expired/renewable session responses.
+          
+          All seven factory stages passed in 47396943152. Related 600, story 6, full unit/Worker 1,234, isolation 220. All 754 unique browser cases passed (526 desktop, 228 phone; shards 194/184/193/183). Backlog, migrations and builds passed. Plain/preview gzip shell bytes 180296/183025; largest lazy routes 10190/8870. Inspected real 390×844 and 1440×900 task walkthroughs and seeded direct views in artifact 15877517856. Private recording 47404659001 passed the existing three criteria. Original artifact 15879841379 contains all six verified source hashes; artifact 15879422054 includes inspected frames and the independently recollected inventory. Check-in persisted, the owner’s attendance and lessons were recorded, and the feed opened the wrap-up with a single crew award.
+          HANDOFF
+          node scripts/board.mjs comment NA-50 --role 'AI Dev' --author Codex --body-file "$RUNNER_TEMP/handoff.txt"
+          node scripts/board.mjs render
+          node scripts/board.mjs check
+          git diff --check
+          git add docs/tracker/board.json docs/tracker/board.md
+          python - <<'PY'
+          import base64,json,subprocess
           from pathlib import Path
-          root = Path("test-results").resolve()
-          report_file = root/"results.json"
-          if not report_file.is_file():
-              raise SystemExit("The recorder did not produce a results file.")
-          report = json.loads(report_file.read_text())
-          archive = Path("recording")
-          archive.mkdir()
-          shutil.copy2(report_file, archive/"results.json")
-          meta = {"revision":subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip(),
-                  "originalRoot":str(root),"stats":report["stats"],"criteria":{}}
-          def preserve(suites):
-              for suite in suites:
-                  for spec in suite.get("specs",[]):
-                      match = re.match(r"^AC(\d+):",spec["title"])
-                      if not match: continue
-                      number = match.group(1)
-                      cases = [t for t in spec["tests"] if t["projectName"]=="evidence"]
-                      if len(cases)!=1: raise RuntimeError("Expected one evidence test per criterion")
-                      result = cases[0]["results"][-1]
-                      entry = {"title":spec["title"],"status":result["status"],"files":{}}
-                      if number in meta["criteria"]: raise RuntimeError("Duplicate criterion")
-                      meta["criteria"][number]=entry
-                      for attachment in result.get("attachments",[]):
-                          if attachment["name"]!="video" or not attachment.get("path"): continue
-                          webm = Path(attachment["path"]).resolve()
-                          for file in [webm,webm.with_suffix(".mp4")]:
-                              relative = file.relative_to(root)
-                              target = archive/relative
-                              if not file.is_file(): continue
-                              target.parent.mkdir(parents=True,exist_ok=True)
-                              shutil.copy2(file,target)
-                              entry["files"][relative.as_posix()]=hashlib.sha256(file.read_bytes()).hexdigest()
-                  preserve(suite.get("suites",[]))
-          preserve(report["suites"])
-          (archive/"manifest.json").write_text(json.dumps(meta,indent=2))
-          print(meta["revision"],meta["stats"],[(n,e["status"]) for n,e in meta["criteria"].items()])
-          PYTHON
-      - name: Keep original recorder results and criterion films
-        if: ${{ always() && !cancelled() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: na-50-builder-originals
-          path: recording/
-          if-no-files-found: error
-          retention-days: 7
-      - name: Verify transferred recorder originals and a new case inventory
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name na-50-builder-originals --dir "$RUNNER_TEMP/transferred-originals"
-          for i in 1 2 3 4; do
-            gh run download 47396943152 --repo "$GITHUB_REPOSITORY" --name "shard-$i" --dir "$RUNNER_TEMP/factory-receipts"
-          done
-          pnpm exec playwright test --project=verify --project=phone --list --reporter=json > "$RUNNER_TEMP/fresh-list.json"
-          sudo apt-get install --yes --no-install-recommends python3-pil
-          /usr/bin/python3 - <<'INSPECTION'
-          import base64, collections, hashlib, json, os, subprocess
-          from pathlib import Path
-          from PIL import Image, ImageDraw
-          root=Path(os.environ['RUNNER_TEMP'])/'transferred-originals'
-          inventory_file=Path(os.environ['RUNNER_TEMP'])/'fresh-list.json'
-          out=Path('inspection');out.mkdir()
-          sha=subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()
-          manifest=json.loads((root/'manifest.json').read_text())
-          assert manifest['revision']==sha and sorted(manifest['criteria'])==['1','2','3']
-          original=json.loads((root/'results.json').read_text())['stats']
-          assert original['expected']==3 and original['flaky']==original['unexpected']==original['skipped']==0
-          def digest(p): return hashlib.sha256(p.read_bytes()).hexdigest()
-          def display(name,im):
-           p=out/(name+'.jpg');im.save(p,quality=90,optimize=True)
-           data=p.read_bytes(); encoded=base64.b64encode(data).decode()
-           print('PRIVATE_VISUAL_SHA',name,hashlib.sha256(data).hexdigest())
-           for i in range(0,len(encoded),4000): print('PRIVATE_VISUAL',name,i//4000,encoded[i:i+4000])
-          films={}
-          for ac,crit in manifest['criteria'].items():
-           assert crit['status']=='passed' and len(crit['files'])==2
-           for path,h in crit['files'].items(): assert digest(root/path)==h
-           movie=next(root/p for p in crit['files'] if p.endswith('.mp4'))
-           info=json.loads(subprocess.check_output(['ffprobe','-v','error','-show_streams','-show_format','-of','json',str(movie)]))
-           video=next(s for s in info['streams'] if s['codec_type']=='video')
-           assert (video['width'],video['height'])==(1280,720)
-           duration=float(info['format']['duration']);count=6 if ac=='3' else 5
-           subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-threads','1','-i',str(movie),'-f','null','-'],check=True)
-           sheet=Image.new('RGB',(780,242*((count+1)//2)),'white')
-           for i in range(count):
-            sec=duration*(i+.65)/count
-            p=out/f'ac{ac}-{i+1}.png'
-            subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-threads','1','-ss',str(sec),'-i',str(movie),'-filter_threads','1','-vf','scale=390:220','-frames:v','1','-y',str(p)],check=True)
-            x=i%2*390;y=i//2*242
-            sheet.paste(Image.open(p).convert('RGB'),(x,y)); ImageDraw.Draw(sheet).text((x+4,y+222),f'AC{ac} {sec:.1f}s',fill='black')
-           display('ac'+ac,sheet)
-           films[ac]={'duration':duration,'codec':video['codec_name'],'frames':int(video['nb_frames']),'sourceHashes':crit['files']}
-          def cases(suites):
-           for s in suites:
-            for spec in s.get('specs',[]):
-             for c in spec['tests']: yield (spec['id'],c['projectName'])
-            yield from cases(s.get('suites',[]))
-          expected=collections.Counter(cases(json.loads(inventory_file.read_text())['suites']))
-          observed=collections.Counter()
-          parts=[]
-          for i in range(1,5):
-           receipt=json.loads((Path(os.environ['RUNNER_TEMP'])/'factory-receipts'/f'shard-{i}.json').read_text())
-           assert receipt['source']==sha and collections.Counter(map(tuple,receipt['inventory']))==expected
-           got=collections.Counter(map(tuple,receipt['observed']))
-           assert not got&observed
-           parts.append(got.total())
-           observed.update(got)
-          assert observed==expected and set(observed.values())=={1}
-          data={'source':sha,'factory':47396943152,'independentlyCollected':sum(observed.values()),'shards':parts,'projects':dict(collections.Counter(p for _,p in observed.elements())),'films':films}
-          (out/'verified.json').write_text(json.dumps(data,indent=2)+'\n');print('PRIVATE_RECEIPT',json.dumps(data,separators=(',',':')))
-          INSPECTION
-      - name: Keep private phone-sized recording frames and independent receipts
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: na-50-builder-inspection
-          path: inspection/
-          if-no-files-found: error
-          retention-days: 7
+          def git(*args):
+            return subprocess.check_output(['git',*args],text=True).strip()
+          paths=['docs/tracker/board.json','docs/tracker/board.md']
+          assert git('diff','--name-only','--cached').splitlines()==paths
+          def story(d):
+            return next(x for x in d['items'] if x['key']=='NA-50')
+          base=story(json.loads(git('show','HEAD:'+paths[0])))
+          actual=story(json.loads(Path(paths[0]).read_text()))
+          assert base['status']=='In Progress' and actual['status']=='In Review'
+          assert base['comments']==actual['comments'][:-2] and base['updates']+2==actual['updates']
+          record={'source':git('rev-parse','HEAD'),'tree':git('write-tree'),'blobs':{p:git('hash-object',p) for p in paths},
+             'status':actual['status'],'updated':actual['updated'],'updates':actual['updates'],'comments':actual['comments'][-2:]}
+          print('PRIVATE_BOARD_RECEIPT',json.dumps(record,separators=(',',':')))
+          md=Path(paths[1]).read_bytes(); b64=base64.b64encode(md).decode()
+          for i in range(0,len(b64),4000):print('PRIVATE_BOARD_MD',i//4000,b64[i:i+4000])
+          PY
