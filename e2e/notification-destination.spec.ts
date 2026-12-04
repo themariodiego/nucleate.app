@@ -309,12 +309,10 @@ for (const outcome of ['already shown', 'checking', 'retry', 'denied', 'verified
         if (write) {
           write.release();
           await write.delivered;
-          await page.evaluate(
-            () =>
-              new Promise<void>((resolve) =>
-                requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-              ),
-          );
+          await page.evaluate(async () => {
+            await new Promise(requestAnimationFrame);
+            await new Promise(requestAnimationFrame);
+          });
         }
         expect(await status.count()).toBe(0);
       };
@@ -373,9 +371,9 @@ for (const focus of ['editor', 'bell', 'replacement'] as const) {
     await row.getByRole('button', { name: 'Edit', exact: true }).press('Enter');
     const editor = page.getByRole('textbox', { name: 'Edit your comment' });
     await editor.fill(commentText);
-    await editor.evaluate((field: HTMLTextAreaElement) =>
-      field.setSelectionRange(12, 19, 'backward'),
-    );
+    await editor.evaluate((field: HTMLTextAreaElement) => {
+      field.setSelectionRange(12, 19, 'backward');
+    });
     const bell = page.getByRole('banner').getByRole('link', { name: /Notifications/ });
     const rows = await holdMemberResponse(page, '**/tasks/*/activity', 'GET', {
       beforeCommit: true,
