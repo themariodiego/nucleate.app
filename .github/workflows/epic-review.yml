@@ -1,48 +1,76 @@
-name: Generate the verified NA-50 handoff
+name: NA-50 retained state and modal checks
+
 on:
   push:
     branches: [chore/epic-6-independent-checks]
+
 permissions:
   contents: read
+  actions: read
+
+# A newer push to the same pull request ends the run of the older one: its minutes would be wasted.
+concurrency:
+  group: q90-draft-focus-epic-6-independent-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  board:
+  checks:
+    name: Retained editor and leave sheet
+    # The system a builder's cloud session has, so both machines draw and cut videos alike.
     runs-on: ubuntu-24.04
+    # One Epic 6 run reached case 524 of 610 in 90 minutes after a 25-minute package install.
+    # Budget for the remaining phone cases and for uploading failure artifacts.
+    timeout-minutes: 110
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: a01d05f3819ad23b930c73975d89cbe5d10b039a
-      - name: Move NA-50 using its real board tool and verify both generated files
+          ref: 8ae5db27d7506ce517b676a4dc78bea669da4566
+      # The pnpm that package.json names.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # Installs from the lockfile, writes fresh local settings with a seed token of this run's own,
+      # runs the directory's migrations on an empty database and loads the demo chapters.
+      - name: Set up the app
+        run: pnpm app:setup
+
+      - name: Find the browser from an earlier run
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      # Chromium whole and as a headless shell, with the system libraries both need; ffmpeg, which
+      # cuts and reads the videos of the browser tests; and Liberation Sans, the font a builder's
+      # machine draws Arial with, so that letters measured in a video are the same height here.
+      - name: Install the browser, ffmpeg and the font
         run: |
-          node scripts/board.mjs move NA-50 "In Review" --from "In Progress" --role Developer --author Codex
-          cat > "$RUNNER_TEMP/handoff.txt" <<'HANDOFF'
-          Q90/A49 builder handoff from ac9637dc on frozen a01d05f3819ad23b930c73975d89cbe5d10b039a. Named assignment feedback closes when the task is covered and late actions stay silent through checks, retry, denial and a verified return. The retained hand-in draft owns the leave warning for both its note and evidence. Verified surviving inline edits recover their backward selection and continued typing, respect deliberate Notifications focus, and withhold withdrawn rows or a replaced member’s draft.
-          
-          Red 47391399434 reproduced seven failures (original artifact 15870169129). Focused green 47393742140 passed 18/18. Three factory rounds: 47394497041 stopped on two test lint expressions. 47395445028 exposed a native popup bootstrap race in both the repeat and full suite (original artifacts 15871793620 and 15877113268). The genuine middle click hit its stable anchor and fetched the document before Playwright announced the tab. The corrected fixture releases the account read from the live opener. Eight native repetitions passed, with trusted tab return and crossed expired/renewable session responses.
-          
-          All seven factory stages passed in 47396943152. Related 600, story 6, full unit/Worker 1,234, isolation 220. All 754 unique browser cases passed (526 desktop, 228 phone; shards 194/184/193/183). Backlog, migrations and builds passed. Plain/preview gzip shell bytes 180296/183025; largest lazy routes 10190/8870. Inspected real 390×844 and 1440×900 task walkthroughs and seeded direct views in artifact 15877517856. Private recording 47404659001 passed the existing three criteria. Original artifact 15879841379 contains all six verified source hashes; artifact 15879422054 includes inspected frames and the independently recollected inventory. Check-in persisted, the owner’s attendance and lessons were recorded, and the feed opened the wrap-up with a single crew award.
-          HANDOFF
-          node scripts/board.mjs comment NA-50 --role 'AI Dev' --author Codex --body-file "$RUNNER_TEMP/handoff.txt"
-          node scripts/board.mjs render
-          node scripts/board.mjs check
-          git diff --check
-          git add docs/tracker/board.json docs/tracker/board.md
-          python - <<'PY'
-          import base64,json,subprocess
-          from pathlib import Path
-          def git(*args):
-            return subprocess.check_output(['git',*args],text=True).strip()
-          paths=['docs/tracker/board.json','docs/tracker/board.md']
-          assert git('diff','--name-only','--cached').splitlines()==paths
-          def story(d):
-            return next(x for x in d['items'] if x['key']=='NA-50')
-          base=story(json.loads(git('show','HEAD:'+paths[0])))
-          actual=story(json.loads(Path(paths[0]).read_text()))
-          assert base['status']=='In Progress' and actual['status']=='In Review'
-          assert base['comments']==actual['comments'][:-2] and base['updates']+2==actual['updates']
-          record={'source':git('rev-parse','HEAD'),'tree':git('write-tree'),'blobs':{p:git('hash-object',p) for p in paths},
-             'status':actual['status'],'updated':actual['updated'],'updates':actual['updates'],'comments':actual['comments'][-2:]}
-          print('PRIVATE_BOARD_RECEIPT',json.dumps(record,separators=(',',':')))
-          md=Path(paths[1]).read_bytes(); b64=base64.b64encode(md).decode()
-          for i in range(0,len(b64),4000):print('PRIVATE_BOARD_MD',i//4000,b64[i:i+4000])
-          PY
+          pnpm exec playwright install --with-deps chromium
+          sudo apt-get install --yes --no-install-recommends ffmpeg fontconfig fonts-liberation
+          fc-match Arial | grep --quiet 'Liberation Sans' || {
+            echo "This machine does not draw Arial with Liberation Sans: $(fc-match Arial)"
+            exit 1
+          }
+      - name: Check the machine
+        run: pnpm app:doctor
+
+      - name: Check the comment member precondition
+        id: worker
+        continue-on-error: true
+        run: pnpm exec vitest run apps/worker/src/api/comments.test.ts -t 'binds comment changes'
+      - name: Exercise retained editor and native leave guard
+        run: pnpm exec playwright test --workers=2 --project=verify e2e/notification-destination.spec.ts --grep 'memory-only|consecutive checks|unsaved-work sheet|late inline save'
+      - name: Require the Worker check
+        if: always()
+        run: test "${{ steps.worker.outcome }}" = success
+      - name: Keep private results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: task-feedback-red
+          path: test-results/
+          retention-days: 7
