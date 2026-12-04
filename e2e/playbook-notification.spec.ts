@@ -99,42 +99,53 @@ test('A changed sign-in refuses the original notice without recording a receipt 
   const row = page.getByRole('list', { name: 'Unread' }).getByRole('link');
   const openRowInNewTab = async (switchBeforeLoad = false) => {
     const href = await row.evaluate((anchor: HTMLAnchorElement) => anchor.href);
+    const memberPath = gamma.at + '/me';
     if (switchBeforeLoad) {
-      // Open the actual anchor, then switch before the new document loads its account.
-      // The original inbox can independently cover itself when the other tab opens.
-      // A one-shot context route disables Chromium's last interceptor as the popup starts
-      // importing the app. Keep routing installed for this test; change the account only once.
-      let switched = false;
-      await page.context().route(href, async (navigation) => {
-        if (!switched) {
-          switched = true;
-          await gamma.signInAs('carl');
-        }
-        await navigation.continue();
-      });
+      // Change accounts after the native activation but before the popup asks who is signed in.
+      // Intercepting its document can strand Chromium's module imports on a blank page.
+      let switching: Promise<void> | undefined;
+      await page
+        .context()
+        .exposeFunction('switchPopupMember', () => (switching ??= gamma.signInAs('carl')));
+      await page.context().addInitScript(
+        ({ href, memberPath }) => {
+          if (location.href !== href) return;
+          const send = window.fetch.bind(window);
+          window.fetch = async (resource, init) => {
+            if (resource === memberPath) {
+              await (
+                window as unknown as { switchPopupMember: () => Promise<void> }
+              ).switchPopupMember();
+              window.fetch = send;
+            }
+            return send(resource, init);
+          };
+        },
+        { href, memberPath },
+      );
     }
+    const account = page.context().waitForEvent('response', {
+      predicate: (reply) =>
+        new URL(reply.url()).pathname === memberPath && reply.frame().page() !== page,
+    });
+    const opened = page.context().waitForEvent('page');
     if (hasTouch) {
       // The phone has no middle button. Open the rendered anchor's URL in a fresh document.
       const tab = await page.context().newPage();
       await tab.goto(href);
-      return tab;
+    } else {
+      await row.click({ button: 'middle' });
     }
-    const opened = page.context().waitForEvent('page');
-    await row.click({ button: 'middle' });
-    return opened;
+    // A native popup can initially be blank and in the background. Select it as a reader would.
+    const tab = await opened;
+    await tab.bringToFront();
+    const reply = await account;
+    expect(reply.frame().page()).toBe(tab);
+    expect(meSchema.parse(await reply.json()).member.name).toBe(names.carl);
+    return tab;
   };
   await expect(row).toBeVisible();
-  // Chromium announces a native middle-click tab while its document can still be blank.
-  // Select it as a reader would, then check which member its own shell actually loaded.
-  const account = page.context().waitForEvent('response', {
-    predicate: (reply) =>
-      new URL(reply.url()).pathname === gamma.at + '/me' && reply.frame().page() !== page,
-  });
   const native = await openRowInNewTab(true);
-  await native.bringToFront();
-  const reply = await account;
-  expect(reply.frame().page()).toBe(native);
-  expect(meSchema.parse(await reply.json()).member.name).toBe(names.carl);
   await expect(
     native.getByRole('heading', { name: 'This notification could not be opened' }),
   ).toBeVisible();
