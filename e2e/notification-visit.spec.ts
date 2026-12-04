@@ -124,11 +124,17 @@ test('a missing notice leaves the verified recipient’s other notices available
   const address = new URL(href, page.url());
   address.pathname = url + '/missing-notice';
   await page.goto(address.href);
-  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+  await expect(
+    page.getByText('This notification has expired or is no longer available.'),
+  ).toBeVisible();
+  const recover = page.getByRole('main').getByRole('link', { name: 'Open Notifications' });
+  await expect(recover).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
   const bell = bellOf(page);
   await expect(bell).toHaveAccessibleName('Notifications, 2 unread');
   expect(await receipts(page)).toEqual([]);
-  await bell.press('Enter');
+  await recover.press('Enter');
+  await expect(page).toHaveURL(url);
   await expect(list.getByRole('link')).toHaveCount(2);
 });
 

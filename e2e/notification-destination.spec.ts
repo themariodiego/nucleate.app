@@ -1,0 +1,157 @@
+import { expect, type Page } from '@playwright/test';
+import { test } from './support/evidence';
+import { endAccess, inbox } from './support/inbox';
+import { returnToMemberTab } from './support/member-tab';
+
+const noteText = 'I prepared the welcome signs.';
+const evidence = 'https://example.com/proof\nhttps://example.com/signs';
+const commentText = 'Prepare the welcome table.';
+
+async function taskFromHome(page: Page) {
+  const visit = await inbox(page);
+  await page.goto('/' + visit.chapter.slug + '/home');
+  await page.getByRole('list', { name: 'Notifications' }).getByRole('link').first().press('Enter');
+  const comment = page.getByRole('textbox', { name: 'Add a comment', exact: true });
+  await expect(comment).toBeVisible();
+  return { ...visit, comment, check: visit.chapter.at + '/notifications/preferences' };
+}
+
+async function handIn(page: Page) {
+  await page.getByRole('button', { name: 'Claim task' }).press('Enter');
+  const note = page.getByLabel('What you did', { exact: true });
+  const links = page.getByLabel('Links to your work', { exact: true });
+  await note.fill(noteText);
+  await links.fill(evidence);
+  return { note, links };
+}
+
+async function covered(page: Page) {
+  await expect(page.getByRole('heading', { name: 'Hand in your work' })).toHaveCount(0);
+  await expect(page.getByLabel('Add a comment', { exact: true })).toHaveCount(0);
+  expect(
+    await page
+      .locator('input, textarea')
+      .evaluateAll((fields) => fields.map((field) => (field as HTMLInputElement).value)),
+  ).not.toEqual(expect.arrayContaining([expect.stringContaining('welcome')]));
+  await expect(page.getByLabel('Links to your work', { exact: true })).toHaveCount(0);
+}
+
+test('Home restores hand-in fields and continued comment typing after member verification @phone', async ({
+  page,
+}) => {
+  const { check, comment } = await taskFromHome(page);
+  const { note, links } = await handIn(page);
+  await comment.fill(commentText);
+  await comment.evaluate((field: HTMLTextAreaElement) =>
+    field.setSelectionRange(12, 19, 'backward'),
+  );
+  await returnToMemberTab(page, {
+    url: check,
+    covered: () => covered(page),
+    afterRelease: async () => {
+      await expect(note).toHaveValue(noteText);
+      await expect(links).toHaveValue(evidence);
+      await expect(comment).toBeFocused();
+      expect(
+        await comment.evaluate((field: HTMLTextAreaElement) => [
+          field.selectionStart,
+          field.selectionEnd,
+          field.selectionDirection,
+        ]),
+      ).toEqual([12, 19, 'backward']);
+    },
+  });
+  await page.keyboard.type('sign-in');
+  await expect(comment).toHaveValue('Prepare the sign-in table.');
+
+  await links.focus();
+  await links.evaluate((field: HTMLTextAreaElement) => field.setSelectionRange(5, 5));
+  await returnToMemberTab(page, {
+    url: check,
+    covered: () => covered(page),
+    afterRelease: () => expect(links).toBeFocused(),
+  });
+  await page.keyboard.type('X');
+  await expect(links).toHaveValue(evidence.replace('https:', 'httpsX:'));
+});
+
+test('a direct task address preserves the selected comment across a tab return @phone', async ({
+  page,
+}) => {
+  const { chapter, comment } = await taskFromHome(page);
+  const address = page.url();
+  await page.goto('about:blank');
+  await page.goto(address);
+  await comment.fill(commentText);
+  await comment.evaluate((field: HTMLTextAreaElement) => field.setSelectionRange(12, 19));
+  await returnToMemberTab(page, {
+    url: chapter.at + '/notifications/count',
+    covered: () => expect(comment).toHaveValue(commentText),
+  });
+  await expect(comment).toBeFocused();
+  await page.keyboard.type('sign-in');
+  await expect(comment).toHaveValue('Prepare the sign-in table.');
+});
+
+test('a temporary verification failure keeps the draft for retry and respects a deliberately focused bell @phone', async ({
+  page,
+}) => {
+  const { check } = await taskFromHome(page);
+  const { note, links } = await handIn(page);
+  const retry = page.getByRole('button', { name: 'Try again' });
+  await returnToMemberTab(page, {
+    url: check,
+    verificationStatus: 503,
+    covered: () => covered(page),
+    afterRelease: () => expect(retry).toBeVisible(),
+  });
+  await covered(page);
+  await retry.press('Enter');
+  await expect(links).toBeFocused();
+  await expect(note).toHaveValue(noteText);
+  const bell = page.getByRole('banner').getByRole('link', { name: /Notifications/ });
+  await returnToMemberTab(page, {
+    url: check,
+    covered: () => covered(page),
+    whileHeld: () => bell.focus(),
+    afterRelease: () => expect(links).toHaveValue(evidence),
+  });
+  await expect(bell).toBeFocused();
+});
+
+for (const denial of ['replaced', 'signed out', 'removed'] as const) {
+  test(
+    'a private hand-in stays covered when the original member is ' + denial + ' @phone',
+    async ({ page, browser }) => {
+      const visit = await taskFromHome(page);
+      const actor = await browser.newContext({ storageState: visit.lead });
+      try {
+        await handIn(page);
+        await visit.comment.fill(commentText);
+        await returnToMemberTab(page, {
+          url: visit.check,
+          covered: () => covered(page),
+          switchAccount: async (other) => {
+            if (denial === 'replaced') {
+              await visit.chapter.signInAs('greta');
+              await other.goto('/' + visit.chapter.slug + '/home');
+            } else await endAccess(other, actor.request, visit, denial);
+          },
+        });
+        await expect(
+          page.getByRole(denial === 'replaced' ? 'button' : 'link', {
+            name:
+              denial === 'replaced'
+                ? 'Reload page'
+                : denial === 'removed'
+                  ? 'View chapter access'
+                  : 'Sign in again',
+          }),
+        ).toBeVisible();
+        await covered(page);
+      } finally {
+        await actor.close();
+      }
+    },
+  );
+}

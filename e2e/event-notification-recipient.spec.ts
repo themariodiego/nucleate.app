@@ -1,5 +1,5 @@
 import { addDays, dateIn, momentOf } from '@nucleate/shared';
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { test } from './support/evidence';
 import { holdMemberResponse, returnToMemberTab } from './support/member-tab';
@@ -7,25 +7,31 @@ import { workshop } from './support/workshop';
 
 const zone = 'America/Los_Angeles';
 test.use({ timezoneId: zone });
+async function reminder(page: Page, place: string) {
+  const chapter = await workshop(page);
+  await chapter.visit('nora');
+  await page.getByRole('button', { name: 'Sign up', exact: true }).press('Enter');
+  await expect(page.getByText('You’re going.')).toBeVisible();
+  const start = await page.locator('main time').first().getAttribute('datetime');
+  const due = momentOf(addDays(dateIn(new Date(start ?? ''), zone), -1), 9, zone);
+  await page.goto('/' + chapter.slug + '/' + place);
+  const preference = page.getByRole('checkbox', { name: 'Mentions' });
+  if (place === 'notifications') await preference.focus();
+  const clock = await page.request.post('/api/demo/c/' + chapter.slug + '/mail-at', {
+    headers: { Authorization: 'Bearer ' + (readSettings().SEED_TOKEN ?? '') },
+    data: { at: due.toISOString() },
+  });
+  expect(clock.status()).toBe(204);
+  const notice = page.getByRole('link', { name: /Event tomorrow.*Chapter workshop/ });
+  return { chapter, notice };
+}
+
 for (const place of ['home', 'notifications']) {
   test(`the signed-in recipient sees their reminder and unread count on ${place} @phone`, async ({
     page,
   }) => {
-    const chapter = await workshop(page);
-    await chapter.visit('nora');
-    await page.getByRole('button', { name: 'Sign up', exact: true }).press('Enter');
-    await expect(page.getByText('You’re going.')).toBeVisible();
-    const start = await page.locator('main time').first().getAttribute('datetime');
-    const due = momentOf(addDays(dateIn(new Date(start ?? ''), zone), -1), 9, zone);
-    await page.goto('/' + chapter.slug + '/' + place);
+    const { chapter, notice } = await reminder(page, place);
     const preference = page.getByRole('checkbox', { name: 'Mentions' });
-    if (place === 'notifications') await preference.focus();
-    const clock = await page.request.post('/api/demo/c/' + chapter.slug + '/mail-at', {
-      headers: { Authorization: 'Bearer ' + (readSettings().SEED_TOKEN ?? '') },
-      data: { at: due.toISOString() },
-    });
-    expect(clock.status()).toBe(204);
-    const notice = page.getByRole('link', { name: /Event tomorrow.*Chapter workshop/ });
     const bell = page.getByRole('banner').getByRole('link', { name: /Notifications/ });
     await expect(notice).toBeVisible();
     await expect(bell).toHaveAccessibleName('Notifications, 1 unread');
@@ -60,6 +66,22 @@ for (const place of ['home', 'notifications']) {
     await expect(notice).toHaveCount(0);
   });
 }
+
+test('an event reminder restores the verified member’s Cancel signup control @phone', async ({
+  page,
+}) => {
+  const { chapter, notice } = await reminder(page, 'home');
+  await notice.press('Enter');
+  const cancel = page.getByRole('button', { name: 'Cancel signup' });
+  await cancel.focus();
+  await returnToMemberTab(page, {
+    url: chapter.at + '/notifications/preferences',
+    covered: () => expect(cancel).toHaveCount(0),
+    afterRelease: () => expect(cancel).toBeFocused(),
+  });
+  await cancel.press('Enter');
+  await expect(page.getByRole('button', { name: 'Sign up', exact: true })).toBeVisible();
+});
 
 for (const outcome of ['committed', 'reply lost', 'refused'] as const) {
   test(`a ${outcome} preference save is reconciled after the recipient returns @phone`, async ({
