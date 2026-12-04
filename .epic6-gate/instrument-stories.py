@@ -2,6 +2,18 @@
 from pathlib import Path
 import re
 root=Path('e2e')
+
+# The calendar import result is an English document made by the evidence fixture at about:blank.
+# Label that generated document at its HTML source so the same full-page WCAG rules apply to it.
+# Application HTML and the original story assertions are untouched.
+support=root/'support/evidence.ts'
+fixture=support.read_text()
+old='<!doctype html><title></title><style>'
+new='<!doctype html><html lang="en"><title></title><style>'
+if fixture.count(old)!=1 or "await page.goto('about:blank');" not in fixture:
+    raise ValueError('The standalone evidence document has changed')
+support.write_text(fixture.replace(old,new))
+
 preamble = """
 import { expectNoAccessibilityViolations as gateAxe } from './support/accessibility';
 const gateWidth = Number(process.env.EPIC6_GATE_WIDTH);
