@@ -2,6 +2,7 @@ import { type PlanningWrite } from '@nucleate/shared';
 import { draftSchema, planningListSchema, reviewSchema } from '@nucleate/shared/event-planning';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { ask, memberChanged, refusalOf, responseStatus } from '../api';
+import { useMemberFocus } from '../ui/member-focus';
 import { keyboardIsOnPage } from '../ui/keyboard';
 import { useTabMember } from '../use-tab-member';
 import { planningWords as words } from '../text';
@@ -29,7 +30,12 @@ export function usePlanningWorkspace(chapter: string, member: string, { desk, id
     },
     [path, id, desk],
   );
-  const { state, guard } = useTabMember(chapter, member, verify);
+  const scope = useRef<HTMLDivElement>(null);
+  const { remember, restore } = useMemberFocus(scope);
+  const { state, guard } = useTabMember(chapter, member, verify, remember);
+  useLayoutEffect(() => {
+    restore(state.kind, () => true);
+  }, [restore, state]);
   const work = usePlanningWork(JSON.stringify(['planning', chapter, member, desk, id ?? '']));
   const [message, setMessage] = useState('');
   const [pending, setPending] = useState<keyof typeof words.pending>();
@@ -117,6 +123,7 @@ export function usePlanningWorkspace(chapter: string, member: string, { desk, id
   };
 
   return {
+    scope,
     state,
     guard,
     work,

@@ -179,6 +179,7 @@ export function DraftEditor({
           <p className="text-body-sm text-ink-soft">{words.private}</p>
           <form
             ref={form}
+            data-member-form
             noValidate
             className="grid gap-16"
             onSubmit={(e) => {
@@ -216,6 +217,7 @@ export function DraftEditor({
             <div className="flex flex-wrap gap-12">
               <Button
                 ref={saveButton}
+                name="saveDraft"
                 type="submit"
                 variant="secondary"
                 aria-disabled={Boolean(pending) || conflict}
@@ -225,6 +227,7 @@ export function DraftEditor({
               </Button>
               <Button
                 type="button"
+                name="publishDraft"
                 aria-disabled={Boolean(pending) || conflict}
                 loading={pending === 'publish'}
                 onClick={() => {
