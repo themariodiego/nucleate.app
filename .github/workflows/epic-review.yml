@@ -1,101 +1,34 @@
-name: Prepare the NA-50 correction board
+name: Verify the NA-50 In Review handoff
 on:
   push:
     branches: [chore/epic-6-independent-checks]
-permissions: {}
+permissions:
+  contents: read
 jobs:
-  board:
+  verify:
     runs-on: ubuntu-24.04
-    permissions:
-      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 9b73c5149d62cab47a688c91dc42bbb53cace01e
+          ref: 17dbc38c3a20f1f321a8b0145c2e42cc9f770b53
           persist-credentials: false
-      - name: Move NA-50 to In Review after the frozen build and private films
+      - name: Read the pushed status and verify both tracker files
         run: |
           node scripts/board.mjs show NA-50
-          node scripts/board.mjs move NA-50 'In Review' --from 'In Progress' --role Developer --author Codex
-          cat > "$RUNNER_TEMP/handoff.txt" <<'HANDOFF'
-          Q90/A49 builder handoff from 9dcc354. The verified product is 9b73c5149d62cab47a688c91dc42bbb53cace01e.
-          
-          The task keeps an inline edit’s pending save with the original member and comment through a verified row remount. The writer can keep typing while the earlier request settles and then save the newer wording. An earlier saved revision is identified when newer text is still on screen. An empty edit returns focus to the field with its inline validation message.
-          
-          A current member-bound 412 immediately covers the task and opens changed-account recovery. A current 401 opens signed-out recovery. A retired visit cannot dismiss the freshly verified record. Missing comments retain their ordinary missing-record handling. The original member is sent with a hand-in and checked inside the store transaction. The direct holder route still works, including existing callers which omit the optional precondition. A seeded browser test observed a real 412 from the Worker and the resulting removal of the private editor, note and links.
-          
-          A verified row restores its actual Save or Cancel button, or leaves the keyboard on Notifications when the member moved there. The shared native Sheet uses its established z-20 layer for the mobile leave dialog. Both full-document WCAG checks passed. The owner can still choose Stay during recovery. The private captures show the intact modal, original hand-in fields, saved selection and fresh recovery card at 390 and 1440 pixels. [Builder screenshots](https://github.com/themariodiego/nucleate.app/actions/runs/47442622385/artifacts/15901168182)
-          
-          The test-first browser run 47440303248 had 16 failures in 22 cases on the unchanged application. The initial Worker command used the wrong config root. Run 47440920148 used the repository’s Worker project and demonstrated the original mismatched submission returned 200. After correction, run 47441124935 passed the focused Worker case, 26 browser cases and two live add/edit/delete request checks. Run 47441544209 confirmed the original mobile axe failure. The first factory stopped at lint on an unbound callback. The final callback passes the rule.
-          
-          All seven factory stages passed. Typecheck, lint, 617 related tests, six story browser cases and 1,236 full unit/Worker tests passed. The full browser inventory matched 796 unique cases, 547 desktop and 249 phone, across shards of 208, 224, 175 and 189. Zero skipped, flaky or unexpected. Backlog, migrations, 220 isolation tests and both production budgets passed. Plain/preview shell gzip bytes were 180,699/183,388 and largest lazy routes were 9,777/8,862 bytes. The headed browser verified all eight original-button/deliberate-bell tab returns and four native modal tab/toolbar checks. Ten two-width walkthrough cases passed. [Complete factory](https://github.com/themariodiego/nucleate.app/actions/runs/47442622385)
-          
-          Web changes under apps/web/src are api.ts, notifications/open-notification.tsx, notifications/recipient-check.ts, notifications/record-destination.tsx, tasks/activity.tsx, tasks/task-actions.tsx, text.ts, ui/sheet.tsx and use-comment-draft.ts. Worker changes are apps/worker/src/api/tasks.ts and apps/worker/src/chapter/chapter-store.ts. Coverage is in e2e/notification-destination.spec.ts and apps/worker/src/api/tasks.test.ts. docs/ARCHITECTURE.md records the contract.
-          
-          The private builder recording passed AC1, AC2 and AC3 on the same product. A second download verified all six original WebM/MP4 hashes and independently reconciled all 796 browser cases. I inspected the 390-wide frames. The reopened check-in shows Greta selected and one checked in. The report shows 12 attendees, “Name badges helped people meet.” and “Open the doors earlier.” The crew member with two roles has one 15 XP award. The feed link opens the published lessons. [Original films](https://github.com/themariodiego/nucleate.app/actions/runs/47448280620/artifacts/15901051765) · [Inspected frames and verification receipt](https://github.com/themariodiego/nucleate.app/actions/runs/47448280620/artifacts/15901273739)
-          HANDOFF
-          node scripts/board.mjs comment NA-50 --role 'AI Dev' --author Codex --body-file "$RUNNER_TEMP/handoff.txt"
-          node scripts/board.mjs render
           node scripts/board.mjs check
-          git diff --check
-          git add docs/tracker/board.json docs/tracker/board.md
+          node scripts/board.mjs render
+          git diff --exit-code -- docs/tracker/board.json docs/tracker/board.md
           python - <<'PY'
+          import json,subprocess
           from pathlib import Path
-          import json,subprocess,shutil
           def git(*args):return subprocess.check_output(['git',*args],text=True).strip()
-          paths=['docs/tracker/board.json','docs/tracker/board.md']
-          assert git('diff','--cached','--name-only').splitlines()==paths
-          board=json.loads(Path(paths[0]).read_text())
-          row=next(x for x in board['items'] if x['key']=='NA-50')
-          old=json.loads(git('show','HEAD:docs/tracker/board.json'))
-          original=next(x for x in old['items'] if x['key']=='NA-50')
-          assert original['status']=='In Progress' and row['status']=='In Review'
-          assert row['updates']==original['updates']+2 and row['comments'][:-2]==original['comments']
-          assert original['comments'][-1]['body']=='Started from 9dcc354.'
-          assert row['comments'][-2]['body']=='In Progress -> In Review.'
-          for previous,now in zip(old['items'],board['items'],strict=True):
-            if previous['key']!='NA-50':assert previous==now
-          print('VERIFIED_HANDOFF',row['key'],row['status'],row['updates'])
-          proof={'source':git('rev-parse','HEAD'),'tree':git('write-tree'),'blobs':{p:git('hash-object',p) for p in paths}}
-          out=Path('verified-tracker');out.mkdir()
-          for p in paths:shutil.copyfile(p,out/Path(p).name)
-          (out/'proof.json').write_text(json.dumps(proof))
-          print('CHECKED_TRACKER '+json.dumps(proof))
+          assert git('rev-parse','HEAD')=='17dbc38c3a20f1f321a8b0145c2e42cc9f770b53'
+          assert git('rev-parse','HEAD^{tree}')=='6eda6b26ed5982a04f2b96f0f353d819c46f0fd7'
+          assert git('hash-object','docs/tracker/board.json')=='8b3cdbf7c6b2935f7b42ea19fa66af2e2bf33f76'
+          assert git('hash-object','docs/tracker/board.md')=='7ed113ac2c555c4c90fe754e14a2cf958bd15d65'
+          item=next(x for x in json.loads(Path('docs/tracker/board.json').read_text())['items'] if x['key']=='NA-50')
+          assert item['status']=='In Review' and item['updates']==54
+          assert item['comments'][-3]['body']=='Started from 9dcc354.'
+          assert '9b73c5149d62cab47a688c91dc42bbb53cace01e' in item['comments'][-1]['body']
+          print('PUSHED_BOARD',item['key'],item['status'],git('rev-parse','HEAD'),git('rev-parse','HEAD^{tree}'))
           PY
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: verified-na-50-tracker
-          path: verified-tracker/
-          if-no-files-found: error
-          retention-days: 7
-  objects:
-    if: github.repository == 'themariodiego/nucleate.app' && github.ref == 'refs/heads/chore/epic-6-independent-checks'
-    needs: board
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      actions: read
-      contents: write
-    steps:
-      - name: Store only the two verified tracker file objects
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh run download "$GITHUB_RUN_ID" --repo "themariodiego/nucleate.app" --name verified-na-50-tracker --dir tracker
-          node <<'JS'
-          const {readFileSync}=require('node:fs');
-          const {createHash}=require('node:crypto');
-          const proof=JSON.parse(readFileSync('tracker/proof.json','utf8'));
-          if(proof.source!=='9b73c5149d62cab47a688c91dc42bbb53cace01e')throw Error('Unexpected source');
-          const files=['board.json','board.md'];
-          (async()=>{
-            for(const file of files){
-              const data=readFileSync('tracker/'+file);
-              const sha=createHash('sha1').update('blob '+data.length+'\0').update(data).digest('hex');
-              if(sha!==proof.blobs['docs/tracker/'+file])throw Error('Tracker identity changed');
-              const resp=await fetch('https://api.github.com/repos/themariodiego/nucleate.app/git/blobs',{method:'POST',headers:{authorization:'Bearer '+process.env.GH_TOKEN,'content-type':'application/json',accept:'application/vnd.github+json'},body:JSON.stringify({encoding:'base64',content:data.toString('base64')})});
-              if(!resp.ok || (await resp.json()).sha!==sha)throw Error('GitHub failed to store '+file+' ('+resp.status+')');
-              console.log('Verified tracker object',file,sha);
-            }
-          })().catch(e=>{console.error(e.message);process.exitCode=1});
-          JS
