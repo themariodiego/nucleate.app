@@ -66,14 +66,18 @@ export function MailPreferencesCard({
           refusal = readError;
         }
       }
-      if (denyRecipient(chapter.slug, member.id, refusal)) {
+      if (recipientDenied(refusal)) {
+        // Only the visit which issued the write can deny its siblings. A newly authenticated
+        // form instead asks for its own value, including after a lost acknowledgement.
+        if (ticket.current()) denyRecipient(chapter.slug, member.id, refusal);
+        else preferenceReceipts.dispatchEvent(new Event(receiptKey));
         setPending(undefined);
         return;
       }
     }
     const confirmed = saved;
     const delivered = await ticket.resume((sameVisit) => {
-      if (confirmed) guard.ticket()?.update({ memberId: member.id, data: confirmed });
+      if (sameVisit && confirmed) ticket.update({ memberId: member.id, data: confirmed });
       setFailed(confirmed?.[kind] !== enabled);
       setPending(undefined);
       if (!sameVisit) refresh();
