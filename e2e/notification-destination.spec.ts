@@ -1,7 +1,7 @@
 import { activitySchema } from '@nucleate/shared';
 import { expect, type Page } from '@playwright/test';
 import { test } from './support/evidence';
-import { ownPage } from './support/gamma';
+import { names, ownPage } from './support/gamma';
 import { endAccess, inbox } from './support/inbox';
 import { holdMemberResponse, returnToMemberTab } from './support/member-tab';
 
@@ -9,8 +9,8 @@ const noteText = 'I prepared the welcome signs.';
 const evidence = 'https://example.com/proof\nhttps://example.com/signs';
 const commentText = 'Prepare the welcome table.';
 
-async function taskFromHome(page: Page) {
-  const visit = await inbox(page);
+async function taskFromHome(page: Page, role?: 'coordinator') {
+  const visit = await inbox(page, role);
   await page.goto('/' + visit.chapter.slug + '/home');
   await page.getByRole('list', { name: 'Notifications' }).getByRole('link').first().press('Enter');
   const comment = page.getByRole('textbox', { name: 'Add a comment', exact: true });
@@ -215,6 +215,12 @@ test('an already claimed task keeps the hand-in through a task list failure and 
         await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
       },
     });
+    const taskAddress = page.url();
+    await page.getByRole('link', { name: 'Home', exact: true }).press('Enter');
+    const sheet = page.getByRole('dialog');
+    await expect(sheet.getByRole('button', { name: 'Stay' })).toBeFocused();
+    await sheet.getByRole('button', { name: 'Stay' }).press('Enter');
+    await expect(page).toHaveURL(taskAddress);
     await page.getByRole('button', { name: 'Try again' }).press('Enter');
     await expect(note).toHaveValue(noteText);
     await expect(links).toHaveValue(evidence);
@@ -286,3 +292,127 @@ test('a departing task holder’s claim toast leaves the replacement recovery @p
   // Observe the account transition itself, before the normal toast expiry.
   expect(await claimed.count()).toBe(0);
 });
+
+for (const outcome of ['already shown', 'checking', 'retry', 'denied', 'verified'] as const) {
+  test(
+    'named assignment feedback stays with its visit when ' + outcome + ' @phone',
+    async ({ page }) => {
+      const { chapter, check, comment } = await taskFromHome(page, 'coordinator');
+      const status = page
+        .getByRole('status')
+        .filter({ hasText: 'Assigned to ' + names.greta + '.' });
+      const write =
+        outcome === 'already shown'
+          ? undefined
+          : await holdMemberResponse(page, '**/tasks/*/assign', 'POST');
+      const settle = async () => {
+        if (write) {
+          write.release();
+          await write.delivered;
+          await page.evaluate(
+            () =>
+              new Promise<void>((resolve) =>
+                requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+              ),
+          );
+        }
+        expect(await status.count()).toBe(0);
+      };
+      try {
+        await page.getByLabel('Assign to', { exact: true }).selectOption({ label: names.greta });
+        await page.getByRole('button', { name: 'Assign', exact: true }).press('Enter');
+        if (write) expect(await write.held).toBe(200);
+        else {
+          await expect(status).toBeVisible();
+          await status.hover();
+        }
+        await returnToMemberTab(page, {
+          url: check,
+          ...(outcome === 'retry' && { verificationStatus: 503 }),
+          ...(outcome === 'denied' && { switchAccount: () => chapter.signInAs('greta') }),
+          covered: async () => {
+            await expect(comment).toHaveCount(0);
+            expect(await status.count()).toBe(0);
+          },
+          ...(outcome === 'checking' && { whileHeld: settle }),
+          afterRelease: async () => {
+            if (outcome === 'retry' || outcome === 'denied') {
+              await expect(
+                page.getByRole('button', {
+                  name: outcome === 'retry' ? 'Try again' : 'Reload page',
+                }),
+              ).toBeVisible();
+            } else await expect(comment).toBeVisible();
+            await settle();
+          },
+        });
+        if (outcome === 'verified') {
+          // A later action from this verified record can still confirm its own result.
+          await page
+            .getByRole('textbox', { name: 'Why you take it back' })
+            .fill('Rotate the welcome shift.');
+          await page.getByRole('button', { name: 'Give back' }).press('Enter');
+          await expect(
+            page.getByRole('status').filter({ hasText: 'Task given back.' }),
+          ).toBeVisible();
+        }
+      } finally {
+        await write?.remove();
+      }
+    },
+  );
+}
+
+for (const focus of ['editor', 'bell', 'replacement'] as const) {
+  test('a refreshed inline comment edit respects the ' + focus + ' @phone', async ({ page }) => {
+    const { chapter, check, comment } = await taskFromHome(page);
+    const posted = 'Approved table layout.';
+    await comment.fill(posted);
+    await page.getByRole('button', { name: 'Add comment' }).press('Enter');
+    const row = page.getByRole('listitem').filter({ hasText: posted });
+    await row.getByRole('button', { name: 'Edit', exact: true }).press('Enter');
+    const editor = page.getByRole('textbox', { name: 'Edit your comment' });
+    await editor.fill(commentText);
+    await editor.evaluate((field: HTMLTextAreaElement) =>
+      field.setSelectionRange(12, 19, 'backward'),
+    );
+    const bell = page.getByRole('banner').getByRole('link', { name: /Notifications/ });
+    const rows = await holdMemberResponse(page, '**/tasks/*/activity', 'GET', {
+      beforeCommit: true,
+    });
+    try {
+      await returnToMemberTab(page, {
+        url: check,
+        ...(focus === 'replacement' && { switchAccount: () => chapter.signInAs('greta') }),
+        covered: () => expect(editor).toHaveCount(0),
+        ...(focus === 'bell' && { whileHeld: () => bell.focus() }),
+        afterRelease: async () => {
+          if (focus === 'replacement') {
+            await expect(page.getByRole('button', { name: 'Reload page' })).toBeVisible();
+            await expect(editor).toHaveCount(0);
+            return;
+          }
+          await rows.held;
+          await expect(editor).toHaveCount(0);
+          await expect(page.getByText(posted, { exact: true })).toHaveCount(0);
+          rows.release();
+          await expect(editor).toHaveValue(commentText);
+        },
+      });
+      if (focus === 'editor') {
+        await expect(editor).toBeFocused();
+        expect(
+          await editor.evaluate((field: HTMLTextAreaElement) => [
+            field.selectionStart,
+            field.selectionEnd,
+            field.selectionDirection,
+          ]),
+        ).toEqual([12, 19, 'backward']);
+        await page.keyboard.type('sign-in');
+        await expect(editor).toHaveValue('Prepare the sign-in table.');
+      } else if (focus === 'bell') await expect(bell).toBeFocused();
+    } finally {
+      await rows.remove();
+    }
+  });
+}

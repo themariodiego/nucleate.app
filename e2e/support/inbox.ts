@@ -2,8 +2,8 @@ import { meSchema } from '@nucleate/shared';
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import { gammaWith, ownPage } from './gamma';
 
-export async function inbox(page: Page) {
-  const chapter = await gammaWith(page, { nora: 'member' });
+export async function inbox(page: Page, role: 'member' | 'coordinator' = 'member') {
+  const chapter = await gammaWith(page, { nora: role });
   const lead = await page.context().storageState();
   await chapter.signInAs('nora');
   const { member } = meSchema.parse(await (await chapter.send('GET', chapter.at + '/me')).json());
