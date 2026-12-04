@@ -8,7 +8,6 @@ import {
   type Activity,
   type memberStatuses,
   type ChapterContents,
-  type ChapterSettings,
   type ChecklistChange,
   type CrewChange,
   type Feed,
@@ -1557,10 +1556,16 @@ export class ChapterStore extends DurableObject<Env> {
    * by the one permissions function, and nothing for anybody else. `startedAs` is the chapter's
    * name as the directory has it: its name until a lead has set one here.
    */
-  settingsFor(userId: string, startedAs: string): ChapterSettings | undefined {
-    return this.#db.transaction((tx) =>
-      this.#may(tx, userId, 'change-settings') ? settingsWithHistory(tx, startedAs) : undefined,
-    );
+  settingsFor(userId: string, startedAs: string, expectedMember?: string) {
+    return this.#db.transaction((tx) => {
+      const actor = this.#actor(tx, userId);
+      if (!actor) return;
+      if (expectedMember !== undefined && actor.id !== expectedMember)
+        return 'member-changed' as const;
+      if (!can(actor, 'change-settings')) return;
+      const data = settingsWithHistory(tx, startedAs);
+      return expectedMember === undefined ? data : { ...data, memberId: actor.id };
+    });
   }
 
   /**
@@ -1573,18 +1578,31 @@ export class ChapterStore extends DurableObject<Env> {
     change: SettingsChange,
     startedAs: string,
     now: Date,
-  ): Promise<SettingsChanged | SettingsRefused | undefined> {
-    // Through `#write`, since a new time zone moves the chapter's morning, and the alarm with it.
+    expectedMember?: string,
+  ): Promise<SettingsChanged | SettingsRefused | 'actor-required' | 'member-changed' | undefined> {
+    // The actor, settings version and history entry all belong to this one transaction.
     return this.#write(
       userId,
       now,
-      (tx, actor) =>
-        can(actor, 'change-settings')
-          ? changeSettings(tx, actor.id, change, startedAs, now)
-          : undefined,
+      (tx, actor) => {
+        if (expectedMember !== undefined && expectedMember !== actor.id)
+          return 'member-changed' as const;
+        if (!can(actor, 'change-settings')) return;
+        if (expectedMember === undefined && ('currency' in change || 'budgetLimitMinor' in change))
+          return 'actor-required' as const;
+        const result = changeSettings(tx, actor.id, change, startedAs, now);
+        return expectedMember !== undefined && !('refused' in result)
+          ? { ...result, memberId: actor.id }
+          : result;
+      },
       change.timeZone !== undefined,
       (answer) => {
-        if (answer && 'changed' in answer && answer.changed.includes('timeZone'))
+        if (
+          answer &&
+          typeof answer === 'object' &&
+          'changed' in answer &&
+          answer.changed.includes('timeZone')
+        )
           this.broadcast(liveEvents.events);
       },
     );

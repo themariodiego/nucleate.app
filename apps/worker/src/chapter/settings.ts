@@ -1,7 +1,6 @@
 import {
   accents,
   displayBudget,
-  historyShown,
   settingNames,
   startingSettings,
   type Accent,
@@ -13,6 +12,7 @@ import {
   type SettingsRefused,
   xpInOrderSchema,
 } from '@nucleate/shared';
+import { historyShown } from '@nucleate/shared/settings-history';
 import { desc, eq, ne, sql } from 'drizzle-orm';
 import type { Transaction } from './chapter-store';
 import { auditLog, members, settings, tasks, type AuditDetail } from './schema';

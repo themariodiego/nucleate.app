@@ -7070,12 +7070,12 @@
       "story": "6.3",
       "title": "Approve or decline a proposal",
       "parent": "NA-6",
-      "status": "In Progress",
+      "status": "In Acceptance",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-63-approve-or-decline-a-proposal",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-03T16:37",
-      "updates": 19,
+      "updated": "2026-12-04T13:49",
+      "updates": 32,
       "comments": [
         {
           "at": "2026-12-02T18:42",
@@ -7223,6 +7223,117 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Acceptance -> In Progress. Whole-epic design gate returned NA-47. Publishing a draft with a missing location or out-of-range capacity leaves focus on Publish and does not identify the field requiring correction. Follow the existing inline date-error pattern for all publication fields and identify the first invalid field on submission. This story will also address the medium security finding for an approval-threshold edit across a browser account switch, including recipient verification on return and a server-side expected editor. Queued after the in-flight NA-50 gate correction. See docs/reviews/epic-6-design-review.md and docs/reviews/epic-6-security-review.md."
+        },
+        {
+          "at": "2026-12-04T08:39",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started integrated design and settings identity correction from 1e1bfe0."
+        },
+        {
+          "at": "2026-12-04T10:13",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "First integrated gate correction from 1e1bfe0. Product head 80c52ff. The original story and both earlier correction reviews retain their evidence. No new product-owner questions. Q84–Q86 still apply.\n\nDraft publication now links each invalid field to a persistent explanation and puts keyboard focus on the first in form order. A different field can be corrected independently. Dates retain the editor’s time zone, end must follow start, and published capacity must be a whole number from 1 through 100,000. Saving a draft still allows empty optional details and capacity zero. Shared event-planning validation supplies the rules to the browser and Worker.\n\nSettings uses the shared chapter-member lifecycle. A returning tab covers all editable controls and history until a verified settings response identifies the original lead. The same lead recovers their inputs and focus, including after a temporary failed verification. A replacement account receives a reload prompt. Genuine role loss removes the editor. UI changes carry the initiating member into the chapter transaction. Direct currency/threshold writes require that member, including combined requests. A missing actor receives 400 and a changed actor receives 412 before any setting or history is written. Existing unrelated legacy settings calls retain their previous contract. This preserves the original stale-currency and pending-save reconciliation.\n\nRegression coverage was committed before the fixes. On the previous implementation, all three new desktop cases and the Worker identity check failed for the reported reasons. Product changes are in 2f7a58c and 5d83bb5. The final change 80c52ff loads the event-planning and settings-history schemas and screen-specific words with their route, through the shared package and public text catalogue. The Invitations router loader matches the other epic branch. Standalone gzip in bytes was 180,700 plain and 184,069 preview against the 184,320-byte limit. The largest routes were 9,756 and 7,765 bytes respectively against 61,440.\n\nFactory round 1 at 80c52ff passed types, lint, 633 related tests, 47 focused browser cases, all 1,221 unit/Worker tests, all 620 browser cases and the aggregate check. Eight one-worker shards matched all 459 desktop and 161 phone test identities, with zero skipped, flaky or unexpected results. Before stage 4 the original Vite process still held the old package export map. After restarting that local process, the health probe and all browser tests passed on the same commit. No failed product test was retried.\n\nInspected 390 × 844 and 1440 × 900 screenshots of the seeded draft and Settings screens and seven changed states at both widths. All fourteen accessibility scans passed. The new captures cover a missing Location, invalid capacity, multiple missing details, chronology, concealed settings, restored threshold focus, and changed account. The complete evidence spec passed all six cases. The first three private films run 38.2, 22.0 and 41.7 seconds. Inspected 33 frames at 390 px for the second-lead question, decline reason, proposer ownership, DKK 100.00 threshold, DKK 100.01 estimate and the proposer’s empty-to-available draft. Local evidence is in look/na47-gate and look/na47-g1-private-films, backed up under /tmp/epic6-na47-gate-80c52ff. Alpha and Beta were reseeded for independent review.\n\nThe separate combined rehearsal with NA-50 reported preview shell 182,156 bytes. At integration its post-write timezone broadcaster must narrow optional results to objects before inspecting the changed fields, so a rejected 400/412 cannot broadcast or throw. The integrator has rehearsed that guard on both branches together."
+        },
+        {
+          "at": "2026-12-04T10:13",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-04T10:19",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In Progress. Gate re-review at 1adc67d closed the approval-threshold security finding. Correct the same-lead name/accent in the shell after a held save response, restore proposal-message and draft-field focus and selection on a verified return, and announce a failed settings check with usable keyboard retry. Preserve expanded history and its place, clear the earlier account’s settings toast on cover, and respect an intentional focus move. See the first gate re-review in docs/reviews/na-47-review.md."
+        },
+        {
+          "at": "2026-12-04T10:20",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 05bf9c3. Reproducing the verified return, chapter appearance, history and settings feedback findings from the first integrated re-review."
+        },
+        {
+          "at": "2026-12-04T11:50",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Second integrated correction from 05bf9c3. Product head a180b95f37591c10ec4e6c2a36f6ae10d1061f24. The previous gate closed the actor-binding finding. This correction addresses the verified member’s return in the proposal, draft and Settings screens. Q84–Q86 still apply. No new owner decision.\n\nThe proposal message and draft editor use the shared member focus helper to restore the original field, text selection and direction after verification. Typing then replaces the selected words, and Tab reaches the next control. An intentional move to navigation or another control keeps its focus. The helper handles default values, selects and individual radio buttons without applying text-selection operations where the browser disallows them. A different member sees the reload prompt.\n\nSettings takes the chapter name and accent from the current verified read, including when an older save response arrives later. A temporary verification failure is announced and its Retry action receives focus when the removed form held it. The same member can retry and continue editing. History keeps its expanded entries and returns to the same row, or to its heading when that row drops out of the history window. Covering or leaving Settings dismisses that editor’s saved confirmation. Original member checks and write preconditions continue to protect unsent inputs and genuine access loss.\n\nTest-first commit 90d43da reproduced six failures at each width. The initial receipt and failure, form and history return, and stale confirmation cases were red for their reported reasons. Changes are in events/draft-editor, events/planning-page, events/use-planning-workspace, settings/history, settings/settings-form, settings/settings-screen, settings/use-settings, ui/member-focus, ui/not-loaded, ui/toast and the planning recovery and return browser specs. The correction adds 476 and removes 57 handwritten lines, including tests.\n\nFactory round 1 on a180b95 passed types, lint and formatting, 582 related tests, 63 focused browser cases, all 1,221 unit and Worker tests, all 636 browser cases, and the aggregate check including 220 isolation cases. Eight one-worker shards matched every unsharded test identity, 467 desktop and 169 phone, with zero skipped, flaky or unexpected cases. Before the factory, an exploratory phone run coincided with two Vite source updates during typing. The frozen-source probe, focused and full suites all passed without a retry. Full manifest in /tmp/na47-g2-browser-a180b95/complete.json.\n\nCompressed shell sizes are 180,791 bytes plain and 184,187 bytes with preview enabled, under 184,320. Largest route chunks are 9,756 and 7,763 bytes, under 61,440. The separate combined rehearsal with the parked NA-50 work measured 179,858 plain and 182,578 preview. The integrator has the existing Settings timezone-broadcast result guard. Forty-six tests covering both branches’ shared focus behavior passed in the combined checkout on 10ce32d.\n\nReopened the seeded proposal decision, draft editor and Settings routes at 390 × 844 and 1440 × 900. All 16 recovery inspections and 32 accessibility scans passed. The 32 screenshots include selected words and the result of typing, next Tab position, conditional error focus, the restored original history row, its fallback heading, a replaced member and current shell accent. No horizontal overflow in the inspected states.\n\nThe private recording run passed all six cases. Each of the 15 captioned acceptance steps had its close-up. Inspected 33 frames at 390 pixels wide from the three new films (40.6, 21.8 and 41.3 seconds). They show the named waiting proposal, the second lead’s question under the retained first approval, the proposer’s decline reason and draft ownership, the DKK 100 threshold and DKK 100.01 estimate, then the proposer’s empty list and approved draft. Evidence is archived under /tmp/epic6-na47-gate-a180b95. Alpha and Beta were reseeded and the local app on port 5247 passed its health check for independent review."
+        },
+        {
+          "at": "2026-12-04T11:50",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-04T13:41",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Review -> In QA. Approved after independent code, design and security review. The original member recovers draft input, selection and Settings history after verification. The clean runner passed 1,221 unit and Worker tests, 220 isolation cases and all 636 desktop and phone cases, with zero skipped or flaky. No must-fix or should-fix remains. https://github.com/themariodiego/nucleate.app/actions/runs/47333078625"
+        },
+        {
+          "at": "2026-12-04T13:48",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC1 — Review waiting proposals, ask a question, decline with a reason or approve: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 1,
+              "result": "pass",
+              "label": "Review waiting proposals, ask a question, decline with a reason or approve",
+              "path": "evidence/NA-47/ac1.webm",
+              "bytes": 2356062,
+              "url": "https://nucleate-app-evidence.pages.dev/na-47/ac1.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-04T13:48",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC2 — Approval creates a draft owned by the proposer: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 2,
+              "result": "pass",
+              "label": "Approval creates a draft owned by the proposer",
+              "path": "evidence/NA-47/ac2.webm",
+              "bytes": 1043241,
+              "url": "https://nucleate-app-evidence.pages.dev/na-47/ac2.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-04T13:48",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "AC3 — A budget above the chapter limit requires a second lead: pass",
+          "attachments": [
+            {
+              "type": "video",
+              "ac": 3,
+              "result": "pass",
+              "label": "A budget above the chapter limit requires a second lead",
+              "path": "evidence/NA-47/ac3.webm",
+              "bytes": 2109640,
+              "url": "https://nucleate-app-evidence.pages.dev/na-47/ac3.mp4"
+            }
+          ]
+        },
+        {
+          "at": "2026-12-04T13:49",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "All three criteria passed independent QA on 9c6456cd26a7e0af4740f87a801c0ea05a229509. The recorder ran once on freshly seeded demo data. All six tests passed on their first attempt.\n\nAC1 passed. The review queue shows two waiting proposals at 9.88–11.92 seconds, Nora’s question “Can we use the library?” at 19.24–21.64, “Declined” at 23.52–25.56, the proposer’s copy of “The room is fully booked.” at 28.80–30.84, and approval of the other proposal at 34.48–36.64.\n\nAC2 passed. Carl Example appears as the proposer beside “Approved” at 8.68–10.68 seconds and as the owner of the Volunteer welcome draft at 13.84–16.24, with “Share volunteer skills” in its editable description at 17.92–20.16.\n\nAC3 passed. The DKK 100 chapter limit at 8.68–10.68 seconds and DKK 100.01 estimate at 14.20–16.24 lead to “Awaiting a second lead” at 18.04–20.04 and an empty draft list at 23.20–26.44, followed by the other lead’s approval at 30.08–32.16 and Carl’s draft with the DKK 100.01 approved budget at 35.04–37.52.\n\nAll 15 captioned steps showed readable close-ups for at least two seconds at 1280 × 720 and 390 pixels wide. The report recorded zero missing close-ups. Each public MP4 matched the recorder original byte for byte and played and sought successfully on the 390-pixel gallery.\n\nThe original report, the six recorder files and their SHA-256 manifest are in evidence/NA-47/qa-9c6456c/. GitHub artifact 15845934690 has SHA-256 5c9453f3441100ae3ed525c4afa2f3de5e1c4844e10cc39e9714b294faedc33e. The native and phone-width frames are in evidence/NA-47/frames/qa-9c6456c/. The independent review’s 140 design captures are in evidence/NA-47/design/NA-47-gate-r2/.\n\nRecord again with `pnpm seed && pnpm e2e:evidence e2e/na-47.spec.ts`.\n\nGallery https://nucleate-app-evidence.pages.dev/na-47/\nRecording https://github.com/themariodiego/nucleate.app/actions/runs/47346317859"
+        },
+        {
+          "at": "2026-12-04T13:49",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In QA -> In Acceptance. All three criteria passed independent video review. The published originals are ready for the product owner."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-47/"

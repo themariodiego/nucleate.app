@@ -1,4 +1,4 @@
-import { proposalListSchema } from '@nucleate/shared';
+import { meSchema, proposalListSchema, type SettingsChange } from '@nucleate/shared';
 import type { Page } from '@playwright/test';
 import type { gammaWith } from './gamma';
 export type Gamma = Awaited<ReturnType<typeof gammaWith>>;
@@ -35,3 +35,15 @@ export async function open(page: Page, gamma: Gamma, title: string, section = 'R
   await page.getByRole('link', { name: title, exact: true }).click();
 }
 export const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+
+export const editorId = async (gamma: Gamma) =>
+  meSchema.parse(await (await gamma.send('GET', gamma.at + '/me')).json()).member.id;
+export async function setBudget(
+  gamma: Gamma,
+  change: Pick<SettingsChange, 'currency' | 'budgetLimitMinor'>,
+) {
+  await gamma.send('PATCH', gamma.at + '/settings', {
+    ...change,
+    expectedMember: await editorId(gamma),
+  });
+}

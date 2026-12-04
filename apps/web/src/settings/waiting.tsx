@@ -1,9 +1,7 @@
 import { accents, chapterNameMost, dayOf, timeOfDay, xpLimits } from '@nucleate/shared';
-import { text } from '../text';
+import { settingsWords as words, text } from '../text';
 import { waitingBlock as block, waitingLine as line } from '../ui/skeleton';
 import { sizes } from './change';
-
-const words = text.settings;
 
 /** A menu under its label, with its line of help. */
 const choice = (label: string, hint: string, room = '') => (

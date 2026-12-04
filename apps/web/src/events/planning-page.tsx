@@ -1,15 +1,10 @@
-import {
-  can,
-  createDraftSchema,
-  decisionSchema,
-  timeZoneOrDevice,
-  type Decision,
-} from '@nucleate/shared';
+import { can, timeZoneOrDevice, type Decision } from '@nucleate/shared';
+import { createDraftSchema, decisionSchema } from '@nucleate/shared/event-planning';
 import { Link } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
 import { refusalOf } from '../api';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
-import { text } from '../text';
+import { planningWords as words, text } from '../text';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { EmptyState } from '../ui/empty-state';
@@ -23,14 +18,14 @@ import { layout, ProposalLink, title } from './proposal-index';
 import { ProposalMemberChanged, ProposalSignIn } from './proposal-sign-in';
 import { ProposalSummary } from './proposal-summary';
 
-const words = text.planning;
 function Workspace({ desk, id }: PlanningRoute) {
   const { chapter, member } = useMe();
   const heading = useTitleTakesKeyboard();
   const reviewing = desk === 'proposal-reviews';
   const to = reviewing ? '/$chapter/events/review/{-$id}' : '/$chapter/events/drafts/{-$id}';
-  const section = reviewing ? words.reviews : words.drafts;
+  const section = reviewing ? text.planning.reviews : text.planning.drafts;
   const {
+    scope,
     state,
     guard,
     work,
@@ -71,7 +66,7 @@ function Workspace({ desk, id }: PlanningRoute) {
   const draft = data && 'ownerId' in data ? data : undefined;
   const missing = state.kind === 'refused' && refusalOf(state.error) === 'not-found';
   return (
-    <Card className={layout} aria-busy={state.kind === 'checking' || undefined}>
+    <Card ref={scope} className={layout} aria-busy={state.kind === 'checking' || undefined}>
       <h1 {...heading} className={title}>
         {review?.title ?? draft?.title ?? (missing ? words.unavailable : section)}
       </h1>
@@ -125,6 +120,7 @@ function Workspace({ desk, id }: PlanningRoute) {
             >
               <Field
                 label={words.draftTitle}
+                data-member-focus="draft-title"
                 required
                 maxLength={160}
                 value={input}
@@ -154,6 +150,7 @@ function Workspace({ desk, id }: PlanningRoute) {
               {review.doubleApproval && <p className="text-body-sm">{words.needsSecond}</p>}
               <TextArea
                 ref={note}
+                data-member-focus="decision-message"
                 error={noteError ? words.noteRequired : undefined}
                 label={words.message}
                 maxLength={2000}
@@ -164,6 +161,7 @@ function Workspace({ desk, id }: PlanningRoute) {
               />
               <div className="flex flex-wrap gap-12">
                 <Button
+                  data-member-focus="approve"
                   loading={pending === 'approve'}
                   aria-disabled={Boolean(pending ?? receipt) || review.firstLeadId === member.id}
                   onClick={() => {
@@ -175,6 +173,7 @@ function Workspace({ desk, id }: PlanningRoute) {
                 <Button
                   variant="secondary"
                   aria-disabled={Boolean(pending ?? receipt)}
+                  data-member-focus="question"
                   loading={pending === 'question'}
                   onClick={() => {
                     decide('question');
@@ -185,6 +184,7 @@ function Workspace({ desk, id }: PlanningRoute) {
                 <Button
                   variant="secondary"
                   aria-disabled={Boolean(pending ?? receipt)}
+                  data-member-focus="decline"
                   loading={pending === 'decline'}
                   onClick={() => {
                     decide('decline');
@@ -206,7 +206,7 @@ function Workspace({ desk, id }: PlanningRoute) {
           editing={work.editField}
           resolve={(keepEdits) => {
             work.resolve(draft.version, keepEdits);
-            setMessage(keepEdits ? words.selectedEdits : words.selectedSaved);
+            setMessage(keepEdits ? words.selectedEdits : text.planning.selectedSaved);
           }}
           write={write}
         />

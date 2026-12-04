@@ -1,11 +1,11 @@
 import {
-  planningWorkSchema,
   type PlanningWork,
   type PlanningWrite,
   type EventDraft,
   type PlanningList,
   type ProposalReview,
 } from '@nucleate/shared';
+import { planningWorkSchema } from '@nucleate/shared/event-planning';
 import { useRef } from 'react';
 import { useStoredDraft } from '../use-comment-draft';
 

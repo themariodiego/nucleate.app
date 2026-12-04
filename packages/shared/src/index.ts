@@ -91,30 +91,19 @@ export {
 } from './teams';
 export {
   accents,
-  chapterSettingsSchema,
-  commentDeletedSchema,
-  historyEntrySchema,
-  historyShown,
   leaderboards,
   settingNames,
   settingsChangeSchema,
-  settingsChangedSchema,
-  settingsRefusedSchema,
   startingSettings,
   weekDays,
   xpInOrderSchema,
   xpLimits,
   type Accent,
-  type ChapterSettings,
-  type CommentDeleted,
-  type HistoryEntry,
-  type SettingChanged,
   type SettingName,
   type Settings,
   type SettingsChange,
-  type SettingsChanged,
-  type SettingsRefused,
 } from './settings';
+export type * from './settings-history';
 export {
   assignSchema,
   boardFilterSchema,
@@ -362,7 +351,7 @@ export {
   type StepKind,
 } from './onboarding';
 export * from './proposals';
-export * from './event-planning';
+export type * from './event-planning';
 export {
   eventsSchema,
   scheduledEventSchema,

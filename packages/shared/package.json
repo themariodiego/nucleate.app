@@ -4,7 +4,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./crew": "./src/crew.ts"
+    "./settings-history": "./src/settings-history.ts",
+    "./crew": "./src/crew.ts",
+    "./event-planning": "./src/event-planning.ts"
   },
   "dependencies": {
     "zod": "4.6.7"

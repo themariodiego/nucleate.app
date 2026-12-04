@@ -1,7 +1,6 @@
-import { text } from '../text';
+import { planningWords as words, text } from '../text';
 import { waitingBlock, waitingButton, waitingLine } from '../ui/skeleton';
 
-const words = text.planning;
 const facts = [
   text.proposals.goal,
   text.proposals.audience,

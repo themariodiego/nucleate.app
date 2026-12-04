@@ -37,19 +37,32 @@ export const createDraftSchema = z.strictObject({ ...identity, id: z.uuid(), tit
 export type CreateDraft = z.infer<typeof createDraftSchema>;
 // Persisted instants have millisecond precision. The API and tab receipts compare that same representation.
 const instant = z.iso.datetime().transform((value) => new Date(value).toISOString());
+const dates = z.object({ startsAt: instant, endsAt: instant });
 const draftFields = {
   title,
   description: z.string().trim().max(2000),
   location: z.string().trim().max(500),
   audience: z.string().trim().max(500),
-  startsAt: instant,
-  endsAt: instant,
+  ...dates.shape,
   capacity: z.int().min(0).max(100000),
 };
+const draftEdit = { ...identity, ...draftFields, base: version };
 export const editDraftSchema = z
-  .strictObject({ ...identity, ...draftFields, base: version, publish: z.boolean() })
-  .refine((d) => Date.parse(d.endsAt) > Date.parse(d.startsAt), { path: ['endsAt'] })
-  .refine((d) => !d.publish || Boolean(d.location && d.audience && d.description && d.capacity));
+  .discriminatedUnion('publish', [
+    z.strictObject({ ...draftEdit, publish: z.literal(false) }),
+    z.strictObject({
+      ...draftEdit,
+      publish: z.literal(true),
+      description: draftFields.description.min(1),
+      location: draftFields.location.min(1),
+      audience: draftFields.audience.min(1),
+      capacity: draftFields.capacity.min(1),
+    }),
+  ])
+  .refine((d) => Date.parse(d.endsAt) > Date.parse(d.startsAt), {
+    path: ['endsAt'],
+    when: ({ value }) => dates.safeParse(value).success,
+  });
 export type EditDraft = z.infer<typeof editDraftSchema>;
 export const draftSchema = z.object({
   ...draftFields,

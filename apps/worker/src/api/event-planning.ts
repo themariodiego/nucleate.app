@@ -1,4 +1,8 @@
-import { createDraftSchema, decisionSchema, editDraftSchema } from '@nucleate/shared';
+import {
+  createDraftSchema,
+  decisionSchema,
+  editDraftSchema,
+} from '@nucleate/shared/event-planning';
 import { Hono, type Context } from 'hono';
 import { chapterStore } from '../chapter/doors';
 import type { Desk } from '../chapter/event-planning';

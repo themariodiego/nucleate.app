@@ -1,32 +1,75 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useRef, type RefObject } from 'react';
 import { keyboardIsOnPage } from './keyboard';
 
-/** The guard calls remember before covering private controls. Restore only while the keyboard
- * waits on the page, so somebody who has already chosen a different control keeps it. */
-export function useMemberFocus() {
-  const key = useRef<string | undefined>(undefined);
+type Selection = [number, number, 'forward' | 'backward' | 'none'];
+interface Position {
+  key: string;
+  selector: string;
+  selection?: Selection;
+}
+const marked = (key: string) => `[data-member-focus="${CSS.escape(key)}"]`;
+const editable = (el: Element) =>
+  el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement;
+
+function positionOf(active: HTMLElement): Position | undefined {
+  let key = active.dataset.memberFocus;
+  const name = active.getAttribute('name');
+  let selector: string;
+  if (key) selector = marked(key);
+  else if (active.closest('form[data-member-form]') && name) {
+    key = name;
+    selector = `form[data-member-form] [name="${CSS.escape(key)}"]`;
+    if (active instanceof HTMLInputElement && active.type === 'radio')
+      selector += `[value="${CSS.escape(active.value)}"]`;
+  } else return;
+  const position: Position = { key, selector };
+  if (editable(active) && active.selectionStart !== null && active.selectionEnd !== null)
+    position.selection = [
+      active.selectionStart,
+      active.selectionEnd,
+      active.selectionDirection ?? 'none',
+    ];
+  return position;
+}
+
+/** Capture before the guard removes private controls. Never move a keyboard that now belongs elsewhere. */
+export function useMemberFocus(scope?: RefObject<HTMLElement | null>) {
+  const position = useRef<Position | undefined>(undefined);
   const remember = useCallback(() => {
     const active = document.activeElement;
-    if (active instanceof HTMLElement && active.dataset.memberFocus)
-      key.current = active.dataset.memberFocus;
-  }, []);
-  const restore = useCallback((state: string, missing?: (key: string) => boolean) => {
-    const saved = key.current;
-    if (state !== 'ready' && state !== 'changed' && !(state === 'denied' && saved)) return;
-    const wanted = state === 'ready' ? saved : 'reload';
-    if (!wanted) return;
-    if (!keyboardIsOnPage()) {
-      key.current = undefined;
-      return;
-    }
-    const node = document.querySelector<HTMLElement>(`[data-member-focus="${CSS.escape(wanted)}"]`);
-    if (node) {
-      key.current = undefined;
-      node.focus({ preventScroll: true });
-      // A recovered action can sit below the viewport after its section was covered.
-      // Bring its row (including any inline error) into the document’s padded scroll area.
-      (node.closest('[data-member-focus-group]') ?? node).scrollIntoView({ block: 'nearest' });
-    } else if (saved && missing?.(saved)) key.current = undefined;
-  }, []);
+    if (!(active instanceof HTMLElement) || keyboardIsOnPage()) return;
+    // A check retried from the failure notice still belongs to the original covered field.
+    if (active.dataset.memberFocus === 'retry') return;
+    position.current = !scope || scope.current?.contains(active) ? positionOf(active) : undefined;
+  }, [scope]);
+  const restore = useCallback(
+    (state: string, missing?: (key: string) => boolean) => {
+      const saved = position.current;
+      if (
+        state !== 'ready' &&
+        state !== 'changed' &&
+        !((state === 'denied' || state === 'retry') && saved)
+      )
+        return;
+      const selector =
+        state === 'ready' ? saved?.selector : marked(state === 'retry' ? 'retry' : 'reload');
+      if (!selector) return;
+      if (!keyboardIsOnPage()) {
+        position.current = undefined;
+        return;
+      }
+      const root = scope ? scope.current : document;
+      const node = root?.querySelector<HTMLElement>(selector);
+      if (node) {
+        if (state !== 'retry') position.current = undefined;
+        node.focus({ preventScroll: true });
+        if (state === 'ready' && saved?.selection && editable(node) && node.selectionStart !== null)
+          node.setSelectionRange(...saved.selection);
+        (node.closest('[data-member-focus-group]') ?? node).scrollIntoView({ block: 'nearest' });
+      } else if (state === 'changed' || (saved && missing?.(saved.key)))
+        position.current = undefined;
+    },
+    [scope],
+  );
   return { remember, restore };
 }

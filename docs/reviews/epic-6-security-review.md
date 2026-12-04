@@ -16,3 +16,7 @@ The reviewer found no low issues. The inspected routes check chapter membership 
 At `024a4bc` on `story/na-50`, the security reviewer closed the high attendance finding, both reminder and roster findings in the NA-50 correction, and the later low findings concerning membership management and recipient verification. The lead’s management list omits redeemed email addresses. The invitation reference is independent of the sign-in credential and rotates on a new grant. Removal checks the redemption inside the same transaction that writes a contact-free audit receipt.
 
 Recipient-bound reads and writes cover the matching views after access loss. An unavailable individual notice triggers a separate membership check. An earlier visit’s success or failure cannot overwrite the current recipient’s state. The separate medium finding about approval settings remains with NA-47. Story QA and whole-epic re-review still precede release. [Story review](na-50-review.md)
+
+## Independent review of the NA-47 correction
+
+The security reviewer closed the approval-settings finding at `d0cc86d`. The chapter transaction checks the expected member and lead role before it writes settings or history. Returning to the tab covers private edits and history until the member is verified. The form and keyboard selection belong to the verified chapter and member. A delayed save cannot replace the shell’s current settings or leave a previous lead’s confirmation visible. The reviewer reported zero high, medium or low findings in this amendment. [NA-47 review](na-47-review.md)
