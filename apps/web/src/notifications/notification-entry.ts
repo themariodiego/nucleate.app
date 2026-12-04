@@ -72,7 +72,11 @@ async function verifiedReceipt(
       await pending;
     } catch (error) {
       // A previous session's refusal cannot settle a new session's open.
-      if (!recipientDenied(error)) throw error;
+      if (!recipientDenied(error)) {
+        // Even a missing item verified by the former visit says nothing about this recipient.
+        await access.verify();
+        throw error;
+      }
     }
   }
   await access.verify();
