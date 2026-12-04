@@ -6,12 +6,11 @@ import { Link } from '@tanstack/react-router';
 import { Bar } from '../ui/skeleton';
 import { api, useAnswer } from '../api';
 import { useMe } from '../shell/chapter';
-import { text } from '../text';
+import { emailPreferenceWords as words, text } from '../text';
 import { Card } from '../ui/card';
 import { NotLoaded } from '../ui/not-loaded';
 import { Centred } from '../ui/centred';
 
-const words = text.notifications;
 // Returning to this route can mount a new form before its predecessor's write finishes.
 const preferenceReceipts = new EventTarget();
 const readPreferences = async (chapter: string, memberId: string) => ({

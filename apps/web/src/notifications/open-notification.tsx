@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { api, responseStatus } from '../api';
 import { MemberChanged } from '../ui/member-changed';
 import { TitleTakesKeyboard, useMe } from '../shell/chapter';
-import { text } from '../text';
+import { noticeEntryWords, text } from '../text';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { titleLink } from '../ui/title-link';
@@ -115,18 +115,18 @@ export default function OpenNotification({
       </h1>
       {!recipient && (
         <>
-          <p>{words.unbound}</p>
+          <p>{noticeEntryWords.unbound}</p>
           <Link
             to="/$chapter/notifications"
             params={{ chapter: chapter.slug }}
             state={{ pressed: true }}
             className={titleLink}
           >
-            {words.openInbox}
+            {noticeEntryWords.openInbox}
           </Link>
         </>
       )}
-      {changed && recipient && <p>{words.changedMember}</p>}
+      {changed && recipient && <p>{noticeEntryWords.changedMember}</p>}
       {lostAccess && <MemberChanged error={state.error} />}
       {recipient && !lostAccess && (changed || refused) && (
         <Button

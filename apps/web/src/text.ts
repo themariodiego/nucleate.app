@@ -1,5 +1,6 @@
 import type { NotificationKind, TaskEventKind, XpKind } from '@nucleate/shared';
 export { crewWords } from './text/event-crew';
+export { emailPreferenceWords, noticeEntryWords } from './text/notification-details';
 
 /**
  * Every string a person reads, in one place, so the words can be reviewed and translated together.
@@ -748,26 +749,13 @@ export const text = {
     unread: 'Unread',
     caughtUp: 'You’re all caught up.',
     count: (n: number) => `Notifications, ${n} unread`,
-    preferences: 'Email preferences',
-    kinds: { mention: 'Mentions', review: 'Review results', digest: 'Weekly digest' },
-    preferenceFailed: 'Your email settings could not be saved. Try again.',
-    preferencesFailed: 'Your email settings could not be loaded.',
-    stopped: 'These emails are turned off',
-    stopFailed: 'Email preferences could not be updated. Try again.',
-    stopInvalid: 'This email link is invalid',
-    stopAdvice: 'Open Notifications in your chapter to change your email preferences.',
     opening: 'Opening notification…',
-    openInbox: 'Open Notifications',
-    unbound: 'Open this item from your own notifications.',
-    changedMember:
-      'Switch back to the account that opened this notification, then reload the page.',
     recipientChanged: 'Your sign-in changed.',
     sessionEnded: 'Your session has ended.',
     membershipEnded: 'You no longer have access to this chapter.',
     viewAccess: 'View chapter access',
     reload: 'Reload page',
     openFailed: 'This notification could not be opened',
-    stopping: 'Updating email preferences…',
     // One line: what will be listed here.
     none: 'Event reminders, task updates, cheers and comments on your work will appear here.',
     notLoaded: 'The notifications could not be loaded.',
