@@ -7718,12 +7718,12 @@
       "story": "6.6",
       "title": "Check people in and wrap up",
       "parent": "NA-6",
-      "status": "In Progress",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-04T13:52",
-      "updates": 36,
+      "updated": "2026-12-04T15:19",
+      "updates": 38,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -7973,6 +7973,18 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "Started from 74e68e4. The owner approved Q90. This pass preserves editable notification destinations across recipient verification and provides inbox recovery for an expired notice."
+        },
+        {
+          "at": "2026-12-04T15:19",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-04T15:19",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Q90 correction under owner decision A49. Started from 74e68e4 with accepted NA-47. Frozen story revision bccdaf4f09a341be9b4ba88f6da278268c2ce8cb.\n\nOpen a task reminder from Home, edit the hand-in note and evidence, or select part of a comment. A verified return to the same member restores the editor, keyboard selection and caret for continued typing. The event reminder likewise restores Cancel signup. If the user focused the bell deliberately, that choice wins. Confirmation is scoped to the chapter, original recipient, history entry, individual notice and destination. The record leaves the live document while identity is being checked. A temporary error offers Retry. Replacement, sign-out and membership denial release the old form. A missing item shows the expired/unavailable explanation and Open Notifications after a separate, recipient-bound chapter read succeeds.\n\nChanges are in notifications/open-notification.tsx, notifications/record-destination.tsx, text/notification-entry.ts and docs/ARCHITECTURE.md. Browser coverage is in notification-destination, notification-visit, event-notification-recipient and playbook-notification. The existing guard for the Worker budget/time-zone transaction passed its new settings.test.ts regression. Missing/invalid or replaced actors receive 400 or 412, retain their settings and history, and produce no time-zone notification.\n\nFocused run 47348873828 reproduced four failures before implementation. Run 47349621006 passed all 16 phone and desktop cases. A separate focused check covers a temporary failure during the missing item's membership check and its successful retry.\nRound 1 at 53062fa, run 47350265685. Typecheck, lint, 588 related tests, 6 story cases and 1,231 unit/Worker tests passed. The full browser run passed 721/722. The final repository check was gated. The desktop native middle-click opened a 200 document but one-shot interception ended during popup module loading. The trace shows an empty React root and no notification/member read. The original archive and trace from artifact 15851302604 remain under look/na-50-films/factory-53062fa. The test now keeps its interceptor through module loading and switches the account only once. The middle-click, recipient check, receipt, count and recovery assertions remain intact. The focused desktop run and four clean desktop/phone repeats passed.\nRound 2 at bccdaf4, run 47355663770. All seven passed in order. Typecheck and lint passed, 588 related tests passed, all 6 story cases passed and all 1,231 unit/Worker tests passed. The full inventory matched 722 distinct browser cases across four shards (181, 182, 180, 179), with 510 desktop and 212 phone and zero skipped, flaky or unexpected. The final repository check passed, including 220 isolation tests. Plain gzip shell and largest route were 179,783 and 9,834 bytes. Preview measured 182,546 and 8,863 against limits of 184,320 and 61,440. A real headed Chromium tab switch also kept the form out of the document during verification, restored the backward selection and accepted further typing.\n\nThe private builder recording ran after all seven checks on the same revision, run 47362310653, artifact 15856356036. All three unchanged AC films passed. The 390-wide frames show the saved check-in, the count and both lessons, and the single 15 XP award with the published feed entry. Inspected the destination, guarded checks, recovery, account replacement and expired link at 390 and 1440. Receipts are in look/na-50-films/factory-bccdaf4. Alpha and Beta were reseeded on localhost:5250. A49 resolved the only owner question. Independent review can exercise both a returning member and a replacement account from the Home reminder."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
