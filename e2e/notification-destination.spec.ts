@@ -521,7 +521,14 @@ for (const outcome of ['checking', 'retry', 'already open', 'changed'] as const)
         });
         await expect(stay).toBeFocused();
       };
-      if (outcome === 'already open' || outcome === 'changed') {
+      if (outcome === 'already open') {
+        await note.focus();
+        await note.evaluate((field: HTMLTextAreaElement) => {
+          field.setSelectionRange(2, 10, 'backward');
+        });
+        await page.evaluate(() => { history.back(); });
+        await modal();
+      } else if (outcome === 'changed') {
         await home.press('Enter');
         await modal();
       }
@@ -555,6 +562,14 @@ for (const outcome of ['checking', 'retry', 'already open', 'changed'] as const)
             await page.getByRole('button', { name: 'Try again' }).press('Enter');
           await expect(note).toHaveValue(noteText);
           await expect(links).toHaveValue(evidence);
+          if (outcome === 'already open') {
+            await expect(note).toBeFocused();
+            expect(await note.evaluate((field: HTMLTextAreaElement) => [
+              field.selectionStart, field.selectionEnd, field.selectionDirection,
+            ])).toEqual([2, 10, 'backward']);
+            await page.keyboard.type('printed');
+            await expect(note).toHaveValue('I printed the welcome signs.');
+          }
         },
       });
     },
