@@ -1,4 +1,4 @@
-import { addDays, dateIn, momentOf } from '@nucleate/shared';
+import { addDays, dateIn, eventDetailSchema, momentOf } from '@nucleate/shared';
 import { expect, type Page } from '@playwright/test';
 import { readSettings } from '../scripts/lib/local-settings.mjs';
 import { test } from './support/evidence';
@@ -188,7 +188,12 @@ test('reopening Notifications before a preference receipt settles refreshes the 
   }
 });
 
-for (const outcome of ['before commit', 'committed with lost reply', 'replaced'] as const) {
+for (const outcome of [
+  'before commit',
+  'committed with lost reply',
+  'saved after return',
+  'replaced',
+] as const) {
   test(`a Home reminder cancellation ${outcome} stays with its verified member @phone`, async ({
     page,
   }) => {
@@ -200,14 +205,21 @@ for (const outcome of ['before commit', 'committed with lost reply', 'replaced']
       page,
       event + '/signup',
       'PUT',
-      outcome === 'before commit' ? { refuseBeforeCommit: 503 } : { status: 503 },
+      outcome === 'before commit'
+        ? { refuseBeforeCommit: 503 }
+        : outcome === 'saved after return'
+          ? { beforeCommit: true }
+          : { status: 503 },
     );
     const checked = page.getByRole('alert').filter({ hasText: 'We checked your signup again.' });
     try {
       await cancel.press('Enter');
-      expect(await held.held).toBe(outcome === 'before commit' ? undefined : 200);
+      const uncommitted = outcome === 'before commit' || outcome === 'saved after return';
+      expect(await held.held).toBe(uncommitted ? undefined : 200);
       const saved = await chapter.send('GET', event);
-      expect((await saved.json()).signup).toBe(outcome === 'before commit' ? 'confirmed' : null);
+      expect(eventDetailSchema.parse(await saved.json()).signup).toBe(
+        uncommitted ? 'confirmed' : null,
+      );
       await returnToMemberTab(page, {
         url: chapter.at + '/notifications/preferences',
         ...(outcome === 'replaced' && { switchAccount: () => chapter.signInAs('carl') }),
@@ -226,7 +238,9 @@ for (const outcome of ['before commit', 'committed with lost reply', 'replaced']
         await expect(page.getByRole('button', { name: 'Sign up', exact: true })).toBeVisible();
         await expect(checked).toHaveCount(0);
       } else {
-        await expect(checked).toBeVisible();
+        if (outcome === 'saved after return')
+          await expect(page.getByText('Your signup was cancelled.')).toBeVisible();
+        else await expect(checked).toBeVisible();
         await expect(
           outcome === 'before commit'
             ? cancel
