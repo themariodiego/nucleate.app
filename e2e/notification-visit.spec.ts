@@ -300,3 +300,47 @@ test('a rejected open from an abandoned entry cannot cover the same member’s f
     await opening.remove();
   }
 });
+
+test('leaving an opening while its fresh session is being checked does not send a new receipt @phone', async ({
+  page,
+}) => {
+  const visit = await inbox(page);
+  const bell = bellOf(page);
+  const pref = page.getByRole('checkbox', { name: 'Mentions' });
+  const opening = await holdMemberResponse(page, openPath, 'POST');
+  try {
+    expect((await page.request.delete('/api/session', { headers: ownPage() })).status()).toBe(204);
+    await visit.list.getByRole('link').first().press('Enter');
+    expect(await opening.held).toBe(401);
+    opening.letNewThrough();
+    await returnToMemberTab(page, {
+      url: visit.chapter.at + '/notifications/count',
+      covered: () => expect(bell).toHaveAccessibleName('Notifications'),
+      switchAccount: (other) => signInAgain(other, visit.member.email),
+    });
+    const verification = await holdMemberResponse(
+      page,
+      visit.chapter.at + '/notifications/preferences',
+      'GET',
+    );
+    try {
+      opening.release();
+      expect(await verification.held).toBe(200);
+      await page.goBack();
+      await expect(page).toHaveURL(visit.url);
+      await expect(visit.list.getByRole('link')).toHaveCount(2);
+      verification.release();
+      await verification.delivered;
+      await expect(pref).toBeChecked();
+      await page.evaluate(() => new Promise(requestAnimationFrame));
+      await expect(bell).toHaveAccessibleName('Notifications, 2 unread');
+      expect(await receipts(page)).toEqual([]);
+      const count = await visit.chapter.send('GET', visit.chapter.at + '/notifications/count');
+      await expect(count.json()).resolves.toEqual({ count: 2 });
+    } finally {
+      await verification.remove();
+    }
+  } finally {
+    await opening.remove();
+  }
+});

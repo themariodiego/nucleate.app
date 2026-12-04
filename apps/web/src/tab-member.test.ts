@@ -39,8 +39,11 @@ it('only the current authenticated chapter read can uncover the tab', async () =
   expect(guard.snapshot()).toEqual({ kind: 'checking' });
   expect(guard.ticket()).toBeUndefined();
   guard.enter();
-  expect(read).toHaveBeenCalledWith('alpha', 'ada');
+  expect(read).toHaveBeenCalledWith('alpha', 'ada', expect.any(Function));
+  const current = read.mock.calls[0]?.[2];
+  expect(current?.()).toBe(true);
   guard.leave();
+  expect(current?.()).toBe(false);
   guard.check();
   expect(read).toHaveBeenCalledTimes(1);
   guard.enter();
