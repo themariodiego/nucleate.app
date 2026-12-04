@@ -7718,12 +7718,12 @@
       "story": "6.6",
       "title": "Check people in and wrap up",
       "parent": "NA-6",
-      "status": "In Progress",
+      "status": "In Review",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-04T20:47",
-      "updates": 47,
+      "updated": "2026-12-04T22:18",
+      "updates": 50,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -8039,6 +8039,24 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In Progress. Independent review of 495bbbd. Retain the original member’s open inline edit in memory, including empty and storage-unavailable drafts, across fresh activity. Preserve logical keyboard selection through consecutive covers and honor deliberate focus elsewhere. Protect a dirty hand-in while its outer recipient check is pending or temporarily fails. Guard the edit against a late save clearing newer wording and bind the destination comment write to the original member. Only restore content after the same recipient and current row are verified. The findings and frozen visual checks are in docs/reviews/na-50-review.md."
+        },
+        {
+          "at": "2026-12-04T22:18",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 825a856. This correction uses the In Progress return at 825a856b85691ca9c86a8c2025f97906a98a3d2f as its independent review base."
+        },
+        {
+          "at": "2026-12-04T22:18",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "In Progress -> In Review."
+        },
+        {
+          "at": "2026-12-04T22:18",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Q90/A49 builder handoff for independent review. The review base is 825a856 and the verified implementation is 3fec1ee5cf3e0cdde9dc7f82ccddce1ed6440834.\n\nThe task keeps the original member’s open comment in memory, including an empty edit and a browser that refuses storage. Fresh activity withholds old rows and retires an edit when its row has been withdrawn. Consecutive checks preserve the original backward selection and continued typing. Moving focus to Notifications keeps it there. A successful late reply clears only the submitted draft revision.\n\nThe hand-in owner keeps its native leave sheet outside the covered record. Stay and Leave work during the pending check and retry. A confirmed replacement retires the draft, dialog and pending navigation. The original member’s selected text is restored after Stay. Task comment creation, editing and deletion each carry the original member in the browser request, checked against the actor inside the Worker transaction. Existing clients without the precondition retain their API behavior.\n\nImplementation files are apps/web/src/notifications/record-destination.tsx, tasks/activity.tsx, tasks/hand-in-draft.tsx, tasks/submit-form.tsx, tasks/task-screen.tsx, ui/leave-guard.tsx, ui/member-focus.ts, use-comment-draft.ts and api.ts under apps/web/src, together with apps/worker/src/api/tasks.ts and apps/worker/src/chapter/chapter-store.ts. Regression coverage is in e2e/notification-destination.spec.ts and apps/worker/src/api/comments.test.ts.\n\nOn the unchanged app, 47427923364 showed eight browser failures and a missing Worker precondition. The focused 47429980415 browser results passed 18/18. Its remaining lint finding was corrected in the frozen implementation. The recovery test recognizes a replacement already confirmed by the shell while the record check is still held. Frozen browser run 47432055503 verified the original member on all three real comment requests at both widths.\n\nAll seven factory stages passed in https://github.com/themariodiego/nucleate.app/actions/runs/47430767911. Typecheck and lint passed, with 614 related tests, 6 story cases, 1,235 full unit and Worker tests and 772 unique full browser cases, 535 desktop and 237 phone. There were zero skipped, flaky or unexpected results. Backlog, migrations, 220 isolation cases and both bundle budgets passed. Plain and preview shell gzip sizes were 180,468 and 183,188 bytes. The independent native job initially timed out before Chromium exposed its debugging endpoint. The diagnostic run 47431408561 and the targeted rerun passed on the same frozen source. Both a real second tab and the browser toolbar preserved the modal backdrop, background hit testing, original selection and replacement typing at 390 and 1440 pixels.\n\nInspected the phone and desktop private screenshots in 47431012906, artifact 15891799134. The original member’s hand-in returns after verification, and the selected word is replaced in the surviving comment. Private recording https://github.com/themariodiego/nucleate.app/actions/runs/47436116481 passed all three criteria. Verified six original film hashes in artifact 15895452943 and inspected phone-sized frames in artifact 15895458081. The reopened check-in shows the confirmed attendee, the wrap-up records 12 attendees and both lessons, and the feed link opens the report with one 15 XP award for two crew roles."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
