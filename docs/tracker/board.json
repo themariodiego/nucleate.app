@@ -7074,8 +7074,8 @@
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-63-approve-or-decline-a-proposal",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-04T10:19",
-      "updates": 23,
+      "updated": "2026-12-04T10:20",
+      "updates": 24,
       "comments": [
         {
           "at": "2026-12-02T18:42",
@@ -7247,6 +7247,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In Progress. Gate re-review at 1adc67d closed the approval-threshold security finding. Correct the same-lead name/accent in the shell after a held save response, restore proposal-message and draft-field focus and selection on a verified return, and announce a failed settings check with usable keyboard retry. Preserve expanded history and its place, clear the earlier account’s settings toast on cover, and respect an intentional focus move. See the first gate re-review in docs/reviews/na-47-review.md."
+        },
+        {
+          "at": "2026-12-04T10:20",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 05bf9c3. Reproducing the verified return, chapter appearance, history and settings feedback findings from the first integrated re-review."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-47/"
