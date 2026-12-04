@@ -26,7 +26,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: f50fcec24cb2935fe7ad3b5be984251bf3846676
+          ref: 2f8f6c2b5e166a391da0da3b1b4ce5ce46f8530a
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
