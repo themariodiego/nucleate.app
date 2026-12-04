@@ -1,5 +1,8 @@
-import { useCallback, useRef, type RefObject } from 'react';
+import { createContext, useCallback, useRef, type RefObject } from 'react';
 import { keyboardIsOnPage } from './keyboard';
+
+/** A verified row can replace a focused editor after its fresh activity arrives. */
+export const RecordEditorReady = createContext<((field: HTMLTextAreaElement) => void) | null>(null);
 
 type Selection = [number, number, 'forward' | 'backward' | 'none'];
 interface Position {

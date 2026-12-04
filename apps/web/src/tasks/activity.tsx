@@ -9,7 +9,15 @@ import {
   type ActivityEntry,
   type CommentEntry,
 } from '@nucleate/shared';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import {
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useKeptDraft } from '../use-comment-draft';
 import { api, photoAt, refusalOf, useAnswer, wasAnswered } from '../api';
 import { useMe } from '../shell/chapter';
@@ -19,6 +27,7 @@ import { Avatar } from '../ui/avatar';
 import { Button } from '../ui/button';
 import { giveKeyboardTo, oncePerGesture } from '../ui/keyboard';
 import { KeyboardPlace } from '../ui/keyboard-place';
+import { RecordEditorReady } from '../ui/member-focus';
 import { NotLoaded } from '../ui/not-loaded';
 import { Bar } from '../ui/skeleton';
 import { useToast } from '../ui/toast';
@@ -230,6 +239,13 @@ function CommentRow({
 }) {
   const { chapter, member } = useMe();
   const [draft, setDraft] = useKeptDraft(draftKey(chapter.slug, taskId, member.id, comment.id));
+  const editor = useRef<HTMLTextAreaElement>(null);
+  const editorReady = useContext(RecordEditorReady);
+  const [openedHere, setOpenedHere] = useState(false);
+  const editing = Boolean(draft);
+  useLayoutEffect(() => {
+    if (editing && editor.current) editorReady?.(editor.current);
+  }, [editing, editorReady]);
   const writer = useWriteComment(taskId, refresh, comment.id);
   const save = async () => {
     if (draft && (await writer.write(draft, words.saved))) setDraft(undefined);
@@ -270,6 +286,7 @@ function CommentRow({
                 variant="quiet"
                 dense
                 onClick={() => {
+                  setOpenedHere(true);
                   setDraft(draftOf(comment));
                 }}
               >
@@ -300,7 +317,9 @@ function CommentRow({
           onChange={setDraft}
           error={writer.refused}
           errorNumber={writer.tries}
-          autoFocus
+          ref={editor}
+          focusKey={comment.id}
+          autoFocus={openedHere || !editorReady}
         />
       )}
     </ActivityRow>
