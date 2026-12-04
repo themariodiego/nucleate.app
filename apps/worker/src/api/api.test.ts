@@ -140,6 +140,11 @@ it('refuses a cookie that cannot be a session without asking the directory', asy
     const refused = await ask('/api/session', { headers: { Cookie: `__Host-session=${made}` } });
     expect(refused.status, made).toBe(401);
     expect(refused.headers.get('Set-Cookie'), made).toMatch(/^__Host-session=; Max-Age=0; /);
+    const background = await ask('/api/c/alpha/notifications/preferences', {
+      headers: { ...headers, 'X-Expected-Member': 'member-demo-alpha-member1' },
+    });
+    expect(background.status, made).toBe(401);
+    expect(background.headers.get('Set-Cookie'), made).toBeNull();
     const signedOut = await ask('/api/session', {
       method: 'DELETE',
       headers: { ...ownPage, Cookie: `__Host-session=${made}` },
@@ -289,6 +294,28 @@ it('gives a session that is used thirty more days, at most once a day', async ()
   expect(used.headers.get('Set-Cookie')).toContain(`${headers.Cookie}; Max-Age=2592000;`);
   const [renewed] = await sessionRows();
   expect(Number(renewed?.expires_at)).toBeGreaterThan(Date.now() + 29 * day);
+});
+
+it('a member-bound read leaves renewal to the next ordinary session check', async () => {
+  const old = await signIn('alpha.member1');
+  const { member } = meSchema.parse(
+    await (await ask('/api/c/alpha/me', { headers: old.headers })).json(),
+  );
+  const day = 24 * 60 * 60 * 1000;
+  const expiry = Date.now() + day;
+  await env.DIRECTORY.prepare('UPDATE sessions SET expires_at = ?').bind(expiry).run();
+  const delayed = await ask('/api/c/alpha/notifications/preferences', {
+    headers: { ...old.headers, 'X-Expected-Member': member.id },
+  });
+  expect(delayed.status).toBe(200);
+  expect((await sessionRows()).map((row) => row.expires_at)).toEqual([expiry]);
+  const ordinary = await ask('/api/session', { headers: old.headers });
+  expect(ordinary.headers.get('Set-Cookie')).toContain(`${old.headers.Cookie}; Max-Age=2592000;`);
+  expect(Number((await sessionRows())[0]?.expires_at)).toBeGreaterThan(Date.now() + 29 * day);
+  const fresh = await signIn('alpha.lead', old.headers);
+  expect(delayed.headers.get('Set-Cookie')).toBeNull();
+  expect((await ask('/api/session', { headers: fresh.headers })).status).toBe(200);
+  expect((await ask('/api/session', { headers: old.headers })).status).toBe(401);
 });
 
 it('keeps a demo person signed in through a reset of the demo data', async () => {
