@@ -1,6 +1,7 @@
 import { mailKinds, type MailKind, type MailPreferences } from '@nucleate/shared';
 import { useLayoutEffect, useState } from 'react';
 import { useRecipient } from './use-recipient';
+import { checkRecipient } from './recipient-check';
 import { Link } from '@tanstack/react-router';
 import { Bar } from '../ui/skeleton';
 import { api, responseStatus, useAnswer } from '../api';
@@ -25,12 +26,10 @@ export function MailPreferencesCard({
   verified,
   remember,
   restore,
-  verifyRecipient,
 }: {
   verified: boolean;
   remember: () => void;
   restore: (state: string) => void;
-  verifyRecipient: () => void;
 }) {
   const { chapter, member } = useMe();
   const { state, guard, refresh } = useRecipient(
@@ -72,8 +71,7 @@ export function MailPreferencesCard({
         }
       }
       if (changed) {
-        guard.check();
-        verifyRecipient();
+        checkRecipient(chapter.slug, member.id);
         setPending(undefined);
         return;
       }

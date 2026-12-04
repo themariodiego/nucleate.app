@@ -58,7 +58,6 @@ export function NotificationsScreen() {
         verified={rows.kind === 'ready'}
         remember={remember}
         restore={restore}
-        verifyRecipient={guard.check}
       />
     </>
   );

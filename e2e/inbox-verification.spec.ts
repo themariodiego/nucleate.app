@@ -84,8 +84,6 @@ for (const denial of ['signed out', 'removed', 'replaced'] as const) {
       const actor = await browser.newContext({ storageState: lead });
       let currentCount: Awaited<ReturnType<typeof holdMemberResponse>> | undefined;
       try {
-        await preference.press('Space');
-        await put.held;
         // A real mention starts a successful count read while the recipient still has access.
         const [task] = (await chapter.kept()).tasks;
         if (!task) throw new Error('Missing chapter task');
@@ -100,6 +98,10 @@ for (const denial of ['signed out', 'removed', 'replaced'] as const) {
         expect(await earlierCount.held).toBe(200);
         earlierCount.letNewThrough();
         currentCount = await holdMemberResponse(page, count, 'GET', { beforeCommit: true });
+        // For a replacement session the new account must already be current when the PUT is sent.
+        if (denial === 'replaced') await chapter.signInAs('greta');
+        await preference.press('Space');
+        await put.held;
         await bell.focus();
         if (denial === 'signed out') {
           expect((await page.request.delete('/api/session', { headers: ownPage() })).status()).toBe(
@@ -114,8 +116,6 @@ for (const denial of ['signed out', 'removed', 'replaced'] as const) {
               })
             ).status(),
           ).toBe(200);
-        } else {
-          await chapter.signInAs('greta');
         }
         const reply = page.waitForResponse(
           (response) =>

@@ -19,7 +19,7 @@ it('rechecks each mounted view of only the named chapter and recipient', () => {
     expect(otherMember).not.toHaveBeenCalled();
     expect(otherChapter).not.toHaveBeenCalled();
   } finally {
-    off.forEach((stop) => stop());
+    for (const stop of off) stop();
   }
   checkRecipient('alpha', 'first');
   expect(bell).toHaveBeenCalledTimes(1);
