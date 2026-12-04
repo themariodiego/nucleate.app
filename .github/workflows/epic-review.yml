@@ -1,48 +1,83 @@
-name: Generate the verified NA-50 handoff
+name: Prepare the NA-50 correction board
 on:
   push:
     branches: [chore/epic-6-independent-checks]
-permissions:
-  contents: read
+permissions: {}
 jobs:
   board:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: fb6b48bce4bb2603146ec9cffd68e344464bf061
           persist-credentials: false
-          ref: a01d05f3819ad23b930c73975d89cbe5d10b039a
-      - name: Move NA-50 using its real board tool and verify both generated files
+      - name: Record the separate start and check the board
         run: |
-          node scripts/board.mjs move NA-50 "In Review" --from "In Progress" --role Developer --author Codex
-          cat > "$RUNNER_TEMP/handoff.txt" <<'HANDOFF'
-          Q90/A49 builder handoff from ac9637dc on frozen a01d05f3819ad23b930c73975d89cbe5d10b039a. Named assignment feedback closes when the task is covered and late actions stay silent through checks, retry, denial and a verified return. The retained hand-in draft owns the leave warning for both its note and evidence. Verified surviving inline edits recover their backward selection and continued typing, respect deliberate Notifications focus, and withhold withdrawn rows or a replaced member’s draft.
-          
-          Red 47391399434 reproduced seven failures (original artifact 15870169129). Focused green 47393742140 passed 18/18. Three factory rounds: 47394497041 stopped on two test lint expressions. 47395445028 exposed a native popup bootstrap race in both the repeat and full suite (original artifacts 15871793620 and 15877113268). The genuine middle click hit its stable anchor and fetched the document before Playwright announced the tab. The corrected fixture releases the account read from the live opener. Eight native repetitions passed, with trusted tab return and crossed expired/renewable session responses.
-          
-          All seven factory stages passed in 47396943152. Related 600, story 6, full unit/Worker 1,234, isolation 220. All 754 unique browser cases passed (526 desktop, 228 phone; shards 194/184/193/183). Backlog, migrations and builds passed. Plain/preview gzip shell bytes 180296/183025; largest lazy routes 10190/8870. Inspected real 390×844 and 1440×900 task walkthroughs and seeded direct views in artifact 15877517856. Private recording 47404659001 passed the existing three criteria. Original artifact 15879841379 contains all six verified source hashes; artifact 15879422054 includes inspected frames and the independently recollected inventory. Check-in persisted, the owner’s attendance and lessons were recorded, and the feed opened the wrap-up with a single crew award.
-          HANDOFF
-          node scripts/board.mjs comment NA-50 --role 'AI Dev' --author Codex --body-file "$RUNNER_TEMP/handoff.txt"
+          node scripts/board.mjs show NA-50
+          node scripts/board.mjs comment NA-50 --role 'AI Dev' --author Codex --body 'Started from fb6b48b.'
           node scripts/board.mjs render
           node scripts/board.mjs check
           git diff --check
           git add docs/tracker/board.json docs/tracker/board.md
           python - <<'PY'
-          import base64,json,subprocess
           from pathlib import Path
-          def git(*args):
-            return subprocess.check_output(['git',*args],text=True).strip()
+          import json,subprocess,shutil
+          def git(*args):return subprocess.check_output(['git',*args],text=True).strip()
           paths=['docs/tracker/board.json','docs/tracker/board.md']
-          assert git('diff','--name-only','--cached').splitlines()==paths
-          def story(d):
-            return next(x for x in d['items'] if x['key']=='NA-50')
-          base=story(json.loads(git('show','HEAD:'+paths[0])))
-          actual=story(json.loads(Path(paths[0]).read_text()))
-          assert base['status']=='In Progress' and actual['status']=='In Review'
-          assert base['comments']==actual['comments'][:-2] and base['updates']+2==actual['updates']
-          record={'source':git('rev-parse','HEAD'),'tree':git('write-tree'),'blobs':{p:git('hash-object',p) for p in paths},
-             'status':actual['status'],'updated':actual['updated'],'updates':actual['updates'],'comments':actual['comments'][-2:]}
-          print('PRIVATE_BOARD_RECEIPT',json.dumps(record,separators=(',',':')))
-          md=Path(paths[1]).read_bytes(); b64=base64.b64encode(md).decode()
-          for i in range(0,len(b64),4000):print('PRIVATE_BOARD_MD',i//4000,b64[i:i+4000])
+          assert git('diff','--cached','--name-only').splitlines()==paths
+          board=json.loads(Path(paths[0]).read_text())
+          row=next(x for x in board['items'] if x['key']=='NA-50')
+          old=json.loads(git('show','HEAD:docs/tracker/board.json'))
+          original=next(x for x in old['items'] if x['key']=='NA-50')
+          assert original['status']=='In Progress' and row['status']=='In Progress'
+          assert row['updates']==original['updates']+1 and row['comments'][:-1]==original['comments']
+          assert original['comments'][-1]['body'].startswith('In Review -> In Progress.')
+          assert row['comments'][-1]['body']=='Started from fb6b48b.'
+          for previous,now in zip(old['items'],board['items'],strict=True):
+            if previous['key']!='NA-50':assert previous==now
+          print('VERIFIED_HANDOFF',row['key'],row['status'],row['updates'])
+          proof={'source':git('rev-parse','HEAD'),'tree':git('write-tree'),'blobs':{p:git('hash-object',p) for p in paths}}
+          out=Path('verified-tracker');out.mkdir()
+          for p in paths:shutil.copyfile(p,out/Path(p).name)
+          (out/'proof.json').write_text(json.dumps(proof))
+          print('CHECKED_TRACKER '+json.dumps(proof))
           PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: verified-na-50-tracker
+          path: verified-tracker/
+          if-no-files-found: error
+          retention-days: 7
+  objects:
+    if: github.repository == 'themariodiego/nucleate.app' && github.ref == 'refs/heads/chore/epic-6-independent-checks'
+    needs: board
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Store only the two verified tracker file objects
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "themariodiego/nucleate.app" --name verified-na-50-tracker --dir tracker
+          node <<'JS'
+          const {readFileSync}=require('node:fs');
+          const {createHash}=require('node:crypto');
+          const proof=JSON.parse(readFileSync('tracker/proof.json','utf8'));
+          if(proof.source!=='fb6b48bce4bb2603146ec9cffd68e344464bf061')throw Error('Unexpected source');
+          const files=['board.json','board.md'];
+          (async()=>{
+            for(const file of files){
+              const data=readFileSync('tracker/'+file);
+              const sha=createHash('sha1').update('blob '+data.length+'\0').update(data).digest('hex');
+              if(sha!==proof.blobs['docs/tracker/'+file])throw Error('Tracker identity changed');
+              const resp=await fetch('https://api.github.com/repos/themariodiego/nucleate.app/git/blobs',{method:'POST',headers:{authorization:'Bearer '+process.env.GH_TOKEN,'content-type':'application/json',accept:'application/vnd.github+json'},body:JSON.stringify({encoding:'base64',content:data.toString('base64')})});
+              if(!resp.ok || (await resp.json()).sha!==sha)throw Error('GitHub failed to store '+file+' ('+resp.status+')');
+              console.log('Verified tracker object',file,sha);
+            }
+          })().catch(e=>{console.error(e.message);process.exitCode=1});
+          JS
