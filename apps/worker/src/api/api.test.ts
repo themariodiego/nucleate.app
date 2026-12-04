@@ -173,6 +173,24 @@ it('ends the session on sign-out, so that a copy of the cookie is worth nothing'
   expect((await ask('/api/session', { method: 'DELETE', headers: ownPage })).status).toBe(204);
 });
 
+it('a retired session cannot clear the cookie from a later sign-in', async () => {
+  const old = await signIn('alpha.member1');
+  const { member } = meSchema.parse(
+    await (await ask('/api/c/alpha/me', { headers: old.headers })).json(),
+  );
+  const path = '/api/c/alpha/notifications/preferences';
+  const expected = { 'X-Expected-Member': member.id };
+  expect(
+    (await ask('/api/session', { method: 'DELETE', headers: { ...ownPage, ...old.headers } }))
+      .status,
+  ).toBe(204);
+  const fresh = await signIn('alpha.member1');
+  const refused = await ask(path, { headers: { ...old.headers, ...expected } });
+  expect(refused.status).toBe(401);
+  expect(refused.headers.get('Set-Cookie')).toBeNull();
+  expect((await ask(path, { headers: { ...fresh.headers, ...expected } })).status).toBe(200);
+});
+
 it('takes nothing that changes something from anywhere but a page of the app itself, on any route', async () => {
   const { headers } = await signIn('alpha.lead');
   // Every route of the app's API that is not asked with GET, as the Worker itself lists them. Two
