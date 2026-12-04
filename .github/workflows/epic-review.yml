@@ -1,34 +1,73 @@
-name: Verify the NA-50 In Review handoff
+name: Apply the verified NA-50 board transition
 on:
   push:
     branches: [chore/epic-6-independent-checks]
-permissions:
-  contents: read
+permissions: {}
 jobs:
-  verify:
+  board:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 17dbc38c3a20f1f321a8b0145c2e42cc9f770b53
+          ref: fed41323fb61cd877c2bc25fe855494098ac42fe
           persist-credentials: false
-      - name: Read the pushed status and verify both tracker files
+      - name: Record the independent stage outcome
         run: |
-          node scripts/board.mjs show NA-50
-          node scripts/board.mjs check
+          node scripts/board.mjs move NA-50 'In Progress' --from 'In Review' --role QA --author Codex --comment 'Independent review of 17dbc38. When a bound comment create, edit or delete, or a retained hand-in, receives 403 or 404 during the issuing visit, cover the private record immediately and use the existing recipient-bound chapter check to distinguish lost access from an ordinary denied operation or missing row. Restore the original member’s private edit and ordinary feedback only after that member is confirmed. Retire the record after a definitive identity or access refusal, and keep it covered with Retry after an inconclusive check. A late reply from a retired visit must not affect the current one. Verify loss of access in the open tab with normal synthetic accounts, delayed verification, same-member recovery and a retired response. Keep 401/412 handling, the existing API’s privacy-preserving status codes and the regular task routes intact. See docs/reviews/na-50-review.md. For the save receipt, make the earlier save and the newer unsaved text readable at 390 px as well as on desktop. Verify the visible words on the phone, in addition to its accessible name. When a refusal removes the focused private editor, move visible keyboard focus to the recovery heading or action; leave deliberate focus elsewhere alone.'
           node scripts/board.mjs render
-          git diff --exit-code -- docs/tracker/board.json docs/tracker/board.md
+          node scripts/board.mjs check
+          git diff --check
+          git add docs/tracker/board.json docs/tracker/board.md
           python - <<'PY'
-          import json,subprocess
           from pathlib import Path
+          import json,subprocess,shutil
           def git(*args):return subprocess.check_output(['git',*args],text=True).strip()
-          assert git('rev-parse','HEAD')=='17dbc38c3a20f1f321a8b0145c2e42cc9f770b53'
-          assert git('rev-parse','HEAD^{tree}')=='6eda6b26ed5982a04f2b96f0f353d819c46f0fd7'
-          assert git('hash-object','docs/tracker/board.json')=='8b3cdbf7c6b2935f7b42ea19fa66af2e2bf33f76'
-          assert git('hash-object','docs/tracker/board.md')=='7ed113ac2c555c4c90fe754e14a2cf958bd15d65'
-          item=next(x for x in json.loads(Path('docs/tracker/board.json').read_text())['items'] if x['key']=='NA-50')
-          assert item['status']=='In Review' and item['updates']==54
-          assert item['comments'][-3]['body']=='Started from 9dcc354.'
-          assert '9b73c5149d62cab47a688c91dc42bbb53cace01e' in item['comments'][-1]['body']
-          print('PUSHED_BOARD',item['key'],item['status'],git('rev-parse','HEAD'),git('rev-parse','HEAD^{tree}'))
+          paths=['docs/tracker/board.json','docs/tracker/board.md']
+          assert git('diff','--cached','--name-only').splitlines()==paths
+          board=json.loads(Path(paths[0]).read_text())
+          assert next(x for x in board['items'] if x['key']=='NA-50')['status']=='In Progress'
+          proof={'source':git('rev-parse','HEAD'),'tree':git('write-tree'),'blobs':{p:git('hash-object',p) for p in paths}}
+          out=Path('verified-tracker');out.mkdir()
+          for p in paths:shutil.copyfile(p,out/Path(p).name)
+          (out/'proof.json').write_text(json.dumps(proof))
+          print('CHECKED_TRACKER '+json.dumps(proof))
           PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: verified-na-50-tracker
+          path: verified-tracker/
+          if-no-files-found: error
+          retention-days: 7
+  objects:
+    if: github.repository == 'themariodiego/nucleate.app' && github.ref == 'refs/heads/chore/epic-6-independent-checks'
+    needs: board
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Store only the two verified tracker file objects
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "themariodiego/nucleate.app" --name verified-na-50-tracker --dir tracker
+          node <<'JS'
+          const {readFileSync}=require('node:fs');
+          const {createHash}=require('node:crypto');
+          const proof=JSON.parse(readFileSync('tracker/proof.json','utf8'));
+          if(proof.source!=='fed41323fb61cd877c2bc25fe855494098ac42fe')throw Error('Unexpected source');
+          const files=['board.json','board.md'];
+          (async()=>{
+            for(const file of files){
+              const data=readFileSync('tracker/'+file);
+              const sha=createHash('sha1').update('blob '+data.length+'\0').update(data).digest('hex');
+              if(sha!==proof.blobs['docs/tracker/'+file])throw Error('Tracker identity changed');
+              const resp=await fetch('https://api.github.com/repos/themariodiego/nucleate.app/git/blobs',{method:'POST',headers:{authorization:'Bearer '+process.env.GH_TOKEN,'content-type':'application/json',accept:'application/vnd.github+json'},body:JSON.stringify({encoding:'base64',content:data.toString('base64')})});
+              if(!resp.ok || (await resp.json()).sha!==sha)throw Error('GitHub failed to store '+file+' ('+resp.status+')');
+              console.log('Verified tracker object',file,sha);
+            }
+          })().catch(e=>{console.error(e.message);process.exitCode=1});
+          JS
