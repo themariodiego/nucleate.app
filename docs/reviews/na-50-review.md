@@ -1,6 +1,6 @@
 # NA-50 · Check people in and wrap up
 
-**Changes requested at `833bcd5`.** The corrective build passed all 738 browser cases. Independent review found that a task assignment can still name its assignee while a tab is covered, and that navigating away from a failed task-list read can discard an unsent hand-in without asking.
+**Changes requested at `495bbbd`.** All three story criteria retain coverage. Independent code review found that a cleared inline edit can close on return, a second tab switch can lose its saved selection, and an outer recipient check can remove the hand-in’s unsaved-changes prompt.
 
 | Criterion | Review |
 | --- | --- |
@@ -138,4 +138,18 @@ AC1 verifies the saved attendee check-in after a phone tap or desktop key press.
 
 The previous stale expiring-notice verdict, lost cancellation receipt, transient hand-in reload, withdrawn activity and changed-account confirmation were exercised in the completed factory. It passed 611 related tests, all six story project cases, 1,234 unit and Worker tests, 738 unique browser cases across desktop and phone, and 220 isolation cases. Both shells passed their production bundle budgets. [Factory](https://github.com/themariodiego/nucleate.app/actions/runs/47381531104) · [Private story recording](https://github.com/themariodiego/nucleate.app/actions/runs/47388931767)
 
-The independent visual walkthrough runs against this frozen revision. [Walkthrough](https://github.com/themariodiego/nucleate.app/actions/runs/47390793130)
+The independent visual reviewer reproduced the inline edit’s backward selection resetting from 15–22 to 0–0 at 390 × 844 and 1440 × 900. Typing prepended text. An editor that reappeared after an activity refresh also took focus back from Notifications. The same interactions preserved focus and selection on the comparison base. The reviewer raised the inline edit to must-fix and found no other design issue. [Base and head comparison](https://github.com/themariodiego/nucleate.app/actions/runs/47391221136) · [Primary walkthrough](https://github.com/themariodiego/nucleate.app/actions/runs/47390793130) · [Keyboard retry](https://github.com/themariodiego/nucleate.app/actions/runs/47392328207)
+
+## Q90 correction · independent review of 495bbbd
+
+AC1 checks attendance on a touch-enabled phone and verifies persistence after reload. AC2 reads back the headcount and both lessons. AC3 verifies one 15 XP award for two roles and opens the report from the feed.
+
+- **Must fix · Retain the open comment editor in memory.** An activity refresh unmounts the comment row. The row then relies on browser storage to recover its edit. Clearing the field removes its storage entry, and unavailable storage loses even a nonempty edit. Keep the original member’s editing state, including an open empty field, until fresh activity confirms whether that comment still exists. See `apps/web/src/tasks/activity.tsx:241`.
+- **Must fix · Preserve the keyboard position across consecutive checks.** A second tab switch during the activity refresh replaces the remembered editor with null. When the confirmed row returns, preserve the saved selection and respect focus the member deliberately moved elsewhere. See `apps/web/src/notifications/record-destination.tsx:71`.
+- **Must fix · Keep unsaved work protected during the outer recipient check.** The leave guard survives a failed task-list read but lives inside the Activity that disconnects during recipient verification. Following Home during the pending check or a retryable refusal can discard both hand-in fields. Keep a way to stay with the draft throughout recovery, with private details covered until verification. See `apps/web/src/tasks/submit-form.tsx:26`.
+
+Independent privacy review confirmed that the named assignment disclosure is closed. Existing and late confirmations disappear during verification and after replacement. The reviewer found no new high, medium or low privacy issue in this correction. [Covered assignment tests](../../e2e/notification-destination.spec.ts) · [Verified factory](https://github.com/themariodiego/nucleate.app/actions/runs/47396943152)
+
+The same static review recorded two inherited findings relevant to comment editing. An earlier Save can clear newer work typed before the reply arrives. Creating a comment from a stale page can attribute it to the replacement member if the cookie changes before the page sees the account change. The latter was rated medium. Preserve the newer edit revision on a late reply, and check the originating member when saving a comment from the covered destination. [Comment activity](../../apps/web/src/tasks/activity.tsx) · [Comment requests](../../apps/web/src/api.ts)
+
+The independent visual walkthrough uses the frozen revision and covers both screen sizes. [Walkthrough](https://github.com/themariodiego/nucleate.app/actions/runs/47421760650)
