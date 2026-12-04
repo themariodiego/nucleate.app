@@ -118,16 +118,32 @@ for (const denial of ['signed out', 'replaced', 'removed'] as const) {
 test('a missing notice leaves the verified recipient’s other notices available @phone', async ({
   page,
 }) => {
-  const { list, url } = await inbox(page);
+  const { chapter, list, url } = await inbox(page);
   const href = await list.getByRole('link').first().getAttribute('href');
   if (!href) throw new Error('Missing notice address');
   const address = new URL(href, page.url());
   address.pathname = url + '/missing-notice';
-  await page.goto(address.href);
-  await expect(
-    page.getByText('This notification has expired or is no longer available.'),
-  ).toBeVisible();
+  const expired = page.getByText('This notification has expired or is no longer available.');
   const recover = page.getByRole('main').getByRole('link', { name: 'Open Notifications' });
+  const membership = await holdMemberResponse(
+    page,
+    chapter.at + '/notifications/preferences',
+    'GET',
+    { status: 503 },
+  );
+  try {
+    await page.goto(address.href);
+    await membership.held;
+    await expect(expired).toHaveCount(0);
+    await expect(recover).toHaveCount(0);
+    membership.release();
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+    await expect(recover).toHaveCount(0);
+  } finally {
+    await membership.remove();
+  }
+  await page.getByRole('button', { name: 'Try again' }).press('Enter');
+  await expect(expired).toBeVisible();
   await expect(recover).toBeVisible();
   await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
   const bell = bellOf(page);

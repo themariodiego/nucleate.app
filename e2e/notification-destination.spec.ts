@@ -41,9 +41,9 @@ test('Home restores hand-in fields and continued comment typing after member ver
   const { check, comment } = await taskFromHome(page);
   const { note, links } = await handIn(page);
   await comment.fill(commentText);
-  await comment.evaluate((field: HTMLTextAreaElement) =>
-    field.setSelectionRange(12, 19, 'backward'),
-  );
+  await comment.evaluate((field: HTMLTextAreaElement) => {
+    field.setSelectionRange(12, 19, 'backward');
+  });
   await returnToMemberTab(page, {
     url: check,
     covered: () => covered(page),
@@ -64,7 +64,9 @@ test('Home restores hand-in fields and continued comment typing after member ver
   await expect(comment).toHaveValue('Prepare the sign-in table.');
 
   await links.focus();
-  await links.evaluate((field: HTMLTextAreaElement) => field.setSelectionRange(5, 5));
+  await links.evaluate((field: HTMLTextAreaElement) => {
+    field.setSelectionRange(5, 5);
+  });
   await returnToMemberTab(page, {
     url: check,
     covered: () => covered(page),
@@ -82,10 +84,12 @@ test('a direct task address preserves the selected comment across a tab return @
   await page.goto('about:blank');
   await page.goto(address);
   await comment.fill(commentText);
-  await comment.evaluate((field: HTMLTextAreaElement) => field.setSelectionRange(12, 19));
+  await comment.evaluate((field: HTMLTextAreaElement) => {
+    field.setSelectionRange(12, 19);
+  });
   await returnToMemberTab(page, {
     url: chapter.at + '/notifications/count',
-    covered: () => expect(comment).toHaveValue(commentText),
+    covered: () => expect(page).toHaveURL(address),
   });
   await expect(comment).toBeFocused();
   await page.keyboard.type('sign-in');
