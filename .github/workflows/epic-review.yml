@@ -10,12 +10,12 @@ permissions:
 
 # A newer push to the same pull request ends the run of the older one: its minutes would be wasted.
 concurrency:
-  group: epic-6-independent-${{ github.sha }}
+  group: epic-6-independent-9c10784b4fea6b4a1d7ef3f94e0883c173b16efe
   cancel-in-progress: true
 
 jobs:
   checks:
-    name: Keyboard and receipt evidence at 390 and 1440
+    name: Test-first overlapping refusal and session storage checks
     runs-on: ubuntu-24.04
     # One Epic 6 run reached case 524 of 610 in 90 minutes after a 25-minute package install.
     # Budget for the remaining phone cases and for uploading failure artifacts.
@@ -25,7 +25,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: faa092c582197af5fd672b40b6fd0e3c35b62f3c
+          ref: 9f243b6551af8dddd5c281cd8f601e58433f6f7a
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -57,32 +57,12 @@ jobs:
       - name: Check the machine
         run: pnpm app:doctor
 
-      - name: Observe visible feedback and deliberate focus on the requested viewports
-        run: |
-          python - <<'PY'
-          from pathlib import Path
-          p=Path('e2e/notification-destination.spec.ts')
-          source=p.read_text().replace("expect(await focus.evaluate((element) => element.matches(':focus-visible'))).toBe(true);", """expect(await focus.evaluate((element) => element.matches(':focus-visible'))).toBe(true);
-                  const ring = await focus.evaluate(el=>({style:getComputedStyle(el).outlineStyle,width:getComputedStyle(el).outlineWidth}));
-                  expect(ring.style).not.toBe('none');
-                  expect(parseFloat(ring.width)).toBeGreaterThan(0);
-                  console.log('KEYBOARD',page.viewportSize()?.width,elsewhere?'Notifications':'recovery',ring);
-                  await page.screenshot({path:'private-visual/'+(elsewhere?'bell':'recovery')+'-'+page.viewportSize()?.width+'.png'});""")
-          source=source.replace("await expect(receipt).toBeVisible();","""await expect(receipt).toBeVisible();
-                console.log('RECEIPT',page.viewportSize()?.width,await receipt.textContent(),await receipt.evaluate(el=>[el.scrollWidth,el.clientWidth]));
-                await page.screenshot({path:'private-visual/receipt-'+page.viewportSize()?.width+'.png'});""")
-          source+="\ntest.beforeEach(async ({page},info)=>{await page.setViewportSize(info.project.name==='phone'?{width:390,height:844}:{width:1440,height:900});});\n"
-          p.write_text(source)
-          PY
-          mkdir -p private-visual
-          pnpm e2e e2e/notification-destination.spec.ts -g 'keyboard refusal|late inline save|seeded chapter removal'
-      - name: Keep private focus and save receipt screenshots
+      - name: Run the new overlapping-write and receipt-independent checks
+        run: pnpm e2e e2e/notification-destination.spec.ts -g 'a second ambiguous|without its browser receipt'
+      - name: Keep the private test-first outcomes
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: private-focus-and-receipts
-          path: |
-            private-visual/
-            test-results/results.json
-            test-results/**/error-context.md
+          name: overlapping-write-red
+          path: test-results/
           retention-days: 7
