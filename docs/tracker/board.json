@@ -7821,8 +7821,8 @@
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-05T21:06",
-      "updates": 114,
+      "updated": "2026-12-05T21:08",
+      "updates": 115,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -8639,6 +8639,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In Progress. Require owner-bound task data before restoring the route; share current identity-denial handling across member guards; keep prior roster counts out of public recovery; retain chapter navigation and an accessible retry after a failed Board download. See the independent report."
+        },
+        {
+          "at": "2026-12-05T21:08",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 1716880."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
