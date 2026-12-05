@@ -6752,12 +6752,12 @@
       "story": "6.1",
       "title": "See events",
       "parent": "NA-6",
-      "status": "In Acceptance",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-61-see-events",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-01T23:13",
-      "updates": 15,
+      "updated": "2026-12-05T10:05",
+      "updates": 16,
       "comments": [
         {
           "at": "2026-12-01T19:56",
@@ -6878,6 +6878,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In QA -> In Acceptance."
+        },
+        {
+          "at": "2026-12-05T10:05",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Acceptance -> In Progress. Whole-epic gate 68820b1 returned Chapter workspace R1. Cover the event discovery list and every chapter-specific field of direct detail as soon as its tab leaves. Verify the expected signed-in chapter member before displaying event content again, including on a Beta-only replacement, sign-out or denied membership. Preserve ordinary original-member recovery, signup/roster and calendar behavior. Use the shared member guard and existing two-tab fixture; cover list and detail on phone and desktop. See docs/reviews/epic-6-security-review.md."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-45/"
@@ -7718,12 +7724,12 @@
       "story": "6.6",
       "title": "Check people in and wrap up",
       "parent": "NA-6",
-      "status": "In Acceptance",
+      "status": "In Progress",
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-05T09:57",
-      "updates": 92,
+      "updated": "2026-12-05T10:05",
+      "updates": 93,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -8408,6 +8414,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In QA -> In Acceptance. All three criteria passed independent review at native and phone viewing widths. The published originals are ready for the product owner."
+        },
+        {
+          "at": "2026-12-05T10:05",
+          "author": "Codex",
+          "role": "AI QA",
+          "body": "In Acceptance -> In Progress. Whole-epic gate 68820b1 returned native Home notification links under Q90. Preserve the original notification recipient through native new-tab navigation to an editable record; demonstrate original draft/selection recovery, replacement privacy, and expired inbox navigation. Guard lead invitations and unfinished welcome details across a member switch, and bind welcome profile/photo writes to the original member. Bind the destination’s remaining task moves to their initiating member at the Worker transaction. Details and scope are in docs/reviews/epic-6-security-review.md. Existing verified inbox history, private crew write recovery and published criteria must remain covered."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"

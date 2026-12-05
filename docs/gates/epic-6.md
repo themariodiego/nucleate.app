@@ -1,5 +1,15 @@
 # Epic 6 · Events
 
+**Gate returned NA-45 and NA-50 on 5 December 2026.** All six stories reached In Acceptance at `68820b1`. Independent review found that an Events tab could retain another chapter’s event details and that opening a Home notification in a native new tab could leave the original author’s unsent task edit visible to a replacement account. The gate returned these two stories for correction. Four remain In Acceptance. [Integrated source](https://github.com/themariodiego/nucleate.app/commit/68820b18b9f80e6c3f694526ab2450bbb4962239) · [Ranked findings](../reviews/epic-6-security-review.md) · [Draft PR #13](https://github.com/themariodiego/nucleate.app/pull/13)
+
+- **NA-45.** Cover the event list and detail on departure. A returning member must pass the same chapter-member check before seeing event titles, dates, description, audience or venue.
+- **NA-50.** Keep the editable destination bound to its recipient when a Home notification opens in a native tab. Cover unfinished-registration information across member changes and bind its profile writes and the destination’s task moves to the initiating member.
+- **Story verification on this revision.** NA-50 had passed all 840 browser cases, 1,237 unit and Worker tests and 220 isolation checks before QA. All three new films passed visual review and all 93 supplemental checks passed. The three canonical MP4s matched the originals, decoded and played, sought and resumed at 390 pixels. The earlier NA-47 correction also has three published films. The gate verified the original comparison manifest for all 17 films. [NA-50 review](../reviews/na-50-review.md) · [NA-50 films](https://nucleate-app-evidence.pages.dev/na-50/) · [NA-47 films](https://nucleate-app-evidence.pages.dev/na-47/)
+- **Hosted checks.** GitHub assigned no runner to either automatic job at `68820b1`. Both stopped before their first step and reported that recent payments had failed or the spending limit needed to increase. An exact-source deployment and its demo-door check remain outstanding. [Checks](https://github.com/themariodiego/nucleate.app/actions/runs/47507016042) · [Preview](https://github.com/themariodiego/nucleate.app/actions/runs/47507012804)
+- **Integrated regression and performance.** The security findings stopped this gate before a clean full-suite rerun or signed-in Lighthouse measurement. Those checks will run on the corrected integration.
+
+## Previous integrated gate
+
 **Gate returned NA-50 on 5 December 2026.** All six stories entered this check on `dceebb1`. NA-50 returned to In Progress. Five stories remain In Acceptance. The Events pull request is open as a draft. [Pull request #13](https://github.com/themariodiego/nucleate.app/pull/13) · [Frozen whole-epic run](https://github.com/themariodiego/nucleate.app/actions/runs/47475543274)
 
 ## Required corrections
