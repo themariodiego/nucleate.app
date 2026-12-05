@@ -323,9 +323,9 @@ it('loads the demo teams again with every reset, and nothing a lead added to the
   await asta.start('Outreach');
   await asta.add(events, id('alpha.member1'));
   expect((await ask('/api/demo/reset', { method: 'POST', headers: seed })).status).toBe(204);
-  const { teams } = await asta.teams();
-  expect(teams.map(({ name }) => name)).toEqual(['Events', 'Partnerships']);
-  expect((await teamIn({ people: [], teams }, events))?.members).not.toContain(id('alpha.member1'));
+  const directory = await asta.teams();
+  expect(directory.teams.map(({ name }) => name)).toEqual(['Events', 'Partnerships']);
+  expect((await teamIn(directory, events))?.members).not.toContain(id('alpha.member1'));
 });
 
 it('answers a member’s request when a lead adds her: she no longer asks, and nobody is told she does', async () => {
