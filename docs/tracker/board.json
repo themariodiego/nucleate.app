@@ -7821,8 +7821,8 @@
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-05T22:34",
-      "updates": 119,
+      "updated": "2026-12-05T22:35",
+      "updates": 120,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -8669,6 +8669,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In Progress. Recheck direct task activity, relay current guide-action identity refusals, bind restored People and Teams reads, restore the Board task keyboard location, and keep chapter navigation and loading feedback on direct Teams links."
+        },
+        {
+          "at": "2026-12-05T22:35",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from f7d2290. Addressing the five items returned in the latest review and the Board loading summary."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
