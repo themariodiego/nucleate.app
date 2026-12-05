@@ -26,12 +26,14 @@ export function VerifiedPanel<T>({
   fallback,
   recovery,
   ticket,
+  onAttach,
   children,
 }: {
   data: T | undefined;
   fallback: ReactNode;
   recovery?: boolean;
   ticket: Tickets;
+  onAttach?: (() => void) | undefined;
   children: (data: T) => ReactNode;
 }) {
   const [host] = useState(() => {
@@ -68,6 +70,7 @@ export function VerifiedPanel<T>({
         else saved.control.scrollIntoView({ block: 'nearest' });
       } else if (readingAt.current !== undefined && keyboardIsOnPage())
         window.scrollTo(0, readingAt.current);
+      onAttach?.();
       return () => {
         const active = document.activeElement;
         focus.current =
@@ -79,7 +82,7 @@ export function VerifiedPanel<T>({
         host.remove();
       };
     },
-    [host],
+    [host, onAttach],
   );
   return (
     <>

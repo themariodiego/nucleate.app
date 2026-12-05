@@ -209,7 +209,7 @@ export function ChapterShell({ chapter }: { chapter: string }) {
   const navigation = withheld ? undefined : ready;
   const mainClass = `grid w-full ${width} grid-cols-1 gap-16`;
   const shell = (
-    <div data-accent={ready?.chapter.accent} className="contents">
+    <div data-accent={navigation?.chapter.accent} className="contents">
       <Rail me={navigation} />
       <div className="flex min-h-dvh flex-col items-center gap-16 px-16 pb-toast sm:ml-96 sm:pt-32">
         {/* On a phone the logotype heads every screen; on a computer the rail carries the symbol. */}
@@ -231,6 +231,11 @@ export function ChapterShell({ chapter }: { chapter: string }) {
           )}
         </header>
         <ChapterRoute
+          // Only routes with a member-verified editor or route-specific recovery keep local state.
+          // Other server views start a new resource read when the chapter reopens.
+          retain={/^\/\$chapter\/(events\/|task\/|notifications(?:\/|$)|profile$|invitations$|settings$)/.test(
+            route ?? '',
+          )}
           className={mainClass}
           busy={me.state === 'loading' || signedOut}
           denial={ready ? withheld : undefined}

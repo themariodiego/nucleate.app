@@ -1,5 +1,4 @@
 import {
-  activitySchema,
   commentEntrySchema,
   consentAnswerSchema,
   consentSchema,
@@ -31,7 +30,6 @@ import {
   sessionSchema,
   taskRefusedSchema,
   taskSchema,
-  tasksSchema,
   templateRefusedSchema,
   templateSchema,
   teamRefusedSchema,
@@ -367,9 +365,6 @@ export const api = {
   askToJoin: (chapter: string, team: string) => changeTeams(chapter, `/${team}/requests`, 'POST'),
   answerRequest: (chapter: string, team: string, member: string, accept: boolean) =>
     changeTeams(chapter, `/${team}/requests/${member}`, 'POST', { accept }),
-  /** A chapter's tasks as the member may see them, with what a task is written with. */
-  tasks: async (chapter: string) =>
-    tasksSchema.parse(await (await ask(`/api/c/${chapter}/tasks`)).json()),
   writeTask,
   moveTask,
   saveTemplate,
@@ -377,10 +372,6 @@ export const api = {
   deleteTemplate: async (chapter: string, id: string) => {
     await ask(`/api/c/${chapter}/templates/${id}`, 'DELETE');
   },
-  /** A task's activity (story 3.6): what happened to it and the comments on it, oldest first. `not-found` is a task off the board. */
-  activity: async (chapter: string, task: string) =>
-    activitySchema.parse(await (await ask(`/api/c/${chapter}/tasks/${task}/activity`)).json())
-      .activity,
   writeComment,
   /** Deletes one of the member's own comments. */
   deleteComment: async (chapter: string, task: string, comment: string, expected?: string) => {
@@ -577,6 +568,9 @@ type Answer<T> =
   | { state: 'ready'; data: T }
   | { state: 'refused'; refusal: Refusal; error: unknown };
 
+/** Covered route effects must discard pending replies and reauthorize their data on return. */
+export const ChapterCovered = createContext(false);
+
 /**
  * Asks the server when a screen opens, and again when `retry` is called. `question` is asked as it
  * was first given. `refresh` asks again too, but quietly, for a screen that was told something
@@ -587,14 +581,16 @@ export function useAnswer<T>(
   question: () => Promise<T>,
   { freshOnOpen = false }: { freshOnOpen?: boolean } = {},
 ): Answer<T> & { retry: () => void; refresh: () => void } {
+  const covered = useContext(ChapterCovered);
   const [ask] = useState(() => question);
   const [answer, setAnswer] = useState<Answer<T>>({ state: 'loading' });
   const [attempt, setAttempt] = useState({ count: 0, quiet: false });
   // A retained view can reconnect with old data. Withdrawable rows need a new answer before paint.
   useLayoutEffect(() => {
-    if (freshOnOpen) setAnswer({ state: 'loading' });
-  }, [freshOnOpen]);
+    if (covered || freshOnOpen) setAnswer({ state: 'loading' });
+  }, [covered, freshOnOpen]);
   useEffect(() => {
+    if (covered) return;
     let wanted = true;
     ask().then(
       (data) => {
@@ -614,7 +610,7 @@ export function useAnswer<T>(
     return () => {
       wanted = false;
     };
-  }, [ask, attempt]);
+  }, [ask, attempt, covered]);
   const retry = useCallback(() => {
     setAnswer({ state: 'loading' });
     setAttempt((before) => ({ count: before.count + 1, quiet: false }));

@@ -1,3 +1,4 @@
+import { useMemberTasks } from './task-data';
 import {
   boardStates,
   can,
@@ -13,7 +14,7 @@ import {
 import { useNavigate } from '@tanstack/react-router';
 import { UserRound } from 'lucide-react';
 import { useId, useState } from 'react';
-import { api, useAnswer, useLive } from '../api';
+import { useLive } from '../api';
 import { NotLoaded } from '../ui/not-loaded';
 import { Bar } from '../ui/skeleton';
 import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
@@ -45,7 +46,7 @@ const none = '';
  */
 export function BoardScreen() {
   const { chapter, member } = useMe();
-  const loaded = useAnswer(() => api.tasks(chapter.slug));
+  const loaded = useMemberTasks(chapter.slug, member.id);
   useLive(chapter.slug, {
     onEvent: (event) => {
       if (event === liveEvents.tasks) loaded.refresh();

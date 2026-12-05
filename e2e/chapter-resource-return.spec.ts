@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test';
+import { gammaWith } from './support/gamma';
 import { test } from './support/evidence';
 import { holdMemberResponse } from './support/member-tab';
 import { wrapWorkshop } from './support/wrap-workshop';
@@ -8,27 +9,35 @@ test.beforeEach(async ({ page }, info) => {
 });
 
 test('Board restores rows only after a new member-bound task read @phone', async ({ page, as }) => {
-  await as('alpha.member1');
+  const chapter = await gammaWith(page, { nora: 'member' });
+  const draft = await chapter.task({ title: 'Lead workshop outline', state: 'draft' });
+  const address = '/' + chapter.slug + '/board';
   await page.routeWebSocket('**/live*', () => undefined);
-  const first = page.waitForRequest('/api/c/alpha/tasks');
-  await page.goto('/alpha/board');
+  await page.goto(address);
+  const privateRow = page.getByRole('link', { name: draft.title });
+  await expect(privateRow).toBeVisible();
+  await chapter.signInAs('nora');
+  const first = page.waitForRequest(chapter.at + '/tasks');
+  await page.goto(address);
   const rows = page
     .getByRole('main')
     .getByRole('link', { name: 'Write a welcome post for new members' });
   await expect(rows).toBeVisible();
   expect((await first).headers()['x-expected-member']).toBeTruthy();
-  const tasks = await holdMemberResponse(page, '/api/c/alpha/tasks', 'GET');
+  const tasks = await holdMemberResponse(page, chapter.at + '/tasks', 'GET');
   try {
     await page.route(
-      '/api/c/alpha/notifications/count',
+      chapter.at + '/notifications/count',
       (route) => route.fulfill({ status: 412 }),
       { times: 1 },
     );
     await page.evaluate(() => window.dispatchEvent(new Event('notification-read')));
     await tasks.held;
     await expect(rows).toHaveCount(0);
+    await expect(privateRow).toHaveCount(0);
     tasks.release();
     await expect(rows).toBeVisible();
+    await expect(privateRow).toHaveCount(0);
   } finally {
     await tasks.remove();
   }

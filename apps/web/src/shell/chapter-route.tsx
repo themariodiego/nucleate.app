@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { requiresAccessCheck } from '../api';
+import { ChapterCovered, requiresAccessCheck } from '../api';
 import { text } from '../text';
 import { Card } from '../ui/card';
 import { keyboardIsOnPage } from '../ui/keyboard';
@@ -33,9 +33,11 @@ export function useChapterRecovery(available = true, card = false) {
   const slot = useContext(Recovery);
   return (children: ReactNode, publicFeedback = children) =>
     available && slot ? (
-      <PublicFeedback slot={slot}>
-        {card ? <Card>{publicFeedback}</Card> : publicFeedback}
-      </PublicFeedback>
+      publicFeedback === null ? null : (
+        <PublicFeedback slot={slot}>
+          {card ? <Card>{publicFeedback}</Card> : publicFeedback}
+        </PublicFeedback>
+      )
     ) : (
       children
     );
@@ -66,12 +68,14 @@ export function PrivateRecord({ children }: { children: ReactNode }) {
 const noTicket = () => undefined;
 export function ChapterRoute({
   busy,
+  retain,
   className,
   denial,
   retry,
   children,
 }: {
   busy: boolean;
+  retain: boolean;
   className: string;
   denial: { error: unknown } | undefined;
   retry: () => void;
@@ -134,7 +138,9 @@ export function ChapterRoute({
       <VerifiedPanel data={denial ? undefined : true} ticket={noTicket} fallback={fallback}>
         {() => (
           <main className={className} aria-busy={busy || undefined}>
-            {children}
+            <ChapterCovered value={Boolean(denial)}>
+              {denial && !retain ? null : children}
+            </ChapterCovered>
           </main>
         )}
       </VerifiedPanel>

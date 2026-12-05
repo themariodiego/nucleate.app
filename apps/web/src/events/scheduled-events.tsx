@@ -80,7 +80,13 @@ export function EventList() {
   const { chapter, member } = useMe();
   const scope = useRef<HTMLDivElement>(null);
   const { remember, restore } = useMemberFocus(scope);
-  const { state, guard } = useTabMember(chapter.slug, member.id, scheduledEvents.events, remember);
+  const { state, guard } = useTabMember(
+    chapter.slug,
+    member.id,
+    scheduledEvents.events,
+    remember,
+    true,
+  );
   const denied =
     state.kind === 'changed' || (state.kind === 'refused' && refusalOf(state.error) !== 'failed');
   useLayoutEffect(() => {
@@ -355,5 +361,6 @@ function MemberEvent({ id }: { id: string }) {
         </section>
       )}
     </Card>,
+    null,
   );
 }

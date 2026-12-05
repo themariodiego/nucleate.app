@@ -1,3 +1,4 @@
+import { readActivity } from './task-data';
 import {
   can,
   dayOf,
@@ -348,7 +349,9 @@ const waiting = (
  */
 export function Activity({ taskId, heard }: { taskId: string; heard: number }) {
   const { chapter, member } = useMe();
-  const loaded = useAnswer(() => api.activity(chapter.slug, taskId), { freshOnOpen: true });
+  const loaded = useAnswer(() => readActivity(chapter.slug, taskId, member.id), {
+    freshOnOpen: true,
+  });
   const memory = useContext(TaskCommentMemory);
   const entries = loaded.state === 'ready' ? loaded.data : undefined;
   useEffect(() => {

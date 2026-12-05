@@ -1,6 +1,9 @@
 import { createContext, useCallback, useRef, type RefObject } from 'react';
 import { keyboardIsOnPage } from './keyboard';
 
+/** The resource inside a verified destination may finish opening after the destination itself. */
+export const RecordResourceReady = createContext<(() => void) | undefined>(undefined);
+
 /** A verified row can replace a focused editor after its fresh activity arrives. */
 export const RecordEditorReady = createContext<((field: HTMLTextAreaElement) => void) | null>(null);
 

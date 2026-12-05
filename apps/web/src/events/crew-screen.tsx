@@ -79,7 +79,7 @@ export default function CrewScreen({ id }: { id: string }) {
 
 function IdentityChanged({ fromWrite }: { fromWrite: boolean }) {
   const recovery = useChapterRecovery(true, true);
-  return recovery(
+  const notice = (
     <div className="grid justify-items-start gap-8">
       <p
         data-chapter-recovery-focus={fromWrite || undefined}
@@ -96,6 +96,13 @@ function IdentityChanged({ fromWrite }: { fromWrite: boolean }) {
       >
         {w.reopen}
       </a>
+    </div>
+  );
+  return recovery(
+    notice,
+    <div className="grid gap-16">
+      <h1 className="text-title sm:text-title-lg">{text.events.crew}</h1>
+      {notice}
     </div>,
   );
 }
@@ -224,6 +231,7 @@ function Workspace({
         }
         return;
       }
+      ticket.report(error);
       const refusal = refusalOf(error);
       const reasons = {
         'signed-out': 'signedOut',
