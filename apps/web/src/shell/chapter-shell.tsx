@@ -207,6 +207,7 @@ export function ChapterShell({ chapter }: { chapter: string }) {
   const chapterNow = me.state === 'ready' && { ...me.data.chapter, ...keptOfChapter };
   const ready = chapterNow && member ? { chapter: chapterNow, member } : undefined;
   const navigation = withheld ? undefined : ready;
+  const mainClass = `grid w-full ${width} grid-cols-1 gap-16`;
   const shell = (
     <div data-accent={ready?.chapter.accent} className="contents">
       <Rail me={navigation} />
@@ -229,40 +230,38 @@ export function ChapterShell({ chapter }: { chapter: string }) {
             <span aria-hidden className="h-control-dense sm:hidden" />
           )}
         </header>
-        <main
-          aria-busy={me.state === 'loading' || signedOut || undefined}
-          className={`grid w-full ${width} grid-cols-1 gap-16`}
-        >
-          {me.state === 'refused' && !signedOut ? (
-            (recovery ?? (
-              <Card>
-                <CouldNotLoadNotice retry={me.retry} />
-              </Card>
-            ))
-          ) : ready ? (
-            <MeInChapter value={ready}>
-              <KeepMe value={keep}>
-                <KeepChapter value={keepChapter}>
-                  <TitleTakesKeyboard value={namedAt === pathname || pressed}>
-                    <ShellProfile value={profile}>
-                      <ChapterRoute
-                        denial={withheld}
-                        retry={() => {
-                          profile.recover();
-                          for (const check of live?.retryRefused ?? []) check();
-                        }}
-                      >
-                        <Outlet />
-                      </ChapterRoute>
-                    </ShellProfile>
-                  </TitleTakesKeyboard>
-                </KeepChapter>
-              </KeepMe>
-            </MeInChapter>
-          ) : (
-            waiting
-          )}
-        </main>
+        {ready ? (
+          <MeInChapter value={ready}>
+            <KeepMe value={keep}>
+              <KeepChapter value={keepChapter}>
+                <TitleTakesKeyboard value={namedAt === pathname || pressed}>
+                  <ShellProfile value={profile}>
+                    <ChapterRoute
+                      className={mainClass}
+                      denial={withheld}
+                      retry={() => {
+                        profile.recover();
+                        for (const check of live?.retryRefused ?? []) check();
+                      }}
+                    >
+                      <Outlet />
+                    </ChapterRoute>
+                  </ShellProfile>
+                </TitleTakesKeyboard>
+              </KeepChapter>
+            </KeepMe>
+          </MeInChapter>
+        ) : (
+          <main aria-busy={me.state === 'loading' || signedOut || undefined} className={mainClass}>
+            {me.state === 'refused' && !signedOut
+              ? (recovery ?? (
+                  <Card>
+                    <CouldNotLoadNotice retry={me.retry} />
+                  </Card>
+                ))
+              : waiting}
+          </main>
+        )}
       </div>
       <Bar me={navigation} />
       {navigation && <MoreSheet me={navigation} />}

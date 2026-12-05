@@ -188,7 +188,7 @@ export default function OpenNotification({
   const fallback = recovery(
     <Card className="grid justify-items-start gap-16">
       <h1
-        data-chapter-recovery-focus
+        data-chapter-recovery-focus={changed || refused || undefined}
         ref={heading}
         tabIndex={-1}
         aria-live="polite"

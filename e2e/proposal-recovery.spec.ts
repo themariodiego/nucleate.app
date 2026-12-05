@@ -98,6 +98,7 @@ test('An expired session offers sign-in for the proposal list and detail @phone'
   page,
   as,
 }) => {
+  await page.routeWebSocket('**/live*', () => undefined);
   for (const detail of [false, true]) {
     await as('alpha.member1');
     await page.goto(detail ? '/alpha/events/proposals' : '/alpha/events');
@@ -106,6 +107,10 @@ test('An expired session offers sign-in for the proposal list and detail @phone'
       exact: true,
     });
     await expect(link).toBeVisible();
+    // Let the starting screen finish verifying before expiring the session on normal entry.
+    await expect(page.getByRole('banner').getByRole('link')).toHaveAccessibleName(/unread/);
+    if (!detail)
+      await expect(page.getByRole('link', { name: 'Winter welcome evening' })).toBeVisible();
     await page.context().clearCookies();
     await link.click();
     await expect(page.getByRole('alert')).toContainText('Your session has ended');
@@ -118,18 +123,22 @@ test('An open chapter verifies the account before restoring a draft on normal fo
   page,
   as,
 }) => {
+  await page.routeWebSocket('**/live*', () => undefined);
   await as('alpha.member2');
   await fillProposal(page);
   await page.getByRole('link', { name: 'Your proposals' }).click();
   await page.getByRole('link', { name: 'All events' }).click();
-  const other = await page.context().newPage();
-  await changeInOtherTab(other, { name: 'Agnes Example', chapter: 'alpha' });
+  await expect(page.getByRole('link', { name: 'Winter welcome evening' })).toBeVisible();
+  await expect(page.getByRole('banner').getByRole('link')).toHaveAccessibleName(/unread/);
+  // An unannounced cookie change makes the new form the first reader of the replacement account.
+  await as('alpha.member3');
   await page.getByRole('link', { name: 'Propose an event', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Reload page' })).toBeVisible();
   await expect(page.getByLabel('Title', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Reload page' }).click();
   await expect(page.getByLabel('Title', { exact: true })).toHaveValue('');
   await page.getByLabel('Title', { exact: true }).fill('Agnes’s own draft');
+  const other = await page.context().newPage();
   await changeInOtherTab(other, { name: 'Anton Example', chapter: 'alpha' });
   await expect(page.getByRole('button', { name: 'Reload page' })).toBeVisible();
   await expect(page.getByLabel('Title', { exact: true })).toHaveCount(0);

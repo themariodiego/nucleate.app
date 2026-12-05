@@ -4,6 +4,7 @@ import {
   useContext,
   useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -30,9 +31,11 @@ function PublicFeedback({ slot, children }: { slot: RecoverySlot; children: Reac
 /** Only public route feedback may be drawn outside the detached member-owned subtree. */
 export function useChapterRecovery(available = true, card = false) {
   const slot = useContext(Recovery);
-  return (children: ReactNode) =>
+  return (children: ReactNode, publicFeedback = children) =>
     available && slot ? (
-      <PublicFeedback slot={slot}>{card ? <Card>{children}</Card> : children}</PublicFeedback>
+      <PublicFeedback slot={slot}>
+        {card ? <Card>{publicFeedback}</Card> : publicFeedback}
+      </PublicFeedback>
     ) : (
       children
     );
@@ -44,10 +47,12 @@ export function PrivateRecord({ children }: { children: ReactNode }) {
 
 const noTicket = () => undefined;
 export function ChapterRoute({
+  className,
   denial,
   retry,
   children,
 }: {
+  className: string;
   denial: { error: unknown } | undefined;
   retry: () => void;
   children: ReactNode;
@@ -74,7 +79,7 @@ export function ChapterRoute({
   );
   const temporary = denial && !requiresAccessCheck(denial.error);
   const fallback = (
-    <>
+    <main className={className}>
       <div className="contents" ref={attach} />
       {(!claimed || temporary) && (
         <Card className="grid gap-16">
@@ -85,20 +90,29 @@ export function ChapterRoute({
           )}
         </Card>
       )}
-    </>
+    </main>
   );
+  const wasCovered = useRef(false);
   useLayoutEffect(() => {
-    if (!denial || !keyboardIsOnPage() || document.hidden) return;
-    const main = host.closest('main');
-    const control = main?.querySelector<HTMLElement>(
-      '[data-chapter-recovery-focus], [data-member-focus], button, a[href]',
-    );
-    control?.focus();
+    const returned = wasCovered.current && !denial;
+    wasCovered.current = Boolean(denial);
+    if (!keyboardIsOnPage() || document.hidden) return;
+    // A route can still have its own refusal after the chapter verifies its member.
+    // Its restored public notice then owns the keyboard until the reader moves on.
+    const control = returned
+      ? document.querySelector<HTMLElement>('main [data-chapter-recovery-focus]')
+      : denial &&
+        host
+          .closest('main')
+          ?.querySelector<HTMLElement>(
+            '[data-chapter-recovery-focus], [data-member-focus], button, a[href]',
+          );
+    control?.focus({ focusVisible: true });
   }, [claimed, denial, host]);
   return (
     <Recovery value={denial && !temporary ? slot : null}>
       <VerifiedPanel data={denial ? undefined : true} ticket={noTicket} fallback={fallback}>
-        {() => children}
+        {() => <main className={className}>{children}</main>}
       </VerifiedPanel>
     </Recovery>
   );
