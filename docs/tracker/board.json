@@ -7722,8 +7722,8 @@
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-05T06:09",
-      "updates": 83,
+      "updated": "2026-12-05T06:11",
+      "updates": 84,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -8321,6 +8321,12 @@
           "author": "Codex",
           "role": "AI QA",
           "body": "In Review -> In Progress. Independent review returned 8ab58c1 for two corrections. (1) Preserve a verified inbox destination’s kind, ID and recipient in the resolved history entry. After a reload or Forward with the session receipt cleared or unavailable, verify the current member and the record’s own access without a second acknowledgement. Later group feedback stays unread, and withdrawing the last cheer does not turn a previously resolved record into an expired first open. Keep real expired-first-open inbox recovery. (2) Keep the crew member guard and pending budget-save ticket active while the covered wrap-up destination is detached. A verified original owner must see the proper result and Retry for a refused write, including failure while away. Reconcile a committed write with a lost reply, and protect the original’s form from a replacement account. Design approved all three criteria and recorded a nonblocking copy nit on the return message. Source and findings are in docs/reviews/na-50-review.md."
+        },
+        {
+          "at": "2026-12-05T06:11",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "Started from 9520865."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
