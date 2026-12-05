@@ -7722,8 +7722,8 @@
       "source": "docs/stories/nucleate-app-epic-6-stories.md#story-66-check-people-in-and-wrap-up",
       "criteria": 3,
       "created": "2026-11-19T15:00",
-      "updated": "2026-12-05T03:59",
-      "updates": 79,
+      "updated": "2026-12-05T04:12",
+      "updates": 80,
       "comments": [
         {
           "at": "2026-12-03T06:59",
@@ -8297,6 +8297,12 @@
           "author": "Codex",
           "role": "AI Dev",
           "body": "Started from 567b277."
+        },
+        {
+          "at": "2026-12-05T04:12",
+          "author": "Codex",
+          "role": "AI Dev",
+          "body": "The current correction still starts at 567b277. The independent whole-epic gate returned two further NA-50 findings during the build.\n\nThe desktop native middle-click case in e2e/playbook-notification.spec.ts failed in shard 5 of run 47475543274. On the new document’s first member response, Playwright raised “Frame for this navigation request is not available.” The artifact contains the trace and 68 passing shard cases. The test now correlates the authentic /me response by its same-origin Referer and the newly opened document’s navigation entry. Both chapter members’ counts, the refused original read, absence of a denied receipt, the subsequent successful read and the native gestures are still asserted. The corrected case passed three times on desktop and three times on phone on ec19135. https://github.com/themariodiego/nucleate.app/actions/runs/47475543274/job/145535616678\n\nOn dceebb1 independent QA measured the populated crew workspace at 2.130, 2.307, 2.309 and 2.021 seconds LCP, against the 2.0 second budget. Every sample had zero layout shift. The last painted candidate in the instrumented sample was the actual event setup checklist text. The cold chapter read, crew JavaScript and member-bound crew read were serial. I am testing whether the crew route can load its public code while the chapter member check is pending. The chapter and crew reads must still verify their member before any crew content is shown. I will measure the compiled seeded build using the gate’s 390px Fast 4G, 4× CPU, fresh Chromium and local HTTP/2 harness and report every sample."
         }
       ],
       "gallery": "https://nucleate-app-evidence.pages.dev/na-50/"
