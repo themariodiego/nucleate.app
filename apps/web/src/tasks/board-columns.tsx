@@ -37,6 +37,7 @@ export function TaskList<Listed extends Task>({
       {tasks.map((task) => (
         <li key={task.id} className="grid grid-cols-1 gap-4 py-16 first:pt-0 last:pb-0">
           <Link
+            data-member-focus={'board-task:' + task.id}
             to="/$chapter/task/$id"
             params={{ chapter: chapter.slug, id: task.id }}
             state={{ pressed: true }}

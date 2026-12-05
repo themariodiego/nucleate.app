@@ -49,6 +49,18 @@ const BoardScreen = lazy(() =>
     () => ({ default: () => <BoardOpening failed /> }),
   ),
 );
+const TeamsScreen = lazy(() =>
+  import('./teams/teams-screen').then(
+    ({ TeamsScreen }) => ({ default: TeamsScreen }),
+    () => ({ default: ChapterDownloadFailed }),
+  ),
+);
+const TeamScreen = lazy(() =>
+  import('./teams/team-screen').then(
+    ({ TeamScreen }) => ({ default: TeamScreen }),
+    () => ({ default: ChapterDownloadFailed }),
+  ),
+);
 const TaskDetail = lazy(async () => ({
   default: (await import('./tasks/task-screen')).TaskScreen,
 }));
@@ -204,8 +216,11 @@ function Publication(): ReactNode {
 function Team(): ReactNode {
   const route = getRouteApi('/$chapter/teams/$team');
   const { team: id } = route.useParams();
-  const { TeamScreen } = route.useLoaderData();
-  return <TeamScreen key={id} id={id} />;
+  return (
+    <Suspense fallback={<LoadingCard />}>
+      <TeamScreen key={id} id={id} />
+    </Suspense>
+  );
 }
 function Person(): ReactNode {
   const route = getRouteApi('/$chapter/people/$id');
@@ -324,12 +339,11 @@ const settings = createRoute({
 const teams = createRoute({
   getParentRoute: () => chapter,
   path: 'teams',
-  loader: () => import('./teams/teams-screen'),
-  component: () => {
-    const { TeamsScreen } = getRouteApi('/$chapter/teams').useLoaderData();
-    return <TeamsScreen />;
-  },
-  errorComponent: ChapterDownloadFailed,
+  component: () => (
+    <Suspense fallback={<LoadingCard />}>
+      <TeamsScreen />
+    </Suspense>
+  ),
 });
 function ChapterDownloadFailed() {
   return (
@@ -345,9 +359,7 @@ function ChapterDownloadFailed() {
 const team = createRoute({
   getParentRoute: () => chapter,
   path: 'teams/$team',
-  loader: () => import('./teams/team-screen'),
   component: Team,
-  errorComponent: ChapterDownloadFailed,
 });
 // A new task has an address of its own, which the router tries before a task's id.
 const newTask = createRoute({

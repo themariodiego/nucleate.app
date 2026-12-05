@@ -2,11 +2,13 @@ import { text } from '../text';
 import { waitingBlock as block } from '../ui/skeleton';
 import { Card } from '../ui/card';
 import { NotLoaded } from '../ui/not-loaded';
-import { useTitleTakesKeyboard } from '../shell/chapter';
+import { can } from '@nucleate/shared';
+import { useMe, useTitleTakesKeyboard } from '../shell/chapter';
 
 const words = text.tasks;
 
 export function BoardOpening({ failed = false }: { failed?: boolean }) {
+  const { member } = useMe();
   const title = useTitleTakesKeyboard();
   return (
     <>
@@ -16,6 +18,11 @@ export function BoardOpening({ failed = false }: { failed?: boolean }) {
             {text.places.board.name}
           </h1>
           <p className="text-body-sm text-ink-soft">{words.whatFor}</p>
+          {!failed && can(member, 'publish-tasks') && (
+            <p aria-hidden className="text-body-sm">
+              &nbsp;
+            </p>
+          )}
         </div>
         {failed ? (
           <NotLoaded
