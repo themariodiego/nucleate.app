@@ -82,14 +82,28 @@ test('Grouped feedback and task notices share the live bell, read state and Home
   }
 });
 
-for (const from of ['home', 'notifications']) {
+for (const [from, storage] of [
+  ['home', 'available'],
+  ['notifications', 'available'],
+  ['notifications', 'cleared'],
+  ['notifications', 'unavailable'],
+] as const) {
   for (const change of ['a new comment arrives', 'the last cheer is withdrawn']) {
-    test(`Reload and Forward preserve the record opened from ${from} when ${change} @phone`, async ({
+    test(`Reload and Forward preserve the record opened from ${from} when ${change} with ${storage} storage @phone`, async ({
       page,
       browser,
     }) => {
       const gamma = await gammaWith(page, { nora: 'member' });
       const actor = await browser.newContext({ storageState: await page.context().storageState() });
+      if (storage === 'unavailable') {
+        await page.addInitScript(() => {
+          Object.defineProperty(window, 'sessionStorage', {
+            get() {
+              throw new DOMException('Storage unavailable', 'SecurityError');
+            },
+          });
+        });
+      }
       try {
         const home = '/' + gamma.slug + '/home';
         const other = await actor.newPage();
@@ -129,6 +143,7 @@ for (const from of ['home', 'notifications']) {
         await expect(page).toHaveURL('/' + gamma.slug + '/' + from);
         if (updated) await expect(group).toContainText('1 cheer and 1 comment');
         else await expect(group).toHaveCount(0);
+        if (storage === 'cleared') await page.evaluate(() => sessionStorage.clear());
         await page.goForward();
         await expect(profile).toBeVisible();
         await expect(bell).toHaveAccessibleName(`Notifications, ${updated ? 1 : 0} unread`);
