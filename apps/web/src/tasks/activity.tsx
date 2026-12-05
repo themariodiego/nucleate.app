@@ -129,8 +129,8 @@ function notAComment(body: string): string | undefined {
 function useRefusalToast(refresh: () => void) {
   const showToast = useToast();
   const refusedWrite = useContext(RecordWriteRefusal);
-  return (error: unknown) => {
-    if (refusedWrite(error)) return;
+  return async (error: unknown) => {
+    if (await refusedWrite(error)) return;
     const refusal = refusalOf(error);
     if (refusal === 'not-found' || refusal === 'not-allowed') showToast({ message: words.gone });
     else showToast({ message: wasAnswered(error) ? words.notKept : words.noAnswer });
@@ -187,7 +187,9 @@ function NewComment({ taskId, refresh }: { taskId: string; refresh: () => void }
   const writer = useWriteComment(taskId, refresh);
   const field = useRef<HTMLTextAreaElement>(null);
   const add = async () => {
-    if ((await writer.write(words.added, field.current)) === false) field.current?.focus();
+    const pressed = document.activeElement;
+    if ((await writer.write(words.added, field.current)) === false && document.activeElement === pressed)
+      field.current?.focus();
   };
   return (
     <div className="grid grid-cols-1 justify-items-start gap-16">

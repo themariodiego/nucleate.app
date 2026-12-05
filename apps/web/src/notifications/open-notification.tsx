@@ -6,6 +6,7 @@ import { useMe } from '../shell/chapter';
 import { noticeEntryWords, text } from '../text';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
+import { keyboardIsOnPage } from '../ui/keyboard';
 import { titleLink } from '../ui/title-link';
 import { openedNotification, readNotificationOnce } from './notification-entry';
 import { denyRecipient, notificationRead, RecordWriteRefusal } from './recipient-check';
@@ -64,10 +65,11 @@ export default function OpenNotification({
     },
     [id, receipt, recipient],
   );
-  const beforeCover = useRef<(() => void) | null>(null);
-  const { state, guard } = useRecipient(chapter.slug, member.id, open, () =>
-    beforeCover.current?.(),
-  );
+  const beforeCover = useRef<(() => boolean) | null>(null);
+  const recoveryFocus = useRef(false);
+  const { state, guard } = useRecipient(chapter.slug, member.id, open, () => {
+    if (beforeCover.current) recoveryFocus.current = beforeCover.current();
+  });
   const changed = Boolean(recipient && (!sameMember || state.kind === 'changed'));
   const refused = state.kind === 'refused';
   const lostAccess = refused && [401, 404].includes(responseStatus(state.error) ?? 0);
@@ -96,6 +98,9 @@ export default function OpenNotification({
   useLayoutEffect(() => {
     if (document.activeElement === document.body) heading.current?.focus();
   }, []);
+  useLayoutEffect(() => {
+    if ((changed || refused) && recoveryFocus.current && keyboardIsOnPage()) heading.current?.focus();
+  }, [changed, refused]);
   useEffect(() => {
     if (
       !target ||
@@ -115,10 +120,18 @@ export default function OpenNotification({
     });
   }, [target, router, to, chapter.slug, sameRecord, openedAt, opened, covered, entry]);
   const visit = guard.currentVisit();
-  const refusedWrite = (error: unknown) => {
-    if (!memberChanged(error) && responseStatus(error) !== 401) return false;
-    if (visit()) denyRecipient(chapter.slug, member.id, error);
-    return true;
+  const ticket = guard.ticket();
+  const refusedWrite = async (error: unknown) => {
+    const status = responseStatus(error);
+    if (memberChanged(error) || status === 401) {
+      if (visit()) denyRecipient(chapter.slug, member.id, error);
+      return true;
+    }
+    if (status !== 403 && status !== 404) return false;
+    if (!visit() || !ticket) return true;
+    if (guard.snapshot().kind === 'ready') guard.recheck();
+    const verified = await ticket.resume(() => undefined);
+    return !verified || !visit();
   };
   const fallback = (
     <Card className="grid justify-items-start gap-16">
@@ -146,7 +159,7 @@ export default function OpenNotification({
           onClick={() => {
             heading.current?.focus();
             if (changed) window.location.reload();
-            else guard.check();
+            else guard.recheck();
           }}
         >
           {changed ? words.reload : text.load.retry}

@@ -26,7 +26,7 @@ export function RecordDestination({
 }: {
   kind: NotificationTarget['kind'] | undefined;
   currentVisit: (() => boolean) | undefined;
-  beforeCover: RefObject<(() => void) | null>;
+  beforeCover: RefObject<(() => boolean) | null>;
   children: ReactNode;
   fallback: ReactNode;
 }) {
@@ -91,11 +91,14 @@ export function RecordDestination({
   }, [record, remember]);
   useLayoutEffect(() => {
     if (!visible) return;
-    beforeCover.current = rememberPlace;
+    beforeCover.current = () => {
+      rememberPlace();
+      return record.contains(document.activeElement);
+    };
     return () => {
       beforeCover.current = null;
     };
-  }, [visible, beforeCover, rememberPlace]);
+  }, [visible, beforeCover, rememberPlace, record]);
 
   const contents = (
     <>

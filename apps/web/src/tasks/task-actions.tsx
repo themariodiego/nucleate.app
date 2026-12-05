@@ -78,8 +78,8 @@ function useMoveTask(task: Task, onChanged: () => void) {
           } else showToast({ message: said });
           onChanged();
         },
-        (error: unknown) => {
-          if (way === 'submit' && refusedWrite(error)) return;
+        async (error: unknown) => {
+          if (way === 'submit' && (await refusedWrite(error))) return;
           // Not theirs to move any more, or not their role's: the task is shown as it is now.
           if (refusalOf(error) === 'not-allowed') {
             setRefused({ move: way, said: words.changed });

@@ -63,19 +63,19 @@ export function createTabMember<T>(
     }
     publish(changed ? { kind: 'changed' } : { kind: 'refused', error });
   }
-  async function verify(at: number) {
+  async function verify(at: number, current: () => boolean) {
     try {
-      const answer = await read(chapter, member, sameVisit);
+      const answer = await read(chapter, member, current);
       if (at === visit) accept(answer);
     } catch (error) {
       if (at === visit && !onRefusal?.(error)) deny(error);
     }
   }
-  function start() {
+  function start(current = sameVisit) {
     if (!foreground) return;
     const at = ++visit;
     publish({ kind: 'checking' });
-    void verify(at);
+    void verify(at, current);
   }
   function check() {
     sameVisit = visitWitness();
@@ -132,6 +132,12 @@ export function createTabMember<T>(
       };
     },
     check,
+    // A write refusal needs a fresh bound read, even when this visit has a cached receipt.
+    // Keep the issuing visit alive so it can deliver its local feedback once verified.
+    recheck() {
+      const current = sameVisit;
+      start(() => current());
+    },
     deny,
     ticket,
     enter() {
