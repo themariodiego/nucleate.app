@@ -25,7 +25,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: e3496de1dab25e421d40d2c5b4790ee3b2e3f0dd
+          ref: 9db8c7a99b0b48a61d95780d7d6948570bbeac2c
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -62,7 +62,7 @@ jobs:
       - name: Lint
         run: pnpm lint
       - name: Related unit and Worker tests
-        run: pnpm test:related apps/web/src/api.ts apps/web/src/events/crew-access.ts apps/web/src/events/crew-screen.tsx apps/web/src/events/proposal-sign-in.tsx apps/web/src/events/scheduled-events.tsx apps/web/src/events/use-event.ts apps/web/src/home-screen.tsx apps/web/src/invitations/invitations-screen.tsx apps/web/src/notifications/open-notification.tsx apps/web/src/onboarding-card.tsx apps/web/src/shell/chapter-route.tsx apps/web/src/shell/chapter-shell.tsx apps/web/src/shell/profile-visit.ts apps/web/src/tab-member.ts apps/web/src/ui/verified-panel.tsx apps/web/src/use-tab-member.ts apps/worker/src/api/api.ts apps/worker/src/chapter/chapter-store.test.ts apps/worker/src/chapter/chapter-store.ts docs/tracker/board.json e2e/chapter-route-boundary.spec.ts
+        run: pnpm test:related apps/web/src/api.ts apps/web/src/app.tsx apps/web/src/events/crew-access.ts apps/web/src/events/crew-screen.tsx apps/web/src/events/proposal-page.tsx apps/web/src/events/proposal-sign-in.tsx apps/web/src/events/scheduled-events.tsx apps/web/src/events/use-event.ts apps/web/src/home-screen.tsx apps/web/src/invitations/invitations-screen.tsx apps/web/src/notifications/open-notification.tsx apps/web/src/notifications/recipient-check.ts apps/web/src/onboarding-card.tsx apps/web/src/shell/chapter-route.tsx apps/web/src/shell/chapter-shell.tsx apps/web/src/shell/profile-visit.ts apps/web/src/tab-member.test.ts apps/web/src/tab-member.ts apps/web/src/ui/verified-panel.tsx apps/web/src/use-tab-member.ts apps/worker/src/api/api.ts apps/worker/src/chapter/chapter-store.test.ts apps/worker/src/chapter/chapter-store.ts docs/ARCHITECTURE.md docs/tracker/board.json e2e/chapter-route-boundary.spec.ts e2e/planning-recovery.spec.ts e2e/proposal-recovery.spec.ts
       - name: Story browser criteria
         run: pnpm e2e e2e/na-50.spec.ts
       - name: Focused correction cases
@@ -97,7 +97,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: e3496de1dab25e421d40d2c5b4790ee3b2e3f0dd
+          ref: 9db8c7a99b0b48a61d95780d7d6948570bbeac2c
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -188,7 +188,7 @@ jobs:
         with:
           # The token is not left in the checkout for the steps that follow.
           persist-credentials: false
-          ref: e3496de1dab25e421d40d2c5b4790ee3b2e3f0dd
+          ref: 9db8c7a99b0b48a61d95780d7d6948570bbeac2c
       # The pnpm that package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
