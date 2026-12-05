@@ -383,3 +383,15 @@ it('takes a change from a page of the app only', async () => {
   expect(elsewhere.status).toBe(403);
   expect(await namesIn(await asta.people())).toContainEqual(['Anton Example', 'member', 'active']);
 });
+
+it('checks the expected member before selecting a directory or its teams', async () => {
+  const member = await signedIn('alpha.member1');
+  for (const endpoint of ['people', 'teams']) {
+    const read = (expected: string) =>
+      ask('/api/c/alpha/' + endpoint, {
+        headers: { ...member.headers, 'X-Expected-Member': expected },
+      });
+    expect((await read(idOf('alpha.member1'))).status).toBe(200);
+    expect((await read('previous-member')).status).toBe(412);
+  }
+});
