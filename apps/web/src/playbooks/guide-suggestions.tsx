@@ -1,3 +1,4 @@
+import { reportMemberRefusal } from '../notifications/recipient-check';
 import { useTabMember } from '../use-tab-member';
 import { guideLimits, type CommentDraft, type Playbook } from '@nucleate/shared';
 import { useCallback, useRef, useState } from 'react';
@@ -37,6 +38,7 @@ export function GuideSuggestions({ guide }: { guide: Playbook }) {
       setError(words.emptySuggestion);
       return;
     }
+    const current = guard.currentVisit();
     const id = entry.submissionId;
     remember(entry);
     setBusy(true);
@@ -49,8 +51,10 @@ export function GuideSuggestions({ guide }: { guide: Playbook }) {
         setOpen(false);
       }
       setSent(true);
-      guard.check();
+      if (current()) guard.check();
     } catch (error) {
+      if (!current()) return;
+      reportMemberRefusal(chapter.slug, member.id, error, current);
       setError(memberChanged(error) ? words.memberChanged : words.suggestFailed);
     } finally {
       setBusy(false);

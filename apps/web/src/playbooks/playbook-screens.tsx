@@ -19,6 +19,7 @@ import { GuideEditor } from './guide-editor';
 import { GuideHistory } from './guide-history';
 import { PlaybookLoading } from './playbook-loading';
 import { guideScope, savedCreations } from './guide-drafts';
+import { reportMemberRefusal } from '../notifications/recipient-check';
 import { GuideSuggestions } from './guide-suggestions';
 import { titleLink } from '../ui/title-link';
 
@@ -173,10 +174,19 @@ function ReviewFlag({ due }: { due: string | null }) {
   );
 }
 
-function Reader({ guide }: { guide: Playbook }) {
+function Reader({ guide, visit }: { guide: Playbook; visit: () => () => boolean }) {
   const { member, chapter } = useMe();
   const navigate = useNavigate();
-  const read = useAnswer(() => api.readPlaybook(chapter.slug, guide.id, member.id));
+  const read = useAnswer(async () => {
+    const current = visit();
+    try {
+      await api.readPlaybook(chapter.slug, guide.id, member.id);
+    } catch (error) {
+      if (!current()) return;
+      reportMemberRefusal(chapter.slug, member.id, error, current);
+      throw error;
+    }
+  });
   const titleFocus = useTitleTakesKeyboard();
   const params = { chapter: chapter.slug, id: guide.id };
   // A bookmarked heading can arrive before the library request has finished.
@@ -309,7 +319,7 @@ function PublishedScreen({
         if (!guide) return notice;
         if (mode === 'edit') return <GuideEditor guide={guide} />;
         if (mode === 'history') return <GuideHistory guide={guide} />;
-        return <Reader guide={guide} />;
+        return <Reader guide={guide} visit={guard.currentVisit} />;
       }}
     </VerifiedPanel>
   );

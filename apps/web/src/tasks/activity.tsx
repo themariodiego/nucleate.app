@@ -1,4 +1,4 @@
-import { readActivity } from './task-data';
+import { useTaskActivity } from './task-data';
 import {
   can,
   dayOf,
@@ -20,7 +20,7 @@ import {
   type ReactNode,
 } from 'react';
 import { TaskCommentMemory, useTaskCommentDraft } from '../use-comment-draft';
-import { api, photoAt, refusalOf, useAnswer, wasAnswered } from '../api';
+import { api, photoAt, refusalOf, wasAnswered } from '../api';
 import { RecordWriteRefusal } from '../notifications/recipient-check';
 import { useMe } from '../shell/chapter';
 import { text } from '../text';
@@ -349,9 +349,7 @@ const waiting = (
  */
 export function Activity({ taskId, heard }: { taskId: string; heard: number }) {
   const { chapter, member } = useMe();
-  const loaded = useAnswer(() => readActivity(chapter.slug, taskId, member.id), {
-    freshOnOpen: true,
-  });
+  const loaded = useTaskActivity(chapter.slug, member.id, taskId);
   const memory = useContext(TaskCommentMemory);
   const entries = loaded.state === 'ready' ? loaded.data : undefined;
   useEffect(() => {
