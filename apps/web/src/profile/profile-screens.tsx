@@ -4,6 +4,7 @@ import { useContext, type ReactNode } from 'react';
 import { api, photoAt, useAnswer } from '../api';
 import { CouldNotLoadNotice, Notice, SignOut } from '../home-screen';
 import { Bar } from '../ui/skeleton';
+import { ShellProfile } from '../shell/profile-visit';
 import { KeepMe, useMe, useTitleTakesKeyboard } from '../shell/chapter';
 import { text } from '../text';
 import { Avatar } from '../ui/avatar';
@@ -44,11 +45,6 @@ function FormCard({
   );
 }
 
-const readProfile = async (chapter: string, expected: string) => {
-  const data = await api.me(chapter, expected);
-  return { memberId: data.member.id, data };
-};
-
 function ProfileAccess({
   me,
   first,
@@ -58,7 +54,13 @@ function ProfileAccess({
   first?: boolean;
   children: (verified: Me) => ReactNode;
 }) {
-  const { state, guard } = useRecipient(me.chapter.slug, me.member.id, readProfile);
+  const profile = useContext(ShellProfile);
+  const { state, guard } = useRecipient(
+    me.chapter.slug,
+    me.member.id,
+    profile.read,
+    profile.forget,
+  );
   const waiting = first ? (
     <FirstSignInWaiting chapter={me.chapter} />
   ) : (

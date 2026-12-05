@@ -2,7 +2,8 @@ import type { Me, OwnProfile } from '@nucleate/shared';
 import { Outlet, useLocation } from '@tanstack/react-router';
 import { Bar, MoreSheet, Rail, useWhere } from './navigation';
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
-import { api, useAnswer } from '../api';
+import { useAnswer } from '../api';
+import { ShellProfile, useProfileVisit } from './profile-visit';
 import { FirstSignInWaiting } from '../profile/first-sign-in-waiting';
 import { WaitingForOnboarding } from '../onboarding-card';
 import { feedWaitingShape } from '../feed/feed-card';
@@ -54,7 +55,8 @@ const waiting = (
  * has no box of its own: the rail, the screen and the bar are laid out as if it were not there.
  */
 export function ChapterShell({ chapter }: { chapter: string }) {
-  const me = useAnswer(() => api.me(chapter));
+  const profile = useProfileVisit(chapter);
+  const me = useAnswer(profile.load);
   const pathname = useLocation({ select: (location) => location.pathname });
   const pressed = useLocation({ select: ({ state }) => state.pressed ?? false });
   const { route, place } = useWhere();
@@ -71,12 +73,20 @@ export function ChapterShell({ chapter }: { chapter: string }) {
   const [kept, setKept] = useState<Partial<OwnProfile>>({});
   const [keptOfChapter, setKeptOfChapter] = useState<Partial<Me['chapter']>>({});
   const [namedAt, setNamedAt] = useState<string>();
-  const keep = useCallback((saved: Partial<OwnProfile>) => {
-    setKept((before) => ({ ...before, ...saved }));
-  }, []);
-  const keepChapter = useCallback((saved: Partial<Me['chapter']>) => {
-    setKeptOfChapter((before) => ({ ...before, ...saved }));
-  }, []);
+  const keep = useCallback(
+    (saved: Partial<OwnProfile>) => {
+      profile.keep(saved);
+      setKept((before) => ({ ...before, ...saved }));
+    },
+    [profile],
+  );
+  const keepChapter = useCallback(
+    (saved: Partial<Me['chapter']>) => {
+      profile.keepChapter(saved);
+      setKeptOfChapter((before) => ({ ...before, ...saved }));
+    },
+    [profile],
+  );
   const signedOut = me.state === 'refused' && me.refusal === 'signed-out';
   useEffect(() => {
     if (signedOut) location.replace('/');
@@ -99,7 +109,9 @@ export function ChapterShell({ chapter }: { chapter: string }) {
     return (
       <KeepMe value={keep}>
         <Suspense fallback={<FirstSignInWaiting {...me.data} />}>
-          <FirstSignIn me={me.data} onSaved={onSaved} />
+          <ShellProfile value={profile}>
+            <FirstSignIn me={me.data} onSaved={onSaved} />
+          </ShellProfile>
         </Suspense>
       </KeepMe>
     );
@@ -134,7 +146,9 @@ export function ChapterShell({ chapter }: { chapter: string }) {
               <KeepMe value={keep}>
                 <KeepChapter value={keepChapter}>
                   <TitleTakesKeyboard value={namedAt === pathname || pressed}>
-                    <Outlet />
+                    <ShellProfile value={profile}>
+                      <Outlet />
+                    </ShellProfile>
                   </TitleTakesKeyboard>
                 </KeepChapter>
               </KeepMe>
