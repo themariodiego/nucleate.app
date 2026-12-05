@@ -28,14 +28,19 @@ for (const returning of ['original', 'replacement', 'expired'] as const) {
       binding.set('notice', 'expired-demo-notice');
       address.hash = binding.toString();
     }
-    if (!activate) await tab.goto(address.href);
+    // The popup event precedes its first document navigation. Wait for the browser to load the
+    // actual bound destination before sending a key to its task editor.
+    if (activate) await tab.waitForURL(address.href, { waitUntil: 'load' });
+    else await tab.goto(address.href);
     await tab.bringToFront();
     if (returning === 'expired') {
       await tab.getByRole('link', { name: 'Open Notifications' }).press('Enter');
       await expect(tab).toHaveURL('/' + chapter.slug + '/notifications');
       return;
     }
-    await tab.getByRole('button', { name: 'Claim task' }).press('Enter');
+    const claim = tab.getByRole('button', { name: 'Claim task' });
+    await expect(claim).toBeVisible();
+    await claim.press('Enter');
     const note = tab.getByLabel('What you did', { exact: true });
     await note.fill('Prepare the signs');
     await note.evaluate((field: HTMLTextAreaElement) => {
