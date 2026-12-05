@@ -230,38 +230,37 @@ export function ChapterShell({ chapter }: { chapter: string }) {
             <span aria-hidden className="h-control-dense sm:hidden" />
           )}
         </header>
-        {ready ? (
-          <MeInChapter value={ready}>
-            <KeepMe value={keep}>
-              <KeepChapter value={keepChapter}>
-                <TitleTakesKeyboard value={namedAt === pathname || pressed}>
-                  <ShellProfile value={profile}>
-                    <ChapterRoute
-                      className={mainClass}
-                      denial={withheld}
-                      retry={() => {
-                        profile.recover();
-                        for (const check of live?.retryRefused ?? []) check();
-                      }}
-                    >
+        <ChapterRoute
+          className={mainClass}
+          busy={me.state === 'loading' || signedOut}
+          denial={ready ? withheld : undefined}
+          retry={() => {
+            profile.recover();
+            for (const check of live?.retryRefused ?? []) check();
+          }}
+        >
+          {ready ? (
+            <MeInChapter value={ready}>
+              <KeepMe value={keep}>
+                <KeepChapter value={keepChapter}>
+                  <TitleTakesKeyboard value={namedAt === pathname || pressed}>
+                    <ShellProfile value={profile}>
                       <Outlet />
-                    </ChapterRoute>
-                  </ShellProfile>
-                </TitleTakesKeyboard>
-              </KeepChapter>
-            </KeepMe>
-          </MeInChapter>
-        ) : (
-          <main aria-busy={me.state === 'loading' || signedOut || undefined} className={mainClass}>
-            {me.state === 'refused' && !signedOut
-              ? (recovery ?? (
-                  <Card>
-                    <CouldNotLoadNotice retry={me.retry} />
-                  </Card>
-                ))
-              : waiting}
-          </main>
-        )}
+                    </ShellProfile>
+                  </TitleTakesKeyboard>
+                </KeepChapter>
+              </KeepMe>
+            </MeInChapter>
+          ) : me.state === 'refused' && !signedOut ? (
+            (recovery ?? (
+              <Card>
+                <CouldNotLoadNotice retry={me.retry} />
+              </Card>
+            ))
+          ) : (
+            waiting
+          )}
+        </ChapterRoute>
       </div>
       <Bar me={navigation} />
       {navigation && <MoreSheet me={navigation} />}

@@ -65,11 +65,13 @@ export function PrivateRecord({ children }: { children: ReactNode }) {
 
 const noTicket = () => undefined;
 export function ChapterRoute({
+  busy,
   className,
   denial,
   retry,
   children,
 }: {
+  busy: boolean;
   className: string;
   denial: { error: unknown } | undefined;
   retry: () => void;
@@ -130,7 +132,11 @@ export function ChapterRoute({
   return (
     <Recovery value={denial && !temporary ? slot : null}>
       <VerifiedPanel data={denial ? undefined : true} ticket={noTicket} fallback={fallback}>
-        {() => <main className={className}>{children}</main>}
+        {() => (
+          <main className={className} aria-busy={busy || undefined}>
+            {children}
+          </main>
+        )}
       </VerifiedPanel>
     </Recovery>
   );
