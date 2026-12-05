@@ -10,12 +10,14 @@ import { probe } from './support/video';
 const exec = promisify(execFile);
 
 // Compare the encoded pixels with the complete card or strip as drawn for the final frame.
-// SSIM tolerates the small luminance differences introduced by video compression.
+// Encoders may map black to 0 or 16. Keep the black strip, dark stage and light lettering
+// distinct, then measure the structural similarity of their shapes.
 async function similarity(movie: string, second: number, reference: string) {
+  const shapes = "format=gray,lut=y='if(gt(val,128),255,if(gt(val,30),64,0))'";
   const { stderr } = await exec('ffmpeg', [
     ...['-ss', String(second), '-i', movie, '-i', reference],
     '-lavfi',
-    '[0:v]format=gray[film];[1:v]format=gray[still];[film][still]ssim',
+    `[0:v]${shapes}[film];[1:v]${shapes}[still];[film][still]ssim`,
     ...['-frames:v', '1', '-f', 'null', '-'],
   ]);
   const score = /All:([\d.]+)/.exec(stderr);
