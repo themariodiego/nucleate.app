@@ -1,4 +1,4 @@
-name: NA-50 keyboard, visible text and tap-target measurements at c17072b
+name: NA-50 narrowest supported phone toast and rendered range at c17072b
 on:
   push:
     branches: [chore/epic-6-visual-review]
@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        width: [390, 1440]
+        width: [320]
     runs-on: ubuntu-24.04
     # One Epic 6 run reached case 524 of 610 in 90 minutes after a 25-minute package install.
     # Budget for the remaining phone cases and for uploading failure artifacts.
@@ -53,118 +53,43 @@ jobs:
         run: pnpm app:doctor
 
 
-      - name: Load the visual review
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: 7d3235e79bbbaf778726849ec38c5334842ab9f4
-          path: verification
-          sparse-checkout: .epic6-review
-          persist-credentials: false
-      - name: Exercise fresh seeded journeys
-        env:
-          REVIEW_WIDTH: ${{ matrix.width }}
+      - name: Measure the edited comment receipt in the narrow phone UI
         run: |
           test "$(git rev-parse HEAD)" = 'c17072b380182965053941a299aba05bccc5fd94'
-          cp verification/.epic6-review/na50-frozen-visual.spec.ts e2e/independent-design.spec.ts
           python - <<'PY'
           from pathlib import Path
-          p=Path('e2e/independent-design.spec.ts')
-          t=p.read_text()
-          at=t.index("    test('crew at the door")
-          start=t.index("      await c.fixture('?phase=ended');", at)
-          t=t.replace("      await c.fixture('?phase=ended');", "    });\n    test('fresh owner wrap-up and chapter feed',async({page})=>{\n      const c=await wrapWorkshop(page,'ended');")
-          t=t.replace('test.use({viewport:size',"test.skip(size.width!==Number(process.env.REVIEW_WIDTH));test.use({viewport:size")
-          at=t.index("    test('crew at the door")
-          t=t[:at]+"\n    test('fresh edit controls, slow save, invalid and missing row',async({page})=>{\n      const {check,comment}=await taskFromHome(page);\n      await comment.fill('Welcome the guests.');await page.keyboard.press('Tab');await page.keyboard.press('Enter');\n      const edit=page.getByRole('listitem').filter({hasText:'Welcome the guests.'}).getByRole('button',{name:'Edit',exact:true});\n      await focusViaTab(page,edit);await page.keyboard.press('Enter');\n      const words=page.getByRole('textbox',{name:'Edit your comment'});\n      const save=page.getByRole('button',{name:'Save',exact:true});\n      const cancel=page.getByRole('button',{name:'Cancel',exact:true});\n      await expect(words).toBeFocused();\n      await page.keyboard.press('Tab');await expect(save).toBeFocused();\n      await returnToMemberTab(page,{url:check,covered:()=>expect(words).toHaveCount(0),afterRelease:()=>expect(save).toBeFocused()});\n      await capture(page,'70-save-restored',save);\n      await page.keyboard.press('Tab');await expect(cancel).toBeFocused();\n      await returnToMemberTab(page,{url:check,covered:()=>expect(words).toHaveCount(0),afterRelease:()=>expect(cancel).toBeFocused()});\n      await capture(page,'71-cancel-restored',cancel);\n      await words.fill('Put up signs.');const slow=await holdMemberResponse(page,'**/tasks/*/comments/*','PUT',{beforeCommit:true});\n      try {\n        await save.press('Enter');await slow.held;\n        await returnToMemberTab(page,{url:check,covered:()=>expect(words).toHaveCount(0),afterRelease:()=>expect(words).toHaveValue('Put up signs.')});\n        await expect(save).toBeDisabled();await words.fill('Keep the doors open.');await capture(page,'72-save-in-progress',words);\n        slow.release();await slow.delivered;await expect(save).toBeEnabled();await expect(page.getByText('Your newer changes are unsaved.')).toBeVisible();await capture(page,'73-unsaved-newer-words',save);\n      }finally{await slow.remove()}\n      await words.fill('');await save.press('Enter');await expect(words).toBeFocused();await expect(page.getByText('Write a comment.',{exact:true})).toBeVisible();\n      await capture(page,'74-empty-edit-error',words);\n      await words.fill('Add arrows at reception.');await page.route('**/tasks/*/comments/*',r=>r.fulfill({status:404}));\n      await save.press('Enter');await expect(page.getByText('That comment is gone.',{exact:true})).toBeVisible();\n      await capture(page,'75-missing-comment',save);\n    });\n    test('fresh write mismatch from the editor', async({page})=>{\n      const {chapter,comment}=await taskFromHome(page);\n      await comment.fill('Welcome the guests.');await page.keyboard.press('Tab');await page.keyboard.press('Enter');\n      const edit=page.getByRole('listitem').filter({hasText:'Welcome the guests.'}).getByRole('button',{name:'Edit',exact:true});\n      await focusViaTab(page,edit);await page.keyboard.press('Enter');\n      const words=page.getByRole('textbox',{name:'Edit your comment'});\n      await words.fill('Put up signs.');await chapter.signInAs('greta');\n      await page.keyboard.press('Tab');await page.keyboard.press('Enter');\n      const reload=page.getByRole('button',{name:'Reload page'});await expect(reload).toBeVisible();await expect(words).toHaveCount(0);\n      await capture(page,'76-inline-refusal',reload);\n    });\n"+t[at:]
-          t=t.replace("if (centre) await centre.evaluate", "if (centre && !/^(70|71|74|76)/.test(name)) await centre.evaluate")
-          t=t.replace("expect(measurements.documentWidth)", """const visibility = await page.evaluate(()=>{
-            const el=document.activeElement as HTMLElement;const r=el.getBoundingClientRect();
-            const centerX=r.x+r.width/2, centerY=r.y+r.height/2;const hit=document.elementFromPoint(centerX,centerY);
-            return {tag:el.tagName,target:el.dataset.memberFocus||el.textContent?.slice(0,35),rect:r.toJSON(),atCenter:hit===el||el.contains(hit),hit:hit?.closest('a,button,nav')?.textContent};
-          });
-          console.log('REVIEW_FOCUS',name,JSON.stringify(visibility));
-          expect(measurements.documentWidth)""")
-          t=t.replace("await through(page,'owner-wrap');","""await page.getByRole('heading',{name:'Event crew'}).waitFor();
-                if(!(await count.isVisible()))await count.waitFor({timeout:8000}).catch(async()=>{await capture(page,'77-owner-initial');console.log('OWNER_INITIAL',await page.locator('main').innerText());await page.reload()});
-                await expect(count).toBeVisible({timeout:12000});await through(page,'owner-wrap');""")
-          t=t.replace("await expect(page.getByText('Your newer changes are unsaved.')).toBeVisible();await capture(page,'73-unsaved-newer-words',save);","await expect(words).toHaveValue('Keep the doors open.');await capture(page,'73-unsaved-newer-words',save);console.log('AFTER_SAVE',await page.getByRole('status').allTextContents());")
-          at=t.index("    test('fresh edit controls")
-          p.write_text(t[:at]+"\n    test('review editor via real keyboard with slow rows and a second cover', async({page})=>{\n      await page.addInitScript(()=>Object.defineProperty(window,'localStorage',{get(){throw new DOMException('Unavailable','SecurityError')}}));\n      const {chapter,check,comment}=await taskFromHome(page);\n      await comment.fill('Staff the front desk.');\n      await page.keyboard.press('Tab');await page.keyboard.press('Enter');\n      const edit=page.getByRole('listitem').filter({hasText:'Staff the front desk.'}).getByRole('button',{name:'Edit',exact:true});\n      await focusViaTab(page,edit);await page.keyboard.press('Enter');\n      const words=page.getByRole('textbox',{name:'Edit your comment'});\n      await expect(words).toBeFocused();\n      await page.keyboard.press('Control+a');await page.keyboard.press('Backspace');\n      await returnToMemberTab(page,{url:check,covered:()=>expect(words).toHaveCount(0),afterRelease:()=>expect(words).toBeFocused()});\n      await expect(words).toHaveValue('');await capture(page,'60-memory-empty',words);\n      await page.keyboard.type('Bring signs');await page.keyboard.press('Control+Shift+ArrowLeft');\n      await capture(page,'61-keyboard-selection',words);\n      const rows=await holdMemberResponse(page,'**/tasks/*/activity','GET',{beforeCommit:true});\n      try{\n        await returnToMemberTab(page,{url:check,covered:()=>expect(words).toHaveCount(0),afterRelease:async()=>{\n          await rows.held;await expect(words).toHaveCount(0);await capture(page,'62-first-check-rows-loading');\n        }});\n        await returnToMemberTab(page,{url:check,covered:()=>expect(words).toHaveCount(0),afterRelease:async()=>{\n          rows.release();await expect(words).toBeFocused();await capture(page,'63-second-return-selection',words);\n        }});\n        await page.keyboard.type('badges');await expect(words).toHaveValue('Bring badges');\n        const save=page.getByRole('button',{name:'Save',exact:true});\n        const delayed=await holdMemberResponse(page,'**/tasks/*/comments/*','PUT');\n        try{\n          await page.keyboard.press('Tab');await expect(save).toBeFocused();await page.keyboard.press('Enter');\n          await delayed.held;await words.click();await page.keyboard.press('End');await page.keyboard.type(' tomorrow');\n          await capture(page,'64-saving-new-words',words);\n          delayed.release();await delayed.delivered;await expect(save).toBeEnabled();await expect(words).toHaveValue('Bring badges tomorrow');\n          await capture(page,'65-kept-new-words',words);\n        } finally{await delayed.remove();}\n      } finally{await rows.remove();}\n    });\n    test('review native sheet while recipient check is held from an open hand-in',async({page})=>{\n      const {check}=await taskFromHome(page);\n      const claim=page.getByRole('button',{name:'Claim task'});await focusViaTab(page,claim);await page.keyboard.press('Enter');\n      const note=page.getByLabel('What you did',{exact:true});\n      await focusViaTab(page,note);await page.keyboard.type('Checked the signs');await page.keyboard.press('Control+Shift+ArrowLeft');\n      await capture(page,'66-hand-in-selected',note);\n      await page.evaluate(()=>history.back());\n      const sheet=page.getByRole('dialog',{name:'Leave without saving?'});\n      const stay=sheet.getByRole('button',{name:'Stay'});const leave=sheet.getByRole('button',{name:'Leave',exact:true});\n      await expect(stay).toBeFocused();\n      await capture(page,'67-sheet-stay-focus');\n      await returnToMemberTab(page,{url:check,covered:()=>expect(note).toHaveCount(0),whileHeld:async()=>{\n        await expect(sheet).toBeVisible();await expect(stay).toBeFocused();await page.keyboard.press('Shift+Tab');await expect(leave).toBeFocused();\n        await capture(page,'68-sheet-checking-leave-focus');\n        await page.keyboard.press('Tab');await expect(stay).toBeFocused();\n      },afterRelease:async()=>{\n        await expect(note).toHaveValue('Checked the signs');\n        await expect(stay).toBeFocused();await page.keyboard.press('Escape');\n        await expect(sheet).toHaveCount(0);await expect(note).toBeFocused();\n        await capture(page,'69-hand-in-escape-selection',note);\n        await page.keyboard.type('badges');await expect(note).toHaveValue('Checked the badges');\n      }});\n    });\n"+t[at:])
-          PY
-          python - <<'PY'
-          from pathlib import Path
-          import json
-          p=Path('e2e/independent-design.spec.ts')
-          t=p.read_text()
-          # A keyboard journey starts at the first focus stop and advances using real Tab events.
-          t=t.replace("  if(!(await target.evaluate(e=>e===document.activeElement)))await target.focus();","  if(!prior) await target.focus();")
-          t=t.replace("      await capture(page,'76-inline-refusal',reload);","""      const h=page.getByRole('heading',{name:'This notification could not be opened'});
-                await expect(h).toBeFocused();await capture(page,'76-inline-refusal');await page.keyboard.press('Tab');await expect(reload).toBeFocused();await capture(page,'78-refusal-next-tab');""")
-          t=t.replace("await capture(page,'65-kept-new-words',words);","""const status=page.getByRole('status').filter({hasText:'Earlier edit saved. New edits unsaved.'});await expect(status).toBeVisible();await capture(page,'65-kept-new-words',words);console.log('TOAST',await status.evaluate(e=>[e,...e.querySelectorAll('*')].filter(x=>x.textContent?.includes('unsaved')).map(x=>({w:x.clientWidth,sw:x.scrollWidth,text:x.textContent,overflow:getComputedStyle(x).textOverflow}))));""")
-          p.write_text(t)
           p=Path('e2e/notification-destination.spec.ts')
-          n=p.read_text()
-          n=n[:n.index("test('a retired ambiguous reply")]
-          n=n.replace("await verify.held;\n        await expect(feedback).toHaveCount(0);","await verify.held;await snap(page,isComment?'80-comment-covered':'81-hand-in-covered');\n        await expect(feedback).toHaveCount(0);")
-          n=n.replace("await expect(retry).toBeVisible();\n          await covered(page);","await expect(retry).toBeVisible();await snap(page,'82-retry');await covered(page);")
-          n=n.replace("await expect(feedback).toBeVisible();\n        await expect(note)","await expect(feedback).toBeVisible();await snap(page,isComment?'83-comment-local-feedback':'84-hand-in-local-feedback');\n        await expect(note)")
-          n=n.replace("if (elsewhere) await bell.focus();","""if(elsewhere){for(let i=0;i<80 && !await bell.evaluate(el=>el===document.activeElement);i++)await page.keyboard.press('Shift+Tab');await expect(bell).toBeFocused();}""")
-          n=n.replace("expect(await focus.evaluate((element) => element.matches(':focus-visible'))).toBe(true);","""expect(await focus.evaluate((element) => element.matches(':focus-visible'))).toBe(true);await snap(page,elsewhere?'85-bell-kept':'86-recovery-focus');await page.keyboard.press('Tab');await snap(page,elsewhere?'87-next-after-bell':'88-next-after-heading');""")
-          n=n.replace("  return { ...visit, comment, check:","  return { ...visit, member: (await (await page.request.get(visit.chapter.at+'/me')).json()).member, comment, check:")
-          n+="""\nimport {mkdirSync} from 'node:fs';
-          const w=Number(process.env.REVIEW_WIDTH);
-          test.use({viewport:{width:w,height:w===390?844:900},hasTouch:w===390,reducedMotion:'reduce'});
-          async function snap(page: Page,id:string){
-           const folder='test-results/design/NA-50/'+(w===390?'phone':'desktop');
-           mkdirSync(folder,{recursive:true});
-           await page.evaluate(async()=>{await document.fonts.ready;await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame)});
-           await page.screenshot({path:folder+'/'+id+'.png'});
-           console.log('LIVE_FOCUS',id,await page.evaluate(()=>{const e=document.activeElement as HTMLElement;return {text:e.getAttribute('aria-label')||e.innerText.slice(0,60),tag:e.tagName,ring:getComputedStyle(e).outline,scrollWidth:document.documentElement.scrollWidth, viewport:innerWidth,status:[...document.querySelectorAll('[role=status],[role=alert]')].map(e=>e.textContent)}}));
-          }
-          """
-          Path('e2e/refusal-design.spec.ts').write_text(n)
-          PY
-          python - <<'PY'
-          from pathlib import Path
-          p=Path('e2e/independent-design.spec.ts')
-          s=p.read_text()
-          s=s.replace('  const measurements = await page.evaluate',"""  const metrics=await page.evaluate(()=>{
-              const controls=Array.from(document.querySelectorAll<HTMLElement>('main a[href],main button,main input,main textarea,main select')).filter(e=>!!e.getClientRects().length).map(e=>{
-                const target=e instanceof HTMLInputElement && e.type==='checkbox' && e.labels?.[0]?e.labels[0]:e;
-                const r=target.getBoundingClientRect();return {label:(e.getAttribute('aria-label')||(e as HTMLInputElement).labels?.[0]?.textContent||e.innerText||'').trim().slice(0,55),w:Math.round(r.width),h:Math.round(r.height),left:Math.round(r.left),right:Math.round(r.right),top:Math.round(r.top),bottom:Math.round(r.bottom)}
+          t=p.read_text()
+          mark='    await expect(receipt).toBeVisible();'
+          assert t.count(mark)==1
+          measure="""
+              const box=await receipt.evaluate(el=>{
+                const words=document.createRange();words.selectNodeContents(el);
+                const r=words.getBoundingClientRect(),b=el.getBoundingClientRect();
+                return {width:innerWidth,rangeWidth:r.width,slotWidth:b.width,
+                  rangeRight:r.right,slotRight:b.right,scroll:el.scrollWidth,client:el.clientWidth,
+                  ellipsis:getComputedStyle(el).textOverflow, message:el.textContent};
               });
-              return {wide:document.documentElement.scrollWidth>innerWidth,clip:controls.filter(c=>c.left<0 || c.right>innerWidth+1),small:controls.filter(c=>c.w<44 ||c.h<44),font:getComputedStyle(document.body).fontFamily,ring:document.activeElement?getComputedStyle(document.activeElement).outline:''};
-            });
-            console.log('CONTROL_GEOMETRY',name,JSON.stringify(metrics));
-            const measurements = await page.evaluate""")
-          p.write_text(s)
+              console.log('NARROW_TOAST',JSON.stringify(box));
+              const directory='test-results/design/NA-50/phone-320';
+              await (await import('node:fs/promises')).mkdir(directory,{recursive:true});
+              await page.screenshot({path:directory+'/65-kept-new-words.png'});
+          """
+          t=t.replace(mark,mark+chr(10)+measure)
+          t=t.replace("  const { editor } = await openCommentEditor(page);\n  const write =", "  await page.setViewportSize({width:320,height:844});\n  const { editor } = await openCommentEditor(page);\n  const write =")
+          Path('e2e/independent-narrow-receipt.spec.ts').write_text(t)
           PY
           pnpm seed
-          E2E_OUTPUT=visual-run pnpm exec playwright test --workers=1 --project=verify e2e/independent-design.spec.ts e2e/refusal-design.spec.ts -g 'crew at the door|fresh owner|empty roster, load and retry|fresh edit controls|fresh write mismatch|review editor via real keyboard|review native sheet|an ambiguous .* refusal waits|keyboard refusal respects|recovery when signed out|recovery when removed|task editor and verified recipient recovery'
-
-      - name: Inspect the rendered demo text and image dimensions on the runner
+          E2E_OUTPUT=visual-run pnpm exec playwright test --workers=1 --project=verify e2e/independent-narrow-receipt.spec.ts -g 'a late inline save preserves'
+      - name: Read the rendered demo toast
         if: ${{ always() && !cancelled() }}
         run: |
           if ! command -v tesseract > /dev/null; then sudo apt-get install --yes --no-install-recommends tesseract-ocr tesseract-ocr-eng; fi
-          python - <<'PY'
-          import json, subprocess, struct, unicodedata
-          from pathlib import Path
-          def clean(value):
-              return ' '.join(x for x in value.split() if x not in ('|','_','—'))
-          for f in sorted(Path('test-results/design/NA-50').rglob('*.png')):
-              dims=struct.unpack('>II',f.read_bytes()[16:24])
-              visible=subprocess.check_output(['tesseract',str(f),'stdout','--psm','11'],stderr=subprocess.DEVNULL,text=True).strip()
-              print('PIXEL_TEXT',f.stem, json.dumps({'viewport':dims,'ocr':clean(visible)},ensure_ascii=True))
-          for f in sorted(Path('test-results/design/NA-50').rglob('*-tab-order.txt')):
-              print('TAB_ORDER',f.stem,' / '.join(row.split(':',2)[-1].split(chr(10))[0] for row in f.read_text().splitlines()))
-          PY
-      - name: Keep original screenshots and keyboard orders
+          tesseract test-results/design/NA-50/phone-320/65-kept-new-words.png stdout --psm 11
+      - name: Preserve the private narrow-phone screenshot
         if: ${{ always() && !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: NA-50-live-originals-${{ matrix.width }}
-          path: |
-            test-results/design/NA-50/
-            visual-run/results.json
-            visual-run/**/error-context.md
+          name: NA-50-private-320
+          path: test-results/design/NA-50/
           retention-days: 14
