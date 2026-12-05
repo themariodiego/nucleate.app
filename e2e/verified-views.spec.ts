@@ -218,3 +218,74 @@ for (const screen of ['teams', 'team'] as const) {
     }
   });
 }
+
+test('a surviving direct inline edit recovers its selection after the authorized row returns @phone', async ({
+  page,
+}) => {
+  const chapter = await gammaWith(page);
+  const task = (await chapter.kept()).tasks[0];
+  if (!task) throw new Error('Missing welcome task');
+  const base = chapter.at + '/tasks/' + task.id;
+  await chapter.send('POST', base + '/comments', { body: 'Original table plan.' }, 201);
+  await page.goto('/' + chapter.slug + '/task/' + task.id);
+  await page
+    .getByRole('listitem')
+    .filter({ hasText: 'Original table plan.' })
+    .getByRole('button', { name: 'Edit', exact: true })
+    .click();
+  const field = page.getByRole('textbox', { name: 'Edit your comment' });
+  await field.fill('Revised table plan.');
+  await field.evaluate((node: HTMLTextAreaElement) => node.setSelectionRange(8, 13, 'backward'));
+  const rows = await holdMemberResponse(page, base + '/activity', 'GET');
+  try {
+    await returnToMemberTab(page, {
+      url: chapter.at + '/tasks',
+      covered: () => expect(field).toHaveCount(0),
+      afterRelease: async () => {
+        await rows.held;
+        await expect(field).toHaveCount(0);
+        rows.release();
+        await expect(field).toHaveValue('Revised table plan.');
+        await expect(field).toBeFocused();
+        expect(
+          await field.evaluate((node: HTMLTextAreaElement) => [
+            node.selectionStart,
+            node.selectionEnd,
+            node.selectionDirection,
+          ]),
+        ).toEqual([8, 13, 'backward']);
+      },
+    });
+  } finally {
+    await rows.remove();
+  }
+});
+
+test('a Board task leaving the current filter hands the keyboard to the Board heading @phone', async ({
+  page,
+  isMobile,
+}) => {
+  const chapter = await gammaWith(page);
+  const task = (await chapter.kept()).tasks[0];
+  if (!task) throw new Error('Missing welcome task');
+  const base = chapter.at + '/tasks/' + task.id;
+  await chapter.send('POST', base + '/claim');
+  await page.goto('/' + chapter.slug + '/board');
+  await page.getByRole('button', { name: 'Mine', exact: true }).click();
+  if (isMobile) await page.getByRole('tab', { name: /^In progress / }).click();
+  const link = page.getByRole('link', { name: task.title, exact: true });
+  await link.focus();
+  await returnToMemberTab(page, {
+    url: chapter.at + '/tasks',
+    switchAccount: async () => {
+      await chapter.send('POST', base + '/give-back', {
+        reason: 'Another member will take this task.',
+      });
+    },
+    covered: () => expect(link).toHaveCount(0),
+    afterRelease: async () => {
+      await expect(page.getByRole('heading', { name: 'Board', exact: true })).toBeFocused();
+      await expect(link).toHaveCount(0);
+    },
+  });
+});
